@@ -129,6 +129,9 @@ export class NetworkStore {
   /** True once the server closed the connection because the network was deleted (#1261, code 4410). */
   deleted = false;
 
+  /** True if the network is a guest's (#1348). */
+  guest = false;
+
   /** True if the server lets only the holder of the network's owner token rename it (#2972). */
   private renameNeedsToken = false;
 
@@ -467,6 +470,7 @@ export class NetworkStore {
       case 'ready':
         this.status = 'ready';
         this.renameNeedsToken = message.renameNeedsToken === true;
+        this.guest = message.guest === true;
         this.attempts = 0;
         // resend what the server has not answered; it answers a resend with its first result
         this.pending.forEach((op) => this.sendOp(op));

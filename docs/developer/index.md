@@ -5,8 +5,7 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 !!! note "Pages copied from the old wiki"
     Most pages in this section come from the SourceForge wiki. They were updated for git and Maven in
     [issue #150](https://github.com/UnBBayes/unbbayes/issues/150); the plug-in sources they mention are under
-    `modules/` once [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) is merged. What is still open is
-    listed in the [review notes](../wiki/README.md#review-notes).
+    `modules/`. What is still open is listed in the [review notes](../wiki/README.md#review-notes).
 
 ## Using UnBBayes as a library
 
@@ -39,18 +38,9 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 ## Building and debugging
 
+- [Contributing](contributing.md): from a copy of the code to a pull request, the tests on a machine without a display,
+  and the programs that make the docs' pictures ([em português](../pt/contribuir.md)).
 - Build from source: see [Install and run](../get-started/install.md#option-b-build-from-the-source-code).
 - [Running UnBBayes in debug mode](../wiki/running-unbbayes-in-debug-mode.md)
 - [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md)
 - [Dependency to JUnit in old Protégé jars](../wiki/dependency-to-junit-in-old-protege-jars.md)
-
-## Planned
-
-Tracked in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151):
-
-- Using UnBBayes from Java around a minimal, tested example; from Python (REST or MCP); from LLM tools
-  (MCP server, issues [#138](https://github.com/UnBBayes/unbbayes/issues/138) and
-  [#139](https://github.com/UnBBayes/unbbayes/issues/139)).
-- Architecture overview: core and plug-ins, the Java Plugin Framework (JPF), the Swing-free core.
-- Writing and testing a plug-in with Maven, without Eclipse.
-- Contributing: the workflow, running the GUI tests headless, the screenshot capture harness.

@@ -2,6 +2,7 @@ package unbbayes.web.editing;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,6 +27,7 @@ import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.ReservedAuthors;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -53,7 +55,10 @@ import unbbayes.web.network.OpResult;
  * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
  * this client may rename the network only with its owner token (#2972). With {@code guest: true} the network is a guest's,
- * with a guest's limits (#1348).</li>
+ * with a guest's limits (#1348). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
+ * before accounts stops opening by its link (#1349); it is missing for any other network, and while no end is set.
+ * {@code shared: {role, by}} says that a share link opened the network: {@code role} is {@code viewer}, who may not edit,
+ * or {@code editor}, and {@code by} is its owner's display name.</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -76,7 +81,10 @@ public class EditingHandler extends TextWebSocketHandler {
 	public static final int UNKNOWN_NETWORK = 4404;
 	/** Close code when nobody is signed in and the network is not open to them, or there is none (#1349). */
 	public static final int SIGN_IN = 4401;
-	/** Close code when a signed-in caller may not open this network, or no longer, or there is none (#1349). */
+	/**
+	 * Close code when a signed-in caller may not open this network, or no longer, or there is none; and when the share link
+	 * that had opened it is over (#1349).
+	 */
 	public static final int NO_ACCESS = 4403;
 	/** Close code when the network is busy or closing: reconnect in a moment. */
 	public static final int TRY_AGAIN_LATER = 1013;
@@ -90,6 +98,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String AUTHOR = "author";
 	private static final String PENDING = "pending";
 	private static final String CLIENT = "client";
+	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
+	private static final String LINK_ENDS = "linkEnds";
 
 	private final NetworkService service;
 	private final Authorizer authorizer;
@@ -106,6 +116,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	/** Open connections per client (#1263). */
 	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
+	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; only the scheduler's thread uses it. */
+	private boolean graceHandled;
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "beliefs-debounce");
@@ -167,6 +179,56 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/** How often to look whether the grace period is over; a test makes it shorter. */
+	@Value("${unbbayes.web.grace-check-ms:60000}")
+	private long graceCheckMillis = 60_000;
+
+	/** Looks every minute, not once at the date: a timer that long is wrong after the computer slept. */
+	@PostConstruct
+	void watchEnds() {
+		scheduler.scheduleWithFixedDelay(this::closeAfterGrace, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
+		scheduler.scheduleWithFixedDelay(this::closeAfterLinks, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
+	}
+
+	/**
+	 * Closes the editors that a share link had opened when it ends (#1349); an op already closes the one that sends it. The
+	 * times are kept with the sockets, so that this asks the database only when one has come.
+	 */
+	private void closeAfterLinks() {
+		Instant now = Instant.now();
+		rooms.forEach((networkId, room) -> {
+			for (Outbox out : room) {
+				if (out.session().getAttributes().get(LINK_ENDS) instanceof Instant ends && !now.isBefore(ends)
+						&& !disconnectWithoutAccess(networkId, out)) {
+					// still allowed: the link was opened again, or another one was. The next op or revocation asks again, and
+					// so does this in a minute
+					renewLinkEnd(networkId, out);
+				}
+			}
+		});
+	}
+
+	private void renewLinkEnd(String networkId, Outbox out) {
+		try {
+			authorizer.sharedWith(callerOf(out.session()), networkId)
+					.ifPresent(grant -> out.session().getAttributes().put(LINK_ENDS, grant.ends()));
+		} catch (RuntimeException e) {
+			// the old time stays, so the next round looks again
+		}
+	}
+
+	/**
+	 * Once the grace period of networks from before accounts is over (#1349), closes the editors their link had opened.
+	 * Until this runs, an op already closes the one that sends it.
+	 */
+	private void closeAfterGrace() {
+		if (graceHandled || !authorizer.isGraceOver()) {
+			return;
+		}
+		graceHandled = true; // whoever connects from now on is refused
+		rooms.keySet().forEach(this::accessChanged);
+	}
+
 	/** @return true if the client was disconnected */
 	private boolean disconnectWithoutAccess(String networkId, Outbox out) {
 		Caller caller = callerOf(out.session());
@@ -209,7 +271,9 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		URI uri = session.getUri();
 		String networkId = uri == null ? null : lastSegment(uri.getPath());
-		Caller caller = callerOf(session);
+		// from here on, someone whom a share link let in is that link's holder
+		Caller caller = authorizer.on(callerOf(session), networkId);
+		session.getAttributes().put(CallerFilter.ATTRIBUTE, caller);
 		if (!authorizer.may(caller, networkId, Need.READ, null)) {
 			// the same answer whether or not there is such a network, so an id is never confirmed
 			session.close(noAccess(caller));
@@ -293,6 +357,11 @@ public class EditingHandler extends TextWebSocketHandler {
 			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
 				ready.put("guest", true);
 			}
+			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
+				session.getAttributes().put(LINK_ENDS, grant.ends());
+				ready.put("shared", new JSONObject().put("role", grant.role().wire()).put("by", grant.by()));
+			});
+			authorizer.linkEnds(networkId).ifPresent(end -> ready.put("linkEnds", end.toString()));
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
 		// again, now that accessChanged finds this socket: access may have changed since it was checked above
@@ -431,7 +500,7 @@ public class EditingHandler extends TextWebSocketHandler {
 			// nobody can sign in, so a network made while sign-in was on (#2968) is as good as missing
 			return new CloseStatus(UNKNOWN_NETWORK, "no such network");
 		}
-		return caller.kind() == Caller.Kind.USER ? new CloseStatus(NO_ACCESS, "no access to this network")
+		return caller.kind() == Caller.Kind.USER || caller.kind() == Caller.Kind.LINK ? new CloseStatus(NO_ACCESS, "no access to this network")
 				: new CloseStatus(SIGN_IN, "sign in to open this network");
 	}
 

@@ -56,6 +56,7 @@
               "unknown_action",
               "unknown_arc",
               "unknown_data",
+              "unknown_link",
               "unknown_network",
               "unknown_node",
               "unknown_state",
@@ -99,6 +100,33 @@
               "string",
               "null"
             ]
+          }
+        },
+        "type": "object"
+      },
+      "LinkView": {
+        "description": "A share link",
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "Missing for a link that works until it is revoked",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "type": "string"
+          },
+          "token": {
+            "description": "Opens the network at /n/<id>#s=<token>. Only in the answer that makes the link: the server does not keep it",
+            "type": "string"
           }
         },
         "type": "object"
@@ -153,6 +181,24 @@
         },
         "type": "object"
       },
+      "NewLink": {
+        "description": "A new link",
+        "properties": {
+          "expiresAt": {
+            "description": "When it stops working, e.g. 2030-01-31T00:00:00Z; it works until revoked when omitted",
+            "type": "string"
+          },
+          "role": {
+            "description": "viewer: open, query and export; editor: edit as well",
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "QueryRequest": {
         "description": "A query: the nodes to report and what-if findings for this query only",
         "properties": {
@@ -177,6 +223,31 @@
               "array",
               "null"
             ]
+          }
+        },
+        "type": "object"
+      },
+      "Redeem": {
+        "properties": {
+          "token": {
+            "description": "What follows #s= in the link",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Redeemed": {
+        "description": "The network a link opened",
+        "properties": {
+          "networkId": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "type": "string"
           }
         },
         "type": "object"
@@ -238,7 +309,7 @@
     "/api/v1/networks": {
       "get": {
         "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks and nobody else's; without sign-in, what unbbayes.web.list-networks says.",
-        "operationId": "list",
+        "operationId": "list_1",
         "parameters": [
           {
             "description": "At most this many (1 to 200)",
@@ -294,7 +365,7 @@
       },
       "post": {
         "description": "Starts a new, empty network and returns it.",
-        "operationId": "create",
+        "operationId": "create_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1336,6 +1407,296 @@
           "Networks"
         ]
       }
+    },
+    "/api/v1/networks/{id}/share-links": {
+      "get": {
+        "description": "The links that work now, the oldest first, without their tokens. Only the network's owner may.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinkView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The links"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)"
+          }
+        },
+        "summary": "List a network's share links",
+        "tags": [
+          "Share links"
+        ]
+      },
+      "post": {
+        "description": "Anyone with the link can open the network, without an account, until it ends or is revoked. The answer has its token, once. Only the network's owner may, and a network has at most 20 links at a time.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkView"
+                }
+              }
+            },
+            "description": "Made; token opens the network at /n/<id>#s=<token>"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)"
+          }
+        },
+        "summary": "Make a share link",
+        "tags": [
+          "Share links"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}/share-links/{link}": {
+      "delete": {
+        "description": "The link stops working at once, and the editors it opened are closed (WebSocket close code 4403). Only the network's owner may.",
+        "operationId": "revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network), or it has no such link, or no longer (code unknown_link)"
+          }
+        },
+        "summary": "Revoke a share link",
+        "tags": [
+          "Share links"
+        ]
+      }
+    },
+    "/api/v1/share-links/redeem": {
+      "post": {
+        "description": "Lets this browser open the link's network: until its sign-in ends, or when nobody is signed in, by a cookie that lasts as long as the link, and at most 90 days. Opening the link again starts the 90 days again.",
+        "operationId": "redeem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Redeem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Redeemed"
+                }
+              }
+            },
+            "description": "The network, and what the link allows there"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No link that works has this token (code unknown_link)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many links opened from this address (code rate_limited)"
+          }
+        },
+        "summary": "Open a share link",
+        "tags": [
+          "Share links"
+        ]
+      }
     }
   },
   "servers": [
@@ -1348,6 +1709,10 @@
     {
       "description": "Create, import, read, export and query Bayesian networks",
       "name": "Networks"
+    },
+    {
+      "description": "Links that open a private network for whoever has them",
+      "name": "Share links"
     },
     {
       "description": "Run the action layer's actions on a network (the MCP tools, over HTTP)",

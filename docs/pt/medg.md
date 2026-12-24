@@ -72,8 +72,9 @@ As observações citam um mar, NORTHSEA, e os anos de 2012 a 2016, cada um com o
 ## 1. Abra o modelo
 
 Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `fisher.ubf`. O UnBBayes pergunta qual leitor usar:
-escolha **PR-OWL 2 Decision** e clique em **OK**. (Os outros leitores não conhecem nós de decisão e de
-utilidade.)
+escolha **PR-OWL 2 Decision** e clique em **OK**. (O outro leitor não conhece nós de decisão e de
+utilidade.) O UnBBayes só pergunta quando o modelo tem esses nós; até o MEDG 0.1.1, ele perguntava para todo
+arquivo `.ubf`.
 
 ![A pergunta "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", com PR-OWL 2 Decision escolhido](../assets/tutorials/medg-pt/light/01-reader.png#only-light)
 ![A pergunta "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", com PR-OWL 2 Decision escolhido](../assets/tutorials/medg-pt/dark/01-reader.png#only-dark)

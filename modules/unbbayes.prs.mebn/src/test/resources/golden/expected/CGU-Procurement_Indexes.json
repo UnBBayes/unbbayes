@@ -104,8 +104,8 @@
    "args": ["proc1"],
    "node": "IsProcurementDirectedByIndexes",
    "marginals": [
-    0.92751414,
-    0.07248589,
+    0.81009644,
+    0.18990353,
     0
    ],
    "ssbnNodes": 8,
@@ -119,8 +119,8 @@
    "args": ["proc2"],
    "node": "IsProcurementDirectedByIndexes",
    "marginals": [
-    1,
-    9.9238985E-12,
+    0.99999994,
+    2.4824656E-11,
     0
    ],
    "ssbnNodes": 9,
@@ -134,8 +134,8 @@
    "args": ["proc1"],
    "node": "IsProcurementDirected",
    "marginals": [
-    0.999,
-    9.999999E-4,
+    0.8727071,
+    0.12729287,
     0
    ],
    "ssbnNodes": 8,
@@ -149,8 +149,8 @@
    "args": ["proc2"],
    "node": "IsProcurementDirected",
    "marginals": [
-    0.99924904,
-    7.5093796E-4,
+    0.99939907,
+    6.0090073E-4,
     0
    ],
    "ssbnNodes": 9,
@@ -164,8 +164,8 @@
    "args": ["proc1"],
    "node": "ExperienceInOnlyOneContract",
    "marginals": [
-    0.9987511,
-    0.0012490002,
+    0.9673041,
+    0.032695927,
     0
    ],
    "ssbnNodes": 9,

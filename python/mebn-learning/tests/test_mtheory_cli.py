@@ -145,3 +145,35 @@ def test_with_the_real_java_side_a_theory_is_exported(tmp_path):  # pragma: no c
     out = tmp_path / "e.ubf"
     assert cli.main(["export", str(theory), str(out), "--report", str(tmp_path / "r.json")]) == 0
     assert out.stat().st_size > 0
+
+
+def test_export_with_the_data_folder_passes_its_labels_and_the_mapping(fake_java, tmp_path):
+    java, log = fake_java
+    (tmp_path / "labels.json").write_text("{}")
+    argv = ["export", "t.json", "o.ubf", "--data", str(tmp_path), "--mapping", "m.json", "--classpath", "cp"]
+    assert cli.main([*argv, "--java", str(java)]) == 0
+    got = log.read_text().split("\n")
+    assert got[6:] == ["o.ubf", "--labels", str(tmp_path / "labels.json"), "--mapping", "m.json", ""]
+
+
+@pytest.mark.parametrize("option", [["--data", "d"], ["--mapping", "m.json"]])
+def test_export_needs_the_data_folder_and_the_mapping_together(fake_java, capsys, option):
+    java, log = fake_java
+    assert cli.main(["export", "t.json", "o.ubf", *option, "--classpath", "cp", "--java", str(java)]) == 1
+    assert "--data and --mapping go together" in capsys.readouterr().err
+    assert not log.exists()
+
+
+def test_export_says_when_the_data_folder_has_no_labels(fake_java, tmp_path, capsys):
+    java, log = fake_java
+    argv = ["export", "t.json", "o.ubf", "--data", str(tmp_path), "--mapping", "m.json", "--classpath", "cp"]
+    assert cli.main([*argv, "--java", str(java)]) == 1
+    assert "labels.json" in capsys.readouterr().err
+    assert not log.exists()
+
+
+def test_query_passes_the_mapping(fake_java):
+    java, log = fake_java
+    argv = ["query", "m.ubf", "f.json", "--node", "A", "--entity", "e", "--mapping", "m.json", "--out", "o.json"]
+    assert cli.main([*argv, "--classpath", "cp", "--java", str(java)]) == 0
+    assert log.read_text().split("\n")[-5:] == ["--mapping", "m.json", "--out", "o.json", ""]

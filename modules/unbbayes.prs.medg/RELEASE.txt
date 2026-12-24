@@ -1,3 +1,13 @@
+UNBBAYES MEDG PLUGIN - VERSION 0.1.2
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 0.1.1, released in plugins-v4.50.0-p3.
+
+BUG LIST
+Number	Request ID	Summary
+1	3117		File > Open of a PR-OWL 2 .ubf with no decision nodes asked which reader to use, with "PR-OWL Decision" preselected, which can't read it. The two Decision readers now claim only files that have decision or utility nodes, so a plain MEBN or PR-OWL 2 .ubf opens with no question. Needs MEBN 1.23.1 or later, and PR-OWL 2 1.2.15 or later for PR-OWL 2 files.
+
+
 UNBBAYES MEDG PLUGIN - VERSION 0.1.1
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

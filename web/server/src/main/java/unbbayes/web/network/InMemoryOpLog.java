@@ -132,11 +132,12 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public List<String> guestNetworksUnchangedSince(Instant cutoff) {
+	public List<String> unchangedSince(Ownership.State state, Instant cutoff) {
+		requireExpiring(state);
 		List<String> ids = new ArrayList<>();
 		networks.forEach((id, log) -> {
 			synchronized (log) {
-				if (isGuestsUnchangedSince(log, cutoff)) {
+				if (isUnchangedSince(log, state, cutoff)) {
 					ids.add(id);
 				}
 			}
@@ -145,13 +146,14 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public boolean expireGuestNetwork(String networkId, Instant cutoff, Instant at) {
+	public boolean expire(String networkId, Ownership.State state, Instant cutoff, Instant at) {
+		requireExpiring(state);
 		NetworkLog log = networks.get(networkId);
 		if (log == null) {
 			return false;
 		}
 		synchronized (log) {
-			if (!isGuestsUnchangedSince(log, cutoff)) {
+			if (!isUnchangedSince(log, state, cutoff)) {
 				return false;
 			}
 			log.deletedAt = at;
@@ -159,10 +161,17 @@ public class InMemoryOpLog implements OpLog {
 		}
 	}
 
+	private static void requireExpiring(Ownership.State state) {
+		if (state == Ownership.State.PRIVATE) {
+			throw new IllegalArgumentException("an account's networks do not expire");
+		}
+	}
+
 	/** Call it holding the log's lock. */
-	private static boolean isGuestsUnchangedSince(NetworkLog log, Instant cutoff) {
+	private static boolean isUnchangedSince(NetworkLog log, Ownership.State state, Instant cutoff) {
 		Instant changed = log.ops.isEmpty() ? log.created : log.ops.get(log.ops.size() - 1).time();
-		return log.deletedAt == null && log.ownership.ownerGuest() != null && changed.isBefore(cutoff)
+		return log.deletedAt == null && log.ownership.state() == state
+				&& (state == Ownership.State.LEGACY || log.ownership.ownerGuest() != null) && changed.isBefore(cutoff)
 				&& (log.restoredAt == null || log.restoredAt.isBefore(cutoff));
 	}
 
@@ -201,16 +210,17 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public boolean claim(String networkId, Ownership from, java.util.UUID user) {
+	public boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted) {
 		NetworkLog log = networks.get(networkId);
 		if (log == null) {
 			return false;
 		}
 		synchronized (log) {
-			if (log.deletedAt != null || !log.ownership.equals(from)) {
+			if (log.deletedAt != null && !evenDeleted || !log.ownership.equals(from)) {
 				return false;
 			}
 			log.ownership = Ownership.ofUser(user);
+			log.deletedAt = null;
 			log.ownerHash = null;
 			return true;
 		}

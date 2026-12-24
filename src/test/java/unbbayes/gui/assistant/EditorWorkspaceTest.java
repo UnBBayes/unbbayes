@@ -170,6 +170,32 @@ public class EditorWorkspaceTest {
 		assertEquals(ActionException.UNKNOWN_STATE, r.getError().getCode());
 	}
 
+	/** Possible findings that floats can't hold get an answer; findings with a real 0 are called impossible (#2923). */
+	@Test
+	public void showTellsImprobableFromImpossible() throws Exception {
+		JSONArray actions = new JSONArray().put(json("{'action': 'add_node', 'args': {'name': 'T', 'states': ['a', 'b']}}"))
+				.put(json("{'action': 'set_cpt', 'args': {'node': 'T', 'probabilities': [0.5, 0.5]}}"));
+		JSONObject improbable = new JSONObject();
+		for (int i = 0; i < 8; i++) {
+			String rows = i < 4 ? "[[0.98, 0.02], [1e-12, 1]]" : "[[1e-12, 1], [0.98, 0.02]]";
+			actions.put(json("{'action': 'add_node', 'args': {'name': 'R" + i + "', 'states': ['y', 'n']}}"))
+					.put(json("{'action': 'add_edge', 'args': {'from': 'T', 'to': 'R" + i + "'}}"))
+					.put(json("{'action': 'set_cpt', 'args': {'node': 'R" + i + "', 'probabilities': " + rows + "}}"));
+			improbable.put("R" + i, "y");
+		}
+		actions.put(json("{'action': 'add_node', 'args': {'name': 'Never', 'states': ['y', 'n']}}"))
+				.put(json("{'action': 'set_cpt', 'args': {'node': 'Never', 'probabilities': [0, 1]}}"));
+		ActionResult built = workspace.apply(actions, null);
+		assertTrue(built.toString(), built.isOk());
+
+		ActionResult r = workspace.show(new JSONObject().put("evidence", improbable));
+		assertTrue(r.toString(), r.isOk());
+		assertEquals("four findings for each state", .5, ((TreeVariable) window.getNet().getNode("T")).getMarginalAt(0), 1e-4);
+		r = workspace.show(json("{'evidence': {'Never': 'y'}}"));
+		assertFalse(r.toString(), r.isOk());
+		assertTrue(r.toString(), r.toString().contains("impossible"));
+	}
+
 	/** An edit after a walkthrough takes the window back to edit mode, and works. */
 	@Test
 	public void anEditInRunModeGoesBackToEditMode() throws Exception {

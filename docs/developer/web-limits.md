@@ -50,13 +50,42 @@ around. The server then sets the cookie `__Host-ubb_guest`, which the page's scr
 SHA-256, on the networks the guest makes. Nobody else can open those networks, not even with their address. The limits are soft: a private window or
 cleared cookies make a new guest, and the limits per address are what holds then.
 
-**How long the cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
+**Share links.** A network can have 20 links that work at a time; one more answers `400 not_allowed`. One address can open
+100 links in a row and then 5 a second (`429 rate_limited`), so that a whole class can open the same link at once. Whoever
+opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts as long as the link and at most 90 days;
+opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
+and needs a new link. A guest's limits don't apply on a network somebody shared with them.
+
+**How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
 network that still exists. The server refuses to start otherwise.
 
 **What needs an account:** more than the limits above, everything under `/api/v1` except what anonymous callers may
-read, and, when they come, sharing and tokens. A script with no cookies gets `401 login_required` when it creates a
+read, sharing a network, and, when they come, tokens. A script with no cookies gets `401 login_required` when it creates a
 network, because it could not come back to it.
+
+## Networks made before accounts
+
+Networks that exist when a server turns sign-in on belong to no account (#1349). Anyone with the link can still open and
+edit them for a grace period of 90 days, and nobody loses one during it.
+
+**If you made one:** sign in and claim it, with the browser that made it or with its owner token
+(`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours alone, and its link stops working for
+others. If you only have the link, export the network and import the file into your account before the end date.
+
+**When it ends.** Over REST, every answer about such a network says so, except to the claim call itself: `Sunset` has the moment its link stops working,
+and `Deprecation` when the grace period began. After it:
+
+| | |
+|---|---|
+| from the end date | the link answers `404 unknown_network`. Whoever sends the owner token can still read the network and claim it |
+| 7 days later (`guest.kept-for`) | an unclaimed network is deleted, unless it was edited or restored in those days. Claiming it with the owner token still brings it back |
+| 7 days after that (`unbbayes.web.delete.retention`) | it is removed for good |
+
+**If you run the server:** set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on, to a date and time with its offset, for example
+`2030-01-31T00:00:00Z`. Check the year: with a date in the past the links stop at once, and the server warns in
+its log at each start, with the date from which unclaimed networks are deleted. Moving the date later opens the links
+again, but not those of networks already deleted: [how to bring them back](web-hosting.md#turning-sign-in-on-check-the-end-date). Without a date the links work for ever, and the server's log says so at each start. With sign-in off the setting does nothing.
 
 ## More about the limits
 

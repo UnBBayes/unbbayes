@@ -73,21 +73,27 @@ caps the cells of the largest clique and sets a time limit; every failure has an
 probability zero). Findings that the model rules out, alone or together, leave a question with no posterior: the call
 fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, where MEBN 1.22.0 answered with all zeros
 (#2731). The zero is checked in double precision, so evidence that is only very improbable is not reported as impossible:
-every question with findings is checked that way, and when the junction tree's floats are more than 1e-5 away the answer is
-the double-precision one (#2792, #2926; the
+every question with findings is checked that way, and when the junction tree's floats are more than 1e-5 away, or 0 for a
+state that is possible, the answer is the double-precision one (#2792, #2926, #3190; the
 answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`). If
 the check cannot run (a clique too large for one array, out of memory) the call fails with `EVIDENCE_UNDERFLOW`. The check is
 needed because many findings that contradict each other can push a state out of the range of floats for good, and what is left
 still adds up to 1: MEBN 1.23.0 returned such answers. The check works in logarithms, so no state is lost in it. The MEBN
-window has no such check yet (#2923). A marginal
-that sums to zero is never returned. In an answer the floats do give, a state can still read 0 when its probability is
+window says when findings have probability zero (#3185), but it does not check this case yet (#2923). A marginal
+that sums to zero is never returned. In a question without findings a state can still read 0 when its probability is
 only below the range of floats (about 1e-45); `Options.doublePosterior(true)` gives those values in double precision.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
 thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
 checked after the build. Without a cap the engine's own budgets still apply (#2592): a node's table may have at most
 the heap over 2,048 bytes a cell (`Runtime.maxMemory() / 2048`, and at least 1,048,576 cells) and the estimated junction tree at most 100,000,000, both checked before any table is built, and
-`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. The
+`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. From MEBN 1.24.0
+a node over the table budget can get a chain of small tables instead, with the same answer, if all the conditions of its script
+are over the same variables (#2593); otherwise the message also says why it has none. The network then has helper nodes, which
+are not nodes of the model: `Result.getSsbnNodes()` doesn't count them, `getHelperNodes()` and `helperNodes` in the JSON (only
+if there are any) do, `NodeTable.isHelper()` marks their tables, and `SSBN.getHelperNodes()` gives them to code that reads the
+network. `SSBNNode.getParents()` still gives the parents of the model. The property `unbbayes.mebn.countingChains=off` turns
+the chains off for the whole program, and `LaskeySSBNGenerator.setCountingChains` for one generator. The
 system properties `unbbayes.mebn.maxTableCells` and `unbbayes.mebn.maxJunctionTreeCells` change them for the whole
 program (0 turns a check off); `SSBNTableBudget` gives the measurements behind the defaults. Give the JVM the heap the
 largest SSBN you expect needs.
