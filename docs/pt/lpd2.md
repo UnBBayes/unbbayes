@@ -123,7 +123,7 @@ script primeiro e carregar a base de conhecimento depois.
 
 O UnBBayes pode traduzir os scripts antigos de um modelo para você. Ele responde às suas perguntas com os scripts antigos e os novos e
 compara as tabelas. Um script cuja tabela mudaria fica como está, e o relatório diz por quê. O arquivo do seu modelo não muda: a
-tradução vai para um arquivo novo.
+tradução vai para um arquivo novo, e nenhum arquivo que já existe é sobrescrito.
 
 1. Escreva as perguntas em um arquivo `call.json`, como para a [linha de comando](mebn-api.md#consultas-sem-janela-em-poucas-linhas):
 

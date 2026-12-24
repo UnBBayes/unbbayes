@@ -663,12 +663,14 @@ questions, and `HeadlessMebnCli --to-lpd2` runs it and saves the translation in 
 - **A condition outside a set.** If the clause's parents have only the node's own variables, no set is needed: `Alert(s)`. LPD 2
   takes such a condition as false when a parent isn't in the network, so the warning's test covers it too.
 - **A name that isn't an entity of the model now** makes an old script invalid: it doesn't compile. So it isn't translated, and the
-  report gives the compiler's message. Load the knowledge base's entities first.
+  report gives the compiler's message. `LpdTranslation` and the command line translate with the entities of the knowledge base file
+  and of the call on the model.
 - **The scripts of the repository.** All 226 valid scripts in the 77 model files that the MEBN plug-in reads translate, and 10 of them get
   the warning. A test checks this. In the PR-OWL 2 files we ran it once by hand: 63 of 64 scripts translate, and 6 get the warning.
   The other one is the table of a utility node, `UtilitySea`, whose numbers add up to 0.
-- **What isn't translated:** a plug-in's function, text between quotes, a state that gets two values, `UNIFORM()` in a row of
-  entities where another entry has another value, and a condition whose names can be read in more than 64 ways.
+- **What isn't translated:** a plug-in's function, text between quotes, a state that gets two values, `UNIFORM()` for a node
+  whose states are entities, unless each entry of the row has it (the script would keep today's number of entities), and a
+  condition whose names can be read in more than 64 ways.
 - **Comments.** The old language has none: `//` is an error in it. LPD 2 has them, and `Lpd2Formatter.format(String)` keeps them.
 
 **A first check.** We wrote a throw-away translator and an evaluator that reads only the translated text. A patched copy

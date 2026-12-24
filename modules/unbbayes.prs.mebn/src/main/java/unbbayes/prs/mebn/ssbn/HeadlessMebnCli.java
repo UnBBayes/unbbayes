@@ -94,8 +94,12 @@ public final class HeadlessMebnCli {
 			if (model == null || input == null) {
 				throw new IllegalArgumentException("--model and --input are required");
 			}
-			if (translated != null && translated.exists()) {
-				throw new IllegalArgumentException("--to-lpd2 needs the name of a new file, and " + translated + " exists");
+			if (translated != null) {
+				for (File file : UbfIO.getInstance().getFilesWritten(translated, null)) { // the name can have no extension, and there is an .owl beside it
+					if (file.exists()) {
+						throw new IllegalArgumentException("--to-lpd2 needs the name of a new file, and " + file + " exists");
+					}
+				}
 			}
 		} catch (RuntimeException e) { // a missing value (index out of range), a bad number, an unknown option
 			err.println("HeadlessMebnCli: " + e.getMessage());

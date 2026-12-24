@@ -283,7 +283,9 @@ public final class Lpd2Translator {
 	/** @param place where the body is, without definitions so far */
 	private Block body(Body body, Place place) throws Refused {
 		Body distribution;
-		if (body instanceof LpdTree.Row) {
+		if (body instanceof LpdTree.Row && isAllUniform((LpdTree.Row) body)) { // also when the number of states changes with the knowledge base
+			distribution = new Lpd2Tree.Row(0, 0, false, Collections.singletonList(new Lpd2Tree.Entry(0, 0, null, null)));
+		} else if (body instanceof LpdTree.Row) {
 			entries(((LpdTree.Row) body).entries, place);
 			distribution = row((LpdTree.Row) body, place);
 		} else if (body instanceof LpdTree.Let) {
@@ -357,18 +359,6 @@ public final class Lpd2Translator {
 			return new Lpd2Tree.Value(0, 0, new NameValue(0, 0, declared.keySet().iterator().next()));
 		}
 		Map<String, Double> sum = new TreeMap<String, Double>();
-		boolean onlyUniform = true;
-		for (LpdTree.Entry entry : row.entries) {
-			onlyUniform &= state(entry.name) == null || isUniform(entry.value);
-		}
-		if (onlyUniform) { // also when the number of states changes with the knowledge base
-			return new Lpd2Tree.Row(0, 0, false, Collections.singletonList(new Lpd2Tree.Entry(0, 0, null, null)));
-		}
-		for (LpdTree.Entry entry : row.entries) {
-			if (model.type.entity != null && hasUniform(entry.value)) {
-				throw refused(entry.start, entry.end, "TranslateUniform");
-			}
-		}
 		List<Lpd2Tree.Entry> entries = new ArrayList<Lpd2Tree.Entry>();
 		for (Map.Entry<String, Expression> each : declared.entrySet()) {
 			entries.add(new Lpd2Tree.Entry(0, 0, each.getKey(), each.getValue()));
@@ -384,24 +374,20 @@ public final class Lpd2Translator {
 		return new Lpd2Tree.Row(0, 0, !one && !(rest && lessThanOne), entries);
 	}
 
-	private static boolean isUniform(Expression e) {
-		return e instanceof Call && ((Call) e).name.equalsIgnoreCase("UNIFORM");
-	}
-
-	private static boolean hasUniform(Expression e) {
-		if (e instanceof Negate) {
-			return hasUniform(((Negate) e).operand);
-		}
-		if (e instanceof Binary) {
-			return hasUniform(((Binary) e).left) || hasUniform(((Binary) e).right);
-		}
-		boolean found = isUniform(e);
-		if (e instanceof Call) {
-			for (Expression argument : ((Call) e).args) {
-				found |= hasUniform(argument);
+	/** @return whether each state of the row has UNIFORM(), once */
+	private boolean isAllUniform(LpdTree.Row row) {
+		Set<String> states = new HashSet<String>();
+		for (LpdTree.Entry entry : row.entries) {
+			String state = state(entry.name);
+			if (state != null && (!isUniform(entry.value) || !states.add(state))) {
+				return false;
 			}
 		}
-		return found;
+		return !states.isEmpty();
+	}
+
+	private static boolean isUniform(Expression e) {
+		return e instanceof Call && ((Call) e).name.equalsIgnoreCase("UNIFORM");
 	}
 
 	// ---- what is known of a sum: each expression as a sum of numbers times the parts that aren't known; "" stands for 1
@@ -487,6 +473,9 @@ public final class Lpd2Translator {
 		if (e instanceof Call) {
 			Call call = (Call) e;
 			if (isUniform(call)) {
+				if (model.type.entity != null) { // the script would keep today's number of entities
+					throw refused(e.start, e.end, "TranslateUniform");
+				}
 				return new Binary(0, 0, '/', number(1), number(Math.max(1, model.type.values.size())));
 			}
 			List<Argument> arguments = new ArrayList<Argument>();

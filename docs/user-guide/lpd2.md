@@ -121,7 +121,7 @@ load the knowledge base later.
 
 UnBBayes can translate the old scripts of a model for you. It answers your questions with the old and the new scripts and compares the
 tables. A script whose table would change stays as it is, and the report says why. Your model's file isn't changed: the translation
-goes to a new file.
+goes to a new file, and no file that is there is written over.
 
 1. Write the questions in a file `call.json`, as for the [command line](../tutorials/mebn-api.md#headless-queries-in-a-few-lines):
 

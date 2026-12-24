@@ -182,4 +182,53 @@ public class HeadlessMebnCliTest {
 			folder.delete();
 		}
 	}
+
+	/** Saving adds the extension and writes an .owl beside the .ubf: none of the files may be there before (#3164). */
+	@Test
+	public void theTranslationWritesOverNoFile() throws Exception {
+		File folder = Files.createTempDirectory("to-lpd2").toFile();
+		File model = new File(folder, "Vehicles.ubf"), ontology = new File(folder, "Vehicles.owl"), other = new File(folder, "other.owl");
+		Files.copy(new File(VEHICLES + "VehicleIdentification.ubf").toPath(), model.toPath());
+		Files.copy(new File(VEHICLES + "VehicleIdentification.owl").toPath(), ontology.toPath());
+		Files.write(other.toPath(), new byte[] { 1, 2, 3 });
+		File[] files = { model, ontology, other };
+		List<byte[]> before = new ArrayList<byte[]>();
+		for (File file : files) {
+			before.add(Files.readAllBytes(file.toPath()));
+		}
+		try {
+			for (String name : new String[] { "Vehicles", "Vehicles.ubf", "other", "other.ubf" }) {
+				assertEquals(name, "1", inProcess("--model", model.getPath(), "--kb", VEHICLES + "VehicleIdentification.plm", "--input",
+						input(VEHICLE_CALL).getPath(), "--to-lpd2", new File(folder, name).getPath())[0]);
+				for (int i = 0; i < files.length; i++) {
+					org.junit.Assert.assertArrayEquals(name + ": " + files[i], before.get(i), Files.readAllBytes(files[i].toPath()));
+				}
+				assertEquals(name, files.length, folder.listFiles().length);
+			}
+		} finally {
+			for (File file : folder.listFiles()) {
+				file.delete();
+			}
+			folder.delete();
+		}
+	}
+
+	/** A script can name an entity that only the knowledge base file (ST1) or only the call (ST77) has (#3164). */
+	@Test
+	public void translatesNamesOfTheCallsEntities() throws Exception {
+		File kb = new File(STAR_TREK + "KnowledgeBase_Situation1.plm");
+		for (String ship : new String[] { "ST1", "ST77" }) {
+			HeadlessMebn.Model model = HeadlessMebn.load(new File(STAR_TREK + "StarTrek.ubf"), kb);
+			model.getMebn().getDomainResidentNode("ZoneMD").setTableFunction("if any st have ( st = " + ship + " & CloakMode = true ) "
+					+ "[ Low = .5, Medium = .4, High = .1 ] else [ Low = .1, Medium = .4, High = .5 ]");
+			for (unbbayes.prs.mebn.compiler.lpd.LpdTranslation.Item item : unbbayes.prs.mebn.compiler.lpd.LpdTranslation.translate(model,
+					java.util.Collections.singletonMap("Starship", Arrays.asList("ST77")), null,
+					Arrays.asList(new HeadlessMebn.Question("ZoneMD", "Z0", "T1")), null)) {
+				if (item.getNode().getName().equals("ZoneMD")) {
+					assertEquals(ship, null, item.getReason());
+					assertTrue(item.getScript(), item.getScript().contains("st = " + ship) && item.getTables() > 0);
+				}
+			}
+		}
+	}
 }

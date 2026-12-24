@@ -91,21 +91,15 @@ public final class LpdTranslation {
 	public static List<Item> translate(Model model, Map<String, List<String>> entities, List<Finding> findings, List<Question> questions,
 			Options options) throws HeadlessMebnException {
 		List<Item> items = new ArrayList<Item>();
-		List<Item> translated = new ArrayList<Item>();
-		for (MFrag mfrag : model.getMebn().getDomainMFragList()) {
-			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				String script = node.getTableFunction();
-				if (script != null && !script.trim().isEmpty() && !Lpd2Parser.isLpd2(script)) {
-					Item item = new Item(node);
-					items.add(item);
-					if (item.script != null) {
-						translated.add(item);
-					}
-				}
-			}
-		}
 		Options withTables = (options == null ? new Options() : options).nodeTables(true);
-		Map<String, NodeTable> old = HeadlessMebn.query(model, entities, findings, questions, withTables).getNodeTables();
+		Map<String, NodeTable> old;
+		try { // the scripts can name entities that only the call or the knowledge base file has
+			old = HeadlessMebn.query(model, entities, findings, questions, withTables.whenReady(() -> translate(model, items))).getNodeTables();
+		} finally {
+			withTables.whenReady(null);
+		}
+		List<Item> translated = new ArrayList<Item>(items);
+		translated.removeIf(item -> item.script == null);
 		Map<Item, List<NodeTable>> tables = new LinkedHashMap<Item, List<NodeTable>>();
 		for (Item item : translated) {
 			tables.put(item, new ArrayList<NodeTable>());
@@ -136,6 +130,17 @@ public final class LpdTranslation {
 			}
 		}
 		return items;
+	}
+
+	private static void translate(Model model, List<Item> items) {
+		for (MFrag mfrag : model.getMebn().getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				String script = node.getTableFunction();
+				if (script != null && !script.trim().isEmpty() && !Lpd2Parser.isLpd2(script)) {
+					items.add(new Item(node));
+				}
+			}
+		}
 	}
 
 	/** @return the item whose node has the table; a table has the name of its node, two underscores and the entities */

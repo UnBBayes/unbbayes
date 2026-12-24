@@ -191,6 +191,19 @@ public class Lpd2TranslatorTest extends ScriptTestModel {
 		refused("[ x = \"a\", Low = 1 ]", "text in quotes");
 	}
 
+	/** The number of entities can change, so no script may keep today's. */
+	@Test
+	public void uniformOverEntities() throws Exception {
+		ResidentNode next = mebn.getDomainResidentNode("Next");
+		for (String script : new String[] { "[ x = UNIFORM(), if any st have ( A = true ) [ L2 = x ] else [ L3 = x ] ]", "[ x = UNIFORM(), L2 = x, L3 = 1 - x ]",
+				"[ L2 = UNIFORM(), L3 = 1 - UNIFORM() ]", "[ L2 = MAX(UNIFORM(); .5), L3 = .5 ]" }) {
+			Lpd2Translator.Result result = Lpd2Translator.translate(script, next);
+			assertNull(script + ": " + result.getScript(), result.getScript());
+			assertTrue(result.getReason().getMessage(), result.getReason().getMessage().contains("here \"UNIFORM\" is 1 divided by"));
+		}
+		assertEquals("lpd2\n{ rest }", Lpd2Translator.translate("[ L2 = UNIFORM(), L3 = UNIFORM() ]", next).getScript().trim());
+	}
+
 	/** Each text of the translator with its values, in both languages: a lost quote would lose a value or an apostrophe. */
 	@Test
 	public void texts() {
