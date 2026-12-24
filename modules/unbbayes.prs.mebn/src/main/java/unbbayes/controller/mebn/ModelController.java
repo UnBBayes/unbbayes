@@ -850,15 +850,20 @@ public class ModelController {
 	}
 
 	/**
-	 * Renames an entity. If the name is in use, the entity is removed, and the one with that name gets its parents.
+	 * Renames an entity. If another entity has the name, this one is removed, and the one with that name gets its parents.
 	 *
 	 * @return true if the entity was renamed, false if it was removed
+	 * @throws TypeAlreadyExistsException if something else has the name, such as an MFrag, a node or an entity's instance;
+	 *                                    the model is as before (#3596)
 	 * @throws ReservedWordException if the file format or the knowledge base uses the word
 	 */
 	public boolean renameObjectEntity(ObjectEntity entity, String name)
 			throws TypeAlreadyExistsException, ReservedWordException {
 		ObjectEntityContainer entities = model.getObjectEntityContainer();
 		checkReservedWord(name);
+		if (model.getNamesUsed().contains(name) && entities.getObjectEntityByName(name) == null) {
+			throw new TypeAlreadyExistsException(name);
+		}
 		model.getNamesUsed().remove(entity.getName());
 		if (!model.getNamesUsed().contains(name)) {
 			model.getNamesUsed().add(name);

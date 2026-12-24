@@ -43,6 +43,11 @@ public class NodeFormulaTree{
 		children = new ArrayList<NodeFormulaTree>(); 
 	}
 	
+	/**
+	 * The free variables of this formula: the ones that need an entity before the formula can be true or false. A variable that
+	 * &#8704; or &#8707; binds isn't one inside it (#3548), so in <i>A(s) &#8743; &#8707;s B(s)</i> only the first s is free.
+	 * {@link #getNamedNodes()} has the bound ones too.
+	 */
 	public Set<OrdinaryVariable> getVariableList(){
 		
 		Set<OrdinaryVariable> set = new HashSet<OrdinaryVariable>(); 
@@ -53,7 +58,7 @@ public class NodeFormulaTree{
 			switch(subType){
 			
 			case OVARIABLE:
-				set.add((OrdinaryVariable)this.getNodeVariable());
+				set.add(getVariable());
 				break;
 				
 			case NODE:
@@ -68,6 +73,11 @@ public class NodeFormulaTree{
 		
 		for(NodeFormulaTree child: this.getChildren()){
 			set.addAll(child.getVariableList()); 
+		}
+		if (type == EnumType.QUANTIFIER_OPERATOR && !children.isEmpty()) {
+			for (NodeFormulaTree bound : children.get(0).getChildren()) {
+				set.remove(bound.getVariable());
+			}
 		}
 		
 		return set; 
