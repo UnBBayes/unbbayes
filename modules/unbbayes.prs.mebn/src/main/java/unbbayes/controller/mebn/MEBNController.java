@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
@@ -35,10 +36,12 @@ import unbbayes.gui.mebn.DescriptionPane;
 import unbbayes.gui.mebn.MEBNEditionPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.OVariableEditionPane;
+import unbbayes.gui.mebn.TablesLeft;
 import unbbayes.gui.mebn.WarningPanel;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.cpt.ICPTFrameFactory;
+import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.io.BaseIO;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
@@ -61,6 +64,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -190,6 +194,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/*-------------------------------------------------------------------------*/
 	// by identity: a node's hash code is its name's, so a node that is renamed would lose its window (#2877)
 	private Map<ResidentNode, JFrame> mapCpt = new IdentityHashMap<ResidentNode, JFrame>();
+
+	private Consumer<String> warn = text -> JOptionPane.showMessageDialog(
+			mebnEditionPane == null ? null : mebnEditionPane.getNetworkWindow(), text, null, JOptionPane.WARNING_MESSAGE);
 
 	/**
 	 * Reads the plug-ins' file formats again. It is a field because the holder of the plug-ins, which is never freed, has
@@ -659,10 +666,35 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void renameDomainResidentNode(ResidentNode resident, String newName)
 			throws DuplicatedNameException, ReservedWordException {
-		modelController.renameResidentNode(resident, newName);
+		String oldName = resident.getName();
+		OpenTables windows = openTables(resident, newName);
+		LpdRename tables = modelController.renameResidentNodeAndTables(resident, newName);
+		windows.apply();
 
 		mebnEditionPane.repaint();
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
+
+		tellTablesLeft(oldName, resident, tables, windows);
+	}
+
+	private void tellTablesLeft(String oldName, Node renamed, LpdRename tables, OpenTables windows) {
+		String message = TablesLeft.message(oldName, renamed, tables.getLeft(), windows.getLeft());
+		if (message != null) {
+			warn.accept(message);
+		}
+	}
+
+	/**
+	 * Works out what the new name of a resident node or variable changes in the open table windows. The new editor
+	 * renames without this controller, but has its table windows.
+	 */
+	public OpenTables openTables(Node renamed, String newName) {
+		return new OpenTables(mapCpt, renamed, newName);
+	}
+
+	/** Changes how a warning is shown. A test has no dialog. */
+	public void setWarn(Consumer<String> warn) {
+		this.warn = warn;
 	}
 
 	/*-------------------------------------------------------------------------*/
@@ -1208,9 +1240,13 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void renameOrdinaryVariable(OrdinaryVariable ov, String name)
 			throws DuplicatedNameException, ReservedWordException {
-		modelController.renameOrdinaryVariable(ov, name);
+		String oldName = ov.getName();
+		OpenTables windows = openTables(ov, name);
+		LpdRename tables = modelController.renameOrdinaryVariableAndTables(ov, name);
+		windows.apply();
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
 		mebnEditionPane.getEditOVariableTab().update();
+		tellTablesLeft(oldName, ov, tables, windows);
 	}
 
 	/*

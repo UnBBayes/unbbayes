@@ -7,7 +7,12 @@ import pytest
 from scipy import integrate
 
 from mebn_learning.core import (
+    Attr,
+    Feature,
+    Gate,
     Grounder,
+    Schema,
+    Skeleton,
     Slot,
     Step,
     candidate_slots,
@@ -21,6 +26,7 @@ from mebn_learning.core import (
     sample,
     score_family,
 )
+from mebn_learning.learn import map_family
 
 
 def test_log_ml_equals_numerical_integral():
@@ -149,3 +155,53 @@ def test_up_then_down_counts_refuse_a_negative_foreign_key_index():
     vals = {a.name: np.zeros(skel.n[a.etype], dtype=np.int64)}
     with pytest.raises(ValueError):
         Grounder(schema, skel).counts(f.src, Slot((Step(f.name, True), Step(f.name, False)), a.name), vals)
+
+
+def test_every_set_is_scored_on_its_own_columns_each_worked_out_once(monkeypatch):
+    """Each score is that of the set's own parents and gate, and no Feature is hashed to find a column (#3031)."""
+    rng = np.random.default_rng(3)
+    schema = random_schema(rng, n_types=3, extra_fks=1)
+    theory = random_theory(rng, schema, p_gate=0.5)
+    skel = random_skeleton(rng, schema, {"T0": 10, "T1": 30, "T2": 90})
+    vals = sample(rng, theory, skel)
+    g = Grounder(schema, skel)
+    child = theory.order[-1]
+    attr = schema.attr(child)
+    slots = candidate_slots(schema, child, 2, allowed=set(theory.order[:-1]))[-6:]
+    gate = Gate(schema.subs[attr.etype][0])
+    asked = []
+    column = g.column
+
+    def counted(etype, f, values):
+        asked.append(f)
+        return column(etype, f, values)
+
+    def refuse(self):
+        raise AssertionError("a Feature was hashed")
+
+    with monkeypatch.context() as m:
+        m.setattr(g, "column", counted)
+        m.setattr(Feature, "__hash__", refuse)
+        fs = score_family(schema, g, vals, child, slots, max_parents=3, gates=[gate])
+    assert len(asked) == len(set(asked)) == fs.n_var.sum()
+    assert {len(s) for s in fs.sets} == {0, 1, 2, 3}
+    for i, (s, gt) in enumerate(zip(fs.sets, fs.gates)):
+        assert [slots[j] for j, _ in s] == [f.slot for _, f in s]
+        cols, cards = zip(*[g.column(attr.etype, f, vals) for _, f in s]) if s else ((), ())
+        mask = None if gt is None else g.gate_mask(gt, attr.etype)
+        assert fs.logml[i] == log_ml(vals[child], attr.r, list(cols), list(cards), mask=mask)
+
+
+def test_of_parent_sets_that_tie_exactly_the_first_is_chosen():
+    """Two columns with the same values give the same score to the last bit; the earlier candidate wins (#3031)."""
+    rng = np.random.default_rng(5)
+    a = rng.integers(0, 2, 200)
+    y = np.where(rng.random(200) < 0.9, a, 1 - a)
+    schema = Schema(["T"], [], [Attr(n, "T", 2) for n in ("A", "B", "Y")], {})
+    g = Grounder(schema, Skeleton({"T": 200}, {}, {}))
+    values = {"A": a, "B": a.copy(), "Y": y}
+    for names in (("A", "B"), ("B", "A")):
+        m = map_family(schema, g, values, "Y", [Slot((), n) for n in names], max_parents=2)
+        single = [x for s, x in zip(m["fs"].sets, m["fs"].logml) if len(s) == 1]
+        assert single[0] == single[1]
+        assert [f.slot.attr for f in m["feats"]] == [names[0]]

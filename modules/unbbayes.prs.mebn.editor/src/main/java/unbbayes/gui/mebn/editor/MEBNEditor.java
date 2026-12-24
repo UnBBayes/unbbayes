@@ -67,6 +67,8 @@ import unbbayes.gui.TitleLine;
 import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
+import unbbayes.gui.mebn.TablesLeft;
+import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorContextListener;
 import unbbayes.gui.mebn.plugin.EditorPanel;
@@ -79,6 +81,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -468,6 +471,9 @@ public class MEBNEditor extends JPanel {
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
+			if (tabPanel != null) {
+				tabPanel.refresh(); // uncertain evidence may be allowed now, or no longer
+			}
 		} catch (EngineBusyException e) {
 			status.setText(e.getMessage()); // it says what is using the engine
 		}
@@ -608,8 +614,10 @@ public class MEBNEditor extends JPanel {
 				return problem;
 			}
 			String before = RenameField.nameOf(element);
+			OpenTables open = element instanceof ResidentNode ? classic.tablesWith((ResidentNode) element, name) : null;
+			LpdRename tables;
 			try {
-				controller.rename(element, name);
+				tables = controller.rename(element, name);
 			} catch (DuplicatedNameException e) {
 				return words.get("nameTaken", name);
 			} catch (ReservedWordException e) {
@@ -617,8 +625,18 @@ public class MEBNEditor extends JPanel {
 			}
 			if (element instanceof ResidentNode) {
 				classic.renameTable((ResidentNode) element);
+				if (open != null) {
+					open.apply();
+				}
+				String message = TablesLeft.message(before, (ResidentNode) element, tables.getLeft(),
+						open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
+				if (message != null) {
+					SwingUtilities.invokeLater(() -> warn.accept(message)); // the name's field is still closing
+				}
 			}
-			status.setText(words.get("renamed", before, RenameField.nameOf(element)));
+			int changed = tables == null ? 0 : tables.getChanged().size();
+			status.setText(words.get("renamed", before, RenameField.nameOf(element))
+					+ (changed == 0 ? "" : " " + words.count("tablesChanged", changed)));
 			return null;
 		}
 
@@ -696,6 +714,11 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public boolean allowsUncertain() {
+			return classic.allowsUncertainEvidence();
+		}
+
+		@Override
 		public void open(ResidentNode node) {
 			showTabPanel(node);
 		}
@@ -715,8 +738,8 @@ public class MEBNEditor extends JPanel {
 			String problem = evidence.add(node, arguments, value);
 			if (problem == null) {
 				controller.editedElsewhere();
-				status.setText(words.get("observationAdded", node.getRandomVariableFindingList()
-						.get(node.getRandomVariableFindingList().size() - 1)));
+				status.setText(evidence.say(node.getRandomVariableFindingList()
+						.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded"));
 			}
 			return problem;
 		}
@@ -725,7 +748,7 @@ public class MEBNEditor extends JPanel {
 		public void remove(RandomVariableFinding observation) {
 			evidence.remove(observation);
 			controller.editedElsewhere();
-			status.setText(words.get("observationRemoved", observation));
+			status.setText(evidence.say(observation, "uncertainRemoved", "observationRemoved"));
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
 					focus(PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
