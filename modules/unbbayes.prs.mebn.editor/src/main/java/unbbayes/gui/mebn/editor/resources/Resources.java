@@ -210,6 +210,8 @@ public class Resources extends ListResourceBundle {
 			{"nameTaken", "{0} is already used in this model."},
 			{"nameReserved", "{0} is a reserved word. Choose another name."},
 			{"renamed", "Renamed {0} to {1}."},
+			{"tablesChangedOne", "1 table uses it and has the new name too."},
+			{"tablesChangedMany", "{0} tables use it and have the new name too."},
 			{"nodeAdded", "Added to {1}: {0}."},
 			{"deleted", "Deleted {0}."},
 			{"deleteMFrag", "Delete {0} and all its nodes? This can't be undone."},

@@ -210,6 +210,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"nameTaken", "{0} j\u00e1 est\u00e1 em uso neste modelo."},
 			{"nameReserved", "{0} \u00e9 uma palavra reservada. Escolha outro nome."},
 			{"renamed", "{0} agora se chama {1}."},
+			{"tablesChangedOne", "1 tabela o usa e tamb\u00e9m tem o novo nome."},
+			{"tablesChangedMany", "{0} tabelas o usam e tamb\u00e9m t\u00eam o novo nome."},
 			{"nodeAdded", "Adicionado a {1}: {0}."},
 			{"deleted", "Exclu\u00eddo: {0}."},
 			{"deleteMFrag", "Excluir {0} e todos os seus n\u00f3s? N\u00e3o d\u00e1 para desfazer."},

@@ -65,6 +65,8 @@ import unbbayes.gui.TitleLine;
 import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
+import unbbayes.gui.mebn.TablesLeft;
+import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorContextListener;
 import unbbayes.gui.mebn.plugin.EditorPanel;
@@ -77,6 +79,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -604,8 +607,10 @@ public class MEBNEditor extends JPanel {
 				return problem;
 			}
 			String before = RenameField.nameOf(element);
+			OpenTables open = element instanceof ResidentNode ? classic.tablesWith((ResidentNode) element, name) : null;
+			LpdRename tables;
 			try {
-				controller.rename(element, name);
+				tables = controller.rename(element, name);
 			} catch (DuplicatedNameException e) {
 				return words.get("nameTaken", name);
 			} catch (ReservedWordException e) {
@@ -613,8 +618,18 @@ public class MEBNEditor extends JPanel {
 			}
 			if (element instanceof ResidentNode) {
 				classic.renameTable((ResidentNode) element);
+				if (open != null) {
+					open.apply();
+				}
+				String message = TablesLeft.message(before, (ResidentNode) element, tables.getLeft(),
+						open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
+				if (message != null) {
+					SwingUtilities.invokeLater(() -> warn.accept(message)); // the name's field is still closing
+				}
 			}
-			status.setText(words.get("renamed", before, RenameField.nameOf(element)));
+			int changed = tables == null ? 0 : tables.getChanged().size();
+			status.setText(words.get("renamed", before, RenameField.nameOf(element))
+					+ (changed == 0 ? "" : " " + words.count("tablesChanged", changed)));
 			return null;
 		}
 
