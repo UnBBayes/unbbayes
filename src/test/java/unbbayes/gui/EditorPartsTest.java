@@ -164,7 +164,14 @@ public class EditorPartsTest {
 				assertTrue(tool.getText(), tool.isWordShown());
 				assertNull("no tooltip that repeats the word", tool.getToolTipText(null));
 			}
+			int side = delete.getInsets().left;
 			layOut(bar, all - 1, 40);
+			assertTrue("first there is less space around the tools", delete.isWordShown());
+			assertTrue(delete.getInsets().left < side);
+			int tight = all - 2 * tools.size() * (side - delete.getInsets().left);
+			layOut(bar, tight, 40);
+			assertTrue("all the words still fit", delete.isWordShown());
+			layOut(bar, tight - 1, 40);
 			assertFalse("the first to go", delete.isWordShown());
 			assertTrue("the others stay", tools.get(2).isWordShown());
 			assertEquals("the word is its tooltip now", delete.getText(), delete.getToolTipText(null));
@@ -178,6 +185,24 @@ public class EditorPartsTest {
 			layOut(bar, all, 40);
 			assertTrue("the words come back", delete.isWordShown());
 		}
+	}
+
+	@Test
+	public void theToolThatIsOnKeepsItsWordAsLongAsItFits() {
+		WordToolBar bar = mebnTools(true);
+		List<WordTool> tools = tools(bar);
+		WordTool on = tools.get(2);
+		on.setSelected(true);
+		int shapes = bar.getMinimumSize().width;
+		int withOne = shapes + on.size(true, WordTool.SIDE_TIGHT).width - on.size(false, WordTool.SIDE_TIGHT).width;
+		layOut(bar, withOne, 40);
+		for (WordTool tool : tools) {
+			assertEquals(tool.getText(), tool == on || tool.getIcon() == null, tool.isWordShown());
+		}
+		layOut(bar, withOne - 1, 40);
+		assertFalse(on.isWordShown());
+		layOut(bar, 1200, 40);
+		assertEquals("the space comes back", WordTool.SIDE, on.getInsets().left);
 	}
 
 	@Test
