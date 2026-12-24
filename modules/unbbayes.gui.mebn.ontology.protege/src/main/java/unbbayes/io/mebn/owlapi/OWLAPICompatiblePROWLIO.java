@@ -285,6 +285,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 					IRI prowlIRIHTTPS = IRI.create(getProwlOntologyNamespaceURI().replace("http://", "https://"));
 					manager.addIRIMapper(new SimpleIRIMapper(prowlIRIOriginal, prowlIRIHTTPS));
 				}
+				manager.addIRIMapper(new ModelFolderIRIMapper(file == null ? null : file.toURI())); // before the web (#2217)
 				// after the https mapper, so that local copies are asked first (#601)
 				this.addLocalIRIMappers(manager);
 				

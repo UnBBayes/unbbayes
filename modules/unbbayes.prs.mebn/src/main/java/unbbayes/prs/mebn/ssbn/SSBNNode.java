@@ -23,6 +23,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -1880,15 +1881,15 @@ public class SSBNNode implements INode {
 	}
 
 	/** what the user should know about how the table was filled (#2594) */
-	private List<String> tableWarnings = java.util.Collections.emptyList();
+	private List<LpdTableWarning> tableWarnings = java.util.Collections.emptyList();
 
-	/** @return what the user should know about how the table was filled, in the user's language; only for a script in LPD 2 */
-	public List<String> getTableWarnings() {
+	/** @return what the user should know about how the table was filled; only for a script in LPD 2 */
+	public List<LpdTableWarning> getTableWarnings() {
 		return tableWarnings;
 	}
 
 	/** @param warnings what the user should know about how the table was filled */
-	public void setTableWarnings(List<String> warnings) {
+	public void setTableWarnings(List<LpdTableWarning> warnings) {
 		this.tableWarnings = warnings;
 	}
 

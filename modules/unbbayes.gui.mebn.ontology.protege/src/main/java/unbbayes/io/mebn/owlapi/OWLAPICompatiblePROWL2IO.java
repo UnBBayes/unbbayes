@@ -2462,6 +2462,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			
 			// replace the manager of object entity to an instance which also manages OWL entities.
 			mebn.setObjectEntityContainer(new OWLAPIObjectEntityContainer(mebn));
+			IRIAwareMultiEntityBayesianNetwork.tellFormatContent(mebn); // it may not be of that class
 		}
 		
 		// do not allow current ontology to use pr-owl (1) URI
@@ -2540,6 +2541,8 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			}
 		});
 		
+		ontology.getOWLOntologyManager().setOntologyDocumentIRI(ontology, IRI.create(file)); // its imports are looked for there
+
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
 		

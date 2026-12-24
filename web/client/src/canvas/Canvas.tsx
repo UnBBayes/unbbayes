@@ -287,7 +287,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     }
   }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
   // one that does not open any more leaves the list (§6); while signed out of it, signing in again may open it
-  const gone = signIn === 'on' && (deleted || ended === 'no-access' || ended === 'unavailable');
+  const gone = signIn === 'on' && (deleted || (ended !== null && ended !== 'signed-out'));
   useEffect(() => {
     if (gone) {
       forgetUnopenable(store.networkId);
@@ -1242,10 +1242,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           ],
         ]}
       />
-      {ended && ended !== 'signed-out' && endedLegacy ? (
+      {ended && ended !== 'signed-out' && ended !== 'account-deleted' && endedLegacy ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} asking={claiming} onAsking={setClaiming} onClaimed={() => undefined} />
       ) : ended ? (
-        <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
+        <EndedStrip messages={messages} ended={ended} kept={store.keptCount} lost={store.lostCount} />
       ) : full ? (
         <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
       ) : legacy && !deleted ? (

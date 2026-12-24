@@ -481,7 +481,8 @@ From top to bottom:
 
 | When | English | Português |
 |---|---|---|
-| Title and button | `Delete account` | `Excluir conta` |
+| Heading on the page and title of the dialog | `Delete account` | `Excluir conta` |
+| Button on the page, which opens the dialog | `Delete account…` | `Excluir conta…` |
 | No networks | `This deletes your account.` | `Isto exclui sua conta.` |
 | 1 network | `This deletes your account and 1 network.` | `Isto exclui sua conta e 1 rede.` |
 | {n} networks | `This deletes your account and {n} networks.` | `Isto exclui sua conta e {n} redes.` |
