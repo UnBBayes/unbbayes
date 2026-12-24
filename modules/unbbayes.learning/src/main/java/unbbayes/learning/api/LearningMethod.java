@@ -25,11 +25,11 @@ public enum LearningMethod {
 	/** Hill climbing: adds, removes and turns one arc at a time while the score gets better. */
 	HILL_CLIMBING(SCORING_ALGORITHMS.HillClimbing, true, SCORE, EQUIVALENT_ROWS, MOST_PARENTS, MOST_STEPS, RESTARTS,
 			CHANGES_AT_RESTART, RESAMPLES, SEED),
-	/** {@link #TABU} on each resample of the rows; keeps the arcs that keep coming back. It can't obey facts yet (#3131). */
-	AVERAGED_TABU(SCORING_ALGORITHMS.Tabu, false, SCORE, EQUIVALENT_ROWS, MOST_PARENTS, MOST_STEPS, TABU_LENGTH,
+	/** {@link #TABU} on each resample of the rows; keeps the arcs that keep coming back. */
+	AVERAGED_TABU(SCORING_ALGORITHMS.Tabu, true, SCORE, EQUIVALENT_ROWS, MOST_PARENTS, MOST_STEPS, TABU_LENGTH,
 			STEPS_WITHOUT_GAIN, RESAMPLES, SHARE_TO_KEEP, SEED),
-	/** {@link #HILL_CLIMBING} on each resample of the rows, as {@link #AVERAGED_TABU}. It can't obey facts yet (#3131). */
-	AVERAGED_HILL_CLIMBING(SCORING_ALGORITHMS.HillClimbing, false, SCORE, EQUIVALENT_ROWS, MOST_PARENTS, MOST_STEPS,
+	/** {@link #HILL_CLIMBING} on each resample of the rows, as {@link #AVERAGED_TABU}. */
+	AVERAGED_HILL_CLIMBING(SCORING_ALGORITHMS.HillClimbing, true, SCORE, EQUIVALENT_ROWS, MOST_PARENTS, MOST_STEPS,
 			RESTARTS, CHANGES_AT_RESTART, RESAMPLES, SHARE_TO_KEEP, SEED),
 	/** K2, for when the order of the variables is known. */
 	K2(SCORING_ALGORITHMS.K2, true, SCORE, EQUIVALENT_ROWS, MOST_PARENTS, ORDER, LEAST_GAIN, RESAMPLES, SEED),

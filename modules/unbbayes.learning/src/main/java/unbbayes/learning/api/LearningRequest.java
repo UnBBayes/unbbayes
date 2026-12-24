@@ -224,6 +224,9 @@ public final class LearningRequest {
 			report(problems, Kind.NO_ROWS);
 			return;
 		}
+		if (data.getCaseCount() > Integer.MAX_VALUE) {
+			report(problems, Kind.TOO_MANY_CASES);
+		}
 		for (String variable : variables) {
 			int states = data.getStates(variable).size();
 			if (data.getMissingCount(variable) == data.getRowCount()) {
@@ -341,6 +344,16 @@ public final class LearningRequest {
 			}
 		}
 		return order;
+	}
+
+	/** @return whether a learned variable has a missing value */
+	boolean hasGaps() {
+		for (String variable : variables) {
+			if (data.getMissingCount(variable) > 0) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The request's own facts, without a copy, for the run. */

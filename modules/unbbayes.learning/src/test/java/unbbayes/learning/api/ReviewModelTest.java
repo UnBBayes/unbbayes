@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 import org.json.JSONObject;
 import org.junit.Test;
@@ -22,6 +23,7 @@ import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.TextModeConstructionController;
 import unbbayes.learning.TextModeLearningToolkit;
 import unbbayes.learning.api.LearningProblem.Kind;
+import unbbayes.learning.api.LearningResult.NoShares;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -39,9 +41,14 @@ public class ReviewModelTest {
 		List<LearnedArc> learned = new ArrayList<LearnedArc>();
 		for (String arc : arcs) {
 			String from = arc.substring(0, 1), to = arc.substring(arc.length() - 1);
-			learned.add(new LearnedArc(from, to, !arc.contains(">"), facts.isRequired(from, to)));
+			learned.add(new LearnedArc(from, to, !arc.contains(">"), facts.isRequired(from, to),
+					OptionalDouble.empty()));
 		}
-		return new ReviewModel(new LearningResult(LearningRequest.of(data).knowledge(facts).build(), learned));
+		return new ReviewModel(result(LearningRequest.of(data).knowledge(facts).build(), learned));
+	}
+
+	private static LearningResult result(LearningRequest request, List<LearnedArc> arcs) {
+		return new LearningResult(new LearningRun(request), arcs, NoShares.NOT_ASKED_FOR, 0, null);
 	}
 
 	private static ReviewModel review(String... arcs) {
@@ -159,7 +166,7 @@ public class ReviewModelTest {
 		kit.runParameterLearning(data.getVariablesList(), data.getMatrix(), data.getRepeatingRows(), data.getCaseNumber());
 		ProbabilisticNetwork today = kit.getLearnedNet();
 
-		LearningResult result = new LearningRun(LearningRequest.of(LearningData.read(CHEST)).build()).learn();
+		LearningResult result = new LearningRun(LearningRequest.of(LearningData.read(CHEST)).resamples(0).build()).learn();
 		for (ProbabilisticNetwork network : Arrays.asList(result.createNetwork(), new ReviewModel(result).createNetwork())) {
 			assertEquals(today.getNodeCount(), network.getNodeCount());
 			assertEquals(today.getEdges().size(), network.getEdges().size());
@@ -184,7 +191,7 @@ public class ReviewModelTest {
 	@Test
 	public void theNetworkHasTheChanges() throws Exception {
 		LearningRequest request = LearningRequest.of(LearningData.read(CHEST)).method(LearningMethod.K2)
-				.variables(Arrays.asList("Fumante", "Bronquite", "XRay")).build();
+				.variables(Arrays.asList("Fumante", "Bronquite", "XRay")).resamples(0).build();
 		ReviewModel review = new ReviewModel(new LearningRun(request).learn());
 		review.direct("Bronquite", "Fumante");
 		review.add("Bronquite", "XRay");
@@ -199,7 +206,7 @@ public class ReviewModelTest {
 		DataTable table = new DataTable("t", Arrays.asList("a", "b"), Arrays.asList(new String[] { "x", "x" },
 				new String[] { "x", null }, new String[] { "x", null }, new String[] { "y", "y" }));
 		LearningRequest request = LearningRequest.of(LearningData.of(table, false)).build();
-		ProbabilisticNetwork network = new LearningResult(request, new ArrayList<LearnedArc>()).createNetwork();
+		ProbabilisticNetwork network = result(request, new ArrayList<LearnedArc>()).createNetwork();
 		assertEquals(4 / 6f, ((ProbabilisticNode) network.getNode("a")).getProbabilityFunction().getValue(0), 1e-6);
 	}
 
@@ -207,7 +214,7 @@ public class ReviewModelTest {
 	public void theNoteSaysThatItCameFromAFile() throws Exception {
 		LearningData data = LearningData.from(new File("examples/contact-lenses3.txt")).countColumn("tot").read();
 		LearningRequest request = LearningRequest.of(data).variables(Arrays.asList("age", "contact")).build();
-		ProbabilisticNetwork network = new LearningResult(request, new ArrayList<LearnedArc>()).createNetwork();
+		ProbabilisticNetwork network = result(request, new ArrayList<LearnedArc>()).createNetwork();
 		JSONObject note = new JSONObject((String) network.getProperty(LearnedFromFileNote.PROPERTY));
 		assertEquals("[\"age\",\"contact\"]", note.getJSONArray("columns").toString());
 		// the counts 1 to 24 are 300 cases, and the 8 young ones are the first

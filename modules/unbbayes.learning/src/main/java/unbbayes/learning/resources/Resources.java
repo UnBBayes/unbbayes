@@ -83,6 +83,7 @@ public class Resources extends ListResourceBundle {
 		{"bootstrapResamplesError","Resamples must be a whole number of at least 1, such as 50."},
 		{"bootstrapThresholdError","The arc-strength threshold must be a number from 0 up to (but not including) 1, such as 0.5."},
 		{"bootstrapSeedError","The seed must be a whole number, such as 1."},
+		{"bootstrapCaseLimitError","Bootstrap averaging can''t use these data: their counts add up to {0} cases, and the most is {1}."},
 		{"bootstrapCompleteDataError","Bootstrap averaging needs complete data:\n{0}\nTurn it off to learn from data with missing values."},
 		{"bootstrapFailed","Bootstrap averaging failed:\n{0}"},
 		// the structure step: arcs a DAG of the learned class may point either way (#1906)
