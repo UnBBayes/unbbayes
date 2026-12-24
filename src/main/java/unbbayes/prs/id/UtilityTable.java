@@ -1,6 +1,7 @@
 package unbbayes.prs.id;
 
 import java.util.Arrays;
+import java.util.Collection;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -57,6 +58,40 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
 		removeVariable(variable); 
 	}
 	
+	/**
+	 * Removes variables from a table of utilities that are multiplied by probabilities, for findings that are impossible under some
+	 * combination of options (#3520).
+	 * <p>
+	 * The best option of a decision is the one with the largest expected utility: the product divided by the option's own
+	 * probability. The products themselves can't be compared: that of an impossible option is 0, which would be better than any
+	 * negative utility, and the other options can have different scales. That is because a table of probabilities loses a decision
+	 * by averaging over all its options, also the impossible ones. The best expected utility is multiplied by that average here,
+	 * so that who divides by it, such as a separator, gets the expected utility back.
+	 * @param variables are removed in this order
+	 * @param probabilities the probabilities in the product, cell by cell; not changed
+	 * @return the probabilities without the variables
+	 */
+	public PotentialTable removeVariables(Collection<? extends INode> variables, PotentialTable probabilities) {
+		PotentialTable left = (PotentialTable) probabilities.clone();
+		for (INode variable : variables) {
+			boolean isChoice = variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence();
+			if (isChoice) {
+				for (int i = tableSize() - 1; i >= 0; i--) {
+					setValue(i, left.getValue(i) == 0 ? Float.NEGATIVE_INFINITY : getValue(i) / left.getValue(i));
+				}
+			}
+			removeVariable(variable);
+			left.removeVariable(variable);
+			if (isChoice) {
+				for (int i = tableSize() - 1; i >= 0; i--) {
+					// 0 if it is impossible under every option
+					setValue(i, left.getValue(i) == 0 ? 0 : getValue(i) * left.getValue(i));
+				}
+			}
+		}
+		return left;
+	}
+
 	/**
 	 * This method just delegates to {@link #removeVariable(INode)},
 	 * because {@link #removeVariable(INode)} is already implemented

@@ -11,6 +11,8 @@ import java.util.Set;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -97,6 +99,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 	/** The largest total that lost cells can be compared with: {@link #logSinceCompiled}, less what tables were scaled down. */
 	private double logForLimit;
+
+	/** {@link #hasLostCombination} asks about no more than this, as each one takes a propagation. */
+	private static final int MOST_COMBINATIONS_ASKED = 1000;
 
 	/** What {@link #logOfLargeValues} gave after the last propagation that had lost digits. */
 	private double logOfLargeValues;
@@ -499,6 +504,10 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		logOfLargeValues = logOfLargeValues(network);
 		if (logForLimit - logOfLargeValues >= LOG_SAFE_TOTAL) {
+			if (network.isID() && hasLostCombination(network)) {
+				totalUnknown = true;
+				logForLimit = Double.NaN;
+			}
 			return !failed;
 		}
 		double all = Double.NaN;
@@ -523,6 +532,55 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		// the total is the one of this propagation alone, as in float
 		setTotal(Double.isNaN(before) || Double.isInfinite(before) ? all : all - before);
 		return true;
+	}
+
+	/**
+	 * The best option of a decision is chosen without the options under which the findings are impossible: those with a
+	 * probability of 0 in the tables. If digits were lost, such a 0 can also be a combination of options that is possible, but
+	 * too improbable for a float. {@link OptionWeights} knows, and without such a combination nothing is computed (#3520).
+	 * @return true if one was lost, or if there are too many to tell: the total can look normal all the same
+	 */
+	private boolean hasLostCombination(SingleEntityNetwork network) {
+		OptionWeights weights = null;
+		int asked = 0;
+		Set<Map<DecisionNode, Integer>> known = new HashSet<Map<DecisionNode, Integer>>();
+		for (Clique clique : cliques) {
+			PotentialTable left = probabilitiesOfChoices(clique);
+			for (int i = 0; left != null && i < left.tableSize(); i++) {
+				if (left.getValue(i) != 0) {
+					continue;
+				}
+				int[] states = left.getMultidimensionalCoord(i);
+				Map<DecisionNode, Integer> choices = new HashMap<DecisionNode, Integer>();
+				for (int k = 0; k < states.length; k++) {
+					choices.put((DecisionNode) left.getVariableAt(k), states[k]);
+				}
+				if (!known.add(choices)) {
+					continue;
+				}
+				if (weights == null) {
+					weights = OptionWeights.of(network, logTables);
+				}
+				if (++asked > MOST_COMBINATIONS_ASKED || !weights.isImpossible(choices)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return the total of a clique's table for each combination of its open decisions; null if it has none */
+	protected static PotentialTable probabilitiesOfChoices(Clique clique) {
+		PotentialTable left = (PotentialTable) clique.getProbabilityFunction().clone();
+		for (Node node : clique.getNodesList()) {
+			if (!(node instanceof DecisionNode) || ((DecisionNode) node).hasEvidence()) {
+				if (left.variableCount() == 1) {
+					return null;
+				}
+				left.removeVariable(node);
+			}
+		}
+		return left;
 	}
 
 	/**
