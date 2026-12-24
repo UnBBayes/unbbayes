@@ -110,6 +110,18 @@ export interface AccountMessages {
   cancel: string;
   claimedNow: (name: string) => string;
   copyMade: string;
+  /** Networks shared by a link (#1349). `edits` says whether the link lets one edit; the button stands between the two parts. */
+  sharedLabel: string;
+  sharedBy: (owner: string, ownersProviders: string, edits: boolean, myProviders: string) => { before: string; after: string };
+  sharedWithYou: (edits: boolean) => { before: string; after: string };
+  join: string;
+  joined: string;
+  membersFull: string;
+  linkBroken: string;
+  linkBrokenWhy: string;
+  linkFull: string;
+  goToStart: string;
+  unreachable: string;
   droppedEdits: (n: number) => string;
   lostEdits: (n: number) => string;
   signedOutKept: (n: number) => string;
@@ -225,6 +237,23 @@ const en: AccountMessages = {
   cancel: 'Cancel',
   claimedNow: (name) => `"${name}" is yours now. Only you can open it.`,
   copyMade: "This is your copy, without the evidence. The original hasn't changed.",
+  sharedLabel: 'Shared with you',
+  sharedBy: (owner, theirs, edits, mine) => ({
+    before: `${owner}${theirs && ` (${theirs})`} shared this network. You can ${edits ? 'edit' : 'view'} it.`,
+    after: `to find it in Shared with me. ${owner} will see your name${mine && ` and that you sign in with ${mine}`}.`,
+  }),
+  sharedWithYou: (edits) => ({
+    before: `Someone shared this network with you. You can ${edits ? 'edit' : 'view'} it without signing in.`,
+    after: 'to add it to your account.',
+  }),
+  join: 'Join',
+  joined: 'Added to Shared with me.',
+  membersFull: 'This network has 200 members, the most it can have. The link still opens it.',
+  linkBroken: "This link doesn't work",
+  linkBrokenWhy: 'It may have been revoked, or its end date has passed. Ask the person who sent it for a new one.',
+  linkFull: 'Too many people have this link open. Try again later, or ask for a new link.',
+  goToStart: 'Go to the start page',
+  unreachable: "We couldn't reach the server. Check your connection and try again.",
   droppedEdits: (n) =>
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
   signedOutKept: (n) =>
@@ -358,6 +387,23 @@ const pt: AccountMessages = {
   cancel: 'Cancelar',
   claimedNow: (name) => `"${name}" agora é sua. Só você pode abri-la.`,
   copyMade: 'Esta é a sua cópia, sem as evidências. A original não mudou.',
+  sharedLabel: 'Compartilhada com você',
+  sharedBy: (owner, theirs, edits, mine) => ({
+    before: `${owner}${theirs && ` (${theirs})`} compartilhou esta rede. Você pode ${edits ? 'editá-la' : 'vê-la'}.`,
+    after: `para encontrá-la em Compartilhadas comigo. ${owner} vai ver seu nome${mine && ` e que você entra com ${mine}`}.`,
+  }),
+  sharedWithYou: (edits) => ({
+    before: `Alguém compartilhou esta rede com você. Você pode ${edits ? 'editá-la' : 'vê-la'} sem entrar em uma conta.`,
+    after: 'para adicioná-la à sua conta.',
+  }),
+  join: 'Participar',
+  joined: 'Adicionada a Compartilhadas comigo.',
+  membersFull: 'Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede.',
+  linkBroken: 'Este link não funciona',
+  linkBrokenWhy: 'Ele pode ter sido revogado, ou a data de fim já passou. Peça um novo a quem o enviou.',
+  linkFull: 'Há pessoas demais com este link aberto. Tente de novo mais tarde ou peça um link novo.',
+  goToStart: 'Ir para a página inicial',
+  unreachable: 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.',
   droppedEdits: (n) =>
     n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
   signedOutKept: (n) =>

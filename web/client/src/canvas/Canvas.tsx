@@ -22,7 +22,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
-import { recentNetworks, rememberNetwork } from '../home/recent';
+import { noteOpened, recentNetworks } from '../home/recent';
 import { GalleryDialog } from '../gallery/GalleryDialog';
 import { openedUrl } from '../api';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
@@ -40,6 +40,7 @@ import '../shell/shell.css';
 import { Icon } from '../shell/Icon';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { SharedStrip } from '../account/SharedStrip';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
 import { DroppedEdits, EndedStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
@@ -144,8 +145,8 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, ended, signInEnded, dropped } = useNetwork(store);
-  const { account, metLimit, refused, refresh } = useAccount();
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, ended, signInEnded, dropped } = useNetwork(store);
+  const { state: signIn, account, metLimit, refused, refresh } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
     if (accountId) {
@@ -212,10 +213,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const openedId = doc?.networkId;
   const openedName = doc?.name ?? null;
   useEffect(() => {
-    if (openedId) {
-      rememberNetwork(openedId, openedName);
+    // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
+    if (openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
+      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
     }
-  }, [openedId, openedName]);
+  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared]);
 
   useEffect(() => {
     if (doc && spread === undefined) {
@@ -1026,6 +1028,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} onClaimed={() => store.reconnect()} />
+      ) : shared && !deleted ? (
+        <SharedStrip messages={messages} networkId={store.networkId} shared={shared} onJoined={() => store.reconnect()} />
       ) : (
         guest && <GuestBanner messages={messages} />
       )}

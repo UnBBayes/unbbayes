@@ -9,6 +9,7 @@
 // same clientOpId, which the server answers with their first result instead of applying them
 // twice.
 
+import type { Shared } from '../account/sharing';
 import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
@@ -170,6 +171,9 @@ export class NetworkStore {
   legacy = false;
   /** When such a network stops opening by its link; null for no date. */
   linkEnds: string | null = null;
+
+  /** Set if it is somebody else's private network, by a share link or joined (#1349). */
+  shared: Shared | null = null;
 
   /** True if the server lets only the holder of the network's owner token rename it (#2972). */
   private renameNeedsToken = false;
@@ -647,6 +651,7 @@ export class NetworkStore {
         this.guest = message.guest === true;
         this.legacy = message.legacy === true;
         this.linkEnds = message.linkEnds ?? null;
+        this.shared = message.shared ?? null;
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;
