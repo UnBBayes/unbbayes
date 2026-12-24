@@ -6,7 +6,7 @@ puts the two together with the [MCP server](../user-guide/mcp.md): your arcs sta
 It needs MCP 1.4.0 or later, with UnBBayes Learning, which its downloads include. It takes five minutes once the server is
 [installed](mcp.md#1-install).
 
-*Em português: [Junte um especialista e poucos dados](../pt/tutorial-mcp-especialista-dados.md).*
+*Em português: [Junte o que um especialista sabe com poucos dados](../pt/tutorial-mcp-especialista-dados.md).*
 
 ## The network and the data
 
@@ -69,7 +69,7 @@ shows how far the answers were from the right ones, on average, in percentage po
 - **With little data, use both.** With 50 deliveries, the data alone does worse than the expert.
 - **With a lot of data, the guesses no longer matter.** From about 1,000 deliveries on, both ways are almost the same.
 - **Data alone had help here:** `learn_network` was told the order of the causes. And with few deliveries it sometimes had no
-  answer, because no wrong address was in the table. The average leaves those questions out.
+  answer, because the table had no wrong address, or no complaint. The average leaves those questions out.
 
 ## When it goes wrong
 
