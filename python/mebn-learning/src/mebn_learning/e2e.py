@@ -10,6 +10,9 @@
 6. write ``mapping.json``, ``queries.json`` and ``run.json``; then
 7. **compare** the learned MTheory with the original (``mebn-learning compare``, #2581): ``report.json`` and ``report.md``.
 
+A run that failed or was cancelled can go on in its folder (``go_on``, ``--continue``, #3153): the finished steps are kept. See
+``steps.py``.
+
 The run folder is the one docs/comparison-report.md describes. Everything in it but ``cost.json``, ``events.jsonl`` and ``logs/`` is
 determined by the inputs and the seed: no time, path, host or memory goes into the other files, so a second run with
 the same inputs gives the same bytes. See docs/e2e.md.
@@ -34,6 +37,7 @@ from . import __version__, bridge, mtheory
 from .core import PRIOR_BDEU1
 from .progress import (
     BAD_INPUT,
+    CANNOT_CONTINUE,
     CANNOT_WRITE,
     JAVA_NOT_FOUND,
     JAVA_SIDE_MISSING,
@@ -43,6 +47,7 @@ from .progress import (
     Progress,
     cancellable,
 )
+from .steps import CannotContinueError, Steps, is_new, sha256_file
 
 SCHEMA = "mebn-learning/e2e-run/1"
 SAMPLE_CLASS = "unbbayes.learning.mebn.sample.SampleTables"
@@ -51,6 +56,18 @@ WORLDS = 1  # mapping.json names entities in the population's spelling, which is
 # so a learned MODE would make the comparison measure the exporter, not the learner.
 DEFAULT_AGGREGATORS = ("VALUE", "ANY")
 MAX_QUERIES = 10  # each question costs two JVM starts (original and learned); 10 keeps a run well under a minute
+
+# What each step writes in the run folder, in the order they run (steps.py). ``cost.json`` and ``logs/`` are left out:
+# they hold times and differ from run to run.
+OUTPUTS = {
+    "copy": ["original.*"],
+    "sample": ["data"],
+    "import": ["learned/data"],
+    "learn": ["learned/theory.json", "learned/report.md"],
+    "export": ["learned/learned.*", "learned/export-report.json"],
+    "record": ["mapping.json", "queries.json", "run.json"],
+    "compare": ["report.json", "report.md"],
+}
 
 EXIT_OK, EXIT_UNEXPECTED, EXIT_INPUT, EXIT_WRITE, EXIT_STEP = 0, 1, 2, 3, 4
 EXIT_CANCELLED = 130  # what a shell reports for Ctrl+C
@@ -95,14 +112,6 @@ class _Costs:
 # --- inputs --------------------------------------------------------------------------------------------------------
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for block in iter(lambda: fh.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def read_population(path: Path) -> dict:
     """The population file (docs/sampling.md): ``entities`` by type, and optional given ``relations``."""
     try:
@@ -123,8 +132,8 @@ def read_population(path: Path) -> dict:
     return doc
 
 
-def check_inputs(mtheory_file: Path, population: Path, seed: int, out: Path) -> dict:
-    """Refuse a bad run before anything is written; returns the population."""
+def check_inputs(mtheory_file: Path, population: Path, seed: int, out: Path, go_on: bool = False) -> dict:
+    """Refuse a bad run before anything is written; returns the population. With ``go_on`` the folder may hold a run."""
     if not Path(mtheory_file).is_file():
         raise InputError(f"{mtheory_file}: no such MTheory file")
     if Path(mtheory_file).suffix.lower() != ".ubf":
@@ -132,7 +141,7 @@ def check_inputs(mtheory_file: Path, population: Path, seed: int, out: Path) -> 
     if seed < 0:
         raise InputError(f"--seed must be 0 or more, got {seed}")
     pop = read_population(population)
-    if Path(out).exists() and (not Path(out).is_dir() or any(Path(out).iterdir())):
+    if not is_new(Path(out)) and not (go_on and Path(out).is_dir()):
         raise InputError(f"{out}: the output folder exists and is not empty (a run never overwrites another)")
     return pop
 
@@ -142,13 +151,8 @@ def check_inputs(mtheory_file: Path, population: Path, seed: int, out: Path) -> 
 _PROWL = re.compile(rb'^(PrOwl=")([^"\r\n]*)(")', re.MULTILINE)
 
 
-def copy_original(mtheory_file: Path, out: Path) -> Path:
-    """Copy the UBF as ``original.ubf``, with its OWL file as ``original.owl`` (and ``.plm`` if there is one).
-
-    A UBF names its OWL file on its ``PrOwl="..."`` header line, so that line is rewritten to the new name; no other
-    byte changes, and the line ends are kept.
-    """
-    src = Path(mtheory_file)
+def _read_ubf(src: Path) -> tuple[bytes, re.Match, Path]:
+    """The UBF's bytes, the match of its ``PrOwl="..."`` line and the OWL file that line names."""
     data = src.read_bytes()
     m = _PROWL.search(data)
     if not m:
@@ -156,6 +160,17 @@ def copy_original(mtheory_file: Path, out: Path) -> Path:
     owl = src.parent / m.group(2).decode("utf-8")
     if not owl.is_file():
         raise InputError(f"{owl}: the OWL file the UBF names is missing")
+    return data, m, owl
+
+
+def copy_original(mtheory_file: Path, out: Path) -> Path:
+    """Copy the UBF as ``original.ubf``, with its OWL file as ``original.owl`` (and ``.plm`` if there is one).
+
+    A UBF names its OWL file on its ``PrOwl="..."`` header line, so that line is rewritten to the new name; no other
+    byte changes, and the line ends are kept.
+    """
+    src = Path(mtheory_file)
+    data, m, owl = _read_ubf(src)
     dst = out / "original.ubf"
     dst.write_bytes(data[: m.start(2)] + b"original.owl" + data[m.end(2) :])
     shutil.copyfile(owl, out / "original.owl")
@@ -216,23 +231,24 @@ def _java_step(runner: JavaRunner, step: str, args: list[str], main_class: str, 
 # --- steps 3 and 4: import and learn -------------------------------------------------------------------------------
 
 
-def import_and_learn(out: Path, options: LearnOptions, costs: _Costs, progress: Progress) -> dict:
-    """``import`` data/ into learned/data, then ``learn`` it; returns the theory."""
+def import_and_learn(out: Path, options: LearnOptions, costs: _Costs, steps: Steps) -> None:
+    """``import`` data/ into learned/data, then ``learn`` it."""
     from .dataio import read_dataset
     from .importer import import_database
     from .learn import learn_theory
     from .report import render_report
 
     learned = out / "learned"
-    with progress.step("import") as detail:
-        try:
-            loaded = costs.timed("import", import_database, out / "data", learned / "data")
-        except ValueError as e:
-            raise StepError(f"step 'import' failed: {e}") from None
-        types = loaded.schema.types
-        detail.update(
-            tables=len(types), rows=sum(int(loaded.skeleton.n[t]) for t in types), columns=len(loaded.schema.attrs)
-        )
+    if not steps.kept("import"):
+        with steps.step("import") as detail:
+            try:
+                loaded = costs.timed("import", import_database, out / "data", learned / "data")
+            except ValueError as e:
+                raise StepError(f"step 'import' failed: {e}") from None
+            types = loaded.schema.types
+            detail.update(
+                tables=len(types), rows=sum(int(loaded.skeleton.n[t]) for t in types), columns=len(loaded.schema.attrs)
+            )
 
     def learn():
         schema, order, skel, values = read_dataset(learned / "data")
@@ -248,12 +264,12 @@ def import_and_learn(out: Path, options: LearnOptions, costs: _Costs, progress: 
             prior=options.prior,
         )
 
-    with progress.step("learn") as detail:
-        theory = costs.timed("learn", learn)
-        (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
-        (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
-        detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
-    return theory
+    if not steps.kept("learn"):
+        with steps.step("learn") as detail:
+            theory = costs.timed("learn", learn)
+            (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
+            (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
+            detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
 
 
 # --- step 6: mapping, queries, run record --------------------------------------------------------------------------
@@ -360,6 +376,47 @@ def build_run_record(
     }
 
 
+def continue_record(
+    mtheory_file: Path, population_file: Path, seed: int, settings: Mapping, java_side: str | None
+) -> dict:
+    """What has to be the same for a run to go on (steps.py): everything that goes into its results. ``--java`` isn't in it: another
+    Java is what mends a run that stopped for lack of a good one."""
+    import numpy
+
+    _data, _m, owl = _read_ubf(mtheory_file)
+    files = {
+        "mtheory": mtheory_file,
+        "owl": owl,
+        "plm": mtheory_file.with_suffix(".plm"),
+        "population": population_file,
+    }
+    return {
+        "command": "e2e",
+        "seed": seed,
+        "inputs": {k: {"file": f.name, "sha256": sha256_file(f)} for k, f in files.items() if f.is_file()},
+        "settings": dict(settings),
+        "versions": {"mebn_learning": __version__, "numpy": numpy.__version__},
+        "java_side": java_side,
+    }
+
+
+def java_side_sha256(classpath: str | None) -> str:
+    """The sha256 of the Java side: the bridge jar's, or one over all the files of a developer's class path."""
+    cp = classpath or os.environ.get(mtheory.CLASSPATH_ENV) or str(bridge.cached_jar())
+    if os.pathsep not in cp and Path(cp).is_file():  # a class path can be longer than a file name may be
+        return sha256_file(Path(cp))
+    h = hashlib.sha256()
+    for entry in cp.split(os.pathsep):
+        path = Path(entry)
+        if path.name == "*":
+            files = sorted(path.parent.glob("*.jar"))
+        else:
+            files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file()) if entry else []
+        for f in files:
+            h.update(f"{f.name} {sha256_file(f)}\n".encode())
+    return h.hexdigest()
+
+
 def _write_json(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, indent=1, sort_keys=False) + "\n", encoding="utf-8")
 
@@ -393,13 +450,15 @@ def run(
     timeout_ms: int | None = None,
     runner: JavaRunner | None = None,
     events: TextIO | None = None,
+    go_on: bool = False,
 ) -> int:
     """Run the whole cycle into ``out``; the exit code (0 done, 2 bad input or no Java, 3 cannot write, 4 a step failed,
     130 cancelled).
 
     ``runner`` replaces the Java side (tests); by default it is :func:`java_runner`. The comparison is
     :func:`mebn_learning.compare.report` with the same Java side; ``queries_off`` leaves out its part (c). The progress
-    events (docs/events.md) go to ``events``, if given, and always to ``events.jsonl`` in the run folder.
+    events (docs/events.md) go to ``events``, if given, and always to ``events.jsonl`` in the run folder. ``go_on``
+    continues the run that stopped in ``out``; with nothing there it starts from the beginning.
     """
     progress = Progress(events)
     code, reason = EXIT_UNEXPECTED, UNEXPECTED
@@ -418,7 +477,8 @@ def run(
                 max_cells,
                 timeout_ms,
                 runner,
-                progress,
+                Steps(progress, OUTPUTS),
+                go_on,
             )
             line = summary(Path(out))
     except Cancelled:
@@ -429,6 +489,8 @@ def run(
         code, reason = e.code, BAD_INPUT if e.code == EXIT_INPUT else CANNOT_WRITE
     except InputError as e:
         code, reason = _say(EXIT_INPUT, e), BAD_INPUT
+    except CannotContinueError as e:
+        code, reason = _say(EXIT_INPUT, e), CANNOT_CONTINUE
     except mtheory.JavaNotFoundError as e:
         code, reason = _say(EXIT_INPUT, e), JAVA_NOT_FOUND
     except (mtheory.JavaSideError, bridge.BridgeError) as e:
@@ -482,63 +544,80 @@ def _cycle(
     max_cells: int | None,
     timeout_ms: int | None,
     runner: JavaRunner | None,
-    progress: Progress,
+    steps: Steps,
+    go_on: bool,
 ) -> None:
     from . import compare
 
     costs = _Costs()
-    with progress.step("check"):
-        pop = check_inputs(mtheory_file, population, seed, out)
+    with steps.first("check"):
+        pop = check_inputs(mtheory_file, population, seed, out, go_on)
+        java_side = None
         if runner is None:
             runner = java_runner(classpath, java)
-        (out / "learned").mkdir(parents=True, exist_ok=True)
-        progress.save_in(out)
-    with progress.step("copy"):
-        original = costs.timed("copy", copy_original, mtheory_file, out)
-    with progress.step("sample") as detail:
-        costs.timed(
-            "sample",
-            _java_step,
-            runner,
-            "sample",
-            [str(original), str(population.resolve()), str(seed), str(WORLDS), str(out / "data")],
-            SAMPLE_CLASS,
-            out,
-        )
-        # The sampler's times are not seed-determined, and data/ is hashed into report.json: they move to cost.json.
-        sampler = out / "data" / "cost.json"
-        if sampler.is_file():
-            costs.steps["sample"]["sampler"] = json.loads(sampler.read_text(encoding="utf-8"))
-            sampler.unlink()
-        sample = json.loads((out / "data" / "sample.json").read_text(encoding="utf-8"))
-        detail.update({k: sample[k] for k in ("ground_nodes", "sampled_nodes") if k in sample})
-    import_and_learn(out, options, costs, progress)
+            java_side = java_side_sha256(classpath)
+        settings = {
+            **asdict(options),
+            "queries": not queries_off,
+            "max_queries": max_queries,
+            "max_cells": max_cells,
+            "timeout_ms": timeout_ms,
+        }
+        steps.open(out, continue_record(mtheory_file, population, seed, settings, java_side), go_on)
+        (out / "learned").mkdir(exist_ok=True)
+    original = out / "original.ubf"
+    if not steps.kept("copy"):
+        with steps.step("copy"):
+            costs.timed("copy", copy_original, mtheory_file, out)
+    if not steps.kept("sample"):
+        with steps.step("sample") as detail:
+            costs.timed(
+                "sample",
+                _java_step,
+                runner,
+                "sample",
+                [str(original), str(population.resolve()), str(seed), str(WORLDS), str(out / "data")],
+                SAMPLE_CLASS,
+                out,
+            )
+            # The sampler's times are not seed-determined, and data/ is hashed into report.json: they move to cost.json.
+            sampler = out / "data" / "cost.json"
+            if sampler.is_file():
+                costs.steps["sample"]["sampler"] = json.loads(sampler.read_text(encoding="utf-8"))
+                sampler.unlink()
+            sample = json.loads((out / "data" / "sample.json").read_text(encoding="utf-8"))
+            detail.update({k: sample[k] for k in ("ground_nodes", "sampled_nodes") if k in sample})
+    import_and_learn(out, options, costs, steps)
     learned = out / "learned"
-    with progress.step("export"):
-        costs.timed(
-            "export",
-            _java_step,
-            runner,
-            "export",
-            mtheory.export_args(
-                learned / "theory.json", learned / "learned.ubf", None, learned / "export-report.json", None
-            ),
-            mtheory.MAIN_CLASS,
-            out,
-        )
-    with progress.step("record"):
-        mapping = build_mapping(out, pop)
-        _write_json(out / "mapping.json", mapping)
-        _write_json(out / "queries.json", build_queries(out, pop, mapping, max_queries))
-        _write_json(out / "run.json", build_run_record(mtheory_file, population, seed, out, options, max_queries))
-    with progress.step("compare") as detail:
-        _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, costs, progress)
-        counts = json.loads((out / "report.json").read_text(encoding="utf-8"))["structure"]["counts"]
-        detail.update({"recovered": counts["in_both"], "of": _original_arcs(counts)})
+    if not steps.kept("export"):
+        with steps.step("export"):
+            costs.timed(
+                "export",
+                _java_step,
+                runner,
+                "export",
+                mtheory.export_args(
+                    learned / "theory.json", learned / "learned.ubf", None, learned / "export-report.json", None
+                ),
+                mtheory.MAIN_CLASS,
+                out,
+            )
+    if not steps.kept("record"):
+        with steps.step("record"):
+            mapping = build_mapping(out, pop)
+            _write_json(out / "mapping.json", mapping)
+            _write_json(out / "queries.json", build_queries(out, pop, mapping, max_queries))
+            _write_json(out / "run.json", build_run_record(mtheory_file, population, seed, out, options, max_queries))
+    if not steps.kept("compare"):
+        with steps.step("compare") as detail:
+            _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, costs, steps)
+            counts = json.loads((out / "report.json").read_text(encoding="utf-8"))["structure"]["counts"]
+            detail.update({"recovered": counts["in_both"], "of": _original_arcs(counts)})
 
 
-def _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, costs, progress) -> None:
+def _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, costs, steps) -> None:
     """Step 7, and cost.json, which holds the times of all the steps."""
+    (out / "cost.json").unlink(missing_ok=True)  # of the run that stopped: its times would be taken for this one's
     t = time.perf_counter()
     code = compare.report(
         out,
@@ -547,7 +626,7 @@ def _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, 
         max_cells,
         timeout_ms,
         queries_off=queries_off,
-        on_question=lambda k, n: progress.update(question=k, of=n),
+        on_question=lambda k, n: steps.progress.update(question=k, of=n),
     )
     compare_cost = {"seconds": round(time.perf_counter() - t, 3)}
     if (out / "cost.json").is_file():  # compare writes its own cost.json; it becomes the compare step's entry
@@ -560,6 +639,8 @@ def _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, 
         "peak_child_memory_mb": _peak_mb(children=True),  # the largest JVM this process waited for
         "java_side": classpath_label(classpath),
     }
+    if steps.continued:  # the times are those of the last part only
+        cost = {"continued": True, **cost}
     _write_json(out / "cost.json", cost)
     if code != EXIT_OK:
         raise _CompareError(code)

@@ -89,6 +89,9 @@ earlier, on 4.x.
 is *0.0%*. Each state shows its own number from the engine, never 1 minus the others, because the engine can hold an observed state as 0.99999994 while the other one is exactly 0. Until [#2923](https://github.com/UnBBayes/unbbayes/issues/2923) is fixed, a very improbable state can also show
 *0.0%*, because the engine loses it. A percentage always has its state beside it: *no 55.6%*. *Options › Nodes and names* sets the decimals, from 0 to 4.
 
+A value that can't be a probability is a mistake, and it has to be seen: *150.0%* shows as it is, never cut to 100. Just
+outside, where rounding would hide it, it is *>100.0%* or *<0.0%*. One that isn't a number shows as *?*, and a screen reader says *not a number*.
+
 **When a change counts.** One rule for Core and the MEBN editor:
 
 - One value counts at once, and **Undo** takes it back: a table cell, a name, a state, an observation.
@@ -146,10 +149,13 @@ is one step, so one undo brings all of it back.
 |---|---|
 | **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
-| **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
+| **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter, which looks in names and short names. Choosing a node brings it into view. The order is *As on the canvas*: top to bottom, and left to right in each row |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100% |
 | **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
+
+**An empty list says why.** A network without nodes shows *No nodes yet.* and no filter. A filter that finds nothing shows
+*No nodes match "zzz"*, with what was typed, as *Open example* does.
 
 **Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
@@ -527,6 +533,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | if you test · best choice for each result | se testar · melhor escolha por resultado |
 | Decide Seismic test? first | Decida Teste sísmico? primeiro |
 | Show only some nodes… · Show only its neighbours | Mostrar só alguns nós… · Mostrar só os vizinhos |
+| No nodes yet. · No nodes match "zzz" · not a number | Nenhum nó ainda. · Nenhum nó corresponde a "zzz" · não é um número |
 | Order: As on the canvas · Alphabetical · As in the file | Ordem: Como na rede · Alfabética · Como no arquivo |
 | Observed nodes on top · Open all · Close all | Observados no topo · Abrir todos · Fechar todos |
 | How it was calculated… · Test its accuracy… | Como foi calculado… · Testar a acurácia… |
@@ -576,6 +583,8 @@ keyboard. *View › Keys* hides it.
 
 **Focus** is an outline 2 px wide in the text colour, 3 px outside the part, so it is never mistaken for the blue of
 *selected* or the green of *observed*. After an observation, the focus stays on the state.
+In rows and text tabs, which touch each other, the outline is inside the part. A list that has the focus always shows it:
+on the selected row, or on the first row when none is selected.
 
 ![After: the window at 640 × 400, which is what text at 200% leaves of 1280 × 800](../assets/design/core-5/light/25-small.png#only-light)
 ![After: the window at 640 × 400, which is what text at 200% leaves of 1280 × 800](../assets/design/core-5/dark/25-small.png#only-dark)

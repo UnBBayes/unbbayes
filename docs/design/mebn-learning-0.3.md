@@ -112,7 +112,7 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
 - **All problems are listed at once,** each with its count.
 - **Who is left out** compares the rows left out with the rows kept, on the column where they differ most. When the difference
   is large, the card turns to the warning colours and names the group: *Almost all of the rows left out are …*. Leaving
-  rows out is not neutral, and a count alone hides that.
+  rows out is not neutral, and a count alone hides that. *missing* counts as a state here, like any other.
 - Rows that belong to a left-out row go too, and the table says how many.
 
 ### 2. Columns
