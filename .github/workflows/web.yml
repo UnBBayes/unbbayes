@@ -121,8 +121,27 @@ jobs:
       - name: Install the core and the MCP module
         run: tools/release/web/install-pinned.sh
 
+      # The tests start PostgreSQL with Testcontainers, which fetches what it lacks from Docker Hub, with no fallback: a 403
+      # there failed this job (#3202). It uses an image that is already here, so this one comes from a mirror, under the name
+      # the tests ask for (PostgresTestDatabase, SignInServer).
+      - name: Fetch PostgreSQL for the tests
+        id: postgres
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker tag "$image" postgres:17-alpine
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      # Testcontainers' clean-up container (testcontainers/ryuk, also from Docker Hub) stays off: this runner is thrown away.
+      # Only here and in web-release.yml; on a developer's computer it still cleans up.
       - name: Test the server
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
         run: mvn -B test -f web/server/pom.xml
+
+      - name: Nothing else came from Docker Hub
+        env:
+          IMAGE: ${{ steps.postgres.outputs.image }}
+        run: tools/ci/hub-pulls.sh "$IMAGE"
 
       - name: Upload test reports
         if: failure()

@@ -255,7 +255,9 @@ SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
 Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
 the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
 
-The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker. In CI, the job fetches the image for them from a mirror
+first, and its last step fails if anything else came from Docker Hub. For a new image or tag in the tests, add it to the step
+*Fetch PostgreSQL for the tests* in `web.yml` and `web-release.yml`.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of

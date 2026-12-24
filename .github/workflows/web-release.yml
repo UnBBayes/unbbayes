@@ -86,9 +86,17 @@ jobs:
       - name: Install the core and the MCP module
         run: tools/release/web/install-pinned.sh
 
+      # from a mirror, not from Docker Hub, as the server job in web.yml does (#3202)
+      - name: Fetch PostgreSQL for the tests
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker tag "$image" postgres:17-alpine
+
       # the server's tests (the PostgreSQL ones use Docker, which the runner has) and the client's
       # Vitest run, then the jar with the editor inside
       - name: Build and test the jar
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
         run: mvn -B -Pclient -Dunbbayes.commit="$(git rev-parse --short HEAD)" verify -f web/server/pom.xml
 
       - name: Browser tests
