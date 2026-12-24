@@ -85,7 +85,8 @@ headline is about those: *On later months, it predicts 4 of 5 columns better tha
 - **Learning sees nothing of the test period.** The groups of numbers, the frequent values and the columns that are kept come from the earlier rows, and no link is followed to
   a later row: a flight doesn't read later flights of the same plane. The 20 random halves are halves of the days to learn from.
 - **To test one value, the model may read the other rows of the same months,** because the question is to fill in this value, given the others.
-- **Ranges resample whole days,** and *Better* and *Worse* need at least 30 days in the test. Rows of one day are alike.
+- **Ranges resample whole days,** and *Better* and *Worse* need at least 30 days in the test. Rows of one day are alike. The test is one period, so the range
+  doesn't say how much other months would differ.
 - **Random days come second.** The report also hides random days of all the months, in five rounds. They have similar days around them that the model has already seen, so they can look
   better than real use. A column that is better on random days and worse on later ones has probably changed.
 - **A table with no date that leads to none,** such as the planes, isn't tested on later rows. Its rows are used in every period: *We assume these values were known from the start.*

@@ -185,7 +185,7 @@ def row_days(schema: Schema, skel: Skeleton, column: DateColumn) -> dict[str, np
                     values[f.src], changed = new, True
 
     passed_on(days)
-    unknown[column.table] = days[column.table] == 0
+    unknown[column.table] = ~own  # also when the row points to one with a date, such as the flight before
     passed_on(unknown)
     return {t: np.where(unknown[t], -1, days[t]) for t in days}
 

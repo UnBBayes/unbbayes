@@ -155,6 +155,25 @@ def test_a_date_that_cannot_be_read_is_neither_learned_from_nor_scored(tmp_path)
     )
 
 
+def test_an_empty_date_is_not_taken_from_a_row_of_the_same_table(tmp_path):
+    """Each flight points to the one before. The first flight of the test period has no date, and may not pass as one of the day before."""
+    flights = [
+        {"id": f"f{i}", "before": f"f{max(i - 1, 0)}", "day": day(i // 2), "Late": "yn"[i % 3 == 0]} for i in range(360)
+    ]
+    first = 240  # 2023-05-01
+    assert flights[first]["day"] == "2023-05-01"
+    flights[first]["day"] = ""
+    legs = [{"id": f"l{i}", "flight": f"f{i}", "Full": "yn"[i % 2]} for i in range(360)]
+    links = [("Flight", "before", "Flight"), ("Leg", "flight", "Flight")]
+    tables = loaded(write(tmp_path / "t", {"Flight": flights, "Leg": legs}, {"Flight": "id", "Leg": "id"}, links))
+    days, said = groups_of(tables)
+    assert said["not_read"] == {"Flight": 1, "Leg": 1}
+    for table in ("Flight", "Leg"):
+        assert np.flatnonzero(days.of[table] == NOT_READ).tolist() == [first]
+    for columns, hide in heldout.plan(tables, days=days).all_rounds():
+        assert hide[NOT_READ] and not columns["Flight.Late"][1][first]
+
+
 def a_report(tables, planned, said) -> dict:
     done = learndata.scores(tables, planned.tested) | {"dates": said}
     done["random_days"] = learndata.scores(tables, planned.random_days.tested)
