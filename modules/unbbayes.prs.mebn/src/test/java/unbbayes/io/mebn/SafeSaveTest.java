@@ -177,6 +177,38 @@ public class SafeSaveTest {
 		}
 	}
 
+	/** An old file that can't be put back isn't deleted: it stays in the temporary folder, and the message says where. */
+	@Test
+	public void anOldFileThatCannotBePutBackIsKept() throws Exception {
+		File owl = new File(folder, "a.owl");
+		Files.write(owl.toPath(), bytes("old owl"));
+		Files.write(folder.toPath().resolve("a.ubf"), bytes("old ubf"));
+		try {
+			SafeSave.write(new File(folder, "a.ubf"), file -> {
+				Files.write(file.toPath().resolveSibling("a.owl"), bytes("new owl"));
+				Files.write(file.toPath(), bytes("new ubf"));
+			}, (from, to) -> {
+				if (from.endsWith("new/a.ubf") || from.endsWith("old/a.owl")) {
+					throw new IOException("held by another program");
+				}
+				Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			});
+			fail("a.ubf can't be replaced");
+		} catch (SafeSave.OldFilesKeptException e) {
+			assertEquals("held by another program", e.getCause().getMessage());
+			Map<String, String> left = contents();
+			assertEquals("new owl", left.remove("a.owl"));
+			assertEquals("old ubf", left.remove("a.ubf"));
+			assertEquals(left.toString(), 1, left.size());
+			File old = new File(new File(folder, left.keySet().iterator().next()), "old");
+			assertTrue(e.getMessage(), e.getMessage().contains("a.owl") && e.getMessage().contains(old.getPath()));
+			assertFalse(e.getMessage(), e.getMessage().contains("a.ubf") || e.getMessage().contains("{"));
+			assertEquals("[a.owl]", Arrays.toString(old.list()));
+			assertEquals("old owl", new String(Files.readAllBytes(new File(old, "a.owl").toPath()), StandardCharsets.UTF_8));
+			assertEquals("[old]", Arrays.toString(old.getParentFile().list()));
+		}
+	}
+
 	/** Old files that are links stay links, and a model saved in a linked folder opens again. */
 	@Test
 	public void linksStayLinks() throws Exception {

@@ -8,10 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+
+import unbbayes.io.mebn.resources.IoMebnResources;
+import unbbayes.util.ResourceController;
 
 /**
  * Saves a model that is several files (X.ubf, X.owl and X.repository) so that a save that fails leaves every old file as it
@@ -20,13 +24,29 @@ import java.util.UUID;
  * <p>
  * The files are written to a new folder beside the target, under their real names, because X.ubf says the name of its X.owl.
  * Only when all of them are complete do they replace the old ones, and the target itself comes last. If one can't be
- * replaced, those that were are put back. The core's AtomicFileWrite does this for one file, and isn't public.
+ * replaced, those that were are put back; an old file that can't be put back stays in the new folder, and the message says
+ * where. The core's AtomicFileWrite does this for one file, and isn't public.
  */
 final class SafeSave {
 
 	/** Writes the target, and any other file beside it, into the folder of the file it is given. */
 	interface Writer {
 		void write(File file) throws IOException;
+	}
+
+	/** Moves one file over another. */
+	interface Mover {
+		void move(Path from, Path to) throws IOException;
+	}
+
+	/** Old files couldn't be put back after a failed save. The message says where they are. */
+	static final class OldFilesKeptException extends IOException {
+		private static final long serialVersionUID = 1L;
+
+		OldFilesKeptException(List<String> names, Path folder, Exception cause) {
+			super(MessageFormat.format(ResourceController.newInstance().getBundle(IoMebnResources.class.getName())
+					.getString("OldFilesKept"), String.join(", ", names), folder), cause);
+		}
 	}
 
 	private SafeSave() {
@@ -37,26 +57,39 @@ final class SafeSave {
 	 * @param writer writes everything to the folder of the file it is given, which has the target's name
 	 * @throws FileNotFoundException if the target's folder doesn't exist, or it or an old file can't be written
 	 * @throws IOException whatever the writer throws, or a failed replacement. The old files are as they were
+	 * @throws OldFilesKeptException if an old file couldn't be put back after a failed replacement
 	 */
 	static void write(File target, Writer writer) throws IOException {
+		write(target, writer, SafeSave::move);
+	}
+
+	/** The same, with another way to move the files, for the tests. */
+	static void write(File target, Writer writer, Mover mover) throws IOException {
 		File folder = target.getAbsoluteFile().getParentFile();
 		if (folder == null || !folder.isDirectory() || !folder.canWrite()) {
 			throw new FileNotFoundException(target.getAbsolutePath() + " (its folder does not exist or cannot be written)");
 		}
 		Path staging = new File(folder, ".unbbayes-save-" + UUID.randomUUID()).toPath();
+		Path written = staging.resolve("new");
+		Path old = staging.resolve("old");
+		boolean keepOld = false;
 		try {
-			Path written = Files.createDirectory(staging).resolve("new");
-			Path old = Files.createDirectory(staging.resolve("old"));
+			Files.createDirectory(staging);
+			Files.createDirectory(old);
 			Files.createDirectory(written);
 			writer.write(new File(written.toFile(), target.getName()));
-			replace(written, old, folder.toPath(), target.getName());
+			replace(written, old, folder.toPath(), target.getName(), mover);
+		} catch (OldFilesKeptException e) {
+			keepOld = true; // the only copies of the user's old files
+			throw e;
 		} finally {
-			deleteFolder(staging.toFile());
+			deleteFolder(keepOld ? written.toFile() : staging.toFile());
 		}
 	}
 
 	/** Moves the new files over the old ones, the one called {@code last} after all others. Undoes it all if one fails. */
-	private static void replace(Path written, Path old, Path folder, String last) throws IOException {
+	private static void replace(Path written, Path old, Path folder, String last, Mover mover)
+			throws IOException {
 		List<String> names = new ArrayList<String>();
 		for (File file : filesOf(written.toFile())) {
 			if (!file.getName().equals(last)) {
@@ -79,26 +112,41 @@ final class SafeSave {
 		try {
 			for (String name : names) {
 				replaced.add(name);
-				move(written.resolve(name), destination(folder, name));
+				mover.move(written.resolve(name), destination(folder, name));
 			}
-		} catch (IOException e) {
-			for (String name : replaced) {
-				undo(old.resolve(name), written.resolve(name), destination(folder, name), e);
+		} catch (IOException | RuntimeException e) {
+			List<String> kept = new ArrayList<String>();
+			for (String name : names) {
+				if (!replaced.contains(name)) {
+					old.resolve(name).toFile().delete(); // the file itself is still in its place
+				} else if (!undo(old.resolve(name), written.resolve(name), folder, name, mover, e)) {
+					kept.add(name);
+				}
+			}
+			if (!kept.isEmpty()) {
+				throw new OldFilesKeptException(kept, old, e);
 			}
 			throw e;
 		}
 	}
 
-	/** Puts one old file back, or takes a new one away where there was none. */
-	private static void undo(Path old, Path written, Path destination, IOException cause) {
+	/**
+	 * Puts one old file back, or takes a new one away where there was none.
+	 * @return false if there is an old file that couldn't be put back
+	 */
+	private static boolean undo(Path old, Path written, Path folder, String name, Mover mover, Exception cause) {
+		boolean hadOld = Files.exists(old);
 		try {
-			if (Files.exists(old)) {
-				move(old, destination);
+			Path destination = destination(folder, name);
+			if (hadOld) {
+				mover.move(old, destination);
 			} else if (!Files.exists(written)) { // it had been moved
 				Files.deleteIfExists(destination);
 			}
-		} catch (IOException e) {
+			return true;
+		} catch (IOException | RuntimeException e) {
 			cause.addSuppressed(e);
+			return !hadOld;
 		}
 	}
 
