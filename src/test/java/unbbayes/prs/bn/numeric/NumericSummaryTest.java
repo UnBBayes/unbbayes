@@ -1,0 +1,360 @@
+package unbbayes.prs.bn.numeric;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.DoubleUnaryOperator;
+
+import org.junit.Test;
+
+import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
+
+/** What is believed about a number inside its bins, compared with direct integration (#2803, part 4c). */
+public class NumericSummaryTest {
+
+	private static final List<String> YES_NO = Arrays.asList("true", "false");
+	private static final Map<ProbabilisticNode, NumericFinding> NOTHING = Collections.emptyMap();
+
+	private ProbabilisticNetwork network = new ProbabilisticNetwork("summary");
+
+	private <T extends Node> T add(T node, String name, List<String> states, Node... parents) {
+		node.setName(name);
+		states.forEach(node::appendState);
+		if (node instanceof IRandomVariable) {
+			((PotentialTable) ((IRandomVariable) node).getProbabilityFunction()).addVariable(node);
+		}
+		network.addNode(node);
+		for (Node parent : parents) {
+			try {
+				network.addEdge(new Edge(parent, node));
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		}
+		return node;
+	}
+
+	private static void set(Node node, double... cells) {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		for (int i = 0; i < cells.length; i++) {
+			table.setValue(i, (float) cells[i]);
+		}
+	}
+
+	private ProbabilisticNode yesNo(String name, double yes) {
+		ProbabilisticNode node = add(new ProbabilisticNode(), name, YES_NO);
+		set(node, yes, 1 - yes);
+		return node;
+	}
+
+	private static ParentTypes types(Node... parents) {
+		Map<String, NumericType> numbers = new HashMap<String, NumericType>();
+		Map<String, List<String>> states = new HashMap<String, List<String>>();
+		for (Node parent : parents) {
+			NumericPart part = parent instanceof ProbabilisticNode ? ((ProbabilisticNode) parent).getNumericPart() : null;
+			if (part != null) {
+				numbers.put(parent.getName(), part.getType());
+			} else {
+				states.put(parent.getName(), YES_NO);
+			}
+		}
+		return ParentTypes.of(numbers, states);
+	}
+
+	private ProbabilisticNode number(String name, NumericType type, String text, List<Double> edges, int bins, Node... parents) {
+		ProbabilisticNode node = add(new ProbabilisticNode(), name, Arrays.asList("not computed"), parents);
+		node.setNumericPart(NumericPart.numeric(type, NumericParser.numeric(text, type, types(parents)), edges, bins));
+		return node;
+	}
+
+	private ProbabilisticNode real(String name, String text, int bins, Node... parents) {
+		return number(name, NumericType.REAL, text, Collections.<Double>emptyList(), bins, parents);
+	}
+
+	private ProbabilisticNode child(String name, String text, Node... parents) {
+		ProbabilisticNode node = add(new ProbabilisticNode(), name, YES_NO, parents);
+		node.setNumericPart(NumericPart.discrete(NumericParser.discrete(text, YES_NO, types(parents))));
+		return node;
+	}
+
+	/** Calculates with values and ranges of numbers and, for other nodes, the state that was found. */
+	private NumericSummary summary(ProbabilisticNode node, Map<ProbabilisticNode, NumericFinding> findings, Object... states) {
+		NumericEvidence evidence = NumericEvidence.of(network, findings);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+		algorithm.run();
+		evidence.enter();
+		for (int i = 0; i < states.length; i += 2) {
+			((TreeVariable) evidence.copyOf((Node) states[i])).addFinding((Integer) states[i + 1]);
+		}
+		algorithm.propagate();
+		evidence.check(algorithm);
+		NumericSummary summary = evidence.summary(node);
+		if (findings.get(node) == null) { // at the edges it says what the engine says
+			double[] beliefs = evidence.beliefs(node);
+			BinEdges edges = node.getNumericPart().getEdges();
+			double sum = 0;
+			for (int i = 0; i < beliefs.length; i++) {
+				assertEquals("below " + edges.getEdge(i), sum, summary.below(edges.getEdge(i)), 2e-6);
+				sum += beliefs[i];
+			}
+		}
+		return summary;
+	}
+
+	private static double normal(double x, double mean, double sd) {
+		return Math.exp(-0.5 * (x - mean) * (x - mean) / sd / sd) / sd / Math.sqrt(2 * Math.PI);
+	}
+
+	/** Compares with the integral of a function that is in proportion to the density. */
+	private static void check(String what, NumericSummary summary, double low, double high, DoubleUnaryOperator density, double error,
+			double chanceError, double... limits) {
+		int count = 400000;
+		double step = (high - low) / count;
+		double[] below = new double[count + 1];
+		double sum = 0;
+		for (int i = 0; i < count; i++) {
+			double x = low + (i + 0.5) * step;
+			double each = density.applyAsDouble(x);
+			sum += each * x;
+			below[i + 1] = below[i] + each;
+		}
+		double all = below[count];
+		assertEquals(what + ": average", sum / all, summary.average(), error);
+		double[] ends = summary.between(0.9);
+		for (int side = 0; side < 2; side++) {
+			int at = Arrays.binarySearch(below, all * (side == 0 ? 0.05 : 0.95));
+			assertEquals(what + ": end " + side + " of 9 in 10", low + (at < 0 ? -at - 1 : at) * step, ends[side], error);
+		}
+		for (double limit : limits) {
+			double right = below[(int) Math.round((limit - low) / step)] / all;
+			assertEquals(what + ": below " + limit, right, summary.below(limit), chanceError);
+			assertEquals(what + ": from " + limit, 1 - right, summary.chanceFrom(limit), chanceError);
+		}
+	}
+
+	/** Every row's shape is known, so nothing is lost inside a bin, however few there are. */
+	@Test
+	public void aMachine() {
+		for (int bins : new int[] { 3, 8, 32 }) {
+			network = new ProbabilisticNetwork("summary");
+			ProbabilisticNode faulty = yesNo("Faulty", 0.1);
+			ProbabilisticNode heat = real("Heat", "case { Faulty = true -> normal(85, 10); else -> normal(60, 5) }", bins, faulty);
+			ProbabilisticNode alarm = child("Alarm", "case { Heat >= 90 -> true; else -> false }", heat);
+			NumericTables.compute(network);
+			DoubleUnaryOperator density = x -> 0.1 * normal(x, 85, 10) + 0.9 * normal(x, 60, 5);
+			check("nothing observed", summary(heat, NOTHING), 0, 200, density, 0.002, 1e-5, 20, 58, 90, 110, 130);
+			check("alarm", summary(heat, NOTHING, alarm, 0), 0, 200, x -> x < 90 ? 0 : density.applyAsDouble(x), 0.002, 1e-5, 85, 95, 110);
+			check("range", summary(heat, Collections.singletonMap(heat, NumericFinding.range(80, 92))), 0, 200,
+					x -> x < 80 || x > 92 ? 0 : density.applyAsDouble(x), 0.002, 1e-5, 79, 81, 91, 93);
+			check("not faulty, from 115", summary(heat, Collections.singletonMap(heat,
+					NumericFinding.range(115, Double.POSITIVE_INFINITY)), faulty, 1), 100, 130, x -> x < 115 ? 0 : normal(x, 60, 5), 0.002,
+					1e-4, 114, 115.2, 116);
+			// 60 standard deviations out a density is 0, but not its logarithm. The mean of such a tail is z + 1 / z - 2 / z^3
+			NumericSummary far = summary(heat, Collections.singletonMap(heat, NumericFinding.range(360, Double.POSITIVE_INFINITY)), faulty, 1);
+			assertEquals(60 + 5 * (60 + 1 / 60.0 - 2 / 216000.0), far.average(), 1e-3);
+			assertEquals(1 - Math.exp(-60 * 0.02 - 0.0002), far.below(360.1), 1e-3);
+		}
+	}
+
+	/** A small chance keeps its digits: it isn't 1 minus something. */
+	@Test
+	public void aSmallChance() {
+		ProbabilisticNode x = real("X", "normal(0, 1)", 32);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(x, NOTHING);
+		assertEquals(1, summary.chanceFrom(9) / 1.1285884e-19, 1e-4);
+		assertEquals(1, summary.below(-9) / 1.1285884e-19, 1e-4);
+		assertEquals(0, summary.below(Double.NEGATIVE_INFINITY), 0);
+		assertEquals(1, summary.below(Double.POSITIVE_INFINITY), 0);
+		assertTrue(Double.isNaN(summary.below(Double.NaN)));
+	}
+
+	@Test
+	public void wholeNumbers() {
+		for (int bins : new int[] { 3, 40 }) {
+			network = new ProbabilisticNetwork("summary");
+			ProbabilisticNode late = yesNo("Late", 0.25);
+			ProbabilisticNode count = number("Count", NumericType.whole(0, 39), "case { Late = true -> uniform(10, 29); else -> uniform(0, 19) }",
+					Collections.<Double>emptyList(), bins, late);
+			NumericTables.compute(network);
+			NumericSummary summary = summary(count, NOTHING);
+			double sum = 0;
+			double average = 0;
+			for (int n = 0; n < 40; n++) {
+				assertEquals("below " + n, sum, summary.below(n), 1e-6);
+				assertEquals("below " + (n - 0.5), sum, summary.below(n - 0.5), 1e-6);
+				assertEquals("from " + n, 1 - sum, summary.chanceFrom(n), 1e-6);
+				double each = (n >= 10 && n < 30 ? 0.25 / 20 : 0) + (n < 20 ? 0.75 / 20 : 0);
+				sum += each;
+				average += n * each;
+			}
+			assertEquals(average, summary.average(), 1e-5);
+			// up to 1: 0.075. Up to 25: 0.95; a little less than that needs 25 too
+			assertArrayEquals(new double[] { 1, 25 }, summary.between(0.8999), 0);
+			assertNull(summary.getWideStep());
+		}
+	}
+
+	@Test
+	public void decisions() {
+		ProbabilisticNode broken = yesNo("Broken", 0.2);
+		DecisionNode on = add(new DecisionNode(), "On", YES_NO);
+		ProbabilisticNode heat = real("Heat", "case { On = true and Broken = false -> normal(30, 4); else -> normal(20, 3) }", 5, on, broken);
+		ProbabilisticNode warm = child("Warm", "case { Heat > 25 -> true; else -> false }", heat);
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), warm, on);
+		set(value, 10, 0, 12, 1);
+		NumericTables.compute(network);
+		DoubleUnaryOperator switchedOn = x -> 0.8 * normal(x, 30, 4) + 0.2 * normal(x, 20, 3);
+		DoubleUnaryOperator off = x -> normal(x, 20, 3);
+		check("on", summary(heat, NOTHING, on, 0), 0, 60, switchedOn, 0.001, 1e-5, 15, 22, 25, 33);
+		check("off", summary(heat, NOTHING, on, 1), 0, 60, off, 0.001, 1e-5, 15, 22, 25, 33);
+		// the engine counts each option of an open decision the same
+		check("open", summary(heat, NOTHING), 0, 60, x -> switchedOn.applyAsDouble(x) + off.applyAsDouble(x), 0.001, 1e-5, 15, 22, 25, 33);
+		check("warm", summary(heat, NOTHING, on, 0, warm, 0), 0, 60, x -> x < 25 ? 0 : switchedOn.applyAsDouble(x), 0.001, 1e-5, 24, 26, 33);
+	}
+
+	/** Evidence far out, in a wide bin, on a node that uses the value: the answer is off, and more bins there repair it. */
+	@Test
+	public void aWideStep() {
+		ProbabilisticNode heat = real("Heat", "normal(80, 15)", 32);
+		ProbabilisticNode reading = real("Reading", "normal(Heat, 2)", 32, heat);
+		ProbabilisticNode light = child("Light", "case { Reading >= 128 -> true; else -> false }", reading);
+		NumericTables.compute(network);
+		assertNull(summary(heat, NOTHING).getWideStep());
+		assertNull("it is known", summary(heat, value(heat, 130)).getWideStep());
+		check("80", summary(heat, value(reading, 80)), 0, 160, x -> normal(x, 80, 15) * normal(80, x, 2), 0.5, 0.05, 79, 81);
+		NumericSummary off = summary(heat, value(reading, 130));
+		assertTrue("not near 125.9: " + off.between(0.9)[0], off.between(0.9)[0] < 115);
+		double[] wide = off.getWideStep();
+		assertTrue(Arrays.toString(wide), wide[0] < 115 && wide[1] == Double.POSITIVE_INFINITY);
+		assertTrue("evidence further down", summary(heat, NOTHING, light, 0).getWideStep() != null);
+
+		List<Double> more = new ArrayList<Double>();
+		for (double edge = 108; edge <= 142; edge++) {
+			more.add(edge);
+		}
+		heat.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("normal(80, 15)", NumericType.REAL, types()), more,
+				67));
+		NumericTables.compute(network);
+		NumericSummary fine = summary(heat, value(reading, 130));
+		assertNull("after adding steps", fine.getWideStep());
+		check("130", fine, 60, 200, x -> normal(x, 80, 15) * normal(130, x, 2), 0.35, 0.05, 125, 131);
+		check("80 as before", summary(heat, value(reading, 80)), 0, 160, x -> normal(x, 80, 15) * normal(80, x, 2), 0.5, 0.05, 79, 81);
+	}
+
+	/** A comparison with a constant is exact in a wide bin too, so nothing is reported. */
+	@Test
+	public void aLimitNeedsNoMoreSteps() {
+		ProbabilisticNode heat = real("Heat", "normal(80, 15)", 8);
+		ProbabilisticNode alarm = child("Alarm", "case { Heat >= 120 -> true; else -> false }", heat);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(heat, NOTHING, alarm, 0);
+		assertNull(summary.getWideStep());
+		check("alarm", summary, 0, 240, x -> x < 120 ? 0 : normal(x, 80, 15), 0.002, 1e-4, 121, 130);
+	}
+
+	private static Map<ProbabilisticNode, NumericFinding> value(ProbabilisticNode node, double value) {
+		return Collections.singletonMap(node, NumericFinding.value(value));
+	}
+
+	@Test
+	public void theMiddleCanBeZero() {
+		ProbabilisticNode x = real("X", "normal(0, 1)", 3);
+		NumericTables.compute(network);
+		assertArrayEquals(new double[2], summary(x, NOTHING).between(0), 1e-6);
+	}
+
+	@Test
+	public void anObservedValue() {
+		ProbabilisticNode x = real("X", "normal(0, 1)", 4);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(x, value(x, 0.3));
+		assertEquals(0.3, summary.average(), 0);
+		assertArrayEquals(new double[] { 0.3, 0.3 }, summary.between(0.9), 0);
+		assertEquals("less than 0.3", 0, summary.below(0.3), 0);
+		assertEquals(1, summary.below(0.31), 0);
+		assertEquals(1, summary.chanceFrom(0.3), 0);
+	}
+
+	/** Nothing is known inside a bin that was written by hand. */
+	@Test
+	public void writtenBins() {
+		ProbabilisticNode isNew = yesNo("New", 0.4);
+		ProbabilisticNode age = number("Age", NumericType.real(0, 20),
+				"case { New = true -> uniform(0, 5); else -> bins { 0..5: 0.1, 5..10: 0.4, 10..20: 0.5 } }", Collections.<Double>emptyList(),
+				4, isNew);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(age, NOTHING);
+		assertFalse(summary.isKnownInside());
+		assertEquals(0.4 + 0.6 * 0.1, summary.below(5), 1e-6);
+		assertEquals(0.3, summary.chanceFrom(10), 1e-6);
+		assertTrue(Double.isNaN(summary.below(7)) && Double.isNaN(summary.chanceFrom(7)) && Double.isNaN(summary.average()));
+		assertTrue(Double.isNaN(summary.between(0.9)[0]));
+		NumericSummary isKnown = summary(age, NOTHING, isNew, 0);
+		assertTrue("the other row is out", isKnown.isKnownInside());
+		assertEquals(2.5, isKnown.average(), 1e-6);
+	}
+
+	/** The rows are the ones that filled the copy's tables, also if a table further up was changed without calculating again. */
+	@Test
+	public void aTableThatChangedAbove() {
+		ProbabilisticNode faulty = yesNo("Faulty", 0.1);
+		ProbabilisticNode heat = real("Heat", "case { Faulty = true -> normal(85, 10); else -> normal(60, 5) }", 3, faulty);
+		ProbabilisticNode cost = real("Cost", "normal(10 * Heat, 20)", 6, heat);
+		NumericTables.compute(network);
+		set(faulty, 0.7, 0.3);
+		NumericEvidence evidence = NumericEvidence.of(network, NOTHING);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+		algorithm.run();
+		NumericSummary summary = evidence.summary(cost);
+		// each row's distribution gives the row that is in the table
+		NumericTables tables = NumericTables.forEvidence(evidence.getNetwork(), Collections.<Node, NumericFinding>emptyMap());
+		NumericDistribution[] rows = tables.rowsOf(evidence.copyOf(cost));
+		PotentialTable table = ((ProbabilisticNode) evidence.copyOf(cost)).getProbabilityFunction();
+		BinEdges edges = tables.edgesOf(evidence.copyOf(cost));
+		double average = 0;
+		for (int row = 0; row < rows.length; row++) {
+			for (int bin = 0; bin < edges.getBinCount(); bin++) {
+				assertEquals(table.getValue(row * edges.getBinCount() + bin), rows[row].probability(edges.getEdge(bin), edges.getEdge(bin + 1)), 1e-6);
+			}
+			average += evidence.beliefs(heat)[row] * rows[row].mean();
+		}
+		assertEquals(average, summary.average(), 1e-2);
+		assertEquals(10 * (0.7 * 85 + 0.3 * 60), summary.average(), 5);
+	}
+
+	@Test
+	public void refusals() {
+		ProbabilisticNode x = real("X", "normal(0, 1)", 4);
+		ProbabilisticNode other = yesNo("Other", 0.5);
+		NumericTables.compute(network);
+		NumericEvidence evidence = NumericEvidence.of(network, NOTHING);
+		for (ProbabilisticNode node : new ProbabilisticNode[] { x, other }) {
+			try {
+				evidence.summary(node);
+				fail(node.getName());
+			} catch (NumericModelException e) {
+				assertTrue(e.getMessage(), e.getMessage().startsWith(node.getName() + ": "));
+			}
+		}
+	}
+}

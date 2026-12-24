@@ -181,7 +181,7 @@ bar        at n = below(n + 1) − below(n)
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.
-- **Time:** the card has 0.1 s. With a very large table the curve may need more. Then it is calculated outside the window's thread, and the average comes first.
+- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So from some 2,000 combinations on, all this is calculated outside the window's thread, and the average comes first.
 
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/light/30-whole-numbers.png#only-light)
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/dark/30-whole-numbers.png#only-dark)
@@ -492,7 +492,8 @@ classDiagram
         +average() double
         +between(share) double[]
         +chanceFrom(value) double
-        +approximate() boolean
+        +isKnownInside() boolean
+        +getWideStep() double[]
     }
     class NumberCard {
         <<view>>
@@ -514,7 +515,7 @@ classDiagram
     KnownPanel --> NumericSummary
 ```
 
-- **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` and `between()` are empty, and `below()` answers only at the ends of steps.
+- **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` and `between()` are NaN, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. Whether an answer is approximate comes from `AnswerPrecision`, and `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.

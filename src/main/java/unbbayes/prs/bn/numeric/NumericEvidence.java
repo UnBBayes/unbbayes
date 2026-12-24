@@ -1,11 +1,14 @@
 package unbbayes.prs.bn.numeric;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTree;
@@ -208,6 +211,73 @@ public final class NumericEvidence {
 			beliefs[present[i]] += variable.getMarginalAt(i);
 		}
 		return beliefs;
+	}
+
+	/**
+	 * Call it after {@link #check}. Not for a node that isn't a number.
+	 * @param node a node of the network that this was made from
+	 * @return what is believed about the number, also inside its bins
+	 * @throws NumericModelException if there is no junction tree, and so no beliefs about a node together with its parents
+	 */
+	public NumericSummary summary(ProbabilisticNode node) {
+		Node twin = copies.get(node);
+		if (twin == null || node.getNumericPart() == null || !node.getNumericPart().isNumeric()) {
+			throw new NumericModelException(node.getName() + ": it isn't a number of this network.");
+		}
+		NumericFinding finding = findings.get(node);
+		if (finding != null && finding.isValue()) {
+			return new NumericSummary(finding.getLow());
+		}
+		return new NumericSummary(tables.edgesOf(twin), tables.rowsOf(twin), jointBeliefs(twin),
+				AnswerPrecision.isValueUsedByEvidence(node, findings, copies));
+	}
+
+	/** @return the belief in each cell of the node's table: the state of the node and of all its parents together */
+	private double[] jointBeliefs(Node twin) {
+		PotentialTable family = table(twin);
+		List<INode> variables = new ArrayList<INode>();
+		int[] familyStrides = new int[family.getVariablesSize()];
+		int size = 1;
+		for (int i = 0; i < familyStrides.length; i++) {
+			variables.add(family.getVariableAt(i));
+			familyStrides[i] = size;
+			size *= family.getVariableAt(i).getStatesSize();
+		}
+		Clique smallest = null;
+		if (copy.getJunctionTree() != null) {
+			for (Clique clique : copy.getJunctionTree().getCliques()) {
+				if (clique.getNodes().containsAll(variables) && (smallest == null
+						|| clique.getProbabilityFunction().tableSize() < smallest.getProbabilityFunction().tableSize())) {
+					smallest = clique;
+				}
+			}
+		}
+		if (smallest == null) {
+			throw new NumericModelException(twin.getName() + ": this way to calculate gives only the probability of each bin.");
+		}
+		PotentialTable cells = smallest.getProbabilityFunction();
+		int[] sizes = new int[cells.getVariablesSize()];
+		int[] strides = new int[sizes.length];
+		for (int i = 0; i < sizes.length; i++) {
+			sizes[i] = cells.getVariableAt(i).getStatesSize();
+			int at = variables.indexOf(cells.getVariableAt(i));
+			strides[i] = at < 0 ? 0 : familyStrides[at];
+		}
+		double[] result = new double[size];
+		int[] state = new int[sizes.length];
+		int to = 0;
+		for (int from = 0; from < cells.tableSize(); from++) {
+			result[to] += cells.getValue(from);
+			for (int i = 0; i < sizes.length; i++) {
+				to += strides[i];
+				if (++state[i] < sizes[i]) {
+					break;
+				}
+				to -= strides[i] * sizes[i];
+				state[i] = 0;
+			}
+		}
+		return result;
 	}
 
 	/**
