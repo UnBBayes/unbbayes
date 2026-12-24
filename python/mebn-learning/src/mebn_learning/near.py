@@ -11,8 +11,14 @@ returns is enough for the *same* answer as all rows with all their links and all
 
 * every value whose distribution the answer needs comes with all the values it reads, and with the rows on the way
   (a link table's row between two others);
-* a row that is only there because an included row points to it brings its own relations, but none of its values: they
-  can't change the answer.
+* a row that is only there because an included row points to it brings its own relations. Its values can't change the answer,
+  so it has none, but for the next point.
+
+**Known rows that a link doesn't need (#3230).** UnBBayes builds a table over every row that a link reads, also over the known
+ones. When all features of a value ask "is any of them ..." over a slot, a known row whose value none of them asks for changes
+nothing there, and of the known rows with a value they do ask for, one is enough. The search doesn't follow such an arc
+(:meth:`Near.needed`), so the row stays out unless something else needs it. When it is in the file for another reason, UnBBayes
+reads it over the link again: then it must come with its value (``Question.settled``), or it would be read as unknown.
 
 **A limit.** :meth:`Near.cut` makes the set smaller. It leaves out only rows that no remaining row reads: that forgets
 something known, and says nothing false. Leaving out one that is read would, since the exported model reads a missing late
@@ -27,7 +33,7 @@ from __future__ import annotations
 import heapq
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -61,6 +67,13 @@ class Question:
     used: Mapping[Node, int]  # the known values that can change the answer
     rows: frozenset[Row]  # the rows of both, and of the values that ``computed`` reads
     left_out: frozenset[Row] = frozenset()  # what a limit took away
+    # known values that ``computed`` reads over arcs it doesn't need
+    settled: Mapping[Node, int] = field(default_factory=dict)
+
+    @property
+    def known(self) -> dict[Node, int]:
+        """Every known value that the answer rests on."""
+        return {**self.settled, **self.used}
 
     @property
     def approximate(self) -> bool:
@@ -100,17 +113,18 @@ class Near:
 
     # --- links ---------------------------------------------------------------------------------------------------
 
+    def _step(self, row: Row, step: Step) -> list[Row]:
+        f, i = self._fk[step.fk], row[1]
+        if step.fwd:
+            return [(f.dst, int(self.skel.fk[f.name][i]))]
+        order, cuts = self._pointing[f.name]
+        return [(f.src, int(j)) for j in order[cuts[i] : cuts[i + 1]]]
+
     def _walk(self, start: Row, path: Path) -> list[list[Row]]:
         """The rows after each step of ``path``. The learner's rule holds at the end: a row doesn't reach itself."""
         here, stages = [start], []
         for step in path:
-            f = self._fk[step.fk]
-            if step.fwd:
-                to = [(f.dst, int(self.skel.fk[f.name][i])) for _, i in here]
-            else:
-                order, cuts = self._pointing[f.name]
-                to = [(f.src, int(j)) for _, i in here for j in order[cuts[i] : cuts[i + 1]]]
-            here = list(dict.fromkeys(to))
+            here = list(dict.fromkeys(r for h in here for r in self._step(h, step)))
             stages.append(here)
         if stages:
             stages[-1] = [r for r in here if r != start]
@@ -142,6 +156,25 @@ class Near:
 
     def parents(self, node: Node) -> list[Node]:
         return list(dict.fromkeys(n for _, _, reached in self.reads(node) for n in reached))
+
+    def _needed_of(
+        self, node: Node, path: Path, attr: str, reached: list[Node], known: Mapping[Node, int]
+    ) -> list[Node]:
+        aggs = [f.agg for f in self.features[node[0]] if (f.slot.path, f.slot.attr) == (path, attr)]
+        if any(a[0] != "ANY" for a in aggs):
+            return reached
+        missing, out = {a[1] for a in aggs}, []  # the values asked for that no known row has shown yet
+        for n in reached:
+            v = known.get(n)
+            if v is None or v in missing:
+                out.append(n)
+                missing.discard(v)
+        return out
+
+    def needed(self, node: Node, known: Mapping[Node, int]) -> list[Node]:
+        """The parents of ``node`` without the known ones that make no difference to it, given the others."""
+        found = (n for p, a, reached in self.reads(node) for n in self._needed_of(node, p, a, reached, known))
+        return list(dict.fromkeys(found))
 
     def children(self, node: Node) -> list[Node]:
         found = ((c, i) for c, back in self._readers.get(node[0], ()) for _, i in self._walk(self.row(node), back)[-1])
@@ -175,14 +208,15 @@ class Near:
                 go_up, go_down = from_reader, True
             if go_up and node not in up:
                 up.add(node)
-                todo.extend((p, True) for p in self.parents(node))
+                todo.extend((p, True) for p in self.needed(node, known))
             if go_down and node not in down:
                 down.add(node)
                 todo.extend((c, False) for c in self.children(node) if self.row(c) not in without)
-        rows = {self.row(n) for n in up} | {self.row(p) for n in up for p in self.parents(n)}
+        rows = {self.row(n) for n in up} | {self.row(p) for n in up for p in self.needed(n, known)}
         if rows & without:
             raise AssertionError("a row that was left out is still read")  # cut() leaves out only unread rows
-        return Question(asked, frozenset(up), used, frozenset(rows), without)
+        settled = {p: known[p] for n in up for p in self.parents(n) if p in known and p not in used}
+        return Question(asked, frozenset(up), used, frozenset(rows), without, settled)
 
     def cut(self, q: Question, most: int) -> Question:
         """``q`` with at most ``most`` rows: the rows farthest from the asked one go first, each only when no remaining
@@ -190,7 +224,8 @@ class Near:
         if len(q.rows) <= most:
             return q
         # who reads a row: every value that the asked one or a used one depends on, at any distance and also outside q. A
-        # known value that q doesn't need can still read a row of q, and a value that stays can depend on that one.
+        # known value that q doesn't need can still read a row of q, and a value that stays can depend on that one. So this
+        # follows every arc, also those that ``needed`` drops: a settled value must stay known, and right.
         reads: dict[Row, set[Row]] = {r: set() for r in q.rows}
         read_by: dict[Row, set[Row]] = {r: set() for r in q.rows}
         seen, above = set(), [q.asked, *q.used]
@@ -227,9 +262,9 @@ class Near:
                 waiting[s] -= 1
                 if waiting[s] == 0 and s != asked:
                     heapq.heappush(free, (-far[s], s))
-        small = self._search(q.asked, q.used, frozenset(out))
+        small = self._search(q.asked, q.known, frozenset(out))
         # rows that mattered only through one that is gone go too, and count as left out
-        return Question(q.asked, small.computed, small.used, small.rows, q.rows - small.rows)
+        return Question(q.asked, small.computed, small.used, small.rows, q.rows - small.rows, small.settled)
 
     def fewest(self, q: Question) -> int:
         """How many rows no limit may leave out."""
@@ -240,9 +275,10 @@ class Near:
 
     def largest_link(self, q: Question) -> str | None:
         """The link that makes the question large, in words: the slot that reads the most rows at once."""
-        best = None
+        best, there = None, set(self._closed(q))
         for n in sorted(q.computed):
-            for path, attr, reached in self.reads(n):
+            for path, attr, linked in self.reads(n):
+                reached = [p for p in linked if self.row(p) in there]
                 if best is None or len(reached) > best[0]:
                     best = (len(reached), n, path, attr)
         if best is None or best[0] < 2:
@@ -257,14 +293,17 @@ class Near:
 
     def _closed(self, q: Question) -> list[Row]:
         """The rows of ``q``, those on the way between them, and every row that one of these points to. A type with none
-        gets its first row: UnBBayes can't load a relation to a type with no rows. Such a row has its links and no values,
-        and no value that the answer needs reads it, since all that those read is in ``q``."""
-        rows = set(q.rows)
+        gets its first row: UnBBayes can't load a relation to a type with no rows. When a value that the answer needs reads
+        such a row, that one is known, and in ``q.settled``: all else that those read is in ``q``."""
+        rows, known = set(q.rows), q.known
         for n in q.computed:
-            if self._in_gate(n):
-                for f in self.features[n[0]]:
-                    for stage in self._walk(self.row(n), f.slot.path)[:-1]:
-                        rows.update(stage)
+            for path, attr, reached in self.reads(n):
+                ends = {self.row(p) for p in self._needed_of(n, path, attr, reached, known)}
+                stages = self._walk(self.row(n), path)
+                # back from the ends: the rows that lead there
+                for step, stage in zip(path[:0:-1], stages[-2::-1], strict=True):
+                    ends = {r for r in stage if not ends.isdisjoint(self._step(r, step))}
+                    rows.update(ends)
         present = {t for t, _ in rows}
         rows.update((t, 0) for t in self.schema.types if t not in present and self.skel.n[t])
         todo = list(rows)
@@ -284,7 +323,7 @@ class Near:
         by_type: dict[str, list[int]] = {t: [] for t in self.schema.types}
         for etype, i in self._closed(q):
             by_type[etype].append(i)
-        name = self.name
+        name, known = self.name, q.known
         return {
             "entities": {t: [name(t, i) for i in rows] for t, rows in by_type.items()},
             "relations": {
@@ -299,7 +338,7 @@ class Near:
             },
             "states": {
                 "order": [a.name for a in self.schema.attrs],
-                "values": {a.name: [q.used.get((a.name, i)) for i in by_type[a.etype]] for a in self.schema.attrs},
+                "values": {a.name: [known.get((a.name, i)) for i in by_type[a.etype]] for a in self.schema.attrs},
             },
             "queries": [],
         }
@@ -321,7 +360,10 @@ class Near:
                     findings.append(
                         {"node": identifier(s), "arguments": me, "state": "true" if self.skel.sub[s][i] else "false"}
                     )
-        for (attr, i), v in sorted(q.used.items()):
+        there = set(rows)
+        for (attr, i), v in sorted(q.known.items()):
+            if (self.type_of[attr], i) not in there:
+                continue
             node = identifier(attr)
             findings.append({"node": node, "arguments": [name(self.type_of[attr], i)], "state": f"{node}_s{v}"})
         attr, i = q.asked

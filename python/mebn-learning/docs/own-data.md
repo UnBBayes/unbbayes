@@ -90,7 +90,7 @@ has the link, such as `hour_of_day` in Flight. The copy is treated like any othe
 learned when it is a date, because dates aren't. `import-report.md` says this for each link of several columns.
 
 **Many rows for one parent.** When many rows point at one row, the learner can still find an arc across the link, and it is scored and shown. But
-UnBBayes builds a table over all those rows to answer a question, so above `ask_limit` rows Ask may not be able to answer: about 18 rows for a
+UnBBayes builds a table over the rows whose values aren't known to answer a question, so above `ask_limit` such rows Ask may not be able to answer: about 18 rows for a
 column with two states, and about 12 with three. The limit given is that of the learned column with the most states, `ask_limit_column`. `above_limit`
 says how many rows of the other table are over it. See [scaling-related-instances.md](scaling-related-instances.md).
 

@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 from mebn_learning import ask, cli, compare
-from mebn_learning.core import Skeleton
-from mebn_learning.dataio import read_dataset, schema_from_dict, write_dataset
+from mebn_learning.core import FK, Attr, Feature, Schema, Skeleton, Slot, Step
+from mebn_learning.dataio import feature_to_dict, read_dataset, schema_from_dict, schema_to_dict, write_dataset
 from mebn_learning.near import Near, known_values
 from mebn_learning.roundtrip import roundtrip_fixture
 
@@ -111,6 +111,31 @@ def test_400_findings_for_each_of_two_states_give_the_closed_form_on_both_paths(
     assert asked["probabilities"] == pytest.approx(want, abs=1e-6)
     assert "error" not in compared, compared
     assert compared["marginals"] == pytest.approx(want, abs=1e-6)
+
+
+@pytest.mark.parametrize("late", [[], [137]], ids=["none", "one"])
+def test_200_known_flights_of_one_airport_give_the_tables_own_numbers(late, tmp_path):
+    """#3230: over about 19 linked rows UnBBayes can't build the table, so the known ones that change nothing stay out. The first
+    bag is in the file, since a type can't be empty, and so is its flight, which isn't late: it needs its value there."""
+    theory = json.loads(SITES.read_text())
+    schema = Schema(
+        ["Airport", "Flight", "Bag"],
+        [FK("at", "Flight", "Airport"), FK("on", "Bag", "Flight")],
+        [Attr("Late", "Flight", 2), Attr("Busy", "Airport", 2), Attr("Lost", "Bag", 2)],
+    )
+    any_late = Feature(Slot((Step("at", False),), "Late"), ("ANY", 1))
+    order, busy = ["Late", "Busy", "Lost"], [[0.9, 0.1], [0.2, 0.8]]
+    families = {}
+    for a, feats, table in zip(schema.attrs, ([], [any_late], []), ([[0.7, 0.3]], busy, [[0.6, 0.4]]), strict=True):
+        learned = {"features": [feature_to_dict(f) for f in feats], "gate": None, "table": table, "related": []}
+        families[a.name] = {"entity_type": a.etype, "states": 2, "arcs": [], "map": learned}
+    theory = {**theory, "schema": schema_to_dict(schema, order), "families": families}
+    (tmp_path / "theory.json").write_text(json.dumps(theory))
+    skel = Skeleton({"Airport": 1, "Flight": 200, "Bag": 2}, {"at": np.zeros(200, dtype=int), "on": np.array([5, 6])})
+    known = {("Late", i): int(i in late) for i in range(200)}
+    answer = ask.ask(Near(schema, skel, theory), ("Busy", 0), known, ask.engine(tmp_path / "theory.json"))
+    assert answer["probabilities"] == pytest.approx(busy[len(late)], abs=1e-6)
+    assert answer["calculation"] == "exact" and len(answer["known"]) == 200
 
 
 @pytest.fixture(scope="module")
