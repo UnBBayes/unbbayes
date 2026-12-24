@@ -2,6 +2,26 @@ UNBBAYES PLUGIN - MEBN VERSION 1.25.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.24.0 (release/mebn-1.24.0).
+Known limit: with the option for uncertain evidence on, don't use both kinds in one question. New probabilities on several nodes, or beside other evidence that isn't behind that node, may not end on the numbers you typed (3482).
+Needs core 4.49.0 or later. For an older UnBBayes, use MEBN 1.23.3.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	2594		The table of a resident node can be written in LPD 2, a new version of the script language. It counts parents and compares the counts, as in count { st : HarmPotential(st, t) } >= 2, says which parent it means, and has let, case, rest and normalize. A script is in LPD 2 only if its first word is lpd2; all other scripts keep their meaning. When a condition names a parent or an entity that isn't there, the answer comes with a message. noisy_or, noisy_max, sums and averages over a set aren't possible yet, and Compile says so. See the LPD 2 page of the user guide.
+2	3164		UnBBayes can translate the old table scripts of a model to LPD 2. The command line HeadlessMebnCli has the new option --to-lpd2: it answers your questions with the old and the new scripts, compares the tables and saves the translation in a new file. A script whose table would change stays as it is, and the report says why. It also warns about each condition that can give a different answer when a parent isn't in the network. Nothing is translated unless you ask for it. See "Translate your scripts" on the LPD 2 page of the user guide.
+
+BUG LIST
+Number	Request ID	Summary
+1	3627		A program that asks many queries no longer gets slower with each one. PowerLoom, the logic engine, kept all names of a query's knowledge base after it was removed, about 200 for each query, and went through all of them after every query. After 1,800 queries, a query took twice as long as it does now. The answers are the same. This is about programs that ask queries without the window. For plug-ins and scripts: PowerLoomKB.destroy() now removes these names too, and making a knowledge base, asking it and removing it wait for each other when several threads do so.
+2	3595		When a condition has a variable without an entity, UnBBayes finds all the entities that fulfil it. Before, it could miss some, or find too many, without a message, when the condition had more than facts joined by "and": "=" together with "or", "implies", "if and only if" or "not". For "not Escort(s) = st" it could find nothing at all. So some questions now use more parents than before, and their probabilities change; these are the right ones. Now PowerLoom looks for the entities only where it finds them all, and UnBBayes checks the rest of the condition for each of them. If that takes more than a million combinations of entities, the question stops and names the condition.
+3	3615		A .ubf file that was cut off always opens with a message that says so, if it was saved with this version or a later one. Such a file ends with the line "% End of file". Two kinds of cut had no message, because what was left looked like a complete file: one right after the heading of the last part, and one between two ordered types, which left the second type without an order. Files from older versions open as before, and older versions open the new files. Files saved by PR-OWL 2 don't have the line yet.
+4	3628		MEBN queries with findings answer a little sooner: the exact check of each answer takes about 40% less time. The answers stay the same.
+5	3513		Deleting one of two input nodes that say the same, or only its arc, takes that one. Before, the other node was taken out of the MFrag, the deleted one stayed, and the resident node lost both as parents. A copy pasted into the same MFrag makes such a pair.
+6	2217		A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. Before, that save stopped with an error.
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+1	3164		New class LpdTranslation: translate(...) translates the old table scripts of a model to LPD 2, compares the tables of your questions, and gives the script, the reason or the warning for each node. Lpd2Translator translates a single script. Additions only.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.24.0

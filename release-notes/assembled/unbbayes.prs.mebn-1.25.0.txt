@@ -1,0 +1,53 @@
+==== release-notes/unbbayes.prs.mebn/3627.fix.md
+A program that asks many queries no longer gets slower with each one. PowerLoom, the logic engine, kept all names of a
+query's knowledge base after it was removed, about 200 for each query, and went through all of them after every query.
+After 1,800 queries, a query took twice as long as it does now. The answers are the same. This is about programs that ask
+queries without the window. For plug-ins and scripts: PowerLoomKB.destroy() now removes these names too, and making a
+knowledge base, asking it and removing it wait for each other when several threads do so.
+
+changes.xml: a program that asks many queries without the window no longer gets slower with each one. PowerLoom now
+forgets the names of a knowledge base that was removed.
+==== release-notes/unbbayes.prs.mebn/3595.fix.md
+When a condition has a variable without an entity, UnBBayes finds all the entities that fulfil it. Before, it could miss some, or
+find too many, without a message, when the condition had more than facts joined by "and": "=" together with "or", "implies",
+"if and only if" or "not". For "not Escort(s) = st" it could find nothing at all. So some questions now use more parents than
+before, and their probabilities change; these are the right ones. Now PowerLoom looks for the entities only where it finds them
+all, and UnBBayes checks the rest of the condition for each of them. If that takes more than a million combinations of entities,
+the question stops and names the condition.
+
+changes.xml: the search for the entities that fulfil a condition no longer misses some or finds too many; some questions use
+more parents than before.
+==== release-notes/unbbayes.prs.mebn/3615.fix.md
+A .ubf file that was cut off always opens with a message that says so, if it was saved with this version or a later one. Such a
+file ends with the line "% End of file". Two kinds of cut had no message, because what was left looked like a complete file: one
+right after the heading of the last part, and one between two ordered types, which left the second type without an order. Files
+from older versions open as before, and older versions open the new files. Files saved by PR-OWL 2 don't have the line yet.
+
+changes.xml: a .ubf file ends with the line "% End of file", so a file that was cut off always opens with a message.
+==== release-notes/unbbayes.prs.mebn/2594.feature.md
+The table of a resident node can be written in LPD 2, a new version of the script language. It counts parents and compares
+the counts, as in count { st : HarmPotential(st, t) } >= 2, says which parent it means, and has let, case, rest and
+normalize. A script is in LPD 2 only if its first word is lpd2; all other scripts keep their meaning. When a condition names
+a parent or an entity that isn't there, the answer comes with a message. noisy_or, noisy_max, sums and averages over a set
+aren't possible yet, and Compile says so. See the LPD 2 page of the user guide.
+
+changes.xml: Tables can be written in LPD 2, a new version of the script language that counts parents and compares the counts.
+Scripts without the word lpd2 at the start keep their meaning.
+==== release-notes/unbbayes.prs.mebn/3628.fix.md
+MEBN queries with findings answer a little sooner: the exact check of each answer takes about 40% less time. The answers stay the same.
+==== release-notes/unbbayes.prs.mebn/3513.fix.md
+Deleting one of two input nodes that say the same, or only its arc, takes that one. Before, the other node was taken out of the
+MFrag, the deleted one stayed, and the resident node lost both as parents. A copy pasted into the same MFrag makes such a pair.
+==== release-notes/unbbayes.prs.mebn/3164.feature.md
+UnBBayes can translate the old table scripts of a model to LPD 2. The command line HeadlessMebnCli has the new option --to-lpd2:
+it answers your questions with the old and the new scripts, compares the tables and saves the translation in a new file. A
+script whose table would change stays as it is, and the report says why. It also warns about each condition that can give a
+different answer when a parent isn't in the network. Nothing is translated unless you ask for it. See "Translate your scripts" on
+the LPD 2 page of the user guide.
+
+changes.xml: The command line HeadlessMebnCli can translate the old table scripts of a model to LPD 2, and compares the tables.
+==== release-notes/unbbayes.prs.mebn/2217.fix.format.md
+A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. Before, that save stopped with an error.
+==== release-notes/unbbayes.prs.mebn/3164.api.md
+New class LpdTranslation: translate(...) translates the old table scripts of a model to LPD 2, compares the tables of your questions,
+and gives the script, the reason or the warning for each node. Lpd2Translator translates a single script. Additions only.
