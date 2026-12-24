@@ -45,8 +45,8 @@ public final class PercentText {
 	}
 
 	/**
-	 * @param probability a number from 0 to 1. One that is clearly outside is written as it is, such as <i>150.0%</i>,
-	 *                    so that a mistake shows
+	 * @param probability a number from 0 to 1. One outside is written as it is, such as <i>150.0%</i>, and one just
+	 *                    outside as <i>&gt;100.0%</i> or <i>&lt;0.0%</i>, so that a mistake shows
 	 * @return the percentage, such as <i>55.6%</i>; <i>?</i> if it isn't a number
 	 */
 	public String format(double probability) {
@@ -61,10 +61,10 @@ public final class PercentText {
 		// valueOf takes the digits that the number is written with, so 0.5555 is 55.55% and not a little less
 		BigDecimal percent = round(BigDecimal.valueOf(probability).movePointRight(2));
 		if (percent.signum() == 0 && probability != 0) {
-			return "<" + write(step);
+			return probability > 0 ? "<" + write(step) : "<" + write(percent);
 		}
 		if (percent.compareTo(hundred) == 0) {
-			return (probability < 1 ? ">" : "") + write(probability < 1 ? hundred.subtract(step) : hundred);
+			return ">" + write(probability < 1 ? hundred.subtract(step) : hundred);
 		}
 		return write(percent);
 	}

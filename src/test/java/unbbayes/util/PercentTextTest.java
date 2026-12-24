@@ -78,7 +78,8 @@ public class PercentTextTest {
 	@Test
 	public void aMistakeShows() {
 		assertEquals("150.0%", english.format(1.5));
-		assertEquals("100.0%", english.format(1.0001));
+		assertEquals(">100.0%", english.format(1.0004));
+		assertEquals("<0.0%", english.format(-0.0004));
 		assertEquals("-20.0%", english.format(-0.2));
 		assertEquals("?", english.format(Double.NaN));
 	}
