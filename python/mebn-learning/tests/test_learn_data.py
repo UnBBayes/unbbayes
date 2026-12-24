@@ -534,7 +534,8 @@ def test_a_column_with_one_value_among_the_learning_rows_gains_nothing(tmp_path)
     rows = [{"id": f"r{i}", "A": "xy"[i % 2], "B": "rare" if i == 0 else "usual"} for i in range(60)]
     found = heldout.score_hidden_rows(loaded(write(tmp_path / "rare", {"T": rows}, {"T": "id"}, [])))["T.B"]
     r = next(r for r in found.rounds if 0 in r.rows)
-    assert not r.parents.any() and not r.frequencies.any() and r.arcs == {}
+    given_all = r.given_all[np.arange(len(r.rows)), r.values]
+    assert not (r.parents - r.frequencies).any() and not (given_all - r.frequencies).any() and r.arcs == {}
 
 
 # --- arcs ------------------------------------------------------------------------------------------------------------
@@ -899,6 +900,24 @@ def test_the_top_tenth_and_the_reversed_order_equal_the_pictures():
     pairs = heldout.reversed_pairs(tables)
     joined = [frozenset({p, c}) in pairs for c, arcs in saved_model_arcs(tables).items() for p, _ in arcs]
     assert (sum(joined), len(joined)) == (3, 6)
+
+
+def test_a_round_that_sees_one_value_neither_gains_nor_loses(tmp_path):
+    """One group has all the rows with *yes*, so the round that hides it learns from *no* alone (#3512)."""
+    rng = np.random.default_rng(3)
+    regions = [{"id": f"r{i}", "Kind": rng.choice(["a", "b"])} for i in range(40)]
+    rows = [{"id": f"x{i}", "region": f"r{i % 40}", "Rare": "yes" if i % 40 == 7 else "no"} for i in range(800)]
+    tables = loaded(write(tmp_path / "t", {"R": regions, "X": rows}, {"R": "id", "X": "id"}, [("X", "region", "R")]))
+    found = heldout.score_hidden_rows(tables)
+    alone = [r for r in found["X.Rare"].rounds if (tables.whole.values["X.Rare"][r.rows] == 1).any()]
+    assert len(alone) == 1 and np.isfinite(alone[0].given_all).all()
+    r = alone[0]
+    assert not (r.given_all[np.arange(len(r.rows)), r.values] - r.frequencies).any()
+    assert not (r.parents - r.frequencies).any() and not (r.parents - r.one_row).any()
+    column = {c["column"]: c for c in learndata.scores(tables, found)["columns"]}["X.Rare"]
+    assert column["given_all"]["high"] > 0 > column["given_all"]["low"]
+    # All 800 rows count, and 20 of them have it: 2 of a random 80. The round that sees only "no" ranks its rows last for "yes"
+    assert [(p["value"], p["rows"], p["at_random"]) for p in column["picks"]] == [("no", 80, 78.0), ("yes", 80, 2.0)]
 
 
 def test_rows_that_are_equally_likely_share_the_places():
