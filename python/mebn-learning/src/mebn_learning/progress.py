@@ -170,13 +170,24 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
     if kwargs.pop("capture_output", False):
         kwargs |= {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
     process = None
-    try:
-        with cancel.later():
-            process = subprocess.Popen(cmd, **kwargs)
-        out, err = process.communicate(timeout=timeout)
-    except BaseException:
+
+    def stop() -> None:
         if process is not None:
-            with cancel.later(), process:  # which closes its pipes and waits for its end
+            with process:  # which closes its pipes and waits for its end
                 process.kill()
+
+    try:
+        try:
+            with cancel.later():
+                process = subprocess.Popen(cmd, **kwargs)
+            out, err = process.communicate(timeout=timeout)
+        except Exception:  # the time limit
+            with cancel.later():
+                stop()
+            raise
+    except (
+        Cancelled
+    ):  # also one that came just before that clean-up. No second one can come: the first turns signals off
+        stop()
         raise
     return subprocess.CompletedProcess(cmd, process.returncode, out, err)

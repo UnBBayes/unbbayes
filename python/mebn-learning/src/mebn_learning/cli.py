@@ -710,6 +710,21 @@ def import_warnings(folder: Path) -> list[dict]:
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code."""
     args = _build_parser().parse_args(argv)
+    if args.command not in STOP_THEIR_JAVA:
+        return _run_command(args)
+    try:
+        with cancellable():
+            return _run_command(args)
+    except Cancelled:
+        print("mebn-learning: cancelled", file=sys.stderr)
+        return EXIT_CANCELLED
+
+
+# Asked to stop, these stop their Java too (#3463). e2e, learn and learn-data have progress events, and do it themselves
+STOP_THEIR_JAVA = ("ask", "compare", "export", "query")
+
+
+def _run_command(args) -> int:
     try:
         if args.command == "generate":
             cfg = preset(args.config, **_overrides(args))
