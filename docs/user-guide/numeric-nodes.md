@@ -116,6 +116,22 @@ the rest goes into extra lines.
 If UnBBayes can't read a distribution, for example one from a later version, the file still opens. The node then has the states and the
 table of the file, and a warning says so. If you save the file after that, the distribution is gone.
 
+## Which algorithms can calculate a number
+
+**Only *Junction tree* can.** It is the one that UnBBayes uses when you haven't chosen another. The others would take the steps of a number
+for ordinary states, so they refuse any network with a table that comes from a distribution. That includes the algorithms of the plug-ins,
+such as *Maximum a Posteriori*, *Likelihood weighting* and *Gibbs*. Nothing changes in your network, and the message names the
+algorithm and a node:
+
+> "Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree"
+> can do that.
+>
+> Open Global Option (the gear in the toolbar), choose "Junction tree" under Inference Algorithm and press Confirm. Then compile the
+> network again.
+
+A program that calls an algorithm's `run()` itself gets no such message. It can ask `DistributionRefusedException.check(network, algorithm)`
+first.
+
 ## What isn't possible
 
 UnBBayes refuses these with a message, and changes nothing:
