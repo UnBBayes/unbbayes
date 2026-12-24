@@ -464,8 +464,8 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	/**
 	 * Gives the exact logarithms of tables with numbers that are too small for a float, such as the density of a value far
 	 * out in a tail (#2803). They are used when a propagation is repeated with logarithms: its total is then right however
-	 * small it is. Call it after the network is compiled and before the propagation. The node's own table needs the same
-	 * numbers as far as a float has them, and a number above 0 where the logarithm says that the state is possible.
+	 * small it is. Call it after the network is compiled and before the propagation. The node's own table has the
+	 * same numbers, as far as a float can hold them.
 	 * @param logTables : for each such node, the natural logarithm of each cell of its table. They aren't copied.
 	 */
 	public void setLogTables(Map<Node, double[]> logTables) {

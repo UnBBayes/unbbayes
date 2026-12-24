@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.DoubleBinaryOperator;
 
 /**
  * The bins of a numeric node: edges <code>e0 &lt; e1 &lt; ... &lt; eK</code>, each with its {@link Origin}. A bin holds its
@@ -165,17 +166,27 @@ public final class BinEdges {
 
 	/** @return the probability of each bin. The distribution must stay inside the range */
 	public double[] probabilities(NumericDistribution distribution) {
+		return ofBins(distribution, distribution::probability);
+	}
+
+	/** @return the natural logarithm of the probability of each bin, also where the probability is too small for a double */
+	double[] logProbabilities(NumericDistribution distribution) {
+		return ofBins(distribution, distribution::logProbability);
+	}
+
+	private double[] ofBins(NumericDistribution distribution, DoubleBinaryOperator probability) {
 		if (distribution.getLow() < type.getLow() || distribution.getHigh() > type.getHigh()) {
 			throw new NumericModelException("The distribution can leave the range of " + type + ".");
 		}
 		double[] result = new double[getBinCount()];
 		for (int i = 0; i < result.length; i++) {
 			// nothing is beyond the ends, so the outer bins may take all there is
-			result[i] = distribution.probability(i == 0 ? Double.NEGATIVE_INFINITY : edges[i],
+			result[i] = probability.applyAsDouble(i == 0 ? Double.NEGATIVE_INFINITY : edges[i],
 					i == result.length - 1 ? Double.POSITIVE_INFINITY : edges[i + 1]);
 		}
 		return result;
 	}
+
 
 	@Override
 	public boolean equals(Object other) {

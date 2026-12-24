@@ -74,8 +74,10 @@ public final class NumericEvidence {
 			return;
 		}
 		double[] ends = NumericTables.ends(finding, type);
-		if (finding.getLow() > type.getHigh() || finding.getHigh() < type.getLow() || !(ends[0] < ends[1])) {
-			throw new NumericModelException(node.getName() + ": the range " + finding + (finding.getLow() == finding.getHigh() && !type.isWhole()
+		double low = Math.max(finding.getLow(), type.getLow());
+		double high = Math.min(finding.getHigh(), type.getHigh());
+		if (low > high || !type.isWhole() && low == high || !(ends[0] < ends[1])) {
+			throw new NumericModelException(node.getName() + ": the range " + finding + (low == high && !type.isWhole()
 					? " is a single value: observe the value instead." : " has no value of type " + type + "."));
 		}
 	}

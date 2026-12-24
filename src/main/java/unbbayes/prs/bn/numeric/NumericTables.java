@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.function.Consumer;
 
 import unbbayes.prs.INode;
@@ -709,18 +710,16 @@ public final class NumericTables {
 			return;
 		}
 		do {
-			double[] probabilities;
+			NodeDistribution written = plan.part.getDistribution();
 			if (plan.part.isNumeric()) {
-				probabilities = plan.edges.probabilities(distribution(plan, row));
+				NumericDistribution distribution = distribution(plan, row);
+				setRow(plan, row.start(), plan.edges.probabilities(distribution), () -> plan.edges.logProbabilities(distribution));
 			} else {
 				try {
-					probabilities = plan.part.getDistribution().discrete(states, row);
+					setRow(plan, row.start(), written.discrete(states, row), () -> written.logDiscrete(states, row));
 				} catch (NumericModelException e) {
 					throw plan.refuse(e.getMessage() + row.explain());
 				}
-			}
-			for (int i = 0; i < probabilities.length; i++) {
-				setCell(plan, row.start() + i, probabilities[i]);
 			}
 		} while (row.next());
 	}
@@ -755,7 +754,7 @@ public final class NumericTables {
 		do {
 			NumericDistribution distribution = distribution(plan, row);
 			boolean written = distribution instanceof BinsDistribution;
-			double each = written ? Math.log(distribution.probability(low, high)) : distribution.logDensity(value);
+			double each = written ? distribution.logProbability(low, high) : distribution.logDensity(value);
 			result[count++] = each;
 			bin |= written && each > Double.NEGATIVE_INFINITY;
 			density |= !written && each > Double.NEGATIVE_INFINITY;
@@ -767,27 +766,32 @@ public final class NumericTables {
 		return result;
 	}
 
-	/** Sets a cell. For evidence it also keeps the logarithm, from the first cell on that is too small for a float. */
-	private void setCell(Plan plan, int at, double probability) {
-		if (findings == null) {
-			plan.cells[at] = (float) probability;
+	/**
+	 * Sets the cells of a row. For evidence it also keeps the logarithms, from the first row on with a number that is possible
+	 * but too small for a float: findings that disagree can make it the one that counts.
+	 * @param logs gives the logarithm of each probability; only asked if one of them is too small, as it takes longer
+	 */
+	private void setRow(Plan plan, int start, double[] probabilities, Supplier<double[]> logs) {
+		boolean small = false;
+		for (int i = 0; i < probabilities.length; i++) {
+			plan.cells[start + i] = (float) probabilities[i];
+			small |= probabilities[i] < Float.MIN_NORMAL;
+		}
+		if (findings == null || !small && plan.logCells == null) {
 			return;
 		}
-		plan.cells[at] = cell(probability, probability > 0);
-		if (plan.logCells == null && probability > 0 && probability < Float.MIN_NORMAL) {
-			plan.logCells = new double[plan.cells.length];
-			for (int i = 0; i < plan.cells.length; i++) {
-				plan.logCells[i] = Math.log(plan.cells[i]); // cells that come later are set again
+		double[] row = small ? logs.get() : Arrays.stream(probabilities).map(Math::log).toArray();
+		for (int i = 0; i < row.length; i++) {
+			if (plan.logCells == null && row[i] > Double.NEGATIVE_INFINITY && probabilities[i] < Float.MIN_NORMAL) {
+				plan.logCells = new double[plan.cells.length];
+				for (int j = 0; j < plan.cells.length; j++) {
+					plan.logCells[j] = Math.log(plan.cells[j]); // the cells that come later are set again
+				}
+			}
+			if (plan.logCells != null) {
+				plan.logCells[start + i] = row[i];
 			}
 		}
-		if (plan.logCells != null) {
-			plan.logCells[at] = Math.log(probability);
-		}
-	}
-
-	/** @return the number as a float, but never 0 if it is possible: the engine then knows that it can happen */
-	private static float cell(double probability, boolean possible) {
-		return possible ? Math.max(Float.MIN_VALUE, (float) probability) : 0;
 	}
 
 	private static boolean isImpossible(double[] logDensities) {
@@ -829,7 +833,7 @@ public final class NumericTables {
 			Row row = new Row(plan.node);
 			do {
 				double log = plan.logDensities[count++] - most;
-				float cell = cell(Math.exp(log), log > Double.NEGATIVE_INFINITY);
+				float cell = (float) Math.exp(log);
 				plan.cells[row.start()] = cell;
 				plan.cells[row.start() + 1] = 1 - cell;
 				plan.logCells[row.start()] = log;

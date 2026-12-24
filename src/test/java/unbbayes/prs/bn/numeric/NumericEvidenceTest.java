@@ -16,6 +16,7 @@ import java.util.Map;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -146,6 +147,22 @@ public class NumericEvidenceTest {
 		return asked;
 	}
 
+	/** Asks with the findings that the network's nodes have, too. */
+	private Asked askWithFindings(ProbabilisticNode number, NumericFinding finding) {
+		NumericEvidence evidence = NumericEvidence.of(network, Collections.singletonMap(number, finding));
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+		algorithm.run();
+		evidence.enter();
+		for (Node each : network.getNodes()) {
+			if (((TreeVariable) each).hasEvidence()) {
+				((TreeVariable) evidence.copyOf(each)).addFinding(((TreeVariable) each).getEvidence());
+			}
+		}
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		return new Asked(evidence, algorithm);
+	}
+
 	private String content() {
 		StringBuilder text = new StringBuilder();
 		for (Node each : network.getNodes()) {
@@ -266,6 +283,134 @@ public class NumericEvidenceTest {
 		assertEquals(posterior(0.1, ratio, 1), ask(same, NumericFinding.range(20, 21)).belief(faulty), 1e-6);
 		assertEquals(posterior(0.1, ratio, 1),
 				ask(same, NumericFinding.range(20, Double.POSITIVE_INFINITY)).belief(faulty), 1e-4);
+	}
+
+	/**
+	 * Two readings that disagree, and the range or the threshold is so far out in a tail that no double can hold the
+	 * probability of its bin (#3467).
+	 */
+	@Test
+	public void aBinTooFarOutForADouble() {
+		faulty = written("Faulty", YES_NO, new float[] { 0.5f, 0.5f });
+		ProbabilisticNode r = number("R", "normal(0, 1)", 4, faulty);
+		ProbabilisticNode s = number("S", "normal(0, 1)", 4, faulty);
+		ProbabilisticNode below = child("Below", "case { R < 1 -> true; else -> false }", r);
+		for (double far : new double[] { 20, 30, 40, 60, 100, 1000 }) {
+			// true: e^(-far^2 / 2) for S = 0, times P(0 < R < 1); false: the tail beyond far - 1
+			double z = far - 1;
+			double inOne = 0.3413447460685429;
+			double tail = (1 / z - Math.pow(z, -3) + 3 * Math.pow(z, -5)) / Math.sqrt(2 * Math.PI);
+			double odds = Math.exp((z * z - far * far) / 2) * inOne / tail;
+			double expected = odds / (1 + odds);
+			r.setNumericPart(real("case { Faulty = true -> normal(0, 1); else -> normal(" + far + ", 1) }", NONE, 4, faulty));
+			s.setNumericPart(real("case { Faulty = true -> normal(" + far + ", 1); else -> normal(0, 1) }", NONE, 4, faulty));
+			NumericTables.compute(network);
+			assertEquals("at " + far, expected, ask(r, NumericFinding.range(0, 1), s, NumericFinding.value(0)).belief(faulty),
+					1e-4 * expected);
+			below.addFinding(0);
+			// 0.8413 instead of 0.3413 around 0, and nearly the same around far
+			double more = expected * 0.8413447460685429 / inOne;
+			assertEquals("below, at " + far, more, askWithFindings(s, NumericFinding.value(0)).belief(faulty), 1e-4 * more);
+			below.resetEvidence();
+			assertEquals("both ranges, at " + far, 0.5,
+					ask(r, NumericFinding.range(0, 1), s, NumericFinding.range(0, 1)).belief(faulty), 1e-6);
+		}
+	}
+
+	@Test
+	public void aRangeTooFarOutForADouble() {
+		faulty = written("Faulty", YES_NO, new float[] { 0.5f, 0.5f });
+		ProbabilisticNode x = number("X", "case { Faulty = true -> normal(0, 1); else -> normal(1, 1) }", 4, faulty);
+		NumericTables.compute(network);
+		// far out, P(45 < X < 46) is density(45) / 45 nearly: the ratio is e^-44.5 * 44 / 45
+		double expected = Math.exp(-44.5) * (1 / 45.0 - 1 / Math.pow(45, 3)) / (1 / 44.0 - 1 / Math.pow(44, 3));
+		assertEquals(expected, ask(x, NumericFinding.range(45, 46)).belief(faulty), 1e-3 * expected);
+		assertEquals(0, ask(x, NumericFinding.range(1e6, 1e7)).belief(faulty), 0);
+	}
+
+	/** Links whose probability no double can hold: a reading makes the unlikely side the one that counts. */
+	@Test
+	public void aLinkTooFarOutForADouble() {
+		String[] texts = { "bernoulli(logistic(X))", "bernoulli(0.5 * logistic(X))", "bernoulli(exp(X - 1))",
+				"bernoulli(min(logistic(X) + exp(X), 1))", "bernoulli(probit(X / 20))" };
+		faulty = written("Faulty", YES_NO, new float[] { 0.5f, 0.5f });
+		ProbabilisticNode x = number("X", "normal(0, 1)", 4, faulty);
+		ProbabilisticNode y = child("Y", "bernoulli(0.5)", x);
+		x.setNumericPart(real("case { Faulty = true -> uniform(-900, -899); else -> uniform(-901, -900) }", Arrays.asList(-900.0), 2, faulty));
+		for (String text : texts) {
+			y.setNumericPart(NumericPart.discrete(NumericParser.discrete(text, YES_NO, types(x))));
+			NumericTables.compute(network);
+			y.addFinding(0);
+			Asked asked = askWithFindings(x, NumericFinding.range(-901, -899));
+			double up = text.contains("probit") ? 1 : Math.E; // the means of the two bins are 1 apart
+			if (text.contains("probit")) {
+				up = Math.exp(StandardNormal.logUpperTail(899.5 / 20) - StandardNormal.logUpperTail(900.5 / 20));
+			}
+			assertEquals(text, up / (1 + up), asked.belief(faulty), 1e-6);
+			y.resetEvidence();
+		}
+		ProbabilisticNode level = add(new ProbabilisticNode(), "Level", Arrays.asList("low", "mid", "high"), x);
+		level.setNumericPart(NumericPart.discrete(
+				NumericParser.discrete("categorical(softmax([X, 0, 2 * X]))", Arrays.asList("low", "mid", "high"), types(x))));
+		NumericTables.compute(network);
+		level.addFinding(2);
+		assertEquals(Math.E * Math.E / (1 + Math.E * Math.E), askWithFindings(x, NumericFinding.range(-901, -899)).belief(faulty), 1e-6);
+		level.resetEvidence();
+		ProbabilisticNode w = number("W", "bins { 0..1: logistic(X), 1..2: logistic(-X) }", 2, x);
+		NumericTables.compute(network);
+		assertEquals(Math.E / (1 + Math.E), ask(x, NumericFinding.range(-901, -899), w, NumericFinding.value(0.5)).belief(faulty), 1e-6);
+	}
+
+	/**
+	 * With a decision, the engine has no second pass. What is possible, but too small for a float, is then too improbable, and not
+	 * impossible.
+	 */
+	@Test
+	public void tooImprobableWithADecision() {
+		DecisionNode act = add(new DecisionNode(), "Act", YES_NO);
+		faulty = written("Faulty", YES_NO, new float[] { 0.5f, 0.5f });
+		add(new UtilityNode(), "Cost", Collections.<String>emptyList(), act, faulty);
+		String text = "case { Faulty = true -> normal(0, 1); else -> normal(100, 1) }";
+		ProbabilisticNode copy = written("Copy", YES_NO, new float[] { 1, 0, 0, 1 }, faulty);
+		ProbabilisticNode a = number("A", text, 4, faulty);
+		ProbabilisticNode b = number("B", text.replace("Faulty", "Copy"), 4, copy);
+		NumericTables.compute(network);
+		try {
+			ask(a, NumericFinding.value(0), b, NumericFinding.value(100));
+			fail("no answer in float");
+		} catch (ImpossibleEvidenceException e) {
+			assertTrue(e.getMessage(), e.isTooImprobable());
+		}
+	}
+
+	/**
+	 * Findings that were made permanent are only in the compiled tables. The pass that starts from the nodes' tables would leave
+	 * them out, so there is no answer then, and not a wrong one.
+	 */
+	@Test
+	public void permanentFindingsAreNotLeftOut() throws Exception {
+		faulty = written("Faulty", YES_NO, new float[] { 0.5f, 0.5f });
+		ProbabilisticNode noise = written("Noise", YES_NO, new float[] { 0.9f, 0.1f, 0.2f, 0.8f }, faulty);
+		ProbabilisticNode copy = written("Copy", YES_NO, new float[] { 1, 0, 0, 1 }, faulty);
+		ProbabilisticNode a = number("A", "case { Faulty = true -> normal(0, 1); else -> normal(100, 1) }", 4, faulty);
+		ProbabilisticNode b = number("B", "case { Copy = true -> normal(0, 1); else -> normal(100, 1) }", 4, copy);
+		NumericTables.compute(network);
+		Map<ProbabilisticNode, NumericFinding> findings = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+		findings.put(a, NumericFinding.value(0));
+		findings.put(b, NumericFinding.value(100));
+		NumericEvidence evidence = NumericEvidence.of(network, findings);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+		algorithm.run();
+		algorithm.setAsPermanentEvidence(Collections.<INode, List<Float>>singletonMap(evidence.copyOf(noise), Arrays.asList(1f, 0f)), false);
+		evidence.enter();
+		algorithm.propagate();
+		try {
+			JunctionTreeAlgorithm.checkEvidence(algorithm);
+			assertEquals("right, with the permanent finding", 0.9 / 1.1, evidence.beliefs(faulty)[0], 1e-6);
+			fail("the second pass can't know the permanent finding");
+		} catch (ImpossibleEvidenceException e) {
+			assertTrue(e.getMessage(), e.isTooImprobable());
+		}
 	}
 
 	/** The probability of the evidence, with the factor that the densities were divided by. */
@@ -461,6 +606,10 @@ public class NumericEvidenceTest {
 		assertEquals("Faulty: it isn't a number, so it can't be 1.", refused(() -> ask(faulty, NumericFinding.value(1))));
 		assertEquals("X: the range 0.5..0.5 is a single value: observe the value instead.",
 				refused(() -> ask(x, NumericFinding.range(0.5, 0.5))));
+		ProbabilisticNode percent = whole("Percent", "Real[0..100]", "uniform(0, 100)");
+		NumericTables.compute(network);
+		assertEquals("Percent: the range 100..200 is a single value: observe the value instead.",
+				refused(() -> ask(percent, NumericFinding.range(100, 200))));
 		assertEquals("A range goes from a number to one that isn't smaller, not from 2 to 1.", refused(() -> NumericFinding.range(2, 1)));
 		assertEquals("inf isn't a value that can be observed.", refused(() -> NumericFinding.value(Double.POSITIVE_INFINITY)));
 	}

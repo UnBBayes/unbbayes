@@ -186,9 +186,12 @@ engine tracks the **total weight** left after scaling:
 - **The total covers the whole query.** It is the product of every factor that the engine divides out on the way, not the
   last one, and it is kept as a logarithm (#2916).
 - **Below 1e-20, the propagation is repeated with logarithms in double precision** if a number was too small for a
-  `float`, as for any contradicting findings (#2923). The repeated pass takes the logarithms of the densities themselves, and
-  of bins that are too small for a `float`, not the numbers in the tables. So it has no lower limit. Two readings that make each other
-  improbable by a factor of e^-12500 still give the right answer.
+  `float`, as for any contradicting findings (#2923). The repeated pass takes the logarithms of the densities, of the
+  bins and of the children's probabilities, not the numbers in the tables. They are logarithms from the start, because beyond
+  38 standard deviations the probability of a bin is 0 in double precision too. So there is no lower limit: two readings that
+  make each other improbable by a factor of e^-12500 still give the right answer.
+- **A formula counts as it is calculated.** `1 - logistic(x)` is 0 from about `x = 37` on, in every table. Write
+  `logistic(-x)`, which keeps its digits.
 - **No answer, with a message:** in a network with decisions, or without enough memory for the second pass, such findings are
   "too improbable to compute with". That is a different message from impossible evidence, where a density really is 0.
   Zeros are never shown.
