@@ -9,6 +9,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ResourceBundle;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -70,6 +71,9 @@ public class ArgumentEditionPane2 extends JPanel{
 	MEBNController mebnController; 
 	MFrag mFrag; 
 	IResidentNode residentNode; 
+	
+	/** Asks before formulas and input nodes lose an argument too (#3406); a test answers itself. */
+	Predicate<String> confirm = question -> FormulaQuestion.ask(this, question);
 	
 	JButton btnNew; 
 	JButton btnDel; 	
@@ -331,7 +335,7 @@ public class ArgumentEditionPane2 extends JPanel{
 			    	public void actionPerformed(ActionEvent ae){
 			    		OrdinaryVariable ov = treeResident.getOVariableSelected(); 
 			    		if (ov != null){
-			    		    mebnController.removeOrdinaryVariableInResident(ov); 
+			    		    FormulaQuestion.removeArgument(mebnController, (ResidentNode) residentNode, ov, confirm);
 			    		}
 			    	}
 			    }

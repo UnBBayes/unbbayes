@@ -176,12 +176,7 @@ public class OrdinaryVariable extends Node{
 	    
 	    for(INode node: isOVariableOfList){
 	    	if(node instanceof IResidentNode){
-	    		IResidentNode resident = (IResidentNode) node;
-	    		int index = resident.getOrdinaryVariableIndex(this); // before it goes
-	    		resident.removeArgument(this);
-	    		for (ResidentNodePointer pointer : resident.getAllResidentNodePointers()) {
-	    			pointer.removeArgument(index);
-	    		}
+	    		((IResidentNode) node).removeArgument(this);
 	    	}else{
 	    		if(node instanceof InputNode){
 	    			

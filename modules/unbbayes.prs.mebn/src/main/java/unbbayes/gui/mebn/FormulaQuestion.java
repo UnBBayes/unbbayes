@@ -10,9 +10,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import javax.swing.JOptionPane;
 
+import unbbayes.controller.mebn.MEBNController;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
@@ -27,7 +29,8 @@ import unbbayes.util.ResourceController;
  * can't be saved any more. Without a variable, the same can happen, or the formula is saved with a gap in its arguments.
  * <p>
  * A resident node loses the argument whose variable is deleted, and then every formula and input node that uses the node loses
- * it too, also in other MFrags (#3323). The model can be saved, but it says something else, so this is asked as well.
+ * it too, also in other MFrags (#3323). The model can be saved, but it says something else, so this is asked as well. The same
+ * goes for an argument that is taken off the node in its panel (#3406).
  */
 public final class FormulaQuestion {
 
@@ -60,8 +63,6 @@ public final class FormulaQuestion {
 		if (any == null) {
 			return null;
 		}
-		ResourceBundle words = ResourceController.newInstance().getBundle(
-				unbbayes.gui.mebn.resources.Resources.class.getName());
 		List<MFrag> mfrags = any.getMultiEntityBayesianNetwork().getDomainMFragList();
 		Set<String> variables = new LinkedHashSet<String>();
 		Set<Object> shorter = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()); // residents that lose an argument
@@ -77,6 +78,35 @@ public final class FormulaQuestion {
 				}
 			}
 		}
+		return question(mfrags, gone, variables, shorter, shorterNames);
+	}
+
+	/**
+	 * The variable itself stays (#3406).
+	 *
+	 * @return the question before one argument is taken off a resident node; null when no formula or input node uses the node
+	 */
+	public static String aboutArgument(ResidentNode resident, OrdinaryVariable argument) {
+		Set<Object> shorter = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		shorter.add(resident);
+		return question(resident.getMFrag().getMultiEntityBayesianNetwork().getDomainMFragList(), Collections.emptySet(),
+				Collections.singleton(argument.getName()), shorter, Collections.singleton(resident.getName()));
+	}
+
+	/** Takes the argument off the node, unless something else uses the node and the user says no. */
+	static void removeArgument(MEBNController controller, ResidentNode resident, OrdinaryVariable argument,
+			Predicate<String> confirm) {
+		String question = aboutArgument(resident, argument);
+		if (question == null || confirm.test(question)) {
+			controller.removeOrdinaryVariableInResident(resident, argument);
+		}
+	}
+
+	/** @param shorter the resident nodes that stay and lose one of the variables */
+	private static String question(List<MFrag> mfrags, Set<Object> gone, Set<String> variables, Set<Object> shorter,
+			Set<String> shorterNames) {
+		ResourceBundle words = ResourceController.newInstance().getBundle(
+				unbbayes.gui.mebn.resources.Resources.class.getName());
 		Set<String> named = new LinkedHashSet<String>();
 		List<String> lines = new ArrayList<String>();
 		List<String> cut = new ArrayList<String>();

@@ -1292,7 +1292,17 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void removeOrdinaryVariableInResident(OrdinaryVariable ordinaryVariable) {
 
-		ResidentNode resident = (ResidentNode) this.getScreen().getGraphPane().getSelected();
+		removeOrdinaryVariableInResident((ResidentNode) this.getScreen().getGraphPane().getSelected(), ordinaryVariable);
+
+	}
+
+	/**
+	 * Takes an argument off a resident node, and off every formula and input node that uses the node. It doesn't ask.
+	 *
+	 * @param resident the node that a panel shows, which may not be the one selected on the canvas
+	 */
+	public void removeOrdinaryVariableInResident(ResidentNode resident, OrdinaryVariable ordinaryVariable) {
+
 		resident.removeArgument(ordinaryVariable);
 		ordinaryVariable.removeIsOVariableOfList(resident);
 
