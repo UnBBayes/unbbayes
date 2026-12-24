@@ -59,7 +59,6 @@ import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
-import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
@@ -67,11 +66,9 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
-import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.TypeContainer;
-import unbbayes.prs.mebn.entity.exception.CategoricalStateDoesNotExistException;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
 import unbbayes.prs.mebn.entity.exception.TypeAlreadyExistsException;
@@ -89,7 +86,6 @@ import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.EngineLock;
-import unbbayes.prs.mebn.ssbn.IBuilderStructure;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -98,7 +94,6 @@ import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
-import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -122,7 +117,7 @@ import unbbayes.util.mebn.extension.manager.MEBNPluginNodeManager;
  * @version 2.0 06/18/2011 - (feature:3317031) Added turnToMTheoryMode
  */
 
-public class MEBNController extends NetworkController implements IMEBNMediator {
+public class MEBNController extends NetworkController implements IMEBNMediator, MFragCommands {
 
 	/**
 	 * If true, {@link #openCPTDialog(ResidentNode)} will always re-instantiate a
@@ -141,7 +136,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 
 	/** The model's findings, knowledge base and algorithm: what this controller does without its window. */
 	private final ModelController modelController;
-	private MEBNFactory mebnFactory;
 
 	/*-------------------------------------------------------------------------*/
 	/* Atributes */
@@ -284,8 +278,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 		this.setScreen(screen);
 		this.mebnEditionPane = new MEBNEditionPane(screen, this);
-
-		this.mebnFactory = new MEBNFactoryImpl();
 
 		df = NumberFormat.getInstance(Locale.getDefault());
 		df.setMaximumFractionDigits(4);
@@ -446,27 +438,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#renameMTheory(java.lang.String)
 	 */
 	public void renameMTheory(String name) throws DuplicatedNameException, ReservedWordException {
-
-		checkName(name);
-		multiEntityBayesianNetwork.getNamesUsed().remove(multiEntityBayesianNetwork.getName());
-		multiEntityBayesianNetwork.setName(name);
+		modelController.renameMTheory(name);
 		mebnEditionPane.setNameMTheory(name);
 		mebnEditionPane.getMTheoryTree().renameMTheory(name);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
-	}
-
-	private void checkName(String name) throws DuplicatedNameException, ReservedWordException {
-		if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-			throw new DuplicatedNameException(name);
-		}
-		checkReservedWord(name);
-	}
-
-	private void checkReservedWord(String name) throws ReservedWordException {
-		if (mebnFactory.getReservedWords().contains(name)) {
-			throw new ReservedWordException(name);
-		}
 	}
 
 	/*
@@ -491,17 +465,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 
 	public boolean insertEdge(Edge edge) throws MEBNConstructionException, CycleFoundException {
-
-		MFrag mFragCurrent = multiEntityBayesianNetwork.getCurrentMFrag();
-
-		try {
-			mFragCurrent.addEdge(edge);
-		} catch (Exception e) {
-			throw new MEBNConstructionException(e);
-		}
-
-		return true;
-
+		return modelController.insertEdge(edge);
 	}
 
 	/*-------------------------------------------------------------------------*/
@@ -514,29 +478,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#insertDomainMFrag()
 	 */
 	public void insertDomainMFrag() {
-
-		// The name of the MFrag is unique
-
-		String name = null;
-
-		int domainMFragNum = multiEntityBayesianNetwork.getDomainMFragNum();
-
-		while (name == null) {
-			name = resource.getString("domainMFragName") + multiEntityBayesianNetwork.getDomainMFragNum();
-
-			if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-				name = null;
-				multiEntityBayesianNetwork.setDomainMFragNum(++domainMFragNum);
-			}
-		}
-
-		MFrag mFrag = new MFrag(name, multiEntityBayesianNetwork);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
-		multiEntityBayesianNetwork.addDomainMFrag(mFrag);
+		MFrag mFrag = modelController.insertMFrag();
 
 		mebnEditionPane.getMTheoryTree().addMFrag(mFrag);
-
 		showGraphMFrag(mFrag);
 
 		mebnEditionPane.setMFragBarActive();
@@ -555,18 +499,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * MFrag)
 	 */
 	public void removeDomainMFrag(MFrag domainMFrag) {
-		multiEntityBayesianNetwork.removeDomainMFrag(domainMFrag);
-		multiEntityBayesianNetwork.getNamesUsed().remove(domainMFrag.getName());
+		modelController.removeMFrag(domainMFrag);
 		mebnEditionPane.getMTheoryTree().removeMFrag(domainMFrag);
 		if (mFragActive != domainMFrag) {
+			// If the removed MFrag is not the active one, go back to the active
 			multiEntityBayesianNetwork.setCurrentMFrag(mFragActive);
+		} else if (multiEntityBayesianNetwork.getCurrentMFrag() != null) {
+			// If the removed MFrag is the active one, show the one that took its place
+			showGraphMFrag(multiEntityBayesianNetwork.getCurrentMFrag());
 		} else {
-			if (multiEntityBayesianNetwork.getDomainMFragList().size() != 0) {
-				mFragActive = multiEntityBayesianNetwork.getDomainMFragList().get(0);
-				showGraphMFrag(mFragActive);
-			} else {
-				showGraphMFrag();
-			}
+			showGraphMFrag();
 		}
 	}
 
@@ -627,17 +569,10 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * java.lang.String)
 	 */
 	public void renameMFrag(MFrag mFrag, String name) throws DuplicatedNameException, ReservedWordException {
-
-		checkName(name);
-
-		multiEntityBayesianNetwork.getNamesUsed().remove(mFrag.getName());
-		mFrag.setName(name);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
+		modelController.renameMFrag(mFrag, name);
 		if (this.getCurrentMFrag() == mFrag) {
 			mebnEditionPane.showTitleGraph(name);
 		}
-
 		mebnEditionPane.getMTheoryTree().renameMFrag(mFrag);
 	}
 
@@ -672,53 +607,20 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * double)
 	 */
 	public ResidentNode insertDomainResidentNode(double x, double y) throws MFragDoesNotExistException {
-		MFrag currentMFrag = multiEntityBayesianNetwork.getCurrentMFrag();
-
-		if (currentMFrag == null) {
-			throw new MFragDoesNotExistException();
-		}
-
-		MFrag domainMFrag = (MFrag) currentMFrag;
-
-		// The name of the Domain Resident Node is unique into MFrag
-
-		String name = null;
-
-//		int residentNodeNum = domainMFrag.getDomainResidentNodeNum();
-
-		while (name == null) {
-			name = resource.getString("residentNodeName") + multiEntityBayesianNetwork.getDomainResidentNodeNum();
-			if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-				name = null;
-				multiEntityBayesianNetwork.plusDomainResidentNodeNum();
-			}
-		}
-
-		ResidentNode node = new ResidentNode(name, domainMFrag);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
-		node.setPosition(x, y);
-		node.setDescription(node.getName());
-		domainMFrag.addResidentNode(node);
-
-		typeElementSelected = TypeElementSelected.NODE;
-
-		residentNodeActive = node;
-		nodeActive = node;
-		
-		// Use boolean states by default
-		addBooleanAsPossibleValue(node);
-		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		ResidentNode node = modelController.insertResidentNode(x, y);
 
 		// Updating panels
+		typeElementSelected = TypeElementSelected.NODE;
+		residentNodeActive = node;
+		nodeActive = node;
+
 		mebnEditionPane.setEditArgumentsTabActive(node);
 		mebnEditionPane.setResidentNodeTabActive(node);
 		mebnEditionPane.setArgumentTabActive();
 		mebnEditionPane.setResidentBarActive();
-		mebnEditionPane.setTxtNameResident(((ResidentNode) node).getName());
+		mebnEditionPane.setTxtNameResident(node.getName());
 		mebnEditionPane.setDescriptionText(node.getDescription(), DescriptionPane.DESCRIPTION_PANE_RESIDENT);
-
-		mebnEditionPane.getMTheoryTree().addNode(domainMFrag, node);
+		mebnEditionPane.getMTheoryTree().addNode(node.getMFrag(), node);
 
 		return node;
 	}
@@ -732,34 +634,10 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 	public void renameDomainResidentNode(ResidentNode resident, String newName)
 			throws DuplicatedNameException, ReservedWordException {
+		modelController.renameResidentNode(resident, newName);
 
-		if (isPolymorphismEnabled()) {
-			
-			// check if name conflicts with existing resident node
-			ResidentNode existingNode = multiEntityBayesianNetwork.getDomainResidentNode(newName);
-			if (existingNode != null) {
-				
-				// append namespace to duplicate name
-				newName = resident.getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR + newName;
-				
-				// make sure name is OK
-				checkName(newName);
-				
-				// automatically fill aliases
-				existingNode.addEquivalentNode(resident);
-			}
-			
-		} else {
-			checkName(newName);
-		}
-		multiEntityBayesianNetwork.getNamesUsed().remove(resident.getName());
-		resident.setName(newName);
-		multiEntityBayesianNetwork.getNamesUsed().add(newName);
 		mebnEditionPane.repaint();
-
-		// by young2
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
-
 	}
 
 	/*-------------------------------------------------------------------------*/
@@ -775,17 +653,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 	public StateLink addPossibleValue(ResidentNode resident, String nameValue)
 			throws DuplicatedNameException, ReservedWordException {
-
-		checkName(nameValue);
-
-		CategoricalStateEntity value = multiEntityBayesianNetwork.getCategoricalStatesEntityContainer()
-				.createCategoricalEntity(nameValue);
-		multiEntityBayesianNetwork.getNamesUsed().add(nameValue);
-		StateLink link = resident.addPossibleValueLink(value);
-		value.addNodeToListIsPossibleValueOf(resident);
-
-		return link;
-
+		return modelController.addPossibleValue(resident, nameValue);
 	}
 
 	/*
@@ -796,16 +664,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * ResidentNode, unbbayes.prs.mebn.entity.CategoricalStateEntity)
 	 */
 	public StateLink addPossibleValue(ResidentNode resident, CategoricalStateEntity state) {
-
-		StateLink link = null;
-
-		if (!resident.hasPossibleValue(state)) {
-			link = resident.addPossibleValueLink(state);
-			state.addNodeToListIsPossibleValueOf(resident);
-		}
-
-		return link;
-
+		return modelController.addPossibleValue(resident, state);
 	}
 
 	/*
@@ -815,16 +674,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * unbbayes.prs.mebn.ResidentNode, unbbayes.prs.mebn.entity.ObjectEntity)
 	 */
 	public StateLink addObjectEntityAsPossibleValue(ResidentNode resident, ObjectEntity state) {
-
-		StateLink stateLink = null;
-
-		if (!resident.hasPossibleValue(state)) {
-			stateLink = resident.addPossibleValueLink(state);
-			state.addNodeToListIsPossibleValueOf(resident);
-		}
-
-		return stateLink;
-
+		return modelController.addPossibleValue(resident, state);
 	}
 
 	/*
@@ -834,15 +684,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * unbbayes.controller.mebn.IMEBNMediator#existPossibleValue(java.lang.String)
 	 */
 	public boolean existPossibleValue(String name) {
-
-		// TODO uma versï¾ƒï½£o decente...
-		try {
-			multiEntityBayesianNetwork.getCategoricalStatesEntityContainer().getCategoricalState(name);
-			return true;
-		} catch (CategoricalStateDoesNotExistException e) {
-			return false;
-		}
-
+		return modelController.existsPossibleValue(name);
 	}
 
 	/*
@@ -864,14 +706,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * .mebn.ResidentNode)
 	 */
 	public void addBooleanAsPossibleValue(IResidentNode resident) {
-
-		resident.addPossibleValueLink(
-				multiEntityBayesianNetwork.getBooleanStatesEntityContainer().getFalseStateEntity());
-		resident.addPossibleValueLink(
-				multiEntityBayesianNetwork.getBooleanStatesEntityContainer().getTrueStateEntity());
-		resident.addPossibleValueLink(
-				multiEntityBayesianNetwork.getBooleanStatesEntityContainer().getAbsurdStateEntity());
-		
+		modelController.addBooleanAsPossibleValue(resident);
 	}
 
 	/*
@@ -940,41 +775,18 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * double)
 	 */
 	public InputNode insertGenerativeInputNode(double x, double y) throws MFragDoesNotExistException {
+		InputNode node = modelController.insertInputNode(x, y);
 
-		MFrag currentMFrag = multiEntityBayesianNetwork.getCurrentMFrag();
-
-		if (currentMFrag == null) {
-			throw new MFragDoesNotExistException();
-		}
-
-		MFrag domainMFrag = (MFrag) currentMFrag;
-
-		String name = null;
-
-		while (name == null) {
-			name = resource.getString("inputNodeName") + multiEntityBayesianNetwork.getGenerativeInputNodeNum();
-			if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-				name = null;
-				multiEntityBayesianNetwork.plusGenerativeInputNodeNum();
-			}
-		}
-
-		InputNode node = new InputNode(name, domainMFrag);
-
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
-		node.setPosition(x, y);
-		node.setDescription(node.getName());
-		domainMFrag.addInputNode(node);
-
+		// Updating panels
 		inputNodeActive = node;
 		nodeActive = node;
 
 		mebnEditionPane.setInputBarActive();
-		mebnEditionPane.setTxtNameInput(((InputNode) node).getName());
+		mebnEditionPane.setTxtNameInput(node.getName());
 		mebnEditionPane.setInputNodeActive(node);
 		mebnEditionPane.setTxtInputOf("");
-		mebnEditionPane.getMTheoryTree().addNode(domainMFrag, node);
+		mebnEditionPane.getMTheoryTree().addNode(node.getMFrag(), node);
+
 		mebnEditionPane.setDescriptionText(node.getDescription(), DescriptionPane.DESCRIPTION_PANE_INPUT);
 		typeElementSelected = TypeElementSelected.NODE;
 
@@ -1053,38 +865,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#insertContextNode(double, double)
 	 */
 	public ContextNode insertContextNode(double x, double y) throws MFragDoesNotExistException {
+		ContextNode node = modelController.insertContextNode(x, y);
 
-		MFrag currentMFrag = multiEntityBayesianNetwork.getCurrentMFrag();
-
-		if (currentMFrag == null) {
-			throw new MFragDoesNotExistException(resource.getString("withoutMFrag"));
-		}
-
-		MFrag domainMFrag = (MFrag) currentMFrag;
-
-		String name = null;
-
-		while (name == null) {
-			name = resource.getString("contextNodeName") + multiEntityBayesianNetwork.getContextNodeNum();
-			if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-				name = null;
-				multiEntityBayesianNetwork.plusContextNodeNul();
-			}
-		}
-
-		ContextNode node = new ContextNode(name, domainMFrag);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
-		node.setPosition(x, y);
-		node.setDescription(node.getName());
-		domainMFrag.addContextNode(node);
-
+		// Updating panels
 		typeElementSelected = TypeElementSelected.NODE;
 		contextNodeActive = node;
-		nodeActive = node;
-
 		setContextNodeActive(node);
-		mebnEditionPane.getMTheoryTree().addNode(domainMFrag, node);
+		mebnEditionPane.getMTheoryTree().addNode(node.getMFrag(), node);
+
 		mebnEditionPane.setDescriptionText(node.getDescription(), DescriptionPane.DESCRIPTION_PANE_CONTEXT);
 
 		return node;
@@ -1188,44 +976,18 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#deleteSelected(java.lang.Object)
 	 */
 	public void deleteSelected(Object selected) {
-		if (selected instanceof ContextNode) {
-			((ContextNode) selected).delete();
-			multiEntityBayesianNetwork.getNamesUsed().remove(((ContextNode) selected).getName());
+		modelController.delete(selected);
+
+		if (selected instanceof ContextNode || selected instanceof IResidentNode || selected instanceof InputNode) {
 			mebnEditionPane.getMTheoryTree().removeNode((Node) selected);
 			mebnEditionPane.setMTheoryTreeActive();
-		} else {
-
 			if (selected instanceof IResidentNode) {
-				((IResidentNode) selected).delete();
-				multiEntityBayesianNetwork.getNamesUsed().remove(((ResidentNode) selected).getName());
-				mebnEditionPane.getMTheoryTree().removeNode((Node) selected);
-				mebnEditionPane.setMTheoryTreeActive();
 				this.setUnableTableEditionView();
-			} else {
-				if (selected instanceof InputNode) {
-					((InputNode) selected).delete();
-					multiEntityBayesianNetwork.getNamesUsed().remove(((InputNode) selected).getName());
-					mebnEditionPane.getMTheoryTree().removeNode((Node) selected);
-					mebnEditionPane.setMTheoryTreeActive();
-				} else {
-					if (selected instanceof OrdinaryVariable) {
-						((OrdinaryVariable) selected).delete();
-						multiEntityBayesianNetwork.getNamesUsed().remove(((OrdinaryVariable) selected).getName());
-						this.getScreen().getGraphPane().update();
-						mebnEditionPane.setMTheoryTreeActive();
-					} else if (selected instanceof Edge) {
-						MFrag mFragCurrent = multiEntityBayesianNetwork.getCurrentMFrag();
-						mFragCurrent.removeEdge((Edge) selected);
-					} else if (selected instanceof Node) {
-						// default behavior: delete the unknown type of node (which is probably a plugin
-						// node)
-						MFrag mFragCurrent = multiEntityBayesianNetwork.getCurrentMFrag();
-						mFragCurrent.removeNode((Node) selected);
-					}
-				}
 			}
+		} else if (selected instanceof OrdinaryVariable) {
+			this.getScreen().getGraphPane().update();
+			mebnEditionPane.setMTheoryTreeActive();
 		}
-
 	}
 
 	/**
@@ -1385,37 +1147,10 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * double)
 	 */
 	public OrdinaryVariable insertOrdinaryVariable(double x, double y) throws MFragDoesNotExistException {
+		OrdinaryVariable ov = modelController.insertOrdinaryVariable(x, y);
 
-		MFrag currentMFrag = multiEntityBayesianNetwork.getCurrentMFrag();
-
-		if (currentMFrag == null) {
-			throw new MFragDoesNotExistException();
-		}
-
-		MFrag domainMFrag = (MFrag) currentMFrag;
-
-		String name = null;
-
-		while (name == null) {
-			name = resource.getString("ordinaryVariableName") + domainMFrag.getOrdinaryVariableNum();
-			if (domainMFrag.getOrdinaryVariableByName(name) != null) {
-				name = null;
-				domainMFrag.plusOrdinaryVariableNum();
-			}
-		}
-
-//		Type type = TypeContainer.getDefaultType();
-		Type type = getInitialType();
-
-		OrdinaryVariable ov = new OrdinaryVariable(name, type, domainMFrag);
-
-		ov.setPosition(x, y);
-		ov.setDescription(ov.getName());
-		domainMFrag.addOrdinaryVariable(ov);
-
-//		ovNodeActive = ov;
+		// Updating panels
 		setOrdVariableNodeActive(ov);
-
 		mebnEditionPane.setEditOVariableTabActive();
 
 		mebnEditionPane.setDescriptionText(ov.getDescription(), DescriptionPane.DESCRIPTION_PANE_OVARIABLE);
@@ -1424,7 +1159,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 		mebnEditionPane.getEditOVariableTab().update();
 
 		return ov;
-
 	}
 
 	/**
@@ -1437,66 +1171,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see #insertOrdinaryVariable(double, double)
 	 */
 	public Type getInitialType() {
-
-		// extract some containers we'll be using to check types
-		TypeContainer typeContainer = multiEntityBayesianNetwork.getTypeContainer(); // this is the main container of
-																						// types
-		ObjectEntityContainer objectEntityContainer = multiEntityBayesianNetwork.getObjectEntityContainer(); // this
-																												// will
-																												// be
-																												// later
-																												// to
-																												// check
-																												// hierarchy
-																												// of
-																												// entities
-		if (typeContainer == null || objectEntityContainer == null) {
-			return TypeContainer.getDefaultType();
-		}
-
-		// only consider types we know about
-		Set<Type> knownTypes = typeContainer.getListOfTypes();
-		if (knownTypes == null) {
-			return TypeContainer.getDefaultType();
-		}
-
-		// search for some reasonable type
-		for (Type type : knownTypes) {
-
-			// ignore invalid types
-			if (type == null) {
-				continue;
-			}
-
-			// ignore boolean, type label, and categorical at this point
-			if (type.equals(TypeContainer.typeBoolean) || type.equals(TypeContainer.typeCategoryLabel)
-					|| type.equals(TypeContainer.typeLabel)) {
-				continue;
-			}
-
-			// check if this is a root type
-			// TODO avoid using object entities to check for type hierarchy
-			boolean isRoot = false;
-			for (Object entity : type.getIsTypeOfList()) {
-				if (entity instanceof ObjectEntity) {
-					List<ObjectEntity> parents = objectEntityContainer.getParentsOfObjectEntity((ObjectEntity) entity);
-					if (parents == null || parents.isEmpty()) {
-						isRoot = true;
-						break;
-					}
-				}
-			}
-
-			// do not return root types
-			if (isRoot) {
-				continue;
-			}
-
-			return type;
-		}
-
-		// if nothing was found, use the default
-		return TypeContainer.getDefaultType();
+		return modelController.getInitialType();
 	}
 
 	/*
@@ -1508,19 +1183,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 	public void renameOrdinaryVariable(OrdinaryVariable ov, String name)
 			throws DuplicatedNameException, ReservedWordException {
-
-		if(getCurrentMFrag().getOrdinaryVariableByName(name) != null){
-			throw new DuplicatedNameException(name);
-		}
-		
-		try {
-			checkName(name);
-		} catch (DuplicatedNameException e) {
-			// PR-OWL usually supports "MFragName.OVName" as well
-			checkName(ov.getMFrag().getName() + "." + name);
-		}
-		ov.setName(name);
-		ov.updateLabel();
+		modelController.renameOrdinaryVariable(ov, name);
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
 		mebnEditionPane.getEditOVariableTab().update();
 	}
@@ -1533,13 +1196,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * mebn.OrdinaryVariable, unbbayes.prs.mebn.entity.Type)
 	 */
 	public void setOrdinaryVariableType(OrdinaryVariable ov, Type type) {
-		ov.setValueType(type);
-		ov.updateLabel();
-
-		// by Young
+		modelController.setOrdinaryVariableType(ov, type);
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
 		mebnEditionPane.getEditOVariableTab().update();
-
 	}
 
 	/*
@@ -1549,31 +1208,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 
 	public OrdinaryVariable addNewOrdinaryVariableInMFrag() {
-
-		MFrag domainMFrag = (MFrag) multiEntityBayesianNetwork.getCurrentMFrag();
-
-		String name = null;
-
-//		int ordinaryVariableNum = domainMFrag.getOrdinaryVariableNum();
-
-		while (name == null) {
-			name = resource.getString("ordinaryVariableName") + domainMFrag.getOrdinaryVariableNum();
-			if (domainMFrag.getOrdinaryVariableByName(name) != null) {
-				name = null;
-				domainMFrag.plusOrdinaryVariableNum();
-			}
-		}
-
-//		Type type = TypeContainer.getDefaultType();
-		Type type = getInitialType();
-
-		OrdinaryVariable ov = new OrdinaryVariable(name, type, domainMFrag);
-		domainMFrag.addOrdinaryVariable(ov);
-
+		OrdinaryVariable ov = modelController.addOrdinaryVariable();
 		mebnEditionPane.getEditOVariableTab().update();
-
 		return ov;
-
 	}
 
 	/*
@@ -1740,26 +1377,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#createObjectEntity()
 	 */
 	public ObjectEntity createObjectEntity() throws TypeException {
-
-		String name = null;
-
-		int entityNum = multiEntityBayesianNetwork.getObjectEntityContainer().getEntityNum();
-
-		while (name == null) {
-			name = resource.getString("entityName")
-					+ multiEntityBayesianNetwork.getObjectEntityContainer().getEntityNum();
-			if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-				name = null;
-				multiEntityBayesianNetwork.getObjectEntityContainer().setEntityNum(++entityNum);
-			}
-		}
-
-		ObjectEntity objectEntity = multiEntityBayesianNetwork.getObjectEntityContainer().createObjectEntity(name);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
-		mebnEditionPane.getToolBarOVariable().updateListOfTypes();
-
-		return objectEntity;
+		return createObjectEntity(null);
 	}
 
 	/**
@@ -1768,30 +1386,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#createObjectEntity(unbbayes.prs.mebn.entity.ObjectEntity)
 	 */
 	public ObjectEntity createObjectEntity(ObjectEntity parentObjectEntity) throws TypeException {
-
-		if (parentObjectEntity == null) {
-			return createObjectEntity();
-		}
-
-		String name = null;
-
-		int entityNum = multiEntityBayesianNetwork.getObjectEntityContainer().getEntityNum();
-
-		while (name == null) {
-			name = resource.getString("entityName")
-					+ multiEntityBayesianNetwork.getObjectEntityContainer().getEntityNum();
-			if (multiEntityBayesianNetwork.getNamesUsed().contains(name)) {
-				name = null;
-				multiEntityBayesianNetwork.getObjectEntityContainer().setEntityNum(++entityNum);
-			}
-		}
-
-		ObjectEntity objectEntity = multiEntityBayesianNetwork.getObjectEntityContainer().createObjectEntity(name,
-				parentObjectEntity);
-		multiEntityBayesianNetwork.getNamesUsed().add(name);
-
+		ObjectEntity objectEntity = modelController.createObjectEntity(parentObjectEntity);
 		mebnEditionPane.getToolBarOVariable().updateListOfTypes();
-
 		return objectEntity;
 	}
 
@@ -1804,39 +1400,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 	public void renameObjectEntity(ObjectEntity entity, String name)
 			throws TypeAlreadyExistsException, ReservedWordException {
-		// throws TypeAlreadyExistsException, DuplicatedNameException,
-		// ReservedWordException{
-
-		Set<String> namesUsed = multiEntityBayesianNetwork.getNamesUsed();
-		ObjectEntityContainer container = multiEntityBayesianNetwork.getObjectEntityContainer();
-
-		checkReservedWord(name);
-
-		namesUsed.remove(entity.getName());
-		// multiEntityBayesianNetwork.getNamesUsed().remove(name);
-
-		if (namesUsed.contains(name)) {
-
-			for (ObjectEntity parent : container.getParentsOfObjectEntity(entity)) {
-				try {
-					container.createObjectEntity(name, parent);
-				} catch (TypeException e) {
-					e.printStackTrace();
-				}
-			}
-
-			try {
-				container.removeEntity(entity);
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-
-		} else {
-			namesUsed.add(name);
-			container.renameEntity(entity, name);
+		if (modelController.renameObjectEntity(entity, name)) {
 			mebnEditionPane.getToolBarOVariable().updateListOfTypes();
 		}
-
 	}
 
 	/*
@@ -1847,26 +1413,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * entity.ObjectEntity)
 	 */
 	public void removeObjectEntity(ObjectEntity entity) throws Exception {
-
-		ObjectEntityContainer container = multiEntityBayesianNetwork.getObjectEntityContainer();
-
-		List<ObjectEntity> entitiesToBeExcluded = container.getDescendantsAndSelf(entity);
-		container.removeEntity(entity);
-
-		for (ObjectEntity excludedEntity : entitiesToBeExcluded) {
-			multiEntityBayesianNetwork.getNamesUsed().remove(excludedEntity.getName());
-		}
-
-		// Will always raise an exception because the
-		// getObjectEntityContainer().removeEntity() contains
-		// a method, called delete(), thats remove the same entity.getType() Type.
-//		try{
-//			multiEntityBayesianNetwork.getTypeContainer().removeType(entity.getType());
-//		}
-//		catch(Exception e){
-//            e.printStackTrace(); 
-//		}
-
+		modelController.removeObjectEntity(entity);
 		mebnEditionPane.getToolBarOVariable().updateListOfTypes();
 	}
 
@@ -1896,31 +1443,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	public void createEntityIntance(ObjectEntity entity, String nameInstance)
 			throws EntityInstanceAlreadyExistsException, InvalidOperationException, DuplicatedNameException,
 			ReservedWordException {
-
-		if (entity.isOrdereable()) {
-			throw new InvalidOperationException();
-		}
-
-		checkReservedWord(nameInstance);
-		
-		// check if instance with same name exists
-		ObjectEntityInstance instanceInContainer = multiEntityBayesianNetwork.getObjectEntityContainer().getEntityInstanceByName(nameInstance);
-		if (instanceInContainer == null) {
-			// create new instance
-			try {
-				ObjectEntityInstance instance = entity.addInstance(nameInstance);
-				multiEntityBayesianNetwork.getObjectEntityContainer().addEntityInstance(instance);
-				multiEntityBayesianNetwork.getNamesUsed().add(nameInstance);
-			} catch (TypeException e1) {
-				e1.printStackTrace();
-			} catch (EntityInstanceAlreadyExistsException e) {
-				e.printStackTrace();
-			}
-		} else {
-			// Reuse instance if it is already present
-			Debug.println(getClass(), instanceInContainer + " is already present. Just adding it to " + entity);
-			entity.getInstanceList().add(instanceInContainer);
-		}
+		modelController.createEntityInstance(entity, nameInstance);
 	}
 
 	/*
@@ -1934,33 +1457,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	public void createEntityIntanceOrdereable(ObjectEntity entity, String nameInstance,
 			ObjectEntityInstanceOrdereable previous) throws EntityInstanceAlreadyExistsException,
 			InvalidOperationException, DuplicatedNameException, ReservedWordException {
-
-		if (!entity.isOrdereable()) {
-			throw new InvalidOperationException();
-		}
-
-		checkReservedWord(nameInstance);
-
-		if (multiEntityBayesianNetwork.getObjectEntityContainer().getEntityInstanceByName(nameInstance) != null) {
-			throw new EntityInstanceAlreadyExistsException();
-		} else {
-			try {
-				ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity
-						.addInstance(nameInstance);
-
-				instance.setPrev(previous);
-				if (previous != null) {
-					previous.setProc(instance);
-				}
-
-				multiEntityBayesianNetwork.getObjectEntityContainer().addEntityInstance(instance);
-				multiEntityBayesianNetwork.getNamesUsed().add(nameInstance);
-			} catch (TypeException e1) {
-				e1.printStackTrace();
-			} catch (EntityInstanceAlreadyExistsException e) {
-				e.printStackTrace();
-			}
-		}
+		modelController.createOrderableEntityInstance(entity, nameInstance, previous);
 	}
 
 	/*
@@ -1972,17 +1469,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 	public void renameEntityIntance(ObjectEntityInstance entity, String newName)
 			throws EntityInstanceAlreadyExistsException, DuplicatedNameException, ReservedWordException {
-
-		checkReservedWord(newName);
-
-		if (multiEntityBayesianNetwork.getObjectEntityContainer().getEntityInstanceByName(newName) != null) {
-			throw new EntityInstanceAlreadyExistsException();
-		} else {
-			multiEntityBayesianNetwork.getNamesUsed().remove(entity.getName());
-			entity.setName(newName);
-			multiEntityBayesianNetwork.getNamesUsed().add(newName);
-
-		}
+		modelController.renameEntityInstance(entity, newName);
 	}
 
 	/*
@@ -1993,8 +1480,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * .entity.ObjectEntityInstance)
 	 */
 	public void removeEntityInstance(ObjectEntityInstance entity) {
-		multiEntityBayesianNetwork.getObjectEntityContainer().removeEntityInstance(entity);
-		multiEntityBayesianNetwork.getNamesUsed().remove(entity.getName());
+		modelController.removeEntityInstance(entity);
 	}
 
 	/*
@@ -2004,9 +1490,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable)
 	 */
 	public void removeEntityInstanceOrdereable(ObjectEntityInstanceOrdereable entity) {
-		ObjectEntityInstanceOrdereable.removeEntityInstanceOrdereableReferences(entity);
-		multiEntityBayesianNetwork.getObjectEntityContainer().removeEntityInstance(entity);
-		multiEntityBayesianNetwork.getNamesUsed().remove(entity.getName());
+		modelController.removeOrderableEntityInstance(entity);
 	}
 
 	/*
@@ -2044,11 +1528,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * unbbayes.prs.mebn.entity.Entity)
 	 */
 	public void createRandomVariableFinding(ResidentNode residentNode, ObjectEntityInstance[] arguments, Entity state) {
-
-		RandomVariableFinding finding = new RandomVariableFinding(residentNode, arguments, state,
-				this.multiEntityBayesianNetwork);
-
-		residentNode.addRandomVariableFinding(finding);
+		modelController.addFinding(residentNode, arguments, state);
 	}
 
 	/*-------------------------------------------------------------------------*/

@@ -38,7 +38,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "geminiTerms", "Google's terms" },
 			{ "geminiGuide", "What is sent, and the limits" },
 			{ "incomplete", "Fill in the model and, for this service, the API key." },
-			{ "saveFailed", "Could not save the settings: {0}" },
+			{ "saveSettingsFailed", "Could not save the settings: {0}" },
 			{ "provider.OLLAMA", "Ollama (on this computer, free)" },
 			{ "provider.GEMINI", "Google Gemini" },
 			{ "provider.GITHUB", "GitHub Models (free, rate-limited)" },
@@ -128,6 +128,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "rejected", "Rejected; nothing changed." },
 			{ "compiledMode", "Switch to edit mode to apply changes." },
 			{ "error", "The model could not answer: {0}" },
+			{ "redirected", "the service at this address passes requests on to {0}. Nothing was sent there. If you trust that address, put it in Settings." }, // {0}: scheme and host (#2940)
 			{ "inputPlaceholder", "Ask about your network…" },
 			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. Every number comes from UnBBayes, and I only change your network after you click Apply." },
 			{ "examplesName", "Suggested questions" }, // the starter buttons' group, for screen readers (#1855)
@@ -141,7 +142,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "undoBlocked", "The network changed after this change. Use Edit > Undo to step back to it." },
 			{ "redoBlocked", "The network changed after the undo, so this change cannot come back from here." },
 			{ "stepName", "Assistant change" },
-			{ "thinking", "Model thinking" },
+			{ "thinkingSetting", "Model thinking" },
 			{ "thinkingNote", "Thinking makes local models slower (qwen3:8b: 14 s per answer instead of 1 s) and helps hard questions such as d-separation. Not every service accepts every level." },
 			{ "thinking.default", "Model's default" },
 			{ "thinking.none", "Off (fastest)" },

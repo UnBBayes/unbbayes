@@ -247,6 +247,40 @@ public class AssistantPanelTest {
 		assertFalse("once", panel(settings).getConversationHtml().contains(AssistantPanel.GEMINI_TERMS));
 	}
 
+	/** A service that redirects elsewhere: the error names the address, in the user's language (#2940). */
+	@Test
+	public void aRedirectElsewhereIsSaidWithItsAddress() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport redirecting = (method, url, headers, body, timeoutMs) -> {
+			throw new unbbayes.assistant.Transport.RedirectException("https://elsewhere.example");
+		};
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OPENAI, "made-up").save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, redirecting, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+					? "passes requests on to https://elsewhere.example. Nothing was sent there."
+					: "repassa os pedidos para https://elsewhere.example. Nada foi enviado para lá."));
+		}
+	}
+
+	/** Settings that can't be saved say so, not that the conversation can't (#2930). */
+	@Test
+	public void aFailureToSaveTheSettingsNamesTheSettings() throws Exception {
+		File notAFolder = folder.newFile();
+		AssistantPanel panel = panel(notAFolder);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.selectProviderForTest(Provider.GEMINI);
+			panel.keyFieldForTest().setText("made-up");
+			panel.saveSetupForTest();
+		});
+		assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("Could not save the settings"));
+	}
+
 	/** "Free key" is out of Gemini's name, in both languages (#2906). */
 	@Test
 	public void geminisNameDoesNotPromiseAFreeKey() {

@@ -77,8 +77,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
-    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: the
-    sign-in screens, and sharing, are still to come (#1347, #1349). It fails to start unless it has:
+    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: sharing (#1349),
+    and the editor's notice that a sign-in ended (#3075), are still to come. It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -195,6 +195,7 @@ npm run e2e
 `npm run e2e-auth` runs the sign-in flows against a small provider on this computer (`e2e-auth/provider.mjs`; Google and
 GitHub are never contacted). It needs an empty PostgreSQL: `playwright.auth.config.ts` says how to start one. Set
 `UB_AUTH_SHOTS` to a folder to get a screenshot of each step.
+A second copy of the service runs on the same database with sign-in off, to make networks from before accounts.
 
 ### MCP for agents (#851)
 

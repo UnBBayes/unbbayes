@@ -117,7 +117,9 @@ Exemplo: `d_separated` `{"x": ["A"], "y": ["S"], "z": []}`: "[A] and [S] are d-s
 
 Exemplo, em `oil-wildcatter.net`: `expected_utilities` `{}` dá "Best option for Test: yes. Best option for Drill: yes."
 com as utilidades 22,5 (testar) e 20,0 (não testar). Com `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}` a
-melhor opção de Drill é não perfurar (−10 contra −40,49). A probabilidade da evidência supõe que as decisões
+melhor opção de Drill é não perfurar (−10 contra −40,49). Enquanto uma decisão está em aberto, leia em `bestPlan` o
+que vem depois dela: aqui, perfurar se Seismic for closed ou open e não perfurar se for diffuse, supondo que o teste é
+feito. A probabilidade da evidência supõe que as decisões
 ainda não tomadas são escolhidas ao acaso, com a mesma chance (#936).
 
 ## Desfazer, refazer e lote

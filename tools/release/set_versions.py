@@ -529,6 +529,18 @@ def is_core_release(ref):
     return is_core_tag(name) or (release is not None and release[0] is None)
 
 
+def is_release(ref):
+    """True when ``ref`` is any release branch (``release/...``) or release tag (``v4.51.0``, ``learning-v1.15.0``,
+    ``plugins-v4.49.0-p1``, ``web-v1.0.0-rc1``), with or without ``refs/heads/`` or ``refs/tags/``; False for main, any
+    other branch, and None (#3065).
+
+    Another plug-in may be published between a release branch's cut and its tag, whatever product it releases."""
+    ref = ref or ""
+    if re.match(r"(?:refs/heads/)?release/.", ref):
+        return True
+    return re.fullmatch(r"(?:refs/tags/)?(?:[a-z]+-)*v\d+(?:\.\d+)*(?:-[A-Za-z0-9.]+)?", ref) is not None
+
+
 def not_carried(root, versions, path, version):
     """True when the notes at ``path`` lack their whole ``version`` section because the tree carries an older release
     of that module (#2856): every artifact of ``versions`` (versions.txt) with its notes in that file is older than
@@ -572,7 +584,7 @@ def _notes_for(root, folder):
         folder = folder.parent
 
 
-def missing_notes_sections(root, versions, shipped, core_release=False, skipped=None):
+def missing_notes_sections(root, versions, shipped, release=False, skipped=None):
     """``(folder, artifactId, version, why)`` for each module version with no RELEASE.txt section (#2319).
 
     Every version that shipped in a ZIP gets a section, even one that only says it was released with a core
@@ -583,7 +595,7 @@ def missing_notes_sections(root, versions, shipped, core_release=False, skipped=
     ``unbbayes.modules`` has no notes and ships no ZIP; it is left out. Shipped artifacts with no pom in the tree
     any more (a removed module) are left out too.
 
-    ``core_release`` (``is_core_release``, #2856): a shipped version newer than the one ``versions`` names is not asked
+    ``release`` (``is_release``, #2856, #3065): a shipped version newer than the one ``versions`` names is not asked
     for, because this release carries the older one. Each one let through is appended to ``skipped`` (a list), if given,
     as a line to print."""
     found = []
@@ -595,10 +607,10 @@ def missing_notes_sections(root, versions, shipped, core_release=False, skipped=
         if artifact in versions:
             wanted[versions[artifact]] = ["current"]
         for version, tags in shipped.get(artifact, {}).items():
-            if core_release and artifact in versions and _version_key(version) > _version_key(versions[artifact]):
+            if release and artifact in versions and _version_key(version) > _version_key(versions[artifact]):
                 if skipped is not None:
                     skipped.append(f"note: {artifact} {version} (shipped in {', '.join(sorted(set(tags)))}) needs no section: "
-                                   f"this core release carries {versions[artifact]} (#2856)")
+                                   f"this release carries {versions[artifact]} (#2856, #3065)")
                 continue
             wanted.setdefault(version, []).append("shipped in " + ", ".join(sorted(set(tags))))
         wanted = {v: "; ".join(w) for v, w in wanted.items()}
@@ -918,8 +930,9 @@ def main(argv=None):
     parser.add_argument("--base", default="HEAD^1", help="with --check-frozen-pr: the ref the change starts from")
     parser.add_argument("--target", default=None,
                         help="with --check-frozen-pr: the release/* branch the PR targets (skipped: its own PRs write its "
-                             "notes). With --check-shipped-notes: the branch or tag checked. On a core release (release/x.y.z, "
-                             "vx.y.z), sections newer than the version versions.txt carries may be missing (#2856)")
+                             "notes); on a core release (release/x.y.z) a section newer than the version versions.txt carries may "
+                             "be missing (#2856). With --check-shipped-notes: the branch or tag checked; on any release branch "
+                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065)")
     parser.add_argument("--check-shipped-notes", action="store_true",
                         help="only check that every versions.txt version and every version a published release "
                              "shipped in a ZIP has a RELEASE.txt section (#2319); reads the releases with gh")
@@ -948,7 +961,7 @@ def main(argv=None):
         since = None if args.since == "all" else args.since
         skipped = []
         missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since),
-                                         is_core_release(args.target), skipped)
+                                         is_release(args.target), skipped)
         for line in skipped:
             print(line)
         for folder, artifact, version, why in missing:

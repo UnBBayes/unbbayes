@@ -6,11 +6,15 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.Test;
@@ -88,5 +92,40 @@ public class EngineLockTest {
 	@Test(expected = IllegalArgumentException.class)
 	public void theHolderHasAName() {
 		lock.acquireNow(" ");
+	}
+
+	/** @return what acquire prints on standard error */
+	private String warningOfAcquire(boolean onInterfaceThread) throws Exception {
+		PrintStream original = System.err;
+		ByteArrayOutputStream printed = new ByteArrayOutputStream();
+		System.setErr(new PrintStream(printed, true));
+		try {
+			if (onInterfaceThread) {
+				SwingUtilities.invokeAndWait(() -> lock.acquire("a script").close());
+			} else {
+				lock.acquire("a script").close();
+			}
+		} finally {
+			System.setErr(original);
+		}
+		return printed.toString();
+	}
+
+	@Test
+	public void waitingOnTheInterfaceThreadPrintsAWarning() throws Exception {
+		assertFalse(warningOfAcquire(false).contains("[EngineLock]"));
+		String warning = warningOfAcquire(true);
+		assertTrue(warning, warning.contains("[EngineLock]") && warning.contains("a script"));
+	}
+
+	@Test
+	public void theWarningNamesThePluginAndNotTheEngine() {
+		StackTraceElement plugin = new StackTraceElement("org.example.QueryButton", "actionPerformed", "Q.java", 7);
+		assertEquals(plugin, EngineLock.findCaller(new StackTraceElement[] {
+				new StackTraceElement(EngineLock.class.getName(), "acquire", "EngineLock.java", 1),
+				new StackTraceElement(HeadlessMebn.class.getName(), "query", "HeadlessMebn.java", 1),
+				new StackTraceElement("java.lang.reflect.Method", "invoke", "Method.java", 1),
+				plugin,
+				new StackTraceElement("javax.swing.AbstractButton", "doClick", "AbstractButton.java", 1)}));
 	}
 }
