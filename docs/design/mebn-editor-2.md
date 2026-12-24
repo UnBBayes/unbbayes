@@ -126,13 +126,19 @@ views go in the same place.
 - **Entities** lists each type with its entities underneath. The inspector renames the type, marks it as ordered, adds
   entities, and lists the nodes that use it. **Add a type under this one** makes a subtype, shown indented under its parent.
 - **The order of an ordered type** is the order of its entities, such as time steps. The inspector's list has **Move up** and **Move down**, also as
-  Alt+↑ and Alt+↓.
+  Alt+↑ and Alt+↓. *Ordered* can change only while the type has no entities, and a line under the box says so.
+- **Deleting:** a type or an entity that the model uses can't be deleted, and the status line says where it is used. Deleting
+  an entity also deletes the observations about it, after a question. The inspector of a type and of an entity both have **Delete**.
 
 ![After: the findings of StarshipClass and the form that adds one](../assets/design/mebn-editor-2/light/04-findings.png#only-light)
 ![After: the findings of StarshipClass and the form that adds one](../assets/design/mebn-editor-2/dark/04-findings.png#only-dark)
 
 - **Evidence** lists the resident nodes with how many observations each has. (MEBN calls an observation a *finding*; the tooltip says so, and the files keep the word.) The inspector lists them, removes them and
   adds new ones. An argument's label is its name and type, *st · Starship*.
+- **Two values for the same entities contradict each other,** so the second is refused. The form says which value is there, and to remove it first.
+- **Uncertain evidence** ([#3319](https://github.com/UnBBayes/unbbayes/issues/3319)): with *Allow uncertain evidence* on in Options, the
+  list **Value** ends with *Uncertain evidence…*. It asks what the numbers say, how often the sign would be seen in each state or how probable each
+  state is now, and has one field for each state. In the list, the observation reads *ST3 ≈ uncertain*. Without the option, nothing changes.
 
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/light/14-knowledge-base.png#only-light)
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/dark/14-knowledge-base.png#only-dark)
@@ -140,10 +146,12 @@ views go in the same place.
 - The **Knowledge base** button opens a menu: what is loaded and from which file, *Load evidence…*, *Save evidence…*,
   *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
 - *Clear evidence…* asks first. There is no undo for it today, so the question says so.
+- *Save evidence…* asks before it replaces a file.
 - **A plug-in with its own knowledge base controls** (`IKBToolBarBuilder`) gets a section at the top of this menu, and the
   button's text comes from it. For the triplestore that is *Triplestore: connected* or *not connected*, with the repository
-  address. Both are shown only, as today; connecting is done in Options. *Load*, *Save* and *Clear evidence…* are hidden there, because a
-  triplestore doesn't support them.
+  address. Both are shown only, as today; connecting is done in Options. *Load* and *Save* are hidden there, because a
+  triplestore doesn't support them. ***Clear evidence…* stays:** as today, it removes the entities and observations added in the editor, and its question says
+  that the triplestore isn't changed.
 - **A knowledge base without files** loads and saves without a file dialog, as today, so those two items lose their *…*.
 
 ## Asking a question
@@ -260,7 +268,7 @@ mark. Double-click opens the MFrag. Positions are laid out on opening, in the di
 ![After: the MEBN options, SSBN algorithm tab](../assets/design/mebn-editor-2/dark/10-options.png#only-dark)
 
 The algorithms are a vertical list in a fixed order (default first, then by name), with one line each. Each plug-in gives its
-name, its line and labelled settings; one without a line shows only its name. The buttons are **OK** and **Cancel**. The
+name, its line and labelled settings; one without a line shows only its name. The buttons are **OK** and **Cancel**. After a refused *OK*, nothing has changed, and *Cancel* leaves everything as it was. The
 tabs stay *Knowledge base*, *SSBN algorithm* and *Miscellaneous*.
 
 ## A new model
@@ -304,7 +312,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Top row:** execute query | **Ask…** |
 | Turn to SSBN mode · See MTheory · Edit | The **Beliefs**, **Map** and **Model** views |
 | Save graph as an image · Options | **More** menu; also a button in Map and Beliefs |
-| **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu |
+| **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu. With a triplestore: *Clear evidence…* only, as load and save never worked there |
 | **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Evidence** |
 | Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
 | **Canvas:** copy, cut and paste nodes; move them | The same, with the *Edit* menu and its shortcuts |
@@ -319,6 +327,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Entity type:** name, ordered, add, remove, add a type under another | **Entities** tab and inspector |
 | **Entities:** add, remove, reorder those of an ordered type | Inspector of the type |
 | **Findings:** add, remove, reset the form | **Evidence** tab and inspector |
+| Soft and likelihood evidence about a node (when its option is on) | *Uncertain evidence…*, last in the list **Value** of the same form |
 | Description | Bottom of the inspector |
 | Enter a finding, propagate, reset | A click on a card's state, or the inspector, as in the Bayesian network editor. Beliefs update at once. **Clear what I added** resets |
 | **SSBN view:** expand and collapse the list of nodes | **List › Open all** and **Close all**, as in Core's *Beliefs* |
@@ -477,6 +486,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Select · MFrag · Resident · Input · Context · Variable · Arc · More nodes · Delete | Seleção · MFrag · Residente · Entrada · Contexto · Variável · Arco · Mais nós · Excluir |
 | Knowledge base: 36 observations / empty | Base: 36 observações / vazia |
 | Load evidence… · Save evidence… · Clear evidence… | Carregar evidências… · Salvar evidências… · Limpar evidências… |
+| (with a triplestore) Clear the evidence and entities added here? The triplestore isn't changed. This can't be undone. | Limpar as evidências e entidades adicionadas aqui? O triplestore não muda. Não dá para desfazer. |
 | Clear all evidence and entities? This can't be undone. | Limpar todas as evidências e entidades? Não dá para desfazer. |
 | Ask… · Ask a question · Ask · Cancel · Stop waiting · Ask again | Perguntar… · Fazer uma pergunta · Perguntar · Cancelar · Parar de esperar · Perguntar de novo |
 | Details · List | Detalhes · Lista |
@@ -486,13 +496,21 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | You can look around and save. Editing resumes when the answer is ready. | Você pode navegar e salvar. A edição volta quando a resposta estiver pronta. |
 | The last question is still finishing. Editing resumes when it ends. | A última pergunta ainda está terminando. A edição volta quando ela acabar. |
 | StarTrek.ubf is answering a question. | StarTrek.ubf está respondendo a uma pergunta. |
-| PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | O PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
+| PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
 | Open models in the classic editor | Abrir modelos no editor clássico |
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |
 | Available when the answer is ready | Disponível quando a resposta estiver pronta |
 | You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
+| {0} can't be deleted while the model uses it, in {1}. | Não dá para excluir {0} enquanto o modelo usa esse nome, em {1}. |
+| Delete {0} and what goes with it: {1}? This can't be undone. | Excluir {0} e o que vai junto: {1}? Não dá para desfazer. |
+| Ordered (such as time steps) · To change this, delete its entities first. | Ordenado (como passos de tempo) · Para mudar isto, exclua antes as entidades dele. |
+| {0} already has the value {1}. Remove it first. · Replace {0}? | {0} já tem o valor {1}. Remova-o antes. · Substituir {0}? |
+| Uncertain evidence… · What do your numbers say? | Evidência incerta… · O que os seus números dizem? |
+| How often you would see this sign in each state · How probable each state is now | Com que frequência você veria este sinal em cada estado · A probabilidade de cada estado agora |
+| A plug-in works only in the classic editor. It adds: {0}. | Um plug-in só funciona no editor clássico. Ele acrescenta: {0}. |
+| Apply the changes? · The table of {0} has changes that aren't in the model yet. · Apply · Discard · Cancel | Aplicar as mudanças? · A tabela de {0} tem mudanças que ainda não estão no modelo. · Aplicar · Descartar · Cancelar |
 | Add a type under this one · Move up · Move down | Adicionar um tipo sob este · Mover para cima · Mover para baixo |
 | The answer is in the window "…" · Show it | A resposta está na janela "…" · Mostrar |
 | Knowledge base loaded: 16 entities, 36 observations. | Base de conhecimento carregada: 16 entidades, 36 observações. |

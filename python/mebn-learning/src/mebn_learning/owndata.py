@@ -51,7 +51,7 @@ from pathlib import Path
 import numpy as np
 
 from .dataio import write_dataset
-from .importer import WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _KINDS,
@@ -1186,7 +1186,7 @@ def _clear(run: Path) -> None:
             raise NotOurFolder(
                 f"{run.name}: {DATA_FOLDER}/schema.json is damaged, so its tables can't be replaced; choose another folder"
             ) from None
-        for f in [*(f"{t}.csv" for t in types), "labels.json", WARNINGS_FILE, "schema.json"]:
+        for f in [*(f"{t}.csv" for t in types), "labels.json", MERGED_FILE, WARNINGS_FILE, "schema.json"]:
             (data / f).unlink(missing_ok=True)
     for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
         (run / f).unlink(missing_ok=True)
@@ -1215,6 +1215,13 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         ld, data = done.loaded, folder / DATA_FOLDER
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
+        merged = {
+            f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
+            for c in done.report["columns"]
+            if "other" in c
+        }
+        if merged:
+            (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
         text += "\n" + render_import_report(ld)

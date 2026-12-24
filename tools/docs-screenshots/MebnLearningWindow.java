@@ -17,7 +17,7 @@ import unbbayes.gui.UnBBayesFrame;
 
 /**
  * The MEBN Learning window of an installed plug-in, through its real menu item (#3017): the start page without and with the learning
- * program, then each recent run opened, and the first page of the way for the user's own data. The runs are the ones in the list of
+ * program, an older program (#3252), then each recent run opened, and the first page of the way for the user's own data. The runs are the ones in the list of
  * the user folder, so give it one of its own with {@code -Duser.home} (through {@code JAVA_TOOL_OPTIONS}). The user's saved program is put back.
  *
  * <pre>
@@ -54,6 +54,7 @@ public class MebnLearningWindow {
 				install(window, out, new File(System.getenv("WHEEL")), new File(System.getenv("JAR")), new File(System.getenv("UV_DIR")));
 				prefs.remove("mebnLearningProgram");
 			}
+			update(window, out, prefs);
 			prefs.put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
 			Shots.onEdt(() -> Dialogs.menuItem(frame, item).doClick(0)); // the same window comes to the front
 			Shots.settle();
@@ -123,6 +124,61 @@ public class MebnLearningWindow {
 		shoot(window, out, "02-start-installed");
 	}
 
+	/** An older program (#3252): the card, a copy that uv didn't install, and the line after <i>Go on</i>. The programs are stand-ins; nothing is installed. */
+	private static void update(JInternalFrame window, File out, Preferences prefs) throws Exception {
+		String went = prefs.get("mebnLearningWentOn", null);
+		File dir = java.nio.file.Files.createTempDirectory("older").toFile(), wheel = new File(dir, "mebn_learning-0.3.0-py3-none-any.whl");
+		File old = script(new File(dir, "old/mebn-learning"), "echo mebn-learning 0.2.0");
+		File uv = script(new File(dir, "bin/uv"), "[ \"$2\" = dir ] && { dirname \"$0\"; exit 0; }; echo 'error: Executable already exists: mebn-learning'; exit 2");
+		java.nio.file.Files.write(wheel.toPath(), new byte[] { 1 });
+		java.awt.Dimension size = window.getSize();
+		try {
+			prefs.remove("mebnLearningWentOn");
+			prefs.put("mebnLearningProgram", old.getPath());
+			String url = wheel.toURI().toString(), sha256 = sha256(wheel);
+			from(window, url, sha256, "", new File(dir, "none"));
+			shoot(window, out, "03-update-no-uv");
+			narrow(window, out, "03-update-no-uv-narrow");
+			from(window, url, sha256, "", uv.getParentFile());
+			shoot(window, out, "03-update");
+			click(window);
+			shoot(window, out, "03-update-pipx");
+			narrow(window, out, "03-update-pipx-narrow");
+			Shots.onEdt(() -> ((AbstractButton) named(window, "goOnWith")).doClick(0));
+			ready(window);
+			shoot(window, out, "03-went-on");
+			shootFocused(window, out, "focus-update-link", "openUpdate");
+		} finally {
+			if (went == null) {
+				prefs.remove("mebnLearningWentOn");
+			} else {
+				prefs.put("mebnLearningWentOn", went);
+			}
+		}
+	}
+
+	/** At the smallest width that doesn't need the page's own horizontal scroll bar. */
+	private static void narrow(JInternalFrame window, File out, String name) throws Exception {
+		java.awt.Dimension size = window.getSize();
+		Component view = named(window, "install");
+		while (!(view.getParent() instanceof javax.swing.JViewport)) {
+			view = view.getParent();
+		}
+		int width = view.getMinimumSize().width + size.width - view.getParent().getWidth();
+		Shots.onEdt(() -> window.setSize(width, size.height));
+		Shots.settle();
+		shoot(window, out, name);
+		Shots.onEdt(() -> window.setSize(size));
+		Shots.settle();
+	}
+
+	private static File script(File file, String line) throws Exception {
+		file.getParentFile().mkdirs();
+		java.nio.file.Files.write(file.toPath(), ("#!/bin/sh\n" + line + "\n").getBytes("UTF-8"));
+		file.setExecutable(true);
+		return file;
+	}
+
 	private static String sha256(File file) throws Exception {
 		StringBuilder hex = new StringBuilder();
 		for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(file.toPath()))) {
@@ -168,7 +224,16 @@ public class MebnLearningWindow {
 		java.lang.reflect.Field failed = page.getClass().getDeclaredField("failed");
 		failed.setAccessible(true);
 		failed.set(page, null);
-		Shots.onEdt(() -> javax.swing.SwingUtilities.updateComponentTreeUI(start)); // builds the page again
+		java.lang.reflect.Method refresh = page.getClass().getDeclaredMethod("refresh");
+		refresh.setAccessible(true);
+		Shots.onEdt(() -> {
+			javax.swing.SwingUtilities.updateComponentTreeUI(start); // builds the page again
+			try {
+				refresh.invoke(start); // and asks the program for its version
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
 		ready(window);
 	}
 
