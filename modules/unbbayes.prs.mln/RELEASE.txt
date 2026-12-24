@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - MLN TUFFY VERSION 1.0.8
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.0.7, released in plugins-v4.49.0-p2.
+
+BUG LIST
+Number	Request ID	Summary
+1	3002		The windows that load a model, evidence or query file started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File > Open uses, and File > Open follows them when you pick a file in another folder.
+
+
 UNBBAYES PLUGIN - MLN TUFFY VERSION 1.0.7
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
