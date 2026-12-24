@@ -1,6 +1,7 @@
 package unbbayes.web.access;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -384,6 +385,61 @@ class AuthorizerTest {
 		assertEquals("deleted_network", claim(on, OWNER, deleted, token));
 		String plain = networks.create();
 		assertEquals("not_allowed", claim(authorizer("off"), NOBODY, plain, networks.issueOwnerToken(plain)));
+	}
+
+	/** A guest who signs in takes along what their browser made (#1348), and nobody else's. */
+	@Test
+	void theSameBrowsersGuestNetworksCanBeClaimedWithoutAToken() {
+		String id = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		for (String other : new String[] { null, "", "another-guest" }) {
+			assertEquals("unknown_network", claimAsGuest(OWNER, id, other));
+		}
+		assertEquals("unknown_network", claimAsGuest(NOBODY, id, GUEST.principalId()), "the cookie alone is not an account");
+		assertEquals("login_required", claimAsGuest(GUEST, id, GUEST.principalId()));
+		assertEquals("ok", claimAsGuest(OWNER, id, GUEST.principalId()));
+		assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+		assertEquals("ok", claimAsGuest(OWNER, id, GUEST.principalId()), "again does nothing");
+		assertEquals("unknown_network", claimAsGuest(OTHER, id, GUEST.principalId()), "it is taken, and hidden");
+
+		// the cookie opens nothing but the guest's own networks
+		String others = networks.create(null, Ownership.ofUser(UUID.randomUUID()));
+		assertEquals("unknown_network", claimAsGuest(OWNER, others, GUEST.principalId()));
+		String legacy = networks.create();
+		assertEquals("not_owner", claimAsGuest(OWNER, legacy, GUEST.principalId()));
+		String deleted = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		networks.delete(deleted);
+		assertEquals("deleted_network", claimAsGuest(OWNER, deleted, GUEST.principalId()));
+	}
+
+	private String claimAsGuest(Caller caller, String id, String guest) {
+		try {
+			on.claim(caller, id, null, guest);
+			return "ok";
+		} catch (LimitExceededException e) {
+			return e.getCode();
+		}
+	}
+
+	@Test
+	void claimableIsWhatClaimingWithTheTokenWouldGive() {
+		Authorizer before = at("on", GRACE_END.minusMillis(1));
+		Authorizer after = at("on", GRACE_END);
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			String id = networks.create(null, from);
+			String token = networks.issueOwnerToken(id);
+			assertTrue(before.claimable(OWNER, id, token));
+			assertFalse(before.claimable(OWNER, id, "wrong"));
+			assertFalse(before.claimable(OWNER, id, null));
+			assertFalse(before.claimable(GUEST, id, token));
+			networks.delete(id);
+			assertFalse(before.claimable(OWNER, id, token), "deleted");
+			assertEquals(from == Ownership.LEGACY, after.claimable(OWNER, id, token), "a claim brings back what the clean-up deleted");
+		}
+		String mine = networks.create();
+		String token = networks.issueOwnerToken(mine);
+		assertEquals("ok", claim(on, OWNER, mine, token));
+		assertFalse(on.claimable(OWNER, mine, token), "theirs already");
+		assertFalse(on.claimable(OWNER, "no-such-network", token));
 	}
 
 	@Test

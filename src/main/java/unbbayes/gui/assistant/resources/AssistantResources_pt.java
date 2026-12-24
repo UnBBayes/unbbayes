@@ -30,6 +30,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "ollamaNoModel", "O Ollama está rodando, mas ainda sem modelo. Num terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "O Ollama não está rodando neste computador." },
 			{ "chooseService", "Escolha um serviço" },
+			{ "saveWhileBusy", "O assistente ainda está trabalhando. Clique em Cancelar, espere a resposta ou clique em Parar, e salve depois." },
 			{ "nothingChosen", "Escolha onde o modelo roda. Com o Ollama, tudo fica neste computador. O UnBBayes nunca escolhe por você um serviço na nuvem." },
 			{ "geminiRegionTitle", "No Espaço Econômico Europeu, na Suíça ou no Reino Unido, você precisa de uma chave paga." },
 			{ "geminiRegion", "Os termos do Google só permitem o serviço pago em aplicativos oferecidos a pessoas de lá." },

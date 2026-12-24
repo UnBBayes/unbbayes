@@ -80,7 +80,8 @@ button:not([class]):hover:not(:disabled),
 }
 
 button:not([class]):disabled,
-.ub-button:disabled {
+.ub-button:disabled,
+.ub-button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }

@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -20,6 +21,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
+import unbbayes.learning.LearnedFromFileNote;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -294,6 +296,11 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				// normalize table to get relative frequencies (probabilities)
 				new NormalizeTableFunction().applyFunction(classVarTable);
 			}
+
+			// last, when all tables are there (#3409): the header's names, in the order of the columns
+			List<String> columns = new ArrayList<String>(headerMap.keySet());
+			columns.sort(Comparator.comparing(headerMap::get));
+			LearnedFromFileNote.write(net, columns);
 
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);

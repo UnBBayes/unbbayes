@@ -109,6 +109,10 @@ class PathFilterTest(unittest.TestCase):
 
     def test_one_doc_the_mcp_tests_read_still_runs_them(self):
         self.check(["docs/design/mcp-server.md"], False, True, False)
+        # LearningIT runs the calls of the tutorial's learning step (#736)
+        self.check(["docs/tutorials/mcp.md"], False, True, False)
+        self.check(["docs/pt/tutorial-mcp.md"], False, True, False)
+        self.check(["docs/assets/mcp-tutorial/learning/trains.csv"], False, True, False)
 
     def test_core_source_runs_web_and_mcp_not_python(self):
         self.check(["src/main/java/unbbayes/prs/bn/ProbabilisticNetwork.java"], True, True, False)

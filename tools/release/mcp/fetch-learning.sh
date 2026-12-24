@@ -1,0 +1,33 @@
+#!/bin/sh
+# Downloads the pinned, published UnBBayes Learning plug-in and prints the path of its jar (issue #736).
+#
+#   tools/release/mcp/fetch-learning.sh <dest>
+#
+# learning.txt holds the version and the zip's SHA-256, so what is tested is a reviewed choice, as jdks.txt does for
+# the JDKs. The download is checked against it before it is unpacked into <dest>. Needs curl, unzip, and sha256sum
+# or shasum.
+set -eu
+
+[ $# -eq 1 ] || { echo "usage: fetch-learning.sh <dest>" >&2; exit 2; }
+dest=$1
+HERE=$(cd "$(dirname "$0")" && pwd)
+
+row=$(awk '!/^#/ && NF == 2 { print $1, $2 }' "$HERE/learning.txt")
+version=${row%% *}
+sum=${row#* }
+name="unbbayes.learning-$version"
+link="https://github.com/UnBBayes/unbbayes/releases/download/learning-v$version/$name-dist.zip"
+
+mkdir -p "$dest"
+echo "fetch-learning.sh: $link" >&2
+curl -fsSL --retry 3 -o "$dest/$name.zip" "$link"
+if command -v sha256sum >/dev/null 2>&1; then
+	actual=$(sha256sum "$dest/$name.zip" | cut -d ' ' -f 1)
+else
+	actual=$(shasum -a 256 "$dest/$name.zip" | cut -d ' ' -f 1)
+fi
+[ "$actual" = "$sum" ] || { echo "fetch-learning.sh: SHA-256 of $name.zip is $actual, expected $sum" >&2; exit 1; }
+unzip -qo "$dest/$name.zip" -d "$dest"
+rm -f "$dest/$name.zip"
+[ -f "$dest/$name/$name.jar" ] || { echo "fetch-learning.sh: no $name/$name.jar in the zip" >&2; exit 1; }
+echo "$dest/$name/$name.jar"

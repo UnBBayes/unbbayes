@@ -80,6 +80,23 @@ public class McpTools implements ToolBackend {
 	private static final Set<String> READ_ONLY_EXTRAS = new HashSet<String>(
 			Arrays.asList("open_network", "set_evidence", "clear_evidence", BayesUpdate.NAME));
 
+	/**
+	 * The learning tools (#736): served only when the Learning plug-in's jar is on the class path, so
+	 * the tests that compare the served tools with a list leave them out.
+	 */
+	static final Set<String> LEARNING_TOOLS = java.util.Collections.unmodifiableSet(new java.util.TreeSet<String>(
+			Arrays.asList("load_data", "learn_network", "fit_cpts")));
+
+	/** Added to the server's instructions when learning is installed. */
+	static final String LEARNING_INSTALLED = " To learn from data, load_data keeps a data set with the open network"
+			+ " (new_network first if there is none); then learn_network learns the arcs and the tables, or fit_cpts"
+			+ " learns only the numbers of the network you have.";
+
+	/** Added to the server's instructions when it is not: what to tell a user who asks for it (#736). */
+	static final String LEARNING_MISSING = " This server cannot learn a network from a data file: UnBBayes Learning is"
+			+ " not installed beside it. If the user asks for that, say so, and that adding the unbbayes.learning jar to"
+			+ " the server's class path turns it on: https://unbbayes.org/unbbayes/developer/mcp-server/#learning-from-data";
+
 	/** The tools that run a learner, which has a time limit of its own (#736). */
 	private static final Set<String> LEARNERS = new HashSet<String>(Arrays.asList("learn_network", "fit_cpts"));
 
@@ -135,6 +152,19 @@ public class McpTools implements ToolBackend {
 		return registry;
 	}
 
+	/**
+	 * The server's instructions, and whether this server can learn from data (#736): a client shows the
+	 * model no reason for a tool that is missing from {@code tools/list}, so this is where it is said.
+	 */
+	@Override
+	public String instructions() {
+		if (registry.get("learn_network") == null) {
+			return McpServer.INSTRUCTIONS + LEARNING_MISSING;
+		}
+		// with --read-only none of the three learning tools is offered: do not send the model to them
+		return has("learn_network") ? McpServer.INSTRUCTIONS + LEARNING_INSTALLED : McpServer.INSTRUCTIONS;
+	}
+
 	/** True if the tool is offered (it exists and, with --read-only, is allowed). */
 	@Override
 	public boolean has(String name) {
@@ -142,8 +172,10 @@ public class McpTools implements ToolBackend {
 		return action != null && offered(action);
 	}
 
+	/** With --read-only, load_data goes with the learners: it changes no network, but nothing left could use its data. */
 	private boolean offered(Action action) {
-		return !config.isReadOnly() || action.isReadOnly() || READ_ONLY_EXTRAS.contains(action.getName());
+		return !config.isReadOnly() || READ_ONLY_EXTRAS.contains(action.getName())
+				|| action.isReadOnly() && !LEARNING_TOOLS.contains(action.getName());
 	}
 
 	/**
