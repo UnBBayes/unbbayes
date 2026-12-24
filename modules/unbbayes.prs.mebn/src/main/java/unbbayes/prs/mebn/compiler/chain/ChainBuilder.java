@@ -722,14 +722,16 @@ public final class ChainBuilder {
 		private final Map<List<Long>, Integer> stateOf = new HashMap<List<Long>, Integer>();
 		/** for each state before merging, the state after each letter, in the order of the letters */
 		private final List<int[]> after = new ArrayList<int[]>();
+		/** the column of each letter in {@link #after} */
+		private final Map<Long, Integer> letterIndex = new HashMap<Long, Integer>();
 		/** the merged state of each state */
 		private int[] block;
 		/** for each merged state, one of its states */
 		private final List<Integer> member = new ArrayList<Integer>();
 		/** the merged states that are possible after each number of instances, in order */
 		private final List<List<Integer>> possible = new ArrayList<List<Integer>>();
-		/** for each instance, the different things its letters do, each as one of the letters that do it */
-		private final List<List<Long>> kinds = new ArrayList<List<Long>>();
+		/** for each instance, what its letters do */
+		private final List<Step> steps = new ArrayList<Step>();
 
 		Automaton(LpdTree.Body script, List<Instance> instances) throws NoChain {
 			this.script = script;
@@ -756,6 +758,9 @@ public final class ChainBuilder {
 				for (long letter : instance.letters) {
 					letters.add(letter);
 				}
+			}
+			for (long letter : letters) {
+				letterIndex.put(letter, letterIndex.size());
 			}
 			explore(letters);
 			merge();
@@ -917,34 +922,61 @@ public final class ChainBuilder {
 		}
 
 		private int step(int state, long letter) {
-			return block[stateOf.get(next(values.get(member.get(state)), letter))];
+			return block[after.get(member.get(state))[letterIndex.get(letter)]];
 		}
 
-		/** Finds the merged states possible after each instance, and the kinds of letters of each instance. */
-		private void walk() {
+		/**
+		 * Finds the merged states possible after each instance, and the kinds of letters of each instance. Instances that read the same
+		 * letters in the same states share the work, and the walk stops as soon as the chain is too large.
+		 */
+		private void walk() throws NoChain {
+			Map<List<Object>, Step> known = new HashMap<List<Object>, Step>();
+			BigInteger cells = BigInteger.ZERO;
 			possible.add(Collections.singletonList(block[0]));
-			for (Instance instance : instances) {
-				List<Integer> before = possible.get(possible.size() - 1);
-				Map<List<Integer>, Long> different = new LinkedHashMap<List<Integer>, Long>();
-				Set<Integer> after = new TreeSet<Integer>();
-				for (long letter : new TreeSet<Long>(asList(instance.letters))) {
-					List<Integer> effect = effect(before, letter);
-					after.addAll(effect);
-					if (!different.containsKey(effect)) {
-						different.put(effect, letter);
-					}
+			for (int i = 0; i < instances.size(); i++) {
+				List<Integer> before = possible.get(i);
+				Set<Long> letters = new TreeSet<Long>(asList(instances.get(i).letters));
+				List<Object> key = Arrays.<Object>asList(before, letters);
+				Step step = known.get(key);
+				if (step == null) {
+					step = new Step(before, letters);
+					known.put(key, step);
 				}
-				kinds.add(new ArrayList<Long>(different.values()));
-				possible.add(new ArrayList<Integer>(after));
+				steps.add(step);
+				possible.add(step.after);
+				cells = cells.add(cellsOf(i));
+				if (cells.compareTo(MAX_CHAIN_CELLS) > 0) {
+					throw new NoChain("the chain itself is too large: more than " + MAX_CHAIN_CELLS + " cells after " + (i + 1) + " instances");
+				}
 			}
 		}
 
-		private List<Integer> effect(List<Integer> before, long letter) {
-			List<Integer> effect = new ArrayList<Integer>();
-			for (int state : before) {
-				effect.add(step(state, letter));
+		/** What the letters of an instance do in the states that are possible before it. */
+		private final class Step {
+			/** the different things the letters do, each as the first of the letters that do it */
+			final List<Long> kinds = new ArrayList<Long>();
+			/** for each letter, the index of its kind */
+			final Map<Long, Integer> kindOf = new HashMap<Long, Integer>();
+			/** the states that are possible after the instance, in order */
+			final List<Integer> after;
+
+			Step(List<Integer> before, Set<Long> letters) {
+				Map<List<Integer>, Integer> different = new HashMap<List<Integer>, Integer>();
+				Set<Integer> reached = new TreeSet<Integer>();
+				for (long letter : letters) {
+					List<Integer> effect = new ArrayList<Integer>(before.size());
+					for (int state : before) {
+						effect.add(step(state, letter));
+					}
+					if (!different.containsKey(effect)) {
+						different.put(effect, kinds.size());
+						kinds.add(letter);
+						reached.addAll(effect);
+					}
+					kindOf.put(letter, different.get(effect));
+				}
+				after = new ArrayList<Integer>(reached);
 			}
-			return effect;
 		}
 
 		private List<Long> asList(long[] numbers) {
@@ -964,15 +996,20 @@ public final class ChainBuilder {
 		BigInteger cells() {
 			BigInteger sum = product(input.states.size(), possible.get(instances.size()).size());
 			for (int i = 0; i < instances.size(); i++) {
-				int columns = instances.get(i).letters.length;
-				int read = columns;
-				if (hasNode(i)) {
-					read = kinds.get(i).size();
-					sum = sum.add(product(read, columns));
-				}
-				sum = sum.add(product(possible.get(i + 1).size(), possible.get(i).size()).multiply(BigInteger.valueOf(read)));
+				sum = sum.add(cellsOf(i));
 			}
 			return sum;
+		}
+
+		/** The cells of an instance's chain node and, if it has one, of its own node. */
+		private BigInteger cellsOf(int i) {
+			BigInteger own = BigInteger.ZERO;
+			int read = instances.get(i).letters.length;
+			if (hasNode(i)) {
+				own = product(steps.get(i).kinds.size(), read);
+				read = steps.get(i).kinds.size();
+			}
+			return own.add(product(possible.get(i + 1).size(), possible.get(i).size()).multiply(BigInteger.valueOf(read)));
 		}
 
 		private BigInteger product(long a, long b) {
@@ -994,7 +1031,7 @@ public final class ChainBuilder {
 					Node node = instanceNode(i, parents);
 					nodes.add(node);
 					parents = new ArrayList<String>(Collections.singletonList(node.id));
-					read = kinds.get(i);
+					read = steps.get(i).kinds;
 				}
 				if (i > 0) {
 					parents.add(0, "chain" + i);
@@ -1023,18 +1060,15 @@ public final class ChainBuilder {
 		}
 
 		private Node instanceNode(int i, List<String> parents) {
-			List<Long> letters = kinds.get(i);
-			List<Integer> before = possible.get(i);
-			List<List<Integer>> effects = new ArrayList<List<Integer>>();
+			List<Long> letters = steps.get(i).kinds;
 			List<String> names = new ArrayList<String>();
 			for (long letter : letters) {
-				effects.add(effect(before, letter));
 				names.add(conditions.size() == 1 ? letter == 0 ? "no" : "yes" : "true" + trueConditions(letter));
 			}
 			long[] columns = instances.get(i).letters;
 			double[] table = new double[letters.size() * columns.length];
 			for (int column = 0; column < columns.length; column++) {
-				table[column * letters.size() + effects.indexOf(effect(before, columns[column]))] = 1;
+				table[column * letters.size() + steps.get(i).kindOf.get(columns[column])] = 1;
 			}
 			return new Node(Role.INSTANCE, "instance" + (i + 1), names, parents, table);
 		}

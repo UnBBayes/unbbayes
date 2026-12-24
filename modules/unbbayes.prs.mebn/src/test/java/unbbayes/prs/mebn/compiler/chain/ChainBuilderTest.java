@@ -212,6 +212,37 @@ public class ChainBuilderTest {
 		refused("too much work", script + "[ yes = .9 ]", new ChainInput(Arrays.asList("yes", "no"), parents));
 	}
 
+	/**
+	 * Nine arms of all over nine parents per instance are just under the limit of letters times states, and 300 instances must not repeat
+	 * that work 300 times before the chain is found to be too large.
+	 */
+	@Test(timeout = 20000)
+	public void manyInstancesJustUnderTheWorkLimitAreRefusedEarly() {
+		StringBuilder script = new StringBuilder();
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 0; i < 9; i++) {
+			script.append("if all x have ( P").append(i).append(" = a ) [ yes = .").append(10 + i).append(" ] else ");
+			for (int instance = 1; instance <= 300; instance++) {
+				parents.add(new Parent("P" + i + "_x" + instance, "P" + i, Arrays.asList("a", "b"), Collections.singletonMap("x", "x" + instance)));
+			}
+		}
+		refused("too large", script + "[ yes = .9 ]", new ChainInput(Arrays.asList("yes", "no"), parents));
+	}
+
+	/** The cells worked out while the instances are read are those of the tables that are built, also with nodes per instance and counts. */
+	@Test
+	public void theCellsWorkedOutAreThoseBuilt() {
+		String script = "if any x have ( Pa = a & Pb = b ) [ yes = MIN(.6; .2 * CARDINALITY(x)) ] else if all x have ( Pa = c ) [ yes = .5 ] else [ yes = 0 ]";
+		for (int n = 0; n < 12; n++) {
+			ChainBuilder.Result result = ChainBuilder.build(parse(script), input(n, "Pa", "Pb"), true);
+			long cells = 0;
+			for (CountingChain.Node node : result.getChain().nodes) {
+				cells += node.getTable().length;
+			}
+			assertEquals(BigInteger.valueOf(cells), result.getChainCells());
+		}
+	}
+
 	// ---------------------------------------------------------------- what is refused
 
 	@Test
