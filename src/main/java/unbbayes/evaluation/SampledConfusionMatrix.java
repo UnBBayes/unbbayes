@@ -62,6 +62,8 @@ final class SampledConfusionMatrix {
 	private final double[] sumWeight, sumWeight2, sumWeight2Diagonal, sumWeight2Diagonal2;
 	/** number of trials with positive weight by sampled target state, N_j */
 	private final int[] trials;
+	/** the target states with P(T=j | c) = 0 */
+	private final boolean[] impossible;
 
 	/**
 	 * Compiles the network, so its findings are removed.
@@ -101,6 +103,57 @@ final class SampledConfusionMatrix {
 		} catch (Exception e) {
 			throw new EvaluationException(e.getMessage());
 		}
+		impossible = findImpossibleStates();
+	}
+
+	/**
+	 * Finds the target states that the conditions, or the tables alone, rule out (#3803). The network
+	 * is compiled and without findings before and after.
+	 */
+	private boolean[] findImpossibleStates() throws EvaluationException {
+		boolean[] ret = new boolean[states];
+		if (!conditions.isEmpty()) {
+			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
+				condition.getKey().addFinding(condition.getValue());
+			}
+			try {
+				net.updateEvidences();
+			} catch (Exception e) {
+				// The conditions contradict each other: no trial has a weight, so every state is unsampled.
+				// updateEvidences has already reset the network.
+				return ret;
+			}
+		}
+		for (int j = 0; j < states; j++) {
+			ret[j] = target.getMarginalAt(j) == 0;
+		}
+		if (!conditions.isEmpty()) {
+			try {
+				net.initialize();
+			} catch (Exception e) {
+				throw new EvaluationException(e.getMessage());
+			}
+		}
+		return ret;
+	}
+
+	/** Whether state j can't happen. A state that was sampled can, however small its probability is. */
+	private boolean isImpossible(int j) {
+		return impossible[j] && trials[j] == 0;
+	}
+
+	/**
+	 * @return the indexes of the target states that can't happen, in increasing order: their rows and
+	 * columns of {@link #getCM()} are zeros, and the PCC and its standard error leave them out (#3803).
+	 */
+	List<Integer> getImpossibleStates() {
+		List<Integer> ret = new ArrayList<Integer>();
+		for (int j = 0; j < states; j++) {
+			if (isImpossible(j)) {
+				ret.add(j);
+			}
+		}
+		return ret;
 	}
 
 	/**
@@ -179,14 +232,14 @@ final class SampledConfusionMatrix {
 	}
 
 	/**
-	 * @return the indexes of the target states with no trial of positive weight, in increasing
-	 * order: their columns of {@link #getCM()} are zeros, not estimates, and the standard error
-	 * is NaN (#69). Empty if every state was sampled.
+	 * @return the indexes of the target states that can happen but have no trial of positive weight,
+	 * in increasing order: their columns of {@link #getCM()} are zeros, not estimates, and the standard error
+	 * is NaN (#69). Empty if every state that can happen was sampled.
 	 */
 	List<Integer> getUnsampledStates() {
 		List<Integer> unsampled = new ArrayList<Integer>();
 		for (int j = 0; j < states; j++) {
-			if (trials[j] == 0) {
+			if (trials[j] == 0 && !isImpossible(j)) {
 				unsampled.add(j);
 			}
 		}
@@ -219,11 +272,17 @@ final class SampledConfusionMatrix {
 	 * likelihood weights it is the large-sample (delta method) variance of a ratio estimate,
 	 * with the same small-sample correction (the last factor, N_j/(N_j - 1) for unit weights).
 	 * The entries of different columns come from different trials, so their variances add up.
-	 * @return the standard error, or NaN if a target state was sampled fewer than twice.
+	 * A state that can't happen has no part in the mean, so it has none here either.
+	 * @return the standard error, or NaN if a target state that can happen was sampled fewer than twice.
 	 */
 	double getPCCStandardError() {
 		double variance = 0;
+		int possible = 0;
 		for (int j = 0; j < states; j++) {
+			if (isImpossible(j)) {
+				continue;
+			}
+			possible++;
 			if (trials[j] < 2) {
 				return Double.NaN;
 			}
@@ -233,6 +292,6 @@ final class SampledConfusionMatrix {
 			double concentration = sumWeight2[j] / (sumWeight[j] * sumWeight[j]);
 			variance += Math.max(0, squares) / (sumWeight[j] * sumWeight[j]) / (1 - concentration);
 		}
-		return Math.sqrt(variance) / states;
+		return Math.sqrt(variance) / possible;
 	}
 }
