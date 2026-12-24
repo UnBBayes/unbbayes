@@ -42,6 +42,8 @@ import unbbayes.learning.LearnerDefaults;
  * <p>Both networks are bundled in the plug-in ({@link BenchmarkNetworks#load(String)}, #1895), so the test needs no
  * network access. The published results were computed from bnlearn's downloaded files, so matching them also shows
  * that the bundled copies give the same samples.
+ *
+ * <p>One more row each guards tabu search and hill climbing, whose results once changed unnoticed (#3732).
  */
 public class DefaultLearnerShdTest {
 
@@ -91,6 +93,28 @@ public class DefaultLearnerShdTest {
 		}
 		System.out.println("Default learner CPDAG SHD: " + measured);
 		assertEquals(published, measured);
+	}
+
+	/**
+	 * Sachs, 1,000 cases, seed 1: arcs, SHD and CPDAG SHD. If a change moves them on purpose, run the benchmark's small rows
+	 * (100 and 1,000 cases) before and after it, show both in the pull request, and then put the new numbers here (#3732).
+	 */
+	@Test
+	public void tabuAndHillClimbingFindTheSameNetworksAsBefore() throws Exception {
+		LearningBenchmark benchmark = new LearningBenchmark().addLearner(UnBBayesLearner.tabuBic())
+				.addLearner(UnBBayesLearner.hillClimbingBdeu()).setNetworks(Arrays.asList("sachs"))
+				.setSizes(Arrays.asList(1000)).setSeeds(Arrays.asList(1L)).setWork(folder.newFolder("tabu"))
+				.setTimeoutSeconds(300).setLog(new PrintStream(new java.io.ByteArrayOutputStream()));
+		Map<String, String> found = new TreeMap<String, String>();
+		for (LearningBenchmark.Result row : benchmark.run()) {
+			if (row.learner.startsWith("UnBBayes")) {
+				found.put(row.learner, row.status + " " + row.arcs + " " + row.shd + " " + row.shdCpdag);
+			}
+		}
+		Map<String, String> expected = new TreeMap<String, String>();
+		expected.put("UnBBayes Tabu (BIC)", "ok 16 7 1");
+		expected.put("UnBBayes HC (BDeu 10)", "ok 17 8 0");
+		assertEquals(expected, found);
 	}
 
 	/** At 10,000 cases, the default's mean CPDAG SHD is at or below the best pgmpy learner's. */

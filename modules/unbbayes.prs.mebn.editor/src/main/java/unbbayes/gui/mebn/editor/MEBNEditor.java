@@ -225,6 +225,11 @@ public class MEBNEditor extends JPanel {
 	private final JPanel page = new JPanel(new BorderLayout());
 	/** The lines about plug-ins that work only in the classic editor. */
 	private final JPanel notices = new JPanel();
+	/** Where a plug-in's note goes; empty most of the time. */
+	private final JPanel notePlace = new JPanel(new BorderLayout());
+	private final JPanel toolsAndNote = new JPanel(new BorderLayout());
+	/** What takes the canvas's place in a model without an MFrag. */
+	private final EmptyModelPage emptyPage;
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
@@ -338,7 +343,10 @@ public class MEBNEditor extends JPanel {
 		canvas.setTransferHandler(new Drops());
 		JPanel above = new JPanel(new BorderLayout());
 		above.setOpaque(false);
-		above.add(toolPlace, BorderLayout.NORTH);
+		notePlace.setOpaque(false);
+		toolsAndNote.setOpaque(false);
+		toolsAndNote.add(toolPlace, BorderLayout.NORTH);
+		above.add(toolsAndNote, BorderLayout.NORTH);
 		above.add(title, BorderLayout.CENTER);
 		arrange = Look.button("arrange", words.get("arrange"), null);
 		arrange.setToolTipText(words.get("arrangeHint"));
@@ -352,7 +360,8 @@ public class MEBNEditor extends JPanel {
 		controller.beforeDeleting(this::closeTableOf);
 		canvasPage.add(dock, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
-		centre.add(new EmptyModelPage(words, this::addMFrag, openExample), EMPTY);
+		emptyPage = new EmptyModelPage(words, this::addMFrag, openExample);
+		centre.add(emptyPage, EMPTY);
 		centre.add(map, MAP);
 
 		inspector.setName("inspector");
@@ -578,7 +587,13 @@ public class MEBNEditor extends JPanel {
 
 	/** Shows the canvas or the map; an empty model has one page for both. */
 	private void showCentre() {
-		cards.show(centre, controller.getCurrentMFrag() == null ? EMPTY : isMap() ? MAP : CANVAS);
+		boolean empty = controller.getCurrentMFrag() == null;
+		if (empty) {
+			emptyPage.add(notePlace, BorderLayout.NORTH); // takes it from the canvas's page
+		} else {
+			toolsAndNote.add(notePlace, BorderLayout.CENTER);
+		}
+		cards.show(centre, empty ? EMPTY : isMap() ? MAP : CANVAS);
 	}
 
 	/** The map marks the MFrag that is selected, or the one with the selected nodes. */
@@ -2049,6 +2064,7 @@ public class MEBNEditor extends JPanel {
 	/** Reads the plug-ins and shows what they add, in the place of what they added before. */
 	private void showPlugins() {
 		context.forgetPlugins();
+		showNote(null, null); // it was the old plug-in's
 		for (PluginPage old : pluginPages) {
 			old.discard();
 		}
@@ -2059,7 +2075,7 @@ public class MEBNEditor extends JPanel {
 		while (sideBar.getTabCount() > OWN_TABS) {
 			sideBar.removeTab(sideBar.getTabCount() - 1);
 		}
-		for (EditorPlugins.Added<EditorPanel> tab : plugins.sideBarTabs) {
+		for (EditorPlugins.Added<EditorPanel> tab : forThisModel(plugins.sideBarTabs)) {
 			addPluginTab(sideBar, tab);
 		}
 		if (topTabs != null) {
@@ -2069,14 +2085,15 @@ public class MEBNEditor extends JPanel {
 		} else {
 			remove(page);
 		}
-		if (plugins.tabs.isEmpty()) {
+		List<EditorPlugins.Added<EditorPanel>> above = forThisModel(plugins.tabs);
+		if (above.isEmpty()) {
 			add(page, BorderLayout.CENTER);
 		} else {
 			topTabs = new TextTabs(words.get("topTabs"));
 			topTabs.setName("topTabs");
 			topTabs.addTab(words.get("tabMTheory"), page);
 			topTabs.setNameAt(0, "tabMTheory");
-			for (EditorPlugins.Added<EditorPanel> tab : plugins.tabs) {
+			for (EditorPlugins.Added<EditorPanel> tab : above) {
 				addPluginTab(topTabs, tab);
 			}
 			add(topTabs, BorderLayout.CENTER);
@@ -2094,6 +2111,21 @@ public class MEBNEditor extends JPanel {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/** @return the tabs that are of use for the model, in the same order; one that can't say isn't among them */
+	private List<EditorPlugins.Added<EditorPanel>> forThisModel(List<EditorPlugins.Added<EditorPanel>> tabs) {
+		List<EditorPlugins.Added<EditorPanel>> found = new ArrayList<EditorPlugins.Added<EditorPanel>>();
+		for (EditorPlugins.Added<EditorPanel> tab : tabs) {
+			try {
+				if (tab.code.isFor(getModel())) {
+					found.add(tab);
+				}
+			} catch (RuntimeException | LinkageError e) {
+				e.printStackTrace(); // the others may still be for it
+			}
+		}
+		return found;
 	}
 
 	private void addPluginTab(TextTabs tabs, EditorPlugins.Added<EditorPanel> tab) {
@@ -2654,12 +2686,22 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void show(MFrag mfrag) {
+			toCanvas();
 			canvas.quietly(() -> showMFrag(mfrag));
+		}
+
+		/** A plug-in's tab above the editor, the map or an answer may be in front. */
+		private void toCanvas() {
+			if (topTabs != null) {
+				topTabs.setSelectedIndex(0);
+			}
+			header.views.setSelectedIndex(0);
 		}
 
 		@Override
 		public void select(Node node) {
-			if (node != null) {
+			if (node != null && mfragOf(node) != null) {
+				toCanvas();
 				canvas.quietly(() -> open(node));
 			}
 		}
@@ -2668,6 +2710,7 @@ public class MEBNEditor extends JPanel {
 		public void changed(Node added) {
 			controller.editedElsewhere();
 			if (added != null) {
+				toCanvas(); // or the new node would be selected behind the map
 				canvas.quietly(() -> {
 					canvas.update();
 					selectOnCanvas(added);
@@ -2686,6 +2729,33 @@ public class MEBNEditor extends JPanel {
 		public void say(String text) {
 			status.setText(text);
 		}
+
+		@Override
+		public Point middle() {
+			Rectangle shown = canvas.getVisibleRect();
+			return UCanvas.toModelHitPoint(canvas, (int) shown.getCenterX(), (int) shown.getCenterY());
+		}
+
+		@Override
+		public void note(String lead, String text) {
+			if (lead != null) {
+				toCanvas(); // the note is there, and it must not be missed
+			}
+			showNote(lead, text);
+		}
+	}
+
+	/** Shows a plug-in's note between the tools and the MFrag's name, in the place of the one before it; none if lead is null. */
+	private void showNote(String lead, String text) {
+		notePlace.removeAll();
+		if (lead != null) {
+			notePlace.add(new Note(words, lead, text, () -> {
+				showNote(null, null);
+				canvas.requestFocusInWindow(); // the button that was pressed is gone
+			}), BorderLayout.CENTER);
+		}
+		notePlace.revalidate();
+		notePlace.repaint();
 	}
 
 	/** What the nodes on the canvas ask for. */

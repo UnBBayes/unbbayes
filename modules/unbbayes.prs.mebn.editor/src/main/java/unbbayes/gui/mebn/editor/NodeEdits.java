@@ -21,6 +21,9 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Checker;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Tree;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree;
@@ -321,6 +324,10 @@ final class NodeEdits {
 				.find()) {
 			return false;
 		}
+		if (Lpd2Parser.isLpd2(text)) {
+			Lpd2Checker.Result found = Lpd2Checker.check(text, table);
+			return table == node && found.names(null, state) || child && found.names(LpdRename.inTables(node.getName()), state);
+		}
 		LpdTree.Script script = LpdParser.parse(text).getScript();
 		// nobody can say what a table with an error means, but it has the word
 		return script == null || script.body != null && uses(script.body, table == node, child ? LpdRename.inTables(node.getName()) : null, state);
@@ -366,8 +373,24 @@ final class NodeEdits {
 		if (text == null || text.trim().isEmpty()) {
 			return 0;
 		}
+		if (Lpd2Parser.isLpd2(text)) {
+			Lpd2Tree.Script found = Lpd2Parser.parse(text).getScript();
+			return found == null ? -1 : cases(found.body);
+		}
 		LpdTree.Script script = LpdParser.parse(text).getScript();
 		return script == null ? -1 : script.body == null ? 0 : cases(script.body);
+	}
+
+	private static int cases(Lpd2Tree.Block block) {
+		if (!(block.distribution instanceof Lpd2Tree.Case)) {
+			return 1;
+		}
+		Lpd2Tree.Case branches = (Lpd2Tree.Case) block.distribution;
+		int found = cases(branches.otherwise);
+		for (Lpd2Tree.Arm arm : branches.arms) {
+			found += cases(arm.body);
+		}
+		return found;
 	}
 
 	private static int cases(LpdTree.Body body) {

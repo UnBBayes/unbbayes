@@ -3,6 +3,7 @@ package unbbayes.prs.mebn.ssbn;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -15,6 +16,7 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -130,7 +132,10 @@ public class MEBNQueryService {
 		Set<ResidentNode> tables = Collections.newSetFromMap(new IdentityHashMap<ResidentNode, Boolean>());
 		List<SSBNWarning> warnings = new ArrayList<SSBNWarning>();
 		for (ResidentNode node : nodesOf(ssbn, queries)) {
-			// another plug-in's compiler may have another language
+			// another plug-in's compiler may have another language; LPD 2 has its own warnings, which come with the tables
+			if (node != null && Lpd2Parser.isLpd2(node.getTableFunction())) {
+				continue;
+			}
 			if (node == null || !tables.add(node) || node.getCompiler() != null && node.getCompiler().getClass() != Compiler.class) {
 				continue;
 			}
@@ -148,6 +153,15 @@ public class MEBNQueryService {
 			if (arguments.size() > 1) {
 				warnings.add(new SSBNWarning(SSBNWarning.UNKNOWN_VARIABLE_IN_TABLE, null, null, arguments.toArray()));
 			}
+		}
+		Set<String> aboutTables = new LinkedHashSet<String>();
+		if (ssbn.getSsbnNodeList() != null) {
+			for (SSBNNode node : ssbn.getSsbnNodeList()) {
+				aboutTables.addAll(node.getTableWarnings());
+			}
+		}
+		if (!aboutTables.isEmpty()) {
+			warnings.add(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null, aboutTables.toArray()));
 		}
 		if (!warnings.isEmpty()) {
 			if (ssbn.getWarningList() == null) {

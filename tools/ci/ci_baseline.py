@@ -55,7 +55,9 @@ SUREFIRE_CLASS = re.compile(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+), 
                             r"Time elapsed: ([0-9.,]+) s(?: <<< [A-Z]+!)? -{1,2} in (\S+?)(?:[A-Z]{4,}:\S*)?(?:\s|$)")
 
 
-PARALLEL_BUILD = "Using the MultiThreadedBuilder implementation"
+# what says that the lines of several modules are mixed: Maven's own line for `mvn -T`, or the line of build.yml's step that
+# tests one module beside the others in a second command (#3628). The log also holds the step's script, with "$BESIDE" there
+PARALLEL_BUILD = re.compile(r"Using the MultiThreadedBuilder implementation|Tested side by side: [a-z]")
 # the file of a whole job in the zip of a run's logs: "4_modules shard (rest).txt" (the folders hold the same, step by step)
 ZIP_JOB = re.compile(r"^-?\d+_(.+)\.txt$")
 _INDEX = None
@@ -87,14 +89,14 @@ def parse_surefire(text, index=None):
     """[(module, class, seconds, tests)] for every test class a job log reports, in log order.
 
     The module is the artifactId of the surefire execution the class ran under (`--- surefire:...:test ... @ id ---`);
-    "?" before any such line. In the log of a parallel build (`mvn -T`) that line is no guide, so from the first
-    "Using the MultiThreadedBuilder" on the module comes from `index` (module_index(); the source tree's by default),
+    "?" before any such line. In the log of a parallel build (`mvn -T`, or two commands side by side) that line is no
+    guide, so from the first PARALLEL_BUILD line on the module comes from `index` (module_index(); the source tree's by default),
     "?" for a class it does not know."""
     out = []
     module = "?"
     parallel = False
     for line in text.splitlines():
-        if PARALLEL_BUILD in line:
+        if PARALLEL_BUILD.search(line):
             parallel = True
             if index is None:
                 global _INDEX
@@ -314,7 +316,7 @@ def kept(lines):
     """The lines of a log that parse_surefire reads: a shard's log is several MB. The line that says "this build tests
     several modules at a time" is one of them: without it every class of such a shard lands in the wrong module."""
     return "".join(x.rstrip("\r\n") + "\n" for x in lines
-                   if PARALLEL_BUILD in x or SUREFIRE_MODULE.search(x) or SUREFIRE_CLASS.search(x))
+                   if PARALLEL_BUILD.search(x) or SUREFIRE_MODULE.search(x) or SUREFIRE_CLASS.search(x))
 
 
 def save_logs(run_id, jobs, folder):
@@ -346,9 +348,10 @@ def save_logs(run_id, jobs, folder):
 def fetch(run_id, folder):
     """One run's jobs and logs in the cache's layout, for time_guard.py. False when none of its test jobs ran."""
     jobs, _ = all_jobs(run_id)
+    created = gh_json(f"repos/{REPO}/actions/runs/{run_id}")["created_at"]
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
-        json.dump({"run": {"id": run_id}, "jobs": jobs}, f)
+        json.dump({"run": {"id": run_id, "created_at": created}, "jobs": jobs}, f)
     if not any(job_times(j) is not None and TEST_JOBS.match(j["name"]) for j in jobs):
         return False
     save_logs(run_id, jobs, folder)
@@ -361,6 +364,38 @@ def counts(run):
     branch = run.get("head_branch") or ""
     return run.get("conclusion") == "success" and want is not None and (
         branch.startswith(want) if want.endswith("/") else branch == want)
+
+
+def newest(run_folder, shards, cache, n=10, look_back=60):
+    """Main's newest green merge queue Builds that ended before the run in `run_folder` started, for the guard's second look
+    (time_guard.py): `n` that ran tests, and further back until each of `shards` has run in `n` of them, at most `look_back`
+    Builds. Each is saved in the cache's layout; returns their folders, oldest first.
+
+    A pull request's Build contains main as it was when the run was created, and what a queue Build tested is on main when it
+    ends. A Build that is run again still tests that same main, so the time is the run's own, not that of the newest attempt's jobs."""
+    with open(os.path.join(run_folder, "jobs.json"), encoding="utf-8") as f:
+        start = json.load(f)["run"]["created_at"]
+    listing = gh_json(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=merge_group&status=success&per_page=100"
+                      f"&created=%3C%3D{start}")["workflow_runs"]
+    before = sorted((r for r in listing if counts(r) and r["updated_at"] <= start), key=lambda r: r["updated_at"], reverse=True)
+    picked, have = [], {s: 0 for s in shards}
+    for run in before[:look_back]:
+        if len(picked) >= n and all(v >= n for v in have.values()):
+            break
+        jobs, _ = all_jobs(run["id"])
+        ran = {shard_of(j["name"]) for j in jobs if job_times(j) is not None}
+        wanted = [s for s in have if s in ran and have[s] < n]
+        if not any(TEST_JOBS.match(j["name"]) and job_times(j) is not None for j in jobs) or (len(picked) >= n and not wanted):
+            continue
+        folder = os.path.join(cache, str(run["id"]))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
+            json.dump({"run": {"id": run["id"]}, "jobs": jobs}, f)
+        save_logs(run["id"], jobs, folder)
+        picked.append(folder)
+        for s in wanted:
+            have[s] += 1
+    return picked[::-1]
 
 
 def ran_linux_tests(jobs):

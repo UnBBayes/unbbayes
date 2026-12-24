@@ -15,6 +15,8 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Compiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.util.ResourceController;
@@ -43,6 +45,9 @@ public final class ScriptErrors {
 		if (compiler == null || compiler.getClass() != Compiler.class) {
 			return Collections.emptyList();
 		}
+		if (Lpd2Parser.isLpd2(script)) {
+			return Lpd2Compiler.check(script, node).getErrors();
+		}
 		List<String> functions = new ArrayList<String>();
 		for (IUserDefinedFunctionBuilder builder : ((Compiler) compiler).getUserFunctionPluginManager().getFunctionBuilders()) {
 			functions.add(builder.getFunctionName());
@@ -59,7 +64,7 @@ public final class ScriptErrors {
 			return Collections.emptyList();
 		}
 		try {
-			return LpdChecker.warnings(script, node);
+			return Lpd2Parser.isLpd2(script) ? Lpd2Compiler.check(script, node).getWarnings() : LpdChecker.warnings(script, node);
 		} catch (RuntimeException e) {
 			// The script compiled. The editors call this where they catch the compiler's errors, so without this they would show the
 			// failure as an error in the script (#3161).

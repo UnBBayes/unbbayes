@@ -4,8 +4,8 @@ A Bayesian network has a fixed set of nodes. A *Multi-Entity Bayesian Network* (
 *MTheory* says how any starship, zone or sensor report relates to the others, and UnBBayes builds a Bayesian
 network for the situation at hand, the *situation-specific Bayesian network* (SSBN), when you ask a question.
 In this tutorial you open the *Starship* MTheory, load a situation with five starships, ask how much danger our
-own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 8 go further: two
-other algorithms, the mistakes in a script, and changing the model.
+own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 9 go further: two
+other algorithms, the mistakes in a script, changing the model, and a table that counts.
 
 *Em português: [Um primeiro modelo MEBN e uma consulta](../pt/mebn.md).
 Without the editor, from Java code: [A first MEBN query with the API](mebn-api.md).*
@@ -421,6 +421,41 @@ UnBBayes asks whether to save its file, with the [same question as for a network
 and queries aren't changes, because the model's file doesn't have them. This needs MEBN 1.24.0 and UnBBayes 4.52.0 or later;
 older versions close without asking.
 
+## 9. Count the parents in a table
+
+From MEBN 1.25.0 a table can be written in **LPD 2**, a new version of the script language. It can count: *two or more starships can
+harm us* is one condition.
+
+Open `StarTrek.ubf` and load the situation again, as in steps 1 and 2. In the tree, double-click **DangerToSelf(s, t)** and click
+**Edit Table**. Replace the script with this one:
+
+```lpd
+lpd2
+// Two or more starships that can harm us are worse than one.
+let harmful = count { st : HarmPotential(st, t) };
+case {
+  harmful >= 2 -> { Un: 0.8, Hi: 0.2 };
+  harmful = 1 -> { Un: 0.3, Hi: 0.3, rest };
+  else -> Low
+}
+```
+
+The first word, `lpd2`, says which language it is. `rest` gives what is left to `Medium` and `Low`, in equal shares.
+
+Click **Compile**, then **Save** and **Exit**. Ask the question of step 3 again, **DangerToSelf** with **ST0** and **T0**:
+
+| State of DangerToSelf__ST0_T0 | With LPD 2 |
+|---|---|
+| Un | 77.74 % |
+| Hi | 20.45 % |
+| Medium | 0.90 % |
+| Low | 0.90 % |
+
+ST2 can harm us for certain and ST4 with 90.81 % (step 3), so *two or more* is very probable. The answer differs from step 3 because
+this table says something else, not because of the language.
+
+[The LPD 2 guide](../user-guide/lpd2.md) has the rest: conditions, numbers, and what happens when a parent or an entity is missing.
+
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
 
@@ -459,5 +494,6 @@ older versions close without asking.
 - [A first MEBN query with the API](mebn-api.md): the same query from Java code.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md):
   links to the older tutorials, on building an MTheory.
+- [MEBN tables in LPD 2](../user-guide/lpd2.md): the language of step 9.
 - [LPD script](../wiki/unbbayes-mebn-lpd-script.md): how resident nodes define their probability tables.
 - [Batch insertion of findings](../wiki/batch-insertion-of-findings-in-mebn.md).

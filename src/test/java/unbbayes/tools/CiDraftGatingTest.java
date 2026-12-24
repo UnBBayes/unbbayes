@@ -91,6 +91,12 @@ public class CiDraftGatingTest {
 				assertTrue("modules-own-core runs at night only", job[1].startsWith("\n    if: github.event_name == 'schedule'\n"));
 				continue;
 			}
+			if (name.equals("save-core")) {
+				// only on main (#3627): the whole condition, as above
+				assertTrue("save-core runs on main only", job[1].startsWith("\n    if: github.ref == 'refs/heads/main' "
+						+ "&& (github.event_name == 'push' || github.event_name == 'schedule')\n"));
+				continue;
+			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
 				// build must run on a draft too (it compiles): its one condition is the merge-queue one (#1508: not on a push to
