@@ -656,19 +656,34 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 				&& isExactly(ssbn.getAlgorithm(), JunctionTreeAlgorithm.class)) {
 			chains = CountingChains.of(ssbn, getMaxTableCells(), getCountingChains());
 		}
-		// before any table is allocated: a node over the budget would overflow an int or run out of memory (#2592)
-		SSBNTableBudget.checkTables(ssbn, getMaxTableCells(), chains);
+		checkTables(ssbn, chains);
 		ssbn.setCountingChains(chains);
 		try {
 			getBuildLocalDistribution().buildLocalDistribution(ssbn); 
+			if (chains != null) {
+				ssbn.setHelperNodes(chains.getHelperNodes());
+			}
 		} finally {
 			ssbn.setCountingChains(null); // they hold the simple nodes, which the clean-up lets go
 		}
 	}
 
 	/**
+	 * Refuses an SSBN with a table over the budget, before any table is allocated: such a node would overflow an int or run out of
+	 * memory (#2592). A node with a chain is let through.
+	 *
+	 * @param ssbn the SSBN after the structure step
+	 * @param chains the chains of the SSBN (#2593); null for none
+	 * @throws SSBNTableTooLargeException naming the first node that is refused
+	 */
+	protected void checkTables(SSBN ssbn, CountingChains chains) throws SSBNTableTooLargeException {
+		SSBNTableBudget.checkTables(ssbn, getMaxTableCells(), chains);
+	}
+
+	/**
 	 * @return which nodes get a chain of small tables instead of their full table (#2593). The default is
-	 *         {@link CountingChains#defaultMode()}, which is {@link CountingChains.Mode#OFF} unless its system property says otherwise.
+	 *         {@link CountingChains#defaultMode()}, which is {@link CountingChains.Mode#OVER_BUDGET} unless its system property says
+	 *         otherwise.
 	 */
 	public CountingChains.Mode getCountingChains() {
 		return countingChains;

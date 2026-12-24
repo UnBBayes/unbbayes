@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -55,7 +56,7 @@ public final class CountingChains {
 		ALWAYS
 	}
 
-	/** System property with the {@link Mode}, in any case: {@code off} (the default), {@code over_budget} or {@code always}. */
+	/** System property with the {@link Mode}, in any case: {@code over_budget} (the default), {@code off} or {@code always}. */
 	public static final String MODE_PROPERTY = "unbbayes.mebn.countingChains";
 
 	private static final ResourceBundle RESOURCE = unbbayes.util.ResourceController.newInstance()
@@ -64,11 +65,13 @@ public final class CountingChains {
 	/** by identity: two simple nodes can be equal */
 	private final Map<SimpleSSBNNode, CountingChain> chains = new IdentityHashMap<SimpleSSBNNode, CountingChain>();
 	private final Map<SimpleSSBNNode, String> reasons = new IdentityHashMap<SimpleSSBNNode, String>();
+	/** the nodes that {@link #build} added to the network, by identity */
+	private final Set<Node> helpers = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 
 	private CountingChains() {
 	}
 
-	/** @return the mode of {@link #MODE_PROPERTY}; {@link Mode#OFF} if it is not set or not one of the modes */
+	/** @return the mode of {@link #MODE_PROPERTY}; {@link Mode#OVER_BUDGET} if it is not set or not one of the modes */
 	public static Mode defaultMode() {
 		String set = System.getProperty(MODE_PROPERTY);
 		if (set != null) {
@@ -78,7 +81,7 @@ public final class CountingChains {
 				}
 			}
 		}
-		return Mode.OFF;
+		return Mode.OVER_BUDGET;
 	}
 
 	/**
@@ -144,9 +147,14 @@ public final class CountingChains {
 	private static String refusal(SimpleSSBNNode node, List<SimpleSSBNNode> parents) {
 		ResidentNode resident = node.getResidentNode();
 		ICompiler compiler = resident.getCompiler();
-		if (compiler == null || compiler.getClass() != Compiler.class || !((Compiler) compiler).isToNormalize()
-				|| ((Compiler) compiler).isExactMatchStrongOV()) {
+		if (compiler == null || compiler.getClass() != Compiler.class) {
 			return reason("Compiler"); // also MEDG's, whose rows are utilities: a chain would make them add up to 1
+		}
+		if (!((Compiler) compiler).isToNormalize()) {
+			return reason("NotNormalized");
+		}
+		if (((Compiler) compiler).isExactMatchStrongOV()) {
+			return reason("ExactMatch");
 		}
 		if (node.getContextParents() != null && !node.getContextParents().isEmpty()
 				|| node.getPredicateContextNodeParents() != null && !node.getPredicateContextNodeParents().isEmpty()) {
@@ -172,7 +180,7 @@ public final class CountingChains {
 
 	/** @return the parents of a node, each once, as the network has them */
 	private static List<SimpleSSBNNode> parents(SimpleSSBNNode node) {
-		Set<SimpleSSBNNode> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<SimpleSSBNNode, Boolean>());
+		Set<SimpleSSBNNode> seen = Collections.newSetFromMap(new IdentityHashMap<SimpleSSBNNode, Boolean>());
 		List<SimpleSSBNNode> parents = new ArrayList<SimpleSSBNNode>();
 		for (SimpleSSBNNode parent : node.getParents()) {
 			if (seen.add(parent)) {
@@ -262,6 +270,11 @@ public final class CountingChains {
 		return reasons.get(node);
 	}
 
+	/** @return the helper nodes in the network, empty before it is built: nodes of the chains, not of the model */
+	public Set<Node> getHelperNodes() {
+		return Collections.unmodifiableSet(helpers);
+	}
+
 	/** @return the number of nodes with a chain */
 	public int size() {
 		return chains.size();
@@ -305,6 +318,7 @@ public final class CountingChains {
 						child.getProbNode().getName(), String.valueOf(instance), String.valueOf(instances)));
 				instance += part.role == CountingChain.Role.CHAIN ? 1 : 0;
 				network.addNode(node);
+				helpers.add(node);
 			}
 			byId.put(part.id, node);
 			for (String parent : part.parents) {

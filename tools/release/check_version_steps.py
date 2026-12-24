@@ -41,7 +41,8 @@ never the pull request's head (a forward merge from the product branch into main
 **Core release branches.** On ``release/<x.y.z>``, in a pull request into it and on its tag, every component is checked,
 but a plug-in may also be at an older released number: the branch carries the plug-ins published when it was cut, and
 one may be released again before the core is (#2856). The number must be one that was really released, the core's own
-line gets no exception, and each case is printed.
+line gets no such exception, and each case is printed. The core's line is compared with the releases of its own line of
+versions and older ones: on ``release/4.51.1``, a 4.52.0 that is cut or released already doesn't count (#3290).
 
 Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
@@ -104,6 +105,15 @@ def carries_plugins(argv, env) -> bool:
     return set_versions.is_core_release(next(iter(run_branches(argv, env)), None))
 
 
+def core_line(argv, env) -> tuple[int, int, int] | None:
+    """The version of the core release branch or tag this run is about, ``release/4.51.1`` -> ``(4, 51, 1)``; None
+    anywhere else."""
+    ref = next(iter(run_branches(argv, env)), None)
+    if not set_versions.is_core_release(ref):
+        return None
+    return parse(re.search(r"(\d+\.\d+\.\d+)$", ref)[1])
+
+
 def scope_from(argv, env) -> "callable | None":
     """The scope of this run: from ``--branch``, then the pull request's base branch, then the pushed branch. Never the pull request's head branch: a forward
     merge from release/web-1.1.0 into main has that head, and must still get core's full check (Uber TL on #2527)."""
@@ -159,6 +169,14 @@ def merge_released(*sources: dict[str, str]) -> dict[str, tuple[int, int, int]]:
     return best
 
 
+def released_core(sources: list[dict[str, str]], tags: list[str], line: tuple[int, int, int]) -> tuple[int, int, int] | None:
+    """The highest core version of ``sources`` and of the core ``tags`` that is not above ``line``: what a patch of an older line follows, when a
+    newer core is cut or released already (#3290). None if there is none. The tags are needed because ``sources`` starts
+    at the newest core tag."""
+    found = [parse(source.get(set_versions.CORE, "")) for source in sources] + [parse(tag[1:]) for tag in tags]
+    return max((v for v in found if v is not None and v <= line), default=None)
+
+
 def carried_versions(current: dict[str, str], released: dict[str, tuple[int, int, int]],
                      sources: list[dict[str, str]]) -> dict[str, str]:
     """The plug-ins of ``current`` at an older version than ``released`` that one of ``sources`` did release: what a
@@ -178,9 +196,14 @@ def git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
 
 
+def core_tags() -> list[str]:
+    """Every final core tag, in no particular order."""
+    return [t for t in git("tag", "--list", "v*").split() if CORE_TAG.match(t)]
+
+
 def last_core_tag() -> str | None:
     """The highest final core tag, by version."""
-    tags = [t for t in git("tag", "--list", "v*").split() if CORE_TAG.match(t)]
+    tags = core_tags()
     return max(tags, key=lambda t: parse(t[1:])) if tags else None
 
 
@@ -245,6 +268,11 @@ def main(argv=None) -> int:
     scope = scope_from(argv, os.environ)
     base, sources = released_sources()
     released = merge_released(*sources)
+    line_version = core_line(argv, os.environ)
+    if line_version is not None:
+        older = released_core(sources, core_tags(), line_version)
+        if older is not None:
+            released[set_versions.CORE] = older
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
     if scope is not None:
         current = {n: v for n, v in current.items() if scope(n)}

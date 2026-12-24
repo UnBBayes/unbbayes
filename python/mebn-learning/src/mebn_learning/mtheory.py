@@ -136,7 +136,19 @@ def run_java(args: list[str], classpath: str | None = None, java: str | None = N
     return done.returncode
 
 
-def export_args(theory: Path, out: Path, name: str | None, report: Path | None, gate_as: str | None) -> list[str]:
+def export_args(
+    theory: Path,
+    out: Path,
+    name: str | None,
+    report: Path | None,
+    gate_as: str | None,
+    data: Path | None = None,
+    mapping: Path | None = None,
+) -> list[str]:
+    """``data`` and ``mapping`` go together (#3013): the states get the names of the values in the data folder, and the
+    mapping file gets the original of each one."""
+    if (data is None) != (mapping is None):
+        raise ValueError("--data and --mapping go together")
     args = ["export", str(theory), str(out)]
     if name:
         args += ["--name", name]
@@ -144,11 +156,22 @@ def export_args(theory: Path, out: Path, name: str | None, report: Path | None, 
         args += ["--report", str(report)]
     if gate_as:
         args += ["--gate-as", gate_as]
+    if data is not None:
+        labels = data / "labels.json"
+        if not labels.is_file():
+            raise ValueError(f"{data} has no labels.json, which says what each state is called: 'import' writes it")
+        args += ["--labels", str(labels), "--mapping", str(mapping)]
     return args
 
 
 def query_args(
-    model: Path, findings: Path, nodes: list[str], entities: list[str], out: Path, observe: list[str] | None
+    model: Path,
+    findings: Path,
+    nodes: list[str],
+    entities: list[str],
+    out: Path,
+    observe: list[str] | None,
+    mapping: Path | None = None,
 ) -> list[str]:
     if not nodes or len(nodes) != len(entities):
         raise ValueError("give one --entity for every --node (at least one pair)")
@@ -157,4 +180,6 @@ def query_args(
         args += ["--node", node, "--entity", entity]
     if observe:
         args += ["--observe", ",".join(observe)]
+    if mapping is not None:
+        args += ["--mapping", str(mapping)]
     return [*args, "--out", str(out)]

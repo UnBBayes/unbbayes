@@ -675,6 +675,7 @@ jobs:
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           # the same without the modules that only install jars, which would hold up the other test thread (INSTALL_ONLY)
           echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "whole=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --whole "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
@@ -724,11 +725,24 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: |
+          # two commands, because -Dtest holds for every module of a command: first the shard's modules, with -Dtest if the
+          # shard has one, then the modules it must not apply to (#2617). Both run; a failure of either fails the job
+          rc=0
+          if [ -n "$TESTED" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -n "$WHOLE" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
+          exit $rc
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
@@ -844,6 +858,8 @@ jobs:
           MODULE_LIST: ${{ needs.select.outputs.module_list }}
         run: |
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "whole=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --whole "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
@@ -854,10 +870,23 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
-        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: |
+          # two commands, because -Dtest holds for every module of a command: first the shard's modules, with -Dtest if the
+          # shard has one, then the modules it must not apply to (#2617). Both run; a failure of either fails the job
+          rc=0
+          if [ -n "$TESTED" ]; then
+            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -n "$WHOLE" ]; then
+            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+          fi
+          if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
+          exit $rc
 
       - name: Count the tests this shard ran
         if: always()

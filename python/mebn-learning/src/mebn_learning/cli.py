@@ -360,6 +360,19 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="how a gate is written (default context_node)",
     )
+    e.add_argument(
+        "--data",
+        type=Path,
+        default=None,
+        help="the data folder the theory was learned from: the states get the names of its values, as far as an MTheory "
+        "can hold them (default: numbers, <node>_s0); needs --mapping",
+    )
+    e.add_argument(
+        "--mapping",
+        type=Path,
+        default=None,
+        help="with --data: write the original value of every state, and how each name is written, as JSON",
+    )
     _java_options(e)
 
     q = sub.add_parser("query", help="query an exported theory, posteriors as JSON, through UnBBayes (needs Java)")
@@ -371,6 +384,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     q.add_argument(
         "--observe", default=None, help="comma-separated attributes whose states in the findings are observed"
+    )
+    q.add_argument(
+        "--mapping",
+        type=Path,
+        default=None,
+        help="the file that 'export --data' wrote with this .ubf: needed to observe a state, and the answer gets the values' own words",
     )
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
@@ -713,7 +732,9 @@ def main(argv: list[str] | None = None) -> int:
             return _learn(args)
         elif args.command == "export":
             return mtheory.run_java(
-                mtheory.export_args(args.theory, args.out, args.name, args.report, args.gate_as),
+                mtheory.export_args(
+                    args.theory, args.out, args.name, args.report, args.gate_as, args.data, args.mapping
+                ),
                 args.classpath,
                 args.java,
             )
@@ -726,6 +747,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.entity,
                     args.out,
                     args.observe.split(",") if args.observe else None,
+                    args.mapping,
                 ),
                 args.classpath,
                 args.java,

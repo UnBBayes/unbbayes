@@ -1,11 +1,18 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Frame;
 import java.awt.Window;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.JTree;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.JTextComponent;
 
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
@@ -13,6 +20,7 @@ import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.OptionsDialog;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 
@@ -104,6 +112,97 @@ class ClassicViews {
 			}
 		}
 		return options;
+	}
+
+	/**
+	 * @return the open tables whose text isn't the one in the model, each with that text. A window without a text the user can
+	 *         change has nothing to lose
+	 */
+	Map<ResidentNode, String> typedInTables() {
+		Map<ResidentNode, String> typed = new IdentityHashMap<ResidentNode, String>(); // equal nodes only have the same name
+		for (Map.Entry<ResidentNode, JFrame> table : openTables().entrySet()) {
+			JTextComponent text = textIn(table.getValue().getContentPane());
+			String inModel = table.getKey().getTableFunction();
+			if (text != null && !sameText(textOf(text), inModel == null ? "" : inModel)) {
+				typed.put(table.getKey(), textOf(text));
+			}
+		}
+		return typed;
+	}
+
+	/** Puts what was typed in a table's window in the model, as the window's own button does. */
+	void keepTable(ResidentNode node, String text) {
+		controller().saveCPT(node, text);
+	}
+
+	private Map<ResidentNode, JFrame> openTables() {
+		Map<ResidentNode, JFrame> open = new IdentityHashMap<ResidentNode, JFrame>();
+		if (window != null) {
+			for (MFrag mfrag : commands.getModel().getDomainMFragList()) {
+				for (ResidentNode node : mfrag.getResidentNodeList()) {
+					JFrame table = controller().getCPTEditionFrame(node);
+					if (table != null) {
+						open.put(node, table);
+					}
+				}
+			}
+		}
+		return open;
+	}
+
+	/** The text the user types in; the classic editor has two kinds of table window, and a plug-in can bring its own. */
+	private static JTextComponent textIn(Container parent) {
+		for (Component child : parent.getComponents()) {
+			if (child instanceof JTextComponent && ((JTextComponent) child).isEditable()) {
+				return (JTextComponent) child;
+			}
+			JTextComponent inside = child instanceof Container ? textIn((Container) child) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
+	/** From the document: a styled text's own method writes the line ends of the operating system. */
+	private static String textOf(JTextComponent text) {
+		try {
+			return text.getDocument().getText(0, text.getDocument().getLength());
+		} catch (BadLocationException e) {
+			throw new IllegalStateException(e); // the whole document is always there
+		}
+	}
+
+	private static boolean sameText(String one, String other) {
+		return one.replace("\r\n", "\n").trim().equals(other.replace("\r\n", "\n").trim());
+	}
+
+	/**
+	 * Closes the table windows and the options, and lets go of the classic window, so that it can be freed. What is typed in
+	 * a table is lost: see {@link #typedInTables}. Don't use the views after it.
+	 */
+	void close() {
+		if (options != null) {
+			options.dispose();
+			options = null;
+		}
+		if (window != null) {
+			controller().closeAllCPTDialogs();
+			forgetModel(window); // the model can live on, in another editor
+			window.dispose();
+			window = null;
+		}
+	}
+
+	/** The classic trees listen to the model's own list of entities, which would keep them, and the window, in memory. */
+	private static void forgetModel(Container parent) {
+		for (Component child : parent.getComponents()) {
+			if (child instanceof JTree) {
+				((JTree) child).setModel(null);
+			} else if (child instanceof Container) {
+				forgetModel((Container) child);
+			}
+		}
 	}
 
 	/** Asks for a file and saves what a canvas shows as a picture. */

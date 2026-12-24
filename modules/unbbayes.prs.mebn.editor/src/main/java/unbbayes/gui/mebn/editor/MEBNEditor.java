@@ -13,9 +13,11 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -44,6 +46,7 @@ import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
+import unbbayes.gui.PartKeys;
 import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
 import unbbayes.gui.TextTabs;
@@ -87,7 +90,15 @@ public class MEBNEditor extends JPanel {
 	/** How many of the side bar's tabs are the editor's own; the plug-ins' come after them. */
 	private static final int OWN_TABS = 4;
 
+	/** What the user wants with the text typed in the table windows. */
+	enum Typed {
+		APPLY, DISCARD, CANCEL
+	}
+
 	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
+
+	/** How many tables the question about them names; more would make it too high. */
+	private static final int TABLES_NAMED = 5;
 
 	/** Between a node that is added from the tree and the nodes above it. */
 	private static final int NODE_GAP = 40;
@@ -113,6 +124,9 @@ public class MEBNEditor extends JPanel {
 	private final ClassicViews classic;
 	/** Asks a question that a yes or a no answers. */
 	private Predicate<String> confirm = this::askUser;
+	/** Asks what to do with the tables of these nodes, which have text that isn't in the model. */
+	private transient Function<List<String>, Typed> askAboutTables = this::askAboutTables;
+	private boolean closed;
 	/** The whole editor without the plug-ins' tabs above it. */
 	private final JPanel page = new JPanel(new BorderLayout());
 	/** The lines about plug-ins that work only in the classic editor. */
@@ -120,6 +134,7 @@ public class MEBNEditor extends JPanel {
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
+	private final transient UnBBayesPluginContextHolder installed;
 	/** Held here because the holder of the plug-ins has only a weak reference to it, so that a closed editor can be freed. */
 	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloaded = e -> onInterfaceThread(this::showPlugins);
 	private final transient PluginContext context;
@@ -131,6 +146,7 @@ public class MEBNEditor extends JPanel {
 	/** The node whose panel comes from a plug-in, and that panel; null when the inspector shows something else. */
 	private transient Node pluginNode;
 	private InspectorContent pluginContent;
+	private InspectorContent shownContent;
 	/** What the canvas and the inspector show, to see what changed. */
 	private MFrag shownMFrag;
 	private Object shownSelection;
@@ -159,6 +175,7 @@ public class MEBNEditor extends JPanel {
 			UnBBayesPluginContextHolder installed, Locale locale) {
 		super(new BorderLayout());
 		this.openClassic = openClassic;
+		this.installed = installed;
 		loadPlugins = () -> EditorPlugins.load(installed, locale);
 		this.words = words;
 		setName("mebnEditor");
@@ -213,7 +230,12 @@ public class MEBNEditor extends JPanel {
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
 		page.add(status, BorderLayout.SOUTH);
 		add(page, BorderLayout.CENTER);
+		header.list.addActionListener(e -> openList(header.list.isSelected()));
+		header.details.addActionListener(e -> openInspector(header.details.isSelected()));
+		columns.addChangeListener(e -> showColumnButtons());
 		backToSelectWithEsc();
+		inspectWithEnter();
+		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, inspector);
 		status.setText(words.get("ready"));
 		showPlugins();
 		tellNodes(context);
@@ -275,7 +297,64 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** Shows the buttons of what no longer fits beside the canvas. The map has the whole width, so it needs none. */
+	private void showColumnButtons() {
+		boolean model = header.views.getSelectedIndex() != 1;
+		header.showList(model && columns.isListFolded(), columns.isListOpen());
+		header.showDetails(model && columns.isPanelFolded() && controller.getCurrentMFrag() != null, columns.isPanelOpen());
+		// The columns fold in the middle of a layout, when the header has had its turn. Asked of the whole page: what holds the
+		// header waits for a layout already, so a request of the header's would stop there.
+		SwingUtilities.invokeLater(page::revalidate);
+	}
+
+	/** The focus goes into the side bar, so that Esc closes it and goes back to the button. */
+	private void openList(boolean open) {
+		columns.setListOpen(open);
+		if (open) {
+			focus(PartKeys.firstControl(sideBar));
+		}
+	}
+
+	/** The focus goes into the inspector, so that Esc closes it and goes back to where the focus was. */
+	private void openInspector(boolean open) {
+		columns.setPanelOpen(open);
+		if (open) {
+			Component control = shownContent == null ? null : PartKeys.firstControl(shownContent);
+			focus(control != null ? control : PartKeys.firstControl(inspector)); // then its close button
+		}
+	}
+
+	/** What asks for the focus last; the tests' windows can't take it. */
+	private Component focusAskedFor;
+
+	private void focus(Component control) {
+		focusAskedFor = control;
+		if (control != null) {
+			control.requestFocusInWindow();
+		}
+	}
+
+	/** <b>Enter</b> on a node opens the inspector, also in a narrow window, and goes into it. */
+	private void inspectWithEnter() {
+		canvas.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "inspect");
+		canvas.getActionMap().put("inspect", new AbstractAction() {
+
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return !controller.getSelectedNodes().isEmpty();
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				openInspector(true);
+			}
+		});
+	}
+
 	private void showView() {
+		showColumnButtons();
 		if (header.views.getSelectedIndex() == 1) {
 			map.removeAll(); // the classic view reads the model again each time
 			map.add(classic.mtheory(), BorderLayout.CENTER);
@@ -356,6 +435,13 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void open(Object element) {
 			canvas.quietly(() -> MEBNEditor.this.open(element));
+		}
+
+		@Override
+		public void inspect() {
+			if (controller.getCurrentMFrag() != null) { // an empty model has nothing to say
+				openInspector(true);
+			}
 		}
 
 		@Override
@@ -534,6 +620,7 @@ public class MEBNEditor extends JPanel {
 		if (mfrag == null) {
 			columns.setPanelOpen(false); // an empty model has nothing to say
 		}
+		showColumnButtons();
 		if (edited) {
 			context.tell(EditorContextListener::modelChanged);
 		}
@@ -565,7 +652,8 @@ public class MEBNEditor extends JPanel {
 		pluginContent = null;
 		if (selection instanceof List) {
 			inspector.setTitle(null, words.get("severalSelected", ((List<?>) selection).size()));
-			inspector.setContent(new InspectorContent(null, "", words.get("severalHint")));
+			shownContent = new InspectorContent(null, "", words.get("severalHint"));
+			inspector.setContent(shownContent);
 			return;
 		}
 		Part part = Part.of(selection);
@@ -590,6 +678,7 @@ public class MEBNEditor extends JPanel {
 				context.failed(e);
 			}
 		}
+		shownContent = content;
 		inspector.setContent(content);
 	}
 
@@ -809,6 +898,76 @@ public class MEBNEditor extends JPanel {
 		tellNodes(null);
 	}
 
+	/**
+	 * Asks what to do with the text typed in the table windows that isn't in the model yet, if there is any, and does it.
+	 *
+	 * @return whether the editor may close; if not, nothing has changed
+	 */
+	boolean mayClose() {
+		Map<ResidentNode, String> typed = classic.typedInTables();
+		if (typed.isEmpty()) {
+			return true;
+		}
+		List<String> names = new ArrayList<String>();
+		for (ResidentNode node : typed.keySet()) {
+			names.add(node.getName());
+		}
+		Collections.sort(names);
+		Typed answer = askAboutTables.apply(names);
+		if (answer == Typed.APPLY) {
+			typed.forEach(classic::keepTable);
+		}
+		return answer != Typed.CANCEL;
+	}
+
+	private Typed askAboutTables(List<String> names) {
+		JOptionPane pane = tablesQuestion(names);
+		JDialog dialog = pane.createDialog(this, words.get("tablesTitle"));
+		dialog.setName("tablesQuestion");
+		dialog.setVisible(true); // until it is answered
+		dialog.dispose();
+		return words.get("tablesApply").equals(pane.getValue()) ? Typed.APPLY
+				: words.get("tablesDiscard").equals(pane.getValue()) ? Typed.DISCARD : Typed.CANCEL; // also Esc
+	}
+
+	/** @return the question about the text in the table windows of these nodes */
+	JOptionPane tablesQuestion(List<String> names) {
+		String apply = words.get("tablesApply");
+		List<JLabel> lines = new ArrayList<JLabel>();
+		if (names.size() == 1) {
+			lines.add(Look.plain(words.get("tableTyped", names.get(0))));
+		} else {
+			lines.add(Look.plain(words.get("tablesTyped")));
+			for (String name : names.subList(0, Math.min(TABLES_NAMED, names.size()))) {
+				lines.add(Look.plain(name));
+			}
+			if (names.size() > TABLES_NAMED) {
+				lines.add(Look.plain(words.get("tablesMore", names.size() - TABLES_NAMED)));
+			}
+		}
+		return new JOptionPane(lines.toArray(), JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_CANCEL_OPTION, null,
+				new Object[] {apply, words.get("tablesDiscard"), words.get("cancel")}, apply);
+	}
+
+	/**
+	 * Closes the windows it opened and lets go of what would keep it in memory. Call {@link #mayClose} before, because the
+	 * text in the table windows is lost. Don't use the editor after it.
+	 */
+	void close() {
+		if (closed) {
+			return;
+		}
+		closed = true;
+		classic.close();
+		installed.removeListener(reloaded);
+		context.forgetPlugins();
+		for (PluginPage page : pluginPages) {
+			page.discard();
+		}
+		pluginPages.clear();
+		leaveModel();
+	}
+
 	private void tellNodes(EditorContext context) {
 		for (MFrag mfrag : getModel().getDomainMFragList()) {
 			for (Node node : mfrag.getNodes()) {
@@ -961,6 +1120,15 @@ public class MEBNEditor extends JPanel {
 
 	void setConfirm(Predicate<String> confirm) {
 		this.confirm = confirm;
+	}
+
+	void setAskAboutTables(Function<List<String>, Typed> ask) {
+		askAboutTables = ask;
+	}
+
+	/** @return what the editor gave the focus to last, or tried to */
+	Component getFocusAskedFor() {
+		return focusAskedFor;
 	}
 
 	StatusLine getStatus() {

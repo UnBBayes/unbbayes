@@ -2,8 +2,8 @@
 
 The documentation lives in this repository, next to the code it describes, and is reviewed in pull
 requests like the code. This page says how to build it, where each page goes, and the one rule that keeps
-it current. (A general `CONTRIBUTING.md` is proposed in
-[PR #128](https://github.com/UnBBayes/unbbayes/pull/128); this page covers the docs part.)
+it current. For the code, start with [Contributing](../developer/contributing.md); the full rules are in
+[CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## The rule: update the docs in the same PR
 
@@ -85,14 +85,14 @@ The Docs workflow ([`.github/workflows/docs.yml`](../../.github/workflows/docs.y
   probability on [Your first Bayesian network](../get-started/first-network.md) and its Portuguese version.
   When you quote new numbers, add them to a test like it.
 
-On `main`, the same workflow publishes the site to GitHub Pages.
+A merge doesn't publish the site; a release does. See [When the docs go live](../developer/docs-on-release.md).
 
 ## Screenshots
 
-The pages have no screenshots yet: they carry a "Screenshots pending (new look)" note until the new-look
-pull requests are merged. Screenshots will then be produced by a scripted capture harness, so that a UI
-change refreshes them in one run, rather than taken by hand
-([#166](https://github.com/UnBBayes/unbbayes/issues/166)).
+The pictures of the UnBBayes window are made by the programs in
+[`tools/docs-screenshots`](../../tools/docs-screenshots/README.md), not by hand, so one command redoes a page's pictures
+after a change in the interface. See
+[Redo the pictures of the docs](../developer/contributing.md#5-redo-the-pictures-of-the-docs).
 
 ## The wiki pages
 

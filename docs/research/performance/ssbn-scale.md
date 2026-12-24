@@ -18,12 +18,14 @@ on a small synthetic one.
 2. **The time goes into that table:** filling it, then compiling the network that holds it. Grounding and the knowledge
    base didn't show up as a hot spot at these sizes.
 3. **A chain removes the growth and keeps the exact answer.** We wrote chains by hand for all three models. 24 parents then
-   take under 0.1 s, and 24 ships about 0.4 s. UnBBayes can't build such chains from a script yet.
+   take under 0.1 s, and 24 ships about 0.4 s. MEBN 1.24.0 builds such chains from the script where a table is too large; the
+   times on this page are for the ones written by hand.
 4. **Lifted inference isn't the next step.** With chains, a query with 24 ships takes less than half a
    second in all.
 
-**Recommendation:** try building chains from the script, before any full table exists
-([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)). See [Candidates, ranked](#candidates-ranked).
+**Recommendation:** build chains from the script, before any full table exists. This is done for scripts whose conditions are
+all over the same variables ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)); the other scripts are next
+([#3227](https://github.com/UnBBayes/unbbayes/issues/3227)). See [Candidates, ranked](#candidates-ranked).
 
 ## The problem
 
@@ -156,7 +158,7 @@ one has a check that would prove it.
 
 | # | Change | What it would buy | Risk | Check that would prove it |
 |---|---|---|---|---|
-| 1 | **Build chains from the script,** before any full table exists ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)) | Removes the exponential growth for `any`, `all` and capped counts | Deriving a chain automatically hasn't been shown. It must choose by size, since a chain is larger for few entities | Same answers as the full table within 1e-6 on every example, and a smaller largest clique |
+| 1 | **Build chains from the script,** before any full table exists ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)) | Removes the exponential growth for `any`, `all` and capped counts | Scripts whose conditions are over different variables get no chain yet ([#3227](https://github.com/UnBBayes/unbbayes/issues/3227)). A chain is larger for few entities, so it is used only where the table is over the budget | Same answers as the full table within 1e-6 on every example, and a smaller largest clique |
 | 2 | **Fill and compile the same table faster.** Filling was already made faster in [#2670](https://github.com/UnBBayes/unbbayes/issues/2670), which these measurements include; [#2910](https://github.com/UnBBayes/unbbayes/pull/2910) (filling) and [#2909](https://github.com/UnBBayes/unbbayes/pull/2909) (compiling) merged after them | Even if both steps took no time: at the sizes we profiled, at most 11× on StarTrek (5 ships) and 4 to 6× on the ORs (20 parents). The limit rises with N, but the growth stays: one more ship costs 14 to 21× | Low: the same table | Bit-identical tables, and the time before and after |
 | 3 | **Lifted inference** | Little at the sizes measured | High: a new engine | First, a profile with hundreds of entities in which grounding dominates and the entities are interchangeable |
 
@@ -165,7 +167,8 @@ then.
 
 ## Limits
 
-- **The chains were written by hand.** Their times don't include deriving a chain from a script.
+- **The chains were written by hand.** Their times don't include deriving a chain from a script, which
+  MEBN 1.24.0 does. Those times will be added.
 - **`mean`, `mode` and sums of many different values aren't covered.** What a chain would have to remember can grow with N.
 - **At most 24 parents or ships.** The PR-OWL 2 path, with its OWL reasoner, wasn't measured.
 - **Other work ran on the machine at the same time,** and the slow points are single runs. The differences reported here are

@@ -35,10 +35,8 @@ here.
 
 ## Planned
 
-These pages are planned in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151), with
-screenshots once the new editor look is merged:
+Tracked in [issue #1938](https://github.com/UnBBayes/unbbayes/issues/1938):
 
-- **Editing in the new look**: undo and redo, the Edit menu, zoom, pan and fit, grid, light and dark theme
-  (in open pull requests, not on `main` yet).
-- **Compiled mode in depth**: likelihood and soft evidence, ordering the evidence tree.
+- **The editor guide** with the newer menus: Edit (undo and redo), zoom and fit, the grid, the light and dark
+  themes, the order of the evidence tree, and opening models from the gallery. Also in Portuguese.
 - **Load warnings** shown after opening a file.

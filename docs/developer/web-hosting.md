@@ -181,6 +181,53 @@ keep working by their links, private networks answer "not found", and they are t
 on. So a revision with #2968 must have run in production with sign-in off before sign-in is first turned on: it is the one
 to go back to.
 
+## Turning sign-in on: check the end date
+
+`unbbayes.web.auth.legacy-grace-end` says when networks from before accounts stop opening by their link
+([what happens then](web-limits.md#networks-made-before-accounts)). It is the one setting that can delete people's
+networks: with a date more than 7 days in the past, for example a wrong year, the server marks every unclaimed one that
+nobody edited or restored in the last 7 days as deleted, **one minute after it starts**. Opening or querying a network does
+not count.
+
+**Right after the start, read the server's line about it:**
+
+```bash
+gcloud run services logs read unbbayes-web --region us-east4 --project unbbayes --limit 500 | grep "from before accounts"
+```
+
+- **Right:** `Networks from before accounts open by their link until 2027-03-24T00:00:00Z`, with the date you meant, the
+  year too.
+- **Wrong:** `Networks from before accounts no longer open by their link`, or `with no end`, or another date. Correct
+  `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` and deploy again at once.
+
+**If networks were deleted,** the log also says `Deleted 12 networks from before accounts that nobody claimed`. They can be
+brought back for 7 days (`unbbayes.web.delete.retention`), and are then removed for good:
+
+1. **Correct the date first,** and check the line above. Otherwise the next clean-up may delete them again. The right date
+   alone does not bring them back: they answer `410 deleted_network`.
+2. **Find the clean-up's time.** In the database (on Neon, the SQL Editor), run:
+
+    ```sql
+    SELECT deleted_at::text, count(*) FROM network
+    WHERE state = 'legacy' AND deleted_at IS NOT NULL
+    GROUP BY deleted_at ORDER BY deleted_at;
+    ```
+
+    One clean-up gives all its networks the very same time, the time of its line in the log. It runs once an hour, so there
+    may be more than one. Any other row is a network that its owner deleted: leave it.
+    `::text` shows the time whole: an SQL editor may otherwise cut its last digits, and step 3 then changes 0 rows.
+
+3. **Bring them back,** once for each clean-up, with its time copied from step 2:
+
+    ```sql
+    UPDATE network SET deleted_at = NULL, restored_at = now()
+    WHERE state = 'legacy' AND deleted_at = '2026-12-24 06:30:17.001+00';
+    ```
+
+    The number of rows is the number in the log. The networks open by their link again at once, without a restart.
+
+For a single network, `POST /api/networks/{id}/restore` with `unbbayes.web.admin-token` in `X-Owner-Token` does the same.
+
 ## Cost
 
 - **Cloud Run:** a monthly free tier of requests, CPU and memory; at light traffic with scale to zero it stays

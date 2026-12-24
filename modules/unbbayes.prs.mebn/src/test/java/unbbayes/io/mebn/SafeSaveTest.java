@@ -13,8 +13,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -23,9 +26,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.io.mebn.resources.IoMebnResources;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.util.ResourceController;
 
 /** A save that fails leaves every old file as it was: before, the user's .ubf was empty (#3242). */
 public class SafeSaveTest {
@@ -111,6 +116,21 @@ public class SafeSaveTest {
 		assertEquals("[]", contents().keySet().toString());
 	}
 
+	/** The message about a file in use names the file, in both languages. */
+	@Test
+	public void theMessageForAFileInUseNamesItInBothLanguages() {
+		for (Object[][] texts : new Object[][][] { new unbbayes.io.mebn.resources.IoMebnResources().getContents(),
+				new unbbayes.io.mebn.resources.IoMebnResources_pt().getContents() }) {
+			String text = null;
+			for (Object[] entry : texts) {
+				text = entry[0].equals("FileNotReplaced") ? (String) entry[1] : text;
+			}
+			String shown = java.text.MessageFormat.format(text, "a.owl");
+			assertTrue(shown, shown.contains(" a.owl "));
+			assertFalse(shown, shown.contains("{"));
+		}
+	}
+
 	/** Both languages say which MFrag and which context node. */
 	@Test
 	public void theMessageHasItsThreeNamesInBothLanguages() {
@@ -177,6 +197,68 @@ public class SafeSaveTest {
 		}
 	}
 
+	/** Another program has a file open, as Windows allows: it can't be replaced nor put back, but it never left its place. */
+	@Test
+	public void aFileInUseStaysAndNothingIsLeftBehind() throws Exception {
+		Files.write(folder.toPath().resolve("a.owl"), bytes("old owl"));
+		Files.write(folder.toPath().resolve("a.ubf"), bytes("old ubf"));
+		Map<String, String> before = contents();
+		for (String held : new String[] { "a.owl", "a.ubf" }) { // the first move is refused; the last one, after another worked
+			List<String> moved = new ArrayList<String>();
+			String message = failingReplacement((from, to) -> {
+				if (to.endsWith(held)) {
+					throw new IOException("held by another program");
+				}
+				moved.add(from.getParent().getFileName() + "/" + from.getFileName());
+				Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+			});
+			assertEquals(held.equals("a.owl") ? "[]" : "[new/a.owl, old/a.owl]", moved.toString());
+			assertEquals(before, contents());
+			assertEquals(MessageFormat.format(ResourceController.newInstance().getBundle(IoMebnResources.class.getName())
+					.getString("FileNotReplaced"), held), message);
+		}
+	}
+
+	/** A move that stops halfway changes the old file, so it has to be put back, although the move failed. */
+	@Test
+	public void aMoveThatStopsHalfwayIsUndone() throws Exception {
+		Files.write(folder.toPath().resolve("a.owl"), bytes("old owl"));
+		Files.write(folder.toPath().resolve("a.ubf"), bytes("old ubf"));
+		Map<String, String> before = contents();
+		failingReplacement((from, to) -> {
+			if (from.endsWith("new/a.owl")) {
+				Files.write(to, bytes("new")); // the rest is missing
+				throw new IOException("the disk is gone");
+			}
+			Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+		});
+		assertEquals(before, contents());
+
+		String message = failingReplacement((from, to) -> {
+			Files.write(to, bytes("old 0wl")); // as long as the old one
+			throw new IOException("the disk is gone");
+		});
+		assertTrue(message, message.contains(".unbbayes-save-"));
+		Map<String, String> left = contents();
+		assertEquals("old 0wl", left.remove("a.owl"));
+		assertEquals("old ubf", left.remove("a.ubf"));
+		File old = new File(new File(folder, left.keySet().iterator().next()), "old");
+		assertEquals("old owl", new String(Files.readAllBytes(new File(old, "a.owl").toPath()), StandardCharsets.UTF_8));
+	}
+
+	/** Saves new a.owl and a.ubf with this way to move files, which must fail. */
+	private String failingReplacement(SafeSave.Mover mover) {
+		try {
+			SafeSave.write(new File(folder, "a.ubf"), file -> {
+				Files.write(file.toPath().resolveSibling("a.owl"), bytes("new owl"));
+				Files.write(file.toPath(), bytes("new ubf"));
+			}, mover);
+		} catch (IOException e) {
+			return e.getMessage();
+		}
+		throw new AssertionError("a file can't be replaced");
+	}
+
 	/** An old file that can't be put back isn't deleted: it stays in the temporary folder, and the message says where. */
 	@Test
 	public void anOldFileThatCannotBePutBackIsKept() throws Exception {
@@ -191,7 +273,7 @@ public class SafeSaveTest {
 				if (from.endsWith("new/a.ubf") || from.endsWith("old/a.owl")) {
 					throw new IOException("held by another program");
 				}
-				Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
 			});
 			fail("a.ubf can't be replaced");
 		} catch (SafeSave.OldFilesKeptException e) {

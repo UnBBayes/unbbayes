@@ -74,6 +74,9 @@ class ModelTree extends JPanel {
 		/** Shows an element that was selected. */
 		void open(Object element);
 
+		/** Goes to what the inspector says about the selected element. */
+		void inspect();
+
 		void addMFrag();
 
 		/** Adds a node to an MFrag. */
@@ -386,6 +389,11 @@ class ModelTree extends JPanel {
 		}
 	}
 
+	/** @return what a row does, for tests */
+	Commands getCommands() {
+		return commands;
+	}
+
 	/** @return the tree, for tests and for the window's focus */
 	JTree getTree() {
 		return tree;
@@ -464,6 +472,17 @@ class ModelTree extends JPanel {
 				public void actionPerformed(ActionEvent e) {
 					if (getSelectionPath() != null) {
 						rename(elementOf(getSelectionPath()));
+					}
+				}
+			});
+			getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "inspect");
+			getActionMap().put("inspect", new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					if (getSelectionPath() != null) {
+						commands.inspect();
 					}
 				}
 			});
