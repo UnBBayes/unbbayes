@@ -50,6 +50,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import bytime
 from .dataio import write_dataset
 from .importer import KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
@@ -989,6 +990,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
             guess = {"choice": CHOOSE_KEY, **p["proposed"], "by": PROPOSED}
             kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
     report = _report(ch, links, ch.who_is_left_out(), loaded, columns)
+    report["dates"] = [bytime.facts(c) for c in bytime.date_columns(db)] if db else []
     return Check(src, report, Choices(kept, ch.treat, ch.order), left_out, loaded, db, given)
 
 
@@ -1075,6 +1077,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
         ],
         "who_is_left_out": who,
         "columns": columns,
+        "dates": [],
     }
 
 
@@ -1114,7 +1117,7 @@ _WHY = {
     "one-group": "Nearly all its numbers are the same, so it has only one group.",
     "identifier": "Looks like an identifier: every row has a different value.",
     "free-text": "Looks like free text.",
-    "date": "A date isn't learned.",
+    "date": "A date isn't learned. It can order the rows, to test on later ones.",
     "few-numbers": "Few different numbers, so each is a state.",
     "declared": "database.json says so.",
     USER: "You chose it.",
@@ -1150,6 +1153,26 @@ def column_text(c: dict) -> str:
         said.append(f"{c['different']} different values, and each is a state.")
     if c["learn"] and c["empty"]:
         said.append(f'Empty in {_rows(c["empty"])}, which is the state "missing".')
+    return " ".join(said)
+
+
+def date_text(d: dict) -> str:
+    """What a column of dates holds, what can't be read in it, and the test on later rows that it allows."""
+    said = [f"{d['table']}.{d['column']}:"]
+    said.append(f"from {d['first']} to {d['last']}." if d["first"] else "no date can be read.")
+    if d["empty"]:
+        said.append(f"Empty in {_rows(d['empty'])}.")
+    if d["unreadable"]:
+        shown = ", ".join(x["value"] for x in d["examples"])
+        said.append(f"Not a date like 2024-01-31 in {_rows(d['unreadable'])}, such as {shown}.")
+    if d["proposed"]:
+        s = d["by"][d["proposed"]]
+        said.append(
+            f"The test is on the last {s['test']} of {s['periods']} {d['proposed']}s: {_rows(s['test_rows'])} on {s['test_days']:,} "
+            f"{'day' if s['test_days'] == 1 else 'days'}, from {s['test_from']} on."
+        )
+    elif d["first"]:
+        said.append("All the rows are from one day, so later rows can't be tested.")
     return " ".join(said)
 
 
@@ -1263,6 +1286,11 @@ def render_check(r: dict) -> str:
             for c in shown
         ]
         out.append("")
+    if r.get("dates"):
+        out += ["## Dates", ""]
+        if len(r["dates"]) > 1:
+            out += ["Pick the column that orders the rows with `learn-data --date`.", ""]
+        out += [f"- {_cell(date_text(d))}" for d in r["dates"]] + [""]
     return "\n".join(out)
 
 

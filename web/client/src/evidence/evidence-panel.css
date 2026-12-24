@@ -216,3 +216,7 @@
   font-weight: 700;
   color: var(--ub-text);
 }
+
+.evidence-value.impossible {
+  color: var(--ub-text);
+}

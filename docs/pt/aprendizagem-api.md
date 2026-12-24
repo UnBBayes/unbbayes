@@ -920,6 +920,12 @@ Como ler:
 - **`leaveOutBelow(0.8)`** tirou *Cance → Fumante* (73%) e *Cance → Dispneia* (51%). Um valor menor traz os dois de volta.
   Um arco que você exigiu, desenhou ou direcionou sempre fica. Confirmar um arco que já tem direção certa não muda nada,
   então ele ainda pode sair. `review.undo()` desfaz um passo.
+- **`review.checkDirections()`** diz se os arcos ainda se ajustam aos dados tão bem quanto os aprendidos, depois que você
+  virou alguns. Se não, ele diz quais variáveis atrapalham e traz direções que se ajustam. `useDirectionsThatFit()` as usa.
+- **`review.getCompeting(arc)`** dá as variáveis que poderiam ser o pai no lugar da atual. *Cance → Dispneia* compete com
+  *TbOrca → Dispneia*, porque as colunas TbOrca e Cance diferem em só 6 das 1.000 linhas.
+- **`comesBefore("Fumante", "Cance")`,** ao lado de `require` e `forbid`, só proíbe o arco de volta. Se o que você exige e
+  o que vem antes formam um círculo, `request.check()` o encontra e diz quais são as variáveis.
 
 Outras escolhas:
 
@@ -950,7 +956,9 @@ Cada uma recebe e devolve JSON, e os erros voltam como um `code` e uma dica, nun
   dele e, quando esse tempo acaba, fica com a melhor rede que achou (veja
   [Dê à busca um limite de tempo](#dê-à-busca-um-limite-de-tempo)). O resultado então diz `"stopped_early": true`, e
   a rede continua inteira, com todas as tabelas. A opção precisa do núcleo 4.51.0 ou mais novo: o `learn_network` do
-  núcleo 4.50.0 a recusa com o código `invalid_arguments`, e a busca roda sem prazo próprio.
+  núcleo 4.50.0 a recusa com o código `invalid_arguments` e não aprende nada. Nesse núcleo, deixe a opção de fora; a
+  busca então não tem prazo próprio. Com o `MMHC`, um limite de tempo curto demais pode dar uma rede sem arcos, ou só
+  com os obrigatórios: quando o tempo acaba na primeira fase, a dos testes, ele ainda não acrescentou nenhum arco.
 - `fit_cpts` aprende as tabelas da rede aberta no momento e mantém a sua estrutura. Use-a para uma estrutura que
   você ou um modelo de linguagem desenhou; `prior_weight` mantém as tabelas atuais como distribuição a priori
   valendo esse número de casos por linha. Sem distribuição a priori, cada célula ganha um caso de suavização,

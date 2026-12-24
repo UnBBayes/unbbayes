@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from test_bytime import day, orders
 from test_continue import _files, _saved
 from test_learn_data import exported, write
 
@@ -419,3 +420,81 @@ def test_check_data_says_what_to_do_next(tmp_path, capsys):
     assert 'empty-value in T.Late. To leave out a column without empty cells, list it under "columns"' in said.err
     text = (out / "import-report.md").read_text()
     assert "| T | day | leave out | no | It names the table's rows, so it isn't learned. |" in text
+
+
+# --- with dates (#3011) ----------------------------------------------------------------------------------------------
+
+
+def test_a_run_with_dates_goes_on_with_the_same_dates_only(tmp_path, monkeypatch):
+    source, out, stopped = orders(tmp_path / "tables", days=120), tmp_path / "run", tmp_path / "stopped"
+    by_month = learndata.Dates(period="month")
+
+    class Copy(io.StringIO):
+        def write(self, line: str) -> int:
+            e = json.loads(line)
+            if e.get("step") == "halves" and e["state"] == "running" and "detail" not in e:
+                shutil.copytree(out, stopped)
+            return len(line)
+
+    assert run(source, out, dates=by_month, events=Copy()) == 0
+    before = _files(stopped)
+    for other in (learndata.Dates(period="week"), learndata.Dates(test=2), learndata.Dates("none")):
+        assert run(source, stopped, dates=other, go_on=True) == 2
+        assert _files(stopped) == before
+    real, halves = learndata.heldout.count_halves, []
+    monkeypatch.setattr(learndata.heldout, "count_halves", lambda *a, **kw: halves.append(kw["days"]) or real(*a, **kw))
+    # The proposed split written out, and the column named: applied, it is the same run
+    assert run(source, stopped, dates=learndata.Dates("Order.day", "month", 1), go_on=True) == 0
+    assert results(stopped) == results(out)
+    r = json.loads((stopped / "report.json").read_text())
+    assert r["dates"]["split"] == "later" and r["random_days"]
+    assert halves[0].by_day  # of the days to learn from, not of the test period
+
+
+def test_the_test_period_and_the_dates_count_as_uses(tmp_path):
+    source, uses_of = orders(tmp_path / "tables", days=120), []
+
+    def tested(dates, **more):
+        out = tmp_path / f"run{len(uses_of)}"
+        assert run(source, out, dates=dates, **more) == 0
+        uses_of.append(json.loads((out / "report.json").read_text())["test_uses"])
+
+    tested(learndata.Dates())
+    tested(learndata.Dates("Order.day", "month", 1))  # the same, written out
+    tested(
+        learndata.Dates(),
+        choices=choose(tmp_path, columns=[{"table": "Order", "column": "Rush", "treat": "leave-out"}]),
+    )
+    tested(learndata.Dates(test=2))  # another period
+    tested(learndata.Dates("none"))  # rows at random
+    assert uses_of == [1, 1, 2, 1, 1]
+
+
+def test_another_column_of_dates_is_another_use_of_the_same_period(tmp_path):
+    source, uses_of = orders(tmp_path / "t", days=120, items_date=day), []
+    for name in ("Order.day", "Item.checked"):
+        assert run(source, tmp_path / name, dates=learndata.Dates(name)) == 0
+        uses_of.append(json.loads((tmp_path / name / "report.json").read_text())["test_uses"])
+    assert uses_of == [1, 2]
+
+
+def test_a_date_that_no_learned_column_has_is_no_other_use(tmp_path):
+    source = orders(tmp_path / "t", days=60, more={"Log": [{"id": f"l{i}", "at": day(i)} for i in range(60)]})
+    for name, asked in (("a", "Log.at"), ("b", "none")):  # both hide the same rows at random
+        assert run(source, tmp_path / name, dates=learndata.Dates(asked)) == 0
+        assert json.loads((tmp_path / name / "report.json").read_text())["test_uses"] == 1
+
+
+def test_only_a_column_treated_as_a_date_orders_the_rows(tmp_path):
+    source = orders(tmp_path / "tables", days=120)
+
+    def dates(treat=None):
+        done = owndata.check_data(source, owndata.Choices((), {("Order", "day"): treat} if treat else {}))
+        return [f"{d['table']}.{d['column']}" for d in done.report["dates"]]
+
+    assert dates() == dates("date") == ["Order.day"]
+    assert dates("category") == dates("leave-out") == []
+    stated = json.loads((source / "database.json").read_text())
+    stated["tables"]["Order"]["columns"] = {"day": "categorical"}
+    (source / "database.json").write_text(json.dumps(stated))
+    assert dates() == [] and dates("date") == ["Order.day"]

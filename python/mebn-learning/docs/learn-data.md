@@ -24,6 +24,8 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 |---|---|
 | `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). It can also say [how columns are treated and their order](own-data.md#how-columns-are-treated-and-their-order). Without it, the usual choices are used |
 | `--continue` | go on with the run that stopped in `<run>` ([below](#going-on-after-a-stop)) |
+| `--date` | the column of dates that orders the rows, such as `Flight.day`, to [test on later rows](#when-your-tables-have-dates). Needed only when there are several. `none` tests on random rows |
+| `--period`, `--test-periods` | test on whole months, weeks or days (`month`, `week`, `day`), and how many of them, the last ones, are the test |
 | `--max-parents` | 2 (the default) or 3. 3 can predict better, but makes bigger tables |
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report, except for the count of uses |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
@@ -52,7 +54,8 @@ model predicts rows it hasn't seen.
 1. **Your rows are put in groups that belong together,** such as a region with its objects and their reports. Rows of the same
    region are alike, so hiding single rows would make every column look too good.
 2. **In each of five rounds, a fifth of the groups is hidden.** Everything is learned from the other rows, including the groups of
-   numbers, the frequent values and which columns are kept. Learning reads no hidden cell, through any link.
+   numbers, the frequent values and which columns are kept. Learning reads no hidden cell, through any link. Only the list of a category's
+   values is known in advance: a value that only hidden rows have is a possible one from the start.
 3. **The hidden rows are predicted,** and compared with the column's overall frequencies in the rows that were learned from.
 4. **The model that is saved is learned again from all the rows,** with the same choices. It isn't one of the five that were
    tested. An arc that none of them had is marked *not tested*.
@@ -80,6 +83,36 @@ More than 1,000 groups are first put together at random into 1,000 batches, whic
 it is how many a random 10% would have. For numbers, the value is a group of the saved model, such as *over 71.6*, and its limits decide which rows have it. The rounds cut the numbers
 themselves, at slightly different points, so the ranking is a little less sharp. When a round has another number of groups, a group in the middle has no count.
 When many rows are equally likely, they share the places in the top 10%. A column that is *No better* has no counts, because its model ranks nothing.
+
+## When your tables have dates
+
+The question is then whether the model predicts *what comes next*. It learns from the earlier months and is tested once on the later ones, and the report's
+headline is about those: *On later months, it predicts 4 of 5 columns better than their overall frequencies.*
+
+- **Which date.** A column of dates in any table, written as `2024-01-31`, with or without a time. With several, name one with `--date`: only you know which one orders the
+  rows. `check.json` lists them all, with the split that each would give.
+- **A row without a date takes the date of the row it points to,** directly or through others: an item is from the day of its order. If it points to several, the latest counts.
+- **The periods** are whole months, if the first two thirds of them hold at least half of the rows. If not, they are weeks, and then days. The last third is the test. `--period` and
+  `--test-periods` change this. It is decided by the dates alone.
+- **A column that you treat as a category or leave out** in your [choices](own-data.md#how-columns-are-treated-and-their-order) isn't a column of dates, so it can't order the rows.
+- **Learning sees nothing of the test period.** The groups of numbers, the frequent values and the columns that are kept come from the earlier rows, and no link is followed to
+  a later row: a flight doesn't read later flights of the same plane. The 20 random halves are halves of the days to learn from.
+- **One thing is known in advance: which values a column can have.** A code that first appears in the test period is a possible value from the start, for the model and for the
+  overall frequencies alike. Learning doesn't see how often or where it appears. The report names such codes, with their number of rows, because no model can predict them.
+- **To test one value, the model may read the other rows of the same months,** because the question is to fill in this value, given the others.
+- **Ranges resample whole days,** and *Better* and *Worse* need at least 30 days in the test. Rows of one day are alike. The test is one period, so the range
+  doesn't say how much other months would differ.
+- **Random days come second.** The report also hides random days of all the months, in five rounds. They have similar days around them that the model has already seen, so they can look
+  better than real use. A column that is better on random days and worse on later ones has probably changed.
+- **A table with no date that leads to none,** such as the planes, isn't tested on later rows. Its rows are used in every period: *We assume these values were known from the start.*
+  The report names its columns. If the table has another column of dates, it says that this may be wrong.
+- **An empty date, or one that can't be read,** could be from any period. Such a row, and those that point to it, is neither learned from nor scored in the test, and the report counts them. The
+  saved model still learns from it.
+- **An early row that points to a later one,** or to one without a readable date, isn't learned from either. If each flight points to the one before, a single empty date early on
+  hides all the flights after it. The report counts these rows, and the number of rows that the test learned from is without them.
+- **With all the rows from one period,** later data can't be tested. The hidden rows are then picked at random, and the report says so.
+
+Look at the test once, when your choices are made. If you change something because of what it says and test again, the score is no longer independent.
 
 ## What supports each arc
 
@@ -115,7 +148,8 @@ of the arcs still join the same two columns. The direction may change, which is 
 A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
 choices the same rows were tested, and from the second on, the report says: *These rows were used to test 2 times on this computer, with other choices each time. The score is no longer independent.*
 
-- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`.
+- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`. With a test on later rows, also another column of dates or another unit.
+- **Each test period has its own count,** and so has a test on random rows. A later month that nobody has tested on is new, but one that is part of two periods isn't noticed.
 - **What doesn't:** the same run again, a run that is continued, and `--min-support`, which changes no score.
 - **The same rows** means the same tables, columns and cells. If you change a cell, or take a column out of the file instead of leaving it out in your choices, the count starts at 1 again.
 - **It only knows the uses on this computer.** The count is kept in UnBBayes' settings folder, `~/.unbbayes/mebn-learning-test-uses`, or in the folder that `UNBBAYES_CONFIG_DIR` names. The files there are
@@ -147,8 +181,6 @@ many groups there are, the share of the tested rows in the largest one, and how 
 
 ## What to know
 
-- **Your tables have dates?** The hidden rows are still picked at random in this version, so the report says *Not tested on later rows* first. A
-  model that predicts random days well may do worse on next month's.
 - **Rows in different groups can share a row of another table.** Two flights that land at different airports may have had the same plane. The ranges can
   then be somewhat too narrow, and the report says so.
 - **Empty cells aren't scored.** While learning, they are the state *missing*. An empty cell in another column counts as known to be empty, as in [`ask`](ask.md). If a cell is empty because
@@ -165,7 +197,7 @@ many groups there are, the share of the tested rows in the largest one, and how 
 {"format": "mebn-learning/own-data-report/1", "seed": 0, "max_parents": 2,
  "check": {"rows_left_out": 0, "links_not_used": []},
  "score": "given-all-known", "test_uses": 1, "level": 99.2857,
- "columns": [{"column": "Object.ObjectType", "label": "better", "label_from_parents": "better", "rows": 400, "groups": 60,
+ "columns": [{"column": "Object.ObjectType", "unit": "group", "label": "better", "label_from_parents": "better", "rows": 400, "groups": 60,
               "group_of": ["Region"], "path": ["Object.Location"], "other_paths": 0, "largest_group": 0.0325, "passed_over": [],
               "learned_from": [322, 317, 320, 313, 328],
               "picks": [{"value": "NonVehicle", "rows": 40, "found": 24, "at_random": 3.9}, …],
@@ -174,9 +206,9 @@ many groups there are, the share of the tested rows in the largest one, and how 
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
  "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null,
            "own_gain": {"mean": 0.624499, "low": 0.485237, "high": 0.753098}, "helps": true,
-           "found": 20, "halves": [{"of": ["Region"], "found": 20, "kept": 0.5018}]}],
+           "found": 20, "halves": [{"unit": "group", "of": ["Region"], "found": 20, "kept": 0.5018}]}],
  "halves": 20, "same_information": [], "only_together": [], "reversed_order": {"joined": 3, "of": 6},
- "date_columns": [],
+ "dates": null, "random_days": null,
  "says": {"headline": "It predicts 6 of your 7 columns better than their overall frequencies.", "notes": ["…"]}}
 ```
 
@@ -188,6 +220,21 @@ with the one-row method. The three gains are missing when no row was tested. `pi
 `passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them or through one has it as `within`: the one with the fewest rows, if there are several.
 `rows` counts the rows that the column's known values lead to, so it is 3 also when the table lists 200 countries.
 `groups` is `null`, or for a table that points at itself, how many separate groups those rows make.
+
+`dates` is `null` when the tables have none. Otherwise its `split` is `later`, `one-period`, `no-column` (no learned column has a date) or `not-used` (`--date none`). With `later`:
+
+```json
+{"split": "later", "column": "Object.Seen", "others": [], "unit": "month", "test_from": "2023-05",
+ "periods": [{"period": "2023-01", "rows": 62, "days": 31, "use": "learn"}, "…", {"period": "2023-06", "rows": 58, "days": 29, "use": "test"}],
+ "learned": {"rows": 240, "days": 120}, "not_read": {}, "links_later": {}, "new_values": [],
+ "tables_without": ["Region", "TimeStep"], "columns_without": ["Region.TerrainType", "Region.Weather"]}
+```
+
+`others` are the columns of dates that weren't used, and `not_read` counts the rows by table whose date is empty or can't be read. `learned` counts what the test learned from, in the table of the date. `links_later` counts, by table, the
+other rows with an early date: they lead to a row that is hidden. `new_values` has, for each column with values that no earlier row has, how many `values` those are, how many
+`rows` have them, and the three most frequent ones as `examples`. In `columns` and in an arc's `halves`, `unit` is then `day`
+instead of `group`, `groups` counts days, and `group_of` and `of` are empty. The columns of `columns_without` are `untested`. `random_days` has each column's label and gains on random days. A week has the
+date of its Monday as its name.
 
 For each arc, `links` are the ones to follow from the child's row to the parent's; `~` marks a link followed backwards, from a row to those that point to
 it. `own_gain` is `null` when no tested model had the arc, `helps` is the ✓, and `found` is the lowest count in `halves`, or `null` when there was nothing to

@@ -239,6 +239,28 @@ public class CNNormalDistribution {
 		return ndfList.length;
 	}
 	
+	/** The normal distributions of all combinations of the parents' states, to put back later (issue #3483). */
+	public static final class Functions {
+		private final NormalDistributionFunction[] list;
+
+		private Functions(NormalDistributionFunction[] list) {
+			this.list = list;
+		}
+	}
+
+	/** @return the functions as they are now; {@link #refreshParents()} replaces them and doesn't change these */
+	public Functions getFunctions() {
+		return new Functions(ndfList);
+	}
+
+	/**
+	 * Puts functions back that a change of the parents had replaced.
+	 * @param functions from {@link #getFunctions()}, when the node had the parents that it has now
+	 */
+	public void setFunctions(Functions functions) {
+		ndfList = functions.list;
+	}
+
 	/**
 	 * Follows SumOf(k[i] * CPND[i]) + N(mean, variance), for all continuous node (i). 
 	 * CPND is the continuous parent node distribution. 

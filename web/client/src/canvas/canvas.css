@@ -230,12 +230,20 @@ button.belief-soft:hover {
   background: color-mix(in srgb, var(--ub-bar-high) calc(var(--p, 0) * 100%), var(--ub-bar-low));
 }
 
+/* the word is wider than a number: it takes the room of the bar too, and ends where the bar would (#3490) */
+.belief-bar.impossible .belief-value,
+.evidence-value.impossible {
+  grid-column: 2 / -1;
+}
+
 .belief-bar.observed .belief-state-button,
 .belief-bar.observed:not(:has(.belief-state-button)) {
   background: var(--ub-evidence-tint);
   font-weight: 600;
 }
 
+/* an option without an expected utility says so in words (#3490) */
+.belief-bar.impossible .belief-value,
 .belief-bar.observed .belief-value {
   color: var(--ub-text);
 }
