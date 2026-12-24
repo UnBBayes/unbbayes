@@ -73,6 +73,8 @@ describe('the API tokens page', () => {
     expect(state.sent).toEqual([{ name: 'Laptop', scopes: ['read'], expiresInDays: 90 }]);
     expect(shown.value).toBe(TEXT);
     expect(shown).toBe(document.activeElement);
+    const heading = screen.getByRole('heading', { name: "Copy your token now. You won't see it again." });
+    expect(shown.getAttribute('aria-describedby')).toBe(heading.id);
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     await screen.findByText('Copied.');
     expect(writeText).toHaveBeenCalledWith(TEXT);

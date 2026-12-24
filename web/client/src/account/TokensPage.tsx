@@ -249,9 +249,7 @@ function Once({ token, messages, onDone }: { token: NewApiToken; messages: Messa
   };
   return (
     <section aria-labelledby="tokens-once">
-      <h2 id="tokens-once" role="status">
-        {words.copyNow}
-      </h2>
+      <h2 id="tokens-once">{words.copyNow}</h2>
       <div className="account-row token-once">
         <input
           type="text"
@@ -259,6 +257,8 @@ function Once({ token, messages, onDone }: { token: NewApiToken; messages: Messa
           autoFocus
           spellCheck={false}
           aria-label={words.tokenLabel(token.name)}
+          // the field takes the focus, so a screen reader reads this with it
+          aria-describedby="tokens-once"
           value={token.token}
           onFocus={(e) => e.target.select()}
         />
