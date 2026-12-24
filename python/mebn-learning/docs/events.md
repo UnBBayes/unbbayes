@@ -41,7 +41,7 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `check` (your tables, the choices and Java) | `tables`, `rows`, `columns` |
 | `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds and the random halves learn from, and once with the column order reversed |
 | `import` | – |
-| `test` | –. While it runs: `round`, `of`, `seconds_left`, which counts the steps after it too |
+| `test` | –. While it runs: `round`, `of` (5 for each table that makes groups, or 6 with [dates](learn-data.md#when-your-tables-have-dates)), `seconds_left`, which counts the steps after it too |
 | `learn` | `arcs` |
 | `export` | – |
 | `halves` | –. While it runs: `half`, `of` (20, and 20 more for each shared table), `seconds_left` |
@@ -65,6 +65,7 @@ going. A line cut short by a kill stays, so skip what isn't a JSON object.
 | `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
 | `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
 | `not-ready` | `learn-data` only: your tables have something to settle first; the message lists it |
+| `date-to-pick` | `learn-data` only: several columns have dates, and `--date` must say which one orders the rows; the message lists them |
 | `cannot-continue` | the folder's run isn't the same one, a file of it was changed, or it has no `state.json`; nothing in the folder changed |
 | `cannot-write` | a file of the run can't be written, or can't be read back |
 | `over-limit` | learning would pass a limit of time or memory (`over` in the step `estimate`), and nobody said to go ahead. Exit code 5; `--go-ahead` gives the answer in advance |
