@@ -40,7 +40,7 @@ import unbbayes.prs.mebn.exception.ReservedWordException;
 class Entities {
 
 	/** ST2 comes before ST10. */
-	private static final Comparator<String> BY_NAME = Entities::compareNames;
+	static final Comparator<String> BY_NAME = Entities::compareNames;
 
 	private final ModelController commands;
 	private final Words words;
@@ -112,6 +112,11 @@ class Entities {
 				ObjectEntityInstanceOrdereable.ordererList(linked));
 		ordered.addAll(named);
 		return new ArrayList<ObjectEntityInstance>(ordered);
+	}
+
+	/** @return how many entities the model has, of all types */
+	int count() {
+		return all().getListEntityInstances().size();
 	}
 
 	/** @return whether the model has this very type or entity */

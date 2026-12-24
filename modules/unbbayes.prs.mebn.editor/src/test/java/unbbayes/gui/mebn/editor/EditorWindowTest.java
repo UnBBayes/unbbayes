@@ -267,10 +267,15 @@ public class EditorWindowTest {
 			assertEquals("all of its words show", ask.getPreferredSize().width, ask.getWidth());
 			assertTrue("in the window: " + ask.getBounds(), ask.getX() + ask.getWidth() <= narrow.getWidth());
 			JButton base = (JButton) find(narrow, "knowledgeBase");
-			assertTrue("its words are cut", base.getWidth() < base.getPreferredSize().width);
-			assertEquals("Base: vazia. " + base.getToolTipText(), base.getToolTipText(null));
+			assertTrue("its words don't fit", base.getWidth() < base.getPreferredSize().width);
+			assertTrue("a cylinder in their place", ((Header.CutButton) base).isSmall());
+			assertEquals("", base.getText());
+			assertEquals("no wider than its sign needs", base.getMinimumSize().width, base.getWidth());
+			assertEquals("Base: vazia", base.getToolTipText(null));
+			assertEquals("Base de conhecimento: vazia", base.getAccessibleContext().getAccessibleName());
 			base.setSize(base.getPreferredSize());
-			assertEquals("all words show, so only why it is off", base.getToolTipText(), base.getToolTipText(null));
+			assertEquals("the words are back", "Base: vazia", base.getText());
+			assertNull("all words show", base.getToolTipText(null));
 			narrow.close();
 			desktop.remove(narrow);
 			return null;

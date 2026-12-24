@@ -350,7 +350,7 @@ public class MEBNEditorTest {
 	public void theQuestionBeforeDeletingSaysWhatItsButtonsDo() throws Exception {
 		open(1280);
 		on(() -> {
-			JOptionPane question = editor.deleteQuestion("Delete <html><b>x?");
+			JOptionPane question = editor.question("Delete <html><b>x?", "Delete");
 			assertEquals(Arrays.asList("Delete", "Cancel"), Arrays.asList(question.getOptions()));
 			assertEquals("Cancel", question.getInitialValue());
 			assertNull("a name is text", ((JComponent) question.getMessage())

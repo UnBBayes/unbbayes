@@ -37,7 +37,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * and the nodes that use it; an entity has its name, its type and how many observations name it. It stays while the same
  * element is shown, and {@link #refresh} reads the model again, so that what is being typed isn't lost.
  */
-class EntityPanel extends JPanel {
+class EntityPanel extends TabPanel {
 
 	private static final long serialVersionUID = 1L;
 
@@ -248,11 +248,12 @@ class EntityPanel extends JPanel {
 	}
 
 	/** @return the type or the entity it shows */
+	@Override
 	Entity getElement() {
 		return element;
 	}
 
-	/** Reads the model again. */
+	@Override
 	final void refresh() {
 		name.refresh(element.getName());
 		if (element instanceof ObjectEntity) {

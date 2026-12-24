@@ -22,4 +22,12 @@ public interface KnowledgeBaseSection {
 
 	/** @return the lines in the menu; empty for none */
 	List<String> getDetails(KnowledgeBase knowledgeBase);
+
+	/**
+	 * @return whether the menu has what is loaded and the items that load, save and clear evidence; false for a knowledge base that
+	 *         doesn't support them, such as a triplestore, whose own tools do that
+	 */
+	default boolean canLoadAndSave(KnowledgeBase knowledgeBase) {
+		return true;
+	}
 }

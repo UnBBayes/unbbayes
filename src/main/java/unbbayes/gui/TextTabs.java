@@ -134,6 +134,11 @@ public class TextTabs extends JPanel {
 		tabs.get(index).setName(name);
 	}
 
+	/** Gives a tab's button a tooltip; null for none. */
+	public void setToolTipTextAt(int index, String text) {
+		tabs.get(index).setToolTipText(text);
+	}
+
 	/** @return the component of a tab */
 	public Component getComponentAt(int index) {
 		return tabs.get(index).component;
