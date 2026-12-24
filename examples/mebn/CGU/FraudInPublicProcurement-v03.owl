@@ -2216,10 +2216,10 @@ MEBN logic has the concept of a simple and a composite random variable term. Sim
                         <hasProbDist>
                           <DeclarativeDist rdf:ID="existsFrontInEnterprise_Table">
                             <hasDeclaration rdf:datatype="http://www.w3.org/2001/XMLSchema#string"
-                            >if any person.enterprise have ( isFrontForOrganization = true ) [
+                            >if any person.enterprise have ( isFrontFor = true ) [
    true = 1,
    false = 0
-] else if all person.enterprise have ( isFrontForOrganization = false ) [
+] else if all person.enterprise have ( isFrontFor = false ) [
    true = 0,
    false = 1
 ] else [
@@ -3461,24 +3461,18 @@ MEBN logic has the concept of a simple and a composite random variable term. Sim
                                                               <DeclarativeDist rdf:ID="hasToChangeCommittee_Table">
     <isProbDistOf rdf:resource="#Domain_Res.hasToChangeCommittee"/>
     <hasDeclaration rdf:datatype="http://www.w3.org/2001/XMLSchema#string"
-    >if any member.person have ( isRelated = true ) [
-   if any member2 have ( hasCleanHistory = false ) [
+    >if any previousProcurement have ( hasMemberRelatedToParticipant = true ) [
+   if any member have ( hasCleanHistory = false ) [
       true = .9,
       false = .1
-   ] else if any member2 have ( hasCleanHistory = true ) [
-      true = .7,
-      false = .3
    ] else [
       true = .7,
       false = .3
    ]
-] else if any member.person have ( isRelated = false ) [
-   if any member2 have ( hasCleanHistory = false ) [
+] else if any previousProcurement have ( hasMemberRelatedToParticipant = false ) [
+   if any member have ( hasCleanHistory = false ) [
       true = .7,
       false = .3
-   ] else if any member2 have ( hasCleanHistory = true ) [
-      true = .001,
-      false = .999
    ] else [
       true = .001,
       false = .999

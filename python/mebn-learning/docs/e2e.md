@@ -35,11 +35,32 @@ Then open `vi-run/report.md`, or open `vi-run/learned/learned.ubf` in the UnBBay
 The run folder is the one [comparison-report.md](comparison-report.md) describes. The Java steps write their output to
 `logs/sample.log` and `logs/export.log`.
 
+## Going on after a stop
+
+A run that failed, was cancelled or was killed can go on in its folder: give the same command again with `--continue`.
+
+```bash
+mebn-learning e2e --mtheory MTHEORY.ubf --population POPULATION.json --seed SEED --out RUN_DIR --continue
+```
+
+- **It keeps the finished steps and starts at the first one that isn't.** What an unfinished step had written is removed and made again. The results are the
+  same, byte for byte, as those of a run without a stop.
+- **It must be the same run.** The seed, the options, the versions of `mebn-learning` and `numpy`, and the contents of each input and of the Java side (the bridge jar, or
+  the files of `--classpath`) have to be the same. If they aren't, it stops with exit code 2 and says what differs. Another `--java` is fine, since a missing or
+  broken Java is a common reason to stop.
+- **It never writes over your changes.** If a file of a finished step was changed since, it says which and stops. Files that no step writes stay as they are.
+- **With no folder, or an empty one,** it starts from the beginning. A folder without `state.json` isn't continued: it is something else, or a
+  version before 0.3.0 made it.
+- **Don't continue a run that is still going.** Nothing checks that.
+
+What makes this possible is `state.json` (schema `mebn-learning/run-state/1`). It is written when the folder is made and after each step, in one move. It has the `record` of
+what must be the same, with file names and no paths, and for each `finished` step the sha256 of every file it wrote. Another command can use the same code: `mebn_learning/steps.py`.
+
 ## The same seed gives the same files
 
 Every file in the run folder except `cost.json`, `events.jsonl` and `logs/` is determined by the MTheory, the population, the seed and
 the options. Nothing else goes into them: no time, date, path, host or memory. A second run with the same inputs writes
-the same bytes, and `report.json` names the sha256 of each input. The times and peak memory of each step are in `cost.json` (the peaks are `null` on Windows, which has no `resource` module). The sampler's
+the same bytes, and `report.json` names the sha256 of each input. The times and peak memory of each step are in `cost.json` (the peaks are `null` on Windows, which has no `resource` module). In a continued run it has `"continued": true` and the times of the last part only. The sampler's
 own record of time and heap moves there from `data/`, because `data/` is hashed into the report.
 
 ## The options
@@ -50,6 +71,7 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | `--population` | required | the entities and the given relations ([sampling.md](sampling.md)) |
 | `--seed` | required | the sampler's seed (0 or more) |
 | `--out` | required | the run folder; it must not exist or must be empty, since a run never overwrites another |
+| `--continue` | off | go on with the run that stopped in `--out` ([above](#going-on-after-a-stop)) |
 | `--max-parents`, `--no-gates`, `--prior`, `--min-support` | as `learn` | the learner's settings, recorded in `run.json` |
 | `--aggregators` | `VALUE,ANY` | the aggregators the learner may use. `MODE` has no exact form in UnBBayes ([aggregators.md](aggregators.md)) |
 | `--no-queries` | off | leave out part (c) of the report, the questions |
@@ -82,10 +104,10 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | code | when |
 |---|---|
 | 0 | the report was written, whatever it found; a question that fails is data in the report |
-| 2 | an input is missing or unreadable, the output folder is not empty, there is no Java side, or no Java that starts |
+| 2 | an input is missing or unreadable, the output folder is not empty, the run there can't be continued, there is no Java side, or no Java that starts |
 | 3 | a file of the run could not be written, or read back |
 | 4 | a step failed: the message names the step and its log, with the log's last lines |
-| 130 | the run was cancelled (Ctrl+C); the run folder keeps what was finished |
+| 130 | the run was cancelled (Ctrl+C); the run folder keeps what was finished, and `--continue` goes on from there |
 
 On success it prints one line to standard output, and errors go to standard error. The arcs counted are the original's; a question failed when either model answered with an error:
 
