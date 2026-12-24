@@ -105,6 +105,7 @@ Each cell reads: today / noisy-MAX / chain written by hand. N is the number of p
 | StarTrek | 5 | 7,558,272 / 7,558,272 / 84,500 | 3,606 / 3,892 / 89 | 922 / 915 / 119 |
 | StarTrek | 6 | 136,048,896 / not run / 84,500 | 83,208 / not run / 102 | 4,190 / not run / 100 |
 | StarTrek (answers: see below) | 24 | not run / not run / 84,500 | not run / not run / 212 | not run / not run / 136 |
+
 - **Noisy-MAX makes the clique small but not the time.** It builds the full table before it can recognise the pattern. It
   doesn't apply to StarTrek, whose script counts.
 - **A small model doesn't need a chain.** With 2 ships the chain's table is larger than today's (3,380 cells against 1,296).
