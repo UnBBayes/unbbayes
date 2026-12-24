@@ -205,7 +205,7 @@ public final class McpOutputSchemas {
 				"probabilityOfEvidence", num(), "posteriors", list(posterior()))), "targets",
 				list(obj("node,states", "node", str(), "states", list(str()))), "notes", list(str())));
 		put("expected_utilities", obj("decisions", "decisions", list(obj("node,options,expectedUtilities,best", "node", str(),
-				"options", list(str()), "expectedUtilities", list(num()), "best", str(), "fixedByEvidence", bool())),
+				"options", list(str()), "expectedUtilities", list(orNull("number")), "impossible", list(str()), "best", str(), "fixedByEvidence", bool())),
 				"bestPlan", bestPlan(), "evidence", map(), "algorithm", str()));
 		put("evaluate", obj("target,pcc", "target", str(), "states", list(str()), "pcc", num(), "standardError", num(),
 				"sampleSize", num(), "method", str(), "conditions", map(), "confusionMatrix", list(list(num())),

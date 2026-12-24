@@ -181,6 +181,14 @@ This table is the whole plan: test, then drill unless the structure is diffuse. 
 row by its probability and add them up: you get the expected utility of testing from step 3. That is how
 UnBBayes solved the diagram.
 
+### Options without a number
+
+- **–** next to an option means that you chose another option of that decision, like **no** under **Test** once she
+  tests.
+- **impossible** means that the option can't be true together with the evidence. This diagram has no such case. Take a
+  drug and a reaction that only the drug can cause: once the reaction is seen, *no drug* is impossible. It has no
+  expected utility, so it can't be the best option.
+
 ## Known issues
 
 - [#625](https://github.com/UnBBayes/unbbayes/issues/625): the drawing cuts names of six letters or more

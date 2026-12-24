@@ -30,14 +30,30 @@ Number	Request ID	Summary
 5	3047		Saving asks about every file it would replace. A MEBN model saved as X.ubf also writes X.owl and X.repository, and those were replaced without a question (this needs plug-in MEBN 1.24.0); so were the files of an MSBN's sections in the chosen folder (plug-in MSBN 1.2.2), and a file without an extension, such as asia, when .net.gz was picked as the format.
 6	3119		An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again. It failed on Java 9 and later, so also in the desktop packages. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens.
 7	2617		CSVMultiEvidenceIO's appendEvidenceDataByColumn and mergeEvidenceDataByColumn write large files faster. They wrote every value to the disk on its own; the files are the same.
+8	3069		UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished: a small model that stops early is sent back to fill in the missing tables.
+9	2271		UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
+10	3154		UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac with 128 GB; not on Windows or Linux, nor on a computer where the model does not fit in memory.
+11	3354		UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File > Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
+12	3203		UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and when UnBBayes closes. A model that UnBBayes sees another program use stays. Settings can't be saved while the assistant is working.
+13	3352		UnBBayes Assistant: Undo or Clear on an older card can't change another network any more. After a switch of network, Settings > Save and start or a new lesson, the older cards have no buttons and say why. A proposal that was waiting is taken away with a line that says it wasn't made, and the message box works again.
+14	3353		UnBBayes Assistant: Cancel on the first set-up closes the assistant; a docked panel couldn't be closed until a model was set. With the service Other, the note on where your questions go names the address you type; it could say "null".
+15	3470		UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change and says that Ollama read only part of the request. These models don't get the list of tools again after a tool's result, so the request is shorter, not cut. UnBBayes no longer selects llama3.2 by itself, because it is too small to build networks. If it is the only model you have, the set-up says which one to get. You can still choose it yourself.
+16	3475		UnBBayes Assistant: with Ollama on another computer, the set-up and the chat no longer say that your network and questions stay on this one. They name the computer that gets them.
+17	3479		UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat no longer say that your network and questions stay on this computer. They say that the model runs on Ollama's servers. UnBBayes never selects such a model by itself.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2905		FileHistoryController gains getDocumentsDirectory(). A plug-in can list its examples in an examples.json beside the files (docs/developer/plugins.md). Additions only.
-2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). TreeVariable gains getVectorFinding(). Additions only.
+2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). Addition only.
 3	2908		UnBBayesModule gains hasUnsavedChanges(), false by default. A plug-in module that overrides it is asked about too on closing and quitting. Addition only.
 4	3047		BaseIO gains getFilesWritten(File, Graph), a default method: a format that writes more than the chosen file, or adds an extension to its name, says so by overriding it. Existing plug-ins need no change.
 5	3119		New public class unbbayes.io.xmlbif.PictureConverter, which the three XMLBIF readers share. Addition only.
+
+KNOWN LIMITS
+- 3185: the MEBN window still shows 0 for every state, with no message, when the findings can't all be true.
+- 2923: many findings that are very improbable together may have no answer in an influence diagram. A message says that they are too improbable to compute.
+- 2923: after findings were made permanent (JunctionTreeAlgorithm.setAsPermanentEvidence) in a network with extreme tables, more later findings get that message than before. None of the answers given was wrong.
+- 2923: the most and least probable explanation (LPE plug-in) and MarkovEngine show no message for findings that can't all be true.
 
 UNBBAYES VERSION 4.51.1
 -----------------------------

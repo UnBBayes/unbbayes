@@ -18,6 +18,14 @@ public interface NumericDistribution {
 	/** @return the probability of a value from low, included, up to high, not included; precise far out in a tail too */
 	double probability(double low, double high);
 
+	/**
+	 * @return the natural logarithm of {@link #probability(double, double)}, also where the probability itself is too small for a
+	 *         double and reads 0; negative infinity only if there is no such value
+	 */
+	default double logProbability(double low, double high) {
+		return Math.log(probability(low, high));
+	}
+
 	/** @return the natural logarithm of the density at x: it keeps values that are too small for a number; negative infinity for 0 */
 	double logDensity(double x);
 
@@ -34,6 +42,11 @@ public interface NumericDistribution {
 	double quantile(double p);
 
 	double mean();
+
+	/** @return the mean of the values from low to high, both included, also where they have almost no probability */
+	default double meanBetween(double low, double high) {
+		return truncate(low, high).mean();
+	}
 
 	/**
 	 * @return this distribution given that the value is from low to high, both included

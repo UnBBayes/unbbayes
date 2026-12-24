@@ -3,6 +3,7 @@
 
 import { createContext } from 'react';
 
+import type { Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
 
 export interface EvidenceHandler {
@@ -13,9 +14,11 @@ export interface EvidenceHandler {
   onState: (node: string, state: string, ruleOut?: boolean) => void;
   /** Opens the soft evidence dialog for a node (#906). */
   onSoft?: (node: string) => void;
+  /** Set for somebody who may only view the network: a click on a state says so, beside it (#1349). */
+  explain?: Explain;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
-  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption'>;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption' | 'impossibleOption' | 'impossibleOptionOf'>;
 }
 
 export const EvidenceContext = createContext<EvidenceHandler | null>(null);

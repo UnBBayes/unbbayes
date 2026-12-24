@@ -2,8 +2,8 @@
 
 The learner scores every parent set of every column, so the work is known beforehand: the sets are counted from the columns
 and the links alone. The time is that count times the time of one set, which is measured on this computer: for each
-column a few sets are drawn at random, from the largest size (small sets come first and are cheaper), and scored by the
-learner's own loop (``core.score_sets``). The memory comes from the count, the candidate links and the rows.
+column a few sets of each size are drawn at random, and counted by the learner's own code (``counting.Scorer``), which counts many
+sets at once: a drawn set's time is its share of what was counted with it. The memory comes from the count, the candidate links and the rows.
 
 The estimate is a lower bound to be rounded down (``time_text``), not a promise. It leaves out writing the results, the noisy-or
 candidate, and whatever else the caller does. Nothing here changes what is learned. See docs/estimate.md.
@@ -20,7 +20,23 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .core import PRIOR_BDEU1, Feature, Gate, Grounder, Path, Schema, Skeleton, Slot, score_sets, variants
+from .core import (
+    PRIOR_BDEU1,
+    FamilyScores,
+    Feature,
+    Gate,
+    Grounder,
+    Path,
+    Schema,
+    Skeleton,
+    Slot,
+    every_set,
+    family_scorer,
+    feature_states,
+    posterior,
+    variants,
+)
+from .counting import Scorer, blocks_of
 from .learn import candidate_gates, candidates, check_aggregators
 
 COMPARED = (2, 3)  # the most parents that a user chooses between
@@ -31,14 +47,15 @@ EXIT_ASK = 5  # the exit code when learning would pass a limit, and nobody has s
 
 # Bytes a scored set adds to the process at its peak, which is when the posterior is computed: measured on one Mac with
 # 36,051 to 562,626 sets over 60 to 150 links (docs/estimate.md)
-SET_BYTES, SET_BYTES_A_LINK = 570, 9.7
+SET_BYTES, SET_BYTES_A_LINK = 240, 1
 # Bytes a row of the column while its sets are scored, beside the arrays that are kept: also measured
 ROW_BYTES = 64
 # What learning has freed but the process still has. Each column needs arrays of other sizes than the one before, so little of
 # it is used again. Measured on one Mac: bytes for every set of the columns before, and a share of what the rows need
-FREED_SET_BYTES, FREED_ROWS_SHARE = 420, 0.25
+FREED_SET_BYTES, FREED_ROWS_SHARE = 80, 0.15
 
-_SAMPLE, _BATCH, _BUDGET = 40, 5, 0.05  # at most 40 sets of a size for a column, 5 at a time, for 0.05 seconds
+_SAMPLE, _BUDGET = 40, 0.01  # at most 40 sets of a size for a column, for 0.01 seconds
+_LISTED = 5000  # sets that are listed to time that
 
 
 @dataclass(frozen=True)
@@ -89,7 +106,7 @@ def searches(
 
 
 def draw(s: Search, k: int, rng: random.Random) -> tuple[int, tuple[int, ...], tuple[Feature, ...]]:
-    """One parent set of ``k`` parents, every one equally likely, as :func:`core.score_sets` takes it."""
+    """One parent set of ``k`` parents, every one equally likely, as its gate's number, its slots' numbers and their features."""
     ways = _ways(s.features, k)
     combo, choice, left = [], [], k
     for i, f in enumerate(s.features):
@@ -114,8 +131,8 @@ def _reached(schema: Schema, skel: Skeleton, start: str, path: Path) -> int:
 def memory(schema: Schema, skel: Skeleton, found: list[Search], limit: int) -> list[int]:
     """The bytes that learning adds to the process while it learns each column of ``found``, with at most ``limit`` parents.
 
-    What the scored sets need, and what grows with the rows: an array of 8 bytes a row for every feature, the arrays of
-    the set being scored, the counts of one feature, and which rows each path of links leads to, which the learner keeps
+    What the scored sets need, and what grows with the rows: the features' columns, the arrays of the sets being
+    counted, the counts of one feature, and which rows each path of links leads to, which the learner keeps
     until the last column. To both comes what was freed and the process still has.
     """
     kept: dict[tuple[str, Path], int] = {}
@@ -129,40 +146,110 @@ def memory(schema: Schema, skel: Skeleton, found: list[Search], limit: int) -> l
             if (etype, p) not in kept and not (len(p) == 2 and p[0].fwd and not p[1].fwd):  # Grounder.counts: no pairs
                 kept[etype, p] = 8 * _reached(schema, skel, etype, p) + 4 * s.rows
         by_set = s.up_to(limit) * (SET_BYTES + SET_BYTES_A_LINK * len(s.slots))
-        by_row = s.rows * (8 * sum(map(len, s.features)) + ROW_BYTES) if s.slots else 0
+        # the columns, twice while they are put together, and a 1 or 0 for each state but the last (``counting.Part``). Each block is
+        # counted as the largest one: the memory of one is used again for another, which then keeps the larger size
+        states = [feature_states(schema, f) for fs in s.features for f in fs]
+        blocks = [(card - 1) * len(of) for card, of in blocks_of(states)]
+        by_row = s.rows * (2 * len(states) + 4 * len(blocks) * max(blocks) + ROW_BYTES) if s.slots else 0
         rows = (1 + FREED_ROWS_SHARE) * (by_row + counts + sum(kept.values()))
         needs.append(round(by_set + FREED_SET_BYTES * before + rows))
         before += s.up_to(limit)
     return needs
 
 
-def _price(s: Search, sizes: Iterable[int], schema, g: Grounder, values, aggregators, prior, rng) -> tuple[float, dict]:
-    """Seconds to prepare the columns that ``s`` reads, and seconds a set for each of ``sizes``."""
-    cache: dict = {}
-    a_set: dict[int, float] = {}
+def _share(scorer: Scorer, chosen: list[int], first: np.ndarray, slot: int, mask: np.ndarray | None) -> float:
+    """Seconds that scoring one set of two or more parents takes: its share of what the learner counts together with it.
 
-    def score(sets) -> float:
-        t = time.perf_counter()
-        score_sets(schema, g, values, s.column, s.slots, sets, 1.0, s.gates, aggregators, prior, cache)
-        return time.perf_counter() - t
+    ``chosen`` has the numbers of its candidates, and ``first`` that of each slot's first one. All sets with the same gate and
+    the same parents before the last two, whose slots are ``slot`` and later, share a table. The table is counted one pair of blocks of
+    candidates at a time, and only the pair that this set is in is counted here.
+    """
+    after = np.diff(first[slot:])
+    in_table = int(after.sum() ** 2 - (after**2).sum()) // 2  # the pairs of candidates of different slots
+    blocks = [b for b in scorer.blocks if b.numbers[-1] >= first[slot]]
+    a, b = (scorer.where[x][0] for x in chosen[-2:])
+    clock = time.perf_counter
+    t = clock()
+    table = scorer.table(chosen[:-2], int(first[slot]), mask)
+    made = clock() - t
+    t = clock()
+    table.part(a), table.part(b)
+    parts = (clock() - t) / (1 if a is b else 2) * len(blocks)
+    t = clock()
+    together = len(scorer.pair(table, a, b)[0])
+    return (made + parts) / in_table + (clock() - t) / together
 
+
+def _price(s: Search, sizes: Iterable[int], schema, g: Grounder, values, prior, rng) -> tuple[float, dict[int, float]]:
+    """Seconds to prepare the columns that ``s`` reads, and seconds to score a set of one parent and of each of ``sizes``."""
+    etype = schema.attr(s.column).etype
+    first = np.cumsum([0] + [len(f) for f in s.features])
+    drawn = {}
+    for k in sorted({min(k, len(s.slots)) for k in sizes} - {0, 1}):  # a column with one link has no set of two parents
+        drawn[k] = [draw(s, k, rng) for _ in range(min(_SAMPLE, s.of_size(k)))]
+    ready: dict[Feature, np.ndarray] = {}  # a feature names its slot
     prepare = []
-    for k in sorted({min(k, len(s.slots)) for k in sizes}):  # a column with one link has no set of two parents
-        sets = [draw(s, k, rng) for _ in range(min(_SAMPLE, s.of_size(k)))]
-        for f in {f for _, _, choice in sets for f in choice} - set(cache):
+    for f in [s.features[0][0], *(f for sets in drawn.values() for _, _, choice in sets for f in choice)]:
+        if f not in ready:
             t = time.perf_counter()
-            cache[f] = g.column(schema.attr(s.column).etype, f, values)
+            column, states = g.column(etype, f, values)
+            # As small as the scorer keeps it: with 8 bytes a row, the estimate would need more memory than learning
+            ready[f] = column.astype(np.min_scalar_type(states))
             prepare.append(time.perf_counter() - t)
-        score(sets[:1])  # the first call is slower
-        start = min(score([]) for _ in range(3))  # what a call costs before its first set: learning pays it once
-        spent, scored = 0.0, 0
-        while scored < len(sets) and spent < _BUDGET:
-            batch = sets[scored : scored + _BATCH]
-            spent, scored = spent + max(0.0, score(batch) - start), scored + len(batch)
-        a_set[k] = spent / scored
     # The median: the first column of a path also works out the path, which happens once
-    each = float(np.median(prepare)) if prepare else 0.0
-    return each * sum(len(f) for f in s.features), a_set
+    seconds = float(np.median(prepare)) * int(first[-1])
+    # Zeros stand for the columns that aren't ready: the time depends on the values of the parents before the last two only, and those are
+    zeros = np.zeros(s.rows, dtype=np.uint8)
+    t = time.perf_counter()
+    scorer = family_scorer(
+        schema,
+        values,
+        s.column,
+        # handed over one at a time, so that no column is held twice
+        [[(ready.pop(f, zeros), feature_states(schema, f)) for f in fs] for fs in s.features],
+        prior=prior,
+    )
+    seconds += time.perf_counter() - t
+    masks = {0: None}
+    a_set = {}
+    scorer.ones()  # the first call is slower
+    t = time.perf_counter()
+    scorer.ones()
+    a_set[1] = (time.perf_counter() - t) / int(first[-1])
+    for k, sets in drawn.items():
+        spent, shares = time.perf_counter(), []
+        for gi, combo, choice in sets:
+            if gi not in masks:
+                masks[gi] = g.gate_mask(s.gates[gi - 1], etype)
+            chosen = [int(first[i]) + s.features[i].index(f) for i, f in zip(combo, choice)]
+            slot = combo[-3] + 1 if k > 2 else 0
+            if not shares:
+                _share(scorer, chosen, first, slot, masks[gi])  # the first call is slower
+            shares.append(_share(scorer, chosen, first, slot, masks[gi]))
+            if time.perf_counter() - spent > _BUDGET:
+                break
+        a_set[k] = sum(shares) / len(shares)
+    return seconds, a_set
+
+
+def _listing(found: list[Search], most: int) -> float:
+    """Seconds a set to list the sets and to work out their probabilities, which takes the same for every column."""
+    s = max(found, key=lambda s: len(s.slots), default=None)
+    if s is None or not s.slots or not most:
+        return 0.0
+    links = 1
+    while links < len(s.slots) and _ways(s.features[: links + 1], most)[0][most] < _LISTED:
+        links += 1
+    times = []
+    for _ in range(3):
+        t = time.perf_counter()
+        feats = s.features[:links]
+        sets, member, gate_id = every_set(feats, 1, most)
+        n_var = np.array([len(f) for f in feats])
+        fs = FamilyScores(s.column, s.slots[:links], sets, [], np.zeros(len(sets)), member, n_var, gate_id, [None])
+        posterior(fs, np.zeros(links))
+        times.append((time.perf_counter() - t) / len(sets))
+    return min(times)
 
 
 def estimate(
@@ -191,12 +278,12 @@ def estimate(
     nothing is timed, and every ``seconds`` is None: the caller can ask before the memory is used.
     """
     limits = sorted({*COMPARED, max_parents})
-    allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     g, rng = Grounder(schema, skel), random.Random(seed)
     columns = []
     found = searches(schema, order, skel, max_len, search_gates, aggregators)
     needs = {limit: memory(schema, skel, found, limit) for limit in limits}
     timed = most_bytes is None or max(needs[max_parents], default=0) <= most_bytes
+    listing = _listing(found, max_parents) if timed else 0.0
     for i, s in enumerate(found):
         row: dict = {"column": s.column, "rows": s.rows, "links": len(s.slots), "parents": {}}
         columns.append(row)
@@ -204,11 +291,11 @@ def estimate(
             row["parents"][str(limit)] = {"sets": s.up_to(limit), "seconds": None, "bytes": needs[limit][i]}
         if not timed:
             continue
-        prepare, a_set = _price(s, limits, schema, g, values, allowed, prior, rng) if s.slots else (0.0, {})
+        prepare, a_set = _price(s, limits, schema, g, values, prior, rng) if s.slots else (0.0, {})
         for limit in limits:
             seconds = prepare if limit else 0.0
             for k in range(min(limit, len(s.slots)) + 1 if s.slots else 0):
-                seconds += s.of_size(k) * a_set[min(x for x in a_set if x >= k)]
+                seconds += s.of_size(k) * (a_set[max(k, 1)] + listing)
             row["parents"][str(limit)]["seconds"] = seconds
     times = [learnings[c] if isinstance(learnings, Mapping) else learnings for c in order]
     total = {}

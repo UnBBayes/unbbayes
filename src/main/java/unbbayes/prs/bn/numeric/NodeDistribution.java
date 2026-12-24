@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +34,11 @@ public abstract class NodeDistribution {
 	/** @return the probability of each of the child's states for these parents; it adds up to 1 within 1e-6 */
 	public double[] discrete(List<String> states, ParentValues parents) {
 		throw new NumericModelException(this + " is for a numeric node, not for one with states.");
+	}
+
+	/** @return the natural logarithm of each number of {@link #discrete}, also where the number itself is too small for a double */
+	double[] logDiscrete(List<String> states, ParentValues parents) {
+		return Arrays.stream(discrete(states, parents)).map(Math::log).toArray();
 	}
 
 	/** @return the parents that the distribution names, in the order of the text */
@@ -123,6 +129,11 @@ public abstract class NodeDistribution {
 		@Override
 		public double[] discrete(List<String> states, ParentValues parents) {
 			return choose(parents).discrete(states, parents);
+		}
+
+		@Override
+		double[] logDiscrete(List<String> states, ParentValues parents) {
+			return choose(parents).logDiscrete(states, parents);
 		}
 
 		@Override
@@ -315,7 +326,8 @@ public abstract class NodeDistribution {
 			if (edges[0] < type.getLow() || edges[edges.length - 1] > type.getHigh()) {
 				throw new NumericModelException(this + " has a bin outside the range of " + type + ".");
 			}
-			return new BinsDistribution(edges, Expression.values(probabilities, parents), type.isWhole());
+			return new BinsDistribution(edges, Expression.values(probabilities, parents), Expression.logs(probabilities, parents),
+					type.isWhole());
 		}
 
 		@Override
@@ -447,15 +459,32 @@ public abstract class NodeDistribution {
 			return row;
 		}
 
-		/** 1 - p. For a link it is computed by itself: 1 - logistic(40) would be 0, and it is 4e-18. */
+		@Override
+		double[] logDiscrete(List<String> states, ParentValues parents) {
+			double[] row = super.logDiscrete(states, parents);
+			row[index(states, "true")] = p.log(parents);
+			Expression rest = rest();
+			if (rest != null) {
+				row[index(states, "false")] = rest.log(parents);
+			}
+			return row;
+		}
+
 		private double rest(double yes, ParentValues parents) {
+			Expression rest = rest();
+			return rest == null ? 1 - yes : rest.evaluate(parents);
+		}
+
+		/** 1 - p, for a link; else null. It is computed by itself: 1 - logistic(40) would be 0, and it is 4e-18. */
+		private Expression rest() {
 			if (p instanceof Expression.Call) {
 				Expression.Call call = (Expression.Call) p;
 				if (call.function == Expression.Function.logistic || call.function == Expression.Function.probit) {
-					return call.function.apply(new double[] { -call.arguments.get(0).evaluate(parents) });
+					return new Expression.Call(call.function, Collections.<Expression>singletonList(
+							new Expression.Negation(call.arguments.get(0), call.getPosition())), call.getPosition());
 				}
 			}
-			return 1 - yes;
+			return null;
 		}
 
 		@Override
@@ -501,6 +530,24 @@ public abstract class NodeDistribution {
 			}
 			Families.checkRow(row, "The probabilities of " + this);
 			return row;
+		}
+
+		@Override
+		double[] logDiscrete(List<String> states, ParentValues parents) {
+			double[] row = discrete(states, parents);
+			if (!softmax) {
+				return Expression.logs(entries, parents);
+			}
+			double[] x = Expression.values(entries, parents);
+			int largest = 0;
+			for (int i = 0; i < x.length; i++) {
+				largest = x[i] > x[largest] ? i : largest;
+			}
+			double[] logs = new double[x.length];
+			for (int i = 0; i < x.length; i++) {
+				logs[i] = Math.log(row[largest]) + x[i] - x[largest];
+			}
+			return logs;
 		}
 
 		private static double[] softmax(double[] x) {

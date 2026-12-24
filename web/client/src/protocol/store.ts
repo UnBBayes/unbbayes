@@ -9,6 +9,7 @@
 // same clientOpId, which the server answers with their first result instead of applying them
 // twice.
 
+import type { Shared } from '../account/sharing';
 import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
@@ -171,6 +172,14 @@ export class NetworkStore {
   /** When such a network stops opening by its link; null for no date. */
   linkEnds: string | null = null;
 
+  /** Set if it is somebody else's private network, by a share link or joined (#1349). */
+  shared: Shared | null = null;
+
+  /** True if this browser may look at the network but not change it (#1349). */
+  get viewOnly(): boolean {
+    return this.shared?.role === 'viewer';
+  }
+
   /** True if the server lets only the holder of the network's owner token rename it (#2972). */
   private renameNeedsToken = false;
 
@@ -251,7 +260,9 @@ export class NetworkStore {
       return;
     }
     this.account = account;
-    if (this.status === 'ready') {
+    if (this.status === 'ready' && this.viewOnly) {
+      this.dropKept();
+    } else if (this.status === 'ready') {
       this.takeUpKept().forEach((op) => this.sendOp(op));
     } else if (this.ended === 'no-access' || this.deleted) {
       this.dropKept();
@@ -311,6 +322,11 @@ export class NetworkStore {
     this.dropKept();
     this.dropped = [...this.dropped, ...own];
     this.pending = [];
+    // what was not made can't be taken back, should this browser be allowed to edit again
+    this.undoSteps = [];
+    this.redoSteps = [];
+    this.countSteps();
+    own.forEach((op) => this.settle(this.closedAnswer(op.clientOpId)));
   }
 
   /**
@@ -382,7 +398,7 @@ export class NetworkStore {
    * or rejected; busy is retried). While disconnected it waits and is sent on reconnect.
    */
   edit(action: string, args: Record<string, unknown> | null = null): Promise<OpAnswer> {
-    if (this.ended) {
+    if (this.ended || this.viewOnly) {
       return Promise.resolve(this.closedAnswer(this.options.newId()));
     }
     const before = this.view();
@@ -647,6 +663,7 @@ export class NetworkStore {
         this.guest = message.guest === true;
         this.legacy = message.legacy === true;
         this.linkEnds = message.linkEnds ?? null;
+        this.shared = message.shared ?? null;
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;
@@ -657,7 +674,11 @@ export class NetworkStore {
           }
         }
         this.refusedOnce = false;
-        this.takeUpKept();
+        if (this.viewOnly) {
+          this.dropAll();
+        } else {
+          this.takeUpKept();
+        }
         // resend what the server has not answered; it answers a resend with its first result
         this.pending.forEach((op) => this.sendOp(op));
         this.reads.forEach((op) => this.sendOp(op));

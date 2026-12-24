@@ -375,7 +375,7 @@ public class ContradictingFindingsTest {
 			for (int i = 0; i < marginals.length; i++) {
 				marginals[i] = ((TreeVariable) net.getNodes().get(i)).getMarginalAt(0);
 			}
-			assertEquals(log, LogPropagation.run(net, (JunctionTree) net.getJunctionTree(), fromNodes), 1e-4);
+			assertEquals(log, LogPropagation.run(net, (JunctionTree) net.getJunctionTree(), fromNodes, null), 1e-4);
 			net.updateMarginals();
 			for (int i = 0; i < marginals.length; i++) {
 				assertEquals(net.getNodes().get(i).getName(), marginals[i], ((TreeVariable) net.getNodes().get(i)).getMarginalAt(0), TOLERANCE);

@@ -218,6 +218,14 @@ describe('expected utilities on decision cards (#908)', () => {
     expect(decisionBars(['a'], undefined)).toEqual([{ state: 'a', probability: null }]);
   });
 
+  it('gives an option that the evidence rules out no number, and leaves it out of the scale (#3490)', () => {
+    expect(decisionBars(['yes', 'no', 'half'], { options: ['yes', 'no', 'half'], expectedUtilities: [-30, null, -40], best: 'yes' })).toEqual([
+      { state: 'yes', utility: -30, probability: 1, best: true },
+      { state: 'no', probability: null, impossible: true },
+      { state: 'half', utility: -40, probability: 0, best: false },
+    ]);
+  });
+
   it('reads the expected_utilities result and formats a utility', () => {
     const map = utilitiesOf({ decisions: [{ node: 'D', options: ['a'], expectedUtilities: [1], best: 'a', fixedByEvidence: false }, { node: 7 }] })!;
     expect([...map.keys()]).toEqual(['D']);

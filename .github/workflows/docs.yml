@@ -248,6 +248,24 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v5
 
+  # The published release's page against the ZIPs attached to it (#2943): people can find every core and plug-in ZIP that
+  # the page names, and none was published before under the same name with other contents. It is a job here because only
+  # this workflow may react to a release (test_docs_workflow.py). No job needs it, so a failure is red but stops no deploy.
+  # GitHub starts nothing for a draft: before publishing, run the script by hand (tools/release/announce/README.md).
+  release-page:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The release page names only ZIPs that people can find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: python3 tools/release/announce/check_release_page.py --tag "$TAG" --repo "$GITHUB_REPOSITORY"
+
   # External links (issue #152). Not on push or pull_request: an external site
   # being down must not block a change. On failure the job fails; a scheduled
   # run in this repository also opens an issue titled $ISSUE_TITLE, or comments

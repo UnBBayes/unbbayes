@@ -210,6 +210,12 @@ Na árvore de evidências:
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
 novo.
 
+Num diagrama de influência, algumas opções de uma decisão aparecem sem número:
+
+- **impossível**: a opção não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada. A linha
+  de status também avisa.
+- **–**: você escolheu outra opção dessa decisão.
+
 ### Limites a partir dos intervalos das tabelas
 
 Se a rede foi salva com intervalos, uma caixa abaixo da árvore de evidências mostra a menor e a maior probabilidade de
@@ -234,8 +240,8 @@ estão em [Avaliar uma rede](avaliacao.md).
 - **Arquivo > Abrir...** (Ctrl+O) abre uma rede: `.net`, `.net.gz`, `.xml` (XMLBIF) ou `.dne` (Netica).
 - **Arquivo > Salvar** (Ctrl+S) grava no arquivo de onde a rede veio. Para uma rede nova, ou um formato que o editor não
   grava (`.dne`), ele pede antes um nome.
-- **Arquivo > Salvar como...** (Ctrl+Shift+S) pede um nome. A extensão que você digita define o formato: `.net`, `.xml`
-  ou `.net.gz`.
+- **Arquivo > Salvar como...** (Ctrl+Shift+S) pede um nome. A extensão que você digita define o formato: `.net`, `.xml`,
+  `.net.gz` ou `.fg`. O UnBBayes salva um arquivo `.fg`, mas não o abre: guarde também uma cópia em outro formato.
 - **Quando o arquivo já existe**, o UnBBayes pergunta se você quer substituí-lo antes de gravar.
 - **Quando o arquivo tem problemas que não impedem de abri-lo**, uma janela com o título *Aberto com avisos* os lista. A
   rede já está aberta, e você pode deixar a janela na tela enquanto confere cada um.

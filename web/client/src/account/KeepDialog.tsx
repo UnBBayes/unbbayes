@@ -6,12 +6,14 @@ import { useState } from 'react';
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
 import { useAccount } from './AccountProvider';
-import { claimFailure, claimNetwork, worthKeeping, type Claimable } from './claim';
+import { claimFailure, claimNetwork, tickedAtFirst, type Claimable } from './claim';
 import { useDialogKeys } from './useDialogKeys';
 
 export interface KeepDialogProps {
   messages: Messages;
   networks: Claimable[];
+  /** The network this page has open, if any: it comes first. */
+  openNow: string | null;
   fetcher: typeof fetch;
   /** Some moved to the account; `all` is false while the dialog stays open for those that did not. */
   onKept: (ids: string[], all: boolean) => void;
@@ -20,10 +22,11 @@ export interface KeepDialogProps {
   onClose: () => void;
 }
 
-export function KeepDialog({ messages, networks, fetcher, onKept, onSignedOut, onClose }: KeepDialogProps) {
+export function KeepDialog({ messages, networks: offered, openNow, fetcher, onKept, onSignedOut, onClose }: KeepDialogProps) {
   const words = messages.account;
+  const networks = [...offered].sort((a, b) => Number(b.id === openNow) - Number(a.id === openNow));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
-    () => new Set(networks.filter((n) => worthKeeping(n, [messages.newNetworkName, messages.untitled])).map((n) => n.id)),
+    () => new Set(networks.filter((n) => tickedAtFirst(n, [messages.newNetworkName, messages.untitled])).map((n) => n.id)),
   );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function KeepDialog({ messages, networks, fetcher, onKept, onSignedOut, o
 
   return (
     <div className="ub-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="keep-title" aria-describedby="keep-lead" onKeyDown={onKeyDown}>
+      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="keep-title" aria-describedby="keep-about" onKeyDown={onKeyDown}>
         <h2 id="keep-title">{words.keepTitle}</h2>
         {/* there before its text, so that a screen reader reads the text when it comes */}
         <div role="alert">{problem && <p className="sign-in-problem">{problem}</p>}</div>
@@ -78,12 +81,19 @@ export function KeepDialog({ messages, networks, fetcher, onKept, onSignedOut, o
               <label>
                 <input type="checkbox" checked={chosen.has(n.id)} disabled={busy} onChange={() => toggle(n.id)} />
                 <span className="keep-name">{n.name || messages.untitled}</span>
-                {n.lastChange && <span className="keep-when">{messages.changedAgo(n.lastChange)}</span>}
+                <span className="keep-when">
+                  {[n.openByLink && words.openByLink, n.id === openNow ? words.openNow : n.lastChange && messages.changedAgo(n.lastChange)].filter(Boolean).join(' · ')}
+                </span>
               </label>
             </li>
           ))}
         </ul>
-        <p id="keep-lead">{words.keepLead}</p>
+        <div id="keep-about">
+          <p>{words.keepLead}</p>
+          {networks.some((n) => n.openByLink) && <p>{words.linksStop}</p>}
+          {networks.some((n) => !n.openByLink) && <p>{words.notKept}</p>}
+          <p>{words.onlyYours}</p>
+        </div>
         <div className="keep-actions">
           <button type="button" className="ub-button" disabled={busy} onClick={onClose}>
             {words.notNow}
@@ -107,7 +117,10 @@ export function KeepStrip({ messages }: { messages: Messages }) {
   return (
     <aside className="guest-banner" aria-label={messages.account.keepLabel}>
       <Icon name="info" />
-      <p>{messages.account.fromBefore(claimable.length)}</p>
+      <p>
+        {messages.account.fromBefore(claimable.length)}
+        {claimable.some((n) => !n.openByLink) && ` ${messages.account.guestsExpire}`}
+      </p>
       <button type="button" className="ub-button" onClick={openKeep}>
         {messages.account.keep}
       </button>

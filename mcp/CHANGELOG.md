@@ -19,6 +19,7 @@ on the "Unreleased" heading.
 
 | Issue | Summary |
 |---|---|
+| 3490 | `expected_utilities` no longer gives 0 to an option under which the evidence is impossible, or names it as the best one. Such an option has `null`, and the decision lists it in `impossible`. |
 | 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
 ## 1.3.0 (2026-12-24)

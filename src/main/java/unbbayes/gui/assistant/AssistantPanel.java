@@ -63,7 +63,10 @@ import unbbayes.assistant.Assistant;
 import unbbayes.assistant.AssistantSettings;
 import unbbayes.assistant.ChatClient;
 import unbbayes.assistant.DocsSearch;
+import unbbayes.assistant.LocalModels;
+import unbbayes.assistant.OllamaModels;
 import unbbayes.assistant.Provider;
+import unbbayes.assistant.ServerAddress;
 import unbbayes.assistant.Transport;
 import unbbayes.assistant.Workspace;
 import unbbayes.util.DocsLinks;
@@ -245,11 +248,23 @@ public class AssistantPanel extends JPanel {
 	private final JPanel geminiNotes = new JPanel();
 	private final JLabel ollamaNote = new JLabel();
 	private final JLabel setupMessage = new JLabel(" ");
-	private List<String> ollamaModels;
+	private OllamaModels ollamaModels;
+	/** The lists of models seen so far, by {@link ServerAddress#server}; null for a server that gave none (#3479). */
+	private final java.util.Map<String, OllamaModels> modelLists = new java.util.HashMap<String, OllamaModels>();
+	/** The last thread that asked where the chat's model runs, for tests. */
+	private Thread asking;
 
 	// chat card
 	private final JCheckBox askFirstBox = new JCheckBox();
 	private final JLabel modelLabel = new JLabel();
+	/** The row of {@link #modelLabel}. */
+	private final JPanel modelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+	/** What {@link #modelLabel} says after the model's name, with its separator; empty while it isn't known. */
+	private String modelPlace = "";
+	/** The tooltip of {@link #modelLabel} when all of it fits. */
+	private String modelTooltip;
+	/** The longest name of a computer in {@link #modelLabel}, in characters. */
+	private static final int HOST_LENGTH = 28;
 	private final JEditorPane conversation = new JEditorPane();
 	private final JScrollPane conversationScroll = new JScrollPane(conversation);
 	/** The conversation: HTML fragments, and changes, whose cards are drawn as they are now. */
@@ -362,7 +377,7 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		providerBox.addActionListener(e -> providerChanged());
-		urlField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+		javax.swing.event.DocumentListener whereItRuns = new javax.swing.event.DocumentListener() {
 			public void insertUpdate(javax.swing.event.DocumentEvent e) {
 				updatePrivacyNote();
 			}
@@ -374,7 +389,9 @@ public class AssistantPanel extends JPanel {
 			public void changedUpdate(javax.swing.event.DocumentEvent e) {
 				updatePrivacyNote();
 			}
-		});
+		};
+		urlField.getDocument().addDocumentListener(whereItRuns);
+		modelField.getDocument().addDocumentListener(whereItRuns);
 		c.gridwidth = 1;
 		row(form, c, text("provider"), providerBox);
 		c.gridx = 0;
@@ -505,8 +522,9 @@ public class AssistantPanel extends JPanel {
 	/** Shows the setup screen, filled from the saved settings or the best default. */
 	public void showSetup() {
 		ollamaModels = ChatClient.detectOllamaModels(transport, Provider.OLLAMA.getBaseUrl());
+		modelLists.put(ServerAddress.server(Provider.OLLAMA.getBaseUrl()), ollamaModels);
 		Provider provider = settings.getProvider();
-		if (provider == null && unbbayes.assistant.LocalModels.pick(ollamaModels) != null) {
+		if (provider == null && ollamaModels != null && LocalModels.pick(ollamaModels.installed()) != null) {
 			// Ollama if it runs with a model that can do the work (#3470); else nothing: a hosted service is the user's choice (#2906)
 			provider = Provider.OLLAMA;
 		}
@@ -558,20 +576,18 @@ public class AssistantPanel extends JPanel {
 		urlField.setEnabled(provider != null);
 		modelRowLabel.setEnabled(provider != null);
 		urlLabel.setEnabled(provider != null);
-		ollamaNote.setVisible(provider == null || provider == Provider.OLLAMA);
-		ollamaNote.setText("<html><body style='width: 270px'>" + escape(ollamaModels == null ? text("ollamaMissing")
-				: ollamaModels.isEmpty() ? text("ollamaNoModel")
-						: text(unbbayes.assistant.LocalModels.pick(ollamaModels) == null ? "ollamaWeakModel" : "ollamaRunning",
-								String.join(", ", ollamaModels)))
+		ollamaNote.setText("<html><body style='width: 270px'>" + escape(whatOllamaHas())
 				+ "</body></html>");
 		if (provider == null) {
+			ollamaNote.setVisible(true);
 			nothingChosen();
 			return;
 		}
 		String model = provider.getDefaultModel();
-		if (provider == Provider.OLLAMA && ollamaModels != null && !ollamaModels.isEmpty()) {
-			model = unbbayes.assistant.LocalModels.pick(ollamaModels); // the best installed one (#711)
-			model = model == null ? "" : model; // only models that are too weak: the note says which one to get (#3470)
+		if (provider == Provider.OLLAMA && ollamaModels != null && !ollamaModels.names().isEmpty()) {
+			model = LocalModels.pick(ollamaModels.installed()); // the best installed one (#711)
+			// none if they are all too weak (#3470) or run on Ollama's servers (#3479)
+			model = model == null ? "" : model;
 		}
 		modelField.setText(model);
 		urlField.setText(provider.getBaseUrl());
@@ -585,16 +601,61 @@ public class AssistantPanel extends JPanel {
 		updatePrivacyNote();
 	}
 
-	/** Says where the questions go: for a cloud service, the host of the address in the field, as typed (#3353). */
+	/** What Ollama on this computer has, for the setup screen. */
+	private String whatOllamaHas() {
+		if (ollamaModels == null) {
+			return text("ollamaMissing");
+		}
+		if (ollamaModels.names().isEmpty()) {
+			return text("ollamaNoModel");
+		}
+		List<String> installed = ollamaModels.installed();
+		if (installed.isEmpty()) {
+			return text("ollamaOnlyCloud", String.join(", ", ollamaModels.names()));
+		}
+		return LocalModels.pick(installed) == null // too weak (#3470)
+				? text("ollamaWeakModel", String.join(", ", installed))
+				: text("ollamaRunning", String.join(", ", ollamaModels.names()));
+	}
+
+	/** Where a model of the Ollama at this address runs, as far as its list was seen (#3479). */
+	private OllamaModels.Place place(String url, String model) {
+		OllamaModels list = modelLists.get(ServerAddress.server(url));
+		return list == null ? OllamaModels.Place.UNKNOWN : list.place(model.trim());
+	}
+
+	/**
+	 * Says where the questions go, by the address in the field, as typed: for a cloud service (#3353), and for
+	 * Ollama, which can run on another computer (#3475) and offers models on its own servers (#3479). {@link #ollamaNote} is
+	 * about this computer, so it shows only for an address here.
+	 */
 	private void updatePrivacyNote() {
 		Provider provider = (Provider) providerBox.getSelectedItem();
 		if (provider == null) {
 			return; // nothingChosen() has its own text
 		}
-		String host = host(urlField.getText().trim());
+		String url = urlField.getText();
+		String host = ServerAddress.host(url);
+		ollamaNote.setVisible(provider == Provider.OLLAMA && ServerAddress.isThisComputer(url));
+		String note;
+		if (!provider.isLocal()) {
+			note = text("cloudNote", host == null ? text("typedAddress") : host);
+		} else if (host == null) {
+			note = text("ollamaTypedNote");
+		} else {
+			OllamaModels.Place place = place(url, modelField.getText());
+			if (place == OllamaModels.Place.OLLAMAS_SERVERS) {
+				note = text("ollamaCloudNote");
+			} else if (!ServerAddress.isThisComputer(url)) {
+				note = text("ollamaNote", host);
+			} else if (place == OllamaModels.Place.WITH_OLLAMA) {
+				note = text("localNote");
+			} else {
+				note = modelField.getText().trim().isEmpty() ? " " : text("ollamaUnknownNote");
+			}
+		}
 		privacyNote.setText("<html><body style='width: 270px'>"
-				+ escape(provider.isLocal() ? text("localNote")
-						: text("cloudNote", host == null ? text("typedAddress") : host))
+				+ escape(note)
 				+ (provider.needsKey() ? "<br>" + escape(text("keyNote",
 						displayPath(new File(settingsFolder, AssistantSettings.FILE_NAME))))
 						: "")
@@ -654,14 +715,19 @@ public class AssistantPanel extends JPanel {
 		JPanel panel = new JPanel(new BorderLayout(0, 8));
 		panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
 
-		// one compact row: the model as a pill (the service in its tooltip), then two quiet buttons
-		JPanel header = new JPanel(new BorderLayout(6, 0));
+		// the model and where it runs as a pill on its own row, so the place is never cut (#3475), then quiet buttons
+		JPanel header = new JPanel(new BorderLayout(0, 4));
 		modelLabel.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
 		modelLabel.setOpaque(true);
 		modelLabel.putClientProperty(FlatClientProperties.STYLE, "arc: 999");
-		JPanel pill = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-		pill.add(new RoundedLabelHolder(modelLabel));
-		header.add(pill, BorderLayout.CENTER);
+		modelRow.add(new RoundedLabelHolder(modelLabel));
+		modelRow.addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent e) {
+				fitModelLine();
+			}
+		});
+		header.add(modelRow, BorderLayout.NORTH);
 		JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
 		JButton newChat = quietButton(text("newChat"));
 		newChat.addActionListener(e -> newChat());
@@ -670,7 +736,7 @@ public class AssistantPanel extends JPanel {
 		lessons.addActionListener(e -> showLessons());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
-		// an icon, not a word: the header is already full and the model's name must stay readable
+		// an icon, not a word: the row of buttons is already full
 		JButton save = saveButton;
 		save.setIcon(unbbayes.gui.SvgIcons.lucide("save"));
 		save.setToolTipText(text("saveChatHint"));
@@ -697,7 +763,7 @@ public class AssistantPanel extends JPanel {
 		headerButtons.add(dockButton);
 		headerButtons.add(setup);
 		headerButtons.add(closeButton);
-		header.add(headerButtons, BorderLayout.EAST);
+		header.add(headerButtons, BorderLayout.CENTER);
 		panel.add(header, BorderLayout.NORTH);
 
 		conversation.setContentType("text/html");
@@ -919,10 +985,76 @@ public class AssistantPanel extends JPanel {
 		return ret;
 	}
 
-	private void showChat() {
+	/**
+	 * The chat's line with the model and where it runs: by the address, which may be another computer's (#3475), and
+	 * by the list of the Ollama there, because the model may run on Ollama's servers (#3479).
+	 */
+	private void showWhereItRuns() {
 		Provider provider = settings.getProvider();
-		modelLabel.setText(settings.getModel() + " · " + (provider.isLocal() ? text("local") : text("cloud")));
-		modelLabel.setToolTipText(text("provider." + provider.name()));
+		String url = settings.getBaseUrl();
+		String host = ServerAddress.host(url);
+		String where;
+		String tooltip = null;
+		if (!provider.isLocal()) {
+			where = text("cloud");
+			tooltip = text("provider." + provider.name());
+		} else if (host == null) {
+			where = text("onSavedAddress");
+		} else if (place(url, settings.getModel()) == OllamaModels.Place.OLLAMAS_SERVERS) {
+			where = text("onOllamasServers");
+		} else if (!ServerAddress.isThisComputer(url)) {
+			where = text("onComputer", shortened(host));
+			tooltip = text("ollamaOn", host);
+		} else if (place(url, settings.getModel()) == OllamaModels.Place.WITH_OLLAMA) {
+			where = text("local");
+			tooltip = text("ollamaHere");
+		} else {
+			// nothing until its list was asked for, which takes a moment
+			where = modelLists.containsKey(ServerAddress.server(url)) ? text("notKnownWhere") : null;
+		}
+		modelPlace = where == null ? "" : " · " + where;
+		modelTooltip = tooltip;
+		modelLabel.getAccessibleContext().setAccessibleName(settings.getModel() + modelPlace);
+		fitModelLine();
+	}
+
+	/** Cuts the model's name if the line is too long for its row, and never the place; the tooltip then has it all (#3475). */
+	private void fitModelLine() {
+		String name = settings.getModel() == null ? "" : settings.getModel();
+		String line = name + modelPlace;
+		int room = modelRow.getWidth() - modelLabel.getInsets().left - modelLabel.getInsets().right;
+		java.awt.FontMetrics metrics = modelLabel.getFontMetrics(modelLabel.getFont());
+		String shown = line;
+		if (modelRow.getWidth() > 0) { // laid out already
+			for (int i = name.length() - 1; i >= 0 && metrics.stringWidth(shown) > room; i--) {
+				shown = name.substring(0, i) + "…" + modelPlace;
+			}
+		}
+		modelLabel.setText(shown);
+		modelLabel.setToolTipText(modelTooltip == null || !shown.equals(line) ? line : modelTooltip);
+	}
+
+	/** Asks the chat's Ollama for its list of models, not on the Swing thread, and then says where the model runs. */
+	private void askWhereItRuns() {
+		String url = settings.getBaseUrl();
+		String server = ServerAddress.server(url);
+		if (!settings.getProvider().isLocal() || server == null) {
+			return;
+		}
+		asking = new Thread(() -> {
+			OllamaModels list = ChatClient.detectOllamaModels(transport, url);
+			SwingUtilities.invokeLater(() -> {
+				modelLists.put(server, list);
+				showWhereItRuns(); // by the settings of now, which may be others
+			});
+		}, "UnBBayes assistant models");
+		asking.setDaemon(true);
+		asking.start();
+	}
+
+	private void showChat() {
+		showWhereItRuns();
+		askWhereItRuns();
 		modelLabel.setBackground(mix(panelBackground(), UIManager.getColor("Label.foreground"), 0.08));
 		if (parts.isEmpty()) {
 			welcome();
@@ -1458,7 +1590,8 @@ public class AssistantPanel extends JPanel {
 		}
 		if (e instanceof ChatClient.ModelTooLargeException) {
 			ChatClient.ModelTooLargeException large = (ChatClient.ModelTooLargeException) e;
-			return text("modelTooLarge", large.getModel(), large.getContext());
+			return large.getComputer() == null ? text("modelTooLarge", large.getModel(), large.getContext())
+					: text("modelTooLargeThere", large.getModel(), large.getContext(), large.getComputer());
 		}
 		if (e instanceof ChatClient.SlowLoadException) {
 			return text("modelSlowToLoad", ((ChatClient.SlowLoadException) e).getModel(), ChatClient.CHAT_TIMEOUT_MS / 1000);
@@ -1487,6 +1620,10 @@ public class AssistantPanel extends JPanel {
 	/** While busy, the send button is the Stop button (issue #723). */
 	private void setBusy(boolean busy) {
 		this.busy = busy;
+		if (!busy && settings.getProvider() != null && settings.getProvider().isLocal()
+				&& place(settings.getBaseUrl(), settings.getModel()) == OllamaModels.Place.UNKNOWN) {
+			askWhereItRuns(); // Ollama may have been started, or have got the model, since (#3479)
+		}
 		input.setEnabled(!busy);
 		sendButton.setEnabled(true);
 		sendButton.setText(busy ? "\u25A0" : "\u2191"); // a square to stop, an up arrow to send
@@ -1722,7 +1859,8 @@ public class AssistantPanel extends JPanel {
 		for (int i = 0; i < posteriors.length(); i++) {
 			JSONObject p = posteriors.getJSONObject(i);
 			if (!shown.getEvidence().has(p.optString("node")) && p.optJSONArray("probabilities") != null
-					&& p.getJSONArray("probabilities").length() > 0 && p.optJSONArray("states") != null) {
+					&& p.getJSONArray("probabilities").length() > 0 && !p.getJSONArray("probabilities").isNull(0) // an impossible option (#3490)
+					&& p.optJSONArray("states") != null) {
 				rows.add(p);
 			}
 		}
@@ -2303,13 +2441,10 @@ public class AssistantPanel extends JPanel {
 		return s.length() > 40 ? s.substring(0, 40) + "…" : s;
 	}
 
-	/** The host of an address, or null when it has none (yet). */
-	private static String host(String url) {
-		try {
-			return new URI(url).getHost();
-		} catch (java.net.URISyntaxException e) {
-			return null;
-		}
+	/** A computer's name for the line in the chat: a long one is cut in the middle (#3475). */
+	static String shortened(String host) {
+		return host.length() <= HOST_LENGTH ? host
+				: host.substring(0, HOST_LENGTH / 2) + "…" + host.substring(host.length() - HOST_LENGTH / 2 + 1);
 	}
 
 	private static String hex(Color c, String fallback) {
@@ -2669,6 +2804,22 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the address field of the setup screen. */
 	JTextField urlFieldForTest() {
 		return urlField;
+	}
+
+	/** For tests: fits the chat's line into a row this wide. */
+	void fitModelLineForTest(int width) {
+		modelRow.setSize(width, 24);
+		fitModelLine();
+	}
+
+	/** For tests: the line in the chat with the model's name and where it runs, once Ollama was asked. */
+	JLabel modelLabelForTest() throws Exception {
+		if (asking != null) {
+			asking.join();
+			SwingUtilities.invokeAndWait(() -> {
+			});
+		}
+		return modelLabel;
 	}
 
 	/** For tests: the setup screen's message, note and Ollama status, one per line. */

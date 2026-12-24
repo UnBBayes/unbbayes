@@ -221,3 +221,5 @@ and the error says why and what to do.
   answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.
   Give every relation finding, as `roundtrip` does. The closed-world reading (a "none" finding the engine understands) is the open part of #2118.
 * The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.
+* **A variable that depends on the step before** isn't exported. Which ways of writing one UnBBayes answers correctly was tested by hand: see
+  [step-before.md](step-before.md).

@@ -315,6 +315,7 @@ public final class HeadlessMebn {
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
 		private final String findingsSha256;
+		private List<String> warnings = Collections.emptyList();
 		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
 
 		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int helperNodes, int largestClique,
@@ -379,6 +380,14 @@ public final class HeadlessMebn {
 			return helperNodes;
 		}
 
+		/**
+		 * @return what may make the answers wrong although they were computed, in the user's language: such as a table that names a variable
+		 *         its MFrag doesn't have (#3472); usually empty
+		 */
+		public List<String> getWarnings() {
+			return warnings;
+		}
+
 		/** @return the number of variables in the largest clique of the SSBN's junction tree */
 		public int getLargestClique() {
 			return largestClique;
@@ -416,10 +425,12 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
-		 *         "largestCliqueCells":..,"totalCells":..}, and "helperNodes":h after "nodes" if there are any (#2593),"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
+		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
-		 *         decimal form, unless the answer's own precision is float64 (#2792)
+		 *         decimal form, unless the answer's own precision is float64 (#2792). A network with helper nodes (#2593) also has
+		 *         {@code "helperNodes":h} after {@code "nodes"}. If there are {@link #getWarnings() warnings}, {@code "warnings":[..]}
+		 *         comes before "answers"
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -432,7 +443,11 @@ public final class HeadlessMebn {
 					.append("},\"provenance\":{\"engineVersion\":").append(quote(engineVersion()))
 					.append(",\"buildId\":").append(quote(buildId)).append(",\"modelSha256\":").append(quote(modelSha256))
 					.append(",\"knowledgeBaseSha256\":").append(quote(knowledgeBaseSha256))
-					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append("},\"answers\":[");
+					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append('}');
+			for (int i = 0; i < warnings.size(); i++) {
+				sb.append(i == 0 ? ",\"warnings\":[" : ",").append(quote(warnings.get(i))).append(i == warnings.size() - 1 ? "]" : "");
+			}
+			sb.append(",\"answers\":[");
 			for (int i = 0; i < answers.size(); i++) {
 				Answer a = answers.get(i);
 				if (i > 0) {
@@ -1206,6 +1221,11 @@ public final class HeadlessMebn {
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount() - ssbn.getHelperNodes().size(),
 				ssbn.getHelperNodes().size(), largest, largestCells, totalCells, model,
 				findingsHash);
+		List<String> warnings = new ArrayList<String>();
+		for (SSBNWarning warning : ssbn.getWarningList() == null ? new ArrayList<SSBNWarning>() : ssbn.getWarningList()) {
+			warnings.add(warning.getExplanation() + "\n" + warning.getDetalhedExplanation());
+		}
+		result.warnings = Collections.unmodifiableList(warnings);
 		if (opt.nodeTables) {
 			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net, ssbn.getHelperNodes()));
 		}

@@ -20,7 +20,8 @@ vem selecionado até você escolher um.
 
     **No nível gratuito, não use uma rede com dados confidenciais.** O Google usa o que você envia, e as respostas, para melhorar os produtos dele, e
     revisores humanos podem ler esse conteúdo. Os termos do Google pedem para não enviar informações sensíveis,
-    confidenciais ou pessoais. Com o [Ollama](assistente.md), tudo fica no seu computador.
+    confidenciais ou pessoais. Com um modelo que o [Ollama](assistente.md) roda no seu próprio computador, a
+    sua rede e as suas perguntas ficam nele.
 
     A tela de configuração mostra os dois avisos quando você escolhe o Gemini.
 

@@ -598,6 +598,8 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | The arcs it found didn't help on hidden rows | Os arcos que ele achou não ajudaram nas linhas escondidas | Spurious arcs |
 | Better · Not clear · Worse · No better | Melhor · Incerto · Pior · Não é melhor | Supported, significant |
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
+| For Speed, the test doesn't show that it does better than the column's overall frequencies. | Para Speed, o teste não mostra que ele se sai melhor do que as frequências gerais da coluna. | Not significant |
+| For Speed and Delay, the test doesn't show that it does better than their overall frequencies. | Para Speed e Delay, o teste não mostra que ele se sai melhor do que as frequências gerais delas. | Not significant |
 | mebn-learning can be updated · Update to 0.3.0 · Go on with 0.2.0 | O mebn-learning pode ser atualizado · Atualizar para o 0.3.0 · Continuar com o 0.2.0 | Upgrade, outdated |
 | The columns … are used to find the row in Weather, so they aren't learned themselves. | As colunas … servem para encontrar a linha em Weather, por isso elas não são aprendidas. | Foreign key |
 | Ask, question | Perguntar, pergunta | Query, run |

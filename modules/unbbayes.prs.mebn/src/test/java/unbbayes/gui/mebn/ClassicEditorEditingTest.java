@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.JTextComponent;
 
 import org.junit.Assume;
 import org.junit.Before;
@@ -27,6 +29,7 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.GraphAction;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
+import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
@@ -301,6 +304,66 @@ public class ClassicEditorEditingTest {
 				assertFalse(made[0].isDisplayable());
 				assertNull(controller.getCPTEditionFrame(node));
 			} catch (DuplicatedNameException | ReservedWordException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** An open table gets the new name between what the user typed; one that can't be read is told, and keeps its text (#3253). */
+	@Test
+	public void renamingANodeReachesTheOpenTables() throws Exception {
+		MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
+				new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				MEBNController classic = (MEBNController) new MEBNNetworkWindow(starTrek).getController();
+				List<String> told = new ArrayList<String>();
+				classic.setWarn(told::add);
+				classic.setLPDFrameFactory(new CPTFrameFactory() {
+					@Override
+					public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
+						return new CPTFrame(mediator, node) {
+							private static final long serialVersionUID = 1L;
+
+							@Override
+							protected void initComponents() {
+								setFocusableWindowState(false); // a test never takes the keyboard
+								super.initComponents();
+							}
+						};
+					}
+				});
+				ResidentNode species = starTrek.getDomainResidentNode("OperatorSpecies");
+				ResidentNode cloak = starTrek.getDomainResidentNode("CloakMode");
+				ResidentNode danger = starTrek.getDomainResidentNode("DangerToSelf");
+				classic.openCPTDialog(cloak);
+				classic.openCPTDialog(danger);
+				JTextComponent typing = OpenTables.textIn(classic.getCPTEditionFrame(cloak).getContentPane());
+				JTextComponent broken = OpenTables.textIn(classic.getCPTEditionFrame(danger).getContentPane());
+				typing.getDocument().insertString(typing.getDocument().getLength(), "  \n ", null);
+				broken.getDocument().insertString(0, "OperatorSpecies ", null);
+				String typed = OpenTables.textOf(typing);
+				String wrong = OpenTables.textOf(broken);
+
+				classic.renameDomainResidentNode(species, "Kind");
+				assertEquals(typed.replace("OperatorSpecies", "Kind"), OpenTables.textOf(typing));
+				assertTrue(cloak.getTableFunction(), cloak.getTableFunction().contains("Kind"));
+				assertEquals(wrong, OpenTables.textOf(broken));
+				assertTrue("the model's own text can be read", danger.getTableFunction().contains("Kind"));
+				assertEquals(told.toString(), 1, told.size());
+				assertTrue(told.get(0), told.get(0).contains("- DangerToSelf in " + danger.getMFrag().getName()));
+				assertFalse(told.get(0), told.get(0).contains("CloakMode"));
+
+				typed = OpenTables.textOf(typing);
+				classic.renameOrdinaryVariable(cloak.getMFrag().getOrdinaryVariableByName("st"), "ship");
+				assertEquals("a variable's name too (#3472)", typed.replaceAll("\\bst\\b", "ship"), OpenTables.textOf(typing));
+				assertTrue(cloak.getTableFunction(), cloak.getTableFunction().contains("any ship"));
+				assertEquals("nothing to tell", 1, told.size());
+
+				classic.closeAllCPTDialogs();
+				classic.renameDomainResidentNode(species, "Species");
+				assertEquals("nothing to tell", 1, told.size());
+			} catch (DuplicatedNameException | ReservedWordException | BadLocationException e) {
 				throw new AssertionError(e);
 			}
 		});

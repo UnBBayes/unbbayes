@@ -181,7 +181,7 @@ bar        at n = below(n + 1) − below(n)
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.
-- **Time:** the card has 0.1 s. With a very large table the curve may need more. Then it is calculated outside the window's thread, and the average comes first.
+- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So from some 2,000 combinations on, all this is calculated outside the window's thread, and the average comes first.
 
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/light/30-whole-numbers.png#only-light)
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/dark/30-whole-numbers.png#only-dark)
@@ -251,7 +251,8 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 ### Close, not exact
 
 - **≈** stands on the card, and in front of the number in small boxes, lists and the tree. The panel has it once, with the reason. The one function of #2803 decides it, for every place, also for expected utilities and the best choice.
-- **In the first version every average is approximate,** because the engine says so for all of them. So every number that isn't observed has ≈, and it says nothing special about that node. On nodes with states it does: there it is missing when the answer is exact.
+- **An average and a chance have the label of the answer,** as a node with states has. So a number has ≈ only when a formula uses a value that nobody observed.
+- **An end of *9 of 10 cases* can be approximate when the rest of the answer is exact.** That happens where hardly any value is probable, such as between two separate groups: a tiny change moves the end far. Then ≈ stands only at that end, and the reason says how far it can move. More steps don't help, so nothing suggests them. When the answer is approximate anyway, its own reason comes first.
 - **The status line** explains the sign once: *≈ is close, not exact*. It isn't there in a network without approximate answers.
 - **No size of the error is shown,** because the engine doesn't give one.
 - **The probability of the evidence** isn't shown when a real number is observed at a value. *How it was calculated…* says: *There is no probability here, because one exact value of Temperature has none.*
@@ -340,7 +341,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | In text mode, *Gaussian Mixture* prints an average and a variance: `C2=7.7,34.11`. It is marked as out of date, and evidence doesn't change its numbers | It stays as it is for old nodes. For the new ones, text mode prints the average, the standard deviation and the chance of each step. Taking *Gaussian Mixture* away would need its own yes from Rommel. |
 | Evidence isn't possible in the window, because the network doesn't compile. In text mode it is accepted and changes nothing | **It is…** for a value ([What do you know about it?](#what-do-you-know-about-it)), **From… to…** for a part of the scale. What you type is never changed. When you filled in shares, a value counts as its whole step ([Shares you fill in](#shares-you-fill-in)). For an old node, text mode says that its evidence changes nothing |
 | Uncertain evidence: not possible | Not in the first version: the engine has no such evidence for numbers. For a reading that can be wrong, add a node *Reading* that depends on the number. When it falls in one wide step, the panel says so, with **Add steps there** ([When one step holds nearly everything](#when-one-step-holds-nearly-everything)) |
-| Nothing says how good an answer is | A quiet **≈** on each answer that is close and not exact, and why in the panel. Nothing on an exact one. In the first version every average has it. Screen readers say *approximate* |
+| Nothing says how good an answer is | A quiet **≈** on each answer that is close and not exact, and why in the panel. Nothing on an exact one. An end of *9 of 10 cases* can have its own. Screen readers say *approximate* |
 | The probability of the evidence is shown for states | Not shown when a real number is observed, because it isn't a probability there. *How it was calculated…* says so. With **Whole numbers only** it is shown |
 | A network with many nodes | Small boxes and one open card, as Core draws them ([Close, not exact](#close-not-exact)) |
 
@@ -433,6 +434,10 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
 | ≈ Close, not exact | ≈ Próximo, não exato |
+| ≈ This end isn't firm · ≈ These ends aren't firm | ≈ Este extremo não é firme · ≈ Estes extremos não são firmes |
+| Hardly any value falls between 84 and 109 °C, so this end could be anywhere in there. 9 of 10 cases fall between the two ends either way. | Quase nenhum valor fica entre 84 e 109 °C, por isso este extremo pode estar em qualquer ponto dali. De qualquer forma, 9 de cada 10 casos ficam entre os dois extremos. |
+| This end could be 3 or 4: a tiny change in a probability decides which. 9 of 10 cases fall between the two ends either way. | Este extremo pode ser 3 ou 4: uma mudança mínima em uma probabilidade decide qual. De qualquer forma, 9 de cada 10 casos ficam entre os dois extremos. |
+| The average is 63.5 °C. In 9 of 10 cases it is between 52 and ≈ 96 °C. | A média é 63,5 °C. Em 9 de cada 10 casos, fica entre 52 e ≈ 96 °C. |
 | For this answer, a calculation step also ends at 80 and at 92. Your network didn't change. | Para esta resposta, um passo de cálculo também termina em 80 e em 92. Sua rede não mudou. |
 | Accuracy · 32 calculation steps · A step always ends at | Precisão · 32 passos de cálculo · Um passo sempre termina em |
 | Temperature is too large to calculate: 33.6 million numbers. The limit is 4.2 million. | Temperatura é grande demais para calcular: 33,6 milhões de números. O limite é 4,2 milhões. |
@@ -490,9 +495,11 @@ classDiagram
         <<value>>
         +below(value) double
         +average() double
-        +between(share) double[]
+        +between(share) End[]
+        +getPrecision() AnswerPrecision
         +chanceFrom(value) double
-        +approximate() boolean
+        +isKnownInside() boolean
+        +getWideStep() double[]
     }
     class NumberCard {
         <<view>>
@@ -514,7 +521,7 @@ classDiagram
     KnownPanel --> NumericSummary
 ```
 
-- **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` and `between()` are empty, and `below()` answers only at the ends of steps.
+- **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
