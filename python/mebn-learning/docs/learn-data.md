@@ -57,6 +57,7 @@ cost most. Each column is predicted **from its parents** only, so evidence about
 | *Untested* | all the rows with a known value are in one group. The whole model is untested when no column has 20 such rows |
 
 The range resamples whole groups, and is wider with more columns, so that many columns don't bring many chances of a false alarm.
+More than 1,000 groups are first put together at random into 1,000 batches, which are resampled in their place.
 The report also has the gain over the **one-row method**, a simpler one that looks at one linked row at a time.
 
 ## Which rows are a group

@@ -87,8 +87,9 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
                 "parents": np.concatenate([r.parents - r.frequencies for r in x.rounds]),
                 "over_one_row": np.concatenate([r.parents - r.one_row for r in x.rounds]),
             }
+            found_gains = heldout.gains(list(gains.values()), who, level)
             entry |= {"rows": len(who), "groups": len(np.unique(who))}
-            entry |= {name: _gain(heldout.gain(d, who, level)) for name, d in gains.items()}
+            entry |= {name: _gain(g) for name, g in zip(gains, found_gains)}
         entry["read"] = sorted([a, list(links)] for a, links in {arc for r in x.rounds for arc in r.arcs})
         columns.append(entry)
     dates = [f"{t}.{c}" for t, found_dates in tables.whole.dates.items() for c in found_dates]

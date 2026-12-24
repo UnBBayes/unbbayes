@@ -36,6 +36,7 @@ FIRM = 30  # separate groups needed before a gain may be called better or worse
 FEW = 10  # below this many groups there is no range
 LEAST_ROWS = 20  # with fewer hidden rows for every column, the model is untested
 RESAMPLES = 20_000
+MOST_UNITS = 1_000  # what is resampled: the groups, or batches of them when there are more
 AGGREGATORS = ("VALUE", "ANY")  # what UnBBayes can hold exactly
 
 BETTER, WORSE, NOT_CLEAR, NO_BETTER, UNTESTED = "better", "worse", "not-clear", "no-better", "untested"
@@ -300,17 +301,29 @@ class Gain:
 
 def gain(d: np.ndarray, groups: np.ndarray, level: float, seed: int = 0) -> Gain:
     """The mean of ``d``, one number a row, with the range that ``level`` percent of the resamples of whole groups are in."""
-    _, number = np.unique(groups, return_inverse=True)
-    sums = np.column_stack([np.bincount(number, weights=d), np.bincount(number).astype(float)])
-    n = len(sums)
+    return gains([d], groups, level, seed)[0]
+
+
+def gains(ds: list[np.ndarray], groups: np.ndarray, level: float, seed: int = 0) -> list[Gain]:
+    """:func:`gain` for several numbers of the same rows, over the same resamples.
+
+    More than :data:`MOST_UNITS` groups are first put together at random into that many batches of equal size. The batches are
+    as independent as the groups, so the range means the same, and its cost no longer grows with the rows."""
+    names, number = np.unique(groups, return_inverse=True)
+    n = len(names)
     if n < FEW:
-        return Gain(float(d.mean()), None, None, n)
+        return [Gain(float(d.mean()), None, None, n) for d in ds]
+    unit, units = number, n
+    if n > MOST_UNITS:
+        unit, units = (np.random.default_rng([seed, 1]).permutation(n) % MOST_UNITS)[number], MOST_UNITS
+    rows = np.bincount(unit).astype(float)
+    sums = np.column_stack([*[np.bincount(unit, weights=d) for d in ds], rows])
     rng, means = np.random.default_rng(seed), []
     for _ in range(RESAMPLES // 500):
-        s = sums[rng.integers(0, n, size=(500, n))].sum(1)
-        means.append(s[:, 0] / s[:, 1])
-    low, high = np.percentile(np.concatenate(means), [(100 - level) / 2, 100 - (100 - level) / 2])
-    return Gain(float(d.mean()), float(low), float(high), n)
+        s = sums[rng.integers(0, units, size=(500, units))].sum(1)
+        means.append(s[:, :-1] / s[:, -1:])
+    ends = np.percentile(np.concatenate(means), [(100 - level) / 2, 100 - (100 - level) / 2], axis=0)
+    return [Gain(float(d.mean()), float(ends[0, k]), float(ends[1, k]), n) for k, d in enumerate(ds)]
 
 
 def label(g: Gain, arcs: bool) -> str:

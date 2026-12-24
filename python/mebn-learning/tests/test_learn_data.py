@@ -267,6 +267,20 @@ def test_the_range_leaves_the_sizes_of_the_groups_as_they_are():
     assert heldout.gain(d[:9], groups[:9], 95).low is None
 
 
+def test_many_groups_are_resampled_in_batches():
+    """The range of 20,000 groups of unequal size is about the one that the formula for a ratio gives, and as wide."""
+    rng = np.random.default_rng(5)
+    groups = rng.integers(0, 20_000, 60_000)
+    d = rng.normal(0.02, 1, 60_000) + rng.normal(0, 0.5, 20_000)[groups]  # rows of a group are alike
+    g, twice = heldout.gains([d, 2 * d], groups, 95)
+    sums, rows = np.bincount(groups, weights=d - d.mean()), np.bincount(groups)
+    error = np.sqrt((sums**2).sum()) / rows.sum()
+    assert (g.high - g.low) / 2 == pytest.approx(1.96 * error, rel=0.08)
+    assert (g.high + g.low) / 2 == pytest.approx(d.mean(), abs=0.1 * error)
+    assert g.groups == len(np.unique(groups))  # the groups are counted, not the batches
+    assert twice.low == pytest.approx(2 * g.low)
+
+
 @pytest.mark.parametrize(
     "low, high, groups, arcs, said",
     [

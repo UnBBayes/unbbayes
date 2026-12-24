@@ -24,7 +24,8 @@ doesn't say how much memory it has, only the time is checked.
 and the message says so. At a terminal, after a *yes*, the time is measured, and it asks again if that is over its limit too.
 
 **[`learn-data`](learn-data.md) says it too,** with the same limits. It learns each column up to six times: in the rounds that test it, from about 80% of the
-rows, and once for the saved model. The time counts all of them, and preparing the tables again for each round.
+rows, and once for the saved model. The time counts all of them, and preparing the tables again for each round. The memory is that of one learning, so with many
+rows it's too low: preparing 300,000 rows of 10 columns took about 80 MB more.
 
 ## How it is worked out
 
