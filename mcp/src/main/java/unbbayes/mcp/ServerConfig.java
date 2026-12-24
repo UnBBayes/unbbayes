@@ -46,6 +46,9 @@ public final class ServerConfig {
 			"                          better: set UNBBAYES_MCP_TOKEN. Without either, one is made and printed",
 			"  --no-auth               accept requests without a token (only when HOST is a loopback address)",
 			"  --allow-origin ORIGIN   a browser Origin to accept besides loopback ones (repeatable)",
+			"  --call-log FILE         add one JSON line per tool call to FILE: time, tool, status, duration and the arguments' names",
+			"                          (or set UNBBAYES_MCP_CALL_LOG); off by default",
+			"  --call-log-args         also write the arguments' values, which can hold private numbers and names",
 			"  --debug                 turn on the core's debug output (it goes to stderr, like all logs)",
 			"  --version, -V           print the server's version (to stdout) and exit",
 			"  --help                  print this text (to stderr) and exit");
@@ -54,7 +57,7 @@ public final class ServerConfig {
 	private static final java.util.Set<String> VALUE_OPTIONS = new java.util.HashSet<String>(java.util.Arrays.asList(
 			"--root", "--examples", "--max-file-mb", "--max-nodes", "--max-clique-entries", "--max-networks",
 			"--timeout-seconds", "--learn-timeout-seconds", "--max-data-file-mb", "--max-data-rows", "--max-data-cells",
-			"--http", "--host", "--token", "--allow-origin"));
+			"--http", "--host", "--token", "--allow-origin", "--call-log"));
 
 	private final List<Path> roots;
 	/** Folders the tools may read but not write: the extension's bundled examples. */
@@ -79,10 +82,16 @@ public final class ServerConfig {
 	private String token;
 	private boolean tokenGenerated;
 	private boolean noAuth;
+	/** Where tool calls are recorded (#1981), or null: no record. */
+	private Path callLog;
+	private boolean callLogArgs;
 	private final List<String> allowedOrigins = new ArrayList<String>();
 
 	/** Environment variable that holds the bearer token, so it stays out of the process list. */
 	public static final String TOKEN_ENV = "UNBBAYES_MCP_TOKEN";
+
+	/** Environment variable that names the call log, for clients that start the server with fixed options (#1981). */
+	public static final String CALL_LOG_ENV = "UNBBAYES_MCP_CALL_LOG";
 
 	/** Address the HTTP transport listens on by default: this computer only. */
 	public static final String DEFAULT_HOST = "127.0.0.1";
@@ -124,6 +133,7 @@ public final class ServerConfig {
 		List<String> rootValues = new ArrayList<String>();
 		List<String> exampleValues = new ArrayList<String>();
 		boolean createRoots = false;
+		String callLogValue = null;
 		ServerConfig config = new ServerConfig(roots);
 		for (int i = 0; i < args.length; i++) {
 			String arg = args[i];
@@ -149,6 +159,10 @@ public final class ServerConfig {
 			}
 			if (arg.equals("--no-auth")) {
 				config.noAuth = true;
+				continue;
+			}
+			if (arg.equals("--call-log-args")) {
+				config.callLogArgs = true;
 				continue;
 			}
 			if (arg.equals("--root") && (i + 1 >= args.length || args[i + 1].startsWith("--"))) {
@@ -206,6 +220,9 @@ public final class ServerConfig {
 			case "--token":
 				config.token = value;
 				break;
+			case "--call-log":
+				callLogValue = value;
+				break;
 			case "--allow-origin":
 				config.allowedOrigins.add(origin(value));
 				break;
@@ -228,6 +245,19 @@ public final class ServerConfig {
 		}
 		if (roots.isEmpty() && !config.help && !config.version) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
+		}
+		String callLogSetting = env == null ? null : env.get(CALL_LOG_ENV);
+		if (named(callLogValue)) {
+			config.callLog = file("--call-log", callLogValue);
+		} else if (named(callLogSetting)) {
+			try {
+				config.callLog = file(CALL_LOG_ENV, callLogSetting);
+			} catch (IllegalArgumentException e) {
+				// an optional setting of the extension must not keep the server from starting
+				System.err.println("unbbayes-mcp: " + e.getMessage() + "; the server goes on without a call log");
+			}
+		} else if (config.callLogArgs) {
+			throw new IllegalArgumentException("--call-log-args needs --call-log FILE, or " + CALL_LOG_ENV);
 		}
 		config.checkHttpOptions(env);
 		return config;
@@ -345,6 +375,29 @@ public final class ServerConfig {
 			throw new IllegalArgumentException("no --root given and the home folder is unknown; give one with --root DIR");
 		}
 		return Paths.get(home, "Documents", "UnBBayes");
+	}
+
+	/** Whether a file was named: like a blank --root, an extension setting that nobody filled in is not one. */
+	private static boolean named(String value) {
+		return value != null && !value.trim().isEmpty() && !value.contains("${");
+	}
+
+	/**
+	 * A file named by the user, as an absolute path. "~/" is the home folder: no shell expands it in a client's settings.
+	 * Quotes around the whole value are taken off: Windows' "Copy as path" adds them.
+	 */
+	private static Path file(String option, String given) {
+		String value = given.trim();
+		if (value.length() > 2 && value.startsWith("\"") && value.endsWith("\"")) {
+			value = value.substring(1, value.length() - 1);
+		}
+		String home = System.getProperty("user.home");
+		String path = value.startsWith("~/") && home != null ? home + value.substring(1) : value;
+		try {
+			return Paths.get(path).toAbsolutePath();
+		} catch (java.nio.file.InvalidPathException e) {
+			throw new IllegalArgumentException(option + " needs a file name, not " + value);
+		}
 	}
 
 	private static Path realFolder(String value, boolean create) {
@@ -473,6 +526,16 @@ public final class ServerConfig {
 	/** @return the origins accepted besides loopback ones, lower case, without a final slash */
 	public List<String> getAllowedOrigins() {
 		return Collections.unmodifiableList(allowedOrigins);
+	}
+
+	/** @return the file that gets one line per tool call (#1981), or null if none was named */
+	public Path getCallLog() {
+		return callLog;
+	}
+
+	/** @return true if the call log also gets the arguments' values */
+	public boolean isCallLogArgs() {
+		return callLogArgs;
 	}
 
 	/** For tests: read-only or not. */
