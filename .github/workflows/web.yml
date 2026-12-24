@@ -22,6 +22,22 @@ on:
       - '!testdata/**'
       - '!modules/**'
       - '!plugins/**'
+      - 'docs/design/rest-v1.md'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/web.yml'
   # A PR always starts this workflow, with no paths filter (#1733): a required check must report on every
   # PR, and a path-filtered workflow never reports on the PRs it skips. The `changes` job applies the push
   # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
