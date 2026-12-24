@@ -93,7 +93,10 @@ test('a list cleared on a shared computer leaves the network whose key is only t
   });
   // one more is opened: the oldest goes, but not the one from before accounts
   await page.getByRole('button', { name: 'New network' }).click();
-  await expect(page.getByRole('contentinfo')).toContainText('0 nodes');
+  await expect(page).toHaveURL(/\?network=/);
+  const id = new URL(page.url()).searchParams.get('network')!;
+  // the editor notes it only once the server has said whose it is and who is signed in
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(id);
   await page.goto('/');
   await expect(row(page, 'Lab model')).toContainText('made before accounts');
   const opened = page.getByRole('region', { name: 'Opened in this browser' });

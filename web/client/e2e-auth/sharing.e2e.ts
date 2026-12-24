@@ -304,7 +304,7 @@ test("a guest's network leaves the start page once it is kept", async ({ page })
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
   await call(page, 'PATCH', `/api/networks/${new URL(page.url()).searchParams.get('network')}`, { name: diary });
   await expect(title(page, diary)).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(diary);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(diary);
   await signIn(page, 'Ana Souza');
   await page.getByRole('dialog', { name: 'Keep the networks you made here?' }).getByRole('button', { name: 'Keep 1 network' }).click();
   await expect(page.getByText("Kept 1 network. It's in My networks.")).toBeVisible();
