@@ -57,7 +57,58 @@ echo pulled
         self.assertIn("no registry served", r.stderr)
 
 
+class HubPullsScriptTest(unittest.TestCase):
+    """hub-pulls.sh with a stand-in `docker` that prints the pulls it is given, named as `docker events` names them."""
+    DIGEST = "@sha256:" + "a" * 64
+    ECR, HUB = "public.ecr.aws/docker/library/postgres", "docker.io/library/postgres"
+
+    def check(self, pulls, *known):
+        with tempfile.TemporaryDirectory() as d:
+            docker = pathlib.Path(d, "docker")
+            docker.write_text('#!/bin/bash\n[ "$1" = events ] && printf "%s" "$PULLS"\n', encoding="utf-8")
+            docker.chmod(0o755)
+            env = {**os.environ, "PATH": d + os.pathsep + os.environ["PATH"], "PULLS": "".join(p + "\n" for p in pulls)}
+            return subprocess.run(["bash", str(WORKFLOWS.parents[1] / "tools" / "ci" / "hub-pulls.sh"), *known],
+                                  env=env, capture_output=True, text=True)
+
+    def test_images_from_other_registries_pass(self):
+        r = self.check([self.ECR + self.DIGEST, "ghcr.io/a/b:1", "localhost:5000/c:1"], self.ECR + ":17-alpine" + self.DIGEST)
+        self.assertEqual((0, ""), (r.returncode, r.stderr))
+
+    def test_an_image_that_a_test_library_brings_in_fails(self):
+        for image in ("testcontainers/ryuk:0.14.0", "postgres:17-alpine", "postgres" + self.DIGEST):
+            r = self.check([self.ECR + self.DIGEST, image], self.ECR + ":17-alpine" + self.DIGEST)
+            self.assertEqual(1, r.returncode, image)
+            self.assertIn("(#3202): " + image, r.stderr)
+
+    def test_the_fallback_of_pull_image_to_docker_hub_passes_but_only_for_that_image(self):
+        known = self.HUB + ":17-alpine" + self.DIGEST
+        self.assertEqual(0, self.check(["postgres" + self.DIGEST], known).returncode)
+        self.assertEqual(0, self.check(["postgres:17-alpine" + self.DIGEST], known).returncode)     # should Docker keep the tag
+        self.assertEqual(1, self.check(["postgres" + self.DIGEST, "postgres:17-alpine"], known).returncode)
+
+    def test_it_fails_when_the_events_are_incomplete(self):
+        for pulls in ([], ["ghcr.io/a/b:1"]):
+            r = self.check(pulls, self.ECR + ":17-alpine" + self.DIGEST)
+            self.assertEqual(1, r.returncode)
+            self.assertIn("events don't list it", r.stderr)
+        self.assertEqual(2, self.check([]).returncode)
+
+
 class ImagePullsTest(unittest.TestCase):
+
+    def test_steps_that_run_testcontainers_fetch_nothing_from_docker_hub(self):
+        """Testcontainers asks Docker Hub for what isn't there, with no fallback (#3202): the tests' image is fetched and
+        named first, and the clean-up container is off."""
+        java = WORKFLOWS.parents[1] / "web" / "server" / "src" / "test" / "java"
+        images = {i for p in java.rglob("*.java") if "PostgreSQLContainer(" in (text := p.read_text(encoding="utf-8"))
+                  for i in re.findall(r'"(postgres:[^"]+)"', text)}
+        self.assertEqual({"postgres:17-alpine"}, images)
+        for name, command in (("web.yml", "mvn -B test -f web/server/pom.xml"), ("web-release.yml", "verify -f web/server/pom.xml")):
+            before, _, _ = (WORKFLOWS / name).read_text(encoding="utf-8").partition(command)
+            self.assertIn("TESTCONTAINERS_RYUK_DISABLED: 'true'", before[before.rindex("- name: "):], name)
+            for image in images:
+                self.assertIn('docker tag "$image" ' + image, before, name)
 
     def test_no_workflow_pulls_a_pinned_image_as_a_service_container(self):
         """A `services:` image is pulled from one registry with no fallback; "Data limit exceeded" then fails the job."""

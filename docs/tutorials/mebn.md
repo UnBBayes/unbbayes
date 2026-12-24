@@ -307,7 +307,9 @@ A script can also compile and still not say what you meant. Compile this one:
 A name that is not a state is a variable, so `Hi` does not get the .5 you wrote for it: the states without a probability
 (`Hi`, `Low` and `Medium`) share it equally. The warning says that nothing uses `Hgih` and lists the states.
 You also get a warning for a name after `any` or `all` that is not a variable of the MFrag, when the condition reads a
-parent with arguments: such a name matches none of them.
+parent with arguments: such a name matches none of them. A parent in the condition also gets a warning when none of its
+variables stands after `any` or `all`. In `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` needs `st`, and
+without it the comparison is always false.
 
 Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
 
