@@ -101,7 +101,9 @@ Quando a correção precisa de números, como uma tabela que ninguém preencheu,
 Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
-  modelo padrão: `ollama pull qwen3.5:9b`);
+  modelo padrão: `ollama pull qwen3.5:9b`, uns 7 GB para baixar). Ele ocupa mais memória quanto mais
+  você o usa: no nosso Mac de teste, que tem 128 GB, 8 GB depois de uma pergunta e de 27 a 29 GB
+  depois de dez redes montadas em seguida. Não o testamos num computador com menos memória;
 - o **Google Gemini**, com a sua própria chave, do nível gratuito ou paga; no Espaço Econômico Europeu, na Suíça e no
   Reino Unido, uma chave paga;
 - outro serviço, com uma chave paga.

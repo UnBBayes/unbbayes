@@ -72,7 +72,9 @@ The first time, pick the model service:
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull qwen3.5:9b` in a terminal (about 7 GB; it runs on a 16 GB Mac). In our
+`ollama pull qwen3.5:9b` in a terminal (about 7 GB to download). It takes more
+memory the longer you use it: on our test Mac, which has 128 GB, 8 GB after one question and 27 to
+29 GB after ten networks built in a row. We haven't tried it on a computer with less memory. In our
 [evaluation](../developer/assistant-evaluation.md) it showed results in the window and built
 networks well, at about 10 seconds per task. If you have the memory for it,
 nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.

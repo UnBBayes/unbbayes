@@ -34,7 +34,8 @@ public final class LocalModels {
 
 	/**
 	 * The model the setup screen suggests installing when Ollama has none: the best hands-on
-	 * model that fits a 16 GB Mac (about 7 GB to download), not the overall best.
+	 * model among the small ones (about 7 GB to download), not the overall best. Its memory grows with
+	 * use: 8 GB after one request, 27-29 GB after ten builds, on a 128 GB Mac (#3154).
 	 */
 	public static final String SUGGESTED = "qwen3.5:9b";
 
