@@ -741,6 +741,9 @@ public class GuiResources extends ListResourceBundle {
 
 		// the tabs of the new windows (#2981)
 		{"textTabsMore", "More tabs"},
+		{"sidePanelClose", "Close"},
+		{"columnsListWidth", "Width of the list"},
+		{"columnsPanelWidth", "Width of the panel"},
 
 		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
 		{"boundsTitle", "Bounds from the tables' ranges"},
