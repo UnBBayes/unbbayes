@@ -98,6 +98,12 @@ class H6(unittest.TestCase):
         self.assertAlmostEqual(r["with the engine"][12]["largest"], 0.12)
         self.assertFalse(r["h6_holds"])
 
+    def test_one_bad_run_of_a_closed_model_shows_its_full_residual(self):
+        bad = RIGHT[:11] + [RIGHT[11] + 0.027]
+        r = h6.report(lines(lambda a, i, s: bad if (a, i, s) == ("mcp", self.ids[0], 2) else self.growing(a, i, s), "openai"))
+        self.assertAlmostEqual(r["with the engine"][12]["largest"], 0.027)
+        self.assertLess(r["with the engine"][12]["upper"], h6.BOUND)            # the bound is about the mean, and passes
+
     def test_an_unreadable_answer_of_mcp_counts_as_the_largest_error(self):
         broken = RIGHT[:11] + [None]
         r = h6.report(lines(lambda a, i, s: broken if a == "mcp" and i == self.ids[0] else self.growing(a, i, s)))

@@ -14,7 +14,7 @@ Choices that section 7 leaves open (deviations log):
 - Each arm has its own analysis. The registered model has one spread for both arms, so the large residuals of `no-tools` would decide the bound
   of `mcp`, whose residuals are near 0.
 - The bound is that of a t distribution over the four conversations. Residuals near 0 aren't normal, and four conversations without an error
-  can't rule out a rare one: the bound is about these conversations, and `largest` stands beside it.
+  can't rule out a rare one: the bound is about these conversations. The largest residual of any single run (`largest`) stands beside it.
 - The slope is tested twice, and has to pass both: as in the registered model, with one intercept per conversation (REGISTERED), and with one
   slope per conversation, a t test over the four (BY_CONVERSATION), because the slopes of different networks needn't be the same.
 - An identity with an answer that can't be read has no residual. For `mcp` it counts as 1, the largest possible, because section 7 scores such an
@@ -44,8 +44,8 @@ LIMIT = "each identity belongs to one turn, so this can't tell a later turn from
 LEFT_OUT, AS_ONE = "unreadable left out", "unreadable as 1"
 
 
-def values(lines, arm, missing=None):
-    """{conversation: {turn: the mean residual of its runs that count}}. `missing` stands for a residual with an unreadable answer;
+def values(lines, arm, missing=None, of_runs=statistics.fmean):
+    """{conversation: {turn: the mean residual of its runs that count, or another function `of_runs`}}. `missing` stands for a residual with an unreadable answer;
     None leaves it out."""
     runs = {i: {t: [] for t in TURNS} for i in runner.item_ids("T4")}
     for l in lines:
@@ -56,18 +56,19 @@ def values(lines, arm, missing=None):
             value = there.get(t, missing)
             if value is not None:
                 runs[l["item"]][t].append(value)
-    return {i: {t: statistics.fmean(v) for t, v in by_turn.items() if v} for i, by_turn in runs.items()}
+    return {i: {t: of_runs(v) for t, v in by_turn.items() if v} for i, by_turn in runs.items()}
 
 
-def bounds(table):
-    """{turn: mean, upper bound and largest value over the conversations}, for a table in which none is missing."""
+def bounds(table, largest=None):
+    """{turn: mean, upper bound and largest residual}, for a table in which none is missing. `largest` has the largest residual of any run
+    per conversation: a mean of three runs would hide one bad run."""
     out = {}
     for t in TURNS:
         v = [by_turn[t] for by_turn in table.values() if t in by_turn]
         if len(v) < len(table):
             raise results.ResultError("no residual at turn %d in %d of the conversations" % (t, len(table) - len(v)))
         half = float(stats.t.ppf(1 - ALPHA, len(v) - 1)) * statistics.stdev(v) / len(v) ** 0.5
-        out[t] = {"identity": IDENTITY_AT[t], "mean": statistics.fmean(v), "upper": statistics.fmean(v) + half, "largest": max(v)}
+        out[t] = {"identity": IDENTITY_AT[t], "mean": statistics.fmean(v), "upper": statistics.fmean(v) + half, "largest": max(r[t] for r in (largest or table).values())}
     return out
 
 
@@ -115,7 +116,7 @@ def report(lines):
     lines = mixed.all_in(lines, task="T4")
     for l in lines:
         mixed.check_line(l)
-    engine = mixed.computed(bounds, values(lines, "mcp", missing=1.0), {})
+    engine = mixed.computed(bounds, values(lines, "mcp", missing=1.0), {"largest": values(lines, "mcp", 1.0, max)})
     without = {name: mixed.computed(slopes, values(lines, "no-tools", missing), {}) for name, missing in ((LEFT_OUT, None), (AS_ONE, 1.0))}
     stays = "not_computed" not in engine and all(r["upper"] < BOUND for r in engine.values())
     grows = all("not_computed" not in r and r[test]["passed"] for r in without.values() for test in (REGISTERED, BY_CONVERSATION))
