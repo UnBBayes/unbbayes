@@ -72,9 +72,9 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		int index = variableList.indexOf(variavel);
 		if (variavel.getType() == Node.DECISION_NODE_TYPE) {
 			DecisionNode decision = (DecisionNode) variavel;
-			int statesSize = variavel.getStatesSize();
-			if (decision.hasEvidence()) {
-				finding(variableList.size()-1, index, new int[variableList.size()], decision.getEvidence());
+			int statesSize = keepOpenOptions(decision, index);
+			if (decision.isMade()) {
+				finding(variableList.size()-1, index, new int[variableList.size()], decision.getChoice());
 			} else {
 //				sum(variaveis.size()-1, index, 0, 0);
 				sum(index);
@@ -88,6 +88,23 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		}
 		notifyModification();
 		variableList.remove(index);
+	}
+
+	/**
+	 * Sets the cells of the options that are ruled out to 0, so that a sum has only the others (#3675).
+	 * @param index the place of the decision in this table
+	 * @return by how many options to divide the sum
+	 */
+	private int keepOpenOptions(DecisionNode decision, int index) {
+		int count = decision.countOpenOptions();
+		if (count < decision.getStatesSize() && !decision.isMade()) {
+			for (int i = 0; i < dataPT.size; i++) {
+				if (!decision.isOpen(getMultidimensionalCoord(i)[index])) {
+					dataPT.data[i] = 0;
+				}
+			}
+		}
+		return Math.max(1, count);
 	}
 
 	/**
@@ -109,9 +126,9 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		
 		if (variable.getType() == Node.DECISION_NODE_TYPE) {
 			DecisionNode decision = (DecisionNode) variable;
-			int statesSize = variable.getStatesSize();
-			if (decision.hasEvidence()) {
-				finding(variableList.size()-1, index, new int[variableList.size()], decision.getEvidence());
+			int statesSize = keepOpenOptions(decision, index);
+			if (decision.isMade()) {
+				finding(variableList.size()-1, index, new int[variableList.size()], decision.getChoice());
 			} else {
 				sum(index);
 				if(normalize){

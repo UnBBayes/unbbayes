@@ -8,6 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased
 
+- A change that is too large to send no longer keeps the editor from saving the ones after it. The page says that it wasn't made and goes on, in English and Portuguese. Before you delete or cut so much that it can't be undone, the page asks first (#3670).
 - An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again (#3737).
 - On a phone, or in a narrow window, the editor no longer scrolls sideways. The top bar keeps the network's name and `Share`, and its new `⋯` menu has every other command with its word, in English and Portuguese (#3645).
 - Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one (#3490).

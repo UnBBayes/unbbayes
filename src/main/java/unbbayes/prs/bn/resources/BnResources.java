@@ -44,6 +44,7 @@ public class BnResources extends ListResourceBundle {
 		{"variableTableName","Variable Table "},
 		{"inconsistencyName"," inconsistency -> "},
 		{"utilityName","Utility"},
+		{"likelihoodOnDecision","The decision {0} can''t have a likelihood. Choose one of its options, or rule one out."},
 		{"impossibleEvidence","These findings can't all be true: together they have probability 0 in this network. Remove or change one of them."},
 		{"tooImprobableEvidence","These findings are so improbable together that UnBBayes can't compute an answer. Remove or change some of them."},
 		{"noFit","UnBBayes found no probabilities that fit all of these numbers: {0}."},

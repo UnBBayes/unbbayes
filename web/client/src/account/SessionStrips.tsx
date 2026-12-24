@@ -8,7 +8,7 @@ import type { AccessEnd, DroppedEdit, Full } from '../protocol/store';
 import { Icon } from '../shell/Icon';
 import { START_PAGE } from './account';
 import { useAccount } from './AccountProvider';
-import { describeEdit } from './messages';
+import { listName } from './messages';
 
 const MY_NETWORKS = `${START_PAGE}#home-networks`;
 
@@ -66,7 +66,8 @@ export function FullStrip({ messages, full, signedIn, edits }: { messages: Messa
 
 /**
  * Says how many edits could not be made, and lists them on request, until it is closed. With the network `closed` to this
- * browser some were made just now, so it does not say that they are from while the person was signed out.
+ * browser some were made just now, so it does not say that they are from while the person was signed out. It stands with the
+ * notices over the canvas, so that neither covers the other (#3670).
  */
 export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: DroppedEdit[]; closed: boolean; onClose: () => void }) {
   const [shown, setShown] = useState(false);
@@ -75,26 +76,24 @@ export function DroppedEdits({ messages, edits, closed, onClose }: { messages: M
     return null;
   }
   return (
-    <div className="ub-toasts">
-      <div role="alert" className="ub-toast problem dropped-edits">
-        <span>{closed ? words.lostEdits(edits.length) : words.droppedEdits(edits.length)}</span>
-        <button type="button" className="ub-button" aria-expanded={shown} onClick={() => setShown(!shown)}>
-          {shown ? words.hide : words.show}
-        </button>
-        <button type="button" className="ub-icon-button" aria-label={words.close} onClick={onClose}>
-          <span aria-hidden="true">✕</span>
-        </button>
-        {shown && (
-          <ul>
-            {edits.map((op) => (
-              <li key={op.clientOpId}>
-                {describeEdit(op, words.edits)}
-                {op.why && ` (${op.why === 'changed' ? words.changedSince : words.wasDeleted(op.why.gone)})`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <div role="alert" className="ub-toast problem dropped-edits">
+      <span>{closed ? words.lostEdits(edits.length) : words.droppedEdits(edits.length)}</span>
+      <button type="button" className="ub-button" aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {shown ? words.hide : words.show}
+      </button>
+      <button type="button" className="ub-icon-button" aria-label={words.close} onClick={onClose}>
+        <span aria-hidden="true">✕</span>
+      </button>
+      {shown && (
+        <ul>
+          {edits.map((op) => (
+            <li key={op.clientOpId}>
+              {listName(op, words.edits)}
+              {op.why && ` (${typeof op.why === 'string' ? words.whyNot[op.why] : words.wasDeleted(op.why.gone)})`}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

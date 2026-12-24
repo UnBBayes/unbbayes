@@ -3,7 +3,7 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import type { Shared } from '../account/sharing';
-import type { AccessEnd, NetworkStore, DroppedEdit, Full, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
+import type { AccessEnd, NetworkStore, DroppedEdit, Full, NotMade, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
 import type { BeliefsMessage, NetworkDoc } from '../protocol/types';
 
 export interface NetworkSnapshot {
@@ -38,6 +38,8 @@ export interface NetworkSnapshot {
   signInEnded: boolean;
   /** Edits that could not be made (#3075). */
   dropped: DroppedEdit[];
+  /** Changes that were too large to send (#3670). */
+  notMade: NotMade | null;
 }
 
 export function useNetwork(store: NetworkStore): NetworkSnapshot {
@@ -63,6 +65,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       waiting: store.status !== 'ready' && store.pending.length > 0,
       signInEnded: store.signInEnded,
       dropped: store.dropped,
+      notMade: store.notMade,
     };
     const old = cache.current;
     if (
@@ -84,7 +87,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.full === next.full &&
       old.waiting === next.waiting &&
       old.signInEnded === next.signInEnded &&
-      old.dropped === next.dropped
+      old.dropped === next.dropped &&
+      old.notMade === next.notMade
     ) {
       return old;
     }

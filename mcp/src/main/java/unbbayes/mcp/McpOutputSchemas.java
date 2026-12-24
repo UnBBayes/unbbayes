@@ -105,9 +105,9 @@ public final class McpOutputSchemas {
 	/** What follows from the best choices while a decision is open (#627); null when every decision has a finding. */
 	private static JSONObject bestPlan() {
 		JSONObject node = obj("node,status", "node", str(), "status", str(), "states", list(str()),
-				"expectedUtilities", list(num()), "probabilities", list(num()), "best", list(str()), "results",
+				"expectedUtilities", list(orNull("number")), "probabilities", list(num()), "best", list(str()), "results",
 				list(obj("given,probability,expectedUtilities,best", "given", map(), "probability", num(),
-						"expectedUtilities", list(num()), "best", list(str()))),
+						"expectedUtilities", list(orNull("number")), "best", list(str()))),
 				"assumes", map(), "assumesBestOf", str(), "decision", str());
 		return obj("firstOpenDecision,nodes", "firstOpenDecision", str(), "nodes", list(node))
 				.put("type", new JSONArray().put("object").put("null"));
