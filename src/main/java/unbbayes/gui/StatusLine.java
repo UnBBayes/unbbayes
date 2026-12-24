@@ -15,6 +15,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
@@ -87,9 +88,27 @@ public class StatusLine extends JPanel {
 			return new Dimension(super.getPreferredSize().width, text.getPreferredSize().height);
 		}
 	};
+	/** Between the text and its action. */
+	private final JLabel dot = new JLabel("\u00b7");
+	private final JButton action = new JButton() {
+		private static final long serialVersionUID = 1L;
+
+		/** No taller than the text, so the line keeps its height. */
+		@Override
+		public Dimension getPreferredSize() {
+			return new Dimension(super.getPreferredSize().width, text.getPreferredSize().height);
+		}
+	};
+	/** Keeps the outline of the action off the number of warnings in a narrow line. */
+	private final Component afterAction = Box.createHorizontalStrut(UIScale.scale(8));
+	/** What the action does; null while the text has none. */
+	private transient Runnable onAction;
+	/** Where the keyboard's focus was before it came to the action, or null. */
+	private Component focusBeforeAction;
 	private final JLabel value = new JLabel();
 	private List<String> warnings = Collections.emptyList();
-	private boolean warningCountFocused;
+	/** The button that has the keyboard's focus, or null. */
+	private JButton focusedButton;
 	/** The list of warnings opened last, or null; it may be closed by now. */
 	private JPopupMenu openList;
 	/** When the mouse press happened that closed the list last ({@link MouseEvent#getWhen()}), or -1. */
@@ -132,20 +151,12 @@ public class StatusLine extends JPanel {
 				SwingUtilities.invokeLater(() -> clickClosedTheList = false);
 			}
 		});
-		warningCount.addFocusListener(new FocusListener() {
-			@Override
-			public void focusGained(FocusEvent e) {
-				warningCountFocused = true;
-				repaint();
-			}
-
-			@Override
-			public void focusLost(FocusEvent e) {
-				warningCountFocused = false;
-				repaint();
-			}
-		});
+		outlineFocus(warningCount);
+		prepareAction();
 		add(text);
+		add(dot);
+		add(action);
+		add(afterAction);
 		add(Box.createHorizontalGlue());
 		add(warningCount);
 		value.putClientProperty(HTML_DISABLE, true);
@@ -155,14 +166,107 @@ public class StatusLine extends JPanel {
 		applyTheme();
 	}
 
+	/** The action after the text: a flat button that looks like a link, for the mouse, Tab, Space and Enter. */
+	private void prepareAction() {
+		action.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+		action.setName("statusAction"); // the same in every language, for tests and picture scenarios
+		action.setFocusPainted(false); // see paintChildren
+		action.setRequestFocusEnabled(false); // a click leaves the focus where the user is working
+		action.putClientProperty(HTML_DISABLE, true);
+		action.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		// Swing gives Enter only to a dialog's default button
+		action.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0, false), "pressed");
+		action.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0, true), "released");
+		action.addActionListener(e -> {
+			Runnable chosen = onAction;
+			takeActionAway(); // first, because it works once and what it does may say something new
+			if (chosen != null) {
+				chosen.run();
+			}
+		});
+		action.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				if (e.getOppositeComponent() != null) { // null: the whole window got the focus back
+					focusBeforeAction = e.getOppositeComponent();
+				}
+			}
+		});
+		outlineFocus(action);
+		dot.setVisible(false);
+		action.setVisible(false);
+		afterAction.setVisible(false);
+	}
+
+	/** Remembers when a button has the focus, for the outline that {@link #paintChildren} draws. */
+	private void outlineFocus(JButton button) {
+		button.addFocusListener(new FocusListener() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				focusedButton = button;
+				repaint();
+			}
+
+			@Override
+			public void focusLost(FocusEvent e) {
+				focusedButton = null;
+				repaint();
+			}
+		});
+	}
+
+	/** Hides the action. If it has the keyboard's focus, the focus goes back to where it came from. */
+	private void takeActionAway() {
+		onAction = null;
+		if (action.isVisible() && focusOwner() == action) {
+			giveFocusBack(focusBeforeAction);
+		}
+		focusBeforeAction = null;
+		dot.setVisible(false);
+		action.setVisible(false);
+		afterAction.setVisible(false);
+		spaceAfterText();
+	}
+
+	/** @param before where the focus was; null, or a component that is gone, for the one before the action; a test counts the calls */
+	void giveFocusBack(Component before) {
+		if (before == null || !before.isShowing() || !before.requestFocusInWindow()) {
+			action.transferFocusBackward();
+		}
+	}
+
 	/**
-	 * Says what the last action did.
+	 * Says what the last action did, and offers one thing to do about it: <i>Nodes arranged. &middot; Undo</i>. The offer goes
+	 * when it is taken, and with the next text.
+	 *
+	 * @param message the text, as in {@link #setText(String)}
+	 * @param label   what the offer is called, such as "Undo"; null or empty for none
+	 * @param run     what it does, on the interface thread; null for no offer
+	 */
+	public void setText(String message, String label, Runnable run) {
+		setText(message);
+		if (label == null || label.isEmpty() || run == null) {
+			return;
+		}
+		onAction = run;
+		action.setText(label);
+		action.getAccessibleContext().setAccessibleName(label);
+		action.getAccessibleContext().setAccessibleDescription(getText()); // what it is about
+		dot.setVisible(true);
+		action.setVisible(true);
+		afterAction.setVisible(true);
+		spaceAfterText();
+	}
+
+	/**
+	 * Says what the last action did. An offer of the text before, such as <i>Undo</i>, goes.
 	 *
 	 * @param message the text, or null for none; it is cut with an ellipsis when there is no room, and then its tooltip
 	 *                gives it whole
 	 */
 	public void setText(String message) {
 		String before = getText();
+		takeActionAway();
 		// a blank keeps the line's height
 		text.setText(message == null || message.isEmpty() ? " " : message);
 		// fires a change of the accessible name, which is how a screen reader learns of it; the same text again, such
@@ -340,7 +444,7 @@ public class StatusLine extends JPanel {
 	@Override
 	protected void paintChildren(Graphics g) {
 		super.paintChildren(g);
-		if (!warningCountFocused || !warningCount.isVisible()) {
+		if (focusedButton == null || !focusedButton.isVisible()) {
 			return;
 		}
 		Graphics2D g2 = (Graphics2D) g.create();
@@ -349,7 +453,7 @@ public class StatusLine extends JPanel {
 		float width = UIScale.scale(2f);
 		g2.setStroke(new BasicStroke(width));
 		float out = UIScale.scale(3f) + width / 2; // the middle of the stroke
-		Rectangle b = warningCount.getBounds();
+		Rectangle b = focusedButton.getBounds();
 		float arc = UIScale.scale(8f);
 		g2.draw(new RoundRectangle2D.Float(b.x - out, b.y - out, b.width + 2 * out, b.height + 2 * out, arc, arc));
 		g2.dispose();
@@ -374,8 +478,13 @@ public class StatusLine extends JPanel {
 		Font font = font();
 		text.setFont(font);
 		text.setForeground(palette.mutedText());
-		// room for the button's focus outline when the text is cut
-		text.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(12)));
+		spaceAfterText();
+		dot.setFont(font);
+		dot.setForeground(palette.mutedText());
+		dot.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(7))); // outside the outline of the action
+		action.setFont(font);
+		action.setForeground(palette.accent());
+		action.setMargin(new Insets(0, 1, 0, 1));
 		value.setFont(font);
 		value.setForeground(palette.mutedText());
 		value.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), 0, 0));
@@ -383,6 +492,11 @@ public class StatusLine extends JPanel {
 		warningCount.setForeground(palette.warning());
 		warningCount.setIconTextGap(UIScale.scale(5));
 		warningCount.setMargin(new Insets(0, 4, 0, 4));
+	}
+
+	/** Room for the focus outline of the button beside the text when the text is cut; the dot stands closer. */
+	private void spaceAfterText() {
+		text.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(onAction == null ? 12 : 8)));
 	}
 
 	private static Font font() {
@@ -408,6 +522,11 @@ public class StatusLine extends JPanel {
 	/** @return the button with the number of warnings, for tests */
 	JButton getWarningCount() {
 		return warningCount;
+	}
+
+	/** @return the button with the text's action, for tests */
+	JButton getAction() {
+		return action;
 	}
 
 	/** @return the list of warnings opened last, or null once the warnings changed, for tests */
