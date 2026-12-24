@@ -296,8 +296,9 @@ public class MainTest {
 		for (int k = 0; k < expected.length; k++) { // every state: an answer that lost one can still sum to one
 			assertEquals(readings.length + " findings, state " + k, expected[k], got.getJSONArray("probabilities").getDouble(k), 1e-4);
 		}
-		if (readings.length >= 400 && readings[0] == 0 && readings[1] == 0) { // zeros first: beyond the floats for certain
-			assertTrue("the output says that the pass in double precision answered: " + got, got.getJSONArray("warnings").toString().contains("answered in double precision"));
+		// a core with #2923 finds these answers itself; an older one needs the pass in double precision, and the output says so. No other warning.
+		for (Object warning : got.getJSONArray("warnings")) {
+			assertTrue("only the pass in double precision may be reported: " + got, warning.toString().startsWith("answered in double precision"));
 		}
 	}
 
@@ -360,6 +361,17 @@ public class MainTest {
 				assertEquals("not listed as a query that was not built, so the command exits 1", null, Main.notBuiltReason(e));
 			}
 		}
+	}
+
+	/** #2712: floats that differ from the pass in logarithms are replaced by its answer, and the output says so; floats that agree stay, silently. */
+	@Test
+	public void theSecondPassReplacesFloatsThatDiffer() {
+		java.util.List<String> warnings = new java.util.ArrayList<String>();
+		double[] right = { 0.25, 0.75 }, floats = { 0.25000001, 0.74999999 };
+		assertTrue(RoundTrip.choose("Wet(site)", floats, right, null, warnings) == floats);
+		assertTrue(warnings.toString(), warnings.isEmpty());
+		assertTrue(RoundTrip.choose("Wet(site)", new double[] { 0, 1 }, right, null, warnings) == right);
+		assertTrue(warnings.toString(), warnings.size() == 1 && warnings.get(0).startsWith("answered in double precision"));
 	}
 
 	/** #2712: the error names the reason, and what the user can do about it (Uber TL's condition on #2915). */

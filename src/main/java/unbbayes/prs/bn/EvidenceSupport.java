@@ -96,7 +96,7 @@ final class EvidenceSupport {
 			}
 			boolean[] states = statesLeft((TreeVariable) node);
 			if (states != null) {
-				int[] position = positions(cells, Arrays.<INode>asList(node));
+				int[] position = LogPropagation.positions(cells, Arrays.<INode>asList(node));
 				for (int i = 0; i < possible.length; i++) {
 					possible[i] = possible[i] && states[position[i]];
 				}
@@ -108,11 +108,11 @@ final class EvidenceSupport {
 			PotentialTable shared = separator == null ? null : separator.getProbabilityFunction();
 			// with nothing in common, the child only says whether it is possible at all
 			boolean[] message = new boolean[shared == null || shared.variableCount() == 0 ? 1 : shared.tableSize()];
-			int[] position = positions(child.getProbabilityFunction(), variables(shared));
+			int[] position = LogPropagation.positions(child.getProbabilityFunction(), LogPropagation.variables(shared));
 			for (int i = 0; i < below.length; i++) {
 				message[position[i]] |= below[i];
 			}
-			int[] here = positions(cells, variables(shared));
+			int[] here = LogPropagation.positions(cells, LogPropagation.variables(shared));
 			for (int i = 0; i < possible.length; i++) {
 				possible[i] = possible[i] && message[here[i]];
 			}
@@ -121,18 +121,10 @@ final class EvidenceSupport {
 	}
 
 	private static void keep(boolean[] possible, PotentialTable cells, boolean[] allowed, PotentialTable table) {
-		int[] position = positions(cells, variables(table));
+		int[] position = LogPropagation.positions(cells, LogPropagation.variables(table));
 		for (int i = 0; i < possible.length; i++) {
 			possible[i] = possible[i] && allowed[position[i]];
 		}
-	}
-
-	private static List<INode> variables(PotentialTable table) {
-		List<INode> variables = new ArrayList<INode>();
-		for (int i = 0; table != null && i < table.variableCount(); i++) {
-			variables.add(table.getVariableAt(i));
-		}
-		return variables;
 	}
 
 	/** The states that the finding of a node leaves; null if the node has none. */
@@ -146,34 +138,5 @@ final class EvidenceSupport {
 			left[i] = vector != null ? vector[i] > 0 : (i == node.getEvidence()) != node.isNegativeFinding();
 		}
 		return left;
-	}
-
-	/**
-	 * For each cell of a table: the position of its states in a smaller table over some of its variables, given in the
-	 * order of the smaller table. The first variable of a table changes fastest.
-	 */
-	private static int[] positions(PotentialTable cells, List<INode> variables) {
-		int count = cells.variableCount();
-		int[] step = new int[count]; // how far one more state of this variable moves in the smaller table
-		int size = 1;
-		for (INode variable : variables) {
-			step[cells.getVariableIndex((Node) variable)] = size;
-			size *= variable.getStatesSize();
-		}
-		int[] ret = new int[cells.tableSize()];
-		int[] state = new int[count];
-		int position = 0;
-		for (int i = 0; i < ret.length; i++) {
-			ret[i] = position;
-			for (int v = 0; v < count; v++) {
-				position += step[v];
-				if (++state[v] < cells.getVariableAt(v).getStatesSize()) {
-					break;
-				}
-				position -= step[v] * state[v];
-				state[v] = 0;
-			}
-		}
-		return ret;
 	}
 }
