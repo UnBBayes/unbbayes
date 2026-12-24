@@ -41,12 +41,14 @@ public class ClassWithoutItsParentTest {
 		assertEquals(Collections.emptyList(), codes());
 	}
 
-	/** Two classes are each below the other. */
+	/** Two classes are each below the other, and a message names both. */
 	@Test(timeout = TIME_LIMIT)
 	public void parentsInACircle() throws Exception {
 		ObjectEntityContainer entities = open(subclass("#A1", "#A2") + subclass("#A2", "#A1"));
 		assertNotNull(entities.getObjectEntityByName("A1"));
 		assertNotNull(entities.getObjectEntityByName("A2"));
+		assertEquals(Collections.singletonList(ReadingWarnings.SAME_TYPE), codes());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": A1, A2."));
 	}
 
 	/** The classes of PR-OWL 2 Decision describe nodes: they aren't types of the model. */
