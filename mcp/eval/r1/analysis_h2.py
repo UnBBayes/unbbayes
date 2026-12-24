@@ -154,7 +154,7 @@ def closed(line):
 
 
 def all_in(lines, blocks=None, task="T1"):
-    """The T1 lines (or T2's, which has one block of 100 questions) of the questions this model answers, after checking that its last run is in: nobody looks at a part of a
+    """The T1 lines (or those of T2 or T4, which have one block) of the questions this model answers, after checking that its last run is in: nobody looks at a part of a
     model's results. Every primary arm that asks a model must have a line for every run of the runner's schedule: three runs
     of each question for a closed model; for an open one, the run at temperature 0 and the two at 0.7 on a fifth of the
     questions. The questions are the first 210, or 420 for the models of models.T1_BLOCKS_OF. `blocks=1` leaves out the second
@@ -169,7 +169,7 @@ def all_in(lines, blocks=None, task="T1"):
     there = {}
     for l in lines:
         there.setdefault(l["arm"], set()).add((l["seed"], l["item"]))
-    for arm in sorted((set(arms.PRIMARY) - {"engine"}) | set(there)):
+    for arm in sorted((set(runner.ARMS_OF[task]) - {"engine"}) | set(there)):
         missing = due - there.get(arm, set())
         if missing:
             raise results.ResultError("%s has no line yet for %d of its %d runs, on %d questions: no analysis before a model's last run"
