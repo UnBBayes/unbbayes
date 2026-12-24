@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.IResidentNode;
@@ -16,7 +17,6 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 import unbbayes.util.Debug;
-import java.util.function.BooleanSupplier;
 
 /**
  * Runs MEBN queries without a GUI (issue #346): fills a knowledge base from an MTheory and its
