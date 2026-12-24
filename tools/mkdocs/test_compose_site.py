@@ -67,6 +67,20 @@ class ManifestRulesTest(unittest.TestCase):
             self.assertTrue(g.startswith("docs/") and g.endswith(".md"), "%s: %s is not a docs page glob" % (name, g))
         prefixes = [p["tag_prefix"] for p in manifest["products"]]
         self.assertEqual(len(prefixes), len(set(prefixes)))
+        self.assertEqual([], compose_site.undecided(manifest))
+
+    def test_an_entry_that_outlives_its_core_version_must_be_decided(self):
+        """The Assistant's beta takes over pages that the core's tag has too (#1063)."""
+        def at(site, decide_by="4.53.0"):
+            entry = {"name": "assistant", "tag": "assistant-v4.52.0-beta1", "decide_by": decide_by}
+            return compose_site.undecided({"site": {"tag": site}, "products": [{"name": "web", "tag": "web-v1.0.0"}, entry]})
+        for site in ("v4.51.0", "v4.52.0", "docs-v4.52.0.1", "v4.52.10"):
+            self.assertEqual([], at(site), site)
+        for site in ("v4.53.0", "docs-v4.53.0", "v4.53.1", "v4.100.0", "v5.0.0"):
+            self.assertEqual(1, len(at(site)), site)
+        self.assertIn("assistant: its pages still come from assistant-v4.52.0-beta1", at("v4.53.0")[0])
+        with self.assertRaises(compose_site.ComposeError):
+            at("v4.52.0", decide_by="beta 2")
 
     def test_an_api_page_comes_from_the_same_release_as_its_tutorial(self):
         """docs/pt/medg-api.md came from the core's tag, and docs/pt/medg.md from the plug-ins' (#2755)."""
@@ -216,8 +230,8 @@ class ComposeCase(unittest.TestCase):
     LEARNING = {"name": "learning", "tag": "learning-v1.15.0", "tag_prefix": "learning-v",
                 "pages": ["docs/tutorials/learning*.md"]}
 
-    def compose(self, products):
-        manifest = {"site": {"tag": "docs-v1", "tag_prefixes": ["docs-v"]}, "products": products}
+    def compose(self, products, site="docs-v1"):
+        manifest = {"site": {"tag": site, "tag_prefixes": ["docs-v"]}, "products": products}
         out = Path(self.tmp.name, "out")
         cwd = Path.cwd()
         import os
@@ -245,6 +259,11 @@ class ComposeTest(ComposeCase):
         with self.assertRaises(compose_site.ComposeError) as e:
             self.compose([self.LEARNING, other])
         self.assertIn("docs/tutorials/learning.md is claimed by two products, learning", str(e.exception))
+
+    def test_an_undecided_product_stops_the_compose(self):
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([dict(self.LEARNING, decide_by="1.0.0")], site="docs-v1.0.0")
+        self.assertIn("learning: its pages still come from learning-v1.15.0", str(e.exception))
 
     def test_a_nav_page_missing_from_the_composed_tree_fails(self):
         # a later learning tag whose nav names a page its globs cover, but that the tag doesn't have
