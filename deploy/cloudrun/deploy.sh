@@ -136,7 +136,8 @@ if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   exit 1
 fi
 echo "deploying release $RELEASE_TAG ($(git rev-parse --short HEAD)) to project $PROJECT${PREVIEW:+ as a no-traffic preview, tag $PREVIEW}${GATE:+ as the gate copy $GATE_SERVICE}${BUILD:+: only the image}"
-TAG="${TAG:-$(git rev-parse --short HEAD)}"
+# Always the commit, never a TAG from the environment: an image that exists under this name is used without a build.
+TAG="$(git rev-parse --short HEAD)"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
 
 # The build config goes in a real file: gcloud refuses --tag together with --config, and a

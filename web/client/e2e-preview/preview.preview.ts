@@ -110,6 +110,10 @@ test.afterAll(async ({}, testInfo) => {
     created: made.length, deleted, deleteAllowed: before.deleteAllowed, grew,
   }, null, 2));
   console.log(`store of ${store}: ${countBefore} before, ${after.count} after (limit ${after.limit}); this run made ${made.length}, deleted ${deleted}`);
+  if (grew === null && elsewhere) {
+    throw new Error(`the number of networks on ${store} could not be read (before: ${countBefore}, after: ${after.count}), so nothing `
+      + 'shows that this run left it alone. Is PREVIEW_STORE_URL the live server?');
+  }
   if (grew !== null && grew > 0 && elsewhere) {
     throw new Error(`the store of ${store} grew by ${grew} during this run, which made its ${made.length} network(s) on ${baseURL}. `
       + 'A visitor may have made one there: run again, and look closer if it grows each time.');

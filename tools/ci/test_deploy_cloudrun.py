@@ -225,6 +225,27 @@ class DeployScriptTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("still exists" in result.stderr, gate == "1", (env, gate))
 
+    def test_a_tag_in_the_environment_does_not_choose_the_image(self):
+        for env in ({"PREVIEW": "v110"}, {"GATE": "1"}):
+            result, calls = self.run_script(TAG="other", STUB_IMAGE="1", **env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=self.repo, capture_output=True, text=True).stdout.strip()
+            deployed = calls if "PREVIEW" in env else (self.tmp / "service.yaml").read_text()
+            self.assertIn("/unbbayes-web:%s\n" % sha, deployed.replace(" --", "\n--").replace(" \n", "\n"))
+            self.assertNotIn("unbbayes-web:other", calls + deployed)
+
+    def test_the_gate_copys_server_has_the_live_ones_limits_and_probes(self):
+        def rest(path):
+            """The server's part of a service file without comments, names, environment and the copy's own lines."""
+            text = re.sub(r"(?m)\s*#.*$", "", path.read_text()).split("- name: database\n")[0]
+            text = re.sub(r"(?ms)^          env:\n.*?(?=^          startupProbe:)", "", text)
+            own = r"\s*(- name: server|(- )?image:.*|name: unbbayes-web.*|serviceAccountName:.*|run.googleapis.com/(execution-environment|container-dependencies):.*)"
+            return [line for line in text.splitlines() if line.strip() and not re.fullmatch(own, line)]
+        live = rest(LIVE)
+        for word in ("memory: 1Gi", "timeoutSeconds: 3600", "startupProbe:", "livenessProbe:"):
+            self.assertTrue(any(word in line for line in live), word)
+        self.assertEqual(live, rest(GATE))
+
     def test_the_gate_copys_server_is_set_up_like_the_live_one(self):
         live, gate = settings(LIVE.read_text()), settings(GATE.read_text())
         self.assertGreater(len(live), 12)
