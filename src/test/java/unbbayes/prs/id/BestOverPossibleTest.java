@@ -2,6 +2,7 @@ package unbbayes.prs.id;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -18,6 +19,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTree;
@@ -214,6 +216,97 @@ public class BestOverPossibleTest {
 		}
 	}
 
+	/** With y already decided, x isn't an option any more, so it doesn't matter that its findings were lost. */
+	@Test
+	public void aCombinationThatIsNoLongerOpen() throws Exception {
+		four(1e-30);
+		DecisionNode d1 = (DecisionNode) net.getNode("D1");
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		((DecisionNode) net.getNode("D2")).addFinding(1);
+		for (int i = 0; i < 4; i++) {
+			((ProbabilisticNode) net.getNode("F" + i)).addFinding(0);
+		}
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertArrayEquals(new double[] { -30, -40 }, numbers(d1), 1e-4);
+	}
+
+	/**
+	 * Where nothing is ruled out, the numbers are the products of the tables to the last bit: a division by a probability that isn't
+	 * exactly 1 could make one of two equal options look better. That also holds for a decision that is made, whose other options are
+	 * 0 in the tables, and after findings that did rule something out are taken back.
+	 */
+	@Test
+	public void nothingIsDividedWhenNothingIsRuledOut() throws Exception {
+		int different = 0;
+		for (int run = 0; run < 50; run++) {
+			Random random = new Random(run);
+			setUp();
+			DecisionNode d1 = add(new DecisionNode(), "D1", 3);
+			DecisionNode d2 = add(new DecisionNode(), "D2", 3, d1);
+			ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
+			ProbabilisticNode seen = add(new ProbabilisticNode(), "F", 2, a, d1, d2);
+			ProbabilisticNode rulesOut = add(new ProbabilisticNode(), "G", 2, d2);
+			UtilityNode u = add(new UtilityNode(), "U", 0, a, d1, d2);
+			fill(random, a, 0);
+			fill(random, seen, 0);
+			set(rulesOut, 0, 1, .3, .7, .6, .4);
+			for (int i = 0; i < table(u).tableSize(); i++) {
+				table(u).setValue(i, random.nextInt(100) - 100);
+			}
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+			algorithm.run();
+			double[] compiled = numbers(d1);
+
+			seen.addFinding(0);
+			algorithm.propagate();
+			different += productsOfTheTable(d1);
+
+			net.initialize();
+			d2.addFinding(1);
+			seen.addFinding(0);
+			algorithm.propagate();
+			different += productsOfTheTable(d1);
+
+			net.initialize();
+			rulesOut.addFinding(0);
+			algorithm.propagate();
+			assertTrue(((Clique) d1.getAssociatedClique()).hasUnevenOptions());
+			net.initialize();
+			assertFalse(((Clique) d1.getAssociatedClique()).hasUnevenOptions());
+			assertArrayEquals("run " + run, compiled, numbers(d1), 0);
+
+			seen.addFinding(0);
+			algorithm.propagate();
+			different += productsOfTheTable(d1);
+		}
+		assertTrue("the division would change no bit in these networks", different > 0);
+	}
+
+	/**
+	 * Checks that the numbers of an open decision are the largest products, not divided by anything.
+	 * @return how many of them the division would change
+	 */
+	private static int productsOfTheTable(DecisionNode decision) {
+		Clique clique = (Clique) decision.getAssociatedClique();
+		PotentialTable products = (PotentialTable) clique.getUtilityTable().clone();
+		products.directOpTab(clique.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
+		UtilityTable divided = (UtilityTable) products.clone();
+		List<Node> others = new ArrayList<Node>(clique.getNodesList());
+		others.remove(decision);
+		for (Node other : others) {
+			products.removeVariable(other);
+		}
+		divided.directOpTab(divided.removeVariables(others, clique.getProbabilityFunction()), PotentialTable.DIVISION_OPERATOR);
+		int different = 0;
+		for (int i = 0; i < decision.getStatesSize(); i++) {
+			assertEquals(products.getValue(i), decision.getMarginalAt(i), 0);
+			different += divided.getValue(i) != products.getValue(i) ? 1 : 0;
+		}
+		return different;
+	}
+
 	@Test
 	public void theSameFindingsWithARealZero() throws Exception {
 		assertArrayEquals(new double[] { -30, -40 }, observeFour(0), 1e-4);
@@ -292,6 +385,12 @@ public class BestOverPossibleTest {
 	}
 
 	private double[] observeFour(double other) throws Exception {
+		ProbabilisticNode[] seen = four(other);
+		observeFirstStates(seen);
+		return numbers(net.getNode("D1"));
+	}
+
+	private ProbabilisticNode[] four(double other) throws Exception {
 		DecisionNode d1 = add(new DecisionNode(), "D1", 2);
 		DecisionNode d2 = add(new DecisionNode(), "D2", 2, d1);
 		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
@@ -304,8 +403,7 @@ public class BestOverPossibleTest {
 			set(seen[i], withS0, 1 - withS0, withS1, 1 - withS1, .5, .5, .5, .5);
 		}
 		set(add(new UtilityNode(), "U", 0, d1, d2), -10, -20, -30, -40);
-		observeFirstStates(seen);
-		return numbers(d1);
+		return seen;
 	}
 
 	/** Random networks with two or three decisions, against adding up all combinations. */

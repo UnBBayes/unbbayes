@@ -22,7 +22,10 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;
 
-	/** True if a table read in this propagation has a combination of options under which the findings are impossible (#3520). */
+	/**
+	 * True if a table read since {@link #initBeliefs()} has a combination of options under which the findings are impossible (#3520).
+	 * More findings can't make it possible again: only {@link #initBeliefs()} does, which restores the tables.
+	 */
 	private transient boolean unevenOptions;
 
 	@Override
@@ -34,14 +37,12 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
 	@Override
 	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
-		unevenOptions = false;
 		super.consistency(rootClique, isToContinueOnEmptySep);
 		tellCliques();
 	}
 
 	/** A combination that is impossible in one clique changes the scales in others, so all of them get the same answer. */
 	private void tellCliques() {
-		unevenOptions = false;	// a table can have been restored since it was read
 		for (Clique clique : getCliques()) {
 			readOptions(clique);
 		}
