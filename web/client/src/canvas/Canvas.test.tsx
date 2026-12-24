@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { AccountProvider } from '../account/AccountProvider';
 import { messagesFor } from '../i18n';
 import { NetworkStore } from '../protocol/store';
 import { FakeSocket } from '../test/fakeSocket';
@@ -74,6 +75,46 @@ describe('Canvas', () => {
       ],
     });
   }
+
+  it('offers a guest to sign in for a limit, once, and keeps the network as it was (#1348)', async () => {
+    const guest = {
+      networksUsed: 1,
+      keptDays: 7,
+      limits: { networks: 3, nodes: 50, compileCells: 1_000_000, importBytes: 262_144 },
+      signedInLimits: { networks: 200, nodes: 1000, compileCells: 10_000_000, importBytes: 5_242_880 },
+    };
+    const fetcher = ((path: string) =>
+      Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: false, providers: [], guest }))) as typeof fetch;
+    const messages = messagesFor('en');
+    render(
+      <AccountProvider messages={messages} fetcher={fetcher}>
+        <Canvas store={store} messages={messages} fitView={false} />
+      </AccountProvider>,
+    );
+    act(join);
+    // the banner is for a guest's network only
+    await screen.findByRole('button', { name: 'Sign in' });
+    expect(screen.queryByRole('complementary', { name: 'Guest' })).toBeNull();
+    act(() => socket.push({ type: 'ready', networkId: 'n1', version: 3, guest: true }));
+    expect(screen.getByRole('complementary', { name: 'Guest' })).toBeTruthy();
+
+    act(() => void store.edit('add_node', { name: 'X', states: ['a', 'b'] }));
+    const sent = socket.sent.find((m) => m.action === 'add_node')!;
+    const error = { code: 'login_required', message: 'm', hint: 'h', guestLimit: 'nodes' };
+    act(() => socket.push({ type: 'rejected', networkId: 'n1', version: 3, clientOpId: sent.clientOpId, logged: false, duplicate: false, error }));
+    expect(screen.getByRole('dialog').textContent).toContain('Guest networks can have up to 50 nodes.');
+    expect(store.view()!.nodes).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+
+    // too large to compile: the dialog once, and the reason stays on the canvas
+    const beliefs = { type: 'beliefs', networkId: 'n1', version: 3, error: { ...error, guestLimit: 'compile' } };
+    act(() => socket.push(beliefs));
+    expect(screen.getByRole('dialog').textContent).toContain('too large for a guest to compile');
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    act(() => socket.push(beliefs));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('too large for a guest to compile'))).toBe(true);
+  });
 
   it('shows the network with its belief bars and the connection status', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);

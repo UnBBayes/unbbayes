@@ -55,7 +55,7 @@ from .importer import WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _KINDS,
-    MAIN,
+    OWN,
     ForeignKey,
     Loaded,
     RawDatabase,
@@ -708,7 +708,7 @@ class _Checker:
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
         raw, ids = self.db.tables[t], self.identifiers(t)
-        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), MAIN)[0] for c in raw.columns if c not in ids}
+        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0] for c in raw.columns if c not in ids}
         return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
 
     def empty_values(self) -> set[tuple[str, str]]:
@@ -740,7 +740,7 @@ class _Checker:
                 cells = self.db.tables[t].data[c]
                 encode = _encode_numeric if kind == "numeric" else _encode_categorical
                 empty = any(map(_is_missing, cells))
-                state, labels, more = encode(cells, ~mask, MAIN)  # groups and frequent values as the learner has them
+                state, labels, more = encode(cells, ~mask, OWN)  # groups and frequent values as the learner has them
                 merged = kind == "categorical" and bool(more)
                 outs = np.bincount(state[mask], minlength=len(labels)).tolist()
                 kept = np.bincount(state[~mask], minlength=len(labels)).tolist()
@@ -757,7 +757,7 @@ class _Checker:
 
 
 def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tuple[Loaded, list[dict]]:
-    """The kept rows and tables in the learner's data model, by the evaluation's own rules for columns; and how each column
+    """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
     is treated, in the order to start with."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
     tables, new_row = {}, {}
@@ -775,7 +775,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
     fks = [k.fk for k in links if named.get(k.name) is k]
     given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
     db = RawDatabase(ch.db.name, tables, fks)
-    ld = preprocess(db, MAIN, links=given)
+    ld = preprocess(db, OWN, links=given)
     for n in ld.notes:
         if (n["table"], n["column"]) in dropped:
             n["reason"] = "it has empty values, and you chose not to learn it"
@@ -808,7 +808,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
     return ld, facts
 
 
-def _kinds(labels: list[str], kind: str, empty: bool, merged: bool, rules: Rules = MAIN) -> list[str]:
+def _kinds(labels: list[str], kind: str, empty: bool, merged: bool, rules: Rules = OWN) -> list[str]:
     """What each state is: a ``value``, a ``group`` of numbers, ``other`` or ``missing``. A value can be called *other* too."""
     found = ["group" if kind == "numeric" else "value"] * len(labels)
     if empty:

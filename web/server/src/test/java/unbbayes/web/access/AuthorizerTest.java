@@ -60,6 +60,30 @@ class AuthorizerTest {
 		return new Caller(kind, principal, "", "192.0.2.1", Set.of());
 	}
 
+	/** Each role a share link can give, to an account, a guest and a visitor alike, on private networks only. */
+	@Test
+	void aShareLinkAddsToWhatItsHolderMayDo() {
+		var auth = new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", "on"));
+		String own = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		for (LinkGrants.Role role : LinkGrants.Role.values()) {
+			Authorizer shared = new Authorizer(auth, networks, (network, holders) -> holders.contains("holder")
+					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, "Ana")) : Optional.empty());
+			for (Caller who : new Caller[] { OTHER, GUEST, NOBODY }) {
+				Caller holder = new Caller(who.kind(), who.principalId(), "", who.clientKey(), Set.of(), Set.of("holder"));
+				assertEquals("ok", ask(shared, holder, own, Need.READ, null));
+				assertEquals(role == LinkGrants.Role.EDITOR ? "ok" : "forbidden_role", ask(shared, holder, own, Need.EDIT, null));
+				assertEquals("forbidden_role", ask(shared, holder, own, Need.MANAGE, null));
+				assertEquals(who == OTHER ? "user:" + OTHER.principalId() : "link:g1",
+						shared.author(shared.on(holder, own), "anonymous"));
+				assertEquals("unknown_network", ask(shared, who, own, Need.READ, null), "without having opened it");
+				assertEquals(who == GUEST ? "ok" : "unknown_network", ask(shared, holder, guests, Need.READ, null));
+				assertEquals(holder, shared.on(holder, guests), "no link opens a guest's network");
+			}
+			assertTrue(shared.sharedWith(OWNER, own).isEmpty());
+		}
+	}
+
 	@AfterEach
 	void shutDown() {
 		networks.shutdown();

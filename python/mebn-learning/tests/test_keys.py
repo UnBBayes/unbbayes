@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from test_owndata import by_table, counts, folder, pick
+from test_owndata import HOURS, by_table, counts, facts, folder, pick
 
 from mebn_learning import keys, owndata
 from mebn_learning.cli import main
@@ -100,6 +100,26 @@ def test_a_country_called_na_is_a_part_like_any_other(tmp_path):
     ]
     (empty,) = (p for p in c.report["problems"] if p["problem"] == "empty-key")
     assert {(w["value"], w["rows"]) for w in empty["written_as"]} == {("NA", 1), ("null", 1)}
+
+
+def test_a_link_of_several_columns_and_a_group_that_no_row_is_in(tmp_path):
+    """The last group of ``hours`` has no row (#3250). Two rows are left out for their link, one of them over the cap."""
+    where = [w.rsplit(",", 1)[0] for w in WEATHER[1:]]
+    flight = ["id,airport,day,hour,hours", *(f"{i},{where[i % 4]},{h}" for i, h in enumerate(HOURS))]
+    src, run = flights(tmp_path, flight=[*flight, "98,JFK,9,9,60", "99,LGA,,6,12"]), tmp_path / "run"
+    c = check_to_folder(src, run)
+    assert counts(c.report) == {("empty-key", "Flight", *PARTS): 1, ("unmatched-key", "Flight", *PARTS): 1}
+    (k,) = c.report["links"]
+    assert (k["used"], k["match"], by_table(c.report)["Flight"]) == (True, 20, (20, 2))
+    assert [(s["is"], s["rows"]) for s in facts(c.report)["Flight", "hours"]["states"]] == [("group", 7), ("group", 13)]
+    (gone,) = (t for t in c.report["who_is_left_out"] if t["table"] == "Flight")
+    (hours,) = (x for x in gone["columns"] if x["column"] == "hours")
+    assert [s["state"] for s in hours["states"]] == c.loaded.labels["Flight.hours"]
+    assert [(s["left_out"], s["kept"]) for s in hours["states"]] == [(50, 35), (50, 65)]
+    assert main(["learn", str(run / "data"), "--out", str(tmp_path / "out")]) == 0
+    learned = json.loads((tmp_path / "out" / "theory.json").read_text())["families"]["Flight.hours"]
+    assert [len(row) for row in learned["map"]["table"]] == [2] * len(learned["map"]["table"])
+    assert [a["attr"] for a in learned["arcs"]] == ["Weather.rain"]
 
 
 def test_the_parts_go_by_the_order_of_the_named_columns(tmp_path):

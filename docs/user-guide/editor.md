@@ -251,7 +251,7 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
 - **File > Recent Files** lists the files opened before.
 - **Closing a network with unsaved changes** asks *Save changes to asia.net?*, with **Save**, **Don't save** and
   **Cancel**. A change counts by content: what you change and change back is not a change, and neither are compiling
-  and evidence. If the file can't be written, the window stays open.
+  and evidence. If the file can't be written, the window stays open. A MEBN model asks too, from MEBN 1.24.0 on.
 - **When a format can't keep a change**, the question comes back after saving and says what is missing. A `.net` file,
   for example, has no size for a single node; **Save as...** `.xml` keeps it.
 - **Quitting** asks one question that lists every network with changes, each with **Save it** checked. The button says
