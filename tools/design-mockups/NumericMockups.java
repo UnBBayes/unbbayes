@@ -58,6 +58,8 @@ public final class NumericMockups {
 			s.put("26-today-accuracy", NumericMockups::todayAccuracy);
 			s.put("27-today-too-large", NumericMockups::todayTooLarge);
 			s.put("28-today-all-cases", NumericMockups::todayAllCases);
+			s.put("29-one-step", NumericMockups::oneStep);
+			s.put("30-whole-numbers", NumericMockups::whole);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -330,10 +332,18 @@ public final class NumericMockups {
 		boolean point = v.seen != null && v.seen[0] == v.seen[1];
 		if (v.seen != null) {
 			CoreMockups.check(g, x + w - 16, y + 16);
-			curve(g, plot, before().temp, v.lo, v.hi, top(before().temp), DesignKit.p.mutedText(), false);
+			double[] prior = was != null ? was : before().temp;
+			curve(g, plot, prior, v.lo, v.hi, top(prior), DesignKit.p.mutedText(), false);
 			double a = plot.getX() + plot.getWidth() * (v.seen[0] - v.lo) / (v.hi - v.lo), b = plot.getX() + plot.getWidth() * (v.seen[1] - v.lo) / (v.hi - v.lo);
 			g.setColor(point ? ev : DesignKit.alpha(ev, 70));
 			g.fill(new Rectangle2D.Double(point ? a - 1.5 : a, plot.getY(), point ? 3 : b - a, plot.getHeight()));
+		} else if (v.p == null && bars != null) {
+			bars(g, plot, false);
+			words(g, v.label, x + w - 12, y + 20, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
+			words(g, t("average ", "média ") + one(barMean()), x + w / 2, y + 101, Font.BOLD, 12f, DesignKit.p.text(), 0);
+			words(g, "0", plot.getX(), y + 101, Font.PLAIN, 11f, DesignKit.p.mutedText(), -1);
+			words(g, "" + (bars.length - 1), plot.getMaxX(), y + 101, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
+			return;
 		} else if (v.p == null) {
 			flatSteps(g, plot);
 			g.setColor(DesignKit.outline());
@@ -343,7 +353,7 @@ public final class NumericMockups {
 			words(g, "20", plot.getMaxX(), y + 101, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
 			return;
 		} else {
-			words(g, v.label, x + w - 12, y + 20, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
+			words(g, v.label, x + w - 12, y + 20, v.label != null && v.label.startsWith("!") ? Font.BOLD : Font.PLAIN, 11f, v.label != null && v.label.startsWith("!") ? DesignKit.p.warning() : DesignKit.p.mutedText(), 1);
 			curve(g, plot, v.p, v.lo, v.hi, top(v.p), DesignKit.p.accent(), true);
 			double m = plot.getX() + plot.getWidth() * (mean(v.p) - v.lo) / (v.hi - v.lo);
 			g.setColor(DesignKit.p.text());
@@ -1139,7 +1149,7 @@ public final class NumericMockups {
 		PlugInKit.Node a = new PlugInKit.Node("G", age, CH, .5, .25).rows(new Object[] { "", 0d }).sel(), f = new PlugInKit.Node("F", faulty(), CH, .5, .7).rows(new Object[] { CoreMockups.yes(), bad }, new Object[] { CoreMockups.no(), 1 - bad });
 		Net net = new Net(List.of(a, f), List.of(new PlugInKit.Arc("G", "F")), Map.of("G", new Num(null, 0, 20, years, null, "")));
 		String most = "5" + t(" to ", " a ") + "10" + years;
-		JComponent list = CoreMockups.top(DesignKit.column(DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, bellIcon(), age, most, true), DesignKit.item(0, DesignKit.glyph(CH), faulty(), best(bad, false), false)));
+		JComponent list = CoreMockups.top(DesignKit.column(DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, bellIcon(), age, t("5 to 10, ", "5 a 10, ") + DesignKit.percent(.4), true), DesignKit.item(0, DesignKit.glyph(CH), faulty(), best(bad, false), false)));
 		JComponent plot = DesignKit.wide(MebnLearningMockups.draw(254, 112, g -> {
 			flatSteps(g, new Rectangle2D.Double(1, 6, 252, 82));
 			for (double v : AGE[0]) {
@@ -1275,5 +1285,99 @@ public final class NumericMockups {
 		page.add(c);
 		page.add(DesignKit.fixed(CoreMockups.framed(CoreMockups.inspector(t("Group of Dyspnoea?", "Grupo de Dispneia?"), in.toArray(new JComponent[0])), 1, 0), 284), BorderLayout.EAST);
 		return AssistantMockups.window(false, new String[] { t("Start", "Início"), "asia.net", t("Junction tree   ", "Árvore de junção   ") }, 2, page, t("Junction tree · 6 cliques, 5 separators, 40 numbers", "Árvore de junção · 6 cliques, 5 separadores, 40 números"), null);
+	}
+
+	// ---- 29: evidence that falls in one wide step ----
+
+	/** The curve before any evidence of an observed node, when it isn't the machine's Temperature. */
+	static double[] was;
+
+	static double[] bell(double m, double sd, double from) {
+		double[] p = new double[TN];
+		double sum = 0;
+		for (int i = 0; i < TN; i++) {
+			double x = (i + .5) * STEP;
+			p[i] = x < from ? 0 : normal(x, m, sd);
+			sum += p[i];
+		}
+		for (int i = 0; i < TN; i++) {
+			p[i] /= sum;
+		}
+		return p;
+	}
+
+	/** Temperature is normal (80, 15) in 32 steps, and a reading of it, with standard deviation 2, shows 130. The last step is 107.9 to 200. */
+	static JComponent oneStep() {
+		double[] now = bell(80, 15, 107.94), before = bell(80, 15, 0);
+		was = bell(80, Math.sqrt(229), 0);
+		String reading = t("Reading", "Leitura");
+		System.out.printf("wrote one step: average %.1f, 9 of 10 %.1f to %.1f%n", mean(now), quantile(now, .05), quantile(now, .95));
+		PlugInKit.Node a = new PlugInKit.Node("T", temperature(), CH, .5, .25).rows(new Object[] { "", 0d }).sel(), f = new PlugInKit.Node("R", reading, CH, .5, .7).rows(new Object[] { "", 0d });
+		Net net = new Net(List.of(a, f), List.of(new PlugInKit.Arc("T", "R")), Map.of("T", new Num(now, 30, 130, C, null, t("! one wide step", "! um passo largo")), "R", new Num(null, 30, 130, C, new double[] { 130, 130 }, "")));
+		JComponent list = CoreMockups.top(DesignKit.column(CoreMockups.head(t("Evidence", "Evidências"), "1"), DesignKit.gap(6), DesignKit.row(8, new JLabel(DesignKit.icon(18, 18, g -> CoreMockups.check(g, 9, 9))), DesignKit.body(reading), DesignKit.push(), DesignKit.caption("130 °C  ×")), DesignKit.gap(14),
+				DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, bellIcon(), temperature(), "! " + one(mean(now)) + C, true)));
+		JComponent right = inspector(temperature(), CoreMockups.head(t("What the evidence changed", "O que as evidências mudaram"), null), DesignKit.gap(8), big(now, before, 30, 130, C), DesignKit.gap(4), DesignKit.caption(t("- - -  before any evidence", "- - -  antes das evidências")), DesignKit.gap(12),
+				warn(t("! This can be far off ", "! Pode estar longe do certo ")), DesignKit.gap(4), PlugInKit.say(t("Nearly all of the answer is in one step, <b>108 to 200 °C</b>. With more steps there it gets closer.", "Quase toda a resposta está em um só passo, <b>de 108 a 200 °C</b>. Com mais passos ali, ela fica mais próxima."), 250), DesignKit.gap(8), DesignKit.row(0, DesignKit.primary(t("Add steps there", "Acrescentar passos ali")), DesignKit.push()), DesignKit.gap(14),
+				PlugInKit.say(t("The average is now " + one(mean(now)) + " °C. It was " + one(mean(before)) + " °C.", "A média agora é " + one(mean(now)) + " °C. Era " + one(mean(before)) + " °C."), 250), DesignKit.gap(16), know(0, "", ""));
+		JComponent page = CoreMockups.document(1, null, list, net, right);
+		JComponent w = AssistantMockups.window(false, new String[] { t("Start", "Início"), t("reading.net", "leitura.net") }, 1, page, t("Reading observed: 130 °C · junction tree · ≈ is close, not exact", "Leitura observada: 130 °C · árvore de junção · ≈ é próximo, não exato"), null);
+		return w;
+	}
+
+	// ---- 30: whole numbers have one bar each ----
+
+	static double[] bars;
+
+	static double barMean() {
+		double m = 0;
+		for (int i = 0; i < bars.length; i++) {
+			m += i * bars[i];
+		}
+		return m;
+	}
+
+	static void bars(Graphics2D g, Rectangle2D r, boolean numbers) {
+		double top = Arrays.stream(bars).max().getAsDouble(), w = r.getWidth() / bars.length;
+		for (int i = 0; i < bars.length; i++) {
+			double h = Math.max(1, r.getHeight() * bars[i] / top);
+			g.setColor(DesignKit.p.accent());
+			g.fill(new Rectangle2D.Double(r.getX() + w * i + w * .18, r.getMaxY() - h, w * .64, h));
+			if (numbers) {
+				words(g, "" + i, r.getX() + w * (i + .5), r.getMaxY() + 16, Font.PLAIN, 11f, DesignKit.p.mutedText(), 0);
+			}
+		}
+	}
+
+	/** Faulty: uniform from 2 to 8 stops; not faulty: uniform from 0 to 3. */
+	static JComponent whole() {
+		bars = new double[9];
+		for (int i = 0; i < 9; i++) {
+			bars[i] = (i <= 3 ? .9 / 4 : 0) + (i >= 2 ? .1 / 7 : 0);
+		}
+		int lo = 0, hi = 0;
+		double c = bars[0], five = 0;
+		while (c < .05) {
+			c += bars[++lo];
+		}
+		for (hi = lo; c < .95; ) {
+			c += bars[++hi];
+		}
+		for (int i = 5; i < 9; i++) {
+			five += bars[i];
+		}
+		System.out.printf("wrote whole: average %.3f, 9 of 10 %d to %d, 5 or more %.4f%n", barMean(), lo, hi, five);
+		String name = t("Stops this month", "Paradas no mês");
+		PlugInKit.Node f = new PlugInKit.Node("F", faulty(), CH, .5, .25).rows(new Object[] { CoreMockups.yes(), .1 }, new Object[] { CoreMockups.no(), .9 }), a = new PlugInKit.Node("N", name, CH, .5, .7).rows(new Object[] { "", 0d }).sel();
+		Net net = new Net(List.of(f, a), List.of(new PlugInKit.Arc("F", "N")), Map.of("N", new Num(null, 0, 8, "", null, CLOSE)));
+		JComponent list = CoreMockups.top(DesignKit.column(DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, DesignKit.glyph(CH), faulty(), best(.1, false), false), DesignKit.item(0, bellIcon(), name, CLOSE + " " + one(barMean()), true)));
+		JComponent plot = DesignKit.wide(MebnLearningMockups.draw(254, 112, g -> {
+			bars(g, new Rectangle2D.Double(0, 6, 254, 82), true);
+			g.setColor(DesignKit.outline());
+			g.fill(new Rectangle2D.Double(0, 88, 254, 1));
+		}));
+		JComponent right = inspector(name, CoreMockups.head(t("What to expect", "O que esperar"), null), DesignKit.gap(6), plot, DesignKit.gap(8), PlugInKit.say(t("The average is <b>" + one(barMean()) + "</b>. In 9 of 10 cases it is between " + lo + " and " + hi + ".", "A média é <b>" + one(barMean()) + "</b>. Em 9 de cada 10 casos, fica entre " + lo + " e " + hi + "."), 250), DesignKit.gap(10),
+				DesignKit.row(6, DesignKit.body(t("Chance of", "Chance de")), small("5", 40), DesignKit.body(t("or more", "ou mais")), DesignKit.push(), DesignKit.strong(DesignKit.percent(five))), DesignKit.gap(16), know(0, "", "", ""), DesignKit.gap(16), close(t("In this version, every average of a number has this sign.", "Nesta versão, toda média de um número tem este sinal.")));
+		JComponent page = CoreMockups.document(1, null, list, net, right);
+		return AssistantMockups.window(false, new String[] { t("Start", "Início"), t("stops.net", "paradas.net") }, 1, page, t("Junction tree · 0.01 s · ≈ is close, not exact", "Árvore de junção · 0,01 s · ≈ é próximo, não exato"), null);
 	}
 }
