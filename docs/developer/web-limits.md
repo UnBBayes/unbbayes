@@ -58,6 +58,28 @@ network that still exists. The server refuses to start otherwise.
 read, and, when they come, sharing and tokens. A script with no cookies gets `401 login_required` when it creates a
 network, because it could not come back to it.
 
+## Networks made before accounts
+
+Networks that exist when a server turns sign-in on belong to no account (#1349). Anyone with the link can still open and
+edit them for a grace period of 90 days, and nobody loses one during it.
+
+**If you made one:** sign in and claim it, with the browser that made it or with its owner token
+(`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours alone, and its link stops working for
+others. If you only have the link, export the network and import the file into your account before the end date.
+
+**When it ends.** Over REST, every answer about such a network says so: `Sunset` has the moment its link stops working,
+and `Deprecation` when the grace period began. After it:
+
+| | |
+|---|---|
+| from the end date | the link answers `404 unknown_network`. Whoever sends the owner token can still read the network and claim it |
+| 7 days later (`guest.kept-for`) | an unclaimed network is deleted, unless it was edited or restored in those days. Claiming it with the owner token still brings it back |
+| 7 days after that (`unbbayes.web.delete.retention`) | it is removed for good |
+
+**If you run the server:** set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on, to a date and time with its offset, for example
+`2030-01-31T00:00:00Z`. Check the year: with a date in the past the links stop at once. Moving the date later opens the links again, but not those of
+networks already deleted. Without a date the links work for ever, and the server's log says so at each start. With sign-in off the setting does nothing.
+
 ## More about the limits
 
 **Deleting.** Only whoever holds a network's owner token can delete or restore it. Creating or

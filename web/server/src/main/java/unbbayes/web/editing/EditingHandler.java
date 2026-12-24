@@ -106,6 +106,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	/** Open connections per client (#1263). */
 	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
+	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; set once. */
+	private volatile boolean graceHandled;
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "beliefs-debounce");
@@ -140,6 +142,8 @@ public class EditingHandler extends TextWebSocketHandler {
 		service.addListener(this::accepted);
 		service.addDeleteListener(this::deleted);
 		service.addAccessListener(this::accessChanged);
+		// every minute, not once at the date: a timer that long is wrong after the computer slept
+		scheduler.scheduleWithFixedDelay(this::closeAfterGrace, 1, 1, TimeUnit.MINUTES);
 	}
 
 	/**
@@ -165,6 +169,18 @@ public class EditingHandler extends TextWebSocketHandler {
 		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
 			disconnectWithoutAccess(networkId, out);
 		}
+	}
+
+	/**
+	 * Once the grace period of networks from before accounts is over (#1349), closes the editors their link had opened.
+	 * Until this runs, an op already closes the one that sends it.
+	 */
+	public void closeAfterGrace() {
+		if (graceHandled || !authorizer.isGraceOver()) {
+			return;
+		}
+		graceHandled = true; // whoever connects from now on is refused
+		rooms.keySet().forEach(this::accessChanged);
 	}
 
 	/** @return true if the client was disconnected */

@@ -166,29 +166,38 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
-	/** A live network of a guest's with no edit and no restore since the time given twice (#1348). */
-	private static final String GUESTS_UNCHANGED = "n.deleted_at IS NULL AND n.owner_guest IS NOT NULL "
+	/** A live network with no edit and no restore since the time given twice (#1348). */
+	private static final String UNCHANGED = "n.deleted_at IS NULL "
 			+ "AND coalesce((SELECT o.created_at FROM op o WHERE o.network_id = n.id ORDER BY o.version DESC LIMIT 1), n.created_at) < ? "
 			+ "AND (n.restored_at IS NULL OR n.restored_at < ?)";
 
+	/** {@link #UNCHANGED}, for the networks of one kind. */
+	private static String unchanged(Ownership.State state) {
+		return switch (state) {
+			case GUEST -> "n.owner_guest IS NOT NULL AND " + UNCHANGED;
+			case LEGACY -> "n.state = 'legacy' AND " + UNCHANGED;
+			case PRIVATE -> throw new IllegalArgumentException("an account's networks do not expire");
+		};
+	}
+
 	@Override
-	public List<String> guestNetworksUnchangedSince(Instant cutoff) {
+	public List<String> unchangedSince(Ownership.State state, Instant cutoff) {
 		OffsetDateTime time = timestamp(cutoff);
 		try {
-			return jdbc.queryForList("SELECT n.id FROM network n WHERE " + GUESTS_UNCHANGED, String.class, time, time);
+			return jdbc.queryForList("SELECT n.id FROM network n WHERE " + unchanged(state), String.class, time, time);
 		} catch (DataAccessException e) {
-			throw new OpLogException("cannot list guests' networks: " + e.getMessage(), e);
+			throw new OpLogException("cannot list unused networks: " + e.getMessage(), e);
 		}
 	}
 
 	@Override
-	public boolean expireGuestNetwork(String networkId, Instant cutoff, Instant at) {
+	public boolean expire(String networkId, Ownership.State state, Instant cutoff, Instant at) {
 		OffsetDateTime time = timestamp(cutoff);
 		try {
 			return Boolean.TRUE.equals(tx.execute(status -> {
 				// append takes this lock too: an edit under way is committed before the next statement looks for one
 				jdbc.queryForList("SELECT id FROM network WHERE id = ? FOR UPDATE", String.class, networkId);
-				return jdbc.update("UPDATE network n SET deleted_at = ? WHERE n.id = ? AND " + GUESTS_UNCHANGED,
+				return jdbc.update("UPDATE network n SET deleted_at = ? WHERE n.id = ? AND " + unchanged(state),
 						timestamp(at), networkId, time, time) > 0;
 			}));
 		} catch (DataAccessException | TransactionException e) {
@@ -228,11 +237,11 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
-	public boolean claim(String networkId, Ownership from, UUID user) {
+	public boolean claim(String networkId, Ownership from, UUID user, boolean evenDeleted) {
 		try {
-			return jdbc.update("UPDATE network SET state = 'private', owner_user_id = ?, owner_guest = NULL, owner_hash = NULL"
-					+ " WHERE id = ? AND deleted_at IS NULL AND state = ? AND owner_user_id IS NOT DISTINCT FROM ?"
-					+ " AND owner_guest IS NOT DISTINCT FROM ?", user, networkId,
+			return jdbc.update("UPDATE network SET state = 'private', owner_user_id = ?, owner_guest = NULL, owner_hash = NULL,"
+					+ " deleted_at = NULL WHERE id = ? AND (deleted_at IS NULL OR ?) AND state = ? AND owner_user_id IS NOT DISTINCT FROM ?"
+					+ " AND owner_guest IS NOT DISTINCT FROM ?", user, networkId, evenDeleted,
 					from.state().name().toLowerCase(Locale.ROOT), from.ownerUser(), from.ownerGuest()) == 1;
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot claim " + networkId + ": " + e.getMessage(), e);

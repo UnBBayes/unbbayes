@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -206,6 +207,78 @@ class AuthorizerTest {
 				assertEquals(Ownership.ofUser(UUID.fromString(winner.principalId())), networks.ownership(id).orElseThrow());
 			}
 		}
+	}
+
+	private static final Instant GRACE_END = Instant.parse("2030-01-31T00:00:00Z");
+
+	/** With a date for the end of the grace period, at this time. */
+	private Authorizer at(String mode, Instant now) {
+		Authorizer ret = new Authorizer(new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", mode)
+				.withProperty("unbbayes.web.auth.legacy-grace-end", GRACE_END.toString())), networks);
+		ret.setClock(() -> now);
+		return ret;
+	}
+
+	@Test
+	void aLegacyNetworkOpensByItsLinkUntilTheGracePeriodEnds() {
+		String id = networks.create();
+		String token = networks.issueOwnerToken(id);
+		String own = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		Authorizer before = at("on", GRACE_END.minusMillis(1));
+		assertEquals("ok", ask(before, NOBODY, id, Need.EDIT, null));
+		assertEquals(Optional.of(GRACE_END), before.linkEnds(id));
+		assertEquals(Optional.empty(), before.linkEnds(own));
+		assertEquals(Optional.empty(), before.linkEnds("no-such-network"));
+		assertEquals(Optional.empty(), on.linkEnds(id), "no date is set");
+
+		Authorizer after = at("on", GRACE_END);
+		assertEquals(Optional.empty(), after.linkEnds(id));
+		for (Need need : Need.values()) {
+			for (Caller anyone : new Caller[] { NOBODY, OWNER, GUEST, LINK }) {
+				assertEquals("unknown_network", ask(after, anyone, id, need, null), need + " " + anyone.kind());
+				assertEquals("unknown_network", ask(after, anyone, id, need, "wrong"), need + " " + anyone.kind());
+			}
+			assertEquals("ok", ask(after, OPERATOR, id, need, null));
+		}
+		// its maker reads it, and does the rest once it is theirs
+		assertEquals("ok", ask(after, NOBODY, id, Need.READ, token));
+		assertEquals("login_required", ask(after, NOBODY, id, Need.EDIT, token));
+		assertEquals("forbidden_role", ask(after, OWNER, id, Need.MANAGE, token));
+		assertThrows(LimitExceededException.class, () -> after.requireManager(NOBODY, id, null));
+		assertEquals("ok", ask(after, OWNER, own, Need.MANAGE, null));
+
+		// nothing was converted: a later date, or sign-in off, opens it again
+		assertEquals("ok", ask(on, NOBODY, id, Need.EDIT, null));
+		assertEquals("ok", ask(at("off", GRACE_END), NOBODY, id, Need.EDIT, null));
+	}
+
+	@Test
+	void afterTheGracePeriodTheTokenHolderClaimsANetworkEvenDeletedUntilThePurge() {
+		Authorizer after = at("on", GRACE_END.plusSeconds(1));
+		for (boolean deleted : new boolean[] { false, true }) {
+			String id = networks.create();
+			String token = networks.issueOwnerToken(id);
+			if (deleted) {
+				networks.delete(id);
+			}
+			assertEquals("unknown_network", claim(after, OWNER, id, null));
+			assertEquals("login_required", claim(after, NOBODY, id, token));
+			assertEquals("ok", claim(after, OWNER, id, token));
+			assertTrue(networks.exists(id), "live, also if it had been deleted");
+			assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+			assertEquals("ok", claim(after, OWNER, id, token), "again does nothing");
+			assertEquals("unknown_network", claim(after, OTHER, id, token));
+		}
+		// one made over MCP is no legacy network: whoever deleted it meant to
+		String agents = networks.create(null, Ownership.TOKEN_ONLY);
+		String token = networks.issueOwnerToken(agents);
+		networks.delete(agents);
+		assertEquals("deleted_network", claim(after, OWNER, agents, token));
+		networks.setRetention(java.time.Duration.ZERO);
+		String purged = networks.create();
+		String purgedToken = networks.issueOwnerToken(purged);
+		networks.delete(purged);
+		assertEquals("unknown_network", claim(after, OWNER, purged, purgedToken));
 	}
 
 	@Test

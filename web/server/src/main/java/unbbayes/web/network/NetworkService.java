@@ -833,10 +833,11 @@ public class NetworkService {
 	 * Gives a network to an account (#1349), if it still belongs to {@code from}; its owner token stops working. Whether
 	 * the account may have it is for the caller to check.
 	 *
+	 * @param evenDeleted whether a deleted network may be claimed too, which restores it
 	 * @return false if it was given away, deleted or purged in the meantime
 	 */
-	public boolean claim(String networkId, Ownership from, UUID user) {
-		boolean claimed = oplog.claim(networkId, from, user);
+	public boolean claim(String networkId, Ownership from, UUID user, boolean evenDeleted) {
+		boolean claimed = oplog.claim(networkId, from, user, evenDeleted);
 		if (claimed) {
 			accessListeners.forEach(listener -> listener.accept(networkId));
 		}
@@ -1150,17 +1151,34 @@ public class NetworkService {
 	 */
 	public int expireGuestNetworks() {
 		Instant now = Instant.ofEpochMilli(clock.getAsLong());
+		return expire(Ownership.State.GUEST, now.minus(accounts.guest().keptFor()), now);
+	}
+
+	/**
+	 * Deletes the networks from before accounts that nobody claimed (#1349), once the grace period has been over for as
+	 * long as a guest's network is kept, and only those not edited or restored for that long either. It is a soft delete:
+	 * the owner token's holder can claim the network until the purge.
+	 *
+	 * @param graceEnd when the grace period ends or ended
+	 * @return how many it deleted
+	 */
+	public int expireLegacyNetworks(Instant graceEnd) {
+		Instant now = Instant.ofEpochMilli(clock.getAsLong());
 		Instant cutoff = now.minus(accounts.guest().keptFor());
+		return graceEnd.isBefore(cutoff) ? expire(Ownership.State.LEGACY, cutoff, now) : 0;
+	}
+
+	private int expire(Ownership.State state, Instant cutoff, Instant now) {
 		int expired = 0;
-		for (String id : oplog.guestNetworksUnchangedSince(cutoff)) {
+		for (String id : oplog.unchangedSince(state, cutoff)) {
 			try {
-				if (oplog.expireGuestNetwork(id, cutoff, now)) {
+				if (oplog.expire(id, state, cutoff, now)) {
 					close(id);
 					afterDelete(id);
 					expired++;
 				}
 			} catch (RuntimeException e) {
-				log.warn("network {}: a guest's network could not be deleted; it is tried again later", id, e);
+				log.warn("network {}: an unused network could not be deleted; it is tried again later", id, e);
 			}
 		}
 		return expired;

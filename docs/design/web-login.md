@@ -286,6 +286,13 @@ spring_session, spring_session_attributes
     7 in soft delete).
   - Until it is purged, **its owner-token holder can still read and claim it** (§5). Nobody else can
     reach it, so the end of grace removes link access but doesn't cut off the owner.
+  - **As built (#1349):** the operator sets the end, `unbbayes.web.auth.legacy-grace-end`, when sign-in goes live (#1353). The
+    row in the database stays `legacy`; from that moment the `Authorizer` treats it as a guest network with no principal. So
+    access ends at the date itself, on every path, with no conversion that could be late or stop half-way, and a date
+    set wrong can be corrected. Editors that the link had opened are closed within a minute.
+  - Retention starts at the end date, or at the network's own last edit or restore if that is later. Claiming a network the clean-up
+    has deleted also restores it.
+  - Turning sign-in off after the end opens these networks by their link again, like every `legacy` network (§5).
   - The data notice states the dates.
   - There's no e-mail channel, so the banner and the notice are the channel.
 - **`guest`:** made by a guest in the web studio (it needs the guest cookie). Readable and editable by
@@ -356,7 +363,8 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   users alike.
 - **Rates are per account** for a signed-in caller, wherever they are. A guest has their own rates and also shares
   their address's, since a new cookie is a new guest (#1348).
-- **Retention** covers networks that have a guest principal. Orphaned legacy ones (§3) are left to #1341.
+- **Retention** covers networks that have a guest principal. Orphaned legacy ones have the same number of days, from the end of
+  their grace period (§3, #1349).
 - Every value is a setting (`unbbayes.web.limits.guest.*`), used only when `auth.mode=on`.
 - **Anonymous API callers** (no cookie, no token: curl, notebooks, the Python quick-start) are a fourth
   `Caller` kind next to guest, user and token. They may only read and run gallery models, rate-limited

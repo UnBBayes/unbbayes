@@ -234,7 +234,8 @@ adds a random extra field to every response.
   - in the changelog and the `/privacy` notice when login goes live;
   - in a banner on each legacy network;
   - by `Deprecation` and `Sunset` headers on every response for a legacy network during the grace
-    period.
+    period, with a `Link` (`rel="deprecation"`) to what its maker can do (#1349). They start when the operator has set the end
+    date. A refusal that comes before the network is looked at, such as `429 rate_limited`, has none.
 - No other exception is allowed without `/api/v2`.
 
 **A breaking change means `/api/v2`**, served alongside v1 for the same 6 months.

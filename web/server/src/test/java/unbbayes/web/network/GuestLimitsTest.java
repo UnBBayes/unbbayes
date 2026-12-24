@@ -256,4 +256,25 @@ class GuestLimitsTest {
 		now.addAndGet(7 * DAY + 1);
 		assertEquals(1, service.expireGuestNetworks());
 	}
+
+	/** After the grace period (#1349): a week from its end, and a week from a network's own last change. */
+	@Test
+	void networksFromBeforeAccountsGoAWeekAfterTheirGracePeriod() throws Exception {
+		String id = network(Ownership.LEGACY, 1);
+		String accounts = network(USER, 1);
+		now.addAndGet(100 * DAY);
+		Instant graceEnd = Instant.ofEpochMilli(now.get());
+		assertEquals(0, service.expireLegacyNetworks(graceEnd.plusSeconds(1)), "the grace period is not over");
+		now.addAndGet(6 * DAY);
+		assertEquals(0, service.expireLegacyNetworks(graceEnd));
+		// one made or edited meanwhile, with sign-in off for example, has its own week
+		log.append(new OpRecord(id, 3, "ana", "later", 2, "add_node", "{}", "{}", Instant.ofEpochMilli(now.get())));
+		now.addAndGet(2 * DAY);
+		assertEquals(0, service.expireLegacyNetworks(graceEnd));
+		now.addAndGet(5 * DAY + 1);
+		assertEquals(0, service.expireGuestNetworks(), "it is no guest's");
+		assertEquals(1, service.expireLegacyNetworks(graceEnd));
+		assertTrue(service.isDeleted(id));
+		assertFalse(service.isDeleted(accounts));
+	}
 }

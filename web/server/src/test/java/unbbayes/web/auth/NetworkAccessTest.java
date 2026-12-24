@@ -11,6 +11,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +32,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import unbbayes.web.WebServerApplication;
+import unbbayes.web.access.Authorizer;
 import unbbayes.web.auth.MockProvider.Person;
+import unbbayes.web.editing.EditingHandler;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpRecord;
@@ -489,6 +495,83 @@ class NetworkAccessTest {
 		assertTrue(owner.json("GET", "/api/v1/networks", null).body().contains(own));
 		assertEquals("404 unknown_network", code(new Browser().json("GET", "/api/v1/networks/" + own, null)));
 		assertEquals(Ownership.LEGACY, networks.ownership(made).orElseThrow());
+	}
+
+	/**
+	 * The end of the grace period for networks from before accounts, on a second server that has a date for it, whose
+	 * clock then passes that date.
+	 */
+	@Test
+	void afterTheGracePeriodALegacyNetworkIsItsTokenHoldersToClaimUntilThePurge() throws Exception {
+		Instant end = Instant.now().plus(Duration.ofDays(80)).truncatedTo(ChronoUnit.SECONDS);
+		try (ConfigurableApplicationContext grace = new SpringApplicationBuilder(WebServerApplication.class)
+				.profiles("postgres").run(SERVER.arguments("--unbbayes.web.auth.legacy-grace-end=" + end))) {
+			String base = "http://localhost:" + grace.getEnvironment().getRequiredProperty("local.server.port");
+			Browser owner = new Browser();
+			owner.signIn();
+			owner.base = base;
+			Browser anyone = new Browser();
+			anyone.base = base;
+			String id = legacy();
+			String token = networks.issueOwnerToken(id);
+			String unclaimed = legacy();
+			String own = owner.create();
+
+			// during it: open by the link, and every answer says until when, a refusal and the older paths included
+			for (HttpResponse<String> answer : List.of(anyone.json("GET", "/api/v1/networks/" + id, null),
+					anyone.json("GET", "/api/networks/" + id + "/export", null),
+					anyone.json("POST", "/api/v1/networks/" + id + "/actions/add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}"),
+					anyone.json("PATCH", "/api/v1/networks/" + id, "{\"name\":\"Taken\"}"))) {
+				assertEquals(answer.request().method().equals("PATCH") ? 403 : 200, answer.statusCode(), answer.body());
+				assertEquals("@" + end.minus(Duration.ofDays(90)).getEpochSecond(),
+						answer.headers().firstValue("deprecation").orElseThrow());
+				String sunset = answer.headers().firstValue("sunset").orElseThrow();
+				assertEquals(29, sunset.length(), "an HTTP date has a fixed length: " + sunset);
+				assertEquals(end, Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(sunset)));
+				assertTrue(answer.headers().firstValue("link").orElseThrow().contains("rel=\"deprecation\""));
+			}
+			for (HttpResponse<String> other : List.of(owner.json("GET", "/api/v1/networks/" + own, null),
+					owner.json("GET", "/api/v1/networks", null), anyone.json("GET", "/api/v1/networks/" + own, null))) {
+				assertTrue(other.headers().firstValue("sunset").isEmpty(), other.uri().toString());
+				assertTrue(other.headers().firstValue("deprecation").isEmpty(), other.uri().toString());
+			}
+			TestSocket theirs = anyone.open(id);
+			TestSocket signedIn = owner.open(id);
+			TestSocket mine = owner.open(own);
+			for (TestSocket socket : List.of(theirs, signedIn, mine)) {
+				socket.next("ready");
+			}
+
+			grace.getBean(Authorizer.class).setClock(() -> end);
+			grace.getBean(EditingHandler.class).closeAfterGrace(); // what it does by itself every minute
+			assertEquals(4401, theirs.closed.get(20, TimeUnit.SECONDS));
+			assertEquals(4403, signedIn.closed.get(20, TimeUnit.SECONDS));
+			mine.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
+			mine.next("accepted");
+			mine.ws.abort();
+			assertHiddenOnEveryRoute(id, List.of(anyone, owner));
+			assertEquals(4401, anyone.open(id).closed.get(20, TimeUnit.SECONDS));
+
+			String at = "/api/v1/networks/" + id;
+			HttpResponse<String> read = anyone.json("GET", at, null, "X-Owner-Token", token);
+			assertEquals(200, read.statusCode(), read.body());
+			assertTrue(read.headers().firstValue("sunset").isEmpty(), "that is past");
+
+			// the clean-up, long after: both are deleted, and only the token still brings one back
+			var jdbc = grace.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+			for (String old : List.of(id, unclaimed)) {
+				jdbc.update("update op set created_at = now() - interval '30 days' where network_id = ?", old);
+			}
+			grace.getBean(NetworkService.class).expireLegacyNetworks(Instant.now().minus(Duration.ofDays(20)));
+			assertTrue(networks.isDeleted(id) && networks.isDeleted(unclaimed));
+			assertHiddenOnEveryRoute(id, List.of(anyone, owner));
+			assertEquals("401 login_required", code(anyone.json("POST", at + "/claim", null, "X-Owner-Token", token)));
+			HttpResponse<String> claimed = owner.json("POST", at + "/claim", null, "X-Owner-Token", token);
+			assertEquals(200, claimed.statusCode(), claimed.body());
+			assertTrue(claimed.body().contains("\"A\""), "with what was in it: " + claimed.body());
+			assertEquals(200, owner.json("GET", at, null).statusCode());
+			assertTrue(owner.json("GET", "/api/v1/networks", null).body().contains(id));
+		}
 	}
 
 	private JSONObject mcp(String base, String method, JSONObject params) throws Exception {

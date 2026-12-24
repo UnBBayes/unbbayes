@@ -1,5 +1,7 @@
 package unbbayes.web.access;
 
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +36,11 @@ import unbbayes.web.network.Ownership;
  * made while sign-in was on keeps its row of the table (#2968). Nobody is signed in then, so a private one is closed
  * until sign-in is on again.
  *
+ * <p><b>The end of the grace period</b> ({@code unbbayes.web.auth.legacy-grace-end}, ADR §3): from that moment a legacy
+ * network nobody claimed is treated here as one with no principal, {@link Ownership#TOKEN_ONLY}. Its link opens nothing,
+ * and the holder of its owner token can read and claim it until it is purged. The stored state stays legacy, so there is
+ * no conversion that could be late or fail half-way, and moving the date undoes it.
+ *
  * <p>Members and share links (ADR §5) will add rows to {@link #allowed}; no caller of this class changes then.
  */
 @Component
@@ -59,15 +66,46 @@ public class Authorizer {
 
 	private final boolean enabled;
 	private final NetworkService networks;
+	/** When legacy networks stop opening by their link; null while no date is set, and with sign-in off. */
+	private final Instant graceEnd;
+	private volatile InstantSource clock = InstantSource.system();
 
 	public Authorizer(AuthProperties auth, NetworkService networks) {
 		this.enabled = auth.enabled();
+		this.graceEnd = auth.legacyGraceEnd().orElse(null);
 		this.networks = networks;
 	}
 
 	/** True with {@code auth.mode=on}. */
 	public boolean enabled() {
 		return enabled;
+	}
+
+	/** For tests: replaces the clock that ends the grace period. */
+	public void setClock(InstantSource clock) {
+		this.clock = clock;
+	}
+
+	/** Whether legacy networks no longer open by their link. */
+	public boolean isGraceOver() {
+		return graceEnd != null && !clock.instant().isBefore(graceEnd);
+	}
+
+	/**
+	 * When this network stops opening by its link: the end of the grace period, while it lasts, for a legacy network.
+	 * Empty for any other network, for none, and while no date is set.
+	 */
+	public Optional<Instant> linkEnds(String networkId) {
+		if (graceEnd == null || isGraceOver()) {
+			return Optional.empty();
+		}
+		return networks.ownership(networkId).filter(Ownership.LEGACY::equals).map(legacy -> graceEnd);
+	}
+
+	/** Who the network belongs to now: as stored, but a legacy one belongs to nobody once the grace period is over. */
+	private Optional<Ownership> ownership(String networkId) {
+		return networks.ownership(networkId)
+				.map(stored -> stored.state() == Ownership.State.LEGACY && isGraceOver() ? Ownership.TOKEN_ONLY : stored);
 	}
 
 	/**
@@ -79,7 +117,7 @@ public class Authorizer {
 	 *                                {@link NetworkService#LOGIN_REQUIRED} or {@link NetworkService#FORBIDDEN_ROLE}
 	 */
 	public void require(Caller caller, String networkId, Need need, String token) {
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		Ownership ownership = ownership(networkId).orElseThrow(() -> unknown(networkId));
 		if (unasked(ownership)) {
 			return;
 		}
@@ -101,7 +139,7 @@ public class Authorizer {
 
 	/** Whether the caller may do this; false too for a network that does not exist. */
 	public boolean may(Caller caller, String networkId, Need need, String token) {
-		return networks.ownership(networkId)
+		return ownership(networkId)
 				.map(ownership -> unasked(ownership) || allowed(caller, networkId, ownership, need, token)).orElse(false);
 	}
 
@@ -116,7 +154,7 @@ public class Authorizer {
 	 * @throws LimitExceededException as {@link #require}, if no token could help this caller
 	 */
 	public Proof requireManager(Caller caller, String networkId, String token) {
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		Ownership ownership = ownership(networkId).orElseThrow(() -> unknown(networkId));
 		if (unasked(ownership)) {
 			return Proof.TOKEN;
 		}
@@ -174,7 +212,8 @@ public class Authorizer {
 	/**
 	 * Gives a network to the signed-in caller who holds its owner token: one from before accounts, or one no guest holds
 	 * any more (ADR §3, "Claiming"). Its link alone is not enough: it grants access, not ownership. Claiming a network
-	 * that is the caller's already does nothing, so a repeated request is harmless.
+	 * that is the caller's already does nothing, so a repeated request is harmless. After the grace period, claiming a
+	 * legacy network that was deleted also restores it.
 	 *
 	 * @throws LimitExceededException as {@link #require}; {@link NetworkService#LOGIN_REQUIRED} if nobody is signed in,
 	 *                                {@link NetworkService#NOT_OWNER} without the token, and
@@ -205,7 +244,7 @@ public class Authorizer {
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
 		}
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId)); // as stored
 		if (owns(caller, ownership)) {
 			return;
 		}
@@ -214,12 +253,14 @@ public class Authorizer {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may claim it",
 					"Claim it from the browser that made it, or save a copy.");
 		}
-		if (networks.isDeleted(networkId)) {
+		// after the grace period the clean-up may have deleted it, and claiming is the only way back for its maker
+		boolean evenDeleted = ownership.state() == Ownership.State.LEGACY && isGraceOver();
+		if (!evenDeleted && networks.isDeleted(networkId)) {
 			throw new LimitExceededException(NetworkService.DELETED_NETWORK, "network " + networkId + " was deleted",
 					"Restore it first.");
 		}
 		// what the ownership was when it was checked: private to somebody else never gets here, since READ refused it
-		if (!networks.claim(networkId, ownership, UUID.fromString(caller.principalId()))) {
+		if (!networks.claim(networkId, ownership, UUID.fromString(caller.principalId()), evenDeleted)) {
 			throw unknown(networkId); // another claim was faster
 		}
 	}

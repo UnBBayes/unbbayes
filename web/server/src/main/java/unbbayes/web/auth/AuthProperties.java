@@ -3,10 +3,14 @@ package unbbayes.web.auth;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.boot.context.properties.bind.Bindable;
@@ -66,6 +70,7 @@ public class AuthProperties {
 	private final String[] allowedOrigins;
 	private final String address;
 	private final boolean hasDatabase;
+	private final String legacyGraceEnd;
 
 	public AuthProperties(ConfigurableEnvironment env) {
 		this.mode = AuthMode.parse(env.getProperty(PREFIX + "mode"));
@@ -81,6 +86,7 @@ public class AuthProperties {
 		this.baseUrl = text(env.getProperty(PREFIX + "base-url")).replaceAll("/+$", "");
 		this.allowedOrigins = env.getProperty("unbbayes.web.allowed-origins", String[].class, new String[0]);
 		this.address = env.getProperty("server.address", "");
+		this.legacyGraceEnd = text(env.getProperty(PREFIX + "legacy-grace-end"));
 		this.hasDatabase = !text(env.getProperty("spring.datasource.url")).isEmpty();
 	}
 
@@ -123,6 +129,24 @@ public class AuthProperties {
 	}
 
 	/**
+	 * When networks from before accounts stop opening by their link ({@code unbbayes.web.auth.legacy-grace-end}, #1349);
+	 * empty while no date is set, and always with sign-in off.
+	 *
+	 * @throws IllegalStateException if it is set to something else than a time
+	 */
+	public Optional<Instant> legacyGraceEnd() {
+		if (!enabled() || legacyGraceEnd.isEmpty()) {
+			return Optional.empty();
+		}
+		try {
+			return Optional.of(OffsetDateTime.parse(legacyGraceEnd).toInstant());
+		} catch (DateTimeParseException e) {
+			throw new IllegalStateException("unbbayes.web.auth.legacy-grace-end must be a date and time with its offset, "
+					+ "for example 2030-01-31T00:00:00Z, not " + legacyGraceEnd + ".", e);
+		}
+	}
+
+	/**
 	 * The fail-closed start-up check; a bean that throws here stops the server from starting.
 	 *
 	 * @throws IllegalStateException if sign-in is on and a setting it needs is missing or wrong
@@ -154,6 +178,7 @@ public class AuthProperties {
 			throw new IllegalStateException("unbbayes.web.auth.mode=on needs unbbayes.web.auth.base-url, this server's "
 					+ "public address with no path, for example https://web.example.org (http only on this computer).");
 		}
+		legacyGraceEnd(); // a typo must not leave the networks open for ever, or close them early
 		boolean noOrigins = allowedOrigins == null || allowedOrigins.length == 0
 				|| (allowedOrigins.length == 1 && allowedOrigins[0].isBlank());
 		if (noOrigins && !isLoopback(address)) {

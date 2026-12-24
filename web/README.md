@@ -110,6 +110,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     `POST /api/v1/networks/{id}/claim` with `X-Owner-Token` makes an older network, or one made over MCP, the signed-in
     caller's own: its link then stops working for everyone else, and editors they have open are closed.
 
+    Set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on: until then `legacy` networks open by their link, and
+    REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
+    and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").
+
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
     to a server version from before #2968 instead: it would open them all.
