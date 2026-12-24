@@ -316,7 +316,7 @@ class Plan(unittest.TestCase):
         self.assertEqual([sum(1 for s, t, _ in runs if (s, t) == c) for c in ((1, 0), (2, 0.7), (3, 0.7))], [210, 42, 42])
         self.assertEqual({i for s, _, i in runs if s == 2}, {i for s, _, i in runs if s == 3})
         self.assertEqual(len(runner.schedule(ids, paid=True)), 630)
-        self.assertEqual([len(runner.item_ids(t)) for t in ("T2", "T3", "T4")], [100, 24, 4])
+        self.assertEqual([len(runner.item_ids(t)) for t in ("T2", "T3", "T4")], [100, 16, 4])
 
     def test_the_second_block_is_run_like_the_first(self):
         first, second = runner.item_ids("T1"), runner.item_ids("T1", 2)

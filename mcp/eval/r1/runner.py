@@ -177,8 +177,7 @@ def item_ids(task, block=1):
     if task == "T2":
         return [q["id"] for q in m["questions"]]
     if task == "T3":
-        return ([v["id"] for n in m["networks"].values() for v in n["versions"].values()]
-                + [b["id"] for b in m["baselines"].values()])
+        return t3_run.item_ids(m)
     return list(m["conversations"])
 
 

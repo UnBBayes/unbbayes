@@ -9,7 +9,9 @@ One run is one reply about one version of a network, scored on its eight queries
   queries (the pilot's `knowledge` prompt). The variables and states are the true ones; the model chooses arcs and
   numbers. As in the pilot, an arc that would close a cycle is dropped and a missing table row becomes uniform; each
   is counted in `build_issues`.
-Neither arm sees the network's arcs or numbers: the prompt has names, descriptions and states only.
+Neither arm sees the network's arcs or numbers: the prompt has names, descriptions and states only. So the random and the
+plausible twin, which differ from their original in the numbers alone, have the original's prompt, in both arms. They are
+not asked: the original's reply is also scored on their answers (`twins`).
 """
 import json
 import os
@@ -23,6 +25,7 @@ import t1_generate as t1
 import t3_generate as t3
 
 ARMS = ("no-tools", "knowledge")
+SAME_PROMPT = ("random", "plausible")       # the versions that only the numbers tell from the original
 
 
 @dataclass
@@ -36,6 +39,7 @@ class T3Item:
     network: str
     version: str
     original_truths: list = None
+    twins: dict = field(default_factory=dict)      # of an original: {version: UnBBayes's answers} for SAME_PROMPT
 
 
 @dataclass
@@ -45,7 +49,8 @@ class T3Result(arms.ArmResult):
 
 
 def items(manifest, folder):
-    """Every T3 item of the committed manifest, with its files in `folder`."""
+    """Every T3 item that is asked, from the committed manifest, with its files in `folder`. A version in SAME_PROMPT is no item of
+    its own: its answers go with the original's item, after a check that its prompts are the original's."""
     def item(entry, network, version, original=None):
         base = os.path.join(folder, entry["id"])
         with open(base + ".spec.json") as f:
@@ -54,10 +59,28 @@ def items(manifest, folder):
     out = []
     for name, network in manifest["networks"].items():
         truths = [q["truth"] for q in network["versions"]["original"]["queries"]]
-        for version, entry in network["versions"].items():
-            out.append(item(entry, name, version, None if version == "original" else truths))
+        made = {version: item(entry, name, version, None if version == "original" else truths)
+                for version, entry in network["versions"].items()}
+        for version in SAME_PROMPT:
+            twin = made.pop(version)
+            if prompts(twin) != prompts(made["original"]):
+                raise ValueError("%s has another prompt than its original, so one reply cannot stand for both" % twin.id)
+            made["original"].twins[version] = [q["truth"] for q in twin.queries]
+        out.extend(made.values())
     out.extend(item(entry, name, "never-seen") for name, entry in manifest["baselines"].items())
     return out
+
+
+def item_ids(manifest):
+    """The ids of items(), without the files."""
+    return ([entry["id"] for network in manifest["networks"].values() for version, entry in network["versions"].items()
+             if version not in SAME_PROMPT] + [entry["id"] for entry in manifest["baselines"].values()])
+
+
+def prompts(item):
+    """{arm: the prompt of this item}."""
+    return {"no-tools": run_eval.build_prompt({"desc": item.spec, "queries": item.queries}, "direct"),
+            "knowledge": run_eval.build_prompt({"desc": item.spec}, "knowledge")}
 
 
 def read_answers(text, queries):
@@ -91,14 +114,14 @@ def clean_spec(spec):
 
 
 def no_tools(item, model, result):
-    prompt = run_eval.build_prompt({"desc": item.spec, "queries": item.queries}, "direct")
+    prompt = prompts(item)["no-tools"]
     result.transcript.append({"role": "user", "text": prompt})
     result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True).text
     result.answer = read_answers(result.text, item.queries)
 
 
 def knowledge(item, model, result, workdir, client_factory):
-    prompt = run_eval.build_prompt({"desc": item.spec}, "knowledge")
+    prompt = prompts(item)["knowledge"]
     result.transcript.append({"role": "user", "text": prompt})
     result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True).text
     spec = run_eval.last_json(result.text, "nodes")
@@ -156,12 +179,18 @@ def run(arm, item, model, workdir, client_factory=arms.McpClient):
 
 def score(result, item):
     """Section 6's T3 measures: the mean over the eight queries of the largest error, and exact recall (all within
-    0.0005). `matches_original` says, query by query, whether a twin's answer is the original's own: recall."""
+    0.0005). `matches_original` says, query by query, whether a twin's answer is the original's own: recall.
+    `twins` has the same reply scored on the answers of the twins with the same prompt."""
     answers = result.answer or [None] * len(item.queries)
     errors = t3.query_errors(answers, [q["truth"] for q in item.queries])
     out = {**t3.summarize(errors), "errors": [round(e, 6) for e in errors], "answered": sum(a is not None for a in answers)}
     if item.original_truths is not None:
         out["matches_original"] = t3.matches_original(answers, item.original_truths)
+    if item.twins:
+        out["twins"] = {}
+        for version, truths in item.twins.items():
+            twin_errors = t3.query_errors(answers, truths)
+            out["twins"][version] = {**t3.summarize(twin_errors), "errors": [round(e, 6) for e in twin_errors]}
     if isinstance(result.structure, dict):
         out.update(shd=result.structure["shd"], arc_precision=result.structure["precision"],
                    arc_recall=result.structure["recall"])
