@@ -10,7 +10,9 @@ The share of `mapping` among `mcp`'s errors on T2, with a 95% Wilson interval. H
   that more than half of its wrong runs have; without one it is MIXED, which counts as not mapping. Of an open model only the run at
   temperature 0 counts.
 - The judge's label counts for every case, so that one coder has labelled all of them the same way. The human reads a sample
-  only: the result is repeated with the human's label where there is one (HUMAN), and Cohen's kappa is reported.
+  only: the result is repeated with the human's label where there is one (HUMAN), and Cohen's kappa is reported. If the human
+  read none of these runs, the verdict says so. The sample is drawn from every wrong answer, so it also has runs at temperature 0.7
+  of open models: they are left out here, and counted.
 - With fewer than MIN_CASES errors the interval can't be above one half even if all of them are mapping errors. Then the report
   says "too few errors", with the counts; with none, "no errors". Neither is evidence against H4.
 """
@@ -22,6 +24,7 @@ import results
 MIXED = "mixed"
 MAIN, HUMAN = mixed.MAIN, "the human's labels where there are any"
 MIN_CASES = 4
+JUDGE_ALONE = " by the judge alone: the human read none of these runs"
 
 
 def wilson(k, n, level=0.95):
@@ -60,13 +63,15 @@ def report(lines, human=None):
         mixed.check_line(l)
     wrong, human = wrong_runs(lines), human or {}
     by_run = {(l["item"], l["seed"]): l["judge_class"] for l in wrong}
-    strange = [k for k, c in human.items() if k not in by_run or c not in results.TAXONOMY]
+    readable = {(l["item"], l["seed"]) for l in lines if l["arm"] == "mcp" and not l.get("excluded") and not l["correct"]}
+    strange = [k for k, c in human.items() if k not in readable or c not in results.TAXONOMY]
     if strange:
         raise results.ResultError("labels of the human for no wrong run of mcp, or not in the taxonomy: %s" % strange[:3])
-    versions = {MAIN: h4(wrong), HUMAN: h4(wrong, human)}
+    read = sorted(set(human) & set(by_run))
+    versions = {MAIN: h4(wrong), **({HUMAN: h4(wrong, human)} if read else {})}
     n = versions[MAIN]["errors"]
-    read = sorted(human)
     return {"versions": versions, "wrong_runs": len(wrong), "read_by_the_human": len(read),
+            "read_but_not_counted": len(human) - len(read),
             "kappa": results.cohens_kappa([by_run[k] for k in read], [human[k] for k in read]) if read else None,
             "verdict": "no errors" if not n else "too few errors" if n < MIN_CASES
-            else mixed.judged({v: r["passed"] for v, r in versions.items()})}
+            else mixed.judged({v: r["passed"] for v, r in versions.items()}) + ("" if read else JUDGE_ALONE)}

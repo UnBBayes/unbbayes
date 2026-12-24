@@ -4,16 +4,22 @@
     report(lines)           # the T1 lines of one model
 
 Four paired Wilcoxon signed-rank tests per model, one-sided: output tokens and wall time, `mcp` against `pgmpy-code` and against
-`problog`, on the T1 questions, with Holm's correction over the four. H3 holds if all four are passed.
+`problog`, on the T1 questions, with Holm's correction over the four. H3 holds if all four are passed, in the main result and on
+the questions that both arms got right, and `mcp`'s median difference is below zero in each.
 
 - One value per question and arm: the median of its runs that weren't excluded (a closed model has three; of an open model only
   the run at temperature 0 counts, as in H1 and H2). A question without such a run in one of the two arms leaves that pair, and is counted.
-- A failed or cut-off run counts with the tokens and the time it used: the user paid for them. A failure can also be cheap, so
-  the tests are repeated on the questions that both arms got right in every run (BOTH_RIGHT).
-- Ten questions about one network are not independent, so the tests are repeated with one value per network, the median of its
+- A failed run, or a reply cut off at a limit, counts with the tokens and the time it used: the user paid for them. A failure can also be
+  cheap, hence the version with the questions that both arms got right in every run (BOTH_RIGHT).
+- A timeout or an outage is an excluded run (section 7) and has no time and no tokens. The slowest runs of `mcp` would drop out, so in
+  one version (AGAINST_MCP) every question with an excluded run of `mcp` counts as if `mcp` had lost it by the most.
+- Ten questions about one network are not independent, so one version has one value per network, the median of its
   differences (BY_NETWORK).
+- The test weighs how large a difference is. It can be passed with large savings on fewer than half of the questions, so the report gives
+  the share of questions where `mcp` is lower, and a verdict says when the median difference isn't below zero.
 - "More input tokens" has no test in section 7. The report gives the difference and calls it no more than that.
 """
+import math
 import statistics
 
 from scipy import stats
@@ -24,14 +30,22 @@ import results
 
 MEASURES = {"output tokens": "output_tokens", "wall time": "seconds"}
 OTHERS = ("pgmpy-code", "problog")
-MAIN, BOTH_RIGHT, BY_NETWORK = mixed.MAIN, "questions both arms got right", analysis_h1.BY_NETWORK
+TESTS = tuple((m, o) for m in MEASURES for o in OTHERS)
+MAIN, BY_NETWORK = mixed.MAIN, analysis_h1.BY_NETWORK
+BOTH_RIGHT, AGAINST_MCP = "questions both arms got right", "excluded runs of mcp against it"
+NOT_TYPICAL = "; on the typical question mcp isn't lower"
+
+
+def counting(lines):
+    """The runs that count: all of a closed model, and of an open one the run at temperature 0."""
+    return [l for l in lines if mixed.closed(l) or l["seed"] == 1]
 
 
 def values(lines, field):
-    """{arm: {item: (network, the median over the runs that count, whether all of them were right)}}."""
+    """{arm: {item: (network, the median over the runs that weren't excluded, whether all of them were right)}}."""
     runs = {}
-    for l in lines:
-        if not l.get("excluded") and (mixed.closed(l) or l["seed"] == 1):
+    for l in counting(lines):
+        if not l.get("excluded"):
             runs.setdefault((l["arm"], l["item"]), []).append(l)
     out = {}
     for (arm, item), ls in runs.items():
@@ -40,59 +54,66 @@ def values(lines, field):
 
 
 def pairs(lines, field, other, both_right=False):
-    """[(network, mcp's value, the other arm's value)], one per question that both arms have."""
+    """{item: (network, mcp's value, the other arm's value)}, for the questions that both arms have."""
     v = values(lines, field)
     mcp, second = v.get("mcp", {}), v.get(other, {})
-    return [(mcp[i][0], mcp[i][1], second[i][1]) for i in sorted(set(mcp) & set(second))
-            if not both_right or (mcp[i][2] and second[i][2])]
+    return {i: (mcp[i][0], mcp[i][1], second[i][1]) for i in sorted(set(mcp) & set(second))
+            if not both_right or (mcp[i][2] and second[i][2])}
 
 
-def described(paired):
-    """The median difference, `mcp` minus the other arm, and the median of `mcp`'s value as a share of the other's."""
-    if not paired:
+def described(differences):
+    """The median of `mcp` minus the other arm, and the share of the differences where `mcp` is lower."""
+    if not differences:
         raise results.ResultError("no question that both arms have")
-    shares = [m / o for _, m, o in paired if o > 0]
-    return {"n": len(paired), "median_difference": statistics.median(m - o for _, m, o in paired),
-            "median_ratio": statistics.median(shares) if shares else None}
+    return {"n": len(differences), "median_difference": statistics.median(differences),
+            "mcp_lower": sum(d < 0 for d in differences) / len(differences)}
 
 
 def signed_rank(differences):
-    """One-sided p of "mcp isn't lower". Equal pairs say nothing and are left out; with nothing else there is no evidence."""
+    """One-sided p of "mcp isn't lower". Equal pairs say nothing and are left out; with nothing else there is no evidence. An
+    infinite difference gets the largest rank."""
     d = [x for x in differences if x]
-    return float(stats.wilcoxon(d, alternative="less").pvalue) if d else 1.0
+    if not d:
+        return 1.0
+    largest = max([abs(x) for x in d if math.isfinite(x)], default=0) + 1
+    return float(stats.wilcoxon([x if math.isfinite(x) else largest for x in d], alternative="less").pvalue)
 
 
-def h3(lines, both_right=False, by_network=False):
+def h3(lines, both_right=False, by_network=False, against_mcp=False):
     """The four tests on these lines."""
+    lost = {l["item"] for l in counting(lines) if l["arm"] == "mcp" and l.get("excluded")} if against_mcp else set()
     tests = {}
-    for measure, field in MEASURES.items():
-        for other in OTHERS:
-            paired = pairs(lines, field, other, both_right)
-            out = described(paired)
-            differences = [m - o for _, m, o in paired]
-            if by_network:
-                nets = {}
-                for (net, _, _), d in zip(paired, differences):
-                    nets.setdefault(net, []).append(d)
-                differences = [statistics.median(d) for d in nets.values()]
-                out = {"networks": len(differences), "median_difference": statistics.median(differences)}
-            tests[measure, other] = dict(out, p=signed_rank(differences))
-    passed = analysis_h1.holm({test: t["p"] for test, t in tests.items()})
-    return {"tests": tests, "passed": passed}
+    for measure, other in TESTS:
+        paired = pairs(lines, MEASURES[measure], other, both_right)
+        differences = [m - o for i, (_, m, o) in paired.items() if i not in lost] + [math.inf] * len(lost)
+        if by_network:
+            nets = {}
+            for (net, _, _), d in zip(paired.values(), differences):
+                nets.setdefault(net, []).append(d)
+            differences = [statistics.median(d) for d in nets.values()]
+        tests[measure, other] = dict(described(differences), p=signed_rank(differences))
+    return {"tests": tests, "passed": analysis_h1.holm({test: t["p"] for test, t in tests.items()})}
+
+
+def typical(version, test):
+    """Whether `mcp` is lower on the typical question of this version: its median difference is below zero."""
+    return "tests" in version and version["tests"][test]["median_difference"] < 0
 
 
 def report(lines, blocks=None):
-    """H3 for one model: the main result, the two versions beside it, what each test shows, and the input tokens as a
-    description. All the model's questions must have their lines (analysis_h2.all_in)."""
+    """H3 for one model: the main result, the versions beside it, what each test shows, the excluded runs of each arm, and the
+    input tokens as a description. All the model's questions must have their lines (analysis_h2.all_in)."""
     lines = mixed.all_in(lines, blocks)
     for l in lines:
         mixed.check_line(l)
-    versions = {MAIN: mixed.computed(h3, lines, {}), BOTH_RIGHT: mixed.computed(h3, lines, {"both_right": True}),
-                BY_NETWORK: mixed.computed(h3, lines, {"by_network": True})}
-    names = [(m, o) for m in MEASURES for o in OTHERS]
-    passed = {v: r.get("passed", dict.fromkeys(names, False)) for v, r in versions.items()}
+    versions = {name: mixed.computed(h3, lines, options) for name, options in (
+        (MAIN, {}), (BOTH_RIGHT, {"both_right": True}), (AGAINST_MCP, {"against_mcp": True}), (BY_NETWORK, {"by_network": True}))}
+    passed = {v: r.get("passed", dict.fromkeys(TESTS, False)) for v, r in versions.items()}
+    verdict = {t: mixed.judged({v: p[t] for v, p in passed.items()})
+               + (NOT_TYPICAL if passed[MAIN][t] and not typical(versions[MAIN], t) else "") for t in TESTS}
     asked = {l["item"] for l in lines}
-    return {"versions": versions, "verdict": {t: mixed.judged({v: p[t] for v, p in passed.items()}) for t in names},
-            "h3_holds": all(passed[MAIN].values()),
+    return {"versions": versions, "verdict": verdict,
+            "h3_holds": all(passed[v][t] and typical(versions[v], t) for v in (MAIN, BOTH_RIGHT) for t in TESTS),
+            "excluded_runs": {a: sum(bool(l.get("excluded")) for l in counting(lines) if l["arm"] == a) for a in ("mcp",) + OTHERS},
             "questions_without_a_pair": {o: len(asked) - len(pairs(lines, "seconds", o)) for o in OTHERS},
-            "input_tokens": {o: described(pairs(lines, "input_tokens", o)) for o in OTHERS}}
+            "input_tokens": {o: described([m - s for _, m, s in pairs(lines, "input_tokens", o).values()]) for o in OTHERS}}
