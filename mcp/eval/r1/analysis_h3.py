@@ -15,7 +15,7 @@ each (NEEDED).
 - A timeout or an outage is an excluded run (section 7) and has no time and no tokens. The slowest runs of `mcp` would drop out, so in
   one version (AGAINST_MCP) every question where a run of `mcp` was excluded for time counts as if `mcp` had lost it by the most, whatever
   the other arm did. So does one where an attempt of `mcp` failed for time and the second one worked: the user waited for both. The other
-  versions, and the other arms in all versions, keep the attempt that worked, which can only make H3 harder to pass. An outage isn't the arm's fault and stays left out. So does a question where only the other arm ran out of time,
+  versions keep the attempt that worked. So do the other arms in every version, which favours them: it can hide a true H3. An outage isn't the arm's fault and stays left out. So does a question where only the other arm ran out of time,
   although `mcp` was faster there: that makes H3 harder to pass.
 - Questions about one network are not independent, and the test per question then finds a difference too often: without a real one, in
   up to 19% of simulated studies instead of 5%. So one version has one value per network, the median of its differences (BY_NETWORK).
