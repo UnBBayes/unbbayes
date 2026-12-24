@@ -26,9 +26,6 @@ import unbbayes.prs.mebn.ResidentNode;
  *
  * <p>The models are those of the golden tests' list, which {@code MebnExampleListTest} keeps complete. The ones that list excludes need
  * another module's plug-in to load.</p>
- *
- * <p>The checker misses one kind of fault (#3181): an "any" that shares no variable with one of the parents its condition names. No
- * shipped script has it any more.</p>
  */
 public class ShippedScriptsTest {
 

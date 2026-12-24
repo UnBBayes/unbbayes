@@ -49,6 +49,10 @@ branch. The tag needs the `docs-v*` pattern in the `github-pages` environment an
 
 **Release kit (#2439):** every non-desktop publish says `--latest=false` (`python3 tools/release/check_latest.py --flags` fails a workflow that doesn't, in the `checks` job). Before and after every publish, run `python3 tools/release/check_latest.py --latest`: it fails, and the kit stays open, unless GitHub's latest release is the newest `v4.*` desktop tag. If it fails, reset it with `gh release edit v<core> --latest`.
 
+**Maven Central (#2979):** once the release's Maven Central uploads are published, and before its notes go out, run
+`python3 tools/release/check_central.py`. It fails if a module's README or newest notes name a version that isn't on
+Maven Central. If it can't reach Maven Central, it only warns, so run it again.
+
 ## Release checklist line
 
 Every component's release checklist gets one more check after publishing:

@@ -4,7 +4,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.prs.medg</artifactId>
 	<name>Multi-Entity Decision Graph</name>
-	<version>0.1.1-SNAPSHOT</version>
+	<version>0.1.2-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>

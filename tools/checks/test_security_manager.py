@@ -26,6 +26,11 @@ class SecurityManagerTest(unittest.TestCase):
         self.assertEqual(self.found("char c = '\"'; System.setSecurityManager(null); char d = '\"';"),
                          [(1, "setSecurityManager")])
 
+    def test_a_text_block_hides_nothing_after_it(self):
+        block = 'String s = """\n  /* "quoted" \\""" SecurityManager\n  """;\n'
+        self.assertEqual(self.found(block), [])
+        self.assertEqual(self.found(block + "AccessController x; /* */"), [(4, "AccessController")])
+
     def test_line_numbers_survive_a_block_comment(self):
         self.assertEqual(self.found("/* a\n b\n*/\nAccessController x;"), [(4, "AccessController")])
 

@@ -124,6 +124,34 @@ class ShardTest(unittest.TestCase):
         # the nightly slow profile's flag follows the shard's args (#2786; pinned in test_nightly_full_tests.py)
         self.assertEqual(2, yml.count('$SHARD_ARGS $NIGHTLY_ARGS test'))
 
+    def test_the_test_command_leaves_out_only_modules_that_just_install_jars(self):
+        # install-file is an aggregator goal: under `-T 2` it waits for the running module and holds up a thread (#2617)
+        poms = {m: HERE.parents[1] / 'modules' / m / 'pom.xml' for m in shard.all_modules()}
+        installers = [m for m, pom in poms.items() if '<goal>install-file</goal>' in pom.read_text(encoding='utf-8')]
+        self.assertEqual(installers, shard.INSTALL_ONLY)
+        for m in shard.INSTALL_ONLY:
+            self.assertFalse((poms[m].parent / 'src').exists(), m + ' has sources, so it may have tests')
+        rest = shard.shard_modules('rest', shard.all_modules())
+        self.assertEqual([m for m in rest if m not in shard.INSTALL_ONLY], shard.tested_modules(rest))
+        # a change of that module alone still gives Maven a module
+        self.assertEqual(shard.INSTALL_ONLY, shard.tested_modules(shard.INSTALL_ONLY))
+
+    def test_the_hosted_shard_installs_every_module_and_tests_the_tested_ones(self):
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        self.assertIn("modules-shard.py '${{ matrix.shard }}' --tested", yml)
+        self.assertEqual(1, yml.count("xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}'"))
+        self.assertLess(yml.index("-pl '${{ steps.pick.outputs.modules }}' -am install"), yml.index('steps.pick.outputs.tested'))
+
+    def test_the_tested_list_on_the_command_line(self):
+        import subprocess
+        import sys
+
+        def out(*args):
+            return subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), *args], text=True).strip()
+        self.assertEqual([m for m in out('rest', '--only', '').split(',') if m not in shard.INSTALL_ONLY],
+                         out('rest', '--tested', '').split(','))
+        self.assertEqual(out('markov-sbn', '--only', ''), out('markov-sbn', '--tested', ''))
+
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
         out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), '--shards-json'], text=True)

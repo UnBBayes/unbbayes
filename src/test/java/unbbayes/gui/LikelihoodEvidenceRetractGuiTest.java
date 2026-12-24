@@ -1,16 +1,26 @@
 package unbbayes.gui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicReference;
 
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import org.junit.Assume;
 import org.junit.Test;
@@ -19,6 +29,7 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 
 /**
  * The compilation pane's "remove evidence" (of the selected node) and "reset beliefs"
@@ -78,6 +89,34 @@ public class LikelihoodEvidenceRetractGuiTest {
 		if (failure.get() != null) {
 			throw failure.get();
 		}
+	}
+
+	/**
+	 * Runs code that opens a message window, and closes the window as soon as it shows. Call it on the event dispatch
+	 * thread: the timer runs while the message window waits.
+	 * @return the text of the message, or null if there was none.
+	 */
+	private static String messageOf(Runnable code) {
+		final AtomicReference<String> message = new AtomicReference<String>();
+		Timer timer = new Timer(50, new ActionListener() {
+			public void actionPerformed(ActionEvent event) {
+				for (Window window : Window.getWindows()) {
+					if (window instanceof JDialog && window.isShowing()
+							&& ((JDialog) window).getContentPane().getComponentCount() > 0
+							&& ((JDialog) window).getContentPane().getComponent(0) instanceof JOptionPane) {
+						message.set(String.valueOf(((JOptionPane) ((JDialog) window).getContentPane().getComponent(0)).getMessage()));
+						window.dispose();
+					}
+				}
+			}
+		});
+		timer.start();
+		try {
+			code.run();
+		} finally {
+			timer.stop();
+		}
+		return message.get();
 	}
 
 	private interface ThrowingRunnable {
@@ -199,7 +238,7 @@ public class LikelihoodEvidenceRetractGuiTest {
 		final List<String> names = names(net);
 		onEdt(new ThrowingRunnable() {
 			public void run() throws Exception {
-				NetworkWindow window = new NetworkWindow(net);
+				final NetworkWindow window = new NetworkWindow(net);
 				try {
 					if (!window.getController().compileNetwork()) {
 						throw new IllegalStateException("Could not compile " + net);
@@ -210,9 +249,81 @@ public class LikelihoodEvidenceRetractGuiTest {
 					Map<String, float[]> before = marginals(net, names);
 					// E is "tuberculosis or cancer", so E = no is impossible now
 					((TreeVariable) net.getNode("E")).addFinding(1);
-					window.getController().propagate();
+					String message = messageOf(new Runnable() {
+						public void run() {
+							window.getController().propagate();
+						}
+					});
+					ResourceBundle texts = unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.bn.resources.BnResources.class.getName());
+					assertEquals("the window says why there is no answer, and what the bars show",
+							texts.getString("impossibleEvidence") + "\n" + texts.getString("numbersWithoutFindings"), message);
+					assertEquals("the window keeps saying it", texts.getString("statusWithoutFindings"), window.getStatus().getText());
+					assertEquals("the finding of L stays", 0, ((TreeVariable) net.getNode("L")).getEvidence());
+					assertEquals("the finding of E stays", 1, ((TreeVariable) net.getNode("E")).getEvidence());
 					window.getController().removeEvidence(net.getNode("E"));
 					assertSameMarginals("after removing E", before, marginals(net, names));
+					assertNotEquals("the numbers include the findings again", texts.getString("statusWithoutFindings"), window.getStatus().getText());
+				} finally {
+					window.dispose();
+				}
+			}
+		});
+	}
+
+	/**
+	 * After findings that can't all be true, the user switches to an algorithm that doesn't use the junction tree, and
+	 * enters possible ones. The window must not show the message of the last propagation again, nor replace the numbers.
+	 */
+	@Test
+	public void anotherAlgorithmDoesNotGetTheMessage() throws Throwable {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		final ProbabilisticNetwork net = loadAsia();
+		onEdt(new ThrowingRunnable() {
+			public void run() throws Exception {
+				final NetworkWindow window = new NetworkWindow(net);
+				final Runnable propagate = new Runnable() {
+					public void run() {
+						window.getController().propagate();
+					}
+				};
+				try {
+					if (!window.getController().compileNetwork()) {
+						throw new IllegalStateException("Could not compile " + net);
+					}
+					window.changeToPNCompilationPane();
+					final TreeVariable lung = (TreeVariable) net.getNode("L");
+					lung.addFinding(0);
+					((TreeVariable) net.getNode("E")).addFinding(1);
+					assertNotNull("the junction tree says that they can't all be true", messageOf(propagate));
+
+					window.getController().setInferenceAlgorithm(new AbstractInferenceAlgorithm() {
+						{
+							setNetwork(net);
+						}
+
+						public void run() {
+						}
+
+						public void reset() {
+						}
+
+						/** Stands for the sampling plug-ins: writes its numbers and leaves the junction tree alone. */
+						public void propagate() {
+							((TreeVariable) net.getNode("X")).setMarginalAt(0, .98f);
+						}
+
+						public String getName() {
+							return "sampling";
+						}
+
+						public String getDescription() {
+							return "sampling";
+						}
+					});
+					((TreeVariable) net.getNode("E")).resetEvidence();
+					lung.addFinding(0);
+					assertNull("no message", messageOf(propagate));
+					assertEquals("the algorithm's own number stays", .98f, ((TreeVariable) net.getNode("X")).getMarginalAt(0), 0f);
 				} finally {
 					window.dispose();
 				}

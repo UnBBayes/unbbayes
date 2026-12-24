@@ -50,7 +50,8 @@ Everything below describes layout A.
 - **Learn from your own data** takes a folder of CSV files or one SQLite file. **Try example tables** copies a small set
   that ships with the plug-in.
 - **Check the learner** takes an MTheory. If one is open and selected, it is proposed.
-- **Recent** lists the run folders, newest first, for both ways. **Open** goes to Quality or Compare; for a run that failed
+- **Recent** lists the run folders, newest first, for both ways. A check reads *Check: 60 rows of Object, seed 7*, or only *Check* when
+  it stopped before that was known. **Open** goes to Quality or Compare; for a run that failed
   or was cancelled, it goes to Learn. With no runs yet, the table is not shown.
 
 When `mebn-learning` isn't installed, the page says so, and **Install** does it without a terminal. Both cards stay visible, with their
@@ -112,7 +113,7 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
 - **All problems are listed at once,** each with its count.
 - **Who is left out** compares the rows left out with the rows kept, on the column where they differ most. When the difference
   is large, the card turns to the warning colours and names the group: *Almost all of the rows left out are …*. Leaving
-  rows out is not neutral, and a count alone hides that.
+  rows out is not neutral, and a count alone hides that. *missing* counts as a state here, like any other.
 - Rows that belong to a left-out row go too, and the table says how many.
 
 ### 2. Columns
