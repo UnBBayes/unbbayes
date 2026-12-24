@@ -23,6 +23,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -226,6 +227,8 @@ public class NetworkService {
 		 * sweep never unloads a network with work in hand, and never skips one that is really idle.
 		 */
 		final AtomicInteger inFlight = new AtomicInteger();
+		/** Down once the network is closed and out of {@link NetworkService#open}: the next op opens it again (#3737). */
+		final CountDownLatch closed = new CountDownLatch(1);
 		final Map<String, OpResult> rejections = new LinkedHashMap<>(16, 0.75f, false) {
 			private static final long serialVersionUID = 1L;
 
@@ -235,15 +238,26 @@ public class NetworkService {
 			}
 		};
 
-		OpenNetwork(String id, int queueCapacity) {
+		OpenNetwork(String id, int queueCapacity, long now) {
 			this.id = id;
-			this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-					new ArrayBlockingQueue<>(queueCapacity), runnable -> {
-						Thread thread = new Thread(runnable, "network-" + id);
-						thread.setDaemon(true);
-						return thread;
-					}, new ThreadPoolExecutor.AbortPolicy());
+			this.lastUsed = now; // else a new network would look like the one not used for the longest time
+			this.executor = executor(id, queueCapacity);
 		}
+	}
+
+	/**
+	 * The executor of one network. Its thread is there from the start: with a thread that starts with the first op, an
+	 * op queued while that one is refused by a {@code shutdown()} is never run, and nobody hears of it (#3737).
+	 */
+	static ThreadPoolExecutor executor(String id, int queueCapacity) {
+		ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+				new ArrayBlockingQueue<>(queueCapacity), runnable -> {
+					Thread thread = new Thread(runnable, "network-" + id);
+					thread.setDaemon(true);
+					return thread;
+				}, new ThreadPoolExecutor.AbortPolicy());
+		executor.prestartCoreThread();
+		return executor;
 	}
 
 	/** Thrown on an executor's thread when a network cannot be loaded. */
@@ -982,8 +996,16 @@ public class NetworkService {
 	public void close(String networkId) {
 		OpenNetwork net = open.get(networkId);
 		if (net != null) {
+			close(net);
+		}
+	}
+
+	private void close(OpenNetwork net) {
+		try {
 			stop(net);
-			open.remove(networkId, net);
+		} finally {
+			open.remove(net.id, net);
+			net.closed.countDown();
 		}
 	}
 
@@ -1376,9 +1398,7 @@ public class NetworkService {
 	public void shutdown() {
 		shutDown = true;
 		sweeper.shutdownNow();
-		for (OpenNetwork net : open.values()) {
-			stop(net);
-		}
+		open.values().forEach(this::close);
 		open.clear();
 	}
 
@@ -1389,7 +1409,18 @@ public class NetworkService {
 		OpResult run(OpenNetwork net) throws LoadException;
 	}
 
+	/** How long an op waits for its network to finish closing, in seconds. A network with ops in hand is not unloaded, so it is quick. */
+	private static final int CLOSING_SECONDS = 5;
+
 	private CompletableFuture<OpResult> onExecutor(String networkId, String clientOpId, Task task) {
+		return onExecutor(networkId, clientOpId, task, true);
+	}
+
+	/**
+	 * @param again whether to wait and try once more if the network is just being unloaded (#3737). The caller's thread
+	 *              waits, so that the ops of one client keep their order.
+	 */
+	private CompletableFuture<OpResult> onExecutor(String networkId, String clientOpId, Task task, boolean again) {
 		if (shutDown) {
 			return CompletableFuture.completedFuture(
 					OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the service is shutting down", null));
@@ -1426,6 +1457,9 @@ public class NetworkService {
 			});
 		} catch (RejectedExecutionException e) {
 			net.inFlight.decrementAndGet();
+			if (again && net.executor.isShutdown() && awaitClosed(net)) {
+				return onExecutor(networkId, clientOpId, task, false);
+			}
 			future.complete(net.executor.isShutdown()
 					? OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the network is closing",
 							"Send the op again: the network reopens.")
@@ -1433,6 +1467,16 @@ public class NetworkService {
 							"network " + networkId + " already has " + queueCapacity + " ops waiting"));
 		}
 		return future;
+	}
+
+	/** Waits until a network that is closing is closed; false if that takes too long. */
+	private static boolean awaitClosed(OpenNetwork net) {
+		try {
+			return net.closed.await(CLOSING_SECONDS, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
 	}
 
 	private interface Body {
@@ -1468,7 +1512,7 @@ public class NetworkService {
 	}
 
 	private OpenNetwork openOrNull(String networkId) {
-		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
+		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity, clock.getAsLong()) : null;
 	}
 
 	private static void stop(OpenNetwork net) {
@@ -1486,6 +1530,12 @@ public class NetworkService {
 	/** For tests: the actions ops can run. */
 	ActionRegistry actions() {
 		return actions;
+	}
+
+	/** For tests: true while the network is being closed and takes no more ops. */
+	boolean isClosing(String networkId) {
+		OpenNetwork net = open.get(networkId);
+		return net != null && net.executor.isShutdown();
 	}
 
 	/** For tests: runs {@code work} on the network's executor, as an op would. */
