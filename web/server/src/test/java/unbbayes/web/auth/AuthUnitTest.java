@@ -82,7 +82,10 @@ class AuthUnitTest {
 		set.validate();
 		assertEquals(java.util.Optional.of("https://uni.example/privacy#web"), set.privacyNotice());
 		assertEquals(java.util.Optional.empty(), good(setting + "https://uni.example/privacy", "unbbayes.web.auth.mode=off").privacyNotice());
-		for (String wrong : new String[] { "/privacy", "http://uni.example/privacy", "javascript:alert(1)", "uni.example/privacy", "https:///x y" }) {
+		// the public copy's own page (#3830)
+		good(setting + "/privacy").validate();
+		assertEquals(java.util.Optional.of("/privacy"), good(setting + "/privacy").privacyNotice());
+		for (String wrong : new String[] { "/other", "http://uni.example/privacy", "javascript:alert(1)", "uni.example/privacy", "https:///x y" }) {
 			IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> good(setting + wrong).validate(), wrong);
 			assertTrue(refusal.getMessage().contains("privacy-notice"), refusal.getMessage());
 		}
