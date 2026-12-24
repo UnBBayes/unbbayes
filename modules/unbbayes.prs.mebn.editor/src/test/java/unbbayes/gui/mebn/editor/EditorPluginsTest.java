@@ -554,7 +554,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			assertNull(editor.getTopTabs());
 			assertEquals(4, editor.getSideBar().getTabCount());
-			assertTrue(all(editor, "tools").isEmpty());
+			assertEquals("the editor's own tools", 1, all(editor, "tools").size());
 			assertTrue("MEBN's own Identity node works here", all(editor, "classicOnly").isEmpty());
 		});
 	}

@@ -459,6 +459,12 @@ class ModelTree extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
+		/** Showing a row moves the tree only up or down: a long name would push the left edge, where all names begin, out of sight. */
+		@Override
+		public void scrollRectToVisible(Rectangle place) {
+			super.scrollRectToVisible(new Rectangle(getVisibleRect().x, place.y, 1, place.height));
+		}
+
 		Tree() {
 			super(new DefaultTreeModel(new DefaultMutableTreeNode()));
 			setRootVisible(true);

@@ -30,7 +30,6 @@ import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
@@ -51,6 +50,7 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UShape;
+import unbbayes.draw.UShapeLine;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.PartKeys;
@@ -58,8 +58,6 @@ import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
 import unbbayes.gui.TextTabs;
 import unbbayes.gui.TitleLine;
-import unbbayes.gui.WordTool;
-import unbbayes.gui.WordToolBar;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.plugin.EditorContext;
@@ -68,17 +66,20 @@ import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.gui.mebn.plugin.EditorTool;
 import unbbayes.gui.mebn.plugin.InspectorPanel;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
 import unbbayes.util.ResourceController;
+import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -150,7 +151,7 @@ public class MEBNEditor extends JPanel {
 	/** The tabs above the editor; null while no plug-in adds one. */
 	private TextTabs topTabs;
 	private final List<PluginPage> pluginPages = new ArrayList<PluginPage>();
-	private WordTool select;
+	private InsertToolBar tools;
 	/** The node whose panel comes from a plug-in, and that panel; null when the inspector shows something else. */
 	private transient Node pluginNode;
 	private InspectorContent pluginContent;
@@ -474,16 +475,13 @@ public class MEBNEditor extends JPanel {
 				x = mfrag.getNodes().isEmpty() ? NODE_GAP : x;
 				Node added;
 				try {
-					added = kind == Part.RESIDENT ? controller.insertResidentNode(x, y + NODE_GAP)
-							: kind == Part.INPUT ? controller.insertInputNode(x, y + NODE_GAP)
-									: controller.insertContextNode(x, y + NODE_GAP);
+					added = insert(kind, x, y + NODE_GAP);
 				} catch (MFragDoesNotExistException e) {
 					throw new IllegalStateException(e); // it was just made the current one
 				}
 				canvas.update();
 				selectOnCanvas(added);
-				status.setText(words.get("nodeAdded", kind == Part.RESIDENT ? added.getName() : words.get(kind.key),
-						mfrag.getName()));
+				sayAdded(kind, added);
 			});
 		}
 
@@ -628,6 +626,7 @@ public class MEBNEditor extends JPanel {
 			columns.setPanelOpen(true);
 		}
 		if (mfrag == null) {
+			backToSelect(); // there is no canvas to draw on
 			columns.setPanelOpen(false); // an empty model has nothing to say
 		}
 		showColumnButtons();
@@ -754,40 +753,83 @@ public class MEBNEditor extends JPanel {
 		tabs.setNameAt(tabs.getTabCount() - 1, tab.id);
 	}
 
-	/** The plug-ins' tools, with <i>Select</i> to leave them. MEBN's own tools come with #2878; until then there is no bar without plug-ins. */
+	/** Makes the bar again, with the tools that the plug-ins have now. */
 	private void showTools() {
 		canvas.setTool(null);
 		toolPlace.removeAll();
-		select = null;
-		if (plugins.tools.isEmpty()) {
-			return;
-		}
-		WordToolBar bar = new WordToolBar(words.get("tools"));
-		bar.setName("tools");
-		ButtonGroup group = new ButtonGroup();
-		select = addTool(bar, group, "toolSelect", WordTool.mode(new SelectIcon(), words.get("toolSelect")), null);
-		select.setSelected(true);
-		for (EditorPlugins.Added<EditorTool> tool : plugins.tools) {
-			WordTool button = WordTool.mode(tool.icon == null ? new PartIcon(Part.OTHER) : tool.icon, tool.name);
-			button.setToolTipText(tool.description);
-			addTool(bar, group, tool.id, button, tool.code).setEnabled(!context.isEditingPaused());
-		}
-		toolPlace.add(bar, BorderLayout.CENTER);
-	}
-
-	private WordTool addTool(WordToolBar bar, ButtonGroup group, String name, WordTool button, EditorTool code) {
-		button.setName(name);
-		button.putClientProperty("html.disable", Boolean.TRUE);
-		button.addActionListener(e -> canvas.setTool(code));
-		group.add(button);
-		return bar.addTool(button);
+		tools = new InsertToolBar(words, new ToolHost(), () -> controller.getPluginNodeManager().getAllLoadedPluginNodes(),
+				plugins.tools);
+		tools.setPaused(context.isEditingPaused());
+		toolPlace.add(tools, BorderLayout.CENTER);
 	}
 
 	private void backToSelect() {
-		if (select != null) {
-			select.setSelected(true);
-			canvas.setTool(null);
+		tools.select();
+		canvas.setTool(null);
+	}
+
+	/** What the tool bar asks for. */
+	private class ToolHost implements InsertToolBar.Host {
+
+		@Override
+		public void choose(InsertToolBar.Use use, String hint) {
+			canvas.setTool(use);
+			status.setText(hint == null ? words.get("ready") : hint);
 		}
+
+		@Override
+		public void addMFrag() {
+			MEBNEditor.this.addMFrag();
+		}
+
+		/** The middle of the node goes where the user clicked, or to the nearest place with room. */
+		@Override
+		public void addNode(Part kind, double x, double y) throws MFragDoesNotExistException {
+			Node added = insert(kind, x, y);
+			canvas.centre(added, x, y);
+			selectOnCanvas(added);
+			sayAdded(kind, added);
+		}
+
+		@Override
+		public void addPluginNode(INodeClassDataTransferObject type, double x, double y) throws Exception {
+			Node added = type.getNodeBuilder().buildNode();
+			context.addNode(added, x, y);
+			status.setText(words.get("nodeAdded", added.getName(), controller.getCurrentMFrag().getName()));
+		}
+
+		@Override
+		public void use(EditorTool tool, double x, double y) throws MEBNException {
+			tool.use(context, x, y);
+		}
+
+		@Override
+		public void deleteSelected() {
+			canvas.DeleteSelectedShape();
+			canvas.requestFocus(); // so that the arrows and the shortcuts go on working on the nodes
+		}
+	}
+
+	private Node insert(Part kind, double x, double y) throws MFragDoesNotExistException {
+		switch (kind) {
+		case RESIDENT:
+			return controller.insertResidentNode(x, y);
+		case INPUT:
+			return controller.insertInputNode(x, y);
+		case CONTEXT:
+			return controller.insertContextNode(x, y);
+		case VARIABLE:
+			return controller.insertOrdinaryVariable(x, y);
+		default:
+			throw new IllegalArgumentException(kind.name());
+		}
+	}
+
+	/** Only a resident node and a variable have a name yet; the others are named by what they say. */
+	private void sayAdded(Part kind, Node added) {
+		status.setText(words.get("nodeAdded",
+				kind == Part.RESIDENT || kind == Part.VARIABLE ? Part.label(added, words) : words.get(kind.key),
+				controller.getCurrentMFrag().getName()));
 	}
 
 	private void backToSelectWithEsc() {
@@ -797,7 +839,7 @@ public class MEBNEditor extends JPanel {
 
 			private static final long serialVersionUID = 1L;
 
-			/** Only while a plug-in's tool is on: otherwise Esc is for whoever else wants it. */
+			/** Only while a tool is on: otherwise Esc is for whoever else wants it. */
 			@Override
 			public boolean isEnabled() {
 				return canvas.tool != null;
@@ -810,16 +852,68 @@ public class MEBNEditor extends JPanel {
 		});
 	}
 
-	private void useTool(EditorTool tool, double x, double y) {
+	private void useTool(InsertToolBar.Use tool, double x, double y) {
 		if (context.isEditingPaused()) {
 			status.setText(words.get("editingPaused"));
 			return;
 		}
 		try {
-			tool.use(context, x, y);
+			tool.at(x, y);
 		} catch (Exception | LinkageError e) {
 			context.failed(e);
 		}
+	}
+
+	/** Adds an arc, or says why it can't be there. */
+	private void addArc(Node from, Node to) {
+		if (context.isEditingPaused()) {
+			status.setText(words.get("editingPaused"));
+			return;
+		}
+		String problem = Arcs.problem(from, to, controller.getCurrentMFrag(), words);
+		if (problem != null) {
+			status.setText(problem);
+			return;
+		}
+		try {
+			controller.insertEdge(new Edge(from, to));
+		} catch (Exception e) {
+			context.failed(e);
+			return;
+		}
+		canvas.update();
+		selectOnCanvas(to); // the arc changes the child: its table has another parent
+		status.setText(words.get("arcAdded", Part.label(from, words), Part.label(to, words)));
+	}
+
+	private void deleteFromCanvas(List<UShape> shapes) {
+		if (context.isEditingPaused()) {
+			status.setText(words.get("editingPaused"));
+			return;
+		}
+		if (shapes.isEmpty()) {
+			status.setText(words.get("nothingToDelete"));
+			return;
+		}
+		List<Object> elements = new ArrayList<Object>();
+		String name = null;
+		for (UShape shape : shapes) {
+			if (shape instanceof UShapeLine) {
+				Edge arc = ((UShapeLine) shape).getEdge();
+				elements.add(0, arc); // before the nodes, which take their arcs with them
+				name = words.get("arcName", Part.label(arc.getOriginNode(), words), Part.label(arc.getDestinationNode(), words));
+			} else {
+				elements.add(shape.getNode());
+				name = Part.label(shape.getNode(), words);
+			}
+		}
+		for (Object element : elements) {
+			controller.deleteSelected(element);
+		}
+		canvas.update();
+		canvas.setShapeStateAll(UShape.STATE_NONE, null);
+		controller.unselectAll();
+		status.setText(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()));
 	}
 
 	private void showNotices() {
@@ -899,14 +993,10 @@ public class MEBNEditor extends JPanel {
 	/** Pauses or resumes editing by the plug-ins. The rest of the editor pauses with the query panel (#2880). */
 	void setEditingPaused(boolean paused) {
 		context.setEditingPaused(paused);
-		if (select != null) {
-			if (paused) {
-				backToSelect();
-			}
-			for (Component tool : select.getParent().getComponents()) {
-				tool.setEnabled(!paused || tool == select);
-			}
+		if (paused) {
+			backToSelect();
 		}
+		tools.setPaused(paused);
 	}
 
 	/** The model goes to another editor: its nodes forget this one. Don't use this editor after it. */
@@ -1260,6 +1350,7 @@ public class MEBNEditor extends JPanel {
 			MFrag mfrag = controller == null || shown == null ? null : MEBNEditor.this.controller.getCurrentMFrag();
 			if (mfrag != null) {
 				giveRoom(mfrag);
+				readyForTool();
 			}
 		}
 
@@ -1288,6 +1379,14 @@ public class MEBNEditor extends JPanel {
 					shown.remove(shape.getNode());
 				} else {
 					shown.put(shape.getNode(), shape.getLocation());
+				}
+			}
+			for (MFragNodeShape shape : added) {
+				if (shape.getNode() == centred) {
+					Dimension size = shape.getBody().getSize();
+					shape.place(new Rectangle(Math.max(NodeSpread.ROOM, centredAt.x - size.width / 2),
+							Math.max(NodeSpread.ROOM, centredAt.y - size.height / 2), size.width, size.height));
+					shape.keepPlace();
 				}
 			}
 			settle(added);
@@ -1435,15 +1534,37 @@ public class MEBNEditor extends JPanel {
 			moveNodes(super::redistributeUShapeProbabilisticNodeVertically);
 		}
 
-		/** The plug-in's tool that is on; null for <i>Select</i>. */
-		private transient EditorTool tool;
+		/** What the tool that is on does; null for <i>Select</i>. */
+		private transient InsertToolBar.Use tool;
 
-		private void setTool(EditorTool tool) {
+		private void setTool(InsertToolBar.Use tool) {
 			this.tool = tool;
-			setCursor(Cursor.getPredefinedCursor(tool == null ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR));
+			dragPoint.setLocation(0, 0); // no half-drawn arc is left
+			readyForTool();
+			repaint();
 		}
 
-		/** A click uses the plug-in's tool that is on; a right click leaves it, as it leaves the classic tools. */
+		/** The pointer, and what a drag from a node does. Core forgets it when a key is let go, and new shapes don't know it. */
+		private void readyForTool() {
+			setState(tool == InsertToolBar.ARC ? STATE_CONNECT_COMP : STATE_NONE);
+			Cursor pointer = Cursor.getPredefinedCursor(tool == null ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR);
+			setCursor(pointer);
+			for (Component shape : getComponents()) {
+				if (shape instanceof INodeHolderShape) {
+					shape.setCursor(tool == InsertToolBar.ARC ? pointer : null); // null: the canvas' own
+				}
+			}
+		}
+
+		@Override
+		public void keyReleased(KeyEvent e) {
+			super.keyReleased(e);
+			if (tool == InsertToolBar.ARC) {
+				readyForTool();
+			}
+		}
+
+		/** A click uses the tool that is on; a right click leaves it, as it leaves the classic tools. */
 		@Override
 		public void mouseClicked(MouseEvent e) {
 			if (tool == null) {
@@ -1455,6 +1576,48 @@ public class MEBNEditor extends JPanel {
 			} else if (SwingUtilities.isRightMouseButton(e)) {
 				backToSelect();
 			}
+		}
+
+		/** Draws a node that was just added, with its middle at a place, or at the nearest one with room. */
+		void centre(Node added, double x, double y) {
+			centred = added;
+			centredAt = new Point((int) Math.round(x), (int) Math.round(y));
+			try {
+				update();
+			} finally {
+				centred = null;
+			}
+		}
+
+		private transient Node centred;
+		private transient Point centredAt;
+
+		/** The user dragged an arc from one node to another. Core would add one that is there already, and says nothing when it can't. */
+		@Override
+		public UShapeLine onDrawConnectLineReleased(UShape from, int x, int y) {
+			if (!STATE_CONNECT_COMP.equals(getState())) {
+				return null;
+			}
+			dragPoint.setLocation(0, 0);
+			repaint();
+			UShape to = null;
+			for (Component shape : getComponents()) {
+				if (shape instanceof INodeHolderShape && ((UShape) shape).contain(x, y)) {
+					to = (UShape) shape;
+				}
+			}
+			if (from.getNode() == null || to == null || to == from) { // it ended nowhere
+				status.setText(words.get("arcHint"));
+				return null;
+			}
+			addArc(from.getNode(), to.getNode());
+			return null; // the canvas was drawn again, with the arc
+		}
+
+		/** Deletes the selected nodes and arcs: the <i>Delete</i> key and the tool come here. */
+		@Override
+		public void DeleteSelectedShape() {
+			deleteFromCanvas(new ArrayList<UShape>(getSelectedShapes()));
 		}
 
 		/** Does something with the canvas and leaves the focus where it is, so that the arrows go on moving through the tree. */
