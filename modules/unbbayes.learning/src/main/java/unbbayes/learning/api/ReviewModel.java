@@ -4,16 +4,20 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 
 import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.api.LearningProblem.Kind;
+import unbbayes.learning.constraint.KnownDirections;
 import unbbayes.learning.constraint.Pdag;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
@@ -30,38 +34,76 @@ public final class ReviewModel {
 
 	/** The arcs at one moment. It can't change, so undo only goes back to an older one. */
 	private static final class State {
+		/** The arcs of the network, and between them those that {@link ReviewModel#leaveOutBelow} left out. */
+		private final List<LearnedArc> all;
+		/** The arcs of the network. */
 		private final List<LearnedArc> arcs;
+		/** The pairs that the person drew or directed. {@link ReviewModel#leaveOutBelow} never leaves them out. */
+		private final Set<Set<String>> chosen;
+		/** Below this share, arcs are left out. */
+		private final double level;
 		/**
 		 * The learned connections, with the directions that are sure. It keeps those that were removed, because removing an
 		 * arc tells nothing about the direction of the others.
 		 */
 		private final Pdag learned;
 
-		State(List<LearnedArc> arcs, Pdag learned) {
+		State(List<LearnedArc> all, List<LearnedArc> out, Set<Set<String>> chosen, double level, Pdag learned) {
+			this.all = all;
+			List<LearnedArc> arcs = new ArrayList<LearnedArc>(all);
+			arcs.removeAll(out);
 			this.arcs = Collections.unmodifiableList(arcs);
+			this.chosen = chosen;
+			this.level = level;
 			this.learned = learned;
+		}
+
+		/** The arcs that {@link ReviewModel#leaveOutBelow} left out. */
+		List<LearnedArc> out() {
+			List<LearnedArc> out = new ArrayList<LearnedArc>(all);
+			out.removeAll(arcs);
+			return out;
 		}
 	}
 
+	/** Another variable competes from this share of the resamples. */
+	private static final double COMPETES = 0.25;
+	/** How many ways {@link #checkDirections()} tries before it gives up. */
+	private static final int MOST_TRIES = 500;
+
+	private final LearningRun run;
 	private final LearningRequest request;
 	private final StructureConstraints facts;
 	private final Deque<State> before = new ArrayDeque<State>();
 	private final Deque<State> after = new ArrayDeque<State>();
+	/** The connections as they were learned, with the directions that the search was sure of. */
+	private final Pdag found;
+	/** The same connections, with only the directions that every network has that fits the data as well and obeys the facts. */
+	private final Pdag sure;
 	private State now;
+	private List<LeftOutPair> pairs;
+	private boolean hasShares;
 
 	/** @param result what was learned; it doesn't change */
 	public ReviewModel(LearningResult result) {
+		run = result.run();
 		request = result.getRequest();
+		pairs = result.pairs();
+		hasShares = !result.getNoShares().isPresent();
 		facts = request.getKnowledge();
 		Pdag learned = new Pdag(request.getVariables());
+		Pdag shown = new Pdag(request.getVariables());
 		for (LearnedArc arc : result.getArcs()) {
+			shown.addDirected(arc.getFrom(), arc.getTo());
 			if (arc.isOpen()) {
 				learned.addUndirected(arc.getFrom(), arc.getTo());
 			} else {
 				learned.addDirected(arc.getFrom(), arc.getTo());
 			}
 		}
-		now = new State(result.getArcs(), learned);
+		found = learned;
+		sure = KnownDirections.of(shown, facts);
+		now = new State(result.getArcs(), Collections.<LearnedArc>emptyList(), Collections.<Set<String>>emptySet(), 0, learned);
 	}
 
 	/** @return the arcs as they are now, in the order of {@link LearningResult#getArcs()} */
@@ -70,8 +112,99 @@ public final class ReviewModel {
 	}
 
 	/**
+	 * @return the pairs that at least one resample connected but that have no arc now, the most frequent first. That
+	 *         includes learned arcs that were removed or left out. {@link #add} brings one back. Empty without shares
+	 */
+	public List<LeftOutPair> getLeftOut() {
+		return LearnedArc.without(pairs, now.arcs);
+	}
+
+	/**
+	 * Gives the review the shares of the finished run, when it began with {@link LearningListener#arcsFound}. The changes so
+	 * far stay, and it isn't a step to undo. If the review has its shares already, or the
+	 * result has none either, nothing changes.
+	 *
+	 * @param result what {@link LearningRun#learn()} of the same run returned
+	 * @throws IllegalArgumentException if it comes from another run
+	 */
+	public void useShares(LearningResult result) {
+		if (result.run() != run) {
+			throw new IllegalArgumentException("The result comes from another run");
+		}
+		if (hasShares || result.getNoShares().isPresent()) {
+			return;
+		}
+		pairs = result.pairs();
+		hasShares = true;
+		now = withShares(now);
+		for (Deque<State> states : Arrays.asList(before, after)) {
+			List<State> old = new ArrayList<State>(states);
+			states.clear();
+			for (State state : old) {
+				states.add(withShares(state));
+			}
+		}
+	}
+
+	/** @param state one from before the shares, so {@link #leaveOutBelow} has left nothing out */
+	private State withShares(State state) {
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : state.all) {
+			arcs.add(arc(arc.getFrom(), arc.getTo(), arc.isOpen()));
+		}
+		return leaveOut(new State(arcs, Collections.<LearnedArc>emptyList(), state.chosen, state.level, state.learned),
+				state.level);
+	}
+
+	/**
+	 * Leaves out the learned arcs that fewer of the resamples connected. A lower share brings back those that a higher one
+	 * left out, and 0 all of them; an arc that would close a circle by now stays out. An arc that is required, or that
+	 * the person drew or directed, always stays; confirming an arc that isn't open doesn't count. Before the
+	 * shares are there, this waits for {@link #useShares}.
+	 *
+	 * @param share from 0 to 1
+	 */
+	public void leaveOutBelow(double share) {
+		if (!(share >= 0 && share <= 1)) {
+			throw new IllegalArgumentException("The share must be from 0 to 1, not " + share);
+		}
+		State next = leaveOut(now, share);
+		if (share != now.level || !next.arcs.equals(now.arcs)) {
+			change(next);
+		}
+	}
+
+	private State leaveOut(State state, double share) {
+		List<LearnedArc> out = new ArrayList<LearnedArc>();
+		List<LearnedArc> back = new ArrayList<LearnedArc>();
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>(state.arcs);
+		for (LearnedArc arc : state.all) {
+			if (arc.getStrength().orElse(1) < share && !arc.isRequired() && !state.chosen.contains(pair(arc))) {
+				out.add(arc);
+			} else if (!state.arcs.contains(arc)) {
+				back.add(arc);
+			}
+		}
+		arcs.removeAll(out);
+		Collections.sort(back, Comparator.comparingDouble((LearnedArc arc) -> arc.getStrength().orElse(1)).reversed());
+		for (LearnedArc arc : back) {
+			arcs.add(arc);
+			if (!circle(arcs, arc.getFrom(), arc.getTo()).isEmpty()) {
+				arcs.remove(arc);
+				out.add(arc);
+			}
+		}
+		return new State(state.all, out, state.chosen, share, state.learned);
+	}
+
+	private static Set<String> pair(LearnedArc arc) {
+		return new HashSet<String>(Arrays.asList(arc.getFrom(), arc.getTo()));
+	}
+
+	/**
 	 * Says that an arc points this way, also if it does already. It is no longer open, and other open arcs can get their
-	 * direction from it: with {@code a - b - c}, {@code c -> b} leaves only {@code b -> a}.
+	 * direction from it: with {@code a - b - c}, {@code c -> b} leaves only {@code b -> a}. If it points that way already
+	 * and isn't open, nothing changes.
 	 *
 	 * @return why it isn't possible, or empty
 	 */
@@ -83,7 +216,7 @@ public final class ReviewModel {
 	}
 
 	/**
-	 * Draws an arc, or brings back one that was removed. If the two are connected already, it does what
+	 * Draws an arc, or brings back one that was removed or left out. If the two are connected already, it does what
 	 * {@link #direct(String, String)} does. A circle can come from an open arc as it is shown now; the new arc is then
 	 * possible once that one is turned.
 	 *
@@ -107,9 +240,9 @@ public final class ReviewModel {
 		if (arc.isRequired()) {
 			return problem(Kind.CHANGE_AGAINST_KNOWLEDGE, Arrays.asList(arc.getFrom(), arc.getTo()));
 		}
-		List<LearnedArc> arcs = new ArrayList<LearnedArc>(now.arcs);
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>(now.all);
 		arcs.remove(arc);
-		change(new State(arcs, now.learned));
+		change(new State(arcs, now.out(), now.chosen, now.level, now.learned));
 		return Optional.empty();
 	}
 
@@ -117,8 +250,8 @@ public final class ReviewModel {
 		if (!facts.isAllowed(from, to) || facts.isRequired(to, from)) {
 			return problem(Kind.CHANGE_AGAINST_KNOWLEDGE, Arrays.asList(from, to));
 		}
-		LearnedArc old = find(now.arcs, from, to);
-		if (old != null && !old.isOpen() && old.getFrom().equals(from)) {
+		LearnedArc old = find(now.all, from, to);
+		if (now.arcs.contains(old) && !old.isOpen() && old.getFrom().equals(from)) {
 			return Optional.empty(); // nothing to change, so nothing to undo
 		}
 		Pdag learned = now.learned;
@@ -126,12 +259,13 @@ public final class ReviewModel {
 		if (learned.isAdjacent(from, to)) {
 			learned = new Pdag(learned);
 			learned.addDirected(from, to);
-			StructureSearch.applyAllRules(learned);
+			KnownDirections.applyAllRules(learned);
 			shown = directionsNear(learned);
 		}
 		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
 		List<LearnedArc> turned = new ArrayList<LearnedArc>();
-		for (LearnedArc arc : now.arcs) {
+		List<LearnedArc> out = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : now.all) {
 			if (arc == old) {
 				if (arc.getFrom().equals(from)) {
 					arcs.add(arc(from, to, false));
@@ -140,10 +274,11 @@ public final class ReviewModel {
 			}
 			boolean wasLearned = learned.isAdjacent(arc.getFrom(), arc.getTo());
 			boolean open = arc.isOpen() && learned.isUndirected(arc.getFrom(), arc.getTo());
-			if (arc.isOpen() && wasLearned && shown.isDirected(arc.getTo(), arc.getFrom())) {
-				turned.add(arc(arc.getTo(), arc.getFrom(), open));
-			} else {
-				arcs.add(arc(arc.getFrom(), arc.getTo(), open));
+			boolean turns = arc.isOpen() && wasLearned && shown.isDirected(arc.getTo(), arc.getFrom());
+			LearnedArc next = turns ? arc(arc.getTo(), arc.getFrom(), open) : arc(arc.getFrom(), arc.getTo(), open);
+			(turns ? turned : arcs).add(next);
+			if (!now.arcs.contains(arc)) {
+				out.add(next);
 			}
 		}
 		if (old == null || !old.getFrom().equals(from)) {
@@ -151,11 +286,15 @@ public final class ReviewModel {
 		}
 		arcs.addAll(turned); // a new parent comes after the others in the table
 		arcs = byVariable(arcs);
-		List<String> circle = circle(arcs, from, to);
+		Set<Set<String>> chosen = new LinkedHashSet<Set<String>>(now.chosen);
+		chosen.remove(pair(arc(from, to, false))); // the newest choice is the last one
+		chosen.add(pair(arc(from, to, false)));
+		State next = new State(arcs, out, chosen, now.level, learned);
+		List<String> circle = circle(next.arcs, from, to);
 		if (!circle.isEmpty()) {
 			return problem(Kind.CHANGE_CLOSES_CIRCLE, circle);
 		}
-		change(new State(arcs, learned));
+		change(next);
 		return Optional.empty();
 	}
 
@@ -165,17 +304,230 @@ public final class ReviewModel {
 	 */
 	private Pdag directionsNear(Pdag learned) {
 		Pdag shown = new Pdag(learned);
-		for (LearnedArc arc : now.arcs) {
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>(now.arcs);
+		arcs.addAll(now.out()); // last, so that they turn none of the others
+		for (LearnedArc arc : arcs) {
 			if (shown.isAdjacent(arc.getFrom(), arc.getTo()) && shown.isUndirected(arc.getFrom(), arc.getTo())) {
 				shown.addDirected(arc.getFrom(), arc.getTo());
-				StructureSearch.applyAllRules(shown);
+				KnownDirections.applyAllRules(shown);
 			}
 		}
 		return shown;
 	}
 
+	/**
+	 * Says whether the arcs still fit the data as well as the ones that were learned. They don't if two of them now meet at a
+	 * variable where they didn't meet before, or the other way round. It looks only at arcs that were learned, not at
+	 * those that the person drew.
+	 *
+	 * @return whether they fit, and if not, what is in the way and directions that do
+	 */
+	public DirectionCheck checkDirections() {
+		List<LearnedArc> learned = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : now.arcs) {
+			if (sure.isAdjacent(arc.getFrom(), arc.getTo())) {
+				learned.add(arc);
+			}
+		}
+		if (fit(learned)) {
+			return new DirectionCheck(true, Collections.<String>emptyList(), now.arcs);
+		}
+		List<LearnedArc> choices = new ArrayList<LearnedArc>();
+		for (Set<String> pair : now.chosen) {
+			for (LearnedArc arc : learned) {
+				if (pair(arc).equals(pair)) {
+					choices.add(arc);
+				}
+			}
+		}
+		List<LearnedArc> clash = new ArrayList<LearnedArc>();
+		if (!fit(choices)) {
+			clash.addAll(choices);
+			for (LearnedArc choice : choices) {
+				clash.remove(choice);
+				if (fit(clash)) {
+					clash.add(choice); // the others fit without this one, so it is needed for the clash
+				}
+			}
+		}
+		// what to try first: the other choices, then the clash turned round, then the arcs as they are
+		List<String[]> wanted = new ArrayList<String[]>();
+		for (LearnedArc choice : choices) {
+			if (!clash.contains(choice)) {
+				wanted.add(new String[] { choice.getFrom(), choice.getTo() });
+			}
+		}
+		for (LearnedArc choice : clash) {
+			wanted.add(new String[] { choice.getTo(), choice.getFrom() });
+		}
+		for (LearnedArc arc : learned) {
+			wanted.add(new String[] { arc.getFrom(), arc.getTo() });
+		}
+		Pdag fitting = complete(sure, wanted, 0, new int[] { MOST_TRIES });
+		Set<String> inTheWay = new LinkedHashSet<String>(request.getVariables());
+		Set<String> ofClash = new HashSet<String>();
+		for (LearnedArc choice : clash) {
+			ofClash.addAll(pair(choice));
+		}
+		inTheWay.retainAll(ofClash);
+		return new DirectionCheck(false, inTheWay,
+				fitting == null ? Collections.<LearnedArc>emptyList() : turned(fitting, now.arcs));
+	}
+
+	/**
+	 * Turns the arcs so that they are those of {@link DirectionCheck#getDirections()}. It is one step to undo.
+	 *
+	 * @return whether the arcs fit now; if no such set was found, nothing changes
+	 */
+	public boolean useDirectionsThatFit() {
+		DirectionCheck check = checkDirections();
+		if (check.isFitting()) {
+			return true;
+		}
+		if (check.getDirections().isEmpty()) {
+			return false;
+		}
+		Pdag fitting = new Pdag(sure);
+		for (LearnedArc arc : check.getDirections()) {
+			if (sure.isAdjacent(arc.getFrom(), arc.getTo())) {
+				direct(fitting, arc.getFrom(), arc.getTo());
+			}
+		}
+		for (LearnedArc arc : now.out()) { // not in the network now, but they can come back
+			if (sure.isAdjacent(arc.getFrom(), arc.getTo())) {
+				direct(fitting, arc.getFrom(), arc.getTo());
+			}
+		}
+		// the person's choices, as they are now, are what other directions depend on
+		Pdag learned = new Pdag(sure);
+		for (LearnedArc arc : check.getDirections()) {
+			if (now.chosen.contains(pair(arc)) && sure.isAdjacent(arc.getFrom(), arc.getTo())) {
+				direct(learned, arc.getFrom(), arc.getTo());
+			}
+		}
+		for (LearnedArc arc : turned(fitting, now.all)) {
+			boolean wasLearned = found.isAdjacent(arc.getFrom(), arc.getTo());
+			if (wasLearned && !found.isUndirected(arc.getFrom(), arc.getTo())) {
+				learned.addDirected(arc.getFrom(), arc.getTo());
+			}
+		}
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
+		List<LearnedArc> out = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : turned(fitting, now.all)) {
+			boolean open = learned.isAdjacent(arc.getFrom(), arc.getTo())
+					&& learned.isUndirected(arc.getFrom(), arc.getTo());
+			LearnedArc next = arc(arc.getFrom(), arc.getTo(), open);
+			arcs.add(next);
+			if (find(now.arcs, arc.getFrom(), arc.getTo()) == null) {
+				out.add(next);
+			}
+		}
+		change(new State(byVariable(arcs), out, now.chosen, now.level, learned));
+		return true;
+	}
+
+	/** @return whether one network that fits the data as well as the learned one has all these arcs */
+	private boolean fit(List<LearnedArc> arcs) {
+		Pdag graph = new Pdag(sure);
+		for (LearnedArc arc : arcs) {
+			if (!direct(graph, arc.getFrom(), arc.getTo())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Gives a connection this direction, and the others what follows from it. @return false if it has the other one */
+	private static boolean direct(Pdag graph, String from, String to) {
+		if (graph.isUndirected(from, to)) {
+			graph.addDirected(from, to);
+			KnownDirections.applyAllRules(graph);
+		}
+		return graph.isDirected(from, to);
+	}
+
+	/** Directs the connections as wanted, or the other way round where that closes a circle with an arc that was drawn. */
+	private Pdag complete(Pdag graph, List<String[]> wanted, int next, int[] triesLeft) {
+		if (triesLeft[0]-- <= 0 || closesCircle(graph)) {
+			return null;
+		}
+		int at = next;
+		while (at < wanted.size() && !graph.isUndirected(wanted.get(at)[0], wanted.get(at)[1])) {
+			at++;
+		}
+		if (at == wanted.size()) {
+			return graph;
+		}
+		String from = wanted.get(at)[0], to = wanted.get(at)[1];
+		Pdag one = new Pdag(graph);
+		direct(one, from, to);
+		Pdag done = complete(one, wanted, at + 1, triesLeft);
+		if (done == null) {
+			Pdag other = new Pdag(graph);
+			direct(other, to, from);
+			done = complete(other, wanted, at + 1, triesLeft);
+		}
+		return done;
+	}
+
+	private boolean closesCircle(Pdag graph) {
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : turned(graph, now.arcs)) {
+			if (!graph.isAdjacent(arc.getFrom(), arc.getTo()) || !graph.isUndirected(arc.getFrom(), arc.getTo())) {
+				arcs.add(arc);
+			}
+		}
+		return !arcs.isEmpty() && !circle(arcs, arcs.get(0).getFrom(), arcs.get(0).getTo()).isEmpty();
+	}
+
+	/** @return the arcs with the directions of the graph, where it has one */
+	private List<LearnedArc> turned(Pdag graph, List<LearnedArc> arcs) {
+		List<LearnedArc> turned = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : arcs) {
+			boolean turns = graph.isAdjacent(arc.getFrom(), arc.getTo()) && graph.isDirected(arc.getTo(), arc.getFrom());
+			turned.add(turns ? arc(arc.getTo(), arc.getFrom(), arc.isOpen()) : arc);
+		}
+		return turned;
+	}
+
+	/**
+	 * Finds the variables that were left out as parents of the variable that an arc points to, although at least 25% of
+	 * the resamples connected them to it. If two columns are nearly the same, the data can hardly tell which one belongs there.
+	 *
+	 * @param arc one of {@link #getArcs()}
+	 * @return the arcs that compete with it, the most frequent first. An arc that the facts don't allow isn't there. Empty
+	 *         without shares
+	 * @throws IllegalArgumentException if the two variables have no arc
+	 */
+	public List<CompetingArc> getCompeting(LearnedArc arc) {
+		LearnedArc current = find(now.arcs, arc.getFrom(), arc.getTo());
+		if (current == null) {
+			throw new IllegalArgumentException("There is no arc between " + arc.getFrom() + " and " + arc.getTo());
+		}
+		String to = current.getTo();
+		List<CompetingArc> competing = new ArrayList<CompetingArc>();
+		for (LeftOutPair pair : getLeftOut()) {
+			String other = pair.getTo().equals(to) ? pair.getFrom() : pair.getFrom().equals(to) ? pair.getTo() : null;
+			if (other == null || pair.getStrength() < COMPETES || !facts.isAllowed(other, to)) {
+				continue;
+			}
+			competing.add(CompetingArc.of(other, to, pair.getStrength(), request.getData(), current.getFrom()));
+		}
+		return Collections.unmodifiableList(competing);
+	}
+
 	private LearnedArc arc(String from, String to, boolean open) {
-		return new LearnedArc(from, to, open, facts.isRequired(from, to));
+		OptionalDouble strength = OptionalDouble.empty();
+		if (hasShares) {
+			strength = OptionalDouble.of(0); // drawn by the person, and no resample has it
+			for (LeftOutPair pair : pairs) {
+				if (pair.getFrom().equals(from) && pair.getTo().equals(to)
+						|| pair.getFrom().equals(to) && pair.getTo().equals(from)) {
+					strength = OptionalDouble.of(pair.getStrength());
+				}
+			}
+		}
+		return new LearnedArc(from, to, open, facts.isRequired(from, to), strength);
 	}
 
 	private List<LearnedArc> byVariable(List<LearnedArc> arcs) {
@@ -242,13 +594,7 @@ public final class ReviewModel {
 
 	private LearnedArc find(List<LearnedArc> arcs, String one, String other) {
 		checkNames(one, other);
-		for (LearnedArc arc : arcs) {
-			if (arc.getFrom().equals(one) && arc.getTo().equals(other)
-					|| arc.getFrom().equals(other) && arc.getTo().equals(one)) {
-				return arc;
-			}
-		}
-		return null;
+		return LearnedArc.find(arcs, one, other);
 	}
 
 	private static Optional<LearningProblem> problem(Kind kind, List<String> variables) {

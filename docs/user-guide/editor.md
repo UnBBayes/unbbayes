@@ -111,7 +111,9 @@ bar** and **Properties...**.
 
 Click **Insert edge**, then drag from the parent node to the child node. The child's table gets a column
 for each state of the new parent. To remove an arc, select it and press **Delete**. Right-click an arc for its line
-style and for **Invert Edge**.
+style and for **Invert Edge**, which makes the child the parent. **Undo** turns the arc back with the numbers of both
+tables. UnBBayes doesn't invert an arc if that would make a cycle, or if the child can't be a parent: a utility node has no
+children. While the network is compiled, the command is off.
 
 ### States
 
@@ -245,6 +247,12 @@ In the evidence tree:
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate
 again.
 
+In an influence diagram, some options of a decision show no number:
+
+- **impossible**: this option can't be true together with the evidence, so it has no expected utility. The status line
+  says so too.
+- **–**: you chose another option of this decision.
+
 ### Bounds from the tables' ranges
 
 For a network saved with ranges, a box under the evidence tree gives the lowest and the highest probability of each
@@ -273,8 +281,9 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
 - **File > Save** (Ctrl+S) writes the network back to the file it was opened from. For a new network,
   or a file in a format the editor cannot write (`.dne`), it asks for a file name first.
 - **File > Save as...** (Ctrl+Shift+S) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
-  GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it, and the
-  window title shows the new name.
+  GZIP (.net.gz), LibDAI's factor graph (.fg)**: the format follows the extension you type. UnBBayes can save a `.fg`
+  file but not open it, so keep a copy in another format. A message **File saved** confirms it, and the window title
+  shows the new name.
 - **When a file is already there**, UnBBayes asks *Do you want to replace it?* before it writes anything. The question
   names every file that would be replaced: a MEBN model, for example, is saved as `X.ubf`, `X.owl` and
   `X.repository`, and an MSBN as one file for each section, in the folder you choose.

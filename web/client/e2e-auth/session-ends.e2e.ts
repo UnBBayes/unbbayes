@@ -34,6 +34,8 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   await expect(page).toHaveURL(/\?network=/);
   const network = page.url();
   const pane = page.locator('.react-flow__pane');
+  // the canvas is there before the network is, and takes no double-click until then
+  await expect(page.getByRole('contentinfo')).toContainText('0 nodes');
   await pane.dblclick({ position: { x: 300, y: 250 } });
   await expect(nodes(page)).toHaveCount(1);
   await expect(page.getByText('Updating beliefs')).toHaveCount(0); // so the server has it

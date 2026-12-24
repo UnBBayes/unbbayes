@@ -22,6 +22,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import unbbayes.draw.UShape;
 import unbbayes.gui.EditMenu.Command;
 import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -421,5 +422,63 @@ public class EditNetworkIntegrityTest {
 		}
 		Collections.sort(names);
 		return names;
+	}
+
+	// ---------------------------------------------------------------------------------------------------------
+	// turning an arc (issue #3483)
+
+	/** Undo right after turning an arc turns it back, with the numbers of both tables. */
+	@Test
+	public void turningAnArcIsOneUndoStep() throws Throwable {
+		Snapshot before = snapshot(net);
+		Edge edge = arc("Smoker", "LungCancer");
+		window.getGraphPane().turnArc(edge);
+		assertEquals("LungCancer", edge.getOriginNode().getName());
+		assertRowsSumToOne(net.getNode("Smoker"));
+		assertRowsSumToOne(net.getNode("LungCancer"));
+		Snapshot turned = snapshot(net);
+		assertEquals("Invert Edge", window.getGraphPane().getUndoManager().getUndoPresentationName().replace("Undo ", ""));
+
+		window.getGraphPane().undo();
+		assertSameNetwork("undo", before, snapshot(net));
+		assertTrue("and nothing else to undo", !window.getGraphPane().canUndo());
+		window.getGraphPane().redo();
+		assertSameNetwork("redo", turned, snapshot(net));
+	}
+
+	/** Smoker leads to Dyspnoea through both of its children, so an arc between them can't be turned. */
+	@Test
+	public void anArcThatWouldMakeACycleStaysAndSaysWhy() throws Throwable {
+		Edge direct = new Edge(net.getNode("Smoker"), net.getNode("Dyspnoea"));
+		net.addEdge(direct);
+		Snapshot before = snapshot(net);
+		List<String> messages = new ArrayList<String>();
+		window.getGraphPane().setArcRefusalHandler(messages::add);
+		window.getGraphPane().turnArc(direct);
+		assertSameNetwork("refused", before, snapshot(net));
+		assertTrue("a refused turn leaves no step", !window.getGraphPane().canUndo());
+		assertEquals(1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).startsWith("The arc from Smoker to Dyspnoea can't be inverted:"));
+	}
+
+	/** The table of a compiled network must stay the one that was compiled. */
+	@Test
+	public void anArcStaysWhileTheNetworkIsCompiled() throws Throwable {
+		assertTrue(window.getGraphPane().isArcTurnEnabled());
+		assertTrue(window.getNetworkController().compileNetwork());
+		window.changeToPNCompilationPane();
+		assertTrue(!window.getGraphPane().isArcTurnEnabled());
+		Snapshot before = snapshot(net);
+		window.getGraphPane().turnArc(arc("Smoker", "LungCancer"));
+		assertSameNetwork("compiled", before, snapshot(net));
+	}
+
+	private Edge arc(String from, String to) {
+		for (Edge edge : net.getEdges()) {
+			if (edge.getOriginNode().getName().equals(from) && edge.getDestinationNode().getName().equals(to)) {
+				return edge;
+			}
+		}
+		throw new AssertionError("no arc from " + from + " to " + to);
 	}
 }
