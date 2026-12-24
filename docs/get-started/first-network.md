@@ -217,6 +217,17 @@ To create the network from scratch:
 7. Save with **File > Save as...** and type a file name ending in `.net`. The `.net` format (Hugin) keeps
    nodes, states, tables and positions; XMLBIF (`.xml`) and `.net.gz` are also available. See
    [File formats](../reference/file-formats.md) for what each format keeps.
+8. Close the network's window. If you changed something after saving, UnBBayes asks first: **Save**, **Don't
+   save** or **Cancel**. Compiling and evidence are not changes, because a file doesn't hold them.
+
+![Save changes to asia.net? Cancel, Don't save, Save](../assets/unsaved-changes/close-en-light.png#only-light)
+![Save changes to asia.net? Cancel, Don't save, Save](../assets/unsaved-changes/close-en-dark.png#only-dark)
+
+When you quit, UnBBayes asks once about every network with changes. Leave **Save it** checked for the ones you
+want to keep.
+
+![Quit UnBBayes? asia.net and ChestClinic.net have changes that aren't saved, each with Save it checked. Keep working, Save and quit](../assets/unsaved-changes/quit-en-light.png#only-light)
+![Quit UnBBayes? asia.net and ChestClinic.net have changes that aren't saved, each with Save it checked. Keep working, Save and quit](../assets/unsaved-changes/quit-en-dark.png#only-dark)
 
 ## 6. Try a bigger model
 
