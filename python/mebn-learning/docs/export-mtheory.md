@@ -70,7 +70,8 @@ uv run mebn-learning export theory.json out.ubf --classpath /tmp/bridge/mebn-lea
 The release workflow (`.github/workflows/mebn-learning-bridge.yml`) does this at the tag, runs the first-use flow on the result and attaches the jar and its
 `.sha256` to the GitHub release.
 
-The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
+The exit codes are 0 (done), 1 (failed, the message is on stderr), 2 (a mistake in the command line) and 130 (stopped with Ctrl+C or SIGTERM,
+which stops the Java they started too; a file that Java was writing can be incomplete). `--help` of either
 command lists its options.
 
 ## How names are written
