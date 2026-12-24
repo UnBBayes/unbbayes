@@ -320,7 +320,9 @@ Um script também pode compilar e não dizer o que você queria. Compile este:
 Um nome que não é um estado é uma variável, então `Hi` não recebe o .5 que você escreveu para ele: os estados sem
 probabilidade (`Hi`, `Low` e `Medium`) o dividem em partes iguais. O aviso diz que nada usa `Hgih` e lista os estados.
 Também há um aviso para um nome depois de `any` ou `all` que não é uma variável da MFrag, quando a condição lê um pai com
-argumentos: esse nome não corresponde a nenhum deles.
+argumentos: esse nome não corresponde a nenhum deles. Um pai na condição também recebe um aviso quando nenhuma das suas
+variáveis está depois de `any` ou `all`. Em `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` precisa de `st`,
+e sem ela a comparação é sempre falsa.
 
 Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 
