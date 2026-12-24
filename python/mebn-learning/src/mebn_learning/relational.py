@@ -692,12 +692,20 @@ def _table_order(db: RawDatabase) -> list[str]:
     return out
 
 
-def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.ndarray] | None = None) -> Loaded:
+def preprocess(
+    db: RawDatabase,
+    rules: Rules = MAIN,
+    train_rows: dict[str, np.ndarray] | None = None,
+    links: dict[str, np.ndarray | str] | None = None,
+) -> Loaded:
     """Apply the plan's preprocessing and return the database in the learner's data model.
 
     ``train_rows`` maps a table to a boolean mask of its training rows; cut points of numeric columns and the
     ranking of frequent categorical values use only those rows (default: all rows). Raises ``ValueError`` naming
     the table when a foreign key points at a row that does not exist or a key is not unique.
+
+    ``links`` is for a caller that has matched the keys itself (``owndata.py``): for each foreign key's name, the row it
+    points at for every row, or the reason why it isn't used. No key is looked at then. The evaluation never gives it.
     """
     notes: list[dict] = []
 
@@ -736,6 +744,14 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
         fk_columns[f.table].update(f.columns)
     for f in db.foreign_keys:
         name = f"{f.table}.{'+'.join(f.columns)}"
+        if links is not None:
+            given = links[name]
+            if isinstance(given, str):
+                note(f.table, "+".join(f.columns), "relation skipped", given)
+            else:
+                fks.append(FK(name, f.table, f.references))
+                fk_arrays[name] = np.asarray(given, dtype=np.int64)
+            continue
         if len(f.columns) != 1:
             note(f.table, "+".join(f.columns), "relation skipped", "composite foreign key (not supported)")
             continue
