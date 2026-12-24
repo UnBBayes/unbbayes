@@ -28,13 +28,13 @@ rows; on 20 random halves; once for the saved model; and once with the column or
 before the arcs are: learning a column again without one of them, and halves of the tables that many rows share. The memory is that of one
 learning and 200 bytes for each cell of your tables, to prepare them. In the measured tables that took 56 to 186.
 
-On one Mac (2026-12-24), estimated and real seconds for the steps that test and learn, with made-up tables:
+On one Mac with other programs running (2026-12-24), estimated and real seconds for the steps that test and learn, with made-up tables:
 
 | Columns | Rows | Most parents | Estimated | Real |
 |---:|---:|---:|---:|---:|
-| 40 | 20,000 | 2 | 43 | 45 |
-| 10 | 300,000 | 2 | 71 | 83 |
-| 60 | 2,000 | 3 | 279 | 298 |
+| 40 | 20,000 | 2 | 32 | 36 |
+| 10 | 300,000 | 2 | 118 | 88 |
+| 60 | 2,000 | 3 | 36 | 41 |
 
 ## How it is worked out
 
