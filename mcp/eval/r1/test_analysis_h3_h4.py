@@ -129,6 +129,25 @@ class H3(unittest.TestCase):
             self.assertEqual(tests["wall time", "problog"]["n"], 117)
             self.assertEqual((r["h3_holds"], r["questions_without_a_pair"]["problog"]), (True, 93))
 
+    def test_a_timeout_before_a_success_counts_against_mcp_only(self):
+        ids, faster = runner.item_ids("T1"), used({"mcp": 200}, {"mcp": 20})
+        for arm, reason, holds, n in (("mcp", "timed out", False, 93), ("mcp", "HTTP 503", True, 0), ("problog", "timed out", True, 0)):
+            lines = made_up("T1", faster)
+            for l in lines:
+                if l["arm"] == arm and l["item"] in ids[:93] and l["seed"] == 1:
+                    l["failed_attempts"] = [{"reason": reason, "seconds": 1800.0}]
+            r = analysis_h3.report(lines)
+            self.assertEqual(r["h3_holds"], holds)
+            self.assertEqual(r["second_attempts"][arm], {"runs": 93, "for time": 93 * (reason == "timed out"), "seconds lost": 93 * 1800.0})
+            self.assertEqual(r["excluded_runs"][arm]["runs"], 0)
+            lost, main = (r["versions"][v]["tests"]["wall time", "problog"] for v in (analysis_h3.AGAINST_MCP, analysis_h3.MAIN))
+            self.assertEqual((lost["n"], main["n"], main["mcp_lower"]), (210, 210, 1.0))
+            self.assertAlmostEqual(lost["mcp_lower"], 1 - n / 210)
+
+    def test_a_timeout_and_then_an_outage_is_a_timeout(self):
+        self.assertTrue(analysis_h3.too_slow({"excluded": "HTTP 503", "failed_attempts": [{"reason": "timed out"}, {"reason": "HTTP 503"}]}))
+        self.assertFalse(analysis_h3.too_slow({"excluded": "HTTP 503", "failed_attempts": [{"reason": "HTTP 503"}] * 2}))
+
     def test_large_savings_on_fewer_than_half_of_the_questions(self):
         ids = runner.item_ids("T1")
         base = used({"mcp": 200}, {}, noise=0)

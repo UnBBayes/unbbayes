@@ -14,7 +14,8 @@ each (NEEDED).
   cheap, hence the version with the questions that both arms got right in every run (BOTH_RIGHT).
 - A timeout or an outage is an excluded run (section 7) and has no time and no tokens. The slowest runs of `mcp` would drop out, so in
   one version (AGAINST_MCP) every question where a run of `mcp` was excluded for time counts as if `mcp` had lost it by the most, whatever
-  the other arm did. An outage isn't the arm's fault and stays left out. So does a question where only the other arm ran out of time,
+  the other arm did. So does one where an attempt of `mcp` failed for time and the second one worked: the user waited for both. The other
+  versions, and the other arms in all versions, keep the attempt that worked, which can only make H3 harder to pass. An outage isn't the arm's fault and stays left out. So does a question where only the other arm ran out of time,
   although `mcp` was faster there: that makes H3 harder to pass.
 - Questions about one network are not independent, and the test per question then finds a difference too often: without a real one, in
   up to 19% of simulated studies instead of 5%. So one version has one value per network, the median of its differences (BY_NETWORK).
@@ -89,9 +90,14 @@ def for_time(reason):
     return bool(re.search(r"time(d )?out|did not answer", reason, re.I))
 
 
+def too_slow(line):
+    """Whether any attempt of this run failed for time, also if a later one worked (the runner's `failed_attempts`)."""
+    return any(map(for_time, [line.get("excluded") or ""] + [f["reason"] for f in line.get("failed_attempts", ())]))
+
+
 def h3(lines, both_right=False, by_network=False, against_mcp=False):
     """The four tests on these lines."""
-    lost = {l["item"] for l in counting(lines) if l["arm"] == "mcp" and for_time(l.get("excluded") or "")} if against_mcp else set()
+    lost = {l["item"] for l in counting(lines) if l["arm"] == "mcp" and too_slow(l)} if against_mcp else set()
     tests = {}
     for measure, other in TESTS:
         paired = pairs(lines, MEASURES[measure], other, both_right)
@@ -109,6 +115,14 @@ def excluded(lines, arm):
     """How many runs of an arm were excluded, and how many of them for time: a slow run that is taken out makes its arm look faster."""
     reasons = [l["excluded"] for l in counting(lines) if l["arm"] == arm and l.get("excluded")]
     return {"runs": len(reasons), "for time": sum(map(for_time, reasons))}
+
+
+def repeated(lines, arm):
+    """The runs of an arm that needed a second attempt, those that failed for time, and the seconds of the failed attempts. Runs that
+    were excluded in the end are among them."""
+    runs = [l["failed_attempts"] for l in counting(lines) if l["arm"] == arm and l.get("failed_attempts")]
+    return {"runs": len(runs), "for time": sum(any(for_time(f["reason"]) for f in r) for r in runs),
+            "seconds lost": sum(f["seconds"] for r in runs for f in r)}
 
 
 def typical(version, test):
@@ -131,5 +145,6 @@ def report(lines, blocks=None):
     return {"versions": versions, "verdict": verdict,
             "h3_holds": all(passed[v][t] and typical(versions[v], t) for v in NEEDED for t in TESTS),
             "excluded_runs": {a: excluded(lines, a) for a in ("mcp",) + OTHERS},
+            "second_attempts": {a: repeated(lines, a) for a in ("mcp",) + OTHERS},
             "questions_without_a_pair": {o: len(asked) - len(pairs(lines, "seconds", o)) for o in OTHERS},
             "input_tokens": {o: described([m - s for _, m, s in pairs(lines, "input_tokens", o).values()]) for o in OTHERS}}
