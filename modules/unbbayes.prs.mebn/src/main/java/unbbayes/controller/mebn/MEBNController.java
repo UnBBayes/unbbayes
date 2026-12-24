@@ -21,6 +21,7 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JToolBar;
 
 import unbbayes.controller.FileHistoryController;
@@ -283,6 +284,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				return MEBNController.this.newQueryService(); // which a subclass may change
 			}
 		};
+		if (multiEntityBayesianNetwork != null) { // later: the file is still being saved
+			multiEntityBayesianNetwork.setSaveNotices(text -> SwingUtilities.invokeLater(() -> warn.accept(text)));
+		}
 		open(multiEntityBayesianNetwork, screen);
 	}
 

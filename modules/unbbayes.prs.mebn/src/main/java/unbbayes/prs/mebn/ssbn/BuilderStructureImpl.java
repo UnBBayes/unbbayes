@@ -1103,6 +1103,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			throw new SSBNNodeGeneralException();
 		}
 		
+		StepOrder.check(objectEntityOrdereable);
 		ObjectEntityInstanceOrdereable prev = objectEntityInstanceOrdereable.getPrev(); 
 
 		if(prev != null){

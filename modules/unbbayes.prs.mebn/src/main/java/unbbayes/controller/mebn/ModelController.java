@@ -935,9 +935,11 @@ public class ModelController {
 			throw new EntityInstanceAlreadyExistsException();
 		}
 		try {
+			// with no order to add it to, it gets none either, and the user is still told so (#3550)
+			boolean unordered = ObjectEntityInstanceOrdereable.withoutPrevious(entity).size() > 1;
 			ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity.addInstance(name);
-			instance.setPrev(previous);
-			if (previous != null) {
+			if (previous != null && !unordered) {
+				instance.setPrev(previous);
 				previous.setProc(instance);
 			}
 			addInstance(instance);

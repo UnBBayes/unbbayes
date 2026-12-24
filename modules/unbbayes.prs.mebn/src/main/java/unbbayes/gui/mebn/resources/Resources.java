@@ -124,6 +124,7 @@ public class Resources extends GuiResources {
 		
 		// miscellaneous messages
 		{"selectOnlyOneEntry" , "Please, select only one entry"},
+		{"stepsWithoutOrder", "These have no order yet. Move one up or down to set the order you see."},
 		
 		{"useNewLPDEditor" , "Use new LPD script editor (under test)."},
 		

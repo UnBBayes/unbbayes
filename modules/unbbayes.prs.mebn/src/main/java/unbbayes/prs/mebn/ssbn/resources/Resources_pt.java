@@ -41,6 +41,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"MoreThanOneContextNodeFather", "Um nó não pode ter dois nós de contexto pais!"},
 		{"NoContextNodeFather", "Context node necessário para a busca não encontrado!"},
 		{"RVNotRecursive","O nó residente não é recursivo pois não possui variáveis ordinárias ordenáveis. Ciclo Encontrado"}, 		
+		{"StepsWithoutOrder","Os passos de {0} não têm ordem, então não dá para saber qual vem antes de outro. Estes não têm nenhum antes deles: {1}. Só o primeiro passo pode não ter."},
+		{"StepsSavedWithoutOrder","Os passos de {0} não tinham ordem. No arquivo eles estão como {1}. Confira se essa é a ordem certa."},
 		{"InvalidContextNodeFormula","Formula do nó de contexto inválida"},
 		{"FindingNotHaveParent","Um finding não pode ter um pai"},
 		{"IncompleteInformation","Não foi possível encontrar entidades que validassem os nós de contexto"},

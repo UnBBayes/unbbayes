@@ -41,6 +41,8 @@ public class Resources extends ListResourceBundle {
 		{"MoreThanOneContextNodeFather", "A node can not have more than one context node as father!"},
 		{"NoContextNodeFather", "Context node necessary for search not found!"},
 		{"RVNotRecursive","The resident node is not recursive because it does not have ordereable ordinary variable. Cycle found!"}, 	
+		{"StepsWithoutOrder","The steps of {0} have no order, so nobody can tell which one is before another. These have none before them: {1}. Only the first step may have none."},
+		{"StepsSavedWithoutOrder","The steps of {0} had no order. The file has them as {1}. Check that this is the right order."},
 		{"InvalidContextNodeFormula","Invalid Context node Formula"}, 
 		{"FindingNotHaveParent","An finding don't should have a parent"}, 
 		{"IncompleteInformation","Impossible find variables that validate the context nodes"},
