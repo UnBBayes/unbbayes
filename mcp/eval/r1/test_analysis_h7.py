@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of H7's analysis on made-up T5 runs (#2853). They need numpy and scipy; CI has them."""
+import json
 import os
 import sys
 import unittest
@@ -56,6 +57,29 @@ class H7(unittest.TestCase):
     def test_four_changes_can_never_pass(self):
         self.assertEqual(h7.report(lines(better(4)))["should-use"]["verdict"], "too few changes")
         self.assertEqual(h7.report(lines(better(h7.FEWEST_CHANGES)))["should-use"]["verdict"], "shown")
+
+    def test_a_client_that_already_calls_has_no_room(self):
+        def call(base):
+            return lambda s, k, label, r: label == "should-use" and k < (base if s == h7.BEFORE else 20)
+        verdicts = {n: h7.report(lines(call(n)))["should-use"] for n in (15, 16, 20)}
+        self.assertEqual([(v["called_with_before"], v["five_gains_possible"], v["verdict"]) for v in verdicts.values()],
+                         [(15, True, "shown"), (16, False, "no room to show it"), (20, False, "no room to show it")])
+
+    def test_an_earlier_result_of_the_same_model_and_client_is_named(self):
+        self.assertIsNone(h7.report(lines(better(6)))["known_before_the_freeze"])
+        r = h7.report(lines(better(6), model="claude-haiku-5-5"))
+        self.assertIn("19 of 20", r["known_before_the_freeze"])
+        self.assertIsNone(h7.report(lines(better(6), model="claude-haiku-5-5", client="other"))["known_before_the_freeze"])
+
+    def test_the_known_results_are_those_of_the_pilot_files(self):
+        folder = os.path.join(os.path.dirname(h7.PROMPTS), "results")
+        for (_, model), count in h7.KNOWN.items():
+            runs = {}
+            with open(os.path.join(folder, "before-1.0.0-%s.jsonl" % model)) as f:
+                for l in map(json.loads, f):
+                    if l["arm"] == "mcp" and l["label"] == "should-use":
+                        runs.setdefault(l["prompt_id"], {})[l["repeat"]] = l["tool_called"]
+            self.assertEqual((len(runs), sum(h7.called(r, True) for r in runs.values())), (20, count))
 
     def test_mcnemar_by_hand(self):
         r = h7.mcnemar([(False, True)] * 7 + [(True, False)] * 2 + [(True, True)] * 5)

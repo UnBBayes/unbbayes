@@ -9,8 +9,9 @@ test, one-sided, alpha 0.05), and on the 10 should-not-use prompts it calls it i
 Choices that section 7 leaves open (deviations log):
 - McNemar's test takes one yes or no per prompt and server. It is yes if UnBBayes was called in more than half of the prompt's runs. After an
   excluded run there can be a tie: it counts against H7, as called with 1.0 and not called with 1.1.
-- The test is the exact one: of the prompts whose answer changed, how many changed from no to yes. Fewer than five changes can never pass, so
-  a client that already calls on 16 of 20 prompts with 1.0 can't show H7. The verdict says "too few changes" then, which isn't evidence against H7.
+- The test is the exact one: of the prompts whose answer changed, how many changed from no to yes. Fewer than five changes can never pass: the
+  verdict is "too few changes" then. A client that already calls on 16 or more of the 20 prompts with 1.0 can't gain five: "no room to show it".
+  Neither is evidence against H7.
 - The false-call rate is over runs, as #1496 has it. Its Wilson interval takes one yes or no per prompt, because three runs of a prompt aren't
   independent; it is reported and not tested.
 - The mean call rates over the runs, and the test on each repeat alone, are reported beside the result and decide nothing.
@@ -29,6 +30,8 @@ PROMPTS = os.path.join(os.path.dirname(HERE), "tool-selection", "prompts.json")
 BEFORE, AFTER = "1.0.0", "1.1.0"
 ALPHA, MOST_FALSE, REPEATS = 0.05, 0.10, 3
 FEWEST_CHANGES = 5              # 0.5 ** 5 is below 0.05, 0.5 ** 4 isn't
+# (client, model): of the 20 should-use prompts, those with a call with 1.0 in #1496's pilot runs, known before the freeze
+KNOWN = {("claude-code", "claude-haiku-5-5"): 19, ("claude-code", "claude-sonnet-5-5"): 20}
 BY_HAND = "claude-desktop"      # one run per prompt, by hand, reported apart (section 5)
 
 
@@ -90,9 +93,13 @@ def report(lines):
     false = rate(runs[AFTER], not_use)
     prompts_called = sum(called(runs[AFTER][i], True) for i in not_use)
     repeats = sorted({r for of in runs.values() for by in of.values() for r in by})
-    few = not test["passed"] and test["gained"] + test["lost"] < FEWEST_CHANGES
+    before = sum(called(runs[BEFORE][i], True) for i in use)
+    room = len(use) - before >= FEWEST_CHANGES
+    verdict = ("shown" if test["passed"] else "no room to show it" if not room
+               else "too few changes" if test["gained"] + test["lost"] < FEWEST_CHANGES else "not shown")
+    known = KNOWN.get((lines[0]["client"], lines[0]["model"]))
     low = false is not None and false <= MOST_FALSE
-    return {"should-use": dict(test, prompts=len(use), verdict="shown" if test["passed"] else "too few changes" if few else "not shown"),
+    return {"should-use": dict(test, prompts=len(use), called_with_before=before, five_gains_possible=room, verdict=verdict),
             "should-not-use": {"false_call_rate": false, "at_most_10_percent": low, "prompts_called": prompts_called,
                                "wilson95": analysis_h4.wilson(prompts_called, len(not_use))},
             "h7_holds": test["passed"] and low,
@@ -100,4 +107,5 @@ def report(lines):
             "by_repeat": {r: mcnemar([(runs[BEFORE][i][r], runs[AFTER][i][r]) for i in use
                                       if None not in (runs[BEFORE][i].get(r), runs[AFTER][i].get(r))]) for r in repeats},
             "excluded_runs": {s: sum(c is None for by in of.values() for c in by.values()) for s, of in runs.items()},
+            "known_before_the_freeze": None if known is None else "#1496: a call on %d of %d prompts with %s" % (known, len(use), BEFORE),
             "by_hand": lines[0]["client"] == BY_HAND}
