@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162) and checker (#3163), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-23
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -369,9 +369,10 @@ list      = "[" expr { "," expr } "]"
 cond      = and { "or" and }
 and       = not { "and" not }
 not       = "not" not | "(" cond ")" | "true" | "false" | quantified | compare | parent
-quantified = ( "any" | "all" ) set
+quantified = ( "any" | "all" ) condset
 compare   = expr ( "=" | "!=" | "<" | "<=" | ">" | ">=" ) expr
-set       = "{" vars [ "where" cond ] [ ":" ( cond | expr ) ] "}"
+condset   = "{" vars [ "where" cond ] [ ":" cond ] "}"
+valueset  = "{" vars [ "where" cond ] ":" expr "}"
 vars      = var { "," var }
 var       = name [ "in" type ]
 
@@ -379,7 +380,7 @@ expr      = term { ( "+" | "-" ) term }
 term      = unary { ( "*" | "/" ) unary }
 unary     = [ "-" | "+" ] atom
 atom      = number | "(" expr ")" | aggregate | parent | call | "parent_count" | name
-aggregate = ( "count" | "sum" | "mean" | "min" | "max" | "mode" ) set
+aggregate = "count" condset | ( "sum" | "mean" | "min" | "max" | "mode" ) valueset
 call      = function "(" expr { "," expr } ")"               (min max abs exp log sqrt logistic probit softmax)
 parent    = name "(" [ name { "," name } ] ")"
 range     = signed ".." signed
@@ -387,7 +388,12 @@ signed    = [ "-" ] ( number | "inf" )
 name      = letter { letter | digit | "_" } | "`" any text "`"
 ```
 
-- **Names.** Keywords are lower case. Back-quotes allow any name, so a state called `rest` or `1.5 L` still works.
+- **Names.** Keywords are lower case. A letter is `a` to `z` or `A` to `Z`. Back-quotes allow any name, so a state called
+  `rest` or `1.5 L` still works. A name with an accent needs them too, and has an error message of its own that says so.
+- **Reserved words.** `let`, `case`, `else`, `normalize`, `rest`, `noisy_or`, `noisy_max`, `for`, `where`, `in`, `bins`,
+  `any`, `all`, `and`, `or`, `not`, `true`, `false` and `parent_count` need back-quotes when they are names. The states
+  `true` and `false` don't.
+- **Numbers have no exponent.** Write `0.00001`, not `1e-5`.
 - **Aggregate names aren't reserved.** `count`, `sum`, `mean`, `min`, `max` and `mode` are special only before `{`. So
   `normal(mean: 85, …)`, `min(a, b)` and a node called `count` all work.
 - **Two notes for the parser.** After `(`, the text may be a condition or an expression, as in `(a or b)` and
@@ -397,6 +403,8 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
 - **Which name is which.** `parent`, `call` and `family` look alike. The checker resolves them by name: first the
   model's nodes, then the built-in list. A model node that shares a built-in's name wins, with a warning.
   A bare name compared with a discrete parent is read as that parent's state.
+- **Variables.** Outside a set, only the node's own arguments can be used: another variable can stand for several
+  entities. The arguments of a parent are variables, never entities.
 
 ### The text format for models (#1213)
 

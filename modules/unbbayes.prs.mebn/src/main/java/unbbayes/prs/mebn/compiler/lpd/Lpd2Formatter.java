@@ -298,11 +298,12 @@ public final class Lpd2Formatter {
 	}
 
 	/** @return a state or a name in an expression, where {@code true} and {@code false} need no back-quotes */
-	private static String value(String name) {
+	static String value(String name) {
 		return name.equals("true") || name.equals("false") ? name : name(name);
 	}
 
-	private static String name(String name) {
+	/** @return the name, in back-quotes if it needs them */
+	static String name(String name) {
 		if (Lpd2Parser.isSimpleName(name)) {
 			return name;
 		}

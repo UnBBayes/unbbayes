@@ -1,0 +1,207 @@
+package unbbayes.prs.mebn.compiler.lpd;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+import unbbayes.io.mebn.SaverPrOwlIO;
+import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.MultiEntityNode;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+
+/**
+ * What {@link Lpd2Checker} knows of the node that a script belongs to (#3163): its type, its parents, and the variables and types it can
+ * use. It is a copy, so the checker can't change the model.
+ */
+public final class Lpd2Model {
+
+	/** What a value is: a number, an entity of a type, or one of the states of a node. */
+	public static final class ValueType {
+		/** any number */
+		public static final ValueType NUMBER = new ValueType(null, Collections.<String>emptyList(), Collections.<String>emptySet());
+
+		/** the entity type; null for a number or states */
+		public final String entity;
+		/** the states, or the entities of the type that the model has, in the model's order; empty for a number */
+		public final List<String> values;
+		/** the entity type with the types below it */
+		private final Set<String> kinds;
+
+		private ValueType(String entity, Collection<String> values, Set<String> kinds) {
+			this.entity = entity;
+			this.values = Collections.unmodifiableList(new ArrayList<String>(values));
+			this.kinds = kinds;
+		}
+
+		/** @return the type of a node with these states */
+		public static ValueType states(String... states) {
+			return new ValueType(null, Arrays.asList(states), Collections.<String>emptySet());
+		}
+
+		/** @return an entity type without types below it */
+		public static ValueType entity(String type, String... entities) {
+			return new ValueType(type, Arrays.asList(entities), Collections.singleton(type));
+		}
+
+		/** @return whether it is a number */
+		public boolean isNumber() {
+			return this == NUMBER;
+		}
+
+		/** @return whether it has the states {@code true} and {@code false}; it may have {@code absurd} too */
+		public boolean isBoolean() {
+			return entity == null && values.contains("true") && values.contains("false");
+		}
+
+		/** @return whether values of the two types can be equal: both numbers, one entity type within the other, or a state in common */
+		boolean canEqual(ValueType other) {
+			if (isNumber() || other.isNumber() || entity == null != (other.entity == null)) {
+				return this == other;
+			}
+			return entity != null ? kinds.contains(other.entity) || other.kinds.contains(entity)
+					: !Collections.disjoint(values, other.values);
+		}
+	}
+
+	/** A parent, with the variables that its MFrag writes as its arguments. */
+	public static final class Parent {
+		/** its name, without the MFrag's prefix */
+		public final String name;
+		/** what it can be */
+		public final ValueType type;
+		/** its arguments: each variable's name and type */
+		public final Map<String, ValueType> arguments;
+
+		/** @param arguments each variable's name and type, in order */
+		public Parent(String name, ValueType type, Map<String, ValueType> arguments) {
+			this.name = name;
+			this.type = type;
+			this.arguments = Collections.unmodifiableMap(new LinkedHashMap<String, ValueType>(arguments));
+		}
+
+		/** @return the parent as a script writes it */
+		@Override
+		public String toString() {
+			List<String> names = new ArrayList<String>();
+			for (String argument : arguments.keySet()) {
+				names.add(Lpd2Formatter.name(argument));
+			}
+			return Lpd2Formatter.name(name) + "(" + String.join(", ", names) + ")";
+		}
+	}
+
+	/** the node's name */
+	public final String name;
+	/** what it can be */
+	public final ValueType type;
+	/** the node's own arguments, which have one value in the whole script */
+	public final Map<String, ValueType> arguments;
+	/** all the variables of the MFrag */
+	public final Map<String, ValueType> variables;
+	/** the entity types of the model */
+	public final Map<String, ValueType> entityTypes;
+	/** the parents; two can have the same name and other arguments */
+	public final List<Parent> parents;
+
+	/** @param variables all the variables of the MFrag; the names in {@code arguments} are among them */
+	public Lpd2Model(String name, ValueType type, Collection<String> arguments, Map<String, ValueType> variables,
+			Collection<ValueType> entityTypes, Collection<Parent> parents) {
+		this.name = name;
+		this.type = type;
+		this.variables = Collections.unmodifiableMap(new LinkedHashMap<String, ValueType>(variables));
+		Map<String, ValueType> own = new LinkedHashMap<String, ValueType>(variables);
+		own.keySet().retainAll(arguments);
+		this.arguments = Collections.unmodifiableMap(own);
+		Map<String, ValueType> types = new LinkedHashMap<String, ValueType>();
+		for (ValueType each : entityTypes) {
+			types.put(each.entity, each);
+		}
+		this.entityTypes = Collections.unmodifiableMap(types);
+		this.parents = Collections.unmodifiableList(new ArrayList<Parent>(parents));
+	}
+
+	/** @return the model as the scripts of this node see it */
+	public static Lpd2Model of(ResidentNode node) {
+		MultiEntityBayesianNetwork mebn = node.getMFrag().getMultiEntityBayesianNetwork();
+		List<ValueType> types = new ArrayList<ValueType>();
+		for (ObjectEntity each : mebn.getObjectEntityContainer().getListEntity()) {
+			types.add(entityType(mebn, each));
+		}
+		List<Parent> parents = new ArrayList<Parent>();
+		for (ResidentNode parent : node.getResidentNodeFatherList()) {
+			if (parent != null) {
+				parents.add(parent(mebn, parent, parent));
+			}
+		}
+		for (InputNode input : node.getParentInputNodesList()) {
+			ResidentNodePointer pointer = input == null ? null : input.getResidentNodePointer();
+			if (pointer != null && pointer.getResidentNode() != null) {
+				parents.add(parent(mebn, pointer.getResidentNode(), input));
+			}
+		}
+		return new Lpd2Model(withoutPrefix(node.getName()), typeOf(mebn, node), variables(mebn, node.getOrdinaryVariableList()).keySet(),
+				variables(mebn, node.getMFrag().getOrdinaryVariableList()), types, parents);
+	}
+
+	private static Parent parent(MultiEntityBayesianNetwork mebn, ResidentNode node, MultiEntityNode use) {
+		return new Parent(withoutPrefix(node.getName()), typeOf(mebn, node), variables(mebn, use.getOrdinaryVariablesInArgument()));
+	}
+
+	private static Map<String, ValueType> variables(MultiEntityBayesianNetwork mebn, List<OrdinaryVariable> variables) {
+		Map<String, ValueType> out = new LinkedHashMap<String, ValueType>();
+		for (OrdinaryVariable variable : variables) {
+			if (variable != null) {
+				ObjectEntity type = variable.getValueType() == null ? null
+						: mebn.getObjectEntityContainer().getObjectEntityByType(variable.getValueType());
+				out.put(variable.getName(), type == null ? null : entityType(mebn, type)); // null: the model doesn't say
+			}
+		}
+		return out;
+	}
+
+	private static ValueType typeOf(MultiEntityBayesianNetwork mebn, ResidentNode node) {
+		if (node.getTypeOfStates() == IResidentNode.OBJECT_ENTITY) {
+			for (Entity value : node.getPossibleValueList()) {
+				if (value instanceof ObjectEntity) {
+					return entityType(mebn, (ObjectEntity) value);
+				}
+			}
+		}
+		List<String> states = new ArrayList<String>();
+		for (Entity value : node.getPossibleValueListIncludingEntityInstances()) {
+			states.add(value.getName());
+		}
+		return ValueType.states(states.toArray(new String[0]));
+	}
+
+	private static ValueType entityType(MultiEntityBayesianNetwork mebn, ObjectEntity type) {
+		Set<String> kinds = new LinkedHashSet<String>();
+		Set<String> entities = new TreeSet<String>(); // the entities have no order of their own, and a message lists them
+		for (ObjectEntity each : mebn.getObjectEntityContainer().getDescendantsAndSelf(type)) {
+			kinds.add(each.getName());
+			for (ObjectEntityInstance instance : each.getInstanceList()) {
+				entities.add(instance.getInstanceName());
+			}
+		}
+		return new ValueType(type.getName(), entities, kinds);
+	}
+
+	private static String withoutPrefix(String name) {
+		int at = name.lastIndexOf(SaverPrOwlIO.SCOPE_SEPARATOR);
+		return at < 0 ? name : name.substring(at + SaverPrOwlIO.SCOPE_SEPARATOR.length());
+	}
+}

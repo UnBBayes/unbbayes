@@ -90,7 +90,7 @@ public final class Lpd2Parser {
 	private enum Type {
 		/** a name or a keyword */
 		WORD,
-		/** a name in back-quotes, which is never a keyword; its text is without the quotes */
+		/** a name in back-quotes, or one that should have them; it is never a keyword, and its text is without the quotes */
 		QUOTED, NUMBER, SYMBOL, END
 	}
 
@@ -153,6 +153,12 @@ public final class Lpd2Parser {
 	private Lpd2Parser(String source) {
 		this.source = source;
 		this.tokens = tokens(source);
+		for (Token t : tokens) {
+			if (t.type == Type.QUOTED && source.charAt(t.start) != '`') {
+				String quoted = "`" + t.text + "`";
+				errors.add(LpdDiagnostic.at(source, Code.NAME_NEEDS_QUOTES, t.start, t.end, "NameNeedsQuotes", t.text, quoted).withFix(quoted));
+			}
+		}
 		nest();
 	}
 
@@ -200,9 +206,13 @@ public final class Lpd2Parser {
 				i++;
 			} else if (s.startsWith("//", i)) {
 				i = endOfLine(s, i);
-			} else if (isLetter(c)) {
-				i = endOfWord(s, i);
-				out.add(new Token(Type.WORD, s.substring(from, i), from, i));
+			} else if (isLetter(c) || Character.isLetter(c)) {
+				int simple = endOfWord(s, i);
+				while (i < s.length() && Character.isUnicodeIdentifierPart(s.charAt(i))) {
+					i++;
+				}
+				// a name with an accent has an error of its own, and is a name for the rest of the parser
+				out.add(new Token(i > simple ? Type.QUOTED : Type.WORD, s.substring(from, i), from, i));
 			} else if (isDigit(s, i) || c == '.' && isDigit(s, i + 1)) {
 				i = endOfDigits(s, i);
 				if (i < s.length() && s.charAt(i) == '.' && !s.startsWith("..", i)) { // "0..200" is a range
