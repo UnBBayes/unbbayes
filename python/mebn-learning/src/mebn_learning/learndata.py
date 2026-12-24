@@ -35,15 +35,16 @@ from .steps import Steps
 
 FORMAT = "mebn-learning/own-data-report/1"
 NOT_READY = "not-ready"
+NOT_THERE = "Not available for this group: the test rounds cut the numbers into different groups"
 SAID_KEPT = 0.4  # a half is said to keep few rows below this part of them: about 0.5 with one link to the halved table, 0.25 with two
 SAME = 0.5  # arcs say the same thing when their own gains add up to less than this part of the column's gain (#3458)
-CELL_BYTES = 150  # memory for preparing the tables again and again, for each cell: 56 to 134 measured
+CELL_BYTES = 200  # memory for preparing the tables again and again, for each cell: 56 to 186 measured
 OUTPUTS = {
     "import": ["check"],
     "test": ["scores.json"],
     "learn": ["learned/theory.json", "learned/report.md"],
     "export": ["learned/learned.*", "learned/export-report.json", "learned/mapping.json"],
-    "halves": ["halves.json"],
+    "halves": ["halves.json", "reversed.json"],
     "report": ["report.json", "report.md"],
 }
 
@@ -85,11 +86,16 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
             "learned_from": [r.learned_from for r in x.rounds],
             "rows": 0,
             "groups": 0,
+            "read_by": sorted({d for r in x.rounds for d in r.read_by}),
+            "picks": [vars(p) for p in heldout.picks(tables, c, x)],
             "arcs": [],
         }
         if x.rounds:
             who = np.concatenate([r.groups for r in x.rounds])
             gains = {
+                "given_all": np.concatenate(
+                    [r.given_all[np.arange(len(r.rows)), r.values] - r.frequencies for r in x.rounds]
+                ),
                 "parents": np.concatenate([r.parents - r.frequencies for r in x.rounds]),
                 "over_one_row": np.concatenate([r.parents - r.one_row for r in x.rounds]),
             }
@@ -153,19 +159,25 @@ def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs:
     ]
 
 
-def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) -> dict:
+def build_report(done: dict, halves: list[dict], settings: dict, checked: dict, reversed_order: dict) -> dict:
     """``report.json``: the scores, a label for each column, the arcs of the saved model with what supports each one, and what
     may be said about it all."""
     columns, arcs = [], []
     has_arc = {a["child"] for a in halves}
+    is_parent = {a["parent"] for a in halves}
     for s in done["columns"]:
-        entry = {k: v for k, v in s.items() if k != "arcs"}
+        entry = {k: v for k, v in s.items() if k not in ("arcs", "read_by")}
         if s["rows"]:
-            p = s["parents"]
-            g = Gain(p["mean"], p["low"], p["high"], s["groups"])
-            entry["label"] = heldout.label(g, bool(s["arcs"]) or s["column"] in has_arc)
+
+            def label(score: str, arcs: bool, s=s) -> str:
+                p = s[score]
+                return heldout.label(Gain(p["mean"], p["low"], p["high"], s["groups"]), arcs)
+
+            to = bool(s["arcs"]) or s["column"] in has_arc
+            entry["label"] = label("given_all", to or bool(s["read_by"]) or s["column"] in is_parent)
+            entry["label_from_parents"] = label("parents", to)
         else:
-            entry["label"] = UNTESTED
+            entry["label"] = entry["label_from_parents"] = UNTESTED
         columns.append(entry)
     tested = {(s["column"], a["parent"], tuple(a["links"])): a["own_gain"] for s in done["columns"] for a in s["arcs"]}
     groups = {s["column"]: s["groups"] for s in done["columns"]}
@@ -193,11 +205,12 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) 
         "version": __version__,
         **settings,
         "check": checked,
-        "score": "from-parents",
+        "score": "given-all-known",
         "level": round(done["level"], 4),
         "columns": columns,
         "halves": heldout.HALVES,
         "arcs": arcs,
+        "reversed_order": reversed_order,
         "same_information": same,
         "only_together": together,
         "date_columns": done["date_columns"],
@@ -206,16 +219,21 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) 
 
 
 def _no_arc_alone(columns: list[dict], arcs: list[dict]) -> tuple[list[str], list[str]]:
-    """The columns that are predicted better by arcs of which none is seen to help beyond the others. First those whose arcs say the
+    """The columns that are predicted better from their parents, by arcs of which none is seen to help beyond the others. First those whose arcs say the
     same thing: without one of them, the others do its work, so the own gains add up to less than :data:`SAME` of the column's gain.
     Then the rest: the gains of two weak causes add up to about the whole, but each is too small for this much data."""
     same, together = [], []
     for c in columns:
         own = [a for a in arcs if a["child"] == c["column"]]
-        if c["label"] == BETTER and len(own) > 1 and all(a["tested"] and not a["helps"] for a in own):
+        if c["label_from_parents"] == BETTER and len(own) > 1 and all(a["tested"] and not a["helps"] for a in own):
             alike = sum(a["own_gain"]["mean"] for a in own) < SAME * c["parents"]["mean"]
             (same if alike else together).append(c["column"])
     return same, together
+
+
+def _names(columns: list[str]) -> str:
+    *others, last = columns
+    return f"{', '.join(others)} and {last}" if others else last
 
 
 def _together(r: dict, column: str, same: bool) -> str:
@@ -254,7 +272,7 @@ def _says(r: dict) -> dict:
         )
     elif better:
         of = f"{len(better)} of your {len(columns)} columns" if len(columns) > 1 else "your column"
-        found = f"It predicts {of} better than {'their' if len(columns) > 1 else 'its'} overall frequencies, from {'their' if len(columns) > 1 else 'its'} parents"
+        found = f"It predicts {of} better than {'their' if len(columns) > 1 else 'its'} overall frequencies"
     else:
         found = "It doesn't predict any column better than its overall frequencies"
         notes.append(
@@ -272,13 +290,18 @@ def _says(r: dict) -> dict:
     else:
         notes.append("Your tables have no dates, so the hidden rows were picked at random.")
     if better and any(c["label"] not in (BETTER, UNTESTED) for c in columns):
-        notes.append(
-            "For a column that isn't called better: its parents don't predict it better than its overall frequencies. "
-            "Evidence about other columns may still help."
-        )
+        alone = [c["column"] for c in columns if c["label"] == heldout.NO_BETTER]
+        unsure = [c["column"] for c in columns if c["label"] in (heldout.NOT_CLEAR, WORSE)]
+        notes.append(f"Don't rely on this model to predict {_names([*alone, *unsure])}.")
+        if alone:
+            notes[-1] += (
+                f" It found nothing that goes with {_names(alone)}, so there it can only repeat how often each value occurs."
+            )
+        if unsure:
+            notes[-1] += f" For {_names(unsure)}, the test doesn't show that it does better than that."
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
-        notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
+        notes.append(f"On these rows, the model did worse than the overall frequencies: {worse}.")
     lookups: dict[str, dict] = {}  # of several columns, the largest numbers
     for x in (x for c in columns if c["rows"] for x in c["passed_over"]):
         before = lookups.get(x["table"], x)
@@ -374,40 +397,88 @@ def _arc_table(arcs: list[dict], level: str, halves: int) -> list[str]:
     ]
 
 
+def _pick_table(columns: list[dict]) -> list[str]:
+    return [
+        "## Would it help you pick?",
+        "",
+        (
+            "For each value, the tested rows that the model ranks highest, a tenth of them, and how many of those have the value. A group of "
+            "numbers has the limits of the saved model. Each round of the test cuts the numbers at slightly different points, which makes the "
+            "ranking a little less sharp."
+        ),
+        "",
+        "| Column | Value | Ranked highest | Have the value | At random |",
+        "|---|---|---|---|---|",
+        *(
+            f"| {c['column']} | {p['value']} | {p['rows']:,} | "
+            + (f"{p['found']:,}" if p["found"] is not None else NOT_THERE)
+            + f" | about {p['at_random']:.1f} |"
+            for c in columns
+            for p in c["picks"]
+        ),
+    ]
+
+
 def render(r: dict) -> str:
     """``report.md``."""
     level = f"{r['level']:.1f}".removesuffix(".0")
     lines = [f"# {r['says']['headline'].removesuffix('.')}", ""]
     lines += [x for note in r["says"]["notes"] for x in (note, "")]
     lines += [
-        "## Each column, from its parents",
+        "## Each column, given everything else that is known",
         "",
         (
-            "Each column is predicted from its parents only, on rows the model hadn't seen. The gain is the drop in log-loss against "
-            "the column's overall frequencies: confident mistakes cost most, and more is better."
+            "Each column is predicted given everything else that is known about the row and the rows linked to it, on rows the model hadn't "
+            "seen. The gain is the drop in log-loss against the column's overall frequencies: confident mistakes cost most, and more is better."
         ),
         "",
-        f"| Column | From its parents | Gain ({level}% range) | Over the one-row method | Tested on |",
-        "|---|---|---|---|---|",
+        f"| Column | Prediction | Gain ({level}% range) | Tested on |",
+        "|---|---|---|---|",
     ]
     for c in r["columns"]:
         none = c["label"] in ("no-better", UNTESTED)
         tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], 'group')} by {_by(c)}"
         lines.append(
-            f"| {c['column']} | {LABELS[c['label']]} | {'none' if none else _range(c.get('parents'))} | "
-            f"{'none' if none else _range(c.get('over_one_row'))} | {tested if c['rows'] else 'no rows'} |"
+            f"| {c['column']} | {LABELS[c['label']]} | {'none' if none else _range(c.get('given_all'))} | "
+            f"{tested if c['rows'] else 'no rows'} |"
         )
     lines += [
         "",
         (
             f"*Better* and *Worse* need at least {FIRM} separate groups and a range wholly on one side of zero. Below {FEW} groups there is no "
-            "range. The range resamples whole groups, and is wider with more columns. The one-row method looks at one linked row at a time."
+            "range. The range resamples whole groups, and is wider with more columns."
         ),
+        "",
+        "## Each column, from its parents only",
+        "",
+        (
+            "What the arcs to a column say about it. The one-row method is a simpler one, which looks at one linked row at a time. It reads "
+            "only parents too."
+        ),
+        "",
+        f"| Column | From its parents | Gain ({level}% range) | Over the one-row method |",
+        "|---|---|---|---|",
+    ]
+    for c in r["columns"]:
+        none = c["label_from_parents"] in ("no-better", UNTESTED)
+        lines.append(
+            f"| {c['column']} | {LABELS[c['label_from_parents']]} | {'none' if none else _range(c.get('parents'))} | "
+            f"{'none' if none else _range(c.get('over_one_row'))} |"
+        )
+    if any(c["picks"] for c in r["columns"]):
+        lines += ["", *_pick_table(r["columns"])]
+    lines += [
         "",
         "## The arcs of the saved model",
         "",
     ]
     lines += _arc_table(r["arcs"], level, r["halves"]) if r["arcs"] else ["None."]
+    if r["arcs"]:
+        x = r["reversed_order"]
+        lines += [
+            "",
+            f"With the column order reversed, {x['joined']} of the {x['of']} still join the same two columns.",
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -442,7 +513,7 @@ def _agreed(
     the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
     data = tables.whole
     halves = planned.halves(tables)
-    times = {c: 1 + n + halves[c] for c, n in planned.learnings(tables).items()}
+    times = {c: 2 + n + halves[c] for c, n in planned.learnings(tables).items()}
     memory = estimate.computer_memory()
     prepared = CELL_BYTES * sum(
         len(t.columns) * len(next(iter(t.data.values()), ())) for t in tables.db.tables.values()
@@ -531,7 +602,7 @@ def _steps(
         owndata.write_check(done, out / "check")
     with steps.step("test") as detail:
         in_test, in_halves = (sum(x.values()) for x in (planned.learnings(tables), planned.halves(tables)))
-        after = (in_halves + len(data.order)) / max(in_test, 1e-9)  # the work after the rounds, in tests
+        after = (in_halves + 2 * len(data.order)) / max(in_test, 1e-9)  # the work after the rounds, in tests
         start, spent = time.perf_counter(), 0.0
 
         def on_round(k: int, of: int) -> None:
@@ -582,8 +653,11 @@ def _steps(
 
         again = count_halves(tables, found, saved_arcs(theory), seed=seed, max_parents=max_parents, on_half=on_half)
         _write_json(out / "halves.json", again)
+        pairs = heldout.reversed_pairs(tables, max_parents)
+        reversed_order = {"joined": sum(frozenset({a["parent"], a["child"]}) in pairs for a in again), "of": len(again)}
+        _write_json(out / "reversed.json", reversed_order)
     with steps.step("report") as detail:
-        report = build_report(tested, again, settings, checked)
+        report = build_report(tested, again, settings, checked, reversed_order)
         _write_json(out / "report.json", report)
         (out / "report.md").write_text(render(report), encoding="utf-8")
         detail["better"] = sum(c["label"] == BETTER for c in report["columns"])
