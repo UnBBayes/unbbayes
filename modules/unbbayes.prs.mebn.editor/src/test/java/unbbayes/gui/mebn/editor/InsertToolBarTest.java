@@ -361,15 +361,17 @@ public class InsertToolBarTest {
 		on(() -> {
 			press("toolArc");
 			editor.setEditingPaused(true);
+			assertEquals("Working out the answer. You can change the model when it is done.", said());
 			assertTrue(tool("toolSelect").isSelected());
 			for (String name : new String[] {"toolMFrag", "toolResident", "toolArc", "toolMore", "toolDelete"}) {
 				assertFalse(name, tool(name).isEnabled());
-				assertEquals("Editing is paused until the answer is ready.", tool(name).getToolTipText());
+				assertEquals("Working out the answer. You can change the model when it is done.", tool(name).getToolTipText());
 			}
 			assertTrue(tool("toolSelect").isEnabled());
 			key(KeyEvent.VK_DELETE);
-			assertEquals("Editing is paused until the answer is ready.", said());
+			assertEquals("Working out the answer. You can change the model when it is done.", said());
 			editor.setEditingPaused(false);
+			assertEquals("Ready.", said());
 			assertTrue(tool("toolArc").isEnabled());
 			assertNull(tool("toolArc").getToolTipText());
 		});

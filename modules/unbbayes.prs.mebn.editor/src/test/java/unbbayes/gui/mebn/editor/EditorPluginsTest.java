@@ -492,7 +492,7 @@ public class EditorPluginsTest {
 					edit.run();
 					fail("it was edited");
 				} catch (IllegalStateException e) {
-					assertEquals("Editing is paused until the answer is ready.", e.getMessage());
+					assertEquals("Working out the answer. You can change the model when it is done.", e.getMessage());
 				}
 			}
 			assertNull(resident("Late"));

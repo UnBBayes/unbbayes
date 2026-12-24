@@ -407,6 +407,17 @@ public class MEBNEditor extends JPanel {
 	JPopupMenu moreMenu() {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("moreMenu");
+		if (header.isKnowledgeBaseInMore()) { // the header has no room for it
+			JMenuItem base = new JMenuItem();
+			base.putClientProperty("html.disable", Boolean.TRUE); // before the text, which is read at once
+			base.setText(header.knowledgeBase.getText());
+			base.setName("knowledgeBaseItem");
+			base.setEnabled(header.knowledgeBase.isEnabled());
+			base.setToolTipText(header.knowledgeBase.getToolTipText());
+			base.getAccessibleContext().setAccessibleName(header.knowledgeBase.getAccessibleContext().getAccessibleName());
+			base.addActionListener(e -> knowledgeBaseMenu().show(header.more, 0, header.more.getHeight()));
+			menu.add(base);
+		}
 		item(menu, "savePicture", () -> classic.savePicture(shownPicture())).setEnabled(controller.getCurrentMFrag() != null);
 		item(menu, "options", this::showOptions);
 		return menu;
@@ -1128,6 +1139,9 @@ public class MEBNEditor extends JPanel {
 		context.setEditingPaused(paused);
 		if (paused) {
 			backToSelect();
+			status.setText(words.get("editingPaused"));
+		} else if (words.get("editingPaused").equals(status.getText())) { // nothing newer is said
+			status.setText(words.get("ready"));
 		}
 		tools.setPaused(paused);
 	}

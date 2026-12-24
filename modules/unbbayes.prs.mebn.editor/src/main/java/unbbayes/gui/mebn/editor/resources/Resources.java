@@ -176,7 +176,7 @@ public class Resources extends ListResourceBundle {
 			{"tablesMore", "and {0} more"},
 			{"tablesApply", "Apply"},
 			{"tablesDiscard", "Discard"},
-			{"editingPaused", "Editing is paused until the answer is ready."},
+			{"editingPaused", "Working out the answer. You can change the model when it is done."},
 		};
 	}
 }

@@ -3,7 +3,6 @@ package unbbayes.gui.mebn.editor;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
-import java.awt.event.MouseEvent;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -40,6 +39,7 @@ class Header extends JPanel {
 	final JToggleButton details;
 	private final Component afterList = new Gap();
 	private final Component beforeDetails = new Gap();
+	private final Component beforeKnowledgeBase = new Gap();
 	final JButton knowledgeBase;
 	final JButton more;
 	final JButton ask;
@@ -53,7 +53,7 @@ class Header extends JPanel {
 		views.setNameAt(1, "viewMap");
 		views.setNameAt(2, "viewBeliefs");
 		views.setEnabledAt(2, false, words.get("beliefsLater"));
-		knowledgeBase = new CutButton();
+		knowledgeBase = new PlainButton();
 		knowledgeBase.setName("knowledgeBase");
 		more = Look.button("more", words.get("more"), null);
 		more.setToolTipText(words.get("moreHint"));
@@ -72,7 +72,7 @@ class Header extends JPanel {
 		setObservations(0);
 		add(Box.createHorizontalGlue());
 		for (JButton button : new JButton[] {knowledgeBase, more, ask}) {
-			add(new Gap());
+			add(button == knowledgeBase ? beforeKnowledgeBase : new Gap());
 			add(button);
 		}
 		applyTheme();
@@ -105,7 +105,7 @@ class Header extends JPanel {
 	void setKnowledgeBase(String title) {
 		knowledgeBase.setText(title);
 		knowledgeBase.getAccessibleContext().setAccessibleName(title);
-		knowledgeBase.setToolTipText("");
+		knowledgeBase.setToolTipText(null);
 		Look.opensMenu(knowledgeBase);
 		knowledgeBase.setEnabled(true);
 	}
@@ -122,30 +122,49 @@ class Header extends JPanel {
 	}
 
 	/**
-	 * When the row is still too long with the knowledge base's words cut, the buttons get less space beside their words. That
-	 * happens with wide fonts, such as those of Linux, in a window of 640 px.
+	 * When the row is too long, the buttons get less space beside their words. When that isn't enough for all of the knowledge
+	 * base's words, its button goes, and <i>More</i> has it as its first item (see {@link #isKnowledgeBaseInMore()}).
 	 */
 	@Override
 	public void doLayout() {
-		int needed = getMinimumSize().width;
+		int loose = needed();
 		if (tight) {
 			for (AbstractButton button : narrowed()) {
-				needed += button.isVisible() ? UIScale.scale(2 * (BESIDE_WORDS - BESIDE_WORDS_TIGHT)) : 0;
+				loose += button.isVisible() ? UIScale.scale(2 * (BESIDE_WORDS - BESIDE_WORDS_TIGHT)) : 0;
 			}
 		}
-		boolean now = needed > getWidth();
+		boolean now = loose > getWidth();
 		if (now != tight) {
 			tight = now;
 			int beside = tight ? BESIDE_WORDS_TIGHT : BESIDE_WORDS;
 			for (AbstractButton button : narrowed()) {
 				button.setMargin(new Insets(2, beside, 2, beside)); // the theme scales it
 			}
-			((BoxLayout) getLayout()).invalidateLayout(this); // it has read the widths already
 		}
+		boolean fits = needed() <= getWidth();
+		knowledgeBase.setVisible(fits);
+		beforeKnowledgeBase.setVisible(fits);
+		((BoxLayout) getLayout()).invalidateLayout(this); // it may have read the widths already
 		super.doLayout();
 	}
 
-	/** The knowledge base's button isn't one of them: it is cut before. */
+	/** @return the width of the row with the knowledge base's button in it, also while that one isn't shown */
+	private int needed() {
+		int width = getInsets().left + getInsets().right;
+		for (Component part : getComponents()) {
+			if (part.isVisible() || part == knowledgeBase || part == beforeKnowledgeBase) {
+				width += part.getPreferredSize().width;
+			}
+		}
+		return width;
+	}
+
+	/** @return whether there is no room for the knowledge base's button, so that its words belong in <i>More</i> */
+	boolean isKnowledgeBaseInMore() {
+		return !knowledgeBase.isVisible();
+	}
+
+	/** The knowledge base's button isn't one of them: it goes instead. */
 	private AbstractButton[] narrowed() {
 		return new AbstractButton[] {list, details, more, ask};
 	}
@@ -171,25 +190,13 @@ class Header extends JPanel {
 		}
 	}
 
-	/**
-	 * A button whose words may be cut; then its tooltip has all of them, and after them why it is off. It shows words as they
-	 * are, because a plug-in may write a file's name in it.
-	 */
-	private static class CutButton extends JButton {
+	/** A button that shows its words as they are, because a plug-in may write a file's name in them. */
+	private static class PlainButton extends JButton {
 
 		private static final long serialVersionUID = 1L;
 
-		CutButton() {
+		PlainButton() {
 			putClientProperty("html.disable", Boolean.TRUE);
-			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
-		}
-
-		@Override
-		public String getToolTipText(MouseEvent event) {
-			String why = getToolTipText() == null ? "" : getToolTipText();
-			String words = getWidth() < getPreferredSize().width ? getText() : "";
-			String tip = words + (words.isEmpty() || why.isEmpty() ? "" : ". ") + why;
-			return tip.isEmpty() ? null : tip;
 		}
 
 		@Override
@@ -211,8 +218,6 @@ class Header extends JPanel {
 	private void applyTheme() {
 		CanvasPalette palette = CanvasPalette.current();
 		setBackground(palette.nodeFill());
-		// when the row is too short, these words are cut, and not the main button after them
-		knowledgeBase.setMinimumSize(new Dimension(UIScale.scale(48), knowledgeBase.getPreferredSize().height));
 		setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
 				BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(12), UIScale.scale(8),
