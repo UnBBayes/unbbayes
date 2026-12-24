@@ -76,11 +76,6 @@ class EditorPlugins {
 	/** The plug-ins that extend one of this editor's points. */
 	private final Set<String> ported = new LinkedHashSet<String>();
 
-	/** What the program's plug-ins add. */
-	static EditorPlugins load(Locale locale) {
-		return load(UnBBayesPluginContextHolder.newInstance(), locale);
-	}
-
 	/** @param holder has the plug-ins; tests have their own. Without the MEBN plug-in there are none */
 	static EditorPlugins load(UnBBayesPluginContextHolder holder, Locale locale) {
 		try {

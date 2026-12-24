@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.List;
-import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 import javax.swing.BorderFactory;
@@ -65,11 +64,6 @@ class ClassicOnlyNotice extends JPanel {
 	/** @return whether the user has dismissed the line about this plug-in */
 	static boolean isDismissed(String id) {
 		return dismissed.getBoolean(key(id), false);
-	}
-
-	/** Forgets what was dismissed; for the tests. */
-	static void forget() throws BackingStoreException {
-		dismissed.clear();
 	}
 
 	/** A key can't be longer than this; the end of an id is what tells two plug-ins apart. */
