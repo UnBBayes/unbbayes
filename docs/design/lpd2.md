@@ -264,7 +264,10 @@ The actions, which the assistant, MCP and the web use, take both kinds of eviden
   Temperature*.
 - **A number also has `average` and `nineOfTen`,** whose two ends have a label each. Where nothing is known inside the bins, it has
   neither. **`wideBin`** is the bin that holds more than half of the belief when evidence uses the number's value.
-- **`probabilityOfEvidence` is `null`,** with a note, when a number that isn't whole was observed at a value.
+- **`probabilityOfEvidence` has its own label,** `probabilityOfEvidencePrecision`, with
+  `probabilityOfEvidenceApproximateBecause` and a note when it is approximate. It is exact if no table of a node with evidence, or of
+  one above it, uses the value of a number that has only bins.
+- **`probabilityOfEvidence` is `null`,** with a note and without a label, when a number that isn't whole was observed at a value.
 - **While a decision is open,** findings that are too improbable to calculate under one of its options are refused in every action.
   The message says to choose an option.
 

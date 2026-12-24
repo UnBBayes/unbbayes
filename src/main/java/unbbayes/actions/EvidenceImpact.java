@@ -214,12 +214,24 @@ final class EvidenceImpact extends AbstractAction {
 	/**
 	 * True if a finding fixes its node's state, so the node blocks a chain through it: a state, or
 	 * "not" one of two states. A likelihood, or "not" one of three or more states, does not.
-	 * For a number, its value does, but not a range or a bin: a child may use the value, which can still be any in there.
+	 * For a number, its value does, but not a range or a bin: a child may use the value, which can still be any in there. That
+	 * holds for "not" one of two bins as well, which leaves the other bin.
 	 */
 	static boolean blocks(Node node, Finding finding) {
-		return finding.getKind() == Finding.Kind.VALUE
-				|| finding.getKind() == Finding.Kind.STATE && !NumericNodes.isWideBin(node, finding.getState())
-				|| (finding.getKind() == Finding.Kind.NOT_STATE && node.getStatesSize() == 2);
+		switch (finding.getKind()) {
+		case VALUE:
+			return true;
+		case STATE:
+			return !NumericNodes.isWideBin(node, finding.getState());
+		case NOT_STATE:
+			if (node.getStatesSize() != 2) {
+				return false;
+			}
+			String left = node.getStateAt(node.getStateAt(0).equals(finding.getState()) ? 1 : 0);
+			return !NumericNodes.isWideBin(node, left);
+		default:
+			return false;
+		}
 	}
 
 	/** Whether {@code a} and {@code b} are d-separated given {@code observed}, by the core's test. */

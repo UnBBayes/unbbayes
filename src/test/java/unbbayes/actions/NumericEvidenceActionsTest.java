@@ -311,6 +311,112 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 		}
 	}
 
+	/**
+	 * "Not" one of two bins is the same evidence as the other bin. It blocks only if that bin is a single number: a child that uses
+	 * the value still says where in a wide bin it is, and so something about the parents.
+	 */
+	@Test
+	public void notOneOfTwoBins() {
+		ok("new_network", "{'name': 'Two bins'}");
+		add("Loaded");
+		ok("set_cpt", "{'node': 'Loaded', 'probabilities': [0.25, 0.75]}");
+		// W is 0 (bin 0..0) or 1 to 9 (bin 1..9): the constant of the child Zero is the edge
+		number("W", NumericType.parse("Int[0..9]"), "case { Loaded = yes -> uniform(5, 9); else -> uniform(0, 9) }", 1, "Loaded");
+		discrete("Zero", "case { W >= 1 -> no; else -> yes }", "W");
+		number("Z", NumericType.REAL, "normal(W, 1)", 6, "W");
+		List<String> bins = NetworkSession.states(node("W"));
+		assertEquals(bins.toString(), 2, bins.size());
+		assertFalse(NumericNodes.isWideBin(node("W"), bins.get(0)));
+		assertTrue(NumericNodes.isWideBin(node("W"), bins.get(1)));
+		String target = "{'target': 'Loaded', 'evidence': {'Z': {'range': [8.5, null]}, 'W': ";
+		for (int left = 0; left < 2; left++) {
+			boolean[] separated = new boolean[2];
+			String[] same = { "'" + bins.get(left) + "'", "{'not': '" + bins.get(1 - left) + "'}" };
+			for (int i = 0; i < 2; i++) {
+				for (Object each : ok("evidence_impact", target + same[i] + "}}").getJSONArray("impacts")) {
+					JSONObject impact = (JSONObject) each;
+					if (impact.getString("node").equals("Z")) {
+						separated[i] = impact.getBoolean("dSeparated");
+						assertEquals(separated[i], impact.getJSONArray("paths").length() == 0);
+					}
+				}
+			}
+			assertEquals("the bin " + bins.get(left), left == 0, separated[0]);
+			assertEquals("not the other bin than " + bins.get(left), left == 0, separated[1]);
+		}
+	}
+
+	/** P(evidence) has a label of its own: a number can be approximate there although the posteriors are exact, and the other way round. */
+	@Test
+	public void precisionOfTheEvidence() {
+		alarm();
+		number("Reading", NumericType.REAL, "normal(Temp, 2)", 6, "Temp");
+		String exact = "{'evidence': {'Alarm': 'yes', 'Temp': {'range': [61, 72.5]}}}";
+		String approximate = "{'evidence': {'Reading': {'range': [60, null]}}}";
+		String why = "Reading uses the value of Temp";
+		for (String action : new String[] { "query", "set_evidence" }) {
+			JSONObject data = ok(action, exact);
+			assertEquals(action, "exact", data.getString("probabilityOfEvidencePrecision"));
+			assertFalse(data.has("probabilityOfEvidenceApproximateBecause"));
+			assertEquals(0, data.getJSONArray("notes").length());
+			ok("clear_evidence", null);
+			ActionResult result = actions.run(session, action, json(approximate));
+			data = result.getData();
+			assertEquals(action, "approximate", data.getString("probabilityOfEvidencePrecision"));
+			assertEquals(why, data.getString("probabilityOfEvidenceApproximateBecause"));
+			assertEquals("P(evidence) is approximate: " + why + ".", data.getJSONArray("notes").getString(0));
+			assertTrue(result.getSummary(), result.getSummary().contains("P(evidence) is approximate"));
+			ok("clear_evidence", null);
+		}
+		// Reading is approximate itself, but without evidence on it, it says nothing about the probability of the evidence
+		JSONObject query = ok("query", "{'evidence': {'Hot': 'yes'}}");
+		assertEquals("approximate", entry(query, "Reading").getString("precision"));
+		assertEquals("exact", query.getString("probabilityOfEvidencePrecision"));
+		// uncertain evidence counts too
+		double[] weights = new double[node("Reading").getStatesSize()];
+		Arrays.setAll(weights, i -> i + 1);
+		for (String kind : new String[] { "likelihood", "soft" }) {
+			query = ok("query", "{'evidence': {'Reading': {'" + kind + "': " + Arrays.toString(weights) + "}}}");
+			assertEquals(kind, "approximate", query.getString("probabilityOfEvidencePrecision"));
+		}
+		// a density is no probability, so it has no label
+		query = ok("query", "{'evidence': {'Reading': {'value': 64}}}");
+		assertTrue(query.isNull("probabilityOfEvidence"));
+		assertFalse(query.has("probabilityOfEvidencePrecision"));
+
+		JSONObject data = ok("query_scenarios", "{'targets': ['Hot'], 'scenarios': [{'Alarm': 'yes'}, {'Reading': {'range': [60, null]}}]}");
+		assertEquals("exact", data.getJSONArray("scenarios").getJSONObject(0).getString("probabilityOfEvidencePrecision"));
+		assertEquals("approximate", data.getJSONArray("scenarios").getJSONObject(1).getString("probabilityOfEvidencePrecision"));
+		assertEquals("[\"Scenario 2: P(evidence) is approximate: " + why + ".\"]", data.getJSONArray("notes").toString());
+	}
+
+	/** Other networks have no label. */
+	@Test
+	public void noLabelWithoutANumber() {
+		ok("new_network", "{'name': 'Plain'}");
+		add("Hot");
+		for (String action : new String[] { "query", "set_evidence" }) {
+			assertFalse(ok(action, "{'evidence': {'Hot': 'yes'}}").has("probabilityOfEvidencePrecision"));
+		}
+	}
+
+	/** Neither a utility nor what is known before a decision changes the probability of the evidence. */
+	@Test
+	public void precisionOfTheEvidenceWithADecision() {
+		alarm();
+		number("Reading", NumericType.REAL, "normal(Temp, 2)", 6, "Temp");
+		discrete("Seen", "case { Reading > 60 -> yes; else -> no }", "Reading");
+		ok("add_node", "{'name': 'Act', 'type': 'decision', 'states': ['yes', 'no']}");
+		ok("add_edge", "{'from': 'Seen', 'to': 'Act'}");
+		add("Result", "Act");
+		ok("add_node", "{'name': 'Cost', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Act', 'to': 'Cost'}");
+		ok("add_edge", "{'from': 'Seen', 'to': 'Cost'}");
+		assertEquals("approximate", ok("expected_utilities", null).getString("precision"));
+		assertEquals("exact", ok("query", "{'evidence': {'Result': 'yes'}}").getString("probabilityOfEvidencePrecision"));
+		assertEquals("approximate", ok("query", "{'evidence': {'Seen': 'yes'}}").getString("probabilityOfEvidencePrecision"));
+	}
+
 	/** On (a decision) heats unless it is Broken: Heat is normal(60, 2) or normal(20, 2). A broken one costs 50 if on, else 10. */
 	private void heater() {
 		ok("new_network", "{'name': 'Heater'}");

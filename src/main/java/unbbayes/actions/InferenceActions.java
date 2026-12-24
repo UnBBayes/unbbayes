@@ -128,9 +128,14 @@ public final class InferenceActions {
 
 	/** Adds "precision", and for an approximate answer "approximateBecause". */
 	static void putPrecision(JSONObject to, AnswerPrecision precision) {
-		to.put("precision", label(precision.isExact()));
+		putPrecision(to, "precision", "approximateBecause", precision);
+	}
+
+	/** As {@link #putPrecision(JSONObject, AnswerPrecision)}, with other names for the two fields. */
+	static void putPrecision(JSONObject to, String label, String because, AnswerPrecision precision) {
+		to.put(label, label(precision.isExact()));
 		if (!precision.isExact()) {
-			to.put("approximateBecause", precision.getChild().getName() + " uses the value of " + precision.getParent().getName());
+			to.put(because, precision.getChild().getName() + " uses the value of " + precision.getParent().getName());
 		}
 	}
 
@@ -200,21 +205,24 @@ public final class InferenceActions {
 			final Map<String, Finding> findings = parseEvidence(session, json);
 			// propagate once with the new findings, so impossible evidence is refused here
 			final String[] tinyNote = new String[1];
-			Object pEvidence = session.withEvidence(findings, new NetworkSession.Work<Object>() {
-				public Object call() {
+			JSONObject data = session.withEvidence(findings, new NetworkSession.Work<JSONObject>() {
+				public JSONObject call() {
 					tinyNote[0] = session.tinyEvidenceNote();
-					return session.probabilityOfEvidence();
+					return session.putProbabilityOfEvidence(new JSONObject());
 				}
 			});
 			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
 				session.putEvidence(entry.getKey(), entry.getValue());
 			}
-			JSONObject data = new JSONObject().put("evidence", evidenceJSON(session))
-					.put("probabilityOfEvidence", pEvidence);
+			data.put("evidence", evidenceJSON(session));
 			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
 			String note = session.probabilityOfEvidenceNote(session.getEvidence());
 			if (tinyNote[0] != null) {
 				note = note == null ? tinyNote[0] : note + " " + tinyNote[0];
+			}
+			String approximate = NetworkSession.approximateEvidenceNote(data);
+			if (approximate != null) {
+				note = note == null ? approximate : note + " " + approximate;
 			}
 			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
 			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
@@ -309,8 +317,7 @@ public final class InferenceActions {
 					if (tinyNote != null) {
 						notes.add(tinyNote);
 					}
-					return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-							session.probabilityOfEvidence());
+					return session.putProbabilityOfEvidence(new JSONObject().put("posteriors", posteriors));
 				}
 			});
 			data.put("evidence", evidenceJSON(used));
@@ -322,6 +329,10 @@ public final class InferenceActions {
 			String pNote = session.probabilityOfEvidenceNote(used);
 			if (pNote != null) {
 				notes.add(pNote);
+			}
+			String approximate = NetworkSession.approximateEvidenceNote(data);
+			if (approximate != null) {
+				notes.add(approximate);
 			}
 			data.put("notes", new JSONArray(notes));
 			return ok(summary(data, used) + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + (defaults.isEmpty() ? ""

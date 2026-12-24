@@ -75,6 +75,7 @@ final class QueryScenarios extends AbstractAction {
 		}
 		final JSONArray results = new JSONArray();
 		final List<String> tinyNotes = new ArrayList<String>();	// P(evidence) too small for a number (#2916)
+		final List<String> precisionNotes = new ArrayList<String>();	// P(evidence) is approximate (#2803)
 		int impossible = 0;
 		for (Map<String, Finding> row : rows) {
 			try {
@@ -88,8 +89,12 @@ final class QueryScenarios extends AbstractAction {
 						if (tinyNote != null) {
 							tinyNotes.add("Scenario " + (results.length() + 1) + ": " + tinyNote);
 						}
-						return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-								session.probabilityOfEvidence());
+						JSONObject answer = session.putProbabilityOfEvidence(new JSONObject().put("posteriors", posteriors));
+						String approximate = NetworkSession.approximateEvidenceNote(answer);
+						if (approximate != null) {
+							precisionNotes.add("Scenario " + (results.length() + 1) + ": " + approximate);
+						}
+						return answer;
 					}
 				}));
 			} catch (ActionException e) {
@@ -117,6 +122,7 @@ final class QueryScenarios extends AbstractAction {
 				notes.put(note);
 			}
 		}
+		tinyNotes.addAll(precisionNotes);
 		for (String note : tinyNotes) {
 			noteTexts.add(note);
 			notes.put(note);

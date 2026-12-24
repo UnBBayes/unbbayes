@@ -268,6 +268,11 @@ public final class NumericEvidence {
 		return AnswerPrecision.ofUtilities(network, known());
 	}
 
+	/** As {@link #precision(Node)}, for the probability of the evidence. */
+	public AnswerPrecision precisionOfEvidence() {
+		return AnswerPrecision.ofEvidence(network, known());
+	}
+
 	/**
 	 * @param node a node of the network that this was made from
 	 * @return for each state of its copy, which of its own states that is part of. A bin that a range splits has two or three

@@ -1725,6 +1725,28 @@ public class NetworkSession {
 		return valueWithoutProbability() == null ? (Object) probability() : JSONObject.NULL;
 	}
 
+	/**
+	 * After propagation: adds {@link #probabilityOfEvidence()} to an answer. In a network with a number (#2803) also whether it is
+	 * exact: <code>probabilityOfEvidencePrecision</code>, and for an approximate one
+	 * <code>probabilityOfEvidenceApproximateBecause</code>. The names are longer than those of the other labels because
+	 * <code>precision</code> next to it could be taken for the label of the whole answer. No probability has no label.
+	 */
+	JSONObject putProbabilityOfEvidence(JSONObject to) {
+		Object probability = probabilityOfEvidence();
+		to.put("probabilityOfEvidence", probability);
+		if (numeric != null && probability != JSONObject.NULL) {
+			InferenceActions.putPrecision(to, "probabilityOfEvidencePrecision", "probabilityOfEvidenceApproximateBecause",
+					numeric.precisionOfEvidence());
+		}
+		return to;
+	}
+
+	/** @return the sentence for an answer from {@link #putProbabilityOfEvidence} that is approximate; null if it isn't */
+	static String approximateEvidenceNote(JSONObject answer) {
+		String because = answer.optString("probabilityOfEvidenceApproximateBecause", null);
+		return because == null ? null : "P(evidence) is approximate: " + because + ".";
+	}
+
 	/** @return a number that isn't whole and whose value was observed: that has a density, not a probability. Null if there is none */
 	private Node valueWithoutProbability() {
 		if (numeric != null) {
