@@ -126,7 +126,7 @@ workflow made the draft, Rommel published it).
 
     ```bash
     git clone --depth 1 --branch web-v1.2.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
-    PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
     **`LIVE_DATABASE=1` lets the new version start on the live database,** and its migrations change it at once, before any
@@ -140,8 +140,8 @@ workflow made the draft, Rommel published it).
       "failed to parse platform". The image is tagged with the short commit SHA, in Artifact Registry. The
       `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves,
       and Cloud Run can't pull it.
-    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v110`, and prints that
-      tag's URL (`https://v110---<service host>`). The revision copies the live one's settings, database
+    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v120`, and prints that
+      tag's URL (`https://v120---<service host>`). The revision copies the live one's settings, database
       included, so no database values are typed. Three come from the release's `service.yaml` instead, because they
       belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS` and
       `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
@@ -152,7 +152,7 @@ workflow made the draft, Rommel published it).
     The others ran on the gate copy; the script warns if that still exists. At least 60 minutes after the preview, and after the go, move traffic:
 
     ```bash
-    PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
     ```
 
     It first checks that the tag serves the release you have checked out (#1874), uses the live database, and leaves sign-in
