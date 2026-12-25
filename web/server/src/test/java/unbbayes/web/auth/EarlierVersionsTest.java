@@ -160,7 +160,7 @@ class EarlierVersionsTest {
 				continue;
 			}
 			// a page that comes back asks for what it missed, and gets the whole network instead; nothing if it missed nothing
-			for (long since : new long[] { 1, BEFORE, now + 5, now }) {
+			for (long since : new long[] { 1, BEFORE, now }) {
 				TestSocket socket = open(who, SERVER.base, id + "?since=" + since);
 				List<JSONObject> got = greeting(socket);
 				assertEquals(since == now ? List.of("ready") : List.of("state", "ready"), types(got), "since " + since);
@@ -174,6 +174,10 @@ class EarlierVersionsTest {
 				socket.ws.abort();
 			}
 			now = current(owner, id);
+			// a version that is still to come is refused, as for everybody
+			TestSocket later = open(who, SERVER.base, id + "?since=" + (now + 5));
+			assertEquals(4400, later.closed.get(20, TimeUnit.SECONDS));
+			assertEquals(0, later.messages.size(), later.messages.toString());
 		}
 	}
 
