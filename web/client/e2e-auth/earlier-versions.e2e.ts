@@ -115,9 +115,10 @@ test("a viewer's page that lost its connection shows what it missed, without the
       void server.close();
       void ws.close({ code: 1001 });
     });
-    got.push(new URL(ws.url()).search);
+    const mine = got; // what the old connection still sends late isn't counted as the new one's
+    mine.push(new URL(ws.url()).search);
     server.onMessage((message) => {
-      got.push(String(message));
+      mine.push(String(message));
       ws.send(message);
     });
   });
