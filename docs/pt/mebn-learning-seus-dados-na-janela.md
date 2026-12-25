@@ -3,10 +3,6 @@
 <!-- #3025. Figuras e números: tools/docs-screenshots/MebnLearningOwnData.java, que aperta os botões da própria janela com os dados de
      python/mebn-learning/examples/flights. O python/mebn-learning/tests/test_tutorial_own_data.py compara os números desta página, e os da inglesa, com uma execução do programa. -->
 
-!!! note "Chega no MEBN Learning 0.3.0"
-    Esta página descreve uma versão que ainda não foi publicada. Os números ainda podem mudar antes da
-    publicação.
-
 Você tem tabelas que apontam umas para as outras, como voos, os aviões que os fizeram e o clima na hora da partida. Este
 tutorial aprende uma **MTheory** com essas tabelas: um modelo probabilístico de todas elas juntas, que o UnBBayes abre e
 usa para responder perguntas. Você não precisa de um modelo para começar, nem precisa conhecer MEBN.
@@ -18,17 +14,20 @@ A pergunta a que queremos chegar: **um voo vai chegar com 15 minutos de atraso o
 Você pode fazer o mesmo com comandos: [Aprender uma MTheory dos seus dados, sem janela](mebn-learning-seus-dados.md). Os dois caminhos dão o mesmo
 modelo e os mesmos números.
 
+O botão **Ajuda** trouxe você aqui a partir de *Testar o aprendiz*? Essa parte tem uma página própria: [Testar o aprendiz em um modelo que você conhece](mebn-learning-na-janela.md).
+
 ## O que você precisa
 
-1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN 1.22.0 ou mais novo ([Instalar](instalar.md)).
-2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.3.0-dist.zip` da versão *mebn-learning 0.3.0*, na
-   [página de versões do UnBBayes](https://github.com/UnBBayes/unbbayes/releases). Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes.
+1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
+   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.23.3`, descompacte o novo nela e apague a pasta do antigo.
+2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.3.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.0).
+   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se você tem a 0.2.0, apague antes a pasta `unbbayes.learning.mebn-0.2.0` que está nela.
 3. **O [uv](https://docs.astral.sh/uv/getting-started/installation/),** um instalador gratuito de programas em Python. Quem aprende é um pequeno
    programa separado, que o UnBBayes instala com ele.
 4. **As tabelas do exemplo.** Crie uma pasta chamada `flights` e salve nela estes três arquivos:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/planes.csv) e
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/python/mebn-learning/examples/flights/planes.csv) e
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/python/mebn-learning/examples/flights/weather.csv).
    Se o navegador mostrar o texto em vez de salvar, use *Salvar página como* e mantenha o nome.
 
 Os dados são reais: voos que saíram dos três aeroportos de Nova York em 2013.
@@ -56,6 +55,11 @@ Escolha **Ferramentas > Aprendizado MEBN...**.
 ![A página inicial: Aprender dos seus dados e Testar o aprendiz](../assets/tutorials/mebn-learning-own-data-pt/dark/01-start.png#only-dark)
 
 Na primeira vez, um cartão diz que falta o programa que aprende. Clique em **Instalar** e espere o cartão sumir.
+Se você tem o programa da 0.2.0, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.3.0**.
+
+**Só quer dar uma olhada?** Clique em **Experimentar tabelas de exemplo**. Ele copia um conjunto pequeno de tabelas para a pasta
+`.unbbayes/mebn-learning-examples/vehicles`, na sua pasta pessoal, e as abre: 400 objetos, com as regiões onde estão e os laudos sobre eles. Um programa as
+gerou a partir do modelo *Vehicle Identification*. Elas não são os voos deste tutorial, então os seus números vão ser diferentes dos que aparecem abaixo.
 
 Depois clique em **Escolher uma pasta de tabelas…** e escolha a sua pasta `flights`. Seis passos aparecem à esquerda. Vamos segui-los em ordem.
 
@@ -88,8 +92,8 @@ Se uma ligação proposta estivesse errada, você clicaria antes em **Remover**,
 Tabelas reais têm falhas, e cada cartão trata de uma delas. A escolha usual já está marcada, e ficamos com todas. Um valor vazio, por exemplo, vira um
 valor próprio, *missing* (ausente).
 
-Leia, sim, o cartão da direita, **Quem fica de fora de flights**. Um voo cujo avião não está em `planes.csv` fica de fora, e isso nos custa 1.061 dos 6.736
-voos. Não são voos quaisquer: 91% deles têm a companhia *other* (outras), que reúne as companhias menores das nossas tabelas. A maioria são voos da Envoy (`MQ`) e
+Leia, sim, o cartão da direita, **Quem fica de fora de flights**. Um voo fica de fora quando o seu avião não está em `planes.csv` ou o seu clima não
+está em `weather.csv`. Isso nos custa 1.061 dos 6.736 voos: 1.034 não têm avião, e os outros 27 não têm clima. Não são voos quaisquer: 91% deles têm a companhia *other* (outras), que reúne as companhias menores das nossas tabelas. A maioria são voos da Envoy (`MQ`) e
 da American (`AA`). Então **este modelo não pode dizer muito sobre a Envoy**. Aqui aceitamos isso e não esquecemos.
 
 Clique em **Continuar para Colunas**.
@@ -108,7 +112,7 @@ meses **seguintes**, como no uso real. Duas tabelas têm datas, e para a nossa p
 | flights | `sched_dep_time`, `minute`, `sched_arr_time`, `flight` | Dizem o mesmo que outra coluna (ficamos com `hour`), ou só numeram algo |
 | flights | `month`, `day` | Partes da data. O modelo não pode ter aprendido nada sobre um mês que nunca viu |
 | weather | `month`, `day`, `hour` | O mesmo |
-| weather | `wind_gust` | Quase vazia |
+| weather | `wind_gust` | Vazia na maior parte: 4.720 de 6.178 linhas |
 | planes | `speed` | Quase vazia |
 
 Com as cinco primeiras, o modelo pareceria excelente e seria inútil, porque você quer a resposta antes de o avião sair.

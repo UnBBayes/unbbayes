@@ -1,8 +1,7 @@
 # Learn an MTheory from data, end to end, without a window
 
-<!-- #2583 (E4, headless half). Outputs below: a run on main at f9f8b97f (E1 #2715 merged) with this page,
-     core 4.50.0 and MEBN plug-in 1.23.0 in the bridge jar, Java 21. Run again from a clone of the tag
-     mebn-learning-v0.2.0 with the published jar on 2026-12-23: the same answers. -->
+<!-- #2583 (E4, headless half). Outputs below: a run on 2026-12-25 of the release branch of 0.3.0, version set to
+     0.3.0, with a bridge jar built from it (core 4.50.0, MEBN plug-in 1.23.1), Java 21. -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal, in one command. It starts from an MTheory whose
 answers you know, draws data from it, learns a new MTheory from the data alone, saves it as a file the MEBN editor
@@ -26,7 +25,7 @@ Clone the release's tag, not `main`: `setup-java` downloads the jar of the versi
 versions have one. Git's note about a "detached HEAD" is normal.
 
 ```sh
-git clone --depth 1 --branch mebn-learning-v0.2.0 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
 ```
 
@@ -37,6 +36,28 @@ jar with the released UnBBayes core and MEBN plug-in, checks its SHA-256 and kee
 cd python/mebn-learning
 uv run mebn-learning setup-java
 ```
+
+## Before the run: see what there is to learn
+
+`describe` reads the MTheory and the population, and says what a run could learn from them. It takes a moment, needs no Java and writes nothing:
+
+```sh
+uv run mebn-learning describe ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json
+```
+
+```text title="Output"
+7 attributes to learn.
+The model has 8 arcs, and the learner can express 6 of them.
+  Not MTI(rpt, t) <- Speed(obj, t): tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+  Not Speed(obj, t) <- Speed(obj, tPrev): on its own instances (A2)
+Region: 10, which gives 10 rows
+Object: 60, which gives 60 + 120 rows
+Report: 60, which gives 60 + 120 rows
+TimeStep: 2, which gives 2 rows
+```
+
+So two of the original's eight arcs can't be found, however much data there is: the learner has no way to express them. The report in step 3 compares the
+other six. The rows are those of the tables that the run will draw. [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#before-a-run) explains each reason.
 
 ## 1. Run the cycle
 
@@ -50,25 +71,21 @@ uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/Veh
 ```
 
 ```text title="Output"
-wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
+wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (0 failed)
 ```
 
 It takes about 20 seconds. Most of it is the questions of the report, each asked of both MTheories by its own Java
-process. Run it again with the same seed into another folder and every file but `cost.json` and `logs/` is the same,
-byte for byte.
+process. Run it again with the same seed into another folder and every file is the same,
+byte for byte, except `cost.json`, `events.jsonl` and `logs/`, which hold the times.
 
-!!! tip "It says 3 failed instead of 1 failed?"
-    That happens on a computer with less than 16 GB of memory. By default Java takes a quarter of the memory, and
-    UnBBayes refuses a question whose tables might not fit in that. The learned MTheory is the same; only the report's
-    questions are affected. Let Java use 4 GB, delete the folder `vi-run`, and run the command again in the same terminal
-    window:
+**Did it stop before the end?** After Ctrl+C, a crash or a restart, give the same command again with `--continue`:
 
-    - macOS and Linux: `export JAVA_TOOL_OPTIONS=-Xmx4g`
-    - Windows (PowerShell): `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"`
+```sh
+uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json --seed 7 --out vi-run --continue
+```
 
-    The setting counts only in that terminal window. Java may print a line that starts with
-    `Picked up JAVA_TOOL_OPTIONS`; that's normal. This was tried on a Linux computer with 8 GB, where the run used less
-    than 1 GB.
+It keeps the steps that were finished and goes on from there, and the results are the same as without the stop. The inputs, the seed and the options have to
+be the same, otherwise it says what differs and stops ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#going-on-after-a-stop)).
 
 ## 2. What it made
 
@@ -88,7 +105,7 @@ and memory.
 ## 3. Read the report
 
 `vi-run/report.md` has three parts. The numbers below are from the run above; the questions were answered by UnBBayes
-core 4.50.0 with the MEBN plug-in 1.23.0, by exact inference on the junction tree.
+core 4.50.0 with the MEBN plug-in 1.23.1, by exact inference on the junction tree.
 
 **(a) Structure.** Each arc of the original is found, missing, or reached by another path; arcs the learner added
 are listed too:
@@ -119,24 +136,22 @@ ground node of the sample, as total variation (TV, 0 is equal, 1 is as far apart
 
 `MTI` and `Speed` have two arguments (an object and a time step), and this part covers only nodes with one.
 
-**(c) Questions.** Each question is asked of both MTheories on the sampled population, with no findings. The facts in
+**(c) Questions.** Each question is asked of both MTheories on the sampled population, with no findings. Both get the
+links between the rows, such as which region an object is in. The facts in
 `VehicleIdentification.plm`, the example's own knowledge base, are not used: the data weren't sampled from them.
 
 | question | original | learned | TV |
 |---|---|---|---|
 | TerrainType(r1): OffRoad, Road, VeryRough | 0.30, 0.50, 0.20 | 0.21, 0.67, 0.12 | 0.1667 |
 | Weather(r1): Clear, Cloudy | 0.75, 0.25 | 0.86, 0.14 | 0.1136 |
-| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0.10, 0.45, 0.45 | 0.12, 0.87, 0.01 | 0.4410 |
+| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0.10, 0.45, 0.45 | 0.09, 0.42, 0.49 | 0.0419 |
 | GISReport(p1): OffRoad, Road, VeryRough | 0.325, 0.45, 0.225 | 0.24, 0.59, 0.17 | 0.1385 |
-| ImageTypeReport(p1) | 0.70, 0.15, 0.15 | CELL_CAP_EXCEEDED | - |
+| ImageTypeReport(p1): NonVehicle, Tracked, Wheeled | 0.17, 0.40, 0.43 | 0.15, 0.36, 0.48 | 0.0526 |
 
-A question that fails is a row of the report, not a crash. Here the learned MTheory's network for
-`ImageTypeReport(p1)` needs a table larger than exact inference can build; `report.json` has UnBBayes' message,
-with the size. The learned numbers come from one world of 60 objects; more data brings them closer.
+A question that fails is a row of the report with an error, not a crash. None failed here. The learned numbers come from one world of 60 objects; more data brings them closer.
 
-**Known limit.** If you give `compare` questions of your own, many strong findings that contradict each other can give a
-wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The questions of this report have no
-findings, and `mebn-learning query` (step 4) is not affected.
+**Questions of your own, with findings.** `compare` checks every answer, also when many strong findings contradict each other. If it can't check
+one, the report says so and gives no answer. In 0.2.0, such a question could get a wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)).
 
 ## 4. Ask a question of your own
 
@@ -167,14 +182,28 @@ wrote 1 queries to vi-run/terrain-weather.json
 Road rises to 75.44 %, and OffRoad and VeryRough fall to 12.28 % each. The learner linked `Weather` to `TerrainType`
 (an arc the original doesn't have), so a finding on one moves the other.
 
+**Ask both MTheories the same question.** `ask-both` asks the original and the learned one about any object, region or report, by the original's names:
+
+```sh
+uv run mebn-learning ask-both vi-run --node ObjectType --entity o1 --out vi-run/both.json
+```
+
+```text title="Output"
+ObjectType of o1: 4.2% apart with only the links known, 5.9% apart with 4 values known
+```
+
+With only the links known, this is the question about `o1` in step 3. Then both are also told four values that the run drew: the terrain and the weather
+of the object's region, and the two things that the report about it says. One is *Tracked*, and both MTheories agree: 98% in the original, 93% in the learned one.
+`both.json` has the four values and all the answers ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask-both.md)).
+
 The state names in the file are the learned ones (`Region__TerrainType_s0` and so on); `learned/data/labels.json`
 gives their original names in the same order.
 
 ## 5. Your own MTheory
 
 Give `e2e` another MTheory and a population for it. The population names each entity type's instances and gives
-the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/sampling.md)
-has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/e2e.md) every
+the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md)
+has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md) every
 option and exit code. Keep the population small at first: the questions ground the whole MTheory on it.
 
 ## Next steps

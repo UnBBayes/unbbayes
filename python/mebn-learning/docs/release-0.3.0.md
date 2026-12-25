@@ -27,6 +27,9 @@ in a window of UnBBayes or from the command line.
 later. Unzip `unbbayes.learning.mebn-0.3.0-dist.zip` from this release into the `plugins` folder of your UnBBayes folder and start
 UnBBayes. Then choose Tools > "MEBN Learning..." and click **Install**.
 
+**An older MEBN plug-in?** If `plugins` has a folder such as `unbbayes.prs.mebn-1.23.3`, unzip `unbbayes.prs.mebn-1.24.0-dist.zip` there and
+delete the older folder. UnBBayes 4.52.0 was released with 1.23.3.
+
 **For the command line.** You need uv, and Java 21 on the PATH.
 
 ```bash
@@ -69,3 +72,39 @@ Each release asset has a `.sha256` file next to it. To check a download: `shasum
 - Queries in the MEBN window, with an UnBBayes before 4.51.1: many strong findings that contradict each other can give a wrong answer with no
   error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). MEBN Learning's own answers are checked.
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735), and **Cancel** ends the program at once.
+- If UnBBayes itself is ended by force, for example in the Task Manager, a run or a question that was going on ends by itself, in the background.
+  That can take as long as the run would have. A run that was already learning leaves a complete result. One that was still reading the tables or
+  estimating the time leaves nothing: start it again. Wait until the old run has ended before you click **Run again**: on Windows, that can stop
+  with "being used by another process". A question that was cut off leaves its answer, and the values you gave, in a folder `mebn-learning-ask…` in
+  the system's temporary folder ([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
+
+## How it was tried
+
+Programs tried this release from its packages. **Nobody has yet tried it by hand on Windows, or with a screen reader.**
+
+- **On Windows** (Windows Server 2025, 100%, 125% and 150% display scale, a user folder with a space and an accent), a program
+  pressed the real keys and the window's own buttons: the install, the update from 0.2.0, both tutorials in English and
+  Portuguese, a run stopped with Ctrl+C, and UnBBayes ended by force (see *Known limits*).
+- **On macOS**, the same tutorials and the command line. There the window's keys were started from inside UnBBayes.
+- Every control on the pages that were visited can be reached with the keyboard, and has a name and a role for a screen reader.
+
+If something doesn't work for you, please [tell us](https://github.com/UnBBayes/unbbayes/issues).
+
+### Como foi testada (em português)
+
+Programas testaram esta versão a partir dos seus pacotes. **Ninguém ainda a testou à mão no Windows, nem com um leitor de tela.**
+
+- **No Windows** (Windows Server 2025, tela em 100%, 125% e 150%, uma pasta de usuário com espaço e acento), um programa
+  apertou as teclas reais e os botões da própria janela: a instalação, a atualização da 0.2.0, os dois tutoriais em inglês e
+  em português, uma execução parada com Ctrl+C e o UnBBayes encerrado à força (veja a limitação abaixo).
+- **No macOS**, os mesmos tutoriais e a linha de comando. Lá, as teclas da janela foram acionadas de dentro do UnBBayes.
+- Todos os controles das páginas visitadas podem ser alcançados pelo teclado e têm nome e função para um leitor de tela.
+
+**Limitação conhecida:** se o próprio UnBBayes for encerrado à força, por exemplo no Gerenciador de Tarefas, a execução ou a pergunta em
+andamento se encerra sozinha, em segundo plano. Isso pode levar tanto tempo quanto a execução levaria. Uma execução que já estava aprendendo deixa um
+resultado completo. Uma que ainda lia as tabelas ou estimava o tempo não deixa nada: comece de novo. Espere a execução antiga terminar antes de
+clicar em **Executar de novo**: no Windows, isso pode parar com a mensagem "being used by another process". Uma pergunta interrompida assim deixa a
+resposta, e os valores que você informou, em uma pasta `mebn-learning-ask…` na pasta temporária do sistema
+([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
+
+Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).

@@ -4,7 +4,7 @@ The `mebn-learning` package: the reference learner and generator of relational d
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
 [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-25)
 
 - **`describe` says what there is to learn from an MTheory, before `e2e` runs** (#3024, part of #2852): its attributes and arcs, which arcs the learner has no way to express and why, and how many rows a population gives. It names the relations that the population leaves out or gives only in part, says when a variable can't be drawn because the population has no entity for its values, and refuses a population with a wrong name, type or value. The report of a run now counts the arcs the same way: when the population leaves a relation out, the arcs that need it are no longer called missing, and `not_given` in `report.json` names it. It needs no Java and writes nothing. Each reason also has a fixed `code`, here and under `unstated_arcs` in `report.json`. See [docs/e2e.md](docs/e2e.md#before-a-run).
 - **`ask-both` asks the original and the learned model of a check the same question** (#3024, part of #2852). Choose an attribute of one thing whose value an `e2e` run drew, and any such thing of its population. Both models answer twice: with only the links known, as in the report, and with the values that the run drew near it. The answers stand side by side with their distance. See [docs/ask-both.md](docs/ask-both.md).
