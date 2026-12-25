@@ -1,0 +1,44 @@
+==== release-notes/unbbayes.learning.mebn/2593.note.md
+A learned model that you open in UnBBayes with the MEBN plug-in 1.24.0 or later can answer some questions that were too
+large before. A learned table that depends on whether any of many linked objects has some value is then built from small
+tables, with the same result. The mebn-learning program, which this plug-in's window also runs, has its own copy of MEBN,
+1.23.1, and still lists these questions as too large.
+==== release-notes/unbbayes.learning.mebn/3013.feature.md
+A learned model can have the words of your data as its states, such as Tracked and not Object__ObjectType_s1.
+
+changes.xml: none
+==== release-notes/unbbayes.learning.mebn/3017.feature.install.md
+The window installs the mebn-learning program with its Java part, and offers the update when yours is older. It takes only the two files of its own release, and checks them before it uses them. The program runs on the Java of UnBBayes.
+
+changes.xml: none
+also: 3252
+==== release-notes/unbbayes.learning.mebn/3017.feature.md
+Tools > "MEBN Learning..." opens one window for everything: learn an MTheory from your own tables, or check the learner on a model you know. Its start page lists the recent runs, and each opens again with its results. It takes the place of Tools > "Learn MTheory from data... (preview)" (#3024).
+
+changes.xml: MEBN Learning has a window, Tools > "MEBN Learning...", to learn an MTheory from your own tables or to check the learner on a model you know.
+also: 3024
+==== release-notes/unbbayes.learning.mebn/3019.feature.md
+Data and Columns: the window shows your tables, how they link and which rows have problems, with a choice for each problem. Then you choose what to learn, how each column is treated and in which order, and see how long it will take before it starts.
+
+changes.xml: none
+also: 3010, 3030, 3313
+==== release-notes/unbbayes.learning.mebn/3020.feature.md
+The window follows a run step by step. Cancel keeps the finished steps, and Run again goes on at the step that stopped.
+
+changes.xml: none
+==== release-notes/unbbayes.learning.mebn/3021.feature.md
+Quality: how well the learned model predicts rows that it has not seen, column by column, and what not to rely on. You can export the page.
+
+changes.xml: none
+==== release-notes/unbbayes.learning.mebn/3022.feature.md
+Review: a picture of the learned model with the support of each arc. You can remove an arc, choose another path that fits as well, or leave out a column, and learn again.
+
+changes.xml: none
+==== release-notes/unbbayes.learning.mebn/3023.feature.md
+Ask: a question about one row of your tables, with what is known near it. You can leave out or change a value to try a "what if".
+
+changes.xml: none
+==== release-notes/unbbayes.learning.mebn/3024.feature.md
+Check the learner: before a run, the window says what there is to learn from your model and what the learner cannot express. After it, Compare, Review and Ask show which arcs came back and how close the answers are to those of the original.
+
+changes.xml: none

@@ -309,6 +309,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3263">
 				Plug-in PR-OWL 2 RL 1.0.12: One UbfIO2RL can read several files when Prot&#233;g&#233;'s part doesn't start. (3263)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3017, 3024">
+				Plug-in MEBN Learning 0.3.0: MEBN Learning has a window, Tools &gt; "MEBN Learning...", to learn an MTheory from your own tables or to check the learner on a model you know. (3017, 3024)
+			</action>
 		</release>
 		<release version="4.52.1" date="unreleased" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3686">

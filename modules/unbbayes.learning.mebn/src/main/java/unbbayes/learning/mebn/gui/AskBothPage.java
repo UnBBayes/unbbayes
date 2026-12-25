@@ -391,7 +391,7 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 	private void show(List<JComponent> card, Answers a) {
 		card.add(Ui.gap(10));
 		if (a.isFailed()) {
-			card.add(Ui.flowing(PageWords.html(say.none(a)), Font.PLAIN, Ui.BODY, Ui.palette().warning()));
+			card.add(Ui.flowing(PageWords.html(say.none(a)).replace("\n", " <br>"), Font.PLAIN, Ui.BODY, Ui.palette().warning()));
 			return;
 		}
 		card.add(bars(a));

@@ -6,10 +6,10 @@
      of the mebn-learning GitHub release, never on Maven Central. -->
 <plugin id="unbbayes.learning.mebn" version="0.3.0">
     <requires>
-        <!-- 4.50.0: the core release that ships the MEBN plug-in 1.22.0, the first with HeadlessMebn, the engine of mebn-learning's compare (#2581) -->
+        <!-- 4.50.0: the core release that the zip is compiled against -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="greater-or-equal"/>
-        <!-- opens the original and the learned MTheory in the MEBN editor -->
-        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.22.0" match="greater-or-equal"/>
+        <!-- opens the original and the learned MTheory in the MEBN editor. 1.24.0: from it on, tables over the budget are built from small ones (#2593) -->
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.24.0" match="greater-or-equal"/>
     </requires>
     <runtime>
         <!-- If you change the library, change the pom's version too (set_versions.py keeps them in step) -->
