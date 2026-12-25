@@ -122,6 +122,8 @@ With a node selected:
 
 - **+** (**Add state**) adds a state named `State` followed by its index, for example `State 2`.
 - **−** (**Remove state**) removes the last state.
+- In the tables of the nodes below it, every column that still exists keeps its numbers. The columns of a new state get the
+  average of the others: look at them, and type the right numbers.
 - To rename a state, double-click its name in the first column of the table, type the new name and press
   **Enter**.
 

@@ -1,17 +1,12 @@
 package unbbayes.prs.bn;
 
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Iterator;
-import java.util.List;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
-import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.util.Debug;
@@ -248,6 +243,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	/**
 	 * Inserts a new state and updates the affected tables. Overrides Node's
 	 * superclass method.
+	 * In the tables of the children, the columns of the new state get the
+	 * average of the other states, and all others keep their numbers.
 	 * 
 	 * @param state
 	 *            : a new state to be added.
@@ -270,6 +267,9 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	/**
 	 * Removes the newest state and updates the affected tables. Overwrites a
 	 * Node's superclass method.
+	 * In the tables of the children, the columns that are left keep their
+	 * numbers exactly. Before 4.53.0 they got the average of all states, the
+	 * removed one too (#4015).
 	 */
 	public void removeLastState() {
 		if (states.size() > 1) {
@@ -279,16 +279,27 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	}
 
 	/**
-	 * This method can be used to update the affected tables when inserting and
-	 * removing new states.
+	 * Adds a state at the end or removes the last one, in this node's own table and in the tables of its children. See
+	 * {@link #changeStates(int, Runnable)} for the numbers that the children keep.
 	 * 
 	 * @param state
-	 *            state to be inserted / removed.
+	 *            the name of the state to add; ignored when one is removed.
 	 * @param isInsertion
-	 *            true for insertion and false for remotion.
+	 *            true to add, false to remove.
 	 */
 	private void updateState(String state, boolean isInsertion) {
+		changeStates(getStatesSize() + (isInsertion ? 1 : -1), () -> {
+			resizeOwnTable(isInsertion);
+			if (isInsertion) {
+				super.appendState(state);
+			} else {
+				super.removeLastState();
+			}
+		});
+	}
 
+	/** Adds a cell with 0 at the end of each column of this node's table, or removes the last one. */
+	private void resizeOwnTable(boolean isInsertion) {
 		int numStates = getStatesSize();
 		if (numStates > 0) {
 			while (numStates <= tabelaPot.tableSize()) {
@@ -299,215 +310,11 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				}
 				numStates += getStatesSize();
 			}
-		} else if (isInsertion && numStates == 0) {
+		} else if (isInsertion) {
 			// special case: the table started from 0 elements and we are adding
 			// a new state to node
-			tabelaPot.addValueAt(numStates++, 0);
+			tabelaPot.addValueAt(0, 0);
 		}
-
-		// keep a clone of the child cpts
-		// so that we can retrieve original conditional probabilities later.
-		// TODO find a more memory-efficient approach.
-		List<PotentialTable> childCPTClones = new ArrayList<>(
-				getChildren().size());
-
-		// keep track of other parameters in the child CPT
-		// before we make any adjustments
-		@SuppressWarnings("unchecked")
-		List<Node>[] varsInChildCPTs = new ArrayList[getChildren().size()];
-		int[] modifiedNodeIndexInChildCPTs = new int[getChildren().size()];
-		for (int childIndex = 0; childIndex < getChildren()
-				.size(); childIndex++) {
-			if (getChildren().get(childIndex)
-					.getType() == Node.DECISION_NODE_TYPE
-					|| getChildren().get(childIndex)
-							.getType() == Node.CONTINUOUS_NODE_TYPE) {
-				continue;
-			}
-
-			// extract the CPT of the child
-			IRandomVariable child = (IRandomVariable) getChildren()
-					.get(childIndex);
-			PotentialTable childCPT = (PotentialTable) child
-					.getProbabilityFunction();
-
-			// retrieve and persist the variables in the original child CPT
-			varsInChildCPTs[childIndex] = childCPT.cloneVariables();
-			// the index of "this" in the child CPT
-			modifiedNodeIndexInChildCPTs[childIndex] = childCPT
-					.indexOfVariable(this);
-
-			// also keep a clone of the CPT so that we can refer to its
-			// conditional probabilities later
-			if (isInsertion && isKeepOriginalCPTonAppendState()) {
-				// use a clone to keep it
-				// independent from the original reference
-				PotentialTable cloneCPT = (PotentialTable) childCPT.clone();
-
-				// substitute "this" node with another object
-				// so that the joint states are not modified after
-				// we append a new state to "this" node
-				cloneCPT.setVariableAt(cloneCPT.getVariableIndex(this),
-						// just a basic clone containing name and
-						// states is enough for this purpose
-						this.basicClone());
-
-				childCPTClones.add(cloneCPT);
-			}
-		}
-
-		// From the child CPT, remove all those parents
-		// that comes after "this" (modified) variable.
-		for (int childIndex = 0; childIndex < getChildren()
-				.size(); childIndex++) {
-
-			// ignore special types of nodes
-			// that don't contribute to the CPT size
-			if (getChildren().get(childIndex)
-					.getType() == Node.DECISION_NODE_TYPE
-					|| getChildren().get(childIndex)
-							.getType() == Node.CONTINUOUS_NODE_TYPE) {
-				continue;
-			}
-
-			// extract the CPT of current child
-			PotentialTable currentChildCPT = (PotentialTable) ((IRandomVariable) getChildren()
-					.get(childIndex)).getProbabilityFunction();
-
-			// extract the variables that were present in the original CPT
-			// before any changes
-			List<Node> varsInChildCPT = varsInChildCPTs[childIndex];
-			int modifiedNodeInChildCPT = modifiedNodeIndexInChildCPTs[childIndex];
-
-			// remove all parents that appears after "this" (modified) node
-			for (int varIndex = varsInChildCPT.size()
-					- 1; varIndex >= modifiedNodeInChildCPT; varIndex--) {
-				// remove var, so that it is added again
-				// after the state is updated
-				Node anotherParent = varsInChildCPT.get(varIndex);
-				currentChildCPT.removeVariable(anotherParent, true);
-			}
-		}
-
-		// actually add or remove the state from/to the list
-		if (isInsertion) {
-			super.appendState(state);
-		} else {
-			super.removeLastState();
-		}
-
-		// re-insert parents that were previously removed from child CPT
-		for (int childIndex = 0; childIndex < getChildren()
-				.size(); childIndex++) {
-
-			// Again, ignore special types of nodes
-			// that don't contribute to the CPT size
-			if (getChildren().get(childIndex)
-					.getType() == Node.DECISION_NODE_TYPE
-					|| getChildren().get(childIndex)
-							.getType() == Node.CONTINUOUS_NODE_TYPE) {
-				continue;
-			}
-
-			// the child CPT
-			IProbabilityFunction childProbFunction = ((IRandomVariable) getChildren()
-					.get(childIndex)).getProbabilityFunction();
-
-			// retrieve the indexes from original CPT (before changes)
-			int modifiedNodeIndex = modifiedNodeIndexInChildCPTs[childIndex];
-			List<Node> varsInOriginalChildCPT = varsInChildCPTs[childIndex];
-
-			// re-insert all removed variables
-			for (int varIndex = modifiedNodeIndex; varIndex < varsInOriginalChildCPT
-					.size(); varIndex++) {
-				childProbFunction
-						.addVariable(varsInOriginalChildCPT.get(varIndex));
-			}
-
-			/*
-			 * If this is insertion, retrieve some probabilities from the cloned
-			 * cpts and insert them in the modified CPT so that cells that
-			 * existed before modification have the same values before the
-			 * change. NOTE: this code is assuming that the new state was
-			 * appended at the end of "this" node.
-			 */
-			if (isInsertion && isKeepOriginalCPTonAppendState()
-					&& (childProbFunction instanceof PotentialTable)) {
-
-				// retrieve the number of states of modified (this) node
-				int numStatesModifiedNode = this.getStatesSize();
-
-				// convert childProbFunction to table
-				PotentialTable childCPT = (PotentialTable) childProbFunction;
-				// retrieve the CPT before changes
-				PotentialTable clonedCPT = childCPTClones.get(childIndex);
-
-				int numRowsInChildCPT = childCPT.getVariableAt(0)
-						.getStatesSize();
-
-				// iterate on columns
-				for (int columnBase = 0; columnBase < childCPT
-						.tableSize(); columnBase += numRowsInChildCPT) {
-
-					// extract the states of each node in current column
-					int[] coord = childCPT.getMultidimensionalCoord(columnBase);
-
-					// iterate on rows of this table
-					for (int rowOffset = 0; rowOffset < numRowsInChildCPT; rowOffset++) {
-
-						// the row in a CPT represents
-						// the state of the 1st variable (table owner)
-						coord[0] = rowOffset;
-
-						float valueToSet;
-						if (coord[modifiedNodeIndex] >= (numStatesModifiedNode
-								- 1)) {
-
-							// This column is related to the
-							// new appended state of parent.
-							// Use average (sum + normalization)
-							// of other states of same parent.
-
-							// Use the sum (and run normalization later).
-							// NOTE: code assumes that new state
-							// was appended at the end.
-							valueToSet = 0f;
-							int[] coordForSum = Arrays.copyOf(coord,
-									coord.length);
-							for (int modifiedNodeState = 0; modifiedNodeState < (numStatesModifiedNode
-									- 1); modifiedNodeState++) {
-								coordForSum[modifiedNodeIndex] = modifiedNodeState;
-								valueToSet += clonedCPT.getValue(coordForSum);
-							}
-						} else {
-							// This column was present in old CPT as well.
-							// Just reuse the original value.
-							valueToSet = clonedCPT.getValue(
-									// we can use the coord in modified table
-									// because the structure is the same
-									// (only the state at modifiedNodeIndex
-									// would be greater).
-									coord);
-						}
-
-						// Set value of current cell.
-						// Do not reuse coord because
-						// it might have been modified.
-						childCPT.setValue(columnBase + rowOffset, valueToSet);
-
-					} // end of iteration on rows in the CPT
-
-				} // end of iteration on columns in the CPT
-
-				// make sure the CPT is normalized after changes
-				// (it won't be normal in the columns related to new state
-				// because we set it to the SUM of cells in other columns)
-				new NormalizeTableFunction().applyFunction(childCPT);
-
-			} // else we don't need to reuse values from original table
-
-		} // end of iteration on all children
-
 	}
 
 	/** The description colour, or for an explanation node the explanation colour (issue #964). */
@@ -789,10 +596,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	}
 
 	/**
-	 * @return if true, {@link #appendState(String)} will attempt to keep the
-	 *         original values of the CPT as much as possible. Setting this to
-	 *         false may make the operation run faster, but CPTs of children may
-	 *         become inconsistent.
+	 * @return what {@link #setKeepOriginalCPTonAppendState(boolean)} was last given; true at first. It has no effect since 4.53.0:
+	 *         the children's tables always keep their numbers.
 	 */
 	public boolean isKeepOriginalCPTonAppendState() {
 		return isKeepOriginalCPTonAppendState;
@@ -800,10 +605,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 
 	/**
 	 * @param keep
-	 *            : if true, {@link #appendState(String)} will attempt to keep
-	 *            the original values of the CPT as much as possible. Setting
-	 *            this to false may make the operation run faster, but CPTs of
-	 *            children may become inconsistent.
+	 *            has no effect since 4.53.0: the children's tables always keep their numbers when a state is added or removed (#4015).
 	 */
 	public void setKeepOriginalCPTonAppendState(boolean keep) {
 		this.isKeepOriginalCPTonAppendState = keep;
