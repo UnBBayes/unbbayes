@@ -12,7 +12,7 @@ public class Resources extends ListResourceBundle {
 
 	static final Object[][] CONTENTS = {
 			{ "dialogTitle", "Learn MTheory from data (preview)" },
-			{ "previewNote", "<html><b>Preview.</b> MEBN Learning 0.3.0: it samples data from an MTheory, learns an MTheory back and compares the two.</html>" },
+			{ "previewNote", "<html><b>Preview.</b> MEBN Learning 0.3.1: it samples data from an MTheory, learns an MTheory back and compares the two.</html>" },
 			{ "mtheoryLabel", "Original MTheory (.ubf):" },
 			{ "populationLabel", "Population file (.json):" },
 			{ "seedLabel", "Seed:" },
@@ -48,9 +48,9 @@ public class Resources extends ListResourceBundle {
 			// a text with a {0} goes through MessageFormat, where an apostrophe is written twice (#2712)
 			{ "notFoundText", "<html>UnBBayes runs the <code>mebn-learning</code> program, and it is not set here or on the PATH.<br><br>"
 					+ "Install it with <a href=\"https://docs.astral.sh/uv/\">uv</a>:<br>"
-					+ "<code>uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl</code><br>"
+					+ "<code>uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.1/mebn_learning-0.3.1-py3-none-any.whl</code><br>"
 					+ "or with pipx:<br>"
-					+ "<code>pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl</code><br><br>"
+					+ "<code>pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.1/mebn_learning-0.3.1-py3-none-any.whl</code><br><br>"
 					+ "Then restart UnBBayes, or choose the program with Browse in this dialog.<br>"
 					+ "The tutorial''s first step explains it: {0}</html>" },
 			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-gui/#what-you-need" },
@@ -115,7 +115,7 @@ public class Resources extends ListResourceBundle {
 			{ "haveProgram", "I have it: choose the program…" },
 			{ "howToInstall", "How to install" },
 			{ "inTerminal", "Or in a terminal:" },
-			{ "installLine", "uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl" },
+			{ "installLine", "uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.1/mebn_learning-0.3.1-py3-none-any.whl" },
 			{ "copy", "Copy" },
 			{ "copied", "Copied." },
 			{ "checkAgain", "Check again" },
@@ -319,7 +319,7 @@ public class Resources extends ListResourceBundle {
 			{ "because.other-key", "it has {0,choice,1#1 column|1<{0} columns}, and the key {1} has {2}" },
 			{ "because.same-column", "the same column already has a link" },
 			{ "because.key-repeats", "{0}.{1} is the same in {2,choice,1#1 row|1<{2} rows}, so it doesn''t name one row" },
-			{ "linkNotLearned", "The columns {0} are used to find the row in {1}, so they aren''t learned themselves. If one of them matters, add a copy of it to {2} under another name, then read the tables again. The copy can be learned, unless it is a date." },
+			{ "linkNotLearned", "The columns {0} are used to find the row in {1}, so they aren''t learned themselves. If one of them matters, add a copy of the matching column to {1} under another name, then read the tables again. Columns of {2} can then depend on the copy. It isn''t learned if it is a date, or if it is used as a link itself. If a link is proposed for it, remove that link." },
 			{ "firstRows", "First rows" },
 			{ "emptyCell", "(empty)" },
 			{ "manyTitle", "{0,number} of {1} of {2} {0,choice,1#links|1<link} more than about {3,number} rows of {4}, {5,number} at most." },

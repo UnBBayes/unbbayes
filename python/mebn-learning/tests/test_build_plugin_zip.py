@@ -20,7 +20,7 @@ PLUGIN_XML = ROOT / "modules" / "unbbayes.learning.mebn" / "plugins" / "unbbayes
 
 def test_the_committed_plugin_xml_names_its_version_and_one_code_library():
     version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
-    assert version == "0.3.0"
+    assert version == "0.3.1"
     assert library.startswith("unbbayes.learning.mebn-") and library.endswith(".jar")
 
 

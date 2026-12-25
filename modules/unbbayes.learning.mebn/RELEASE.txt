@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.3.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.50.0 or later and the MEBN plug-in 1.24.0 or later. A preview asset of the mebn-learning 0.3.1 GitHub release; not on Maven Central.
+Base: 0.3.0, released in mebn-learning-v0.3.0.
+
+BUG LIST
+Number	Request ID	Summary
+1	4008		The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again.
+
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.3.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
