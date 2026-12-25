@@ -12,6 +12,8 @@ You have tables that point at each other, such as flights, the planes that flew 
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
 and answer questions with. You don't need a model to start from, and you don't need to know MEBN.
 
+The same in the UnBBayes window: [Learn an MTheory from your own data in the UnBBayes window](mebn-learning-own-data-window.md).
+
 *Em português: [Aprender uma MTheory dos seus dados, sem janela](../pt/mebn-learning-seus-dados.md).*
 
 The question we'll work towards: **will a flight arrive 15 minutes late or more?**

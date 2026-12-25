@@ -184,3 +184,48 @@ def test_the_late_flights_in_the_text(page, learned):
     yes = next(p for p in late["picks"] if p["value"] == "yes")
     assert (yes["rows"], yes["found"], round(yes["at_random"])) == (188, 56, 42)
     assert all(re.search(rf"\b{n}\b", page) for n in (188, 56, 42, 188 - 56))
+
+
+WINDOW = {
+    "en": DOCS / "tutorials" / "mebn-learning-own-data-window.md",
+    "pt": DOCS / "pt" / "mebn-learning-seus-dados-na-janela.md",
+}
+LABELS = {
+    "en": {"better": "Better", "not-clear": "Not clear"},
+    "pt": {"better": "Melhor", "not-clear": "Incerto"},
+}
+
+
+@pytest.mark.parametrize("language", WINDOW)
+def test_the_page_of_the_window_leaves_out_the_same_columns(language):
+    rows = re.findall(r"^\| (\w+) \| (`[^|]+`) \|", WINDOW[language].read_text(encoding="utf-8"), re.MULTILINE)
+    shown = {f"{table}.{column}" for table, columns in rows for column in re.findall(r"`(\w+)`", columns)}
+    file = json.loads((PACKAGE / "examples" / "flights-choices.json").read_text(encoding="utf-8"))
+    assert shown == {f"{c['table']}.{c['column']}" for c in file["columns"]} and len(shown) == 16
+
+
+@pytest.mark.parametrize("language", WINDOW)
+def test_the_numbers_on_the_page_of_the_window(language, learned):
+    """The window (#3025) runs the same program with the same choices, so its page must have this run's numbers."""
+    page = WINDOW[language].read_text(encoding="utf-8")
+    report = json.loads((learned[0] / "report.json").read_text(encoding="utf-8"))
+    to, of = ("to", "of") if language == "en" else ("a", "de")
+
+    def two(x: float) -> str:
+        shown = f"{x:.2f}".replace("-", "−")
+        return shown if language == "en" else shown.replace(".", ",")
+
+    tested = [c for c in report["columns"] if c["label"] != "untested"]
+    lines = []
+    for c in tested:
+        gain, low, high = (two(c["given_all"][k]) for k in ("mean", "low", "high"))
+        name = c["column"].removeprefix("flights.")
+        lines.append(f"| {name} | {LABELS[language][c['label']]} | {gain} ({low} {to} {high}) |")
+    assert len(lines) == 5 and [line for line in lines if line not in page] == []
+    found = {(a["parent"], a["child"]): a["found"] for a in report["arcs"]}
+    for parent, child in (("planes.model", "carrier"), ("flights.hour", "late"), ("weather.precip", "late")):
+        row = next(x for x in page.splitlines() if x.startswith(f"| {parent.partition('.')[2]} → {child} |"))
+        assert f"| {found[parent, 'flights.' + child]} {of} 20 |" in row
+    counts = [f"{n:,}".replace(",", THOUSANDS[language]) for n in (1061, 6736)]
+    # 188, 56, 42 and 1,061 come from the same run in the tests above
+    assert len(found) == 33 and all(re.search(rf"\b{n}\b", page) for n in (*counts, 188, 56, 42, 33))

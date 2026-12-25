@@ -1,6 +1,7 @@
 # Flights, planes and weather
 
-The tables of the tutorial [Learn an MTheory from your own data, without a window](../../../../docs/tutorials/mebn-learning-own-data.md).
+The tables of the tutorials Learn an MTheory from your own data [in the UnBBayes window](../../../../docs/tutorials/mebn-learning-own-data-window.md)
+and [without a window](../../../../docs/tutorials/mebn-learning-own-data.md).
 
 They come from the R package [nycflights13](https://cran.r-project.org/package=nycflights13) 1.0.2, by Hadley Wickham and RStudio, licence CC0:
 every 50th row of its `flights`, and the rows of `planes` and `weather` that those flights name. The package's other two tables,

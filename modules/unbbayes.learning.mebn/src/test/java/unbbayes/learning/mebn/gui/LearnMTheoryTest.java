@@ -244,31 +244,38 @@ public class LearnMTheoryTest {
 	}
 
 	/**
-	 * The tutorial link of the "not found" dialog, in each language, names a page of the docs and one of its headings
-	 * (#2583). The PT link once named a page that had been renamed, so the dialog would have linked a 404. The site
-	 * path after {@code /unbbayes/} is {@code docs/<path>.md}, and the anchor is the slug MkDocs gives a {@code ## }
+	 * The tutorial links of the "not found" dialog and of the window's start page (#3025), in each language, name a page of
+	 * the docs and one of its headings (#2583), and the window's <i>Help</i> opens the same page as its start page. The PT
+	 * link once named a page that had been renamed, so the dialog would have linked a 404. The site path after {@code /unbbayes/} is {@code docs/<path>.md}, and the anchor is the slug MkDocs gives a {@code ## }
 	 * heading (mkdocs.yml: pymdownx slugify, lower case).
 	 */
 	@Test
 	public void tutorialLinkNamesAnExistingPageAndHeading() throws Exception {
 		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
-			String url = ResourceBundle.getBundle(Resources.class.getName(), locale).getString("tutorialUrl");
-			java.net.URI uri = new java.net.URI(url);	// the dialog opens it as a URI: it must parse as written
-			String prefix = "/unbbayes/";
-			assertTrue(url, uri.getPath().startsWith(prefix) && uri.getPath().endsWith("/"));
-			String page = uri.getPath().substring(prefix.length(), uri.getPath().length() - 1);
-			File md = new File("../../docs/" + page + ".md");
-			assertTrue(url + ": no page " + md, md.isFile());
-			assertNotNull(url + ": the link names a heading", uri.getFragment());
-			List<String> slugs = new ArrayList<String>();
-			for (String line : Files.readAllLines(md.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
-				if (line.startsWith("## ")) {
-					slugs.add(slug(line.substring(3)));
-				}
+			ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), locale);
+			assertEquals(words.getString("helpUrl"), words.getString("installUrl").replaceFirst("#.*", ""));
+			for (String key : new String[] { "tutorialUrl", "installUrl" }) {
+				namesAPageAndHeading(words.getString(key));
 			}
-			assertTrue(url + ": no heading of " + md + " has the slug " + uri.getFragment() + " " + slugs,
-					slugs.contains(uri.getFragment()));
 		}
+	}
+
+	private static void namesAPageAndHeading(String url) throws Exception {
+		java.net.URI uri = new java.net.URI(url);	// the dialog opens it as a URI: it must parse as written
+		String prefix = "/unbbayes/";
+		assertTrue(url, uri.getPath().startsWith(prefix) && uri.getPath().endsWith("/"));
+		String page = uri.getPath().substring(prefix.length(), uri.getPath().length() - 1);
+		File md = new File("../../docs/" + page + ".md");
+		assertTrue(url + ": no page " + md, md.isFile());
+		assertNotNull(url + ": the link names a heading", uri.getFragment());
+		List<String> slugs = new ArrayList<String>();
+		for (String line : Files.readAllLines(md.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+			if (line.startsWith("## ")) {
+				slugs.add(slug(line.substring(3)));
+			}
+		}
+		assertTrue(url + ": no heading of " + md + " has the slug " + uri.getFragment() + " " + slugs,
+				slugs.contains(uri.getFragment()));
 	}
 
 	/** The slug pymdownx gives a heading with {@code case: lower}: lower case, word characters, hyphens and spaces kept, spaces as hyphens. */
