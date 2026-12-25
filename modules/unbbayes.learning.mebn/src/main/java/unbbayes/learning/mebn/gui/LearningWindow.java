@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
@@ -30,6 +31,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 
 import org.json.JSONException;
@@ -230,6 +232,23 @@ public final class LearningWindow extends JPanel {
 			}
 		});
 		check.ask();
+		new SwingWorker<EarlierRuns, Void>() {
+			@Override
+			protected EarlierRuns doInBackground() {
+				return new EarlierRuns(check.getModel(), folders.list());
+			}
+
+			@Override
+			protected void done() {
+				try {
+					check.setEarlier(get());
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				} catch (ExecutionException e) { // the page is complete without them
+					System.err.println("MEBN Learning: could not read the earlier runs: " + e.getCause());
+				}
+			}
+		}.execute();
 	}
 
 	private void closeSetup() {
