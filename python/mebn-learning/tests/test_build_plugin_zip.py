@@ -24,6 +24,20 @@ def test_the_committed_plugin_xml_names_its_version_and_one_code_library():
     assert library.startswith("unbbayes.learning.mebn-") and library.endswith(".jar")
 
 
+def test_a_release_page_names_the_files_of_its_own_version():
+    """The line for a terminal has the address of the release's wheel, with the version in it twice (#2852)."""
+    pages = sorted((ROOT / "python" / "mebn-learning" / "docs").glob("release-*.md"))
+    named = {
+        p.stem.removeprefix("release-"): re.findall(
+            r"releases/download/mebn-learning-v([^/\s]+)/mebn_learning-(.+?)-py3", p.read_text(encoding="utf-8")
+        )
+        for p in pages
+    }
+    assert named["0.3.0"]
+    for version, files in named.items():
+        assert set(files) <= {(version, version)}, version
+
+
 def _is_release_run(env) -> bool:
     """Whether CI checks a mebn-learning release: a pull request into its release branch, a push to that branch, or its
     tag (#2938). Only the target counts. A merge-back branch is named ``release/...`` too but goes into main, and other
