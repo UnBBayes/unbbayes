@@ -5,8 +5,9 @@ MTheory, loads the same situation, asks how much danger our starship ST0 is in a
 that ST3 is a freighter and asks again. Use it to query MTheories from your own programs, for example for many
 situations at once. Two more programs use the SSBN algorithms of the
 [Noisy-MAX](#another-ssbn-algorithm-noisy-max) and [Gibbs sampling](#another-ssbn-algorithm-gibbs-sampling)
-plug-ins, and the last one asks the same kind of question in a few lines with
-[`HeadlessMebn`](#headless-queries-in-a-few-lines) (MEBN plug-in 1.22.0 and later).
+plug-ins, another asks the same kind of question in a few lines with
+[`HeadlessMebn`](#headless-queries-in-a-few-lines) (MEBN plug-in 1.22.0 and later), and the last one
+[stops a query that takes too long](#stop-a-query-that-takes-too-long) (1.24.0 and later).
 
 *Em português: [Um primeiro modelo MEBN e uma consulta com a API](../pt/mebn-api.md).*
 
@@ -102,7 +103,7 @@ public class MebnQuery {
         print(ssbn);
     }
 
-    /** Runs the query; the SSBN algorithm prints a trace on standard output, so that is muted meanwhile. */
+    /** Runs the query; old versions of the algorithm print a trace on standard output, so that is muted meanwhile. */
     private static SSBN quietly(MEBNQueryService service, MultiEntityBayesianNetwork mtheory, KnowledgeBase kb,
             Query query) throws Exception {
         PrintStream out = System.out;
@@ -173,19 +174,13 @@ On Windows, separate the class path with `;` instead of `:`. Before its own line
 harmless. To keep the loader's lines out of the standard output, add `-Dlog4j.configuration=file:/dev/null`
 after `java`.
 
-!!! note "`KnowledgeBase_Situation1.plm` not found?"
-    MEBN plug-in zips up to version 1.20.18 leave this file out
-    ([#569](https://github.com/UnBBayes/unbbayes/issues/569)). Download
-    [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
-    into `$M/examples/mebn/StarTrek/`.
-
 ```text title="Output"
 Loaded 16 entities and 36 findings.
 Situation 1, an SSBN of 38 nodes:
-  DangerToSelf__ST0_T0   Hi      13.84 %
-  DangerToSelf__ST0_T0   Low      4.55 %
-  DangerToSelf__ST0_T0   Medium   7.10 %
-  DangerToSelf__ST0_T0   Un      74.51 %
+  DangerToSelf__ST0_T0   Hi      13.75 %
+  DangerToSelf__ST0_T0   Low      4.76 %
+  DangerToSelf__ST0_T0   Medium   7.05 %
+  DangerToSelf__ST0_T0   Un      74.43 %
   HarmPotential__st1_T0  absurd   0.00 %
   HarmPotential__st1_T0  false   95.00 %
   HarmPotential__st1_T0  true     5.00 %
@@ -193,8 +188,8 @@ Situation 1, an SSBN of 38 nodes:
   HarmPotential__st2_T0  false    0.00 %
   HarmPotential__st2_T0  true   100.00 %
   HarmPotential__st3_T0  absurd   0.00 %
-  HarmPotential__st3_T0  false   44.67 %
-  HarmPotential__st3_T0  true    55.33 %
+  HarmPotential__st3_T0  false   51.77 %
+  HarmPotential__st3_T0  true    48.23 %
   HarmPotential__st4_T0  absurd   0.00 %
   HarmPotential__st4_T0  false    9.19 %
   HarmPotential__st4_T0  true    90.81 %
@@ -219,6 +214,12 @@ With StarshipClass(ST3) = Freighter:
 
 These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), with every state.
 
+!!! note "74.51 % or 74.58 % instead of 74.43 %?"
+    You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
+    typing mistake in the script of `SRDistance`, so a sensor report says nothing about the distance of a ship
+    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). Versions before 1.23.3 also change the order of the time steps when they
+    load the situation ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.24.0 has neither fault.
+
 ## How it works
 
 1. **Open the MTheory.** `UbfIO` reads the `.ubf` file and the PR-OWL file it names (`StarTrek.owl`, in the
@@ -231,8 +232,8 @@ These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), wit
    `executeQuery` fills the knowledge base again from the MTheory (so findings added since count), builds the
    SSBN with the generator, and compiles it. `LaskeySSBNGenerator` is the editor's **Default Algorithm**.
    The SSBN's nodes are ordinary `ProbabilisticNode`s, named `<RandomVariable>__<argument>_<argument>`.
-   The algorithm prints a trace on standard output
-   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)); the program mutes it while it runs.
+   Old versions of the algorithm print a long trace on standard output
+   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)), so the program mutes it while the query runs.
 4. **Add a finding.** A `RandomVariableFinding` (a random variable, its arguments and a state) added to the
    resident node is what **Add finding** in the findings pane creates. The next query sees it.
 
@@ -510,7 +511,7 @@ OR(a), Gibbs warns: no
   OR__a = Yes                  Gibbs  87.62 %   exact  87.50 %
   Parent__A = Yes              Gibbs  50.00 %   exact  50.00 %
 DangerToSelf(ST0, T0), Gibbs warns: no
-  DangerToSelf__ST0_T0 = Un    Gibbs  74.74 %   exact  74.51 %
+  DangerToSelf__ST0_T0 = Un    Gibbs  74.62 %   exact  74.43 %
 ```
 
 These are the numbers of the table in [section 6](mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
@@ -531,7 +532,7 @@ From version 1.22.0 the MEBN plug-in has `HeadlessMebn`, which does the steps of
 it opens the MTheory and its situation file once, and each `query` builds the SSBN with the Default Algorithm and
 returns, for each question, the states with their probabilities. No window opens, and the findings you pass count for
 that call only. In 1.22.0, a query whose SSBN cannot be built can make later calls in the same program fail;
-the next MEBN release fixes this (#1771). Here it asks which kind of object `Obj1` is in the
+MEBN 1.23.0 fixes this ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)). Here it asks which kind of object `Obj1` is in the
 *VehicleIdentification* example, first with the situation file alone, then with an image report that says the
 object looks wheeled.
 
@@ -609,10 +610,37 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   rules out (their probability is zero, so the question has no posterior) are `IMPOSSIBLE_EVIDENCE`, with the
   question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros. A
   question with findings is also computed in double precision, because many findings that contradict each other can make
-  `float32` wrong with no sign of it. Where the two differ by more than 1e-5, the double-precision one is the answer, and
-  its `getPrecision()` says `float64` (in a `float32` answer a state can still read 0 when it is only below
-  about 1e-45; `doublePosterior(true)` gives it in double). If that
+  `float32` wrong with no sign of it. Where the two differ by more than 1e-5, or `float32` gives 0 for a state that is
+  possible, the double-precision one is the answer, and its `getPrecision()` says `float64`. (Without findings a state
+  can still read 0 when it is only below about 1e-45; `doublePosterior(true)` gives it in double.) If that
   check cannot run, the code is `EVIDENCE_UNDERFLOW`.
+- **Entities of one call.** `query` can also take entities that count for that call only: a map from each type's name to
+  its entities' names, before the findings. For an ordered type, such as time steps, **the order you give is their
+  order**, the first one first. They come after the steps that the model and its situation file already have. You can
+  name the model's own steps too, but only in the model's order: another order is the error `BAD_ARGUMENTS`. Before MEBN
+  1.24.0 the steps of a call had no order, and a question about a later step got the first step's answer
+  ([#3550](https://github.com/UnBBayes/unbbayes/issues/3550)).
+- **Steps without an order.** Steps that your program adds with `ObjectEntity.addInstance` have no order until
+  you call `ObjectEntityInstanceOrdereable.link` with all steps of the type, the first one first. A step that a
+  facts file uses but never declares has no place in the order either; declare each step with a line such as
+  `(ASSERT (TIMESTEP_LABEL T4))`, the first one first. From MEBN 1.24.0 a question that needs the step before
+  stops, and the message names the steps. In a call to `query` its code is `SSBN_FAILED`. Other questions are
+  answered. A PR-OWL file (`.owl`) doesn't keep the order, so open the `.ubf` file beside it.
+- **A `.ubf` file with something missing.** From MEBN 1.24.0, steps that the `.owl` file has and the `.ubf` file
+  doesn't name stay in the model without an order. `getOpeningNotices()` on the opened
+  `MultiEntityBayesianNetwork` names them, and says when the file ends too early; it is empty for a complete
+  file. The same text goes to the error stream
+  ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
+- **Lines of the situation file that can't be used.** From MEBN 1.24.0, `result.getKnowledgeBaseProblems()` lists them, each with
+  its number and the reason: for example a value that isn't one of the node's states, or two values for the same entities, of which
+  neither is used. A file with another value than a finding on the model itself is the error `BAD_INPUT`, so a program that ran
+  before can stop here ([#3388](https://github.com/UnBBayes/unbbayes/issues/3388)).
+- **Warnings.** From MEBN 1.24.0, `result.getWarnings()` says what may make an answer wrong although it was computed, for example a
+  table that names a variable its MFrag doesn't have ([#3472](https://github.com/UnBBayes/unbbayes/issues/3472)). Look at both
+  lists before you trust an answer.
+- **Limits of conditions.** The search for the entities that fulfil a condition can miss some, without a message or a warning:
+  [What a condition can say](mebn.md#what-a-condition-can-say) says when
+  ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
   the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a
@@ -621,8 +649,122 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   JSON file and prints the JSON result. The [library guide](../developer/library.md) describes it and the
   options.
 - **What it does not read yet.** PR-OWL 2 files (step 2 of
-  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). A few shipped examples answer no headless query
-  yet ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
+  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). A few shipped examples are unfinished
+  models and answer no query; the error names what is missing ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
+
+## Stop a query that takes too long
+
+From version 1.24.0 a program can stop a query while it runs, for example after a time limit or when the user presses
+a button. This program asks the first program's question twice: with a limit of 1 millisecond, so short that the query
+always stops, and with a limit of 10 minutes, which it never reaches.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn main=StopQuery args=modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
+<!-- run-api-tutorials.sh runs this program on the installed MEBN ZIP (#3172). -->
+
+You need only the MEBN plug-in, version 1.24.0 or later. Save the program as `StopQuery.java`.
+
+```java title="StopQuery.java"
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
+
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
+import unbbayes.util.Debug;
+
+/** Asks how dangerous the situation is for our own starship, and gives up when the answer takes too long. */
+public class StopQuery {
+
+    public static void main(String[] args) throws Exception {
+        Debug.setDebug(false);
+        // 1. The MTheory and the situation, in a controller that needs no window
+        MultiEntityBayesianNetwork mtheory =
+                (MultiEntityBayesianNetwork) UbfIO.getInstance().load(new File(args[0]));
+        ModelController controller = new ModelController(mtheory);
+        quietly(() -> controller.loadFindings(new File(args[1])));
+        System.out.println("The algorithm can be stopped: " + controller.isQueryCancellable());
+
+        // 2. The same question with two time limits
+        ask(controller, 1);
+        ask(controller, 600_000);
+    }
+
+    /** Asks DangerToSelf(ST0, T0) and stops the query once the time is up. */
+    private static void ask(ModelController controller, long milliseconds) throws Exception {
+        List<Query> queries = Collections.singletonList(
+                new MEBNQueryService().createQuery(controller.getModel(), "DangerToSelf", "ST0", "T0"));
+        long start = System.nanoTime();
+        BooleanSupplier timeIsUp = () -> System.nanoTime() - start > milliseconds * 1_000_000;
+        System.out.println("With a limit of " + milliseconds + " ms:");
+        try {
+            SSBN ssbn = quietly(() -> controller.query(queries, timeIsUp));
+            ProbabilisticNode danger = (ProbabilisticNode) ssbn.getNetwork().getNode("DangerToSelf__ST0_T0");
+            for (int s = 0; s < danger.getStatesSize(); s++) {
+                System.out.println(String.format(Locale.ROOT, "  %-6s %6.2f %%",
+                        danger.getStateAt(s), 100 * danger.getMarginalAt(s)));
+            }
+        } catch (QueryCancelledException e) {
+            System.out.println("  stopped, no answer");
+        }
+    }
+
+    /** Loading and the SSBN algorithm print a trace on standard output, so that is muted meanwhile. */
+    private static <T> T quietly(Callable<T> work) throws Exception {
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream()));
+        try {
+            return work.call();
+        } finally {
+            System.setOut(out);
+        }
+    }
+}
+```
+
+Compile and run it as [the first program](#compile-and-run-it), with its own name:
+
+```sh
+M=plugins/unbbayes.prs.mebn-<version>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" StopQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" StopQuery \
+    $M/examples/mebn/StarTrek/StarTrek.ubf $M/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm
+```
+
+```text title="Output"
+The algorithm can be stopped: true
+With a limit of 1 ms:
+  stopped, no answer
+With a limit of 600000 ms:
+  Hi      13.75 %
+  Low      4.76 %
+  Medium   7.05 %
+  Un      74.43 %
+```
+
+The second answer is the first program's: a stopped query leaves nothing behind, and the same model can be asked again.
+
+- **The signal.** `ModelController.query` takes the questions and a `BooleanSupplier`. The algorithm calls it many
+  times while it works, and stops with a `QueryCancelledException` the first time it returns `true`. So it must be
+  quick. Any condition will do: here the time, in a window a `volatile` field that a **Cancel** button sets.
+- **Which algorithms can stop.** `isQueryCancellable()` says whether the chosen one can. The Default Algorithm can.
+  Noisy-MAX and Gibbs sampling can't yet: they ignore the signal and run to their end.
+- **When it stops.** While the SSBN and its tables are built, almost at once. Two steps don't look at the signal:
+  filling the knowledge base, before the SSBN, and compiling the network, after it
+  ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913)). If the time runs out during one of them, the query stops
+  when that step ends. Compiling a large SSBN can take several seconds.
+- **`HeadlessMebn` is different.** Its time limit (`timeoutMillis`) returns control to your program, but the query
+  goes on in the background. The next call waits until the old query ends.
 
 ## Next steps
 

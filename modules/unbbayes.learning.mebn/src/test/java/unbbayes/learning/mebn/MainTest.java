@@ -181,8 +181,19 @@ public class MainTest {
 		}
 		assertTrue(big != null);
 		File posteriors = new File(tmp.getRoot(), "big.json");
-		Run q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
-				"--observe", "A0,A1", "--out", posteriors.getPath());
+		// MEBN 1.24.0's counting chains (#2593) would build it
+		String before = System.setProperty("unbbayes.mebn.countingChains", "off");
+		Run q;
+		try {
+			q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
+					"--observe", "A0,A1", "--out", posteriors.getPath());
+		} finally {
+			if (before == null) {
+				System.clearProperty("unbbayes.mebn.countingChains");
+			} else {
+				System.setProperty("unbbayes.mebn.countingChains", before);
+			}
+		}
 		assertEquals(q.err, 0, q.code);
 		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 				.getJSONObject(0);

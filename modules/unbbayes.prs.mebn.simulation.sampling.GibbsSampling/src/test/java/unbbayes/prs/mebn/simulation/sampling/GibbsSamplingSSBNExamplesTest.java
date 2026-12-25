@@ -35,7 +35,7 @@ import unbbayes.util.Debug;
  * <ul>
  * <li>{@code or.ubf}, query OR(a): OR is a deterministic OR of three 50/50 parents, P(OR__a = Yes) = 87.5 %.
  * Before #556 one Gibbs chain gave 0 % or 100 %; with weighted restarts it is within {@link #TOLERANCE}.</li>
- * <li>The Starship situation, query DangerToSelf(ST0, T0), exact P(Un) = 74.51 %: before #556 it failed with
+ * <li>The Starship situation, query DangerToSelf(ST0, T0), exact P(Un) = 74.43 % (74.58 % until #3149 corrected the model): before #556 it failed with
  * a negative table index; with the weighted restarts of #556 it gave 76-79 % and a warning, as its findings
  * are so unlikely a priori that a few starts carried all the weight (#675). Block-Gibbs chains from
  * consistent starts are within {@link #TOLERANCE}, without a warning.</li>
@@ -56,7 +56,7 @@ public class GibbsSamplingSSBNExamplesTest {
 	static final double TOLERANCE = 0.02;
 
 	/** Exact P(DangerToSelf__ST0_T0 = Un) in the Starship situation, from the default algorithm. */
-	static final double STARSHIP_EXACT = 0.7451;
+	static final double STARSHIP_EXACT = 0.7443;
 
 	static LaskeyAlgorithmParameters parameters() {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -187,13 +187,13 @@ public class GibbsSamplingSSBNExamplesTest {
 			assertEquals("warnings, seed " + seed, 0, gibbsWarnings(ssbn));
 			// this SSBN has 38 nodes since the time steps keep their order (#3311); it had 41, so the chain is another one
 			if (seed == 1) {
-				assertSameBits(ssbn, "DangerToSelf__ST0_T0", 0.13874982297420502, 0.04567168280482292, 0.07125918567180634,
-						0.7443193197250366);
-				assertSameBits(ssbn, "HarmPotential__st3_T0", 0.45131054520606995, 0.5486894845962524, 0.0);
-				assertSameBits(ssbn, "OperatorSpecies__st3", 1.3632357877213508E-4, 0.226059228181839, 0.2590468227863312,
-						0.21981708705425262, 0.204555943608284, 0.0903846025466919);
-				assertSameBits(ssbn, "ZoneEShips__z2", 0.32510697841644287, 0.22837786376476288, 0.21195565164089203,
-						0.144805446267128, 0.08975406736135483);
+				assertSameBits(ssbn, "DangerToSelf__ST0_T0", 0.13731560111045837, 0.0473952516913414, 0.07019151747226715,
+						0.7450976371765137);
+				assertSameBits(ssbn, "HarmPotential__st3_T0", 0.5154265761375427, 0.4845733940601349, 0.0);
+				assertSameBits(ssbn, "OperatorSpecies__st3", 7.586008723592386E-5, 0.2863002419471741, 0.32790738344192505,
+						0.204295352101326, 0.06803397089242935, 0.11338716745376587);
+				assertSameBits(ssbn, "ZoneEShips__z2", 0.32532942295074463, 0.22828827798366547, 0.21215607225894928,
+						0.1445946842432022, 0.08963155001401901);
 			}
 		}
 	}

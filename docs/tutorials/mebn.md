@@ -4,7 +4,8 @@ A Bayesian network has a fixed set of nodes. A *Multi-Entity Bayesian Network* (
 *MTheory* says how any starship, zone or sensor report relates to the others, and UnBBayes builds a Bayesian
 network for the situation at hand, the *situation-specific Bayesian network* (SSBN), when you ask a question.
 In this tutorial you open the *Starship* MTheory, load a situation with five starships, ask how much danger our
-own starship is in, then add one finding and ask again. It takes about fifteen minutes.
+own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 8 go further: two
+other algorithms, the mistakes in a script, and changing the model.
 
 *Em português: [Um primeiro modelo MEBN e uma consulta](../pt/mebn.md).
 Without the editor, from Java code: [A first MEBN query with the API](mebn-api.md).*
@@ -33,7 +34,7 @@ the same way.
 MEBN is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
 `unbbayes.prs.mebn-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
 UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool bar has a button for a new
-MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
+MEBN. Sections 5 and 6 also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
 MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
@@ -66,6 +67,10 @@ freighter or a warbird, and may be at torpedo or phaser range. Its *harm potenti
 *danger to self* of our starship depends on the harm potential of all the others, however many there are.
 
 - `StarTrek.ubf` and `StarTrek.owl`: the MTheory, in PR-OWL. Keep the two files together.
+  From MEBN 1.24.0, a `.ubf` file that was cut off, for example by a broken copy, opens with a message that says
+  what is missing ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
+  Two kinds of cut still open without a message ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)): one right after the heading of the
+  last part, and one between two ordered types, which leaves the second type without an order.
 - `KnowledgeBase_Situation1.plm`: a situation, in PowerLoom's language: the starships ST0 (ours) to ST4, three
   zones, four sensor reports, time steps T0 to T3, and what is known about them.
 
@@ -84,7 +89,7 @@ An MFrag has three kinds of nodes:
 - **input** nodes (grey) are random variables defined in another MFrag and used here as parents:
   **HarmPotential(st, t)** of every other starship *st*;
 - **context** nodes (green) say when the MFrag applies: *s* is our own starship (**IsOwnStarship(s)**) and *st*
-  is another one (**¬(s = st)**).
+  is another one (**¬(s = st)**). [Step 8](#what-a-condition-can-say) says what else a condition can say.
 
 ## 2. Load the situation
 
@@ -135,12 +140,18 @@ UnBBayes builds the SSBN: one node for each random variable of each entity the q
 findings entered (a green tick), and compiles it. The query node, **DangerToSelf__ST0_T0**, is last in the tree
 on the left.
 
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.51%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.51%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
-The danger is *Un*acceptable with 74.51 % (column **Situation 1** below). The harm potential of each other
+The danger is *Un*acceptable with 74.43 % (column **Situation 1** below). The harm potential of each other
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
-(90.81 %), and nothing is known about the class of ST3 (55.33 %). ST1 is a freighter (5 %).
+(90.81 %), and nothing is known about the class of ST3 (48.23 %). ST1 is a freighter (5 %).
+
+!!! note "74.51 % or 74.58 % instead of 74.43 %?"
+    You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
+    typing mistake in the script of `SRDistance`, so a sensor report says nothing about the distance of a ship
+    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). Versions before 1.23.3 also change the order of the time steps when they
+    load the situation ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.24.0 has neither fault.
 
 ## 4. Add a finding and ask again
 
@@ -159,19 +170,34 @@ Run the same query again, **DangerToSelf** with **ST0** and **T0**.
 
 | Node | State | Situation 1 | With ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74.51 % | **71.08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13.84 % | 15.10 % |
-| DangerToSelf__ST0_T0 | Medium | 7.10 % | 8.00 % |
-| DangerToSelf__ST0_T0 | Low | 4.55 % | 5.83 % |
+| DangerToSelf__ST0_T0 | Un | 74.43 % | **71.08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13.75 % | 15.10 % |
+| DangerToSelf__ST0_T0 | Medium | 7.05 % | 8.00 % |
+| DangerToSelf__ST0_T0 | Low | 4.76 % | 5.83 % |
 | HarmPotential__st1_T0 | true | 5.00 % | 5.00 % |
 | HarmPotential__st2_T0 | true | 100.00 % | 100.00 % |
-| HarmPotential__st3_T0 | true | 55.33 % | **1.00 %** |
+| HarmPotential__st3_T0 | true | 48.23 % | **1.00 %** |
 | HarmPotential__st4_T0 | true | 90.81 % | 90.81 % |
 
 ST3 is now almost harmless, but the danger drops only a little: the cloaked warbird ST2 and the cloaked ST4
 are still there. The SSBN was rebuilt for the new situation; the MTheory did not change. Some node names
 spell an entity in lower case (`st3`) and others in upper case (`ST3`); they are the same starship
 ([#558](https://github.com/UnBBayes/unbbayes/issues/558)).
+
+**If the findings can't all be true**, there is no answer to show. MEBN 1.24.0 and later say so in a message; earlier
+versions show 0 for every state, with no message. Your findings stay. Until you remove or change one of them, the other
+nodes show their probabilities without any findings, and the status line says so. To see it, open `StarTrek_Laxmi.ubf`
+with the situation `KB_Laxmi.plm`, both in the StarTrek examples, and ask **OperatorSpecies** for **ST0**: the situation
+says Romulan, which that model rules out.
+
+**Many findings that contradict each other, but can all be true,** can still give wrong numbers in this window, with no message
+([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). [`HeadlessMebn`](mebn-api.md#headless-queries-in-a-few-lines) checks its
+answers for this, so use it when a model has many such reports.
+
+**Uncertain evidence** needs the option **Enable soft/likelihood evidence (under test)** of **MEBN Options**, which is off by
+default. Don't use a likelihood on one node and new probabilities on another in the same question: one of the two can count as the
+other kind, with no message. New probabilities on several nodes may not end on the numbers you typed either
+([#3482](https://github.com/UnBBayes/unbbayes/issues/3482)).
 
 ## 5. Another SSBN algorithm: Noisy-MAX
 
@@ -241,29 +267,158 @@ Bayesian network.
    **ST0** and **T0**. After a few seconds the SSBN appears, with no warning, and **DangerToSelf__ST0_T0** is
    close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.77%, Low 4.46%, Medium 7.03%, Un 74.74%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.77%, Low 4.46%, Medium 7.03%, Un 74.74%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.74 % | 74.51 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.62 % | 74.43 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8
-points on `or.ubf` and 0.3 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
+points on `or.ubf` and 0.4 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
 exact and fast on SSBNs of this size; Gibbs sampling pays off when the SSBN is too large for exact inference.
 If Gibbs does warn (for example, when it hits the 10-second limit before the chains agree), the warning gives
 the largest R-hat and standard error, and the probabilities may be off by more than 2 points.
 
 **When an SSBN is too large.** A node's table has a cell for each combination of its states and its parents'
-states, so it doubles with each two-state parent: with 30 entities, `OR__a` would read 30 `Parent` nodes and need
-2^31 cells. Before it builds any table, a query checks every node's table against a budget that follows the heap (its size
-over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap), and the estimated junction tree against 100,000,000 cells. Over either one, the query stops at once with an error that
-names the node (or the largest clique), its size, the budget and the heap, instead of running out of memory minutes later.
+states, so it doubles with each two-state parent: with 30 entities, `OR__a` reads 30 `Parent` nodes, and one table for it
+would need 2^31 cells. Before it builds any table, a query checks every node's table against a budget that follows the heap (its size
+over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap).
+
+MEBN 1.24.0 and later can give a node over that budget a **chain** of small tables instead of the large one, with the same
+answer. A chain is possible when all the conditions of the script are over the same variables, as in
+`if any y have (...) [...] else if any y have (...) [...]`. A script with one condition over `y` and another over `x` can't
+have one yet ([#3227](https://github.com/UnBBayes/unbbayes/issues/3227)).
+
+In the network, the node then has helper nodes, such as `OR__a__chain1`, one after the other. Each reads the parents of one
+entity and passes on what the script needs to know so far. **The arrows from the parents go to the helper nodes, not to
+`OR__a`, and that is correct.** The description of a helper node says which node it belongs to. A saved network has them too.
+
+If the node can't have a chain, the query stops at once with an error that names the node, its size, the budget and the heap,
+and says why there is no chain. It also stops if the estimated junction tree is over 100,000,000 cells, and names the largest
+clique.
 Query with fewer entities, add findings that narrow the parents, or raise a budget by starting UnBBayes with
 `-Dunbbayes.mebn.maxTableCells=<cells>` or `-Dunbbayes.mebn.maxJunctionTreeCells=<cells>` (0 turns the check off).
+`-Dunbbayes.mebn.countingChains=off` turns the chains off.
+
+## 7. Find the mistakes in a script
+
+The probability table of a resident node is a script, and **Compile** checks it. MEBN 1.24.0 and later show every
+mistake at once; earlier versions stop at the first one. Return to edit mode, double-click **DangerToSelf(s, t)** in
+the MTheory tree and click **Edit Table**, the grid button of the **Resident Node** panel that opens. In the script
+editor, replace the script with this one and click **Compile**:
+
+```text
+if any st have ( Operatorspecies = Klingon ) [
+  Un = 1 - Hgih,
+  Hi = .2
+] else [
+  Un = "a"
+]
+```
+
+![The script editor with the message "Errors in the script: 3" and the three errors; Operatorspecies is selected in the script](../assets/tutorials/mebn-script/light/01-errors.png#only-light)
+![The script editor with the message "Errors in the script: 3" and the three errors; Operatorspecies is selected in the script](../assets/tutorials/mebn-script/dark/01-errors.png#only-dark)
+
+The first mistake is selected in the script, and the list gives the place of each one:
+
+| Line | Column | Mistake |
+|---|---|---|
+| 1 | 18 | `Operatorspecies` is not a parent of the node; the message suggests `OperatorSpecies`. |
+| 2 | 12 | `Hgih` has no value: it is `Hi` misspelt. |
+| 5 | 8 | `"a"` is text, and a probability is a number. |
+
+A script can also compile and still not say what you meant. Compile this one:
+
+```text
+[
+  Un = .5,
+  Hgih = .5
+]
+```
+
+![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/light/02-warning.png#only-light)
+![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/dark/02-warning.png#only-dark)
+
+A name that is not a state is a variable, so `Hi` does not get the .5 you wrote for it: the states without a probability
+(`Hi`, `Low` and `Medium`) share it equally. The warning says that nothing uses `Hgih` and lists the states.
+You also get a warning for a name after `any` or `all` that is not a variable of the MFrag, when the condition reads a
+parent with arguments: such a name matches none of them. A parent in the condition also gets a warning when none of its
+variables stands after `any` or `all`. In `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` needs `st`, and
+without it the comparison is always false.
+
+From MEBN 1.24.0 a query warns about such a name too, when its answer uses the table. Earlier versions left the old name in
+the tables when you renamed a variable, so a file saved with one of them can have it. Correct the name in the table, and ask
+again.
+
+Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
+
+## 8. Rename and delete
+
+A model changes while you build it. From MEBN 1.24.0 the editor keeps the rest of the model right when you rename something, and
+asks before a deletion that affects other nodes.
+
+**Rename a variable.** In the tree, double-click **DangerToSelf_MFrag**. In the MFrag, click the green node
+**isA(st,Starship)**, the variable for the other starship. Its name shows above the MFrag: change **st** to **x** and press
+Enter. The conditions and the input nodes show the new name at once. The table of **DangerToSelf(s, t)** has it too: its first
+line now starts with `if any x have`.
+
+![DangerToSelf_MFrag after the rename: the variable x with the type Starship above it, the context nodes isA(x,Starship) and not s = x, and the input nodes OperatorSpecies(x) and HarmPotential(x,t)](../assets/tutorials/mebn-change/light/01-renamed.png#only-light)
+![DangerToSelf_MFrag after the rename: the variable x with the type Starship above it, the context nodes isA(x,Starship) and not s = x, and the input nodes OperatorSpecies(x) and HarmPotential(x,t)](../assets/tutorials/mebn-change/dark/01-renamed.png#only-dark)
+
+Ask the question of step 3 again, **DangerToSelf** with **ST0** and **T0**. Load the situation first if you opened the model
+again. A new name changes nothing in the answer:
+
+| State of DangerToSelf__ST0_T0 | With st | With x | With x, but st in the table |
+|---|---|---|---|
+| Un | 74.43 % | 74.43 % | 10.00 % |
+| Hi | 13.75 % | 13.75 % | 20.00 % |
+| Medium | 7.05 % | 7.05 % | 30.00 % |
+| Low | 4.76 % | 4.76 % | 40.00 % |
+
+The last column is what earlier versions answered, with no message: they left **st** in the table, so none of its conditions
+matched a starship. It is also the answer for a file saved that way, but from MEBN 1.24.0 the query warns about it (step 7). The
+same goes for a resident node: its new name goes to every table that uses the node. If the editor can't change a table, because it
+has an error or the name could mean something else there, a message lists it
+([#3253](https://github.com/UnBBayes/unbbayes/issues/3253), [#3472](https://github.com/UnBBayes/unbbayes/issues/3472)).
+
+**Delete a node.** In the tree, open **Starship_MFrag**, right-click **OperatorSpecies(st)** and choose **Delete**. The
+input node of DangerToSelf_MFrag stands for this node, so the editor asks first:
+
+![The question before OperatorSpecies is deleted: the input node IX8 in DangerToSelf_MFrag, OperatorSpecies(x), stands for it and will be empty; Cancel and Delete anyway](../assets/tutorials/mebn-change/light/02-delete.png#only-light)
+![The question before OperatorSpecies is deleted: the input node IX8 in DangerToSelf_MFrag, OperatorSpecies(x), stands for it and will be empty; Cancel and Delete anyway](../assets/tutorials/mebn-change/dark/02-delete.png#only-dark)
+
+Click **Cancel**. The editor asks the same when you delete an MFrag or a variable that other nodes use, or take an argument off a
+resident node. Before, it said nothing: the other nodes lost a part, and sometimes the model could not be saved any more
+([#3245](https://github.com/UnBBayes/unbbayes/issues/3245), [#3323](https://github.com/UnBBayes/unbbayes/issues/3323), [#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)).
+
+**Names.** A name can't start with a digit. An entity can't get the name of an MFrag, a node or
+anything else in the model that isn't an entity; the editor says that the name is in use ([#3596](https://github.com/UnBBayes/unbbayes/issues/3596)).
+
+### What a condition can say
+
+A context node can compare with a state or an entity, as in `OperatorSpecies(st) = Klingon` or `s = ST0`, and can use ∀ (for all)
+and ∃ (there exists). From MEBN 1.24.0 a question can use all of these, and a saved `.ubf` model keeps them; before, a question
+that needed one stopped with an internal error, and parts of the condition were lost in the file
+([#3545](https://github.com/UnBBayes/unbbayes/issues/3545), [#3548](https://github.com/UnBBayes/unbbayes/issues/3548)).
+
+- **A model from an earlier version** can have conditions with a part missing. When you open it, a message lists them, and `…`
+  shows each gap. Write what is missing and save the model. Until then, a question that needs such a condition stops and names it.
+- **Some entities can be missed.** When a condition has a variable that UnBBayes has to find the entities for, the search can miss
+  some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents than it should.
+  MEBN 1.25.0 will fix it ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
+- **A state called `Unknown` can't be compared.** The name has its own meaning in PowerLoom, so such a condition is never known.
+- **PR-OWL 2 models** can still lose parts of a condition when you save them ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
+
+### Close the model
+
+**Close the model's window** when you are done. If you changed the model, for example with **Save** in the table's window,
+UnBBayes asks whether to save its file, with the [same question as for a network](../get-started/first-network.md). Evidence
+and queries aren't changes, because the model's file doesn't have them. This needs MEBN 1.24.0 and UnBBayes 4.52.0 or later;
+older versions close without asking.
 
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
@@ -291,23 +446,11 @@ Query with fewer entities, add findings that narrow the parents, or raise a budg
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): MEBN Options lists the SSBN algorithms in a random
   order, in one row that cuts the last name; scroll the row to see them all.
-- [#667](https://github.com/UnBBayes/unbbayes/issues/667): in the dark theme, the button bar of the warning
-  dialog is white and **Close** is hard to read.
-- MEBN Gibbs plug-in versions up to 0.0.2 give wrong probabilities when a node is a deterministic function
-  of its parents (0 % or 100 % on `or.ubf`), and fail on the Starship query
-  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)). Version 0.1.3 answers the Starship query
-  76 % to 79 % with a warning that the estimate is not reliable
-  ([#675](https://github.com/UnBBayes/unbbayes/issues/675)); 0.1.4 fixes both.
+- Use version 0.1.4 or later of the MEBN Gibbs plug-in: older ones can give wrong probabilities.
 - The Gibbs sampler has no seed option, so its numbers change from run to run
   ([#551](https://github.com/UnBBayes/unbbayes/issues/551)).
 - [#558](https://github.com/UnBBayes/unbbayes/issues/558): SSBN node names spell some entities in lower case
-  (`HarmPotential__st3_T0` next to `StarshipClass__ST3`); the window title spells the file in lower case.
-- [#569](https://github.com/UnBBayes/unbbayes/issues/569): MEBN plug-in zips up to version 1.20.18 leave out
-  `KnowledgeBase_Situation1.plm`. If it is not in `examples/mebn/StarTrek/`, download
-  [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
-  into that folder.
-- [#573](https://github.com/UnBBayes/unbbayes/issues/573): in the dark theme, some MEBN text is hard to read
-  (the Description box, the findings counts, the argument labels of the Query dialog).
+  (`HarmPotential__st3_T0` next to `StarshipClass__ST3`).
 - The MEBN buttons have icons and no text; hover over a button to see its name.
 
 ## Next steps
