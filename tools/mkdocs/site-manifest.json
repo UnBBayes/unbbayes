@@ -70,13 +70,13 @@
     },
     {
       "name": "web",
-      "_comment": "The Web 1.1.0 pages (#2432, forward-ported to main in #2550) go live with docs-v4.50.0.1, which carries them (#1688).",
-      "tag": "docs-v4.50.0.1",
+      "tag": "web-v1.2.0",
       "tag_prefix": "web-v",
       "pages": [
         "docs/tutorials/web*.md",
         "docs/user-guide/web-editor.md",
         "docs/developer/web-hosting.md",
+        "docs/developer/web-limits.md",
         "docs/pt/tutorial-web*.md",
         "docs/pt/editor-web.md",
         "docs/pt/web-hosting.md"
