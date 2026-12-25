@@ -36,7 +36,8 @@
 				"yes": 0.7
 			}
 		},
-		"probabilityOfEvidence": 0.5000001
+		"probabilityOfEvidence": 0.5000001,
+		"tolerance": 1.0E-7
 	},
 	"format": 1,
 	"id": "asia-jeffrey",

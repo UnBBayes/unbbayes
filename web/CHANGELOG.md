@@ -6,7 +6,7 @@ adds its row under "Unreleased". A release puts its version and date on that hea
 [docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
 CI or docs are not listed.
 
-## Unreleased
+## 1.2.0 (2026-12-26)
 
 Web 1.2.0 adds accounts: people sign in with Google, GitHub or another OpenID Connect provider, and their networks are
 private until they share them. Guests can still work without an account, with limits. Sign-in is off by default, and with it off a
@@ -19,6 +19,11 @@ server works as before. The user guide's
 **Known limits:** deleting an account deletes its shared networks too; they can't be handed over to somebody else yet (#3825). Somebody who loses the account at Google or GitHub, and has
 linked no second one, can't get back into theirs. API tokens work on `/api/v1` only, so a server that has the REST API off
 can't use them.
+
+**Known limits of influence diagrams, new probabilities and Evaluation.** Web 1.1.0 has them too, and the next Web release on Core 4.53.0 is planned to repair them:
+[what they are, and what helps](https://unbbayes.org/unbbayes/user-guide/web-editor/#known-limits-of-120).
+
+Built on the released core 4.52.1 and MCP module 1.3.0, pinned to their release commits (`web/pins.env`).
 
 ### Features
 
@@ -50,14 +55,8 @@ can't use them.
 
 | Issue | Summary |
 |---|---|
-| 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
-| 3886 | Soft evidence on a large network: if it can't be calculated in 20 seconds, the server stops, keeps your evidence as it was and says so. Other people's changes to the network no longer wait behind it. |
-| 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.1.0. |
-| 3491 | Influence diagrams: a utility that has no connection to the decision is counted. It was left out, and every option could show 0. |
-| 3490 | Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one. |
 | 3521 | Influence diagrams: once a decision is made, the options not chosen show a dash instead of 0, and say which option was chosen. |
-| 3531 | Influence diagrams with several decisions: no utility is left out any more, and a decision after another open one shows the best expected utility you can still reach with each option. Options that are equally good are all in bold. These numbers can change from 1.1.0. |
-| 3528 | Influence diagrams: a decision whose expected utilities can be wrong, because evidence depends on another open decision, shows **?** instead, and the status bar says what to do. |
+| 3531 | Influence diagrams with several decisions: in many cases a utility is no longer left out of the expected utilities. The rest is under Known limits. These numbers can change from 1.1.0. |
 | 2953 | Networks with two or more parents on a node, with several findings, or with a node at the edge of the canvas are now stored as snapshots, so they load without replaying their whole history. Nothing was lost before. |
 | 3638 | `Fit the network on screen`, and opening a network, show every card with a free edge around them, also for large networks and on a phone once the Evidence panel is closed. Cards used to touch the edge or were cut off. Showing or hiding the Evidence panel fits the network again, unless you have moved it. |
 | 3670 | A change that is too large to send no longer keeps the editor from saving the ones after it. The page says that it wasn't made and goes on. Before you delete or cut so much that it can't be undone, the page asks first. |
@@ -65,7 +64,6 @@ can't use them.
 | 3737 | An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again. |
 | 3075 | The Evidence panel no longer cuts off the percentages of a network that is read-only. |
 | 3592 | An editor whose computer went away, such as a laptop that was shut, gives back its place after about a minute. |
-| 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 1349, 1351 | A WebSocket client may no longer pick the author names that the server uses itself, such as `admin` or `user:...`. |
 
 ## 1.1.0 (2026-12-23)
