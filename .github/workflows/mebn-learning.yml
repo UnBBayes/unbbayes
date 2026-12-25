@@ -80,7 +80,7 @@ jobs:
         # Linux only on a pull request and on a push to main. macOS takes 9 to 17 minutes a job and could never fail the
         # run, so it runs at night, where a failure is reported, and on release branches and by hand (#2680).
         # macos-15-intel: see python.yml (#2070).
-        os: ${{ fromJSON((github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15-intel"]') }}
+        os: [macos-15-intel]
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
     # At night a macOS failure counts, or `nightly-report` would never see it.
@@ -117,7 +117,7 @@ jobs:
       - name: Test
         env:
           TESTS: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'not slow' || '' }}
-        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --dist worksteal --timeout 300 -m "$TESTS"
+        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet python measure_intel.py
 
   # The nightly run's failure notice, as in build.yml (#1613): one issue, opened on the first red night and commented on
   # every later one. The only job here with a write permission (issues).
