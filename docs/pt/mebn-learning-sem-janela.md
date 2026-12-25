@@ -1,8 +1,7 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
-<!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução na main em f9f8b97f (E1 #2715 já entrou) com esta página,
-     núcleo 4.50.0 e plug-in MEBN 1.23.0 no jar da ponte, Java 21. Executada de novo a partir de um clone da tag
-     mebn-learning-v0.2.0 com o jar publicado em 2026-12-23: as mesmas respostas. -->
+<!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução em 2026-12-25 do branch de versão da 0.3.0, com a
+     versão 0.3.0 e um jar da ponte feito dele (núcleo 4.50.0, plug-in MEBN 1.23.1), Java 21. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
 MTheory cujas respostas você conhece, sorteia dados a partir dela, aprende uma nova MTheory só com os dados, salva-a
@@ -27,7 +26,7 @@ Clone a tag da versão, não a `main`: o `setup-java` baixa o jar da versão que
 publicadas têm um. O aviso do Git sobre "detached HEAD" é normal.
 
 ```sh
-git clone --depth 1 --branch mebn-learning-v0.2.0 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
 ```
 
@@ -52,25 +51,12 @@ uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/Veh
 ```
 
 ```text title="Output"
-wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
+wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (0 failed)
 ```
 
 Leva cerca de 20 segundos. A maior parte são as perguntas do relatório, cada uma feita às duas MTheories por um
-processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos, menos o `cost.json` e a
-`logs/`, saem iguais, byte a byte.
-
-!!! tip "Aparece 3 failed em vez de 1 failed?"
-    Isso acontece num computador com menos de 16 GB de memória. Por padrão, o Java usa um quarto da memória, e o UnBBayes
-    recusa uma pergunta cujas tabelas talvez não caibam nesse espaço. A MTheory aprendida é a mesma; só as perguntas do
-    relatório mudam. Deixe o Java usar 4 GB, apague a pasta `vi-run` e execute o comando de novo na mesma janela do
-    terminal:
-
-    - macOS e Linux: `export JAVA_TOOL_OPTIONS=-Xmx4g`
-    - Windows (PowerShell): `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"`
-
-    O ajuste só vale nessa janela do terminal. O Java pode mostrar uma linha que começa com
-    `Picked up JAVA_TOOL_OPTIONS`; isso é normal. Testamos num computador Linux com 8 GB, onde a execução usou menos de
-    1 GB.
+processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos saem iguais, byte a
+byte, menos o `cost.json`, o `events.jsonl` e a pasta `logs/`, que guardam os tempos.
 
 ## 2. O que ele gerou
 
@@ -90,7 +76,7 @@ memória de cada passo.
 ## 3. Leia o relatório
 
 O `vi-run/report.md` tem três partes. Os números abaixo são da execução acima; as perguntas foram respondidas pelo
-núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.23.0, por inferência exata na árvore de junção.
+núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.23.1, por inferência exata na árvore de junção.
 
 **(a) Estrutura.** Cada arco da original foi encontrado, está faltando ou é alcançado por outro caminho; os arcos que
 o aprendiz acrescentou também aparecem:
@@ -121,7 +107,8 @@ amostra, como variação total (TV; 0 é igual, 1 é o mais distante possível):
 
 `MTI` e `Speed` têm dois argumentos (um objeto e um instante de tempo), e esta parte cobre só nós com um.
 
-**(c) Perguntas.** Cada pergunta é feita às duas MTheories na população amostrada, sem evidências. Os fatos de
+**(c) Perguntas.** Cada pergunta é feita às duas MTheories na população amostrada, sem evidências. As duas
+recebem as ligações entre as linhas, como a região de cada objeto. Os fatos de
 `VehicleIdentification.plm`, a base de conhecimento do próprio exemplo, não são usados: os dados não foram
 amostrados a partir deles.
 
@@ -129,13 +116,11 @@ amostrados a partir deles.
 |---|---|---|---|
 | TerrainType(r1): OffRoad, Road, VeryRough | 0,30; 0,50; 0,20 | 0,21; 0,67; 0,12 | 0,1667 |
 | Weather(r1): Clear, Cloudy | 0,75; 0,25 | 0,86; 0,14 | 0,1136 |
-| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0,10; 0,45; 0,45 | 0,12; 0,87; 0,01 | 0,4410 |
+| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0,10; 0,45; 0,45 | 0,09; 0,42; 0,49 | 0,0419 |
 | GISReport(p1): OffRoad, Road, VeryRough | 0,325; 0,45; 0,225 | 0,24; 0,59; 0,17 | 0,1385 |
-| ImageTypeReport(p1) | 0,70; 0,15; 0,15 | CELL_CAP_EXCEEDED | - |
+| ImageTypeReport(p1): NonVehicle, Tracked, Wheeled | 0,17; 0,40; 0,43 | 0,15; 0,36; 0,48 | 0,0526 |
 
-Uma pergunta que falha é uma linha do relatório, não uma queda do programa. Aqui a rede da MTheory aprendida para
-`ImageTypeReport(p1)` precisa de uma tabela maior do que a inferência exata consegue montar; o `report.json` traz a
-mensagem do UnBBayes, com o tamanho. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
+Uma pergunta que falha é uma linha do relatório com um erro, não uma queda do programa. Aqui nenhuma falhou. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
 
 **Perguntas suas, com evidências.** O `compare` confere cada resposta, também quando muitas evidências fortes se contradizem. Se não consegue
 conferir uma, o relatório diz isso e não dá resposta. Na 0.2.0, uma pergunta assim podia receber uma resposta errada, sem erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)).
@@ -176,8 +161,8 @@ Os nomes dos estados no arquivo são os aprendidos (`Region__TerrainType_s0` e a
 ## 5. A sua própria MTheory
 
 Passe ao `e2e` outra MTheory e uma população para ela. A população nomeia as instâncias de cada tipo de entidade e dá
-as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/sampling.md)
-tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/e2e.md), cada
+as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md)
+tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md), cada
 opção e código de saída (em inglês). Comece com uma população pequena: as perguntas instanciam a MTheory inteira
 sobre ela.
 
