@@ -69,7 +69,7 @@ final class EarlierRuns {
 			}
 			long seed = run.getRecord().optLong("seed");
 			try {
-				One one = new One(seed, things(sizes), CompareResults.read(folder.report()));
+				One one = new One(seed, things(sizes, folder.mapping()), CompareResults.read(folder.report()));
 				if (had.add(seed + " " + (population == null ? one.things : population.optString("sha256")))) { // the same again has the same result
 					runs.add(one);
 					learner = learner == null ? how : learner;
@@ -128,16 +128,14 @@ final class EarlierRuns {
 		return best;
 	}
 
-	/** The run counts the rows of a table about two things under both names, such as Object_TimeStep: that is no thing. */
-	private static Map<String, Integer> things(JSONObject sizes) {
+	/** The run counts the rows of every table, also of those about two things and of relations. A thing is what the population has: the mapping names the type of each one. */
+	private static Map<String, Integer> things(JSONObject sizes, File mapping) throws IOException {
+		JSONObject entities = new JSONObject(new String(Files.readAllBytes(mapping.toPath()), StandardCharsets.UTF_8)).getJSONObject("entities");
 		Map<String, Integer> things = new TreeMap<String, Integer>();
-		for (String name : sizes.keySet()) {
-			boolean several = false;
-			for (String other : sizes.keySet()) {
-				several |= name.startsWith(other + "_");
-			}
-			if (!several) {
-				things.put(name, sizes.getInt(name));
+		for (String entity : entities.keySet()) {
+			String type = entities.getJSONArray(entity).getString(0);
+			if (sizes.has(type)) {
+				things.put(type, sizes.getInt(type));
 			}
 		}
 		return things;

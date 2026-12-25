@@ -119,7 +119,7 @@ public final class FakeMebnLearning {
 		}
 		out.mkdirs();
 		if ("events".equals(mode) || "hang".equals(mode) || "polite".equals(mode)) {
-			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
+			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"learner\": {\"max_parents\": 2}, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"running\"}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"done\", \"seconds\": 0.5, \"detail\": {\"tables\": 6, \"rows\": 2462, \"columns\": 7}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"running\"}");
@@ -143,17 +143,23 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 		}
 		if ("events".equals(mode)) {
+			hold(new File(out.getPath() + ".held"));
+			keepModel(new File(arg(rest, "--mtheory")), out);
 			try (java.io.InputStream report = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400.json")) {
 				Files.copy(report, new File(out, "report.json").toPath());
 			}
 			try (java.io.InputStream mapping = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400-mapping.json")) {
-				Files.copy(mapping, new File(out, "mapping.json").toPath());
+				org.json.JSONObject all = new org.json.JSONObject(new org.json.JSONTokener(mapping));
+				all.getJSONObject("entities").put("o1", new org.json.JSONArray().put("Object").put(0)).put("r1", new org.json.JSONArray().put("Region").put(0));
+				Files.write(new File(out, "mapping.json").toPath(), all.toString().getBytes(StandardCharsets.UTF_8));
 			}
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");
 			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 		}
-		write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
+		if (!new File(out, "original.ubf").exists()) {
+			write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
+		}
 		if ("partial".equals(mode)) {
 			System.exit(0);
 		}
@@ -164,6 +170,16 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	/** The run keeps the model as original.ubf and original.owl, as the real program does. A test's model may also be an empty file, or none. */
+	private static void keepModel(File ubf, File out) throws IOException {
+		String text = ubf.isFile() ? new String(Files.readAllBytes(ubf.toPath()), StandardCharsets.UTF_8) : "";
+		java.util.regex.Matcher owl = java.util.regex.Pattern.compile("PrOwl=\"([^\"]*)\"").matcher(text);
+		if (owl.find()) {
+			Files.write(new File(out, "original.ubf").toPath(), text.replace(owl.group(), "PrOwl=\"original.owl\"").getBytes(StandardCharsets.UTF_8));
+			Files.copy(new File(ubf.getAbsoluteFile().getParentFile(), owl.group(1)).toPath(), new File(out, "original.owl").toPath());
+		}
 	}
 
 	private static void hold(File held) {
