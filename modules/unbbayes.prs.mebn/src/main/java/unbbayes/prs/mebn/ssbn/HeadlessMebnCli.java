@@ -147,10 +147,14 @@ public final class HeadlessMebnCli {
 			}
 			scripts.put(script.put("warnings", warnings));
 		}
+		PrintStream standardOutput = System.out;
 		try {
+			System.setOut(System.err); // Protege prints "... saving successful.", and standard output is for the JSON only
 			UbfIO.getInstance().saveMebn(output, copy);
 		} catch (Exception e) {
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "Cannot save " + output + ": " + e, e);
+		} finally {
+			System.setOut(standardOutput);
 		}
 		return new JSONObject().put("scripts", scripts);
 	}
