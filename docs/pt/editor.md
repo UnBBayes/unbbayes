@@ -122,6 +122,8 @@ Com um nó selecionado:
 
 - **+** (**Adicionar estado**) acrescenta um estado chamado `Estado` mais o índice, por exemplo `Estado 2`.
 - **−** (**Remover estado**) remove o último estado.
+- Nas tabelas dos nós abaixo dele, cada coluna que continua existindo mantém seus números. As colunas de um estado novo
+  recebem a média das outras: confira-as e digite os números certos.
 - Para mudar o nome de um estado, dê um duplo clique no nome, na primeira coluna da tabela, digite o novo e tecle
   **Enter**.
 
