@@ -53,7 +53,7 @@ final class SetupPage extends JPanel {
 	}
 
 	/** The reasons that the window has words for, by their codes in python/mebn-learning/docs/e2e.md. */
-	private static final List<String> REASONS = Arrays.asList("own-instances", "parent-is-given", "no-stated-variable", "no-column", "pairs-not-given", "no-link",
+	static final List<String> REASONS = Arrays.asList("own-instances", "parent-is-given", "no-stated-variable", "no-column", "pairs-not-given", "no-link",
 			"several-chains", "chain-too-long");
 
 	private final DataWords say;

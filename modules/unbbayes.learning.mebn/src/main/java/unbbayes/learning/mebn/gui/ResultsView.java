@@ -42,10 +42,27 @@ public class ResultsView {
 	 * @return false if a file could not be opened (the user was told which)
 	 */
 	public boolean show(RunFolder folder) {
-		original = openUbf(folder.original(), "originalTitle", true);
-		learned = openUbf(folder.learned(), "learnedTitle", true);
+		boolean both = showModels(folder);
 		report = openReport(folder.reportMarkdown());
 		tile();
+		selectLearned();
+		return both && report != null;
+	}
+
+	/**
+	 * Opens the original and the learned MTheory side by side. What differs is on the page <i>Compare</i> (#3024).
+	 *
+	 * @return false if one could not be opened (the user was told which)
+	 */
+	public boolean showModels(RunFolder folder) {
+		original = openUbf(folder.original(), "originalTitle", true);
+		learned = openUbf(folder.learned(), "learnedTitle", true);
+		tile();
+		selectLearned();
+		return original != null && learned != null;
+	}
+
+	private void selectLearned() {
 		if (learned != null) {
 			try {
 				learned.setSelected(true);
@@ -53,7 +70,6 @@ public class ResultsView {
 				// another window keeps the focus; nothing to do
 			}
 		}
-		return original != null && learned != null && report != null;
 	}
 
 	/**

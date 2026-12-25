@@ -143,6 +143,9 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 		}
 		if ("events".equals(mode)) {
+			try (java.io.InputStream report = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400.json")) {
+				Files.copy(report, new File(out, "report.json").toPath());
+			}
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");
 			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");

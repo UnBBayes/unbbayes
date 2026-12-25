@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JFormattedTextField;
@@ -242,6 +243,45 @@ public class SetupPageTest extends OwnTablesCase {
 		JSONObject inputs = runs.get(0).getRequest().toJson();
 		assertEquals(42, inputs.getInt("seed"));
 		assertEquals(root("p60.json").getPath(), inputs.getString("population"));
+	}
+
+	@Test
+	public void afterTheRunCompareSaysHowCloseItCame() throws Exception {
+		check("VehicleIdentification.ubf", "events");
+		population("p60.json");
+		click("main");
+		until(() -> w.getModel().getRun() == StepState.DONE);
+		assertEquals("4 of 6 arcs recovered, 3 differences", text("compareHeadline"));
+		assertEquals("One run, seed 7.", text("status"));
+		File dir = root("VehicleIdentification-learned-seed1"), to = new File(dir, "c.md");
+		List<String> proposed = new ArrayList<String>();
+		on(() -> {
+			w.saver = (over, words, file) -> {
+				proposed.add(file.getName());
+				return to;
+			};
+			return null;
+		});
+		click("export");
+		assertEquals("VehicleIdentification, comparison.html", proposed.get(0));
+		assertEquals("Saved in " + to, text("status"));
+		String md = new String(java.nio.file.Files.readAllBytes(to.toPath()), "UTF-8");
+		assertTrue(md, md.startsWith("# 4 of 6 arcs recovered, 3 differences\n\nMEBN Learning, VehicleIdentification."));
+		on(() -> {
+			w.updateUI(); // a new theme builds the page again
+			return null;
+		});
+		assertEquals("4 of 6 arcs recovered, 3 differences", text("compareHeadline"));
+		click("main");
+		assertEquals("Learn again goes to Set up", "check.setup", step());
+		assertHas("From p60.json.");
+
+		java.nio.file.Files.write(new File(dir, "report.json").toPath(), "{}".getBytes("UTF-8"));
+		click("step.check.compare");
+		assertHas("The report of this run can't be read. It may have been made with another version of mebn-learning");
+		assertFalse("nothing to export", canClick("export"));
+		assertTrue(canClick("openBoth"));
+		assertTrue(canClick("main"));
 	}
 
 	@Test

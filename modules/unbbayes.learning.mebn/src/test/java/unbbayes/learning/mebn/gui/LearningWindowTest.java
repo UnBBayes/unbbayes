@@ -529,7 +529,7 @@ public class LearningWindowTest {
 				runs.setRowSelectionInterval(0, 0);
 				open(runs);
 				assertEquals("check.compare", w.getStep().getId());
-				click(w, "main");
+				click(w, "openBoth");
 				assertEquals("[show done]", host.calls.toString());
 				click(w, "step.check.learn");
 				click(w, "detailsToggle");
