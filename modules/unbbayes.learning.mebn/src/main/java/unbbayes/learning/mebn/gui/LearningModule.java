@@ -98,6 +98,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 			}
 		}
 		window = new LearningWindow(words, this, new ProgramLocator(), new RunFolders());
+		AskCommand.sweep();
 		window.addPropertyChangeListener(LearningWindow.TITLE, new PropertyChangeListener() {
 			public void propertyChange(PropertyChangeEvent e) {
 				setTitle(window.getTitle());

@@ -734,7 +734,7 @@ public class AskPageTest {
 	private Reply run(RunFolder folder, String mode, final Question question) throws Exception {
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake(mode);
-		final AskCommand command = new AskCommand(folder, locator(), run);
+		final AskCommand command = new AskCommand(folder, locator(), run, new File(tmp.getRoot(), "questions"));
 		final Reply[] said = new Reply[1];
 		onSwing(new Callable<Void>() {
 			public Void call() {
@@ -768,7 +768,7 @@ public class AskPageTest {
 	public void aCancelledQuestionEndsItsProcess() throws Exception {
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake("sleep");
-		final AskCommand command = new AskCommand(new RunFolder(dir), locator(), run);
+		final AskCommand command = new AskCommand(new RunFolder(dir), locator(), run, new File(tmp.getRoot(), "questions"));
 		final int[] said = new int[1];
 		Runnable cancel = onSwing(new Callable<Runnable>() {
 			public Runnable call() {
