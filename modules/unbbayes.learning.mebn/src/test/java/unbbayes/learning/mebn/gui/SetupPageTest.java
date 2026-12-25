@@ -256,9 +256,127 @@ public class SetupPageTest extends OwnTablesCase {
 			((javax.swing.AbstractButton) Ui.named(w, "changeModel")).doClick(0);
 			assertEquals("Reading the model\u2026", ((JLabel) Ui.named(w, "status")).getText());
 			assertFalse(Ui.named(w, "main").isEnabled());
-			((javax.swing.AbstractButton) Ui.named(w, "startPage")).doClick(0); // its program is stopped
+			((javax.swing.AbstractButton) Ui.named(w, "startPage")).doClick(0);
 			return null;
 		});
 		assertNull(on(() -> w.getStep()));
+		until(() -> !isAsking()); // its program is stopped: by itself it would wait for ten minutes
+	}
+
+	private static boolean isAsking() {
+		for (Thread t : Thread.getAllStackTraces().keySet()) {
+			if (t.getName().equals("mebn-learning describe")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Chooses a population whose answer waits until the file that is returned is deleted. */
+	private File heldPopulation(String name) throws Exception {
+		File held = file(name + ".held");
+		answer(file(name));
+		on(() -> {
+			((javax.swing.AbstractButton) Ui.named(w, "changePopulation")).doClick(0);
+			return null;
+		});
+		return held;
+	}
+
+	/** The answer about the population before says nothing about this one. */
+	@Test
+	public void theAnswerBeforeStartsNothing() throws Exception {
+		check("VehicleIdentification.ubf", "ok");
+		population("p60.json");
+		assertTrue(canClick("main"));
+		File held = heldPopulation("no-links.json");
+		assertFalse(canClick("main"));
+		on(() -> {
+			w.getActionMap().get("mainButton").actionPerformed(null);
+			return null;
+		});
+		assertEquals("check.setup", step());
+		assertTrue(held.delete());
+		read();
+		assertTrue(canClick("main"));
+		assertEquals("The learner can express 1 of the 8 arcs.", text("learnable"));
+	}
+
+	@Test
+	public void aLateAnswerDoesntReplaceANewerOne() throws Exception {
+		check("VehicleIdentification.ubf", "ok");
+		File held = heldPopulation("no-links.json");
+		population("p60.json");
+		assertEquals("Ready.", text("status"));
+		assertTrue(held.delete());
+		until(() -> !isAsking());
+		on(() -> null); // what it would have shown is shown by now
+		assertEquals("Ready.", text("status"));
+		assertEquals("The learner can express 6 of the 8 arcs.", text("learnable"));
+		assertNull(text("populationProblem"));
+		assertTrue(canClick("main"));
+	}
+
+	/** A number's own format reads as far as it can: 1,234 started a run with the seed 1. */
+	@Test
+	public void aSeedIsTakenWholeOrNotAtAll() throws Exception {
+		check("VehicleIdentification.ubf", "ok");
+		population("p60.json");
+		assertEquals("leaving the field keeps what was typed: the seed before must not come back unseen", JFormattedTextField.COMMIT,
+				(int) on(() -> ((JFormattedTextField) Ui.named(w, "seed")).getFocusLostBehavior()));
+		for (String typed : new String[] { "1,234", "12abc", "1.5", "2027-01", "-3", "", "99999999999999999999" }) {
+			type(typed);
+			click("main");
+			assertEquals(typed, "The seed must be a whole number.", text("status"));
+			assertEquals(typed, "check.setup", step());
+			assertEquals("it stays as typed", typed, on(() -> ((JFormattedTextField) Ui.named(w, "seed")).getText()));
+			assertEquals(typed, root("VehicleIdentification-learned-seed1").getPath(), folder());
+		}
+		type(" 1234 ");
+		on(() -> {
+			((JSpinner) Ui.named(w, "seedSpinner")).commitEdit();
+			return null;
+		});
+		assertEquals(root("VehicleIdentification-learned-seed1234").getPath(), folder());
+		type("12abc");
+		click("newSeed");
+		assertTrue("another seed takes its place", on(() -> ((JFormattedTextField) Ui.named(w, "seed")).getText()).matches("[0-9]+"));
+	}
+
+	@Test
+	public void aFolderThatCantBeWrittenInIsRefused() throws Exception {
+		File closed = tmp.newFolder("closed");
+		assertTrue(closed.setWritable(false));
+		org.junit.Assume.assumeFalse("root and Windows write there all the same", closed.canWrite());
+		try {
+			check("VehicleIdentification.ubf", "ok");
+			population("p60.json");
+			answer(closed);
+			click("changeFolder");
+			assertEquals("Nothing can be written in the run folder. Choose another one.", text("status"));
+			assertFalse(canClick("main"));
+			answer(new File(closed, "new/deeper"));
+			click("changeFolder");
+			assertEquals("nor can a new folder be made there", "Nothing can be written in the run folder. Choose another one.", text("status"));
+			assertEquals(new File(System.getProperty("user.home")), E2eRequest.defaultOutDir(new File(closed, "Model.ubf"), "1").getParentFile());
+		} finally {
+			closed.setWritable(true);
+		}
+	}
+
+	/** Two checks of one model that start right after each other: the first has written nothing yet. */
+	@Test
+	public void aRunThatIsGoingKeepsItsFolder() throws Exception {
+		File dir = root("Model-learned-seed1");
+		java.lang.reflect.Field f = LearnRun.class.getDeclaredField("GOING");
+		f.setAccessible(true);
+		@SuppressWarnings("unchecked")
+		java.util.Map<File, LearnRun> going = (java.util.Map<File, LearnRun>) f.get(null);
+		going.put(dir.getAbsoluteFile(), new LearnRun(null, null, null, null, null));
+		try {
+			assertEquals(root("Model-learned-seed1-2"), E2eRequest.defaultOutDir(root("Model.ubf"), "1"));
+		} finally {
+			going.remove(dir.getAbsoluteFile());
+		}
 	}
 }

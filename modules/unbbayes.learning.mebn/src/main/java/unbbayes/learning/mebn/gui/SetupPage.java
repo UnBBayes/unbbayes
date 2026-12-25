@@ -18,6 +18,7 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -25,6 +26,7 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
+import javax.swing.text.DefaultFormatterFactory;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -311,6 +313,8 @@ final class SetupPage extends JPanel {
 	private JSpinner seed() {
 		final JSpinner s = new JSpinner(new SpinnerNumberModel(Long.valueOf(setup.getSeed()), Long.valueOf(0), Long.valueOf(Long.MAX_VALUE), Long.valueOf(1)));
 		JSpinner.NumberEditor editor = new JSpinner.NumberEditor(s, "0"); // no commas: it is a name, not an amount
+		editor.getTextField().setFormatterFactory(new DefaultFormatterFactory(new WholeNumber()));
+		editor.getTextField().setFocusLostBehavior(JFormattedTextField.COMMIT); // what is no number stays as it was typed, and nothing starts with it
 		editor.getTextField().setColumns(8);
 		editor.getTextField().setName("seed");
 		editor.getTextField().getAccessibleContext().setAccessibleName(say.get("seed"));
@@ -326,6 +330,30 @@ final class SetupPage extends JPanel {
 			}
 		});
 		return s;
+	}
+
+	/** Takes only a text that is a seed from its first to its last character: a number's own format reads 1,234 as 1 and drops the rest. */
+	private static final class WholeNumber extends JFormattedTextField.AbstractFormatter {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Object stringToValue(String text) throws ParseException {
+			String s = text == null ? "" : text.trim();
+			if (!s.matches("[0-9]+")) {
+				throw new ParseException(s, 0);
+			}
+			try {
+				return Long.valueOf(s);
+			} catch (NumberFormatException e) { // too long
+				throw new ParseException(s, 0);
+			}
+		}
+
+		@Override
+		public String valueToString(Object value) {
+			return value == null ? "" : value.toString();
+		}
 	}
 
 	private JPanel seedAndFolder() {

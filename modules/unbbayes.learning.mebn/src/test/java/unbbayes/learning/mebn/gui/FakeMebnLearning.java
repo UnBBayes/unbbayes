@@ -160,9 +160,29 @@ public final class FakeMebnLearning {
 		System.exit(0);
 	}
 
+	private static void hold(File held) {
+		try {
+			for (long end = System.currentTimeMillis() + 60000; held.exists() && System.currentTimeMillis() < end;) {
+				Thread.sleep(20);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
 	private static void describe(String[] args, boolean waits) throws Exception {
 		if (waits) {
 			Thread.sleep(600000L);
+		}
+		if (Arrays.asList(args).contains("--population")) { // a file beside the population holds the answer back, also when the program is asked to end
+			final File held = new File(arg(args, "--population") + ".held");
+			Runtime.getRuntime().addShutdownHook(new Thread() {
+				@Override
+				public void run() {
+					hold(held);
+				}
+			});
+			hold(held);
 		}
 		if (new File(new File(args[1]).getAbsoluteFile().getParentFile(), "describe-fails").exists()) { // the computer has no memory left, say
 			System.err.println("Traceback (most recent call last):");

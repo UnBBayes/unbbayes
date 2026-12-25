@@ -112,9 +112,8 @@ def read_run(folder: Path) -> Run:
     folder = Path(folder)
     run = _read_json(folder / "run.json")
     mapping = _read_json(folder / "mapping.json")
-    if not isinstance(
-        mapping.get("attributes"), dict
-    ):  # else every arc would count as one that can't be learned (#3024)
+    if not isinstance(mapping.get("attributes"), dict):
+        # else every arc would count as one that can't be learned (#3024)
         raise InputError(f"{folder / 'mapping.json'}: it has no 'attributes', the columns that the run learned")
     learned = _read_json(folder / "learned" / "theory.json")
     asked = _read_json(folder / "queries.json")
@@ -487,10 +486,8 @@ class _Linked:
         except (OSError, ValueError) as e:
             raise InputError(f"{folder}: {e}") from None
         self.near = near.Near(schema, skel, run.learned)
-        self.attr_of = {m["resident"]: k for k, m in run.mapping.get("attributes", {}).items()}
-        self.states = {
-            a: {s: int(k) for k, s in m["states"].items()} for a, m in run.mapping.get("attributes", {}).items()
-        }
+        self.attr_of = {m["resident"]: k for k, m in run.mapping["attributes"].items()}
+        self.states = {a: {s: int(k) for k, s in m["states"].items()} for a, m in run.mapping["attributes"].items()}
         self.rows = {e: (t, int(i)) for e, (t, i) in run.mapping["entities"].items()}
         self.names = {row: e for e, row in self.rows.items()}
 
@@ -649,7 +646,7 @@ def build(
             "learned": sorted(
                 a
                 for a in run.learned["families"]
-                if run.mapping.get("attributes") and a not in run.mapping.get("attributes", {})
+                if run.mapping.get("attributes") and a not in run.mapping["attributes"]
             ),
             "original": sorted(original_names - learned_names) if original_names and mapped else [],
         },

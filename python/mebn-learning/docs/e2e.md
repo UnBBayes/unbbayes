@@ -65,6 +65,7 @@ A variable whose values are entities of a type that has none is named: a run sto
 
 A population that the sampler would refuse for its names, types or values is refused here too. Its other refusals come only when the run starts,
 such as one for a given variable whose parent is drawn, or one for relations that are drawn first and all need a type without entities.
+So is one for `ItExists` and `IsOwnStarship` of the StarTrek example, when the population leaves them out.
 
 With `--progress json`, the same is the `detail` of the step `describe` ([events](events.md)): `attributes` (their names), `arcs` and `learnable`
 (how many), `not_learnable` (for each other arc: `child`, `parent`, `arc`, `reason` and `code`), `things` (for each type: `type`, `many` and
