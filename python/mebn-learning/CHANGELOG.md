@@ -2,9 +2,9 @@
 
 The `mebn-learning` package: the reference learner and generator of relational data with planted structure (research code of the
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
-[docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
+[docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
-## 0.3.1 (not released yet)
+## 0.3.1 (2026-12-26)
 
 - **The advice about the columns of a link names the right table** (#4008). `check-data`'s report and the window said to add a copy of such a column to the table that has the link, such as Flight. It belongs in the table that the link points at, such as Weather: in Flight, the learner can take the hour of the other flights with the same weather for the flight's own. If you followed the old advice, take that copy out, add one to the other table and learn again. Without such a copy, nothing changes. See [docs/own-data.md](docs/own-data.md#keys-and-links).
 
