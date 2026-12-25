@@ -110,12 +110,16 @@ final class CheckPlace {
 		}
 	}
 
-	/** Removes what checks have left that didn't get to do it: their UnBBayes was killed. */
-	static void sweep(File places) throws IOException {
+	/** Removes what checks have left that didn't get to do it: their UnBBayes was killed. One that can't be removed doesn't keep the others. */
+	static void sweep(File places) {
 		for (File home : list(places)) {
 			for (File dir : list(home)) {
-				if (dir.getName().startsWith(PREFIX) && !MINE.contains(dir) && new File(dir, LOCK).exists() && emptied(dir)) {
-					remove(dir);
+				try {
+					if (dir.getName().startsWith(PREFIX) && !MINE.contains(dir) && new File(dir, LOCK).exists() && emptied(dir)) {
+						remove(dir);
+					}
+				} catch (IOException e) {
+					e.printStackTrace(); // the next sweep tries again
 				}
 			}
 		}

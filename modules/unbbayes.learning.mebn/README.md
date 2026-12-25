@@ -141,7 +141,7 @@ It asks `mebn-learning ask` about one column of one row of the user's tables (#3
 
 - `AskTables` reads the run's files: which columns were learned, the keys of the rows, and why a row was left out.
 - `AskModel` is the question: the row, the user's changes and the answer. After each change it lists what is known again, and it runs one command at a time.
-- `AskCommand` runs the program in the background. The question and its answer are in a temporary folder that is deleted at once, because they have values of the user's tables.
+- `AskCommand` runs the program in the background. The question and its answer are in a folder of `.unbbayes/mebn-learning-questions`, in the user's home. It is deleted at once, because they have values of the user's tables. If UnBBayes is ended by force first, the next start deletes it.
 - `AskWords` makes every sentence, on the page and in the copied text. `PageWords` has what it shares with `QualityWords`. `AskPage` only shows them.
 
 The program gives its reasons for no answer as text, and `AskWords` puts those it knows in the user's words. `AskPageTest` holds those patterns against the program's sources, so a

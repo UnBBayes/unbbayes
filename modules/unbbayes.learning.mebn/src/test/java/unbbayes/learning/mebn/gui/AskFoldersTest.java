@@ -5,9 +5,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeNoException;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -96,6 +98,43 @@ public class AskFoldersTest {
 			assertTrue(f.getName(), f.exists());
 		}
 		assertFalse("nothing was asked", places.exists());
+	}
+
+	/** Three folders of which the first in the list can't be removed: the sweep gets to it before the others. */
+	private void sweepsTheOthers(File parent, File[] dirs, File places, File temp) throws IOException {
+		File first = parent.listFiles()[0], file = new File(first, "known.json");
+		try (FileInputStream open = new FileInputStream(file)) { // Windows doesn't remove an open file
+			first.setWritable(false); // the other systems remove nothing from such a folder
+			AskCommand.sweep(places, temp);
+			assumeTrue("this user may remove it all the same", file.exists());
+			for (File dir : dirs) {
+				assertEquals(dir.getName(), dir.equals(first), dir.exists());
+			}
+		} finally {
+			first.setWritable(true);
+		}
+	}
+
+	@Test
+	public void anOldFolderThatStaysDoesNotKeepTheOthers() throws Exception {
+		File temp = tmp.newFolder("temp"), places = new File(tmp.getRoot(), "questions");
+		File[] dirs = new File[3];
+		for (int i = 0; i < dirs.length; i++) {
+			dirs[i] = old(temp, "mebn-learning-ask123456789" + i, 25);
+		}
+		sweepsTheOthers(temp, dirs, places, temp);
+	}
+
+	@Test
+	public void aQuestionsFolderThatStaysDoesNotKeepTheOthers() throws Exception {
+		File temp = tmp.newFolder("temp"), places = tmp.newFolder("questions"), home = new File(places, "asked");
+		assertTrue(home.mkdir());
+		File[] dirs = new File[3];
+		for (int i = 0; i < dirs.length; i++) {
+			dirs[i] = old(home, "now-" + i, 1);
+			assertTrue(new File(dirs[i], "in-use").createNewFile());
+		}
+		sweepsTheOthers(home, dirs, places, temp);
 	}
 
 	@Test
