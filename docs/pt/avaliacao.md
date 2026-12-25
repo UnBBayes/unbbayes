@@ -107,6 +107,7 @@ estado verdadeiro conta o mesmo, por mais raro que seja; no exemplo, (72,08% + 7
 
 Desde o UnBBayes 4.53.0, um estado do alvo que não pode acontecer sob as condições (sua probabilidade é 0) não conta:
 sua linha e sua coluna são zeros, e a PCC é a média dos outros estados. PCCM, MM e PCCI usam a mesma média.
+A janela mostra esses estados abaixo da PCC: **Estados do alvo que não podem acontecer: ...**
 
 A janela calcula uma matriz para o conjunto de evidências inteiro, uma para cada nó de evidência sozinho (PCCI) e
 uma para cada conjunto sem um dos nós (PCCM): 2k + 1 matrizes para k nós de evidência, todas da mesma amostra.
