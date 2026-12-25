@@ -152,7 +152,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 
 	@Override
 	public void showCheck(RunFolder folder) {
-		new ResultsView(getUnbbayesFrame(), words).show(folder);
+		new ResultsView(getUnbbayesFrame(), words).showModels(folder);
 	}
 
 	@Override

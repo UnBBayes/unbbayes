@@ -69,6 +69,8 @@ public final class LearningWindow extends JPanel {
 	/** What the open run's Quality page says, or null when it isn't open or its report can't be read. */
 	private QualityWords quality;
 	private QualityPage.Open qualityOpen = new QualityPage.Open();
+	/** What the page Compare says, or null when it isn't open or its report can't be read. */
+	private CompareWords compare;
 	/** What the open run's Review page says, or null when it isn't open or its model can't be read; and what the user has open there. */
 	private ReviewWords review;
 	private ReviewPage.Open reviewOpen = new ReviewPage.Open();
@@ -945,6 +947,7 @@ public final class LearningWindow extends JPanel {
 		this.run = run;
 		learning = null;
 		quality = null;
+		compare = null;
 		qualityOpen = new QualityPage.Open();
 		review = null;
 		reviewOpen = new ReviewPage.Open();
@@ -1095,11 +1098,13 @@ public final class LearningWindow extends JPanel {
 					}
 				}, open);
 		quality = null;
+		compare = null;
 		review = null;
 		askPage = null;
 		setupPage = null;
 		JPanel ofCheck = isSetup() ? setupPage() : null;
 		page.add(ofCheck != null ? ofCheck : learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
+				: isCompare() && folder != null ? comparePage()
 				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
@@ -1163,7 +1168,7 @@ public final class LearningWindow extends JPanel {
 		return keys != null ? keys : data;
 	}
 
-	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, {@link QualityPage} the first result, and {@link AskPage} asks. */
+	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, {@link QualityPage} and {@link ComparePage} the results, and {@link AskPage} asks. */
 	private JPanel stepPage() {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
@@ -1219,6 +1224,24 @@ public final class LearningWindow extends JPanel {
 		} catch (JSONException e) {
 			return unreadable(say("unreadable.other") + " " + folder.report() + ": " + e.getMessage());
 		}
+	}
+
+	private boolean isCompare() {
+		return step.getId().equals("check.compare");
+	}
+
+	/** The page that says how close the learned model came to the original (#3024), or why its report can't be read. */
+	private JPanel comparePage() {
+		String why;
+		try {
+			compare = new CompareWords(words, Locale.getDefault(), CompareResults.read(folder.report()), model.getSource());
+			return new ComparePage(compare);
+		} catch (IOException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (JSONException e) {
+			why = say("unreadable.other") + " " + folder.report() + ": " + e.getMessage();
+		}
+		return message(true, PageWords.format(words, Locale.getDefault(), "compare.unreadable", why), "compareUnreadable");
 	}
 
 	private JPanel unreadable(String why) {
@@ -1424,13 +1447,7 @@ public final class LearningWindow extends JPanel {
 		if (quality.isUsedAgain()) {
 			status.setForeground(Ui.palette().warning());
 		}
-		JButton export = Ui.button(say("export")), review = quality.isNothingBetter() ? Ui.button(say("review")) : Ui.primary(say("review"));
-		export.setName("export");
-		export.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				export();
-			}
-		});
+		JButton export = exportButton(QualityExport.of(quality, model.getSource()), "quality.export.name"), review = quality.isNothingBetter() ? Ui.button(say("review")) : Ui.primary(say("review"));
 		review.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				model.finish(step);
@@ -1453,14 +1470,45 @@ public final class LearningWindow extends JPanel {
 		return foot(Ui.row(8, status, Ui.push(), export, review, main));
 	}
 
-	private void export() {
-		File proposed = new File(folder.getDir(), say("export.name", model.getSource()).replaceAll("[\\\\/:*?\"<>|]", "-") + ".html");
+	/** Under the page Compare: its export, the two models, and the way to another run. */
+	private JPanel compareFooter() {
+		status.setText(compare == null ? " " : compare.status());
+		JButton both = Ui.button(words.getString("compare.openBoth"));
+		both.setName("openBoth");
+		both.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				host.showCheck(folder);
+			}
+		});
+		main = Ui.primary(words.getString("compare.again"));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				show(model.getPath().steps().get(0));
+			}
+		});
+		return foot(compare == null ? Ui.row(8, status, Ui.push(), both, main) : Ui.row(8, status, Ui.push(), both, exportButton(compare, "compare.export.name"), main));
+	}
+
+	private JButton exportButton(final PageExport.Content content, final String nameKey) {
+		JButton export = Ui.button(say("export"));
+		export.setName("export");
+		export.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				export(content, PageWords.format(words, Locale.getDefault(), nameKey, model.getSource()));
+			}
+		});
+		return export;
+	}
+
+	private void export(PageExport.Content content, String name) {
+		File proposed = new File(folder.getDir(), name.replaceAll("[\\\\/:*?\"<>|]", "-") + ".html");
 		File file = saver.ask(this, words, proposed);
 		if (file == null) {
 			return;
 		}
 		try {
-			QualityExport.write(quality, model.getSource(), Locale.getDefault(), file);
+			PageExport.write(content, Locale.getDefault(), file);
 			status.setForeground(Ui.palette().mutedText());
 			status.setText(say("export.saved", file.getPath()));
 		} catch (IOException e) {
@@ -1491,6 +1539,9 @@ public final class LearningWindow extends JPanel {
 		}
 		if (quality != null) {
 			return qualityFooter(steps, at);
+		}
+		if (isCompare() && folder != null) {
+			return compareFooter();
 		}
 		if (review != null) {
 			return reviewFooter(steps.get(at + 1));
@@ -1536,13 +1587,6 @@ public final class LearningWindow extends JPanel {
 					} else { // another window runs it already: follow that
 						open(going.getModel(), folder, going);
 					}
-				}
-			});
-		} else if (step == model.getPath().resultStep() && model.getPath() == LearningPaths.CHECK && folder != null) {
-			main = Ui.primary(words.getString("showCheck"));
-			main.addActionListener(new ActionListener() {
-				public void actionPerformed(ActionEvent e) {
-					host.showCheck(folder);
 				}
 			});
 		} else if (step == columnsStep() && model.getRun() != StepState.RUNNING) {

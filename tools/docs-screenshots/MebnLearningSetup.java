@@ -12,7 +12,7 @@ import javax.swing.JSpinner;
 import unbbayes.gui.UnBBayesFrame;
 
 /**
- * The page <i>Set up</i> of a check of the learner in the MEBN Learning window (#3024), and the check that it starts, in an installed plug-in and with the real learning program. Give it a
+ * The pages <i>Set up</i> and <i>Compare</i> of a check of the learner in the MEBN Learning window (#3024), with the check between them, in an installed plug-in and with the real learning program. Give it a
  * user folder of its own with {@code -Duser.home} (through {@code JAVA_TOOL_OPTIONS}). The user's saved program is put back.
  *
  * <pre>
@@ -82,7 +82,23 @@ public class MebnLearningSetup {
 			Thread.sleep(1500);
 			shoot("check-learning");
 			MebnLearningWindow.until(window, "cancel", false);
-			shoot("check-ended");
+			shoot("16-compare");
+			Shots.onEdt(() -> {
+				javax.swing.JComponent last = (javax.swing.JComponent) MebnLearningWindow.named(window, "compareAnswers");
+				last.scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, last.getHeight()));
+			});
+			Shots.settle();
+			shoot("16-compare-below");
+			for (String name : new String[] { "compareArcs", "compareProbabilities", "openBoth", "export" }) {
+				MebnLearningWindow.shootFocused(window, out, "focus-compare-" + name, name);
+			}
+			int before = frame.getDesktop().getAllFrames().length;
+			MebnLearningWindow.press(window, "openBoth");
+			Shots.settle();
+			if (frame.getDesktop().getAllFrames().length != before + 2) {
+				throw new IllegalStateException("not the two MTheories: " + frame.getDesktop().getAllFrames().length + " windows, " + before + " before");
+			}
+			Shots.onEdt(() -> frame.getDesktop().getDesktopManager().activateFrame(window));
 			press("step.check.setup");
 			if (MebnLearningWindow.named(window, "modelProblem") != null) {
 				shoot("setup-failed");
