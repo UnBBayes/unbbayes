@@ -101,8 +101,7 @@
     },
     {
       "name": "mebn-learning",
-      "_comment": "The mebn-learning 0.2.0 tutorials, headless and GUI, EN and PT (#2583). Their wording that says to clone the release's tag, and their row in docs/tutorials/index.md, came after the tag: docs-v4.51.0.1 carries them (#3097).",
-      "tag": "docs-v4.51.0.1",
+      "tag": "mebn-learning-v0.3.0",
       "tag_prefix": "mebn-learning-v",
       "pages": [
         "docs/tutorials/mebn-learning-*.md",
