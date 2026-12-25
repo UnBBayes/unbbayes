@@ -4,12 +4,15 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import javax.swing.SwingUtilities;
 
@@ -17,11 +20,14 @@ import org.json.JSONException;
 
 /**
  * Asks with {@code mebn-learning ask} (#3023) or {@code ask-both} (#3024), a new process for each question. Its files are in a folder of their own that is deleted at the end:
- * they have values of the user's tables.
+ * they have values of the user's tables. What an UnBBayes leaves that is ended by force is removed when the learning window is opened the next time (#3994).
  */
 final class AskCommand implements AskProgram, AskBothProgram {
 
 	private static final String ERROR = "error: ";
+	/** UnBBayes with MEBN Learning 0.2.0 and 0.3.0 made these in the system's temporary folder. */
+	private static final Pattern OLD = Pattern.compile("mebn-learning-ask\\d+");
+	private static final long DAY = 24 * 60 * 60 * 1000L;
 
 	/** The questions that are going on, so that none is left behind when UnBBayes ends. */
 	private static final Set<PipelineProcess> GOING = Collections.newSetFromMap(new ConcurrentHashMap<PipelineProcess, Boolean>());
@@ -29,12 +35,59 @@ final class AskCommand implements AskProgram, AskBothProgram {
 	private final RunFolder folder;
 	private final ProgramLocator locator;
 	private final LearnRun run;
+	private final File places;
 
 	/** @param run the open run, whose Java is used when the user chose one, or null */
 	AskCommand(RunFolder folder, ProgramLocator locator, LearnRun run) {
+		this(folder, locator, run, places());
+	}
+
+	/** @param places where the folders of the questions are made */
+	AskCommand(RunFolder folder, ProgramLocator locator, LearnRun run, File places) {
 		this.folder = folder;
 		this.locator = locator;
 		this.run = run;
+		this.places = places;
+	}
+
+	static File places() {
+		return new File(new File(System.getProperty("user.home"), ".unbbayes"), "mebn-learning-questions");
+	}
+
+	/** Removes what questions have left whose UnBBayes was ended by force. */
+	static void sweep(File places, File temp) throws IOException {
+		CheckPlace.sweep(places);
+		File[] old = temp.listFiles((dir, name) -> OLD.matcher(name).matches());
+		if (old == null || old.length == 0) {
+			return;
+		}
+		Path mine = Files.createTempFile("mebn-learning-owner", null); // whatever this user makes has this owner: on Windows it can be a group
+		try {
+			for (File dir : old) { // these have no lock, so an UnBBayes of before may still use a new one
+				if (Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS) && System.currentTimeMillis() - dir.lastModified() > DAY
+						&& Files.getOwner(dir.toPath(), LinkOption.NOFOLLOW_LINKS).equals(Files.getOwner(mine))) {
+					CheckPlace.remove(dir);
+				}
+			}
+		} finally {
+			Files.delete(mine);
+		}
+	}
+
+	/** The same, for the places UnBBayes uses, and without waiting for it. */
+	static void sweep() {
+		Thread t = new Thread("mebn-learning old questions") {
+			@Override
+			public void run() {
+				try {
+					AskCommand.sweep(places(), new File(System.getProperty("java.io.tmpdir")));
+				} catch (IOException e) {
+					e.printStackTrace(); // the next start tries again
+				}
+			}
+		};
+		t.setDaemon(true);
+		t.start();
 	}
 
 	static boolean isAnyGoing() {
@@ -159,10 +212,11 @@ final class AskCommand implements AskProgram, AskBothProgram {
 	}
 
 	private Reply reply(List<String> program, Arguments question, File java, PipelineProcess[] process) {
-		File in = null;
+		CheckPlace place = null;
 		PipelineProcess p = null;
 		try {
-			in = Files.createTempDirectory("mebn-learning-ask").toFile(); // only the user can read it, where the system can say so
+			place = CheckPlace.make(places, new File(places, "asked"));
+			File in = place.getDir();
 			List<String> argv = new ArrayList<String>(program);
 			argv.addAll(question.of(in, java));
 			p = new PipelineProcess(argv, folder.getDir());
@@ -188,9 +242,11 @@ final class AskCommand implements AskProgram, AskBothProgram {
 			e.printStackTrace();
 			return new Reply(null, e.toString());
 		} finally {
-			if (in != null) {
-				for (File f : new File[] { new File(in, "known.json"), out(in), in }) {
-					f.delete();
+			if (place != null) {
+				try {
+					place.remove();
+				} catch (IOException e) {
+					e.printStackTrace(); // it goes at the next start
 				}
 			}
 			if (p != null) {

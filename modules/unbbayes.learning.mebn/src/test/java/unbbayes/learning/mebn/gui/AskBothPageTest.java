@@ -577,7 +577,7 @@ public class AskBothPageTest extends OwnTablesCase {
 		File dir = tmp.newFolder("run");
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake("asks");
-		AskCommand command = new AskCommand(new RunFolder(dir), null, run);
+		AskCommand command = new AskCommand(new RunFolder(dir), null, run, new File(tmp.getRoot(), "questions"));
 		Reply[] said = new Reply[1];
 		on(() -> command.askBoth("ObjectType", "o1", reply -> said[0] = reply));
 		until(() -> said[0] != null);
