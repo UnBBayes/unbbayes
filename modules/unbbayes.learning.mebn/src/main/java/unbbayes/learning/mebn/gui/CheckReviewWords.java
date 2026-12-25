@@ -9,6 +9,7 @@ import java.util.ResourceBundle;
 
 import unbbayes.learning.mebn.gui.CheckReview.Drawn;
 import unbbayes.learning.mebn.gui.CompareResults.Attribute;
+import unbbayes.learning.mebn.gui.CompareResults.NotLearnable;
 import unbbayes.learning.mebn.gui.CompareResults.Result;
 
 /** Every sentence of the page <i>Review</i> of a check (#3024), from {@link CheckReview}. What it says about an arc is what <i>Compare</i> says. */
@@ -53,7 +54,7 @@ final class CheckReviewWords extends PageWords {
 		return r == null ? "∅ " + say("notLearnable") : compare.result(r);
 	}
 
-	/** @return the results that the model has, with how many arcs each; {@code null} is for those that can't be learned */
+	/** @return the results that the picture has, with how many arcs each; {@code null} is for those that can't be learned */
 	Map<Result, String> legend() {
 		Map<Result, String> all = new java.util.LinkedHashMap<Result, String>();
 		for (Result r : Result.values()) {
@@ -62,8 +63,12 @@ final class CheckReviewWords extends PageWords {
 				all.put(r, say("legend", compare.say("result." + r.name().toLowerCase(Locale.ROOT)), n));
 			}
 		}
-		if (model.results.notLearnableCount > 0) {
-			all.put(null, say("legend", say("notLearnable"), model.results.notLearnableCount));
+		int drawn = 0;
+		for (Drawn a : model.arcs) {
+			drawn += a.arc == null ? 1 : 0;
+		}
+		if (drawn > 0) {
+			all.put(null, say("legend", say("notLearnable"), drawn));
 		}
 		return all;
 	}
@@ -92,14 +97,30 @@ final class CheckReviewWords extends PageWords {
 				parts.add(part);
 			}
 		}
+		Part cannot = new Part(result(null));
 		if (arcs.containsKey(null)) {
-			Part part = new Part(result(null));
 			for (Drawn a : arcs.get(null)) {
-				part.lines.add(a.from.equals(key) ? new String[] { say("itself"), "", say("itself.inList") } : new String[] { CheckReview.name(a.from), "" });
+				cannot.lines.add(a.from.equals(key) ? new String[] { say("itself"), "", say("itself.inList") } : new String[] { CheckReview.name(a.from), "" });
 			}
-			parts.add(part);
+		}
+		for (NotLearnable a : model.notDrawn) {
+			if (a.child.equals(name)) {
+				cannot.lines.add(new String[] { a.parent == null ? CompareWords.arc(a) : a.parent, "" });
+			}
+		}
+		if (!cannot.lines.isEmpty()) {
+			parts.add(cannot);
 		}
 		return parts;
+	}
+
+	/** @return what the learner can't express or the population didn't give, and which of these arcs the picture doesn't have */
+	List<String> notes() {
+		List<String> notes = new ArrayList<String>(compare.arcNotes());
+		if (!model.notDrawn.isEmpty()) {
+			notes.add(say("notDrawn", model.notDrawn.size()));
+		}
+		return notes;
 	}
 
 	/** @return what it says about an attribute that no arc leads to */

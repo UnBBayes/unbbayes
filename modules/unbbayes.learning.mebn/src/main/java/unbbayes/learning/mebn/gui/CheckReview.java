@@ -44,6 +44,8 @@ final class CheckReview {
 	/** In an order in which most arcs lead to a later one. */
 	final List<String> attributes = new ArrayList<String>();
 	final List<Drawn> arcs = new ArrayList<Drawn>();
+	/** The arcs that can't be learned and can't be drawn either: one end isn't an attribute to learn, or has no name. */
+	final List<NotLearnable> notDrawn = new ArrayList<NotLearnable>();
 	private final Map<String, String> keys = new TreeMap<String, String>();
 
 	/** @param tables the table of each attribute; @param other what to call the table of the attributes that aren't in it */
@@ -67,6 +69,8 @@ final class CheckReview {
 		for (NotLearnable a : results.notLearnable) {
 			if (a.parent != null && keys.containsKey(a.parent) && keys.containsKey(a.child)) {
 				arcs.add(new Drawn(keys.get(a.parent), keys.get(a.child), null));
+			} else {
+				notDrawn.add(a);
 			}
 		}
 		sort();

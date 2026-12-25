@@ -1,6 +1,7 @@
 package unbbayes.learning.mebn.gui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -187,20 +188,88 @@ public class CheckReviewPageTest {
 	}
 
 	@Test
-	public void anArcWithoutANamedParentIsOnlyInTheWords() throws Exception {
+	public void anArcThatCantBeDrawnIsToldAtItsChild() throws Exception {
 		JSONObject report = report();
-		report.getJSONObject("structure").getJSONArray("unstated_arcs").getJSONObject(0).put("parent", JSONObject.NULL);
+		JSONArray cannot = report.getJSONObject("structure").getJSONArray("unstated_arcs");
+		cannot.put(new JSONObject().put("parent", "sameAddress").put("child", "Weather").put("arc", "x").put("code", "parent-is-given").put("reason", "r")); // a relation, not an attribute
+		cannot.put(new JSONObject().put("parent", JSONObject.NULL).put("child", "TerrainType").put("arc", "TerrainType(r) <- ?").put("code", "no-column").put("reason", "r"));
+		report.getJSONObject("structure").getJSONObject("repair_effort").put("unstated_arcs", 4);
 		CheckReviewWords say = words(report);
-		assertEquals(8, say.model.arcs.size());
-		assertEquals("Not learnable 2", say.legend().get(null));
-		assertEquals("No arc leads to it.", say.noArcs("Region.Weather"));
+		assertEquals(Arrays.asList("\u2205 Not learnable: sameAddress"), parts(say, "Region.Weather"));
+		assertEquals("\u2205 Not learnable: sameAddress", say.cells("Region.Weather").get(2));
+		assertEquals(Arrays.asList("\u2205 Not learnable: TerrainType(r) <- ?"), parts(say, "Region.TerrainType"));
+		assertEquals("\u2205 Not learnable: TerrainType(r) <- ?", say.cells("Region.TerrainType").get(2));
+		assertEquals("the picture has two of the four", "Not learnable 2", say.legend().get(null));
+		assertEquals("and this names the other two", "Not in the picture: 2 of these arcs. One end isn't an attribute to learn, or has no name.", say.notes().get(say.notes().size() - 1));
+		assertEquals("as a whole", 1, words(report()).notes().size());
+
+		cannot.remove(1);
+		cannot.remove(0);
+		assertNull("none is drawn", words(report).legend().get(null));
 	}
+
+	@Test
+	public void longNamesFitInThePanel() throws Exception {
+		String name = "isOwnEnterpriseSuspendedForBiddingInProcurement";
+		JSONObject report = only(name + " Weather missing");
+		report.getJSONObject("structure").put("unstated_arcs", new JSONArray().put(new JSONObject().put("parent", name).put("child", "another_long_name_with_more_than_one_line").put("code", "no-column")));
+		CheckReviewPage.Open open = new CheckReviewPage.Open();
+		open.attribute = "Attributes." + name;
+		CheckReviewPage page = new CheckReviewPage(words(report), open);
+		List<JLabel> labels = new ArrayList<JLabel>();
+		labels((java.awt.Container) Ui.named(page, "attributePanel"), labels);
+		int longest = 0;
+		for (JLabel l : labels) {
+			javax.swing.text.View text = (javax.swing.text.View) l.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey);
+			if (text != null) {
+				assertTrue(l.getText(), text.getMinimumSpan(javax.swing.text.View.X_AXIS) <= 230);
+				longest = Math.max(longest, l.getAccessibleContext().getAccessibleName().indexOf(name));
+			}
+		}
+		assertTrue("a screen reader has the names whole", longest > 0);
+		String two = "aNameThatFitsInALine", arc = "anotherNameThatFits";
+		report.getJSONObject("structure").put("unstated_arcs", new JSONArray().put(new JSONObject().put("parent", two).put("child", arc).put("code", "no-column")));
+		labels.clear();
+		labels((java.awt.Container) Ui.named(new CheckReviewPage(words(report), open), "attributePanel"), labels);
+		boolean whole = false;
+		for (JLabel l : labels) {
+			whole |= l.getText().contains(two + " \u2192 " + arc);
+		}
+		assertTrue("an arc ends its line at a space, not inside a name that fits", whole);
+		page = new CheckReviewPage(words(report()), new CheckReviewPage.Open());
+		assertFalse("a short name stays as it is", ((JLabel) Ui.named(page, "attributeTitle")).getText().contains("<br>"));
+	}
+
+	private static void labels(java.awt.Container in, List<JLabel> all) {
+		for (java.awt.Component c : in.getComponents()) {
+			if (c instanceof JLabel) {
+				all.add((JLabel) c);
+			} else if (c instanceof java.awt.Container) {
+				labels((java.awt.Container) c, all);
+			}
+		}
+	}
+
+	@Test
+	public void aLargeModelOpensAsAList() throws Exception {
+		for (int size : new int[] { 24, 25 }) {
+			String[] arcs = new String[size];
+			for (int i = 0; i < size; i++) {
+				arcs[i] = "TerrainType A" + i % 20 + " " + (i < 20 ? "in_both" : "missing");
+			}
+			CheckReviewPage page = new CheckReviewPage(words(only(arcs)), new CheckReviewPage.Open());
+			assertEquals(size + " arcs", size > 24, Ui.named(page, "checkReviewList") != null);
+			assertEquals(size + " arcs", size <= 24, Ui.named(page, "checkReviewPicture") != null);
+		}
+	}
+
 
 	@Test
 	public void theProbabilitiesOrWhyTheyWerentCompared() throws Exception {
 		JSONObject report = report(), all = report.getJSONObject("parameters");
+		all.getJSONObject("ImageTypeReport").put("tv_max", .314);
 		CheckReviewWords say = words(report);
-		assertTrue(say.probabilities("Report.ImageTypeReport"), say.probabilities("Report.ImageTypeReport").matches("7% away from the original on average, over 400 values; [0-9]+% at worst\\."));
+		assertEquals("7% away from the original on average, over 400 values; 31% at worst.", say.probabilities("Report.ImageTypeReport"));
 		assertEquals("Not compared: it belongs to several things at once, such as an object and a time step.", say.probabilities("Object_TimeStep.Speed"));
 		all.getJSONObject("Weather").put("ground_nodes", 1).put("kl_infinite", 1);
 		all.getJSONObject("GISReport").put("tv_mean", JSONObject.NULL).put("no_learned_node", true);
@@ -364,6 +433,10 @@ public class CheckReviewPageTest {
 		assertTrue("beside the straight arc", between(p.signOf(0), p.signOf(1)) >= 4);
 		assertTrue("also below the last one", p.wayOf(2).getBounds2D().getY() == c.getMaxY() && p.signOf(2).getMaxY() < p.getPreferredSize().height - 20);
 		assertTrue("a second loop goes through the channel", p.wayOf(3).getBounds2D().getMaxX() > c.getMaxX() + 20);
+
+		ModelPicture none = new ModelPicture(columns, new ArrayList<ModelPicture.Arc>(), null);
+		ModelPicture inside = new ModelPicture(columns, Arrays.asList(new ModelPicture.Arc("A.a", "A.b", "+", Look.ADDED), new ModelPicture.Arc("A.b", "A.b", "+", Look.ADDED)), null);
+		assertEquals("they need no channel", none.getPreferredSize().width, inside.getPreferredSize().width);
 
 		ModelPicture own = new ModelPicture(columns, Arrays.asList(new ModelPicture.Arc("A.a", "A.b", "Better", false)), null);
 		assertTrue("the picture of the user's own data is as it was", own.wayOf(0).getBounds2D().getMaxX() > own.cards().get("A.a").getMaxX() + 20);
