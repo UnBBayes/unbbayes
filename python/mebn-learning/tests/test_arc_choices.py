@@ -326,7 +326,9 @@ def test_every_learning_of_the_column_has_only_the_parents_that_are_left(source,
     monkeypatch.setattr(heldout, "map_family", family(learn_family, "test"))
     monkeypatch.setattr(learn, "map_family", family(saved_family, "saved"))
     monkeypatch.setattr(heldout, "_one_columns", columns)
-    run(source, tmp_path / "run", SIZE | {"links": ["Report.region"], "choice": choice})
+    # In this process, where the functions above are: a slow computer would start others (#3978)
+    arc = SIZE | {"links": ["Report.region"], "choice": choice}
+    run(source, tmp_path / "run", arc, limits=learndata.Limits(jobs=1))
     assert set(got) == {"test", "saved", "one row"}
     # A learning for one arc's own gain has fewer parents still
     assert all(paths <= left for x in got.values() for paths in x)
