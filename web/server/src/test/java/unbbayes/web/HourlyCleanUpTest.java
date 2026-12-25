@@ -19,6 +19,8 @@ class HourlyCleanUpTest {
 		List<String> ran = new ArrayList<>();
 		new HourlyCleanUp(List.of(() -> ran.add("networks"), () -> {
 			throw new IllegalStateException("database down");
+		}, () -> {
+			throw new StackOverflowError("an Error, not an exception");
 		}, () -> ran.add("sessions")), Duration.ofHours(1), Duration.ofHours(1)).run();
 		assertEquals(List.of("networks", "sessions"), ran);
 	}

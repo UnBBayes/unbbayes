@@ -72,7 +72,7 @@ public class HourlyCleanUp {
 		for (Task task : tasks) {
 			try {
 				task.cleanUp();
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | Error e) { // the clock drops a job that throws, without a word, and nothing would be deleted any more
 				LOG.warn("a clean-up failed; it is tried again in {}: {}", every, task, e);
 			}
 		}
