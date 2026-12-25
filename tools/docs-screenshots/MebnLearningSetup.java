@@ -34,6 +34,8 @@ public class MebnLearningSetup {
 		File model = copy("examples/mebn/VehicleIdentification/VehicleIdentification.ubf", dir);
 		copy("examples/mebn/VehicleIdentification/VehicleIdentification.owl", dir);
 		File population = copy("modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json", dir);
+		File more = new File(dir, "vehicle-identification-400.population.json");
+		Files.write(more.toPath(), population(60, 400).getBytes("UTF-8"));
 		File fewer = new File(dir, "no-links.json");
 		String all = new String(Files.readAllBytes(population.toPath()), "UTF-8");
 		Files.write(fewer.toPath(), (all.substring(0, all.indexOf("\"relations\"")).replaceFirst(",\\s*$", "") + "}").getBytes("UTF-8"));
@@ -113,10 +115,47 @@ public class MebnLearningSetup {
 				throw new IllegalStateException(((JLabel) MebnLearningWindow.named(window, "modelProblemWords")).getText());
 			}
 			shoot("13-setup-after-a-run");
+			choose("changePopulation", more);
+			again("13-setup-more-data");
+			choose("changePopulation", population);
+			Shots.onEdt(() -> ((JSpinner) MebnLearningWindow.named(window, "seedSpinner")).setValue(8L));
+			again("13-setup-more-data-seeds");
 		} finally {
 			restore.run();
 		}
 		Shots.quit();
+	}
+
+	/** A population like the sample with 60 objects, with one report on each object. */
+	private static String population(int regions, int objects) {
+		StringBuilder relations = new StringBuilder();
+		for (int i = 0; i < objects; i++) {
+			String object = "o" + (i + 1), report = "p" + (i + 1), region = "r" + (i % regions + 1);
+			for (String[] one : new String[][] { { "Location", object, region }, { "ReportedObject", report, object }, { "ReportedRegion", report, region } }) {
+				relations.append(relations.length() == 0 ? "" : ",\n").append("{\"node\":\"" + one[0] + "\",\"args\":[\"" + one[1] + "\"],\"value\":\"" + one[2] + "\"}");
+			}
+		}
+		return "{\"entities\": {\"Region\": " + names("r", regions) + ", \"Object\": " + names("o", objects) + ", \"Report\": " + names("p", objects)
+				+ ", \"TimeStep\": [\"T0\",\"T1\"]},\n\"relations\": [" + relations + "]}";
+	}
+
+	private static String names(String letter, int many) {
+		StringBuilder names = new StringBuilder();
+		for (int i = 1; i <= many; i++) {
+			names.append(i == 1 ? "[\"" : ",\"").append(letter).append(i).append('"');
+		}
+		return names.append(']').toString();
+	}
+
+	/** Runs with what is chosen, and shows <i>What more data buys</i> on the page <i>Set up</i>. */
+	private static void again(String name) throws Exception {
+		MebnLearningWindow.press(window, "main");
+		MebnLearningWindow.until(window, "cancel", true);
+		MebnLearningWindow.until(window, "cancel", false);
+		press("step.check.setup");
+		MebnLearningWindow.until(window, "moreData", true);
+		Shots.settle();
+		shoot(name);
 	}
 
 	private static File copy(String file, File dir) throws Exception {

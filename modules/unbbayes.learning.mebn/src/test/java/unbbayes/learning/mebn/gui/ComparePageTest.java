@@ -157,7 +157,7 @@ public class ComparePageTest {
 				Arrays.asList("A → B", "⇄ Reversed", "The learned model has B → A"), Arrays.asList("C → B", "+ Added", "In the original, B depends on A, not on this"),
 				Arrays.asList("D → E", "+ Added", "In the original, E depends on nothing"), Arrays.asList("A → B", "+ Added", "The original has this parent only by another path"),
 				Arrays.asList("The condition of B", "– Missed", "Only in the original"), Arrays.asList("The condition of E", "+ Added", "Only in the learned model")), say.arcRows());
-		assertEquals("This population doesn't give Location and Owner. They are drawn like attributes, so they link nothing.", say.arcNotes().get(1));
+		assertEquals("This population doesn't give Location and Owner. Their values are drawn like those of attributes, so they link nothing.", say.arcNotes().get(1));
 	}
 
 	@Test
