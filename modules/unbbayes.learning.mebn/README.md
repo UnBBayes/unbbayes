@@ -5,7 +5,7 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
 
 
 The package `unbbayes.learning.mebn.gui` is a JPF plug-in, a **preview** (#2582; the Uber TL's ruling A on #2582): see
-[The GUI path](#the-gui-path-tools--learn-mtheory-from-data) below.
+[The GUI path](#the-gui-path-tools--mebn-learning) below.
 
 The package `unbbayes.learning.mebn.sample` goes the other way: it samples relational tables from a hand-built MTheory and a population (#1911). See [python/mebn-learning/docs/sampling.md](../../python/mebn-learning/docs/sampling.md).
 
