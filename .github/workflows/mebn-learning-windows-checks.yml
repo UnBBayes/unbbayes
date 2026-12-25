@@ -1,0 +1,58 @@
+# The checks of MEBN Learning 0.3.1 (#4008) on Windows. This branch is never merged. It publishes nothing: the results are the job's summary and an artifact of the run.
+name: MEBN Learning 0.3.1 on Windows (#4008)
+
+on:
+  push:
+    branches: ['mebn-learning/4008-windows-checks']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  packages:
+    uses: ./.github/workflows/mebn-learning-bridge-build.yml
+    with:
+      upload: true
+
+  checks:
+    needs: packages
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "uv==0.13.12"
+      - name: The packages of the release, UnBBayes and the MEBN plug-in
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n mebn-learning-bridge-0.3.1 -D release/mebn-learning-v0.3.1
+          gh release download v4.52.2 -R "$GITHUB_REPOSITORY" -p unbbayes-4.52.2.zip -p SHA256SUMS.txt -D core
+          gh release download mebn-v1.25.0 -R "$GITHUB_REPOSITORY" -p unbbayes.prs.mebn-1.25.0-dist.zip -p SHA256SUMS.txt -D mebn
+          (cd core && sha256sum --ignore-missing -c SHA256SUMS.txt)
+          (cd mebn && sha256sum --ignore-missing -c SHA256SUMS.txt)
+          (cd release/mebn-learning-v0.3.1 && cat *.sha256 | tr -d '\r' | sha256sum -c -)
+      - name: The checks
+        if: always()
+        shell: bash
+        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.3.1" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" install there note
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-checks
+          path: ${{ runner.temp }}/out
+          retention-days: 14

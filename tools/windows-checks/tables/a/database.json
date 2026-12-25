@@ -1,0 +1,29 @@
+{
+ "tables": {
+  "Machine": {
+   "primary_key": [
+    "id"
+   ]
+  },
+  "Reading": {
+   "primary_key": [
+    "Machine",
+    "Day"
+   ]
+  },
+  "Alarm": {
+   "primary_key": [
+    "id"
+   ]
+  }
+ },
+ "foreign_keys": [
+  {
+   "table": "Reading",
+   "columns": [
+    "Machine"
+   ],
+   "references": "Machine"
+  }
+ ]
+}
