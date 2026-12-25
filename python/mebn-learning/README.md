@@ -67,7 +67,8 @@ uv run pytest
 predicted, learns the model and exports it for UnBBayes. See [docs/learn-data.md](docs/learn-data.md).
 
 `mebn-learning ask` (0.3.0) asks about one row of your own tables, with its links and the rows that can change the answer filled in: see
-[docs/ask.md](docs/ask.md).
+[docs/ask.md](docs/ask.md). `mebn-learning ask-both` (0.3.0) asks the original and the learned model of an `e2e` run the same question: see
+[docs/ask-both.md](docs/ask-both.md).
 
 `mebn-learning compare RUN_DIR` (0.2.0) compares a learned theory with the MTheory its data were sampled from:
 structure (arcs in both, missing, added, reversed, and the repair effort), parameters (total variation and KL per
