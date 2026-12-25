@@ -28,7 +28,7 @@ def _run(tmp_path, links=True) -> compare.Run:
     drawn = [(n, e, s) for e in ("h1", "h2", "h3") for n, s in (("Price", "low"), ("Size", "big"), ("Sound", "loud"))]
     drawn += [("Climate", "t1", "wet"), ("Climate", "t2", "wet")]
     conditionals = [{"world": 0, "resident": n, "arguments": [e], "state": s, "p": []} for n, e, s in drawn]
-    conditionals.append({"world": 0, "resident": "Price", "arguments": ["h1", "t1"], "state": "low", "p": []})
+    conditionals.append({"world": 0, "resident": "Price", "arguments": ["h1", "t1"], "state": "high", "p": []})
     at = [{"node": "at", "arguments": [h], "state": t} for h, t in (("h1", "t1"), ("h2", "t1"), ("h3", "t2"))]
     return compare.Run(tmp_path, {}, mapping, {}, [], None, conditionals, at if links else None)
 
