@@ -1,12 +1,19 @@
 package unbbayes.gui;
 
+import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
+import java.awt.event.HierarchyBoundsListener;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +30,7 @@ import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -35,8 +43,8 @@ import unbbayes.prs.bn.numeric.DistributionLine.Relation;
 
 /**
  * The small list that <i>When</i> opens: one row for each condition of a line, with a node, a test, and a state or numbers (issue
- * #2804, docs/design/numeric-nodes.md). It lies above the window's content, so that its own lists can open too. It applies when
- * the focus goes elsewhere or with <i>Done</i>; Esc keeps what was there.
+ * #2804, docs/design/numeric-nodes.md). It lies above the window's content, so that its own lists can open too. It applies with
+ * <i>Done</i>, when the focus or a click goes elsewhere, and when the place it belongs to moves; Esc keeps what was there.
  */
 class ConditionEditor extends JPanel {
 
@@ -48,7 +56,21 @@ class ConditionEditor extends JPanel {
 	private final transient List<Condition> before;
 	private final transient List<Condition> conditions;
 	private final transient PropertyChangeListener focus = e -> SwingUtilities.invokeLater(this::focusMoved);
+	private final transient AWTEventListener presses = e -> pressed((MouseEvent) e);
+	private final transient HierarchyBoundsListener moves = new HierarchyBoundsListener() {
+		@Override
+		public void ancestorMoved(HierarchyEvent e) {
+			closeIfMoved();
+		}
+
+		@Override
+		public void ancestorResized(HierarchyEvent e) {
+			closeIfMoved();
+		}
+	};
 	private final JPanel rows = new JPanel();
+	/** Where the opener was, and how large the window. */
+	private Rectangle opened;
 	private Component opener;
 	private boolean closed;
 
@@ -100,10 +122,43 @@ class ConditionEditor extends JPanel {
 	void open(JComponent button) {
 		opener = button;
 		JLayeredPane pane = button.getRootPane().getLayeredPane();
+		button.getRootPane().validate(); // a sentence that has just changed may still move the button
 		pane.add(this, JLayeredPane.POPUP_LAYER);
+		opened = where();
 		place();
 		focusRow(0);
 		KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener("permanentFocusOwner", focus);
+		Toolkit.getDefaultToolkit().addAWTEventListener(presses, AWTEvent.MOUSE_EVENT_MASK);
+		button.addHierarchyBoundsListener(moves);
+	}
+
+	private Rectangle where() {
+		return new Rectangle(SwingUtilities.convertPoint(opener, 0, 0, getParent()), getParent().getSize());
+	}
+
+	/** The lines were scrolled, or the window has another size: this list would not move along. */
+	private void closeIfMoved() {
+		if (!closed && getParent() != null && !where().equals(opened)) {
+			SwingUtilities.invokeLater(() -> close(true)); // not in the middle of a layout
+		}
+	}
+
+	/** A label or an empty place doesn't take the focus, so a click there is heard here. */
+	private void pressed(MouseEvent event) {
+		if (event.getID() != MouseEvent.MOUSE_PRESSED) {
+			return;
+		}
+		Component at = event.getComponent();
+		for (Component each = at; each != null; each = each.getParent()) {
+			if (each == this || each == opener) { // the button that opened this closes it itself
+				return;
+			}
+			if (each instanceof JPopupMenu && ((JPopupMenu) each).getInvoker() != null
+					&& SwingUtilities.isDescendingFrom(((JPopupMenu) each).getInvoker(), this)) {
+				return; // one of the lists in here
+			}
+		}
+		SwingUtilities.invokeLater(() -> close(true));
 	}
 
 	private void place() {
@@ -134,6 +189,10 @@ class ConditionEditor extends JPanel {
 		}
 		closed = true;
 		KeyboardFocusManager.getCurrentKeyboardFocusManager().removePropertyChangeListener("permanentFocusOwner", focus);
+		Toolkit.getDefaultToolkit().removeAWTEventListener(presses);
+		if (opener != null) {
+			opener.removeHierarchyBoundsListener(moves);
+		}
 		read();
 		Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		boolean focused = owner != null && SwingUtilities.isDescendingFrom(owner, this);

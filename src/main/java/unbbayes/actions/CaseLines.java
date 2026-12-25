@@ -706,8 +706,8 @@ public final class CaseLines {
 			return parent.states.contains(condition.state) ? null
 					: new Mistake(line, Field.WHEN, Problem.STATE_GONE, condition.parent, condition.state);
 		}
-		Problem low = condition.relation == Relation.BELOW ? null : problemOfNumber(condition.low, parent.type.isWhole());
-		Problem high = condition.relation == Relation.FROM ? null : problemOfNumber(condition.high, parent.type.isWhole());
+		Problem low = condition.relation == Relation.BELOW ? null : problemOfNumber(condition.low, false); // below 2.5 has a meaning for whole numbers too
+		Problem high = condition.relation == Relation.FROM ? null : problemOfNumber(condition.high, false);
 		Problem problem = low != null ? low : high != null ? high
 				: condition.relation == Relation.BETWEEN && number(condition.low) >= number(condition.high) ? Problem.UNIFORM_ORDER : null;
 		return problem == null ? null : new Mistake(line, Field.WHEN, problem);
@@ -729,6 +729,9 @@ public final class CaseLines {
 		if (name != null) {
 			return name;
 		}
+		if (hasThousands(text)) { // no button here: 1.000 would be 1
+			return new Mistake(line, field, Problem.TWO_WAYS);
+		}
 		String withPoints = text.replaceAll("([0-9]),([0-9])", "$1.$2");
 		if (!withPoints.equals(text) && canBeRead(withPoints)) {
 			Matcher comma = Pattern.compile("[0-9]+,[0-9]+").matcher(text);
@@ -740,6 +743,19 @@ public final class CaseLines {
 			return new Mistake(line, field, Problem.NOT_A_NUMBER);
 		}
 		return new Mistake(line, field, Problem.NOT_A_FORMULA, wrongFrom < 0 ? "" : text.substring(Math.min(wrongFrom, text.length())));
+	}
+
+	/** Whether a formula only has to lose its signs for thousands (and get its decimal points) to be read. */
+	private boolean hasThousands(String text) {
+		Matcher number = Pattern.compile("[0-9]+(?:,[0-9]+)+").matcher(text);
+		StringBuffer without = new StringBuffer();
+		boolean found = false;
+		while (number.find()) {
+			boolean thousands = isTwoWays(number.group());
+			found |= thousands;
+			number.appendReplacement(without, number.group().replace(",", thousands ? "" : "."));
+		}
+		return found && canBeRead(number.appendTail(without).toString());
 	}
 
 	private boolean canBeRead(String formula) {

@@ -86,7 +86,7 @@ name that formulas and files use: only letters, digits and `_`. **Description** 
 **Each line says how many cases it is used for.** A line that is used for none, because earlier lines take them all, says *never used* in the
 warning colour. That is allowed.
 
-**A case is one combination of the states above.** A line with a condition on a number, such as *Load below 50*, covers only a part of a case: *part of 3 cases*. It says *never used* only when lines without such a condition take everything before it.
+**A case is one combination of the states above.** A line with a condition on a number, such as *Load below 50*, covers only a part of a case: *part of 3 cases*. A line after such a line gets only the rest of those cases, so it can say *part of* too. It says *never used* only when lines without such a condition take everything before it.
 
 ![All 12 cases in a table](../assets/design/numeric-nodes/light/13-all-cases.png#only-light)
 ![All 12 cases in a table](../assets/design/numeric-nodes/dark/13-all-cases.png#only-dark)
@@ -456,7 +456,8 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | is · is not · below · from … up · between … and | é · não é · abaixo de · de … para cima · entre … e |
 | Add a condition · Done · Remove this line · Remove this condition | Adicionar uma condição · Pronto · Remover esta linha · Remover esta condição |
 | Load below 50 kW · Load from 50 kW up · Load between 20 and 50 kW | Carga abaixo de 50 kW · Carga de 50 kW para cima · Carga entre 20 e 50 kW |
-| Laod isn't a node that Temperature depends on. A formula can use: Load. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. |
+| Laod isn't a node that Temperature depends on. A formula can use: Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. A compilação espera até ela estar certa. |
+| Line 2 of 4, used for 2 cases · Line 2 of 4, never used | Linha 2 de 4, vale para 2 casos · Linha 2 de 4, nunca usada |
 | Age has states, so a formula can't use it. Use it under When. | Idade tem estados, por isso uma fórmula não pode usar esse nó. Use-o em Quando. |
 | In a formula, the decimal sign is a point. · Use 0.5 | Em uma fórmula, o sinal decimal é um ponto. · Usar 0.5 |
 | The formula can't be read from here on: ) + 1 · Something is missing at the end of the formula. | Não é possível ler a fórmula a partir daqui: ) + 1 · Falta alguma coisa no fim da fórmula. |
@@ -494,7 +495,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 ## Accessibility
 
 - **The curve has a description:** the two sentences of the panel, *The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C.* Before and after evidence, both.
-- **Tab** goes through a line from left to right, then to the next. **Alt+↑** and **Alt+↓** move the line. **Delete** on the handle removes it. A screen reader hears *Line 2 of 4, used for 2 cases*.
+- **Tab** goes through a line from left to right, then to the next. **Alt+↑** and **Alt+↓** move the line. A screen reader hears *Line 2 of 4, used for 2 cases*.
 - **The steps** in the picture of *Accuracy* can't be reached with the keyboard. The list beside it has the same values, each with a button to remove it.
 - **Never colour alone:** the observed node has a check mark, a wrong field a sentence, and the dashed line its words.
 - **In the picture with several curves,** each has its words beside it.

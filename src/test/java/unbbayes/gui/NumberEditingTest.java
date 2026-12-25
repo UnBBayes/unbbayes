@@ -9,6 +9,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -389,14 +393,14 @@ public class NumberEditingTest {
 	public void theStartingNumbersFollowUntilOneIsTyped() {
 		Node added = click();
 		choose(1);
-		assertTrue(text("distributionStarting").startsWith("These are starting numbers."));
+		assertTrue(text("distributionHint").startsWith("These are starting numbers."));
 		type("HIGHEST", "200");
 		assertEquals("Real[0..200] truncate(normal(mean: 100, sd: 40), 0, 200)", type(added));
 		type("HIGHEST", "abc");
 		type("HIGHEST", "50");
 		assertEquals("also after a mistake", "Real[0..50] truncate(normal(mean: 25, sd: 10), 0, 50)", type(added));
 		type("FIRST", "30");
-		assertEquals(" ", text("distributionStarting"));
+		assertEquals(" ", text("distributionHint"));
 		type("HIGHEST", "100");
 		assertEquals("Real[0..100] truncate(normal(mean: 30, sd: 10), 0, 100)", type(added));
 		for (int i = 0; i < 4; i++) {
@@ -423,7 +427,7 @@ public class NumberEditingTest {
 		String before = all();
 		type("SECOND", "-3");
 		assertEquals("! The standard deviation must be above 0.", text("distributionTitle"));
-		assertEquals("Your text stays here, but it isn't used yet. Compiling waits until it is right.", text("distributionStarting"));
+		assertEquals("Your text stays here, but it isn't used yet. Compiling waits until it is right.", text("distributionSentence"));
 		assertEquals(CanvasPalette.current().warning(), ((JTextField) find("SECOND")).getClientProperty("JComponent.outline"));
 		assertEquals(before, all());
 		select("Hot");
@@ -653,6 +657,85 @@ public class NumberEditingTest {
 		assertTrue("the network keeps the last one", type(heat).contains("case { Load >= 80 and Load < 90 ->"));
 	}
 
+	/** Count below 2.5 has a meaning for whole numbers too: such a file isn't wrong, and its other lines can be changed. */
+	@Test
+	public void aConditionOnWholeNumbersCanLieBetweenTwo() throws Exception {
+		ProbabilisticNode count = load("uniform(0, 5)");
+		NumericType whole = NumericType.parse("Int[0..5]");
+		count.setNumericPart(NumericPart.numeric(whole, NumericParser.numeric("uniform(0, 5)", whole,
+				ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.<String, List<String>>emptyMap())),
+				Collections.<Double>emptyList(), 6));
+		ProbabilisticNode heat = (ProbabilisticNode) add(new ProbabilisticNode(), "Heat", "on");
+		net.addEdge(new Edge(count, heat));
+		ParentTypes types = ParentTypes.of(Collections.singletonMap("Load", whole), Collections.<String, List<String>>emptyMap());
+		heat.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric(
+				"case { Load < 2.5 -> normal(1, 1); else -> normal(9, 1) }", NumericType.REAL, types), Collections.<Double>emptyList(), 4));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Heat");
+		assertEquals("Load below 2.5", ((JButton) find("lineWhen")).getText());
+		assertFalse(text("distributionTitle"), text("distributionTitle").startsWith("!"));
+		type("FIRST1", "8");
+		assertTrue(type(heat), type(heat).contains("else -> normal(mean: 8, sd: 1)"));
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	@Test
+	public void aSentenceHasTheNewNameOfTheNode() throws Exception {
+		ProbabilisticNode load = load("normal(70, 5)");
+		ProbabilisticNode heat = (ProbabilisticNode) add(new ProbabilisticNode(), "Heat", "on", "off");
+		net.addEdge(new Edge(load, heat));
+		pane.update();
+		select("Heat");
+		choose(1);
+		type("FIRST", "2 * Laod");
+		assertTrue(text("distributionSentence"), text("distributionSentence").contains("Heat depends on"));
+		heat.setName("Warmth");
+		numbers().nameChanged();
+		assertTrue(text("distributionSentence"), text("distributionSentence").contains("Warmth depends on"));
+	}
+
+	/** A label doesn't take the focus, and the list doesn't move along with the lines. */
+	@Test
+	public void aClickElsewhereOrAMoveClosesTheList() throws Exception {
+		ProbabilisticNode load = load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
+		press("lineWhen");
+		pick("conditionState0", "no");
+		mousePressed(find(window.getRootPane().getLayeredPane(), "conditionDone"));
+		assertNotNull("not for a click inside", find(window.getRootPane().getLayeredPane(), "conditions"));
+		mousePressed(find("distributionTitle"));
+		assertNull(find(window.getRootPane().getLayeredPane(), "conditions"));
+		assertTrue("it applies: " + type(load), type(load).startsWith("Real case { Hot = no ->"));
+
+		press("lineWhen");
+		pick("conditionState0", "yes");
+		Component when = find("lineWhen");
+		when.setLocation(when.getX(), when.getY() - 5);
+		when.dispatchEvent(new HierarchyEvent(when, HierarchyEvent.ANCESTOR_MOVED, when.getParent(), when.getParent().getParent()));
+		handleWaiting();
+		assertNull(find(window.getRootPane().getLayeredPane(), "conditions"));
+		assertTrue(type(load), type(load).startsWith("Real case { Hot = yes ->"));
+	}
+
+	private static void mousePressed(Component on) {
+		on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false, MouseEvent.BUTTON1));
+		handleWaiting(); // it closes after the click
+	}
+
+	/** Handles what waits in the queue, in this thread. */
+	private static void handleWaiting() {
+		SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+		SwingUtilities.invokeLater(loop::exit);
+		loop.enter();
+	}
+
+	@Test
+	public void aScreenReaderHearsThePlaceOfALine() throws Exception {
+		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
+		assertEquals("Line 1 of 2, used for 1 case", find("lineWhen").getAccessibleContext().getAccessibleDescription());
+		assertEquals("Line 2 of 2, used for 1 case", find("distributionShape1").getAccessibleContext().getAccessibleDescription());
+	}
+
 	@Test
 	public void theTitleLineCorrectsAName() throws Exception {
 		ProbabilisticNode load = load("normal(70, 5)");
@@ -664,8 +747,7 @@ public class NumberEditingTest {
 		assertFalse(find("distributionCorrect").isVisible());
 		type("FIRST", "40 + 0.5 * Laod");
 		assertEquals("! A name in the formula isn't known.", text("distributionTitle"));
-		assertEquals("Laod isn't a node that Heat depends on. A formula can use: Load.", text("distributionStarting"));
-		assertTrue(text("distributionSentence").startsWith("Your text stays here"));
+		assertEquals("Laod isn't a node that Heat depends on. A formula can use: Load. Compiling waits until it is right.", text("distributionSentence"));
 		assertEquals("Use Load", ((JButton) find("distributionCorrect")).getText());
 		press("distributionCorrect");
 		assertEquals("40 + 0.5 * Load", text("FIRST"));

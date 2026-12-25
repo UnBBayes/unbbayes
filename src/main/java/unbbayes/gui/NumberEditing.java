@@ -180,7 +180,7 @@ class NumberEditing {
 	/** @return the fields for the node of {@link #setNode}, which must be {@link #isEditable} */
 	JComponent buildPanel() {
 		final Node shown = node;
-		panel = new DistributionPanel(shown.getName(), (lines, field) -> changed(shown, lines, field));
+		panel = new DistributionPanel(shown::getName, (lines, field) -> changed(shown, lines, field));
 		CaseLines lines = linesOf(shown);
 		Draft draft = drafts.get(shown);
 		if (draft != null && draft.instead.equals(lines)) {
@@ -192,6 +192,13 @@ class NumberEditing {
 			panel.show(lines, following, null);
 		}
 		return panel;
+	}
+
+	/** The node that is shown has another name; what is typed stays in the fields. */
+	void nameChanged() {
+		if (panel != null) {
+			panel.showSentences();
+		}
 	}
 
 	/** The user typed or chose something in the panel of this node. */

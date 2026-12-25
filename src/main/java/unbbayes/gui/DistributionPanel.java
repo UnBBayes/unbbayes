@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -7,23 +8,27 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -94,14 +99,13 @@ class DistributionPanel extends JPanel {
 		}
 	}
 
-	private final String owner;
+	private final transient Supplier<String> owner;
 	private final transient Listener listener;
 	private final Map<Field, JTextField> scale = new EnumMap<Field, JTextField>(Field.class);
 	private final transient List<Row> rows = new ArrayList<Row>();
 	private final JCheckBox whole = new JCheckBox(resource.getString("numberWhole"));
 	private final JLabel title = quiet("distributionTitle");
 	private final JButton correct = new JButton();
-	private final JLabel starting = quiet("distributionStarting");
 	private final JLabel hint = quiet("distributionHint");
 	private final JLabel sentence = quiet("distributionSentence");
 	private final JLabel whenHeader = new JLabel(resource.getString("distributionWhen"));
@@ -120,8 +124,8 @@ class DistributionPanel extends JPanel {
 	private boolean filling;
 	private boolean closed;
 
-	/** @param owner the name of the node, for the sentences */
-	DistributionPanel(String owner, Listener listener) {
+	/** @param owner gives the name of the node, for the sentences; it can change */
+	DistributionPanel(Supplier<String> owner, Listener listener) {
 		super(new BorderLayout());
 		this.owner = owner;
 		this.listener = listener;
@@ -146,7 +150,7 @@ class DistributionPanel extends JPanel {
 		JPanel top = new JPanel(new GridBagLayout());
 		put(top, title, 0, 0, 1, 8);
 		put(top, correct, 1, 0, 1, 8);
-		put(top, starting, 0, 1, 2, 8);
+		put(top, sentence, 0, 1, 2, 8);
 		GridBagConstraints rest = new GridBagConstraints();
 		rest.gridx = 2;
 		rest.weightx = 1;
@@ -339,10 +343,21 @@ class DistributionPanel extends JPanel {
 		@Override
 		protected void paintComponent(Graphics g) {
 			super.paintComponent(g);
-			Icon arrow = UIManager.getIcon("Tree.expandedIcon");
-			if (arrow != null) {
-				arrow.paintIcon(this, g, getWidth() - arrow.getIconWidth() - UIScale.scale(6), (getHeight() - arrow.getIconHeight()) / 2);
-			}
+			Graphics2D arrow = (Graphics2D) g.create(); // the arrow of the list beside it
+			arrow.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			arrow.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			Color colour = UIManager.getColor("ComboBox.buttonArrowColor");
+			arrow.setColor(colour == null ? getForeground() : colour);
+			arrow.setStroke(new BasicStroke(UIScale.scale(1f)));
+			float half = UIScale.scale(4f);
+			float right = getWidth() - UIScale.scale(7f);
+			float top = (getHeight() - half) / 2;
+			Path2D.Float path = new Path2D.Float();
+			path.moveTo(right - 2 * half, top);
+			path.lineTo(right - half, top + half);
+			path.lineTo(right, top);
+			arrow.draw(path);
+			arrow.dispose();
 		}
 	}
 
@@ -426,7 +441,6 @@ class DistributionPanel extends JPanel {
 			int y = rows.size() + 1;
 			put(right, add, 0, y, 7, 4);
 			put(right, hint, 0, y + 1, 7, 8);
-			put(right, sentence, 0, y + 2, 7, 8);
 
 			GridBagConstraints place = new GridBagConstraints(); // everything stays at the top and at the start
 			place.anchor = GridBagConstraints.FIRST_LINE_START;
@@ -616,7 +630,7 @@ class DistributionPanel extends JPanel {
 	}
 
 	/** What is said about the line that the user is in, or else about the first one with plain numbers. */
-	private void showSentences() {
+	void showSentences() {
 		List<Mistake> mistakes = lines.getMistakes();
 		int about = current >= 0 ? current : 0;
 		for (int i = 0; i < lines.getLineCount() && current < 0 && !lines.hasPlainNumbers(about); i++) {
@@ -627,13 +641,10 @@ class DistributionPanel extends JPanel {
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
 		title.setForeground(wrong ? CanvasPalette.current().warning() : null); // null is the colour of the panel
 		title.setFont(getFont().deriveFont(wrong ? Font.BOLD : Font.PLAIN));
+		hint.setText(rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting") : " ");
 		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
-		String unused = wrong ? word("distributionUnused") : null;
-		starting.setText(names != null ? names : unused != null ? unused : following ? word("distributionStarting") : " ");
-		hint.setText(rows.size() > 1 ? word("distributionFirstMatch") : " ");
-		hint.setVisible(rows.size() > 1);
 		String[] most = lines.getTwoInThree(about);
-		sentence.setText(names != null ? unused : most == null ? " "
+		sentence.setText(names != null ? names : wrong ? word("distributionUnused") : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
 	}
 
@@ -644,7 +655,7 @@ class DistributionPanel extends JPanel {
 		}
 		List<String> names = new ArrayList<String>();
 		lines.getParents().stream().filter(Parent::isNumber).limit(NAMED_NODES).forEach(each -> names.add(each.getName()));
-		return GraphPane.text("distributionNames", mistake.getAbout().get(0), owner, String.join(", ", names));
+		return GraphPane.text("distributionNames", mistake.getAbout().get(0), owner.get(), String.join(", ", names));
 	}
 
 	/** @return the field to correct first */
@@ -685,6 +696,9 @@ class DistributionPanel extends JPanel {
 					showWhen(row, words(i));
 				}
 				showUse(row.used, uses == null ? null : uses.get(i));
+				String heard = rows.size() == 1 ? null : place(i, uses == null ? null : uses.get(i));
+				row.when.getAccessibleContext().setAccessibleDescription(heard);
+				row.shape.getAccessibleContext().setAccessibleDescription(heard);
 			}
 			for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
 				JLabel header = field == Field.FIRST ? firstHeader : secondHeader;
@@ -728,6 +742,12 @@ class DistributionPanel extends JPanel {
 				: GraphPane.text((use.isPart() ? "usedPart" : "used") + (use.getCases() == 1 ? "One" : "Many"), use.getCases()));
 		Color colour = never ? CanvasPalette.current().warning() : null;
 		label.setForeground(colour);
+	}
+
+	/** @return what a screen reader says about a line: Line 2 of 4, used for 2 cases */
+	private String place(int line, Use use) {
+		String key = use == null ? "lineOf" : use.getCases() == 0 ? "lineOfNever" : "lineOfUsed";
+		return GraphPane.text(key, line + 1, rows.size(), rows.get(line).used.getText());
 	}
 
 	/** @return the conditions of a line, in words: Type = press and Load below 50 kW */

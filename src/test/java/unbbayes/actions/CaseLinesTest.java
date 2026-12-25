@@ -289,6 +289,9 @@ public class CaseLinesTest {
 		assertMistake("0 SECOND HAS_STATES[Age]", lines.with(Field.SECOND, "2 * Age"));
 		assertMistake("0 FIRST DECIMAL_COMMA[] use 0.5", lines.with(Field.FIRST, "40 + 0,5 * Load"));
 		assertEquals("40 + 0.5 * Load", lines.with(Field.FIRST, "40 + 0,5 * Load").getMistakes().get(0).getCorrected());
+		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "Load+1,000"));
+		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "0,5 * Load + 1,000,000"));
+		assertMistake("0 FIRST DECIMAL_COMMA[] use 0.500", lines.with(Field.FIRST, "Load + 0,500"));
 		assertMistake("0 FIRST NOT_A_FORMULA[]", lines.with(Field.FIRST, "40 + "));
 		assertMistake("0 FIRST NOT_A_FORMULA[) + 1]", lines.with(Field.FIRST, "Load) + 1"));
 		assertMistake("0 FIRST NOT_A_NUMBER[]", start.with(Field.FIRST, "Load"));

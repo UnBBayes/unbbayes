@@ -446,6 +446,7 @@ public class PNEditionPane extends JPanel {
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
+								numbers.nameChanged();
 							} else {
 								JOptionPane.showMessageDialog(netWindow,
 										resource.getString("nameError"),
