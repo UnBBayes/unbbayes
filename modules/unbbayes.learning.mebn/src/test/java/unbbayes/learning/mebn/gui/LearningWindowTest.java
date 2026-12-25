@@ -1654,6 +1654,35 @@ public class LearningWindowTest {
 		check(folders, "UnBBayes doesn't know which files this run was started with");
 	}
 
+	/** Found on Windows (#2852): the page said that the run folder can't be written in, and not which folder that is. */
+	@Test
+	public void aRunThatCannotWriteNamesItsFolder() throws Exception {
+		final String name = "a folder with a long name that has no end in one line of the card and goes on, and on, and on, so that the card has to break it, é";
+		final LearningWindow w = learn(CHECK, request(name), "check-export-step-failed", new FakeHost(), list());
+		untilRun(w, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertNull("only when a file couldn't be written", named(w, "whyFolder"));
+				w.getModel().finished(new PipelineRun.Outcome(PipelineRun.Status.FAILED, 3, null, Collections.<File>emptyList(), null,
+						ProgressEvent.parse("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 3, \"reason\": \"cannot-write\"}")));
+				assertEquals("A file couldn't be written", text(w, "why"));
+				return null;
+			}
+		});
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				paint(w, null); // gives the card its width
+				javax.swing.JLabel folder = (javax.swing.JLabel) named(w, "whyFolder");
+				String path = new File(tmp.getRoot(), name).getPath(), shown = folder.getText();
+				assertEquals(path, folder.getAccessibleContext().getAccessibleName());
+				assertTrue(shown, shown.split("<div>").length > 2);
+				assertEquals("all of it, in lines", Ui.escape(path), shown.replaceAll("<[^>]*>", ""));
+				assertTrue("not cut", folder.getPreferredSize().width <= folder.getWidth() + 1);
+				return null;
+			}
+		});
+	}
+
 	private void check(RunFolders folders, final String why) throws Exception {
 		final LearningWindow w = window(new FakeHost(), true, folders);
 		onSwing(new Callable<Void>() {
