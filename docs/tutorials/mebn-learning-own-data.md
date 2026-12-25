@@ -4,10 +4,6 @@
      compares every output and table row with the run. Not in the test: the 122 under "What to take with you", from a run
      without the choice for flights.dep_delay. -->
 
-!!! note "Coming in MEBN Learning 0.3.0"
-    This page describes a version that isn't released yet. The numbers may still
-    change before the release.
-
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
 and answer questions with. You don't need a model to start from, and you don't need to know MEBN.
@@ -21,10 +17,10 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 ## What you need
 
 - [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), a free installer for Python programs. From step 5 on, also Java 8 or later.
-- UnBBayes' repository, which has the program and the example's tables:
+- UnBBayes' repository at the tag of this release, which has the program and the example's tables. Git's note about a "detached HEAD" is normal:
 
 ```text
-git clone --depth 1 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes/python/mebn-learning
 ```
 
@@ -145,7 +141,7 @@ usual choice, which the output above names.
   `sched_arr_time`, and `flight`, the flight's number.
 - **They are parts of the date:** `month`, `day` and the weather's `hour`. The model will be tested on later months, and it can't
   have learned anything about a month it has never seen.
-- **They are almost empty:** `wind_gust` and the planes' `speed`.
+- **They are mostly empty:** `wind_gust` in 4,720 of 6,178 rows, and the planes' `speed` in almost all.
 
 **For your own tables,** copy `choices.json` from the check's folder, because it already has the proposed keys and links. To
 accept a proposal, delete its `"by": "proposed"`. Then add your `columns`.
@@ -187,8 +183,8 @@ The tables are ready to learn from. Before you go on, open `flights-check/import
 
 ### Who is left out
 
-The usual choice for a flight whose plane isn't in `planes.csv` is to leave the flight out. That costs us 1,061 of the 6,736
-flights, and they aren't just any flights:
+The usual choice for a flight whose plane isn't in `planes.csv`, or whose weather isn't in `weather.csv`, is to leave the flight out. That
+costs us 1,061 of the 6,736 flights: 1,034 have no plane, and the other 27 have no weather. They aren't just any flights:
 
 <!-- from import-report.md -->
 
@@ -255,7 +251,7 @@ dates, once for each table that has it. For our question, the flight's own date 
 ## 5. Learn the model
 
 From here on you need Java 8 or later, because UnBBayes writes the model and calculates the answers. This command fetches
-UnBBayes' part once, about 35 MB:
+UnBBayes' part once, about 38 MB:
 
 ```sh
 uv run mebn-learning setup-java
@@ -436,6 +432,6 @@ arithmetic, not about the model. Remember what the report said: don't rely on th
    the same ones.
 
 More about each step:
-[your tables](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/own-data.md),
-[learning and the report](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/learn-data.md) and
-[asking](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/ask.md).
+[your tables](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/own-data.md),
+[learning and the report](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/learn-data.md) and
+[asking](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md).

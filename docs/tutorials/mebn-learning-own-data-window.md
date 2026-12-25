@@ -3,10 +3,6 @@
 <!-- #3025. Pictures and numbers: tools/docs-screenshots/MebnLearningOwnData.java, which presses the window's own buttons on python/mebn-learning/examples/flights.
      python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program. -->
 
-!!! note "Coming in MEBN Learning 0.3.0"
-    This page describes a version that isn't released yet. The numbers may still
-    change before the release.
-
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
 and answer questions with. You don't need a model to start from, and you don't need to know MEBN.
@@ -18,17 +14,20 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 You can do the same with commands: [Learn an MTheory from your own data, without a window](mebn-learning-own-data.md). Both give the
 same model and the same numbers.
 
+Did **Help** bring you here from *Check the learner*? That part has a page of its own: [Check the learner on a model you know](mebn-learning-gui.md).
+
 ## What you need
 
-1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in 1.22.0 or later ([Install](../get-started/install.md)).
-2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.0-dist.zip` from the release *mebn-learning 0.3.0* on
-   [UnBBayes' releases page](https://github.com/UnBBayes/unbbayes/releases). Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes.
+1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0) or later ([Install](../get-started/install.md)). If `plugins`
+   has an older one, such as `unbbayes.prs.mebn-1.23.3`, unzip the new one there and delete the older folder.
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.0).
+   Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
 3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
    program, which UnBBayes installs with it.
 4. **The example's tables.** Make a folder named `flights` and save these three files in it:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/planes.csv) and
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/python/mebn-learning/examples/flights/planes.csv) and
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/python/mebn-learning/examples/flights/weather.csv).
    If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
 
 The tables are real: flights that left New York's three airports in 2013.
@@ -56,6 +55,7 @@ Choose **Tools > MEBN Learning...**.
 ![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
 
 The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
+If you have the program of 0.2.0, the card says *mebn-learning can be updated*, and the button is **Update to 0.3.0**.
 
 Then click **Choose a folder of tables…** and choose your `flights` folder. Six steps appear on the left. We'll go through them in order.
 
@@ -87,8 +87,8 @@ If a proposed link were wrong, you would click **Remove** beside it first.
 Real tables have gaps, and each card is about one of them. The usual choice is already picked, and we keep them all. An empty value, for
 instance, becomes a value of its own, *missing*.
 
-Do read the card on the right, **Who is left out of flights**. A flight whose plane isn't in `planes.csv` is left out, and that costs us 1,061 of
-the 6,736 flights. They aren't just any flights: 91% of them have the airline *other*, which stands for the smaller airlines of our tables. Most are
+Do read the card on the right, **Who is left out of flights**. A flight is left out when its plane isn't in `planes.csv` or its weather isn't in
+`weather.csv`. That costs us 1,061 of the 6,736 flights: 1,034 have no plane, and the other 27 have no weather. They aren't just any flights: 91% of them have the airline *other*, which stands for the smaller airlines of our tables. Most are
 flights of Envoy (`MQ`) and American (`AA`). So **this model can't say much about Envoy**. We accept that here and remember it.
 
 Click **Continue to Columns**.
@@ -107,7 +107,7 @@ these 16 columns:
 | flights | `sched_dep_time`, `minute`, `sched_arr_time`, `flight` | They say the same as another column (we keep `hour`), or only number something |
 | flights | `month`, `day` | Parts of the date. The model can't have learned anything about a month it has never seen |
 | weather | `month`, `day`, `hour` | The same |
-| weather | `wind_gust` | Almost empty |
+| weather | `wind_gust` | Mostly empty: 4,720 of 6,178 rows |
 | planes | `speed` | Almost empty |
 
 With the first five, the model would look excellent and be useless, because you want the answer before the plane leaves.

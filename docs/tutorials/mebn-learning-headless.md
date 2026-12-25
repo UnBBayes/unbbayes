@@ -1,8 +1,7 @@
 # Learn an MTheory from data, end to end, without a window
 
-<!-- #2583 (E4, headless half). Outputs below: a run on main at f9f8b97f (E1 #2715 merged) with this page,
-     core 4.50.0 and MEBN plug-in 1.23.0 in the bridge jar, Java 21. Run again from a clone of the tag
-     mebn-learning-v0.2.0 with the published jar on 2026-12-23: the same answers. -->
+<!-- #2583 (E4, headless half). Outputs below: a run on 2026-12-25 of the release branch of 0.3.0, version set to
+     0.3.0, with a bridge jar built from it (core 4.50.0, MEBN plug-in 1.23.1), Java 21. -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal, in one command. It starts from an MTheory whose
 answers you know, draws data from it, learns a new MTheory from the data alone, saves it as a file the MEBN editor
@@ -26,7 +25,7 @@ Clone the release's tag, not `main`: `setup-java` downloads the jar of the versi
 versions have one. Git's note about a "detached HEAD" is normal.
 
 ```sh
-git clone --depth 1 --branch mebn-learning-v0.2.0 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
 ```
 
@@ -50,25 +49,12 @@ uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/Veh
 ```
 
 ```text title="Output"
-wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
+wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (0 failed)
 ```
 
 It takes about 20 seconds. Most of it is the questions of the report, each asked of both MTheories by its own Java
 process. Run it again with the same seed into another folder and every file but `cost.json` and `logs/` is the same,
 byte for byte.
-
-!!! tip "It says 3 failed instead of 1 failed?"
-    That happens on a computer with less than 16 GB of memory. By default Java takes a quarter of the memory, and
-    UnBBayes refuses a question whose tables might not fit in that. The learned MTheory is the same; only the report's
-    questions are affected. Let Java use 4 GB, delete the folder `vi-run`, and run the command again in the same terminal
-    window:
-
-    - macOS and Linux: `export JAVA_TOOL_OPTIONS=-Xmx4g`
-    - Windows (PowerShell): `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"`
-
-    The setting counts only in that terminal window. Java may print a line that starts with
-    `Picked up JAVA_TOOL_OPTIONS`; that's normal. This was tried on a Linux computer with 8 GB, where the run used less
-    than 1 GB.
 
 ## 2. What it made
 
@@ -88,7 +74,7 @@ and memory.
 ## 3. Read the report
 
 `vi-run/report.md` has three parts. The numbers below are from the run above; the questions were answered by UnBBayes
-core 4.50.0 with the MEBN plug-in 1.23.0, by exact inference on the junction tree.
+core 4.50.0 with the MEBN plug-in 1.23.1, by exact inference on the junction tree.
 
 **(a) Structure.** Each arc of the original is found, missing, or reached by another path; arcs the learner added
 are listed too:
@@ -119,24 +105,23 @@ ground node of the sample, as total variation (TV, 0 is equal, 1 is as far apart
 
 `MTI` and `Speed` have two arguments (an object and a time step), and this part covers only nodes with one.
 
-**(c) Questions.** Each question is asked of both MTheories on the sampled population, with no findings. The facts in
+**(c) Questions.** Each question is asked of both MTheories on the sampled population, with no findings. Both get the
+links between the rows, such as which region an object is in. The facts in
 `VehicleIdentification.plm`, the example's own knowledge base, are not used: the data weren't sampled from them.
 
 | question | original | learned | TV |
 |---|---|---|---|
 | TerrainType(r1): OffRoad, Road, VeryRough | 0.30, 0.50, 0.20 | 0.21, 0.67, 0.12 | 0.1667 |
 | Weather(r1): Clear, Cloudy | 0.75, 0.25 | 0.86, 0.14 | 0.1136 |
-| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0.10, 0.45, 0.45 | 0.12, 0.87, 0.01 | 0.4410 |
+| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0.10, 0.45, 0.45 | 0.09, 0.42, 0.49 | 0.0419 |
 | GISReport(p1): OffRoad, Road, VeryRough | 0.325, 0.45, 0.225 | 0.24, 0.59, 0.17 | 0.1385 |
-| ImageTypeReport(p1) | 0.70, 0.15, 0.15 | CELL_CAP_EXCEEDED | - |
+| ImageTypeReport(p1): NonVehicle, Tracked, Wheeled | 0.17, 0.40, 0.43 | 0.15, 0.36, 0.48 | 0.0526 |
 
-A question that fails is a row of the report, not a crash. Here the learned MTheory's network for
-`ImageTypeReport(p1)` needs a table larger than exact inference can build; `report.json` has UnBBayes' message,
-with the size. The learned numbers come from one world of 60 objects; more data brings them closer.
+A question that fails is a row of the report with an error, not a crash. None failed here. The learned numbers come from one world of 60 objects; more data brings them closer.
 
-**Known limit.** If you give `compare` questions of your own, many strong findings that contradict each other can give a
-wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The questions of this report have no
-findings, and `mebn-learning query` (step 4) is not affected.
+**Known limit.** In the MEBN window of an UnBBayes before 4.51.1, many strong findings that contradict each other can give a
+wrong answer with no error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). It counts if you open the learned MTheory
+there. The answers of MEBN Learning itself, on this page, are checked.
 
 ## 4. Ask a question of your own
 
@@ -173,8 +158,8 @@ gives their original names in the same order.
 ## 5. Your own MTheory
 
 Give `e2e` another MTheory and a population for it. The population names each entity type's instances and gives
-the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/sampling.md)
-has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/e2e.md) every
+the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md)
+has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md) every
 option and exit code. Keep the population small at first: the questions ground the whole MTheory on it.
 
 ## Next steps

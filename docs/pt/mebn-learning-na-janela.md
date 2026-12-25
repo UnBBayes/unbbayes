@@ -2,9 +2,7 @@
 
 <!-- #3024 (antes #2583). Figuras e números: tools/docs-screenshots/MebnLearningCheck.java, que aperta os botões da própria janela, com a semente 7. -->
 
-!!! note "Chega no MEBN Learning 0.3.0"
-    Esta página descreve uma versão que ainda não foi publicada. Para a versão publicada, com o item de menu *Aprender MTheory a partir
-    de dados... (prévia)*, leia [esta página como era na 0.2.0](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/docs/pt/mebn-learning-na-janela.md).
+*Você ainda tem a 0.2.0, com o item de menu "Aprender MTheory a partir de dados... (prévia)"? Leia [esta página como era na 0.2.0](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/docs/pt/mebn-learning-na-janela.md).*
 
 Até onde dá para confiar em um modelo aprendido de dados? Um jeito de descobrir é usar um modelo cujas respostas você conhece. O UnBBayes gera
 dados a partir dele, põe o modelo de lado e aprende um novo só com esses dados. Depois você compara os dois.
@@ -19,17 +17,18 @@ aprender com dados que você já tem, leia [Aprender uma MTheory dos seus dados 
 
 ## O que você precisa
 
-1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN 1.22.0 ou mais novo ([Instalar](instalar.md)).
-2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.3.0-dist.zip` da versão *mebn-learning 0.3.0*, na
-   [página de versões do UnBBayes](https://github.com/UnBBayes/unbbayes/releases). Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes.
+1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
+   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.23.3`, descompacte o novo nela e apague a pasta do antigo.
+2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.3.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.0).
+   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se você tem a 0.2.0, apague antes a pasta `unbbayes.learning.mebn-0.2.0` que está nela.
 3. **O [uv](https://docs.astral.sh/uv/getting-started/installation/),** um instalador gratuito de programas em Python. Quem aprende é um pequeno
    programa separado, que o UnBBayes instala com ele.
 4. **O exemplo.** Crie uma pasta e salve nela estes quatro arquivos. Se o navegador mostrar o texto em vez de salvar, use *Salvar página como* e mantenha o nome.
-    - O modelo: [VehicleIdentification.ubf](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/mebn/VehicleIdentification/VehicleIdentification.ubf) e
-      [VehicleIdentification.owl](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/mebn/VehicleIdentification/VehicleIdentification.owl). Uma MTheory é sempre esses dois arquivos juntos.
+    - O modelo: [VehicleIdentification.ubf](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/examples/mebn/VehicleIdentification/VehicleIdentification.ubf) e
+      [VehicleIdentification.owl](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/examples/mebn/VehicleIdentification/VehicleIdentification.owl). Uma MTheory é sempre esses dois arquivos juntos.
     - Duas **populações**, que dizem para quais coisas gerar dados:
-      [uma com 400 objetos](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.learning.mebn/samples/vehicle-identification-400.population.json) e
-      [uma com 60](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json).
+      [uma com 400 objetos](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/modules/unbbayes.learning.mebn/samples/vehicle-identification-400.population.json) e
+      [uma com 60](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.0/modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json).
 
 Neste modelo, cada objeto está em uma região e tem relatos sobre ele. O terreno da região diz algo sobre o tipo do objeto: um veículo de
 esteiras (*Tracked*), um de rodas (*Wheeled*) ou nenhum veículo (*NonVehicle*).
@@ -42,6 +41,7 @@ Escolha **Ferramentas > Aprendizado MEBN...**.
 ![A página inicial: Aprender dos seus dados e Testar o aprendiz](../assets/tutorials/mebn-learning-own-data-pt/dark/01-start.png#only-dark)
 
 Na primeira vez, um cartão diz que falta o programa que aprende. Clique em **Instalar** e espere o cartão sumir.
+Se você tem o programa da 0.2.0, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.3.0**.
 
 Depois clique em **Escolher uma MTheory…** e escolha `VehicleIdentification.ubf`. Se houver uma MTheory aberta no UnBBayes, a janela propõe essa. Cinco passos
 aparecem à esquerda.
@@ -150,9 +150,9 @@ Com mais dados, as probabilidades aprendidas chegam bem mais perto, e mais um ar
 3. **Teste antes de confiar.** Um teste com uma população do tamanho das suas tabelas mostra o que esperar dessa quantidade de dados.
 
 **Com um modelo seu,** escolha o `.ubf` dele e uma população para ele. O
-[sampling.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/sampling.md), em inglês, diz como escrever uma. Comece com uma pequena.
+[sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md), em inglês, diz como escrever uma. Comece com uma pequena.
 
-**Limite conhecido.** Na janela MEBN, muitas evidências fortes que se contradizem podem dar uma resposta errada, sem
-erro, e evidências demais que concordam entre si podem mostrar NaN ou zeros em vez de uma resposta ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)).
+**Limite conhecido.** Na janela MEBN de um UnBBayes anterior ao 4.51.1, muitas evidências fortes que se contradizem podem dar uma resposta errada, sem
+erro ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). As respostas do próprio MEBN Learning são conferidas.
 
 Mais sobre os números: [o mesmo com comandos](mebn-learning-sem-janela.md#3-leia-o-relatório) explica cada parte do relatório.
