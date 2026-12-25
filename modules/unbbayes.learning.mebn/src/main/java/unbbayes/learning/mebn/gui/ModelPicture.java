@@ -666,7 +666,7 @@ final class ModelPicture extends JPanel {
 		g.setFont(getFont());
 		for (Map.Entry<String, Rectangle2D> t : titles.entrySet()) {
 			g.setColor(p.mutedText());
-			g.drawString(fit(t.getKey(), g.getFontMetrics(), t.getValue().getWidth()), (float) t.getValue().getX(), (float) t.getValue().getY() + 13);
+			g.drawString(fit(t.getKey(), g.getFontMetrics(), titleRoom(t.getKey())), (float) t.getValue().getX(), (float) t.getValue().getY() + 13);
 		}
 		for (int i = 0; i < arcs.size(); i++) {
 			if (i != selected) {
@@ -688,6 +688,11 @@ final class ModelPicture extends JPanel {
 			sign(g, arcs.get(selected), true);
 		}
 		g.dispose();
+	}
+
+	/** What a table's name may take of its frame. More than its own width: a scaled display draws a text a little wider than it is measured here. */
+	double titleRoom(String table) {
+		return groups.get(table).box.getWidth() - PAD - 2;
 	}
 
 	/** A node card of Core's canvas, with the colour of a chance node at its left. */
