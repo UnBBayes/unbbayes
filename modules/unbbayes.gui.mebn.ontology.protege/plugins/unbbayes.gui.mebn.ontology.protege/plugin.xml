@@ -6,7 +6,7 @@
     <requires>
         <!-- 4.50.0: the oldest core this version is tested with; ReadingWarnings uses its LoadWarningsDialog (#3333) -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible" />
-        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.16.13"/>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.24.0" match="greater-or-equal"/>
     </requires>
     <runtime>
        	<!-- Because dist.xml creates the resources folder, we must include it -->
