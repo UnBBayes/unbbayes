@@ -182,7 +182,6 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
     if kwargs.pop("capture_output", False):
         kwargs |= {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
     process = None
-    global _running
 
     def stop() -> None:
         if process is not None:
@@ -192,7 +191,8 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
     try:
         try:
             with cancel.later():
-                process = _running = subprocess.Popen(cmd, **kwargs)
+                process = subprocess.Popen(cmd, **kwargs)
+                ends_with_us.add(process)
             out, err = process.communicate(timeout=timeout)
         except Exception:  # the time limit
             with cancel.later():
@@ -204,7 +204,7 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
         stop()
         raise
     finally:
-        _running = None
+        ends_with_us.discard(process)
     return subprocess.CompletedProcess(cmd, process.returncode, out, err)
 
 
@@ -215,7 +215,7 @@ GRACE_SECONDS = 5  # as long as UnBBayes waits after its Cancel
 EXIT_WITHOUT_STARTER = 130  # nobody reads it; the same as after a cancel
 
 _with_starter = False
-_running: subprocess.Popen | None = None  # what `run_program` waits for
+ends_with_us: set = set()  # the processes the main thread may be waiting for; each has a `kill`
 
 
 def end_with_starter() -> None:
@@ -263,12 +263,11 @@ def _stop_after(sign: int) -> None:
 def _ask_main_thread() -> None:
     if hasattr(signal, "pthread_kill"):  # sent to that thread, it also ends its waiting
         signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
-    else:  # Windows: the thread sees it when it stops waiting for the program that `_end_running` ends
+    else:  # Windows: the thread sees it when it stops waiting for what `_end_running` ends
         _thread.interrupt_main(signal.SIGTERM)
 
 
 def _end_running() -> None:
-    running = _running
-    if running is not None:
+    for process in list(ends_with_us):
         with suppress(OSError):  # it has ended
-            running.kill()
+            process.kill()
