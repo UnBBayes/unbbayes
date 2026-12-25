@@ -12,6 +12,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -23,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -6550,7 +6552,8 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		try {
 			// initialize ordinary variable cache
-			this.setOrdinaryVariableCache(new HashMap<>());
+			// by the full name, "MFrag.variable": two variables of the same name are equal, and their hash codes can be equal too (#252)
+			this.setOrdinaryVariableCache(new TreeMap<OrdinaryVariable, OWLIndividual>(Comparator.comparing(OrdinaryVariable::toString)));
 		} catch (Exception e) {
 			Debug.println(getClass(), e.getMessage(), e);
 		}
