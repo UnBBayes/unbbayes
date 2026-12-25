@@ -50,6 +50,35 @@ def test_the_known_values_are_those_of_the_asked_thing_and_of_what_is_linked_to_
     ]
 
 
+def test_a_relation_that_is_false_joins_nothing(tmp_path):
+    run = _run(tmp_path)
+    near = [{"node": "isNear", "arguments": ["h1", h], "state": s} for h, s in (("h2", "false"), ("h3", "true"))]
+    run.links.extend(near)
+    assert {f["arguments"][0] for f in askboth.near_by(run, "Price", "h1")} == {"h1", "h3", "t1"}
+
+
+def test_a_value_that_the_population_gives_is_refused(tmp_path):
+    """Only the original is told it, so the distance would say nothing about the learner."""
+    run = _run(tmp_path)
+    run.links.append({"node": "Climate", "arguments": ["t1"], "state": "wet"})
+    with pytest.raises(compare.InputError, match="the population gives Climate of t1"):
+        askboth.check(run, "Climate", "t1")
+    askboth.check(run, "Climate", "t2")  # this one was drawn
+
+
+def test_each_limit_goes_where_it_belongs_and_a_missing_folder_is_found_first(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(compare, "read_run", lambda _: _run(tmp_path))
+    monkeypatch.setattr(compare, "headless_runner", lambda *limits: seen.append(limits))
+    monkeypatch.setattr(askboth, "ask", lambda *_: {"asked": True})
+    more = {"classpath": "cp", "java": "j", "max_cells": 5, "timeout_ms": 7}
+    askboth.ask_file(tmp_path, "Price", "h1", tmp_path / "both.json", **more)
+    assert seen == [("cp", "j", 5, 7)]
+    with pytest.raises(ValueError, match="no such folder"):
+        askboth.ask_file(tmp_path, "Price", "h1", tmp_path / "none" / "both.json", **more)
+    assert len(seen) == 1  # no Java was started
+
+
 @pytest.mark.parametrize(
     ("node", "entity", "says"),
     [
@@ -115,6 +144,15 @@ def test_the_learned_answer_is_in_the_originals_states(tmp_path):
         "tv": 0.1,
     }
     assert askboth._side_by_side(_run(tmp_path), "Price", never_drawn)["learned"] == [0.0, 1.0]
+
+
+@pytest.mark.parametrize("failed", [["original"], ["learned"], ["original", "learned"]])
+def test_each_model_without_an_answer_says_why(tmp_path, failed):
+    row = {k: {"states": ["x"], "marginals": [1.0]} for k in ("original", "learned")}
+    row.update({k: {"error": {"code": "TIMEOUT", "message": k}} for k in failed})
+    assert askboth._side_by_side(_run(tmp_path), "Price", row) == {
+        "error": {k: {"code": "TIMEOUT", "message": k} for k in failed}
+    }
 
 
 def test_states_that_dont_match_are_no_answer(tmp_path):

@@ -24,10 +24,13 @@ SCHEMA = "mebn-learning/ask-both/1"
 
 def near_by(run: compare.Run, node: str, entity: str) -> list[dict]:
     """The findings of the second question: what the run drew for ``entity`` and for everything that one link joins to it,
-    without the asked value itself. Only attributes that the learned model has too, or it couldn't be told."""
+    without the asked value itself. Only attributes that the learned model has too, or it couldn't be told. A relation that is
+    false joins nothing: ``queries.json`` has those as well."""
     entities = run.mapping["entities"]
     things = {entity}
     for link in run.links or ():
+        if link["state"] == "false":
+            continue
         joined = [x for x in (*link["arguments"], link["state"]) if x in entities]
         if entity in joined:
             things.update(joined)
@@ -55,6 +58,10 @@ def check(run: compare.Run, node: str, entity: str) -> None:
         raise compare.InputError(f"the population has no {entity}")
     if row[0] != type_of[node]:
         raise compare.InputError(f"{node} is a column of {type_of[node]}, and {entity} is one of {row[0]}")
+    if any(link["node"] == node and link["arguments"] == [entity] for link in run.links):
+        raise compare.InputError(
+            f"the population gives {node} of {entity}, so the original model would only repeat it. Ask about a value that was drawn"
+        )
 
 
 def _side_by_side(run: compare.Run, node: str, row: Mapping) -> dict:
@@ -116,6 +123,8 @@ def ask_file(
     try:
         run = compare.read_run(Path(run_dir))
         check(run, node, entity)
+        if not Path(out).absolute().parent.is_dir():  # before both models have answered
+            raise compare.InputError(f"{Path(out).absolute().parent}: no such folder")
         answers = ask(run, node, entity, runner or compare.headless_runner(classpath, java, max_cells, timeout_ms))
     except compare.InputError as e:
         raise ValueError(str(e)) from None
