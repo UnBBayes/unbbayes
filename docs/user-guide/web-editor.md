@@ -15,6 +15,20 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
+## What's new in 1.3.0
+
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
+
+- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
+  decisions each one shows the best expected utility you can still reach (#3531).
+  A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
+- **Corrected numbers in influence diagrams** (#3488, #3491): up to 1.2.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
+  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
+  If you used such numbers from 1.2.0 or earlier, open the network again and check them.
+- **You can rule out one option of a decision** (#3675), and the others stay open.
+- **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
+
 ## What's new in 1.2.0
 
 - **Sign in, and your networks are yours** (#1347, #1349). On a server with sign-in, a network belongs to the account that made it, and nobody
@@ -35,14 +49,22 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **More people behind one internet connection** (#3592): limits count each person, and an editor that finds no room says so and connects by itself later.
 - **Open a gallery model or a file on the web** (#1800): **From the gallery or a URL…**, on the start page and in the **File** menu. Each model shows its licence
   and its source first. [Step 4 of the tutorial](../tutorials/web-build.md#4-bring-files-in-take-them-out-print) opens one.
-- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), a decision already made says which option was chosen
-  (#3521), and with several decisions each one shows the best expected utility you can still reach (#3531).
-  A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
-- **Corrected numbers in influence diagrams** (#3488, #3491): in 1.1.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
-  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
-  If you used such numbers from 1.1.0, open the network again and check them.
+- **Influence diagrams:** a decision already made says which option was chosen (#3521), and with several decisions a utility is left out less often (#3531).
+  These numbers can change from 1.1.0. [Known limits](#known-limits-of-120) says when they can still be wrong.
 - **For operators:** sign-in is off until you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), and with it off
   the server works as before. The update adds tables to the database, so make a backup first.
+
+### Known limits of 1.2.0
+
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them.
+
+- **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
+- **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
+- **An option that the evidence rules out** shows an expected utility of 0 and can be marked as the best one (#3490). Check whether the option is possible with your evidence.
+- **Several open decisions.** Expected utilities can be wrong, with evidence (#3528) and sometimes without (#3531). Make the decisions in their order, and enter what is known by then.
+- **Ruling out one option of a decision** is refused with a message that the evidence is too improbable (#3675), although other options are left. No wrong number is shown. Choose an option instead.
+- **A utility with no connection to a decision** isn't counted (#3491). The best option stays the same.
+- **Evaluation:** a target state that can't happen counts as never recognized, so the PCC is too low, and the exact method fails (#3803). Remove that state first.
 
 ## What's new in 1.1.0
 

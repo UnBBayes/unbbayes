@@ -10,7 +10,7 @@ network in your account and share it. It takes about twenty minutes. The
 *Em português: [Sua primeira rede no navegador](../pt/tutorial-web.md).*
 
 Before you start, run the web editor on your computer: unzip the release's compose file and run
-`docker compose up`, or run `java -jar unbbayes-web-1.1.0.jar` with Java 21 (see
+`docker compose up`, or run `java -jar unbbayes-web-1.2.0.jar` with Java 21 (see
 [Start it](../user-guide/web-editor.md#start-it)). Then open <http://localhost:8080/>.
 
 **Or try it online** at <https://web.unbbayes.org>: nothing to install. Look at the right end of its top bar:

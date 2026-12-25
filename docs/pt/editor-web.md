@@ -14,6 +14,20 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
     as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
 
+## Novidades da 1.3.0
+
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120).
+
+- **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
+  decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
+  Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
+- **Números corrigidos em diagramas de influência** (#3488, #3491): até a 1.2.0, P(evidência) e as probabilidades dos nós de chance ficavam erradas enquanto uma
+  decisão estava em aberto e a evidência dependia dela (um estado observado podia mostrar 50%), e uma utilidade sem ligação com a decisão não era contada.
+  Se você usou esses números da 1.2.0 ou de uma versão anterior, abra a rede de novo e confira.
+- **Você pode descartar uma opção de uma decisão** (#3675), e as outras continuam em aberto.
+- **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
+- **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
+
 ## Novidades da 1.2.0
 
 - **Entre na sua conta, e as suas redes são suas** (#1347, #1349). Em um servidor com login, a rede pertence à conta que a criou, e ninguém
@@ -34,14 +48,22 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **Mais pessoas na mesma conexão de internet** (#3592): os limites contam cada pessoa, e um editor que não encontra lugar avisa e se conecta sozinho depois.
 - **Abra um modelo da galeria ou um arquivo da web** (#1800): **Da galeria ou de uma URL…**, na página inicial e no menu **Arquivo**. Cada modelo mostra antes a
   licença e a fonte. O [passo 4 do tutorial](tutorial-web-construir.md#4-traga-arquivos-leve-arquivos-imprima) abre um.
-- **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490), uma decisão já tomada diz qual opção foi escolhida
-  (#3521) e, com várias decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
-  Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
-- **Números corrigidos em diagramas de influência** (#3488, #3491): na 1.1.0, P(evidência) e as probabilidades dos nós de chance ficavam erradas enquanto uma
-  decisão estava em aberto e a evidência dependia dela (um estado observado podia mostrar 50%), e uma utilidade sem ligação com a decisão não era contada.
-  Se você usou esses números da 1.1.0, abra a rede de novo e confira.
+- **Diagramas de influência:** uma decisão já tomada diz qual opção foi escolhida (#3521) e, com várias decisões, uma utilidade fica de fora com menos frequência (#3531).
+  Esses números podem mudar em relação à 1.1.0. [Limites conhecidos](#limites-conhecidos-da-120) diz quando eles ainda podem estar errados.
 - **Para quem opera servidores:** o login fica desligado até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor) e, com ele desligado,
   o servidor funciona como antes. A atualização cria tabelas no banco de dados, então faça uma cópia de segurança antes.
+
+### Limites conhecidos da 1.2.0
+
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige.
+
+- **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
+- **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
+- **Uma opção que a evidência exclui** mostra utilidade esperada 0 e pode ser marcada como a melhor (#3490). Confira se a opção é possível com as suas evidências.
+- **Várias decisões em aberto.** As utilidades esperadas podem estar erradas, com evidência (#3528) e às vezes sem (#3531). Tome as decisões na ordem delas e informe o que já se sabe em cada momento.
+- **Descartar uma opção de uma decisão** é recusado, com a mensagem de que a evidência é improvável demais (#3675), embora restem outras opções. Nenhum número errado aparece. Em vez disso, escolha uma opção.
+- **Uma utilidade sem ligação com uma decisão** não é contada (#3491). A melhor opção continua a mesma.
+- **Avaliação:** um estado do alvo que não pode acontecer conta como nunca reconhecido, então a PCC fica baixa demais, e o método exato falha (#3803). Remova esse estado antes.
 
 ## Novidades da 1.1.0
 
