@@ -122,9 +122,8 @@ amostrados a partir deles.
 
 Uma pergunta que falha é uma linha do relatório com um erro, não uma queda do programa. Aqui nenhuma falhou. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
 
-**Limite conhecido.** Se você der ao `compare` perguntas suas, muitas evidências fortes que se contradizem podem dar uma
-resposta errada, sem erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas deste relatório não têm
-evidências, e o `mebn-learning query` (passo 4) não é afetado.
+**Perguntas suas, com evidências.** O `compare` confere cada resposta, também quando muitas evidências fortes se contradizem. Se não consegue
+conferir uma, o relatório diz isso e não dá resposta. Na 0.2.0, uma pergunta assim podia receber uma resposta errada, sem erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)).
 
 ## 4. Faça uma pergunta sua
 

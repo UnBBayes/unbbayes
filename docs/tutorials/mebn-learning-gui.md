@@ -151,7 +151,7 @@ run each size a few times.
 **With a model of your own,** choose its `.ubf` and a population for it.
 [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md) says how to write one. Keep it small at first.
 
-**Known limit.** In the MEBN window, many strong findings that contradict each other can give a wrong answer with no
-error, and very many findings that agree can show NaN or zeros instead of an answer ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)).
+**Known limit, only with an UnBBayes before 4.51.1.** In the MEBN window, many strong findings that contradict each other can give a wrong
+answer with no error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). A newer UnBBayes doesn't have this problem.
 
 More about the numbers: [the same with commands](mebn-learning-headless.md#3-read-the-report) explains each part of the report.
