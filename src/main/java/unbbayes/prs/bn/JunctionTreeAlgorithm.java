@@ -3663,6 +3663,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	private void showWithoutFindings() {
+		if (getNet().firstInitialization) {
+			// nothing was calculated since the compilation, so the nodes have no copy to go back to yet, and the junction tree
+			// still has the probabilities without findings (#3883)
+			getNet().updateMarginals();
+			getNet().copyMarginal();
+		}
 		for (Node node : getNet().getNodesCopy()) {
 			if (node instanceof TreeVariable) {
 				showWithoutFindings((TreeVariable) node);
