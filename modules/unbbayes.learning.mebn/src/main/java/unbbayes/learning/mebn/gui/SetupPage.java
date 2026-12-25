@@ -43,6 +43,9 @@ final class SetupPage extends JPanel {
 
 		void changeFolder();
 
+		/** Asks the program again. */
+		void tryAgain();
+
 		/** The seed is another, and with it the folder. */
 		void seedChanged();
 	}
@@ -99,10 +102,18 @@ final class SetupPage extends JPanel {
 		if (setup.isBusy()) {
 			return say.get("setup.reading");
 		}
+		CheckSetup.Problem model = setup.getModelProblem(), population = setup.getPopulationProblem();
+		if (model != null) {
+			return say.get(model.refused ? "setup.modelBad" : "setup.modelNotRead");
+		}
+		if (population != null) {
+			return say.get(population.refused ? "setup.populationBad" : "setup.populationNotRead");
+		}
 		List<String> problems = setup.request().problems();
-		return say.get(!problems.isEmpty() ? problems.get(0)
-				: setup.getModelProblem() != null ? "setup.modelBad"
-						: setup.isNothingToLearn() ? "setup.nothing" : !setup.isReady() ? "setup.populationBad" : "setup.ready");
+		if (!problems.isEmpty()) {
+			return say.get("problemPopulation".equals(problems.get(0)) ? "setup.populationFirst" : problems.get(0));
+		}
+		return say.get(setup.isNothingToLearn() ? "setup.nothing" : !setup.isReady() ? "setup.populationBad" : "setup.ready");
 	}
 
 	/** @return whether a run can start */
@@ -149,10 +160,27 @@ final class SetupPage extends JPanel {
 		return l;
 	}
 
-	/** Why the program refused a file, whose folder is in the tooltip of its name. */
-	private String reason(String said, File file) {
-		String dir = file.getAbsoluteFile().getParent();
-		return Ui.escape(said.isEmpty() ? say.get("checkFailedText") : dir == null ? said : said.replace(dir + File.separator, "")).replace("\n", "<br>");
+	/** What is wrong with a file in our words, and below them the program's, which may be in another language. The file's folder is in the tooltip of its name. */
+	private void problem(List<JComponent> parts, String name, CheckSetup.Problem problem, String refused, String notRead, File file) {
+		parts.add(flowing(name, Ui.escape(say.get(problem.refused ? refused : notRead)), true));
+		String dir = file.getAbsoluteFile().getParent(), words = dir == null ? problem.words : problem.words.replace(dir + File.separator, "");
+		if (!problem.refused && problem.exit != null) {
+			words = say.format("setup.ended", problem.exit.toString()) + (words.isEmpty() ? "" : "\n" + words);
+		}
+		if (!words.isEmpty()) {
+			JLabel said = muted(name + "Words", "");
+			Ui.flow(said, Ui.escape(words).replace("\n", "<br>"));
+			parts.add(Ui.gap(4));
+			parts.add(said);
+		}
+		if (!problem.refused) {
+			parts.add(Ui.gap(8));
+			parts.add(Ui.row(0, act(Ui.button(say.get("tryAgain")), "tryAgain", null, new Runnable() {
+				public void run() {
+					actions.tryAgain();
+				}
+			}), Ui.push()));
+		}
 	}
 
 	// ---- the model
@@ -196,7 +224,7 @@ final class SetupPage extends JPanel {
 			}
 		} else if (setup.getModelProblem() != null) {
 			parts.add(Ui.gap(8));
-			parts.add(flowing("modelProblem", reason(setup.getModelProblem(), setup.getModel()), true));
+			problem(parts, "modelProblem", setup.getModelProblem(), "setup.modelBad", "setup.modelNotRead", setup.getModel());
 		} else {
 			parts.add(Ui.gap(8));
 			parts.add(flowing("modelReading", Ui.escape(say.get("setup.reading")), false));
@@ -213,7 +241,7 @@ final class SetupPage extends JPanel {
 			if (names == null) {
 				by.put(why, names = new StringBuilder());
 			}
-			names.append(names.length() == 0 ? "" : ", ").append(arc.isNull("parent") ? arc.optString("arc") : arc.getString("parent") + " → " + arc.optString("child"));
+			names.append(names.length() == 0 ? "" : ", ").append(arc.isNull("parent") ? arc.optString("arc") : arc.getString("parent") + "\u00A0→\u00A0" + arc.optString("child"));
 		}
 		StringBuilder all = new StringBuilder();
 		for (Map.Entry<String, StringBuilder> one : by.entrySet()) {
@@ -233,7 +261,7 @@ final class SetupPage extends JPanel {
 		if (file == null) {
 			parts.add(flowing("populationNone", Ui.escape(say.get("setup.populationNone")), false));
 		} else if (setup.getPopulationProblem() != null) {
-			parts.add(flowing("populationProblem", reason(setup.getPopulationProblem(), file), true));
+			problem(parts, "populationProblem", setup.getPopulationProblem(), "setup.populationRefused", "setup.populationNotRead", file);
 		} else if (found != null) {
 			List<Object[]> rows = new ArrayList<Object[]>();
 			for (JSONObject thing : TablesCheck.objects(found.getJSONArray("things"))) {
@@ -253,7 +281,7 @@ final class SetupPage extends JPanel {
 			}
 		}), Ui.push()));
 		if (file != null) {
-			JLabel from = muted("populationFile", say.format("setup.populationFrom", file.getName()));
+			JLabel from = muted("populationFile", say.format(found != null ? "setup.populationFrom" : "setup.populationFile", file.getName()));
 			from.setToolTipText(Ui.escaped(file.getPath()));
 			parts.add(Ui.gap(8));
 			parts.add(from);

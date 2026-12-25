@@ -84,7 +84,7 @@ public class SetupPageTest extends OwnTablesCase {
 		assertTrue(canClick("main"));
 		assertNull("only when asked", text("reasons"));
 		click("whyNot");
-		assertEquals("Speed \u2192 MTI: more than one chain of links leads from one to the other at once.Speed \u2192 Speed: it depends on itself, such as at the step before.",
+		assertEquals("Speed\u00A0\u2192\u00A0MTI: more than one chain of links leads from one to the other at once.Speed\u00A0\u2192\u00A0Speed: it depends on itself, for example at the step before.",
 				text("reasons").replace("\n", ""));
 		population("p60.json");
 		assertHas("Region", "Object", "60 + 120", "TimeStep", "Ready.", "From p60.json.");
@@ -97,7 +97,7 @@ public class SetupPageTest extends OwnTablesCase {
 	public void withoutAPopulationItAsksForOne() throws Exception {
 		check("VehicleIdentification.ubf", "ok");
 		assertTrue(text("populationNone").startsWith("Choose a population file"));
-		assertEquals("Choose the population file (.json): which individuals to sample.", text("status"));
+		assertEquals("Choose a population file to go on.", text("status"));
 		assertFalse(canClick("main"));
 	}
 
@@ -105,7 +105,7 @@ public class SetupPageTest extends OwnTablesCase {
 	public void itSaysWhatThePopulationLeavesOut() throws Exception {
 		check("VehicleIdentification.ubf", "ok");
 		population("no-links.json");
-		assertEquals("This population doesn't say Location, ReportedObject and ReportedRegion. They are drawn like an attribute, and link nothing.", text("notGiven"));
+		assertEquals("This population doesn't give Location, ReportedObject and ReportedRegion. They are drawn like attributes, so they link nothing.", text("notGiven"));
 		assertEquals("The learner can express 1 of the 8 arcs.", text("learnable"));
 		assertTrue(canClick("main"));
 		population("one-link-missing.json");
@@ -124,15 +124,39 @@ public class SetupPageTest extends OwnTablesCase {
 	public void itSaysWhichFileCantBeRead() throws Exception {
 		check("VehicleIdentification.ubf", "ok");
 		population("wrong-type.json");
-		assertEquals("wrong-type.json: the model has no entity type 'Planet'; it has Object, Region, Report, TimeStep", text("populationProblem"));
+		assertEquals("wrong-type.json: the model has no entity type 'Planet'; it has Object, Region, Report, TimeStep", text("populationProblemWords"));
+		assertEquals("our words first, in the window's language", "This file can't be used as a population for this model.", text("populationProblem"));
+		assertEquals("This population can't be used.", text("status"));
+		assertEquals("From wrong-type.json.", text("populationFile"));
+		assertNull("asking again changes nothing", on(() -> Ui.named(w, "tryAgain")));
 		assertEquals("the model is fine", "7 attributes to learn, 8 arcs between them.", text("toLearn"));
 		assertFalse(canClick("main"));
 		answer(file("Broken.ubf"));
 		click("changeModel");
-		assertTrue(text("modelProblem").startsWith("Broken.ubf: no PrOwl"));
+		assertEquals("This model can't be used.", text("modelProblem"));
+		assertEquals("This model can't be used.", text("status"));
+		assertTrue(text("modelProblemWords").startsWith("Broken.ubf: no PrOwl"));
 		assertEquals("MEBN Learning: Broken", on(() -> w.getTitle()));
 		assertNull(text("toLearn"));
 		assertFalse(canClick("main"));
+	}
+
+	/** The program can fail for reasons of its own: that doesn't make the model bad, and it can be asked again. */
+	@Test
+	public void aFailureWithoutAReasonDoesntBlameTheModel() throws Exception {
+		File fails = file("describe-fails");
+		check("VehicleIdentification.ubf", "ok");
+		assertEquals("The model couldn't be read just now.", text("modelProblem"));
+		assertEquals("The model couldn't be read just now.", text("status"));
+		assertEquals("mebn-learning ended with code 1.MemoryError", text("modelProblemWords").replace("\n", ""));
+		assertFalse(canClick("main"));
+		click("tryAgain");
+		assertEquals("still", "The model couldn't be read just now.", text("modelProblem"));
+		assertTrue(fails.delete());
+		click("tryAgain");
+		assertNull(text("modelProblem"));
+		assertEquals("7 attributes to learn, 8 arcs between them.", text("toLearn"));
+		assertEquals("Choose a population file to go on.", text("status"));
 	}
 
 	@Test

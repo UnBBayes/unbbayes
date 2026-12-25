@@ -20,13 +20,29 @@ final class CheckSetup {
 
 	static final long FIRST_SEED = 1;
 
+	/** Why there is no description. */
+	static final class Problem {
+		/** Whether the program refused the file and said why. Else it failed, which says nothing about the file and may go well the next time. */
+		final boolean refused;
+		/** The program's words: its reason, or the last line that it wrote; may be empty. */
+		final String words;
+		/** How it ended, or null when it couldn't start. */
+		final Integer exit;
+
+		Problem(boolean refused, String words, Integer exit) {
+			this.refused = refused;
+			this.words = words;
+			this.exit = exit;
+		}
+	}
+
 	/** What the program said about one model and population. */
 	private static final class Answer {
 		JSONObject described;
 		/** Whether the numbers are those of the population, too. */
 		boolean withPopulation;
-		String modelProblem;
-		String populationProblem;
+		Problem modelProblem;
+		Problem populationProblem;
 	}
 
 	private final File model;
@@ -127,13 +143,13 @@ final class CheckSetup {
 		return answer.withPopulation;
 	}
 
-	/** @return why the model can't be used, in the program's words, or null; empty when it gave no reason */
-	String getModelProblem() {
+	/** @return why the model can't be used, or null */
+	Problem getModelProblem() {
 		return answer.modelProblem;
 	}
 
-	/** @return why the population can't be used, or null; empty when the program gave no reason */
-	String getPopulationProblem() {
+	/** @return why the population can't be used, or null */
+	Problem getPopulationProblem() {
 		return answer.populationProblem;
 	}
 
@@ -158,17 +174,16 @@ final class CheckSetup {
 			@Override
 			public void run() {
 				final Answer found = new Answer();
-				StringBuilder error = new StringBuilder();
+				Problem[] why = new Problem[1];
 				if (of != null) {
-					found.described = describe(of, now, error);
+					found.described = describe(of, now, why);
 					found.withPopulation = found.described != null;
 				}
 				if (found.described == null && now == turn) { // which of the two files is it?
-					String first = error.toString();
-					error.setLength(0);
-					found.described = describe(null, now, error);
+					Problem first = why[0];
+					found.described = describe(null, now, why);
 					if (found.described == null) {
-						found.modelProblem = error.toString();
+						found.modelProblem = why[0];
 					} else if (of != null) {
 						found.populationProblem = first;
 					}
@@ -190,9 +205,10 @@ final class CheckSetup {
 		t.start();
 	}
 
-	/** @param error gets the program's reason when there is no description */
-	private JSONObject describe(File of, int now, final StringBuilder error) {
+	/** @param why gets the problem when there is no description */
+	private JSONObject describe(File of, int now, Problem[] why) {
 		if (program == null) {
+			why[0] = new Problem(false, "", null);
 			return null;
 		}
 		List<String> argv = new ArrayList<String>(program);
@@ -201,6 +217,8 @@ final class CheckSetup {
 			argv.addAll(Arrays.asList("--population", of.getAbsolutePath()));
 		}
 		final JSONObject[] found = new JSONObject[1];
+		final StringBuilder error = new StringBuilder();
+		final String[] last = { "" };
 		PipelineProcess process = new PipelineProcess(argv, null);
 		going = process;
 		if (now != turn) { // meanwhile
@@ -210,6 +228,9 @@ final class CheckSetup {
 			int code = process.run(new PipelineProcess.LineSink() {
 				public void line(String line) {
 					ProgressEvent e = ProgressEvent.parse(line);
+					if (e == null && !line.trim().isEmpty()) {
+						last[0] = line.trim();
+					}
 					if (e != null && !e.isRun() && "describe".equals(e.getStep()) && ProgressEvent.DONE.equals(e.getState())) {
 						found[0] = e.getDetail();
 					} else if (line.startsWith(PipelineProcess.ERROR)) {
@@ -217,9 +238,13 @@ final class CheckSetup {
 					}
 				}
 			});
-			return code == 0 ? found[0] : null;
+			if (code == 0 && found[0] != null) {
+				return found[0];
+			}
+			why[0] = error.length() > 0 ? new Problem(true, error.toString(), code) : new Problem(false, last[0], code);
+			return null;
 		} catch (IOException e) {
-			error.append(e.getMessage());
+			why[0] = new Problem(false, String.valueOf(e.getMessage()), null);
 			return null;
 		}
 	}

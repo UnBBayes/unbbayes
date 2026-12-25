@@ -63,8 +63,18 @@ public class MebnLearningSetup {
 			shoot("13-setup-no-links");
 			choose("changePopulation", model);
 			shoot("13-setup-bad-population");
+			File works = new File(args[1]), once = new File(dir, "fails-once");
+			Files.write(once.toPath(), ("#!/bin/sh\nif [ -f \"$0.done\" ]; then exec \"" + works.getAbsolutePath() + "\" \"$@\"; fi\nexit 137\n").getBytes("UTF-8"));
+			once.setExecutable(true);
+			Preferences.userRoot().node("unbbayes/learning/mebn/gui").put("mebnLearningProgram", once.getAbsolutePath());
+			choose("changeModel", model);
+			shoot("13-setup-no-reason");
+			Files.createFile(new File(dir, "fails-once.done").toPath());
+			press("tryAgain");
 			choose("changePopulation", population);
-			press("whyNot");
+			if (MebnLearningWindow.named(window, "modelProblem") != null) {
+				throw new IllegalStateException("Try again didn't work");
+			}
 			Shots.onEdt(() -> ((JSpinner) MebnLearningWindow.named(window, "seedSpinner")).setValue(7L));
 			Shots.settle();
 			MebnLearningWindow.press(window, "main");
@@ -74,6 +84,10 @@ public class MebnLearningSetup {
 			MebnLearningWindow.until(window, "cancel", false);
 			shoot("check-ended");
 			press("step.check.setup");
+			if (MebnLearningWindow.named(window, "modelProblem") != null) {
+				shoot("setup-failed");
+				throw new IllegalStateException(((JLabel) MebnLearningWindow.named(window, "modelProblemWords")).getText());
+			}
 			shoot("13-setup-after-a-run");
 		} finally {
 			restore.run();

@@ -272,6 +272,11 @@ public final class LearningWindow extends JPanel {
 				}
 			}
 
+			public void tryAgain() {
+				check.ask();
+				setupChanged();
+			}
+
 			public void seedChanged() {
 				refreshFoot();
 			}

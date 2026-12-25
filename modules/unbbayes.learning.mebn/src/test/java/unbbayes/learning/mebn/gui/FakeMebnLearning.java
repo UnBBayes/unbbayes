@@ -44,7 +44,8 @@ import org.json.JSONTokener;
  * the limits that nobody has agreed to.</li>
  * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits; it waits with the time, too.</li>
  * <li>Every mode answers {@code describe} with what the real program said (describe.json, #3024; python/mebn-learning's test_window_descriptions.py
- * records it), by the names of the two files; only {@code describe-wait} waits.</li>
+ * records it), by the names of the two files. {@code describe-wait} waits, and a file {@code describe-fails} beside the model makes it
+ * fail without a reason.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -162,6 +163,11 @@ public final class FakeMebnLearning {
 	private static void describe(String[] args, boolean waits) throws Exception {
 		if (waits) {
 			Thread.sleep(600000L);
+		}
+		if (new File(new File(args[1]).getAbsoluteFile().getParentFile(), "describe-fails").exists()) { // the computer has no memory left, say
+			System.err.println("Traceback (most recent call last):");
+			System.err.println("MemoryError");
+			System.exit(1);
 		}
 		InputStream recorded = FakeMebnLearning.class.getResourceAsStream("describe.json");
 		JSONObject all = new JSONObject(new JSONTokener(recorded));
