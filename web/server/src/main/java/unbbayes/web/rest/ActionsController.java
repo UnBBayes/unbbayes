@@ -172,7 +172,7 @@ public class ActionsController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> read(@PathVariable String id, @PathVariable String action,
 			@Parameter(description = "The arguments as JSON, e.g. {\"targets\":[\"Cancer\"]}") @RequestParam(required = false) String args,
-			@Parameter(description = "Run on this earlier version") @RequestParam(required = false) Long version,
+			@Parameter(description = "Run on this earlier version; for people who may edit the network") @RequestParam(required = false) Long version,
 			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch, HttpServletRequest http) {
 		String query = http.getQueryString();
 		if (http.getRequestURI().length() + (query == null ? 0 : 1 + query.length()) > MAX_URL) {
@@ -218,7 +218,7 @@ public class ActionsController {
 		if (version != null && version < 0) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "version must be 0 or more", null).action(action);
 		}
-		require(http, id, Need.READ);
+		requireVersion(http, id, version); // before the ETag and the memo, which would tell what is not for this caller
 		if (networks.isDeleted(id)) {
 			throw ApiException.of(NetworkService.DELETED_NETWORK, "network " + id + " was deleted",
 					"Restore it with POST /api/v1/networks/" + id + "/restore.");
@@ -319,7 +319,7 @@ public class ActionsController {
 	@ApiResponse(responseCode = "429", description = NetworkController.TOO_FAST,
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> run(@PathVariable String id, @PathVariable String action,
-			@Parameter(description = "Run a read-only action on this earlier version") @RequestParam(required = false) Long version,
+			@Parameter(description = "Run a read-only action on this earlier version; for people who may edit the network") @RequestParam(required = false) Long version,
 			@Parameter(description = "A UUID: a retry with the same key returns the first result instead of applying the edit twice")
 			@RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
 			@Parameter(description = "\"N\": refuse the edit unless the network is at version N; *: it only has to exist")
@@ -333,7 +333,11 @@ public class ActionsController {
 		if ("batch".equals(action)) {
 			checkBatch(args);
 		}
-		require(http, id, found.isReadOnly() ? Need.READ : Authorizer.needOf(action, args));
+		if (found.isReadOnly()) {
+			requireVersion(http, id, version);
+		} else {
+			require(http, id, Authorizer.needOf(action, args));
+		}
 		NetworkController.checkRate(rates, authorizer, networks, http);
 		OpResult result;
 		if (found.isReadOnly()) {
@@ -373,6 +377,15 @@ public class ActionsController {
 	private void require(HttpServletRequest http, String id, Need need) {
 		try {
 			authorizer.require(caller(http), id, need, http.getHeader(NetworkController.OWNER_TOKEN));
+		} catch (RuntimeException e) {
+			throw NetworkController.translate(e);
+		}
+	}
+
+	/** Refuses a caller who may not read this version of the network (#3885); null for the current one. */
+	private void requireVersion(HttpServletRequest http, String id, Long version) {
+		try {
+			authorizer.requireVersion(caller(http), id, version, http.getHeader(NetworkController.OWNER_TOKEN));
 		} catch (RuntimeException e) {
 			throw NetworkController.translate(e);
 		}

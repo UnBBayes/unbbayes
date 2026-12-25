@@ -711,7 +711,7 @@
             }
           },
           {
-            "description": "An earlier version to read; the current one when omitted",
+            "description": "An earlier version to read, for people who may edit the network; the current one when omitted",
             "in": "query",
             "name": "version",
             "required": false,
@@ -897,7 +897,7 @@
             }
           },
           {
-            "description": "Run on this earlier version",
+            "description": "Run on this earlier version; for people who may edit the network",
             "in": "query",
             "name": "version",
             "required": false,
@@ -1013,7 +1013,7 @@
             }
           },
           {
-            "description": "Run a read-only action on this earlier version",
+            "description": "Run a read-only action on this earlier version; for people who may edit the network",
             "in": "query",
             "name": "version",
             "required": false,
@@ -1671,7 +1671,7 @@
             }
           },
           {
-            "description": "An earlier version to query; the current one when omitted",
+            "description": "An earlier version to query, for people who may edit the network; the current one when omitted",
             "in": "query",
             "name": "version",
             "required": false,

@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -93,6 +94,7 @@ public class ProtegeGuiQueryPathTest {
 		// the MEBN window
 		MultiEntityBayesianNetwork guiMTheory = (MultiEntityBayesianNetwork) UbfIO2.getInstance()
 				.load(resource("VehicleIdentification.ubf"));
+		guiMTheory.startTrackingChanges(); // as the window does when it opens a model
 		KnowledgeBase guiKB = new PROWL2KnowledgeBaseBuilder().buildKB(guiMTheory, null);
 		MEBNQueryService service = new MEBNQueryService();
 		service.setPolymorphismEnabled(true);
@@ -105,6 +107,7 @@ public class ProtegeGuiQueryPathTest {
 		ssbn = service.executeQuery(guiMTheory, guiKB, new LaskeySSBNGenerator(allSteps()),
 				Collections.singletonList(service.createQuery(guiMTheory, "ObjectType", "Obj1")));
 		assertEquals("second query", expected, describe(ssbn.getProbabilisticNetwork()));
+		assertFalse("queries change nothing that a save would keep (#3842)", guiMTheory.hasUnsavedChanges());
 
 		// findings deleted in the GUI stay deleted at the next query
 		ResidentNode mti = guiMTheory.getDomainResidentNode("MTI");

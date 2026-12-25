@@ -116,6 +116,43 @@ for (const locale of ['en', 'pt-BR'] as const) {
   });
 }
 
+for (const locale of ['en', 'pt-BR'] as const) {
+  test(`a page's title and the name UnBBayes don't lie on each other (#3840, ${locale})`, async ({ browser }) => {
+    const { context, page } = await phone(browser, locale);
+    const bar = page.getByRole('banner');
+    const title = bar.getByRole('heading', { level: 1 });
+    await page.goto('/');
+    await expect(title, 'the start page keeps the name').toHaveText('UnBBayes');
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await bar.getByRole('button', { name: WORDS[locale].signIn }).tap();
+    await page.getByRole('button', { name: WORDS[locale].go }).tap();
+    await page.getByRole('link', { name: 'Continue as Ana Souza' }).tap();
+    await expect(bar.getByRole('button', { name: WORDS[locale].account })).toBeVisible();
+    for (const path of ['/account', '/account/tokens']) {
+      await page.goto(path);
+      await expect(bar.getByRole('button', { name: WORDS[locale].account })).toBeVisible();
+      const home = bar.locator('a.ub-brand');
+      await expect(home, 'the mark says where it leads').toHaveAccessibleName(/./);
+      for (const width of [320, 375, 599, 600, 768]) {
+        await page.setViewportSize({ width, height: 812 });
+        const parts = await bar.evaluate((b) => [...b.children].filter((c) => c.getClientRects().length > 0 && c.getBoundingClientRect().width > 0)
+          .map((c) => ({ left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().left + Math.max(c.getBoundingClientRect().width, c.matches('.ub-brand') ? c.scrollWidth : 0) })));
+        for (let i = 1; i < parts.length; i++) {
+          expect(parts[i].left, `${path} at ${width}: part ${i} starts after the one before`).toBeGreaterThanOrEqual(parts[i - 1].right - 0.5);
+        }
+        const cut = await title.evaluate((h) => h.scrollWidth > h.clientWidth);
+        const free = await bar.locator('.ub-spacer').evaluate((space) => space.getBoundingClientRect().width);
+        expect(cut && free > 1, `${path} at ${width}: the title is cut although there is room`).toBe(false);
+        expect((await title.boundingBox())!.width, `${path}: the title at ${width}`).toBeGreaterThan(60);
+        expect(await pageWidth(page), `at ${width}`).toBe(width);
+      }
+      await page.setViewportSize({ width: 375, height: 812 });
+      await shot(page, `93-phone-title${path.replaceAll('/', '-')}-${locale}`);
+    }
+    await context.close();
+  });
+}
+
 test("on a phone, Help has the site's links, and Cookies gives the focus back to the menu", async ({ browser }) => {
   const { context, page } = await phone(browser, 'en');
   await page.goto('/');
@@ -127,7 +164,7 @@ test("on a phone, Help has the site's links, and Cookies gives the focus back to
   await more.tap();
   await page.getByRole('menuitem', { name: 'Help' }).tap();
   const list = page.getByRole('menu').getByRole('group', { name: 'Help' });
-  await expect(list.getByRole('menuitem')).toHaveText(['User guide', 'Keyboard shortcuts', 'Privacy', 'Cookies', 'Licence', 'Source']);
+  await expect(list.getByRole('menuitem')).toHaveText(['User guide', 'Keyboard shortcuts', 'Privacy', 'Cookies', 'Terms of use', 'Licence', 'Source']);
   await expect(list.getByRole('menuitem', { name: 'Privacy' })).toHaveAttribute('href', privacyNotice);
   await list.getByRole('menuitem', { name: 'Cookies' }).tap();
   await expect(cookies).toBeFocused();

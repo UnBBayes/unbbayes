@@ -367,13 +367,13 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		// add likelihood ratio given parents (conditions assumed in the bet - not empty now)
 		nodeToAddSoftEvidence.addLikeliHood(likelihood, conditions);
 		
-		// propagate soft evidence
-		junctionTreeAlgorithm.propagate();
+		// E and F both depend on D: refused (#3494). Without the numbers for E, those for F count
+		assertRefusedUntilTakenBack(junctionTreeAlgorithm, "E");
 		
-		// check that new marginal of E is still [0.65 0.35] (this is expected value), F is [.4 .6], and the others have not changed (remains 50%)
+		// check that new marginal of E is [0.5 0.5], as without evidence, F is [.4 .6], and the others have not changed (remains 50%)
 		nodeToTest = (TreeVariable) net.getNode("E");
-		assertEquals(.65f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(.35f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("D");
 		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
 		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
@@ -418,10 +418,10 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		// propagate soft evidence
 		junctionTreeAlgorithm.propagate();
 		
-		// check that new marginal of E is still [0.65 0.35] (this is expected value), F is [.2 .8], and the others have not changed (remains 50%)
+		// check that new marginal of E is [0.5 0.5], as without evidence, F is [.2 .8], and the others have not changed (remains 50%)
 		nodeToTest = (TreeVariable) net.getNode("E");
-		assertEquals(.65f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(.35f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("D");
 		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
 		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
@@ -430,7 +430,7 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		assertEquals(.8f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		
 		
-		// Change P(E=e1) = .65 -> .8
+		// Change P(E=e1) = .5 -> .8
 		
 		// node is E
 		nodeToAddSoftEvidence = (TreeVariable) net.getNode("E");
@@ -445,9 +445,9 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		assertNotNull(potential);
 		assertEquals(2,potential.tableSize());	
 
-		// check whether probability prior to edit is really = [.65, .35]
-		assertEquals(.65f, potential.getValue(0), PROB_PRECISION_ERROR);
-		assertEquals(.35f, potential.getValue(1), PROB_PRECISION_ERROR);
+		// check whether probability prior to edit is really = [.5, .5]
+		assertEquals(.5f, potential.getValue(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, potential.getValue(1), PROB_PRECISION_ERROR);
 		
 		
 		// set P(E=e1) = 0.8 and P(E=e2) = 0.2 (i.e. we are changing only the cells we want)
@@ -463,16 +463,14 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		// add likelihood ratio given (empty) parents (conditions assumed in the bet - empty now)
 		nodeToAddSoftEvidence.addLikeliHood(likelihood, conditions);
 		
-		// propagate soft evidence
-		junctionTreeAlgorithm.propagate();
+		// E, and F given D: refused (#3494). Without the numbers for E, those for F count
+		assertRefusedUntilTakenBack(junctionTreeAlgorithm, "E");
 		
 		
-		// check that new marginal of E is [0.8 0.2] (this is expected value), F is [0.2, 0.8], and D is [0.5, 0.5].
-		// The new evidence on E replaces the older one (issue #921): only P(E) = [0.8, 0.2] and P(F=f1|D) = [0.3, 0.1]
-		// are in force, and E is independent of D in this network, so D remains [0.5, 0.5] and F = 0.5*0.3 + 0.5*0.1 = 0.2.
+		// only P(F=f1|D) = [0.3, 0.1] is in force: F = 0.5*0.3 + 0.5*0.1 = 0.2
 		nodeToTest = (TreeVariable) net.getNode("E");
-		assertEquals(.8f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(.2f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("D");
 		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
 		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
@@ -516,28 +514,38 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		// add likelihood ratio given parents (conditions assumed in the bet - not empty now)
 		nodeToAddSoftEvidence.addLikeliHood(likelihood, conditions);
 		
-		// propagate soft evidence
-		junctionTreeAlgorithm.propagate();
+		// D given F, and F given D: refused (#3494). Without the numbers for F, those for D count
+		assertRefusedUntilTakenBack(junctionTreeAlgorithm, "F");
 		System.out.println(net.getLog());
 		net.getLogManager().clear();
 		
 		
-		// check that new marginal of E is [0.8, 0.2], F is [0.2, 0.8], and D is [0.71, 0.29].
-		// P(D=d1|F=f1) = 0.5*0.3/0.2 = 0.75 is unchanged, so P(D=d1) = 0.75*0.2 + 0.7*0.8 = 0.71 (Jeffrey's rule with P(F) fixed).
-		// E is independent of D, so it is still [0.8, 0.2]
+		// only P(D=d1|F) = [0.75, 0.7] is in force, and F is [0.5, 0.5] as without evidence: D = 0.5*0.75 + 0.5*0.7 = 0.725
 		nodeToTest = (TreeVariable) net.getNode("E");
-		assertEquals(0.8f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(0.2f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("D");
-		assertEquals(0.71f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(0.29f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.725f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.275f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("F");
-		assertEquals(0.2f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(0.8f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		
 		
 	}
 
-
+	/** New probabilities that depend on another node can't be combined with a second node's: then the older ones are taken back. */
+	private static void assertRefusedUntilTakenBack(JunctionTreeAlgorithm algorithm, String older) {
+		try {
+			algorithm.propagate();
+			fail("two nodes with new probabilities, one of them with a condition");
+		} catch (NewProbabilitiesException e) {
+			assertEquals(NewProbabilitiesException.Reason.DEPENDS_ON_OTHER, e.getReason());
+		}
+		TreeVariable node = (TreeVariable) algorithm.getNet().getNode(older);
+		node.resetEvidence();
+		algorithm.removeVirtualNodes(node);
+		algorithm.propagate();
+	}
 
 }

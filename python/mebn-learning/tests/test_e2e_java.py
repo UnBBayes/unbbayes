@@ -69,6 +69,18 @@ def test_the_rows_are_those_that_describe_says(run_dir):
     assert sorted(said) == sorted(len(p.read_text().splitlines()) - 1 for p in tables)
 
 
+def test_the_report_counts_the_arcs_as_describe_does_when_a_relation_is_left_out(tmp_path):
+    doc = json.loads(POPULATION.read_text())
+    doc["relations"] = [r for r in doc["relations"] if r["node"] != "ReportedObject"]
+    p, out = tmp_path / "p.json", tmp_path / "run"
+    p.write_text(json.dumps(doc))
+    assert e2e.run(VI, p, SEED, out, queries_off=True) == e2e.EXIT_OK
+    said, s = describe.describe(VI, p), _report(out)["structure"]
+    assert said["not_given"] == s["not_given"] == ["ReportedObject"]
+    assert said["not_learnable"] == s["unstated_arcs"]
+    assert said["learnable"] == sum(s["counts"][k] for k in ("in_both", "missing", "reversed", "other_path")) == 4
+
+
 def test_the_original_answers_its_root_questions_with_its_own_tables(run_dir):
     rows = {r["question"]["node"]: r for r in _report(run_dir)["queries"].values()}
     for node, table in (("TerrainType", TERRAIN_TYPE), ("Weather", WEATHER)):

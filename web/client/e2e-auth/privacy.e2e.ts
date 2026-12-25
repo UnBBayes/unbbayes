@@ -3,7 +3,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-import { beforeAccounts, privacyNotice } from '../playwright.auth.config';
+import { beforeAccounts, privacyNotice, termsOfUse } from '../playwright.auth.config';
 
 async function shot(page: Page, name: string) {
   if (process.env.UB_AUTH_SHOTS) {
@@ -118,7 +118,7 @@ test('in the editor the bar is below the status line, and Help has the links', a
   await expect.poll(async () => (await page.locator('.editor').boundingBox())!.height).toBe(800);
 
   await page.getByRole('button', { name: 'Help' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['User guide', /Keyboard shortcuts/, 'Privacy', 'Cookies', 'Licence', 'Source']);
+  await expect(page.getByRole('menuitem')).toHaveText(['User guide', /Keyboard shortcuts/, 'Privacy', 'Cookies', 'Terms of use', 'Licence', 'Source']);
   await expect(page.getByRole('menuitem', { name: 'Privacy' })).toHaveAttribute('href', privacyNotice);
   await shot(page, '74-help');
   await page.getByRole('menuitem', { name: 'Cookies' }).click();
@@ -142,7 +142,8 @@ test('in Portuguese, dark, on a phone, with the longest text', async ({ browser 
       const box = (await footer(page).boundingBox())!;
       return (await bar(page).boundingBox())!.y - (box.y + box.height);
     })
-    .toBeGreaterThanOrEqual(0);
+    // a page scrolls by whole pixels, so its end can be a fraction of one short
+    .toBeGreaterThan(-0.5);
   await expect(footer(page)).toContainText('Código-fonte');
   // nothing wider than the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
@@ -227,3 +228,53 @@ test('the browser stores only what the privacy inventory lists, with sign-in off
     expect((await stored(page, context)).cookies).toContain('__Host-ubb_session');
   });
 });
+
+for (const [locale, open, line, name] of [
+  ['en-US', 'Sign in', 'By signing in, you accept the Terms of use', 'Terms of use'],
+  ['pt-BR', 'Entrar', 'Ao entrar, você aceita os Termos de uso', 'Termos de uso'],
+]) {
+  test(`the sign-in dialog and the footer name the terms of use (#3863, ${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(footer(page).getByRole('link', { name })).toHaveAttribute('href', termsOfUse);
+    await page.getByRole('banner').getByRole('button', { name: open }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(line);
+    await expect(dialog.getByRole('link', { name })).toHaveAttribute('href', termsOfUse);
+    await shot(page, `72-sign-in-terms-${locale}`);
+    await context.close();
+  });
+}
+
+for (const [locale, name, line] of [
+  ['en-US', 'Guest', 'By using this site, you accept the Terms of use'],
+  ['pt-BR', 'Visitante', 'Ao usar este site, você aceita os Termos de uso'],
+]) {
+  for (const width of [1400, 375]) {
+    test(`a guest reads that using the site accepts the terms (#3863, ${locale}, ${width} px)`, async ({ browser }) => {
+      const context = await browser.newContext({ locale, viewport: { width, height: 812 } });
+      const page = await context.newPage();
+      const banner = page.getByRole('complementary', { name, exact: true });
+      const link = banner.locator(`a[href="${termsOfUse}"]`);
+      const file = `${locale}-${width}`;
+      await page.goto('/');
+      await expect(banner).toContainText(line);
+      await expect(link).toBeVisible();
+      // a line of its own: it starts where the text above it does
+      const left = (selector: string) => banner.locator(selector).evaluate((e) => Math.round(e.getBoundingClientRect().left));
+      expect(await left('.guest-terms')).toBe(await left('p'));
+      await shot(page, `73-guest-terms-${file}`);
+      const id = await page.evaluate(async () => {
+        const made = await fetch('/api/networks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"name":"Rain"}' });
+        return (await made.json()).id;
+      });
+      await page.goto(`/?network=${id}`);
+      await expect(banner).toContainText(line);
+      await expect(link).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await shot(page, `74-guest-terms-editor-${file}`);
+      await context.close();
+    });
+  }
+}

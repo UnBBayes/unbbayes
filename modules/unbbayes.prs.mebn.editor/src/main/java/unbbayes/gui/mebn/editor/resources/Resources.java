@@ -591,6 +591,7 @@ public class Resources extends ListResourceBundle {
 			{"saveText", "Save\u2026"},
 			{"pictureFiles", "Pictures"},
 			{"saveNetworkEndings", "Use a name that ends in .net, .dne or .xml."},
+			{"pictureTooLarge", "The picture would have {0} \u00d7 {1} pixels, and there isn't enough memory for it."},
 			{"savePictureEndings", "Use a name that ends in .png, .jpg, .gif or .bmp."},
 			{"fileSaved", "Saved as {0}."},
 			{"saveFailedFile", "{0} wasn't saved. {1}"},

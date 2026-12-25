@@ -37,6 +37,10 @@ public class ControllerResources extends ListResourceBundle {
 		{"statusEvidenceException","Inconsistent evidence or underflow was found"},
 		{"statusError","Error!"},
 		{"compileUnsupportedNodes","The selected inference algorithm cannot compile this network. It probably contains a type of node that the algorithm does not support (for example a continuous node)."},
+		// MessageFormat, {0} the junction tree's name: what to do about a network that the algorithm can't calculate (#3847)
+		{"distributionRefusedCompile","Open Global Option (the gear in the toolbar), choose \"{0}\" under Inference Algorithm and press Confirm. Then compile the network again."},
+		{"distributionRefusedPropagate","Return to edit mode and open Global Option (the gear in the toolbar). Choose \"{0}\" under Inference Algorithm and press Confirm. Then compile the network again."},
+		{"distributionRefusedChoose","\"{0}\" stays chosen."},
 		{"compileAlgorithm","Selected algorithm:"},
 		{"compileNodeTypes","Node types it does not support:"},
 		{"printLogToolTip","Print compilation log"},
@@ -92,6 +96,9 @@ public class ControllerResources extends ListResourceBundle {
 		{"fitToPageButtonLabel","Fit to Page"},
 		{"loading","Loading "},
 		{"cancel","Cancel"},
+		{"fitting","Fitting the network to your numbers\u2026 {0} s"},
+		{"fitStopping","Stopping\u2026"},
+		{"fitCanceled","Canceled. Your evidence is as it was before."},
 		{"of"," of "},
 		{"numberFormatError","The value must be a real number."},
 		

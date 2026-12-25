@@ -13,6 +13,7 @@ public class IncrementalJunctionTreeOptionPanel extends JunctionTreeOptionPanel 
 	public IncrementalJunctionTreeOptionPanel() {
 		super();
 		IncrementalJunctionTreeAlgorithm algorithmToSet = new IncrementalJunctionTreeAlgorithm();
+		algorithmToSet.setToCreateVirtualNode(true); // or the window loses likelihood evidence without a word (#3851)
 		algorithmToSet.setOptionPanel(this);
 		this.setInferenceAlgorithm(algorithmToSet);
 		this.setName("IncrementalJunctionTreeCompilation");

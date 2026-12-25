@@ -272,6 +272,8 @@ Nodes that a result is about are ringed on the canvas.
   Those nodes must share a clique with the node, such as its parents.
 - **Soft evidence by Jeffrey's rule.** In the soft evidence dialog, choose *Kind of soft evidence* and give
   each state the probability it should end up with, given the other evidence.
+  With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
+  Other evidence is used first.
 - **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
   clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
   probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes
@@ -357,6 +359,9 @@ network's row on the start page.
   opened it, but people who joined stay. Somebody you removed can come back with a link that still works.
 - **View only.** Whoever can only view sees the beliefs and the tables but can't enter evidence. **View only** in the top bar has **Open a
   copy**: the copy is theirs, without the evidence, and the original stays as it is.
+- **Earlier versions** (#3885). The server keeps every edit, also of what was removed since. You and the people who can edit can read the
+  earlier versions, through the [REST API](../tutorials/web-rest.md) for example. Whoever can only view gets the network as it is now. To let somebody edit without
+  the earlier versions, [export the network](#copy-paste-export-and-print), open the file as a new network, and share that one.
 
 Everyone who has the network open sees each change at once, evidence included.
 

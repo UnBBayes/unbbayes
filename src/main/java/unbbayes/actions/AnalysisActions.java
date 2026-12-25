@@ -163,8 +163,10 @@ public final class AnalysisActions {
 			used.putAll(extra);
 			final JSONObject bestPlan = new JSONObject();
 			final JSONObject precision = new JSONObject(); // stays empty in a network without a number
+			final String[] onlyJustFit = new String[1];
 			JSONArray result = session.withEvidence(extra, new NetworkSession.Work<JSONArray>() {
 				public JSONArray call() throws ActionException {
+					onlyJustFit[0] = session.onlyJustFitNote();
 					JSONArray ret = new JSONArray();
 					ProbabilisticNetwork answered = session.answered(); // with the findings; a copy if there is a number (#2803)
 					Map<DecisionNode, Set<Integer>> ruledOut = OptionWeights.impossible(answered);
@@ -267,6 +269,9 @@ public final class AnalysisActions {
 			}
 			if (precision.has("approximateBecause")) {
 				summary.append(" The numbers are approximate: ").append(precision.getString("approximateBecause")).append('.');
+			}
+			if (onlyJustFit[0] != null) {
+				summary.append(' ').append(onlyJustFit[0]);
 			}
 			return ok(summary.toString(), data, false);
 		}

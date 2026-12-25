@@ -208,7 +208,7 @@ public final class InferenceActions {
 			final String[] tinyNote = new String[1];
 			JSONObject data = session.withEvidence(findings, new NetworkSession.Work<JSONObject>() {
 				public JSONObject call() {
-					tinyNote[0] = session.tinyEvidenceNote();
+					tinyNote[0] = session.evidenceNote();
 					return session.putProbabilityOfEvidence(new JSONObject());
 				}
 			});
@@ -314,7 +314,7 @@ public final class InferenceActions {
 					}
 					// in an influence diagram this is P(evidence) with the decisions that have a finding
 					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
-					String tinyNote = session.tinyEvidenceNote();
+					String tinyNote = session.evidenceNote();
 					if (tinyNote != null) {
 						notes.add(tinyNote);
 					}

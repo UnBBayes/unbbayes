@@ -133,9 +133,10 @@ These are the numbers of steps 3 to 5 of [the GUI tutorial](influence-diagrams.m
    (`getText`). If `MissingUtilities.findingsBelow(decision)` isn't empty, the numbers of that decision answer a what-if,
    and no option is the best.
 2. **Decide.** A decision is entered like evidence: `addFinding(i)` on the decision node, then `propagate()`.
-   From UnBBayes 4.53.0, `addFinding(i, true)` rules option `i` out and leaves the others open, and
+   The same holds for an observation such as the test result.
+   From UnBBayes 4.53.0, `addFinding(i, true)` rules option `i` of a decision out and leaves the others open, and
    `OptionWeights.impossible(net)` names it too. A likelihood on a decision is refused.
-   The same holds for an observation such as the test result. Enter them in the order they happen, and read
+   Enter decisions and observations in the order they happen, and read
    each decision once the decisions and observations before it are in: before that, the number of an
    option is the best expected utility that can still be reached if you settle on it now, whatever you learn before.
 3. **One run per test result.** The program opens the diagram again for each result, as **Reset beliefs**

@@ -31,10 +31,23 @@ public interface IInferenceAlgorithm {
 	/**
 	 * Runs the algorithm given the current state
 	 * of the attributes.
+	 * It doesn't look for nodes that the algorithm can't calculate: a program that calls this itself
+	 * asks {@link unbbayes.prs.bn.numeric.DistributionRefusedException#check(Graph, IInferenceAlgorithm)} first.
 	 * @throws IllegalStateException : this exception
 	 * may also be used for general purpose.
 	 */
 	public void run() throws IllegalStateException;
+	
+	/**
+	 * Whether the answers are right for a network with a node whose table comes from a distribution
+	 * (see {@link unbbayes.prs.bn.ProbabilisticNode#getNumericPart()}). Such a table has steps that stand for numbers, and an
+	 * algorithm that takes them for states gives a wrong answer without a message. So the window and the
+	 * text mode refuse the network unless the algorithm says that it can.
+	 * @return false, unless an algorithm overrides this. An algorithm that extends one that can has to answer for itself.
+	 */
+	public default boolean canCalculateDistributions() {
+		return false;
+	}
 	
 	/**
 	 * Obtains the name of this algorithm
