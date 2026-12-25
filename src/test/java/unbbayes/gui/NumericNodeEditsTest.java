@@ -6,6 +6,9 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,7 +19,11 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JViewport;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.UndoableEdit;
 
@@ -29,6 +36,9 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.draw.UShape;
 import unbbayes.draw.UShapeLine;
+import unbbayes.io.BaseIO;
+import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -389,6 +399,99 @@ public class NumericNodeEditsTest {
 		assertTrue(panel.getBtnAddState().isEnabled() && panel.getBtnRemoveState().isEnabled());
 		assertEquals("Add state", panel.getBtnAddState().getToolTipText());
 		assertNull(shown().getToolTipText());
+	}
+
+	/** The text of the line above the table, or null if there is none. */
+	private static String line(java.awt.Container parent) {
+		for (java.awt.Component child : parent.getComponents()) {
+			if ("calculatedLine".equals(child.getName())) {
+				return ((JLabel) child).getText();
+			}
+			String inside = child instanceof java.awt.Container ? line((java.awt.Container) child) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void aCalculatedTableSaysThatItIsOnlyShown() {
+		PNEditionPane panel = window.getNetWindowEdition();
+		select("Alarm");
+		assertEquals("The table of Alarm is calculated from its distribution, so it can't be changed by hand.", line(panel));
+		select("Temp");
+		assertEquals("This node is a number. This version can show it but not change it.", line(panel));
+		select("Hot");
+		assertNull(line(panel));
+		select("Temp");
+		panel.clearTable();
+		assertNull(line(panel));
+	}
+
+	/** The steps are told apart by their ends, so none of them is cut. */
+	@Test
+	public void theStepsOfANumberAreReadable() {
+		select("Hot");
+		assertEquals("as every other table", shown().getColumnModel().getColumn(1).getPreferredWidth(),
+				shown().getColumnModel().getColumn(0).getPreferredWidth());
+		select("Temp");
+		assertNamesFit(shown(), shown().getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	/** With the option <i>Freeze 1st column of CPT</i>, the names are in a table of their own, with another one above them. */
+	@Test
+	public void theStepsOfANumberAreReadableInAFrozenColumn() {
+		window.getNetWindowEdition().setUseFloatingColumn(true);
+		select("Hot");
+		assertEquals("as before", 75, scroll().getRowHeader().getPreferredSize().width);
+		assertEquals("each name beside its numbers", shown().getRowHeight(),
+				((JTable) ((JViewport) scroll().getRowHeader().getView()).getView()).getRowHeight());
+		select("Temp");
+		int width = scroll().getRowHeader().getPreferredSize().width;
+		assertNamesFit((JTable) ((JViewport) scroll().getRowHeader().getView()).getView(), width);
+		JTable corner = (JTable) scroll().getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
+		assertEquals("the header above them", width, corner.getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	private JScrollPane scroll() {
+		return window.getNetWindowEdition().getTable().getTopComponent();
+	}
+
+	private static void assertNamesFit(JTable names, int width) {
+		assertEquals(4, names.getRowCount());
+		for (int row = 0; row < names.getRowCount(); row++) {
+			int needed = names.prepareRenderer(names.getCellRenderer(row, 0), row, 0).getPreferredSize().width;
+			assertTrue(names.getValueAt(row, 0) + " needs " + needed + " of " + width, needed <= width);
+		}
+	}
+
+	/** Opening a file and looking at each node change nothing in what is saved. */
+	@Test
+	public void aFileThatIsOnlyShownIsSavedWithoutAChange() throws Throwable {
+		for (BaseIO io : new BaseIO[] { new NetIO(), new XMLBIFIO() }) {
+			File file = File.createTempFile("numbers", "." + io.getSupportedFileExtensions(false)[0]);
+			File again = File.createTempFile("again", "." + io.getSupportedFileExtensions(false)[0]);
+			NetworkWindow opened = null;
+			try {
+				io.save(file, net);
+				ProbabilisticNetwork loaded = (ProbabilisticNetwork) io.load(file);
+				opened = new NetworkWindow(loaded);
+				opened.getGraphPane().update();
+				for (Node node : loaded.getNodes()) {
+					opened.getGraphPane().showCPT(node);
+					assertEquals(node.getName(), Arrays.asList("Temp", "Alarm").contains(node.getName()),
+							line(opened.getNetWindowEdition()) != null);
+				}
+				io.save(again, loaded);
+				assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
+						new String(Files.readAllBytes(again.toPath()), StandardCharsets.UTF_8));
+			} finally {
+				EdtTestSupport.disposeAndSettle(opened);
+				file.delete();
+				again.delete();
+			}
+		}
 	}
 
 	@Test

@@ -724,6 +724,10 @@ public class PNEditionPane extends JPanel {
 				jspTable.createHorizontalScrollBar();
 				location += jspTable.getHorizontalScrollBar().getHeight() - 10;
 			}
+			JLabel line = calculatedLine(getTableOwner());
+			if (line != null) { // it stands above the table
+				location += line.getPreferredSize().height;
+			}
 		}
 		// ignore configuration if height is not set
 		// (some GUI initializes height with zero until updated)
@@ -850,8 +854,15 @@ public class PNEditionPane extends JPanel {
 		    frozenTable.getColumnModel().getColumn(0).setCellEditor(new ReplaceTextCellEditor());
 		    frozenTable.setSurrendersFocusOnKeystroke(true);
 		    frozenTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		    frozenTable.setRowHeight(table.getTable().getRowHeight()); // each name stays beside its numbers
 		    frozenTable.setEnabled(CptTableModel.statesRefusal(tableOwner) == null);
 		    frozenTable.setToolTipText(CptTableModel.statesRefusal(tableOwner));
+		    if (NumericNodes.isNumber(tableOwner)) {
+		    	fitFirstColumn(frozenTable);
+		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
+		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
+		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(names.getPreferredWidth());
+		    }
 	
 //	    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(10);
 //	    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(10);
@@ -889,6 +900,9 @@ public class PNEditionPane extends JPanel {
 //			// simply display the table "as is"
 //			jspTable.setViewportView(table.getTable());
 //			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
+			if (NumericNodes.isNumber(tableOwner)) {
+				fitFirstColumn(table.getTable());
+			}
 		}
 		
 		cpfPane = this.buildCPFPaneFromPlugin(tableOwner);
@@ -1143,8 +1157,44 @@ public class PNEditionPane extends JPanel {
 		}
 
 		pane.add(getTable().getTopComponent(), BorderLayout.CENTER);
+		JLabel line = calculatedLine(getTableOwner());
+		if (line != null) {
+			pane.add(line, BorderLayout.NORTH);
+		}
 
 		return pane;
+	}
+
+	/**
+	 * Makes the column with the names of the states wide enough for the longest one. The steps of a number are only told apart by
+	 * their ends, and those have many digits (issue #2804).
+	 */
+	private static void fitFirstColumn(JTable cells) {
+		TableColumn names = cells.getColumnModel().getColumn(0);
+		int width = names.getPreferredWidth();
+		for (int row = 0; row < cells.getRowCount(); row++) {
+			width = Math.max(width, cells.prepareRenderer(cells.getCellRenderer(row, 0), row, 0).getPreferredSize().width
+					+ cells.getColumnModel().getColumnMargin());
+		}
+		names.setPreferredWidth(width);
+	}
+
+	/**
+	 * The line above a table that is calculated: that this version shows a number and can't change it, or, for a node with states,
+	 * that its table comes from its distribution (issue #2804).
+	 * 
+	 * @return the line, or null if the table was filled in by hand
+	 */
+	private JLabel calculatedLine(Node node) {
+		if (!NumericNodes.isCalculated(node)) {
+			return null;
+		}
+		String text = NumericNodes.isNumber(node) ? resource.getString("numberIsReadOnly") : CptTableModel.tableRefusal(node);
+		JLabel line = new JLabel(text);
+		line.setName("calculatedLine");
+		line.setToolTipText(text); // whole, also where a narrow window cuts the line
+		line.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+		return line;
 	}
 
 	public Node getTableOwner() {
