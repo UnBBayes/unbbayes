@@ -198,7 +198,21 @@ public class PNEditionPane extends JPanel {
 		table = new GUIPotentialTableImpl(jtable);
 		
 		topPanel = new JPanel(new GridLayout(0, 1));
-		jtbState = new JToolBar();
+		jtbState = new JToolBar() {
+			private static final long serialVersionUID = 1L;
+			private int highest;
+
+			/** As high as it was with <i>Values</i>, or the first node that is selected would push its table together (#2804). */
+			@Override
+			public Dimension getPreferredSize() {
+				Dimension size = super.getPreferredSize();
+				if (NumberEditing.isEnabled()) {
+					highest = Math.max(highest, size.height);
+					size.height = highest;
+				}
+				return size;
+			}
+		};
 		jtbEdition = new JToolBar();
 		centerPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
 		bottomPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
@@ -280,6 +294,7 @@ public class PNEditionPane extends JPanel {
 		jtbState.add(lblValues);
 		jtbState.add(numbers.getValues());
 		jtbState.add(gapAfterValues);
+		jtbState.getPreferredSize(); // with the choice in it
 		setNodeOfNumbers(null); // no node is shown yet
 
 		jtbState.add(btnAddState);

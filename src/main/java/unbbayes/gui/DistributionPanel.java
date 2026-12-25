@@ -220,7 +220,13 @@ class DistributionPanel extends JPanel {
 		title.setFont(getFont().deriveFont(wrong ? Font.BOLD : Font.PLAIN));
 		String[] most = lines.getTwoInThree();
 		sentence.setText(most == null ? " " : GraphPane.text("distributionTwoInThree", lines.getText(Field.SECOND), most[0], most[1]));
-		starting.setText(following && !wrong ? resource.getString("distributionStarting") : " ");
+		starting.setText(wrong ? resource.getString("distributionUnused") : following ? resource.getString("distributionStarting") : " ");
+	}
+
+	/** @return the field to correct first */
+	JTextField getWrongField() {
+		Map<Field, Problem> problems = lines.getProblems();
+		return fields.get(problems.isEmpty() ? Field.FIRST : problems.keySet().iterator().next());
 	}
 
 	/** The colours of a mistake belong to the theme. */

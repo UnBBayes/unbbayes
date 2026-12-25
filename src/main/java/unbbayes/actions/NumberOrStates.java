@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -52,10 +53,7 @@ public final class NumberOrStates {
 		if (variable < 0) {
 			return false;
 		}
-		int step = 1;
-		for (int i = 0; i < variable; i++) {
-			step *= table.getVariableAt(i).getStatesSize();
-		}
+		int step = step(table, variable);
 		int block = step * parent.getStatesSize();
 		for (int cell = 0; cell < table.tableSize(); cell++) {
 			if (table.getValue(cell) != table.getValue(cell - cell % block + cell % step)) { // the same with the first state
@@ -63,6 +61,58 @@ public final class NumberOrStates {
 			}
 		}
 		return false;
+	}
+
+	/** @return how many cells lie between a state of this variable and the next one */
+	private static int step(PotentialTable table, int variable) {
+		int step = 1;
+		for (int i = 0; i < variable; i++) {
+			step *= table.getVariableAt(i).getStatesSize();
+		}
+		return step;
+	}
+
+	/**
+	 * The tables of the children that were filled in by hand, averaged over the states of this parent alone: what the other
+	 * parents do in them stays. Taking the states away one by one would average over some of the others too (#4015).
+	 */
+	private static Map<ProbabilisticNode, double[]> averages(Node parent) {
+		Map<ProbabilisticNode, double[]> averages = new IdentityHashMap<ProbabilisticNode, double[]>();
+		for (Node child : parent.getChildren()) {
+			PotentialTable table = child instanceof ProbabilisticNode && !NumericNodes.isCalculated(child)
+					? ((ProbabilisticNode) child).getProbabilityFunction() : null;
+			int variable = table == null ? -1 : table.getVariableIndex(parent);
+			if (variable < 0) {
+				continue;
+			}
+			int states = parent.getStatesSize();
+			int step = step(table, variable);
+			double[] average = new double[table.tableSize() / states];
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				average[withoutParent(cell, step, states)] += table.getValue(cell);
+			}
+			for (int i = 0; i < average.length; i++) {
+				average[i] /= states;
+			}
+			averages.put((ProbabilisticNode) child, average);
+		}
+		return averages;
+	}
+
+	/** Writes the averages for each state that the parent has now. */
+	private static void write(Map<ProbabilisticNode, double[]> averages, Node parent) {
+		averages.forEach((child, average) -> {
+			PotentialTable table = child.getProbabilityFunction();
+			int step = step(table, table.getVariableIndex(parent));
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				table.setValue(cell, (float) average[withoutParent(cell, step, parent.getStatesSize())]);
+			}
+		});
+	}
+
+	/** @return the place of the cell in a table without the parent */
+	private static int withoutParent(int cell, int step, int states) {
+		return cell / (step * states) * step + cell % step;
 	}
 
 	/**
@@ -73,9 +123,11 @@ public final class NumberOrStates {
 	 */
 	public static UndoableEdit toNumber(Network network, ProbabilisticNode node, NumericPart part, String name, Runnable refresh) {
 		NodeEdit.State before = NodeEdit.capture(network, node);
-		while (node.getStatesSize() > 1) { // the tables of the children get the average of the states that go away
+		Map<ProbabilisticNode, double[]> averages = averages(node);
+		while (node.getStatesSize() > 1) {
 			node.removeLastState();
 		}
+		write(averages, node);
 		UndoableEdit states = NodeEdit.between(before, name, null, refresh);
 		if (states == null) { // it had one state only
 			return NumericEdit.change(network, Collections.singletonMap(node, part), name, refresh);
@@ -89,6 +141,7 @@ public final class NumberOrStates {
 		none.put(node, null);
 		UndoableEdit ordinary = NumericEdit.change(network, none, name, refresh);
 		NodeEdit.State before = NodeEdit.capture(network, node);
+		Map<ProbabilisticNode, double[]> averages = averages(node);
 		while (node.getStatesSize() > 1) {
 			node.removeLastState();
 		}
@@ -96,6 +149,7 @@ public final class NumberOrStates {
 		for (String state : states.subList(1, states.size())) {
 			node.appendState(state);
 		}
+		write(averages, node);
 		PotentialTable table = node.getProbabilityFunction();
 		for (int cell = 0; cell < table.tableSize(); cell++) {
 			table.setValue(cell, cell % states.size() == 0 ? 1 : 0);

@@ -45,6 +45,9 @@ class NumberEditing {
 	/** More states than this are counted in the question, not named. */
 	private static final int NAMED_STATES = 5;
 
+	/** The question names this many children, so that it fits on the screen. */
+	private static final int NAMED_CHILDREN = 5;
+
 	private static final ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
 
@@ -230,6 +233,9 @@ class NumberEditing {
 			Draft draft = drafts.get(each);
 			if (draft != null && NumericNodes.isNumber(each) && draft.instead.equals(linesOf(each))) {
 				window.getGraphPane().selectAndShow(each);
+				if (panel != null) {
+					panel.getWrongField().requestFocusInWindow();
+				}
 				return true;
 			}
 		}
@@ -331,10 +337,14 @@ class NumberEditing {
 			}
 			lines.add("\u2022 " + own);
 		}
+		int children = 0;
 		for (Node child : changed.getChildren()) {
-			if (NumberOrStates.depends(child, changed)) {
+			if (NumberOrStates.depends(child, changed) && ++children <= NAMED_CHILDREN) {
 				lines.add("\u2022 " + GraphPane.text("goesAwayChild", child.getName(), changed.getName()));
 			}
+		}
+		if (children > NAMED_CHILDREN) {
+			lines.add(GraphPane.text("pasteMore", children - NAMED_CHILDREN));
 		}
 		if (lines.isEmpty()) {
 			return null;

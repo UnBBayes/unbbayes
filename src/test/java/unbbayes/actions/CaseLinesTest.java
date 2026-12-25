@@ -153,6 +153,24 @@ public class CaseLinesTest {
 		far.getTwoInThree();
 	}
 
+	/** Found in the review: twelve digits of an end can lie outside it. */
+	@Test
+	public void theUniformHasTheEndsAsTheyAre() {
+		CaseLines uniform = start.with(Field.LOWEST, "-0.03647867896345821").with(Field.HIGHEST, "-0.020205318484715684")
+				.following().withShape(Shape.UNIFORM);
+		assertEquals("-0.03647867896345821", uniform.getText(Field.FIRST));
+		assertEquals(Collections.emptyMap(), uniform.getProblems());
+	}
+
+	/** Every language of the computer gets numbers that can be read again, also one with a decimal sign of its own. */
+	@Test
+	public void whatIsWrittenCanBeReadInEveryLanguage() {
+		for (Locale locale : Locale.getAvailableLocales()) {
+			NumericPart part = part("Real[0..200]", "truncate(normal(85.5, 0.25), 0, 200)");
+			assertEquals(locale.toString(), part, CaseLines.from(part, locale).toPart(part));
+		}
+	}
+
 	@Test
 	public void anotherShapeKeepsTheNumbersClose() {
 		CaseLines uniform = start.withShape(Shape.UNIFORM);

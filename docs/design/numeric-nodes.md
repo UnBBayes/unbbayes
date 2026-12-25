@@ -475,7 +475,8 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | A continuous node of the old kind can't use a number. | Um nó contínuo do tipo antigo não pode usar um número. |
 | Type a number. · Type a whole number. · Type the number without a sign for thousands. | Digite um número. · Digite um número inteiro. · Digite o número sem separador de milhar. |
 | The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
-| The first number must be the smaller one. · This number is outside the lowest and the highest. | O primeiro número deve ser o menor. · Este número está fora do mínimo e do máximo. |
+| The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
+| Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
 | A normal distribution gives numbers with decimals. For whole numbers, use another shape. | Uma distribuição normal dá números com decimais. Para números inteiros, use outra forma. |
 
 *Desvio* stands for *desvio padrão*, which is the tooltip.

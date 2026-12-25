@@ -266,6 +266,71 @@ public class NumberEditingTest {
 		assertFalse("one step", pane.canUndo());
 	}
 
+	/** Found in the review: the average is over this node alone, wherever it stands among the parents, there and back. */
+	@Test
+	public void whatTheOtherParentsDoStays() throws Exception {
+		Node night = add(new ProbabilisticNode(), "Night", "yes", "no", "dusk");
+		fill(night, 0.5f, 0.25f, 0.25f);
+		Node hot = net.getNode("Hot");
+		Node first = add(new ProbabilisticNode(), "First", "on", "off");
+		net.addEdge(new Edge(hot, first));
+		net.addEdge(new Edge(night, first));
+		Node last = add(new ProbabilisticNode(), "Last", "on", "off");
+		net.addEdge(new Edge(night, last));
+		net.addEdge(new Edge(hot, last));
+		// the chance of "on" by night and by hot
+		float[][] on = { { 0.9f, 0.8f }, { 0.3f, 0.2f }, { 0.6f, 0.1f } };
+		for (int n = 0; n < 3; n++) {
+			for (int h = 0; h < 2; h++) {
+				table(first).setValue(2 * (h + 2 * n), on[n][h]);
+				table(first).setValue(2 * (h + 2 * n) + 1, 1 - on[n][h]);
+				table(last).setValue(2 * (n + 3 * h), on[n][h]);
+				table(last).setValue(2 * (n + 3 * h) + 1, 1 - on[n][h]);
+			}
+		}
+		pane.update();
+		select("Hot");
+		String before = all();
+		choose(1);
+		assertAverages(on, first, last, hot.getStatesSize());
+		String number = all();
+
+		// each step gets its own numbers, as in a table of one's own: the first ones as above, the others with "on" impossible
+		int steps = hot.getStatesSize();
+		float[][] own = new float[3][steps];
+		for (int n = 0; n < 3; n++) {
+			own[n][0] = on[n][0];
+			for (int h = 0; h < steps; h++) {
+				table(first).setValue(2 * (h + steps * n), own[n][h]);
+				table(first).setValue(2 * (h + steps * n) + 1, 1 - own[n][h]);
+				table(last).setValue(2 * (n + 3 * h), own[n][h]);
+				table(last).setValue(2 * (n + 3 * h) + 1, 1 - own[n][h]);
+			}
+		}
+		String typed = all();
+		choose(0);
+		assertAverages(own, first, last, 2);
+		pane.undo();
+		assertEquals(typed, all());
+		assertFalse(number.equals(typed));
+		pane.undo();
+		assertEquals(2, hot.getStatesSize());
+		assertEquals(before, all());
+	}
+
+	private static void assertAverages(float[][] on, Node first, Node last, int states) {
+		for (int n = 0; n < on.length; n++) {
+			double sum = 0;
+			for (float each : on[n]) {
+				sum += each;
+			}
+			for (int h = 0; h < states; h++) {
+				assertEquals("first", sum / on[n].length, table(first).getValue(2 * (h + states * n)), 1e-6);
+				assertEquals("last", sum / on[n].length, table(last).getValue(2 * (n + on.length * h)), 1e-6);
+			}
+		}
+	}
+
 	@Test
 	public void aTypedNumberIsNamedBeforeItGoes() {
 		Node added = click();
@@ -278,6 +343,30 @@ public class NumberEditingTest {
 		assertEquals("states", type(added));
 		pane.undo();
 		assertEquals(before, all());
+	}
+
+	@Test
+	public void aLongQuestionNamesFiveChildren() throws Exception {
+		for (int i = 1; i <= 7; i++) {
+			Node child = add(new ProbabilisticNode(), "Child" + i, "on", "off");
+			net.addEdge(new Edge(net.getNode("Hot"), child));
+			fill(child, 0.9f, 0.1f, 0.2f, 0.8f);
+		}
+		pane.update();
+		select("Hot");
+		answer = false;
+		choose(1);
+		assertTrue(questions.get(0), questions.get(0).contains("in Child4,") && questions.get(0).contains("\nAnd 3 more.\n"));
+		assertFalse(questions.get(0).contains("Child5"));
+	}
+
+	/** Else the table is pushed together when the first node is selected. */
+	@Test
+	public void theBarKeepsItsHeight() {
+		int before = numbers().getValues().getParent().getPreferredSize().height;
+		select("Hot");
+		assertEquals(before, numbers().getValues().getParent().getPreferredSize().height);
+		assertTrue(before >= numbers().getValues().getPreferredSize().height);
 	}
 
 	/** Only the numbers in the table count: with a typed table the question comes, also for a node that was added here. */
@@ -327,6 +416,7 @@ public class NumberEditingTest {
 		String before = all();
 		type("SECOND", "-3");
 		assertEquals("! The standard deviation must be above 0.", text("distributionTitle"));
+		assertEquals("Your text stays here, but it isn't used yet. Compiling waits until it is right.", text("distributionStarting"));
 		assertEquals(CanvasPalette.current().warning(), ((JTextField) find("SECOND")).getClientProperty("JComponent.outline"));
 		assertEquals(before, all());
 		select("Hot");

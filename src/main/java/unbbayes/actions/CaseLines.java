@@ -128,7 +128,7 @@ public final class CaseLines {
 		return new CaseLines(texts, whole, shape, locale);
 	}
 
-	/** @return the number with all its digits and the language's decimal sign; empty for an end that isn't there */
+	/** @return the number with all its digits and a comma where the language has one, else a point: both can be typed; empty for an end that isn't there */
 	public static String write(double value, Locale locale) {
 		if (Double.isInfinite(value)) {
 			return "";
@@ -136,7 +136,7 @@ public final class CaseLines {
 		double size = Math.abs(value);
 		String text = size != 0 && (size < 1e-6 || size >= 1e15) ? Double.toString(value)
 				: value == 0 ? "0" : new BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
-		return text.replace('.', DecimalFormatSymbols.getInstance(locale).getDecimalSeparator());
+		return DecimalFormatSymbols.getInstance(locale).getDecimalSeparator() == ',' ? text.replace('.', ',') : text;
 	}
 
 	public String getText(Field field) {
@@ -177,14 +177,16 @@ public final class CaseLines {
 		double second = number(Field.SECOND);
 		double[] numbers;
 		if (other == Shape.UNIFORM) {
-			numbers = new double[] { Double.isInfinite(low) ? first - 2 * second : low, Double.isInfinite(high) ? first + 2 * second : high };
+			// the ends as they are: rounded, they could lie outside themselves
+			numbers = new double[] { Double.isInfinite(low) ? tidy(first - 2 * second) : low,
+					Double.isInfinite(high) ? tidy(first + 2 * second) : high };
 		} else {
-			numbers = new double[] { (first + second) / 2, (second - first) / 5 };
+			numbers = new double[] { tidy((first + second) / 2), tidy((second - first) / 5) };
 		}
 		CaseLines changed = new CaseLines(texts, whole, other, locale);
 		for (int i = 0; i < 2; i++) { // what can't be read stays as it is
 			if (!Double.isNaN(numbers[i])) {
-				changed = changed.with(i == 0 ? Field.FIRST : Field.SECOND, write(tidy(numbers[i]), locale));
+				changed = changed.with(i == 0 ? Field.FIRST : Field.SECOND, write(numbers[i], locale));
 			}
 		}
 		return changed;
