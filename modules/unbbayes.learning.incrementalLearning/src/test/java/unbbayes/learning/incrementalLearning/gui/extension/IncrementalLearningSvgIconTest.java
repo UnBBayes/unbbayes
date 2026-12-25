@@ -60,12 +60,29 @@ public class IncrementalLearningSvgIconTest {
 
 	/**
 	 * Core 4.38.64 is the first whose UnBBayesFrame draws an .svg Module icon; an older core
-	 * would show the menu item with no icon, so plugin.xml asks for it.
+	 * would show the menu item with no icon, so plugin.xml asks for it or a later 4.x. Which one exactly is
+	 * compared with the released core of pom.xml by tools/checks/plugin_imports.py (#3072).
 	 */
 	@Test
 	public void requiresACoreThatDrawsSvgIcons() throws Exception {
 		String xml = read(new File(PLUGIN_DIR, "plugin.xml"));
-		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+		Matcher core = Pattern.compile("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"([0-9.]+)\" match=\"compatible\"/>")
+				.matcher(xml);
+		assertTrue("plugin.xml imports a compatible core", core.find());
+		assertTrue("asks for core " + core.group(1), atLeast(core.group(1), "4.38.64"));
+	}
+
+	/** Whether a version x.y.z is this one or later. */
+	private static boolean atLeast(String version, String first) {
+		String[] a = version.split("\\.");
+		String[] b = first.split("\\.");
+		for (int i = 0; i < 3; i++) {
+			int difference = Integer.parseInt(a[i]) - Integer.parseInt(b[i]);
+			if (difference != 0) {
+				return difference > 0;
+			}
+		}
+		return true;
 	}
 
 	private static String read(File file) throws Exception {

@@ -38,7 +38,7 @@ can't use them.
 | 1800 | `From the gallery or a URL…` opens 11 gallery models, with their licence and source, or any `https` address of a `.net`, `.net.gz`, `.dne` or `.xml` file. Your browser downloads the file, never the server. Four models have to be downloaded from their source first. |
 | 3558 | A site footer and a bar about the cookies the site needs, once the operator has set the address of their privacy notice (`unbbayes.web.auth.privacy-notice`). |
 | 3830 | The privacy notice of web.unbbayes.org, at `/privacy`, in English and Portuguese. The banner for guests on the start page and the account page link it. A server of your own links your own notice. |
-| 3863 | The terms of use of web.unbbayes.org, at `/terms`, in English and Portuguese. The footer and the Help menu link them, and the sign-in dialog says that you accept them. The **Share** window now begins with what people with a link can do, copies included. A server of your own can link its own terms (`unbbayes.web.auth.terms-of-use`). |
+| 3863 | The terms of use of web.unbbayes.org, at `/terms`, in English and Portuguese. The footer and the Help menu link them, and the sign-in dialog and the guests' banner say that you accept them. The **Share** window now begins with what people with a link can do, copies included. A server of your own can link its own terms (`unbbayes.web.auth.terms-of-use`). |
 | 2968 | Turning sign-in off again keeps private networks closed: nobody can open them until it is on again. Networks made without accounts work as before. |
 | 3592 | Limits for operators: `connections-per-client` and `edits-per-second` count people instead of addresses. New ones, all under `unbbayes.web.limits.`: `connections-per-address` (60), `connections` for the whole server (180), `address.edits-per-second` (100), `address.edit-burst` (300), `address.create-burst` and `address.sign-in-burst` (60 each). With sign-in off, only the limits for an address apply. |
 | 3434 | `unbbayes.web.allow-delete=with-sign-in` turns deleting on together with sign-in. |
@@ -50,6 +50,8 @@ can't use them.
 
 | Issue | Summary |
 |---|---|
+| 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
+| 3886 | Soft evidence on a large network: if it can't be calculated in 20 seconds, the server stops, keeps your evidence as it was and says so. Other people's changes to the network no longer wait behind it. |
 | 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.1.0. |
 | 3491 | Influence diagrams: a utility that has no connection to the decision is counted. It was left out, and every option could show 0. |
 | 3490 | Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one. |

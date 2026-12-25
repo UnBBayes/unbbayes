@@ -142,7 +142,8 @@ test('in Portuguese, dark, on a phone, with the longest text', async ({ browser 
       const box = (await footer(page).boundingBox())!;
       return (await bar(page).boundingBox())!.y - (box.y + box.height);
     })
-    .toBeGreaterThanOrEqual(0);
+    // a page scrolls by whole pixels, so its end can be a fraction of one short
+    .toBeGreaterThan(-0.5);
   await expect(footer(page)).toContainText('Código-fonte');
   // nothing wider than the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
@@ -244,4 +245,36 @@ for (const [locale, open, line, name] of [
     await shot(page, `72-sign-in-terms-${locale}`);
     await context.close();
   });
+}
+
+for (const [locale, name, line] of [
+  ['en-US', 'Guest', 'By using this site, you accept the Terms of use'],
+  ['pt-BR', 'Visitante', 'Ao usar este site, você aceita os Termos de uso'],
+]) {
+  for (const width of [1400, 375]) {
+    test(`a guest reads that using the site accepts the terms (#3863, ${locale}, ${width} px)`, async ({ browser }) => {
+      const context = await browser.newContext({ locale, viewport: { width, height: 812 } });
+      const page = await context.newPage();
+      const banner = page.getByRole('complementary', { name, exact: true });
+      const link = banner.locator(`a[href="${termsOfUse}"]`);
+      const file = `${locale}-${width}`;
+      await page.goto('/');
+      await expect(banner).toContainText(line);
+      await expect(link).toBeVisible();
+      // a line of its own: it starts where the text above it does
+      const left = (selector: string) => banner.locator(selector).evaluate((e) => Math.round(e.getBoundingClientRect().left));
+      expect(await left('.guest-terms')).toBe(await left('p'));
+      await shot(page, `73-guest-terms-${file}`);
+      const id = await page.evaluate(async () => {
+        const made = await fetch('/api/networks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"name":"Rain"}' });
+        return (await made.json()).id;
+      });
+      await page.goto(`/?network=${id}`);
+      await expect(banner).toContainText(line);
+      await expect(link).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await shot(page, `74-guest-terms-editor-${file}`);
+      await context.close();
+    });
+  }
 }

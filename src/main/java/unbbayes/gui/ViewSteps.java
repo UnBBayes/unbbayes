@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +28,7 @@ import unbbayes.util.ResourceController;
 
 /**
  * The one list of steps for <i>Model</i> and <i>Beliefs</i> of Core 5.0 (#2999, {@code docs/design/core-5.md}), and what is
- * observed, by names, while the user goes from one to the other.
+ * observed, by names, while the user goes from one to the other. An observation follows its node or state to another name (#3814).
  * <ul>
  * <li>An edit of the network is a step in <i>Model</i>. It comes in through {@link #addEdit(UndoableEdit)}, as in any undo
  * manager. The observations that lose their meaning with it belong to the same step.</li>
@@ -72,6 +73,17 @@ final class ViewSteps extends UndoManager {
 		}
 	}
 
+	/** What was observed about a node. Not in a map: nodes are equal if they have the same name, and that can change. */
+	private static final class Shown {
+		private final Node node;
+		private final KeptObservation observation;
+
+		private Shown(Node node, KeptObservation observation) {
+			this.node = node;
+			this.observation = observation;
+		}
+	}
+
 	/** A step in <i>Beliefs</i>. Its {@link Change} says what it does. */
 	private static final class ObservationStep extends AbstractUndoableEdit {
 		private static final long serialVersionUID = 1L;
@@ -96,8 +108,10 @@ final class ViewSteps extends UndoManager {
 
 	/** What is observed now, in that order. */
 	private transient Map<String, KeptObservation> kept = new LinkedHashMap<String, KeptObservation>();
-	/** What was observed when <i>Beliefs</i> last showed it, to name what an edit removed. */
-	private transient Map<String, KeptObservation> shown = kept;
+	/** What was observed when <i>Beliefs</i> last showed it, to name what an edit removed. By node, since names can change. */
+	private transient List<Shown> shown = new ArrayList<Shown>();
+	/** The observed nodes as they were after the last step, by name, to see what the next edit renames. */
+	private transient Map<String, ObservedNode> nodes = new HashMap<String, ObservedNode>();
 	/** The steps that change what is observed. An edit is in it only if an observation went with it. */
 	private final transient Map<UndoableEdit, Change> changes = new WeakHashMap<UndoableEdit, Change>();
 	/** The {@link #kept} that {@link #updates} has. In <i>Model</i> it can be behind. */
@@ -211,7 +225,7 @@ final class ViewSteps extends UndoManager {
 			changes.put(step, change);
 			super.addEdit(step);
 			keep(change.after);
-			shown = kept;
+			shown = byNode(kept);
 		}
 		if (given == kept && !now.equals(kept)) {
 			correct(now);
@@ -221,6 +235,25 @@ final class ViewSteps extends UndoManager {
 	private void keep(Map<String, KeptObservation> observations) {
 		kept = observations;
 		given = kept;
+		look();
+	}
+
+	/** Remembers the observed nodes as they are now, for the next edit. */
+	private void look() {
+		nodes.clear();
+		byNode(kept).forEach(each -> nodes.put(each.node.getName(), new ObservedNode(each.node)));
+	}
+
+	/** @return the observations with their nodes; those of nodes that aren't in the network are left out */
+	private List<Shown> byNode(Map<String, KeptObservation> observations) {
+		List<Shown> all = new ArrayList<Shown>();
+		observations.forEach((name, observation) -> {
+			Node node = node(name);
+			if (node != null) {
+				all.add(new Shown(node, observation));
+			}
+		});
+		return all;
 	}
 
 	private Map<String, KeptObservation> observedNow() {
@@ -240,7 +273,7 @@ final class ViewSteps extends UndoManager {
 	private void correct(Map<String, KeptObservation> now) {
 		Map<String, KeptObservation> refused = new LinkedHashMap<String, KeptObservation>(kept);
 		refused.entrySet().removeIf(each -> each.getValue().equals(now.get(each.getKey())));
-		shown = replace(shown, refused, now); // the window tells a refusal by itself
+		shown.removeIf(each -> refused.containsKey(each.node.getName()) && node(each.node.getName()) == each.node); // the window tells a refusal by itself
 		int next = 0;
 		while (next < edits.size() && edits.get(next).canUndo()) {
 			next++;
@@ -307,18 +340,34 @@ final class ViewSteps extends UndoManager {
 
 	// ---- steps in Model
 
-	/** Adds an edit of the network. The observations that it leaves without a meaning go with it, in the same step. */
+	/**
+	 * Adds an edit of the network. The observations follow a node or a state that it renames (#3814), and those that it leaves
+	 * without a meaning go with it, in the same step.
+	 */
 	@Override
 	public synchronized boolean addEdit(UndoableEdit edit) {
 		boolean added = super.addEdit(edit);
 		Map<String, KeptObservation> before = kept;
-		kept = fitting(kept);
+		kept = fitting(renamed(kept));
 		UndoableEdit step = lastEdit(); // an edit can join the one before it, as in typing
-		if (step != null && kept.size() < before.size()) {
+		if (step != null && !kept.equals(before)) {
 			Change earlier = changes.get(step);
 			changes.put(step, new Change(earlier == null ? before : earlier.before, kept));
 		}
+		look();
 		return added;
+	}
+
+	/** @return the observations with the names that an edit has just given to their nodes and states */
+	private Map<String, KeptObservation> renamed(Map<String, KeptObservation> observations) {
+		Map<String, KeptObservation> all = new LinkedHashMap<String, KeptObservation>();
+		observations.forEach((name, observation) -> {
+			ObservedNode before = nodes.get(name);
+			if (before != null && node(before.node.getName()) == before.node) { // else the node is gone
+				all.put(before.node.getName(), observation.renamed(before.getRenamedStates()));
+			}
+		});
+		return all;
 	}
 
 	/** @return those observations that still have a meaning in the network */
@@ -360,12 +409,17 @@ final class ViewSteps extends UndoManager {
 
 	/**
 	 * What edits removed since <i>Beliefs</i> showed the observations last, so that the window can name it. Each is told once.
-	 * @return the names of the nodes with what was observed about them
+	 * @return the names of the nodes, the last ones they had, with what was observed about them
 	 */
 	Map<String, KeptObservation> takeDropped() {
-		Map<String, KeptObservation> dropped = new LinkedHashMap<String, KeptObservation>(shown);
-		dropped.keySet().removeAll(kept.keySet());
-		shown = kept;
+		List<Shown> now = byNode(kept);
+		Map<String, KeptObservation> dropped = new LinkedHashMap<String, KeptObservation>();
+		for (Shown each : shown) {
+			if (now.stream().noneMatch(still -> still.node == each.node)) {
+				dropped.put(each.node.getName(), each.observation);
+			}
+		}
+		shown = now;
 		return dropped;
 	}
 
@@ -391,6 +445,9 @@ final class ViewSteps extends UndoManager {
 		Change change = changes.get(step);
 		if (change != null) {
 			kept = change.before;
+		}
+		look(); // also without a change of what is observed: the tables can be other ones
+		if (change != null) {
 			show(step);
 		}
 	}
@@ -403,6 +460,9 @@ final class ViewSteps extends UndoManager {
 		Change change = changes.get(step);
 		if (change != null) {
 			kept = change.after;
+		}
+		look();
+		if (change != null) {
 			show(step);
 		}
 	}
@@ -410,7 +470,7 @@ final class ViewSteps extends UndoManager {
 	/** Brings the beliefs along, if they show. */
 	private void show(UndoableEdit step) {
 		if (step instanceof ObservationStep) {
-			shown = kept;
+			shown = byNode(kept);
 			if (window != null && window.getView() == View.BELIEFS) {
 				updates.observeOnly(getObservations());
 			}
