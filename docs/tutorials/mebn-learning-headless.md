@@ -53,8 +53,8 @@ wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing
 ```
 
 It takes about 20 seconds. Most of it is the questions of the report, each asked of both MTheories by its own Java
-process. Run it again with the same seed into another folder and every file but `cost.json` and `logs/` is the same,
-byte for byte.
+process. Run it again with the same seed into another folder and every file is the same,
+byte for byte, except `cost.json`, `events.jsonl` and `logs/`, which hold the times.
 
 ## 2. What it made
 

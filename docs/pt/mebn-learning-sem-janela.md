@@ -55,8 +55,8 @@ wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing
 ```
 
 Leva cerca de 20 segundos. A maior parte são as perguntas do relatório, cada uma feita às duas MTheories por um
-processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos, menos o `cost.json` e a
-`logs/`, saem iguais, byte a byte.
+processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos saem iguais, byte a
+byte, menos o `cost.json`, o `events.jsonl` e a pasta `logs/`, que guardam os tempos.
 
 ## 2. O que ele gerou
 
