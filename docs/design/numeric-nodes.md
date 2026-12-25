@@ -468,6 +468,16 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Temperature is a number: its states are its calculation steps. They can't be added, removed or renamed. | Temperatura é um número: seus estados são os passos de cálculo. Não é possível adicionar, remover nem renomear esses passos. |
 | Arc not deleted · Nothing was deleted · Nothing was changed | Arco não excluído · Nada foi excluído · Nada foi alterado |
 | Make Faulty? a number? · Keep the states · Make it a number | Transformar Defeito? em número? · Manter os estados · Transformar em número |
+| This takes away: · its states, yes and no · the numbers in its table · Undo brings everything back. | Isto remove: · os estados sim e não · os números da tabela · Desfazer traz tudo de volta. |
+| in Alarm, the different numbers for each value of Faulty?: their average stays | em Alarme, os números diferentes para cada valor de Defeito?: fica a média deles |
+| Give Load states? · its scale and its distribution · Keep the number · Give it states | Dar estados a Carga? · a escala e a distribuição · Manter o número · Dar estados |
+| Faulty? can't change: the distribution of Temperature uses it. | Defeito? não pode mudar: a distribuição de Temperatura usa esse nó. |
+| A continuous node of the old kind can't use a number. | Um nó contínuo do tipo antigo não pode usar um número. |
+| Type a number. · Type a whole number. · Type the number without a sign for thousands. | Digite um número. · Digite um número inteiro. · Digite o número sem separador de milhar. |
+| The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
+| The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
+| Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
+| A normal distribution gives numbers with decimals. For whole numbers, use another shape. | Uma distribuição normal dá números com decimais. Para números inteiros, use outra forma. |
 
 *Desvio* stands for *desvio padrão*, which is the tooltip.
 
@@ -537,11 +547,15 @@ classDiagram
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
+- **`NumberEditing` is between them in the window of 4.x:** it decides what is asked and refused, and keeps a wrong text with its node. `NumberOrStates` changes states to a number and back. Text that was typed and not applied yet is applied before another node is shown, and before *Compile*, *Undo* and *Save*.
+- **A child with its own table,** when the node above changes from states to a number or back: its columns don't fit the new values, so it keeps their average, the same for all. The question names it if the columns differ.
+- **Until lines can be marked** (piece 2), a node that a distribution names can't change between states and a number, and the message says which distribution uses it.
+- **1,000 or 1.000** is refused where that sign separates thousands, because it could be 1 or 1000.
 - **The old form** (`ContinuousNormalDistributionPane`) stays for old nodes and for those of Naive Bayes.
 
 ## Plan
 
-For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses every way of calculating that doesn't say it can handle numbers,** and names the node and the way: *"Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that.* (Built in #3847.) So a plug-in installed today is refused too, without a new release of it. **Each other refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, so 4.53.0 can ship with #2803 alone.
+For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses every way of calculating that doesn't say it can handle numbers,** and names the node and the way: *"Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that.* (Built in #3847.) So a plug-in installed today is refused too, without a new release of it. **Each other refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, `-Dunbbayes.numeric.edit=true`, so 4.53.0 can ship with #2803 alone.
 
 | Piece | Builds | Done when |
 |---|---|---|

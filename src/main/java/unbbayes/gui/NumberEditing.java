@@ -1,0 +1,386 @@
+package unbbayes.gui;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.Set;
+
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+
+import unbbayes.actions.CaseLines;
+import unbbayes.actions.CaseLines.Field;
+import unbbayes.actions.NumberOrStates;
+import unbbayes.actions.NumericNodes;
+import unbbayes.prs.Graph;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericEdit;
+import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.hybridbn.ContinuousNode;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
+
+/**
+ * Lets the user make a node a number, or a number a node with states, and change its distribution, in one network window (issue
+ * #2804, docs/design/numeric-nodes.md). It decides what is asked, refused and recorded; {@link DistributionPanel} only shows.
+ */
+class NumberEditing {
+
+	/**
+	 * System property that shows <i>Values</i> beside a node's name: {@code -Dunbbayes.numeric.edit=true}. It is off until cards,
+	 * beliefs and evidence can show a number too (the fourth piece in the design's plan).
+	 */
+	static final String ENABLED_PROPERTY = "unbbayes.numeric.edit";
+
+	/** More states than this are counted in the question, not named. */
+	private static final int NAMED_STATES = 5;
+
+	/** The question names this many children, so that it fits on the screen. */
+	private static final int NAMED_CHILDREN = 5;
+
+	private static final ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
+			.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+
+	/** Asks before typed numbers go away. */
+	interface Question {
+		/** @return whether to go on; the buttons are first the one that keeps everything, then the one that goes on */
+		boolean goesOn(String title, String message, String keep, String change);
+	}
+
+	/** Text that couldn't be applied; it stays with its node while the network keeps the last good numbers. */
+	private static final class Draft {
+		final CaseLines lines;
+		final boolean following;
+		final String refusal;
+		/** what the network had */
+		final CaseLines instead;
+
+		Draft(CaseLines lines, boolean following, String refusal, CaseLines instead) {
+			this.lines = lines;
+			this.following = following;
+			this.refusal = refusal;
+			this.instead = instead;
+		}
+	}
+
+	private final NetworkWindow window;
+	private final ViewSwitch values = new ViewSwitch(resource.getString("valuesName"), resource.getString("valuesStates"),
+			resource.getString("valuesNumber"));
+	private final Map<Node, Draft> drafts = new IdentityHashMap<Node, Draft>();
+	/** nodes that became a number here, so that their first numbers are the program's */
+	private final Set<Node> madeHere = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** nodes for which the user typed the very numbers that a scale starts with */
+	private final Set<Node> confirmed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	private Question question = this::ask;
+	private Node node;
+	private DistributionPanel panel;
+	private boolean following;
+	private boolean showing;
+
+	NumberEditing(NetworkWindow window) {
+		this.window = window;
+		values.setName("values");
+		values.addChangeListener(e -> {
+			if (!showing) {
+				chosen();
+			}
+		});
+	}
+
+	static boolean isEnabled() {
+		return Boolean.getBoolean(ENABLED_PROPERTY);
+	}
+
+	/** @return the choice <i>States</i> or <i>A number</i>, for the bar with the node's name */
+	ViewSwitch getValues() {
+		return values;
+	}
+
+	/** Replaces the question, for tests. */
+	void setQuestion(Question other) {
+		this.question = other;
+	}
+
+	/** @return whether this window can change what this node's values are: a chance node of an ordinary network */
+	private boolean isFor(Node candidate) {
+		GraphPane canvas = window.getGraphPane();
+		// the canvases of MEBN fragments and OOBN classes have their own rules
+		return isEnabled() && candidate instanceof ProbabilisticNode && candidate.getType() == Node.PROBABILISTIC_NODE_TYPE
+				&& canvas != null && canvas.getClass() == GraphPane.class && network() != null;
+	}
+
+	private Network network() {
+		Graph graph = window.getController() == null ? null : window.getController().getGraph();
+		return graph instanceof Network ? (Network) graph : null;
+	}
+
+	/** @return whether the panel can show the distribution of this node; if not, its table is shown */
+	boolean isEditable(Node candidate) {
+		return isFor(candidate) && NumericNodes.isNumber(candidate) && linesOf(candidate) != null;
+	}
+
+	private static CaseLines linesOf(Node number) {
+		return CaseLines.from(((ProbabilisticNode) number).getNumericPart(), Locale.getDefault());
+	}
+
+	/** Applies what was typed for the node that is shown. */
+	void applyTypedText() {
+		if (panel != null) {
+			panel.commit();
+		}
+	}
+
+	/** Another node, or none, is shown from now on. */
+	void setNode(Node next) {
+		if (panel != null) {
+			DistributionPanel old = panel;
+			panel = null;
+			old.close();
+		}
+		node = next;
+		values.setVisible(isFor(next));
+		showChoice();
+	}
+
+	private void showChoice() {
+		showing = true;
+		try {
+			values.setSelectedIndex(node != null && NumericNodes.isNumber(node) ? 1 : 0);
+		} finally {
+			showing = false;
+		}
+	}
+
+	/** @return the fields for the node of {@link #setNode}, which must be {@link #isEditable} */
+	JComponent buildPanel() {
+		final Node shown = node;
+		panel = new DistributionPanel((lines, field) -> changed(shown, lines, field));
+		CaseLines lines = linesOf(shown);
+		Draft draft = drafts.get(shown);
+		if (draft != null && draft.instead.equals(lines)) {
+			following = draft.following;
+			panel.show(draft.lines, following, draft.refusal);
+		} else {
+			drafts.remove(shown); // an undo changed the numbers since then
+			following = madeHere.contains(shown) && !confirmed.contains(shown) && lines.hasStartingNumbers();
+			panel.show(lines, following, null);
+		}
+		JScrollPane pane = new JScrollPane(panel);
+		pane.setBorder(BorderFactory.createEmptyBorder());
+		return pane;
+	}
+
+	/** The user typed or chose something in the panel of this node. */
+	private void changed(Node changed, CaseLines typed, Field field) {
+		Network network = network();
+		if (network == null || !(changed instanceof ProbabilisticNode) || !NumericNodes.isNumber(changed)
+				|| network.getNodes().stream().noneMatch(each -> each == changed)) {
+			return; // it went away with its text
+		}
+		CaseLines lines = typed;
+		if (field == Field.LOWEST || field == Field.HIGHEST) {
+			if (following && lines.following() != null) {
+				lines = lines.following();
+			}
+			following &= !lines.getText(field).isEmpty();
+		} else if (field != Field.UNIT) {
+			following = false;
+			if (lines.hasStartingNumbers()) {
+				confirmed.add(changed); // typed, although they are the same
+			}
+		}
+		CaseLines before = linesOf(changed);
+		String refusal = null;
+		if (lines.getProblems().isEmpty()) {
+			refusal = apply(network, (ProbabilisticNode) changed, lines);
+		}
+		if (refusal == null && lines.getProblems().isEmpty()) {
+			drafts.remove(changed);
+		} else {
+			drafts.put(changed, new Draft(lines, following, refusal, before));
+		}
+		if (panel != null && node == changed) {
+			panel.show(lines, following, refusal);
+		}
+	}
+
+	private String apply(Network network, ProbabilisticNode number, CaseLines lines) {
+		return window.getGraphPane().recordNumberChange(refresh -> NumericEdit.change(network,
+				Collections.singletonMap(number, lines.toPart(number.getNumericPart())), resource.getString("editDistributionEdit"), refresh));
+	}
+
+	/**
+	 * Shows the first node whose text couldn't be applied, so that it can be corrected.
+	 * @return whether there is one, so that the network can't be calculated yet
+	 */
+	boolean showsUnfinished() {
+		applyTypedText();
+		Network network = network();
+		if (network == null || drafts.isEmpty()) {
+			return false;
+		}
+		for (Node each : new ArrayList<Node>(network.getNodes())) {
+			Draft draft = drafts.get(each);
+			if (draft != null && NumericNodes.isNumber(each) && draft.instead.equals(linesOf(each))) {
+				window.getGraphPane().selectAndShow(each);
+				if (panel != null) {
+					panel.getWrongField().requestFocusInWindow();
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The user chose <i>States</i> or <i>A number</i>. */
+	private void chosen() {
+		if (panel != null) {
+			panel.commit();
+		}
+		boolean number = values.getSelectedIndex() == 1;
+		if (!isFor(node) || number == NumericNodes.isNumber(node)) {
+			return;
+		}
+		ProbabilisticNode changed = (ProbabilisticNode) node;
+		String refusal = refusal(changed, number);
+		String goesAway = refusal != null ? null : number ? typedStates(changed) : typedNumber(changed);
+		if (refusal == null && (goesAway == null || question.goesOn(
+				GraphPane.text(number ? "makeNumberTitle" : "makeStatesTitle", changed.getName()), goesAway,
+				resource.getString(number ? "keepStates" : "keepNumber"), resource.getString(number ? "makeNumber" : "makeStates")))) {
+			refusal = number ? toNumber(changed) : toStates(changed);
+		}
+		if (refusal != null) {
+			window.getGraphPane().tellRefused("nothingChangedTitle", refusal);
+		}
+		showChoice(); // back, if nothing was changed
+	}
+
+	private String toNumber(ProbabilisticNode changed) {
+		CaseLines lines = CaseLines.starting(Locale.getDefault());
+		String refusal = window.getGraphPane().recordNumberChange(refresh -> NumberOrStates.toNumber(network(), changed,
+				lines.toPart(null), resource.getString("makeNumberEdit"), refresh));
+		if (refusal == null) {
+			madeHere.add(changed);
+			confirmed.remove(changed);
+			showAgain(changed);
+		}
+		return refusal;
+	}
+
+	private String toStates(ProbabilisticNode changed) {
+		ResourceBundle names = unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.controller.resources.ControllerResources.class.getName());
+		List<String> states = Arrays.asList(names.getString("firstStateProbabilisticName"), names.getString("secondStateProbabilisticName"));
+		String refusal = window.getGraphPane().recordNumberChange(refresh -> NumberOrStates.toStates(network(), changed, states,
+				resource.getString("makeStatesEdit"), refresh));
+		if (refusal == null) {
+			showAgain(changed);
+		}
+		return refusal;
+	}
+
+	private void showAgain(Node changed) {
+		drafts.remove(changed);
+		window.getGraphPane().refreshTablePanel();
+		window.getGraphPane().repaint();
+	}
+
+	/** @return why the node can't change, or null */
+	private static String refusal(Node changed, boolean toNumber) {
+		for (Node child : changed.getChildren()) {
+			if (toNumber && (child instanceof DecisionNode || child instanceof UtilityNode || child instanceof ContinuousNode)) {
+				return GraphPane.text(child instanceof DecisionNode ? "arcNumberToDecision"
+						: child instanceof UtilityNode ? "arcNumberToUtility" : "oldNumberNotOnNumber");
+			}
+		}
+		List<Node> users = NumberOrStates.usersOf(changed);
+		return users.isEmpty() ? null
+				: GraphPane.text(users.size() == 1 ? "valuesUsedByOne" : "valuesUsedBySeveral", changed.getName(), names(users));
+	}
+
+	private static String names(List<Node> nodes) {
+		List<String> names = new ArrayList<String>();
+		nodes.forEach(each -> names.add(each.getName()));
+		return String.join(", ", names);
+	}
+
+	/** @return what goes away with the states, if somebody typed numbers for them; else null */
+	private String typedStates(ProbabilisticNode changed) {
+		boolean own = !window.getGraphPane().isAddedHere(changed) || !isFirstTable(changed.getProbabilityFunction(), changed.getStatesSize());
+		// a table that is calculated has a formula, and that goes away too
+		return message(changed, own ? resource.getString("goesAwayTable") : null);
+	}
+
+	/** @return what goes away with the number, if somebody typed it; else null */
+	private String typedNumber(ProbabilisticNode changed) {
+		CaseLines lines = linesOf(changed);
+		boolean own = !madeHere.contains(changed) || confirmed.contains(changed) || drafts.containsKey(changed)
+				|| !CaseLines.starting(Locale.getDefault()).equals(lines);
+		return message(changed, own ? resource.getString("goesAwayDistribution") : null);
+	}
+
+	private static String message(ProbabilisticNode changed, String own) {
+		List<String> lines = new ArrayList<String>();
+		if (own != null) {
+			if (!NumericNodes.isNumber(changed)) {
+				lines.add("\u2022 " + states(changed));
+			}
+			lines.add("\u2022 " + own);
+		}
+		int children = 0;
+		for (Node child : changed.getChildren()) {
+			if (NumberOrStates.depends(child, changed) && ++children <= NAMED_CHILDREN) {
+				lines.add("\u2022 " + GraphPane.text("goesAwayChild", child.getName(), changed.getName()));
+			}
+		}
+		if (children > NAMED_CHILDREN) {
+			lines.add(GraphPane.text("pasteMore", children - NAMED_CHILDREN));
+		}
+		if (lines.isEmpty()) {
+			return null;
+		}
+		lines.add(0, resource.getString("goesAway"));
+		lines.add("");
+		lines.add(resource.getString("goesAwayUndo"));
+		return String.join("\n", lines);
+	}
+
+	private static String states(Node node) {
+		int count = node.getStatesSize();
+		if (count > NAMED_STATES) {
+			return GraphPane.text("goesAwayManyStates", count);
+		}
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < count; i++) {
+			names.add(node.getStateAt(i));
+		}
+		return count == 1 ? GraphPane.text("goesAwayState", names.get(0))
+				: GraphPane.text("goesAwayStates", String.join(", ", names.subList(0, count - 1)), names.get(count - 1));
+	}
+
+	/** Whether the table still says that the first state is certain, as in a node that was just added. */
+	private static boolean isFirstTable(PotentialTable table, int states) {
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			if (table.getValue(cell) != (cell % states == 0 ? 1 : 0)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean ask(String title, String message, String keep, String change) {
+		// Esc and the button that closes the window keep everything too
+		return JOptionPane.showOptionDialog(window, message, title, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+				new Object[] { keep, change }, keep) == 1;
+	}
+}

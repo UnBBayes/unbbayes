@@ -445,13 +445,26 @@ public class NumericNodeEditsTest {
 		window.getNetWindowEdition().setUseFloatingColumn(true);
 		select("Hot");
 		assertEquals("as before", 75, scroll().getRowHeader().getPreferredSize().width);
-		assertEquals("each name beside its numbers", shown().getRowHeight(),
-				((JTable) ((JViewport) scroll().getRowHeader().getView()).getView()).getRowHeight());
 		select("Temp");
 		int width = scroll().getRowHeader().getPreferredSize().width;
-		assertNamesFit((JTable) ((JViewport) scroll().getRowHeader().getView()).getView(), width);
+		assertNamesFit(frozen(), width);
 		JTable corner = (JTable) scroll().getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
 		assertEquals("the header above them", width, corner.getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	/** #4004: for every node, down to the end of a table that is scrolled. */
+	@Test
+	public void aFrozenNameStandsBesideItsNumbers() {
+		window.getNetWindowEdition().setUseFloatingColumn(true);
+		for (String name : new String[] { "Hot", "Temp" }) {
+			select(name);
+			assertEquals(name, shown().getRowHeight(), frozen().getRowHeight());
+			assertEquals(name, shown().getPreferredSize().height, scroll().getRowHeader().getView().getPreferredSize().height);
+		}
+	}
+
+	private JTable frozen() {
+		return (JTable) ((JViewport) scroll().getRowHeader().getView()).getView();
 	}
 
 	private JScrollPane scroll() {
