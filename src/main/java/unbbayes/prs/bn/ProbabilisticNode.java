@@ -188,8 +188,6 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	}
 
 	/**
-	 * <b>Not yet public API:</b> numeric nodes are being built (issue #2803).
-	 *
 	 * @return what this node's table is computed from, or null for an ordinary node, whose table is all there is
 	 */
 	public NumericPart getNumericPart() {
@@ -199,8 +197,6 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	/**
 	 * Says what this node's table is computed from. It changes neither the states nor the table, and neither does a later
 	 * change of an arc or a state: a copy often gets its arcs and its numbers after this. The copies of a node keep it.
-	 * <p>
-	 * <b>Not yet public API:</b> numeric nodes are being built (issue #2803).
 	 *
 	 * @param numericPart null for an ordinary node
 	 */
