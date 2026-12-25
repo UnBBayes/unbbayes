@@ -166,7 +166,7 @@ The files are exchanged when UnBBayes starts, before any plug-in is loaded. When
 - After **Restart UnBBayes**, this window opens anyway and says it under *Not changed*. The start message doesn't come.
 - After **Later**, the start message says it, together with other problems: *1 change couldn't be made*, with the reason under the name.
 
- The change isn't lost: UnBBayes tries it again at each start, until it works or the user clicks **Don't update** (or **Don't install**,
+The change isn't lost: UnBBayes tries it again at each start, until it works or the user clicks **Don't update** (or **Don't install**,
 **Don't remove**). It is under *Not changed* until then.
 
 **With a second UnBBayes open,** the changes can't be made safely. **Restart UnBBayes** is then off, and the strip says *Close the other UnBBayes first.* When the last one is closed and UnBBayes is started again, the changes are made.

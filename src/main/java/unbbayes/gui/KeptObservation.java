@@ -1,8 +1,10 @@
 package unbbayes.gui;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import unbbayes.controller.Observation;
 import unbbayes.prs.Node;
@@ -34,21 +36,42 @@ final class KeptObservation {
 		}
 	}
 
+	private KeptObservation(String state, boolean not, Map<String, Float> numbers) {
+		this.state = state;
+		this.not = not;
+		this.numbers = numbers;
+	}
+
+	/** @return the same observation after the node's states got other names, from the old name to the new one (#3814) */
+	KeptObservation renamed(Map<String, String> names) {
+		if (numbers == null) {
+			return new KeptObservation(names.getOrDefault(state, state), not, null);
+		}
+		Map<String, Float> renamed = new LinkedHashMap<String, Float>();
+		numbers.forEach((name, number) -> renamed.put(names.getOrDefault(name, name), number));
+		return new KeptObservation(null, not, renamed);
+	}
+
 	/** @return the observation for the node as it is now, or null if it has lost its meaning there */
 	Observation on(Node node) {
 		if (numbers == null) {
+			int found = -1;
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				if (state.equals(node.getStateAt(i))) {
-					return not ? Observation.isNot(i) : Observation.is(i);
+					if (found >= 0) {
+						return null; // two states have the name, and nobody can tell which one is meant
+					}
+					found = i;
 				}
 			}
-			return null;
+			return found < 0 ? null : not ? Observation.isNot(found) : Observation.is(found);
 		}
 		float[] likelihood = new float[node.getStatesSize()];
+		Set<String> names = new HashSet<String>();
 		for (int i = 0; i < likelihood.length; i++) {
 			Float number = numbers.get(node.getStateAt(i));
-			if (number == null) {
-				return null; // nobody gave a number for this state
+			if (number == null || !names.add(node.getStateAt(i))) {
+				return null; // nobody gave a number for this state, or two states have the name
 			}
 			likelihood[i] = number;
 		}

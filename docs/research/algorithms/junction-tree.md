@@ -1118,6 +1118,15 @@ with **Use soft evidence instead of likelihood evidence**,
 [`JeffreyRuleLikelihoodExtractor`](../../../src/main/java/unbbayes/prs/bn/JeffreyRuleLikelihoodExtractor.java)
 divides the wanted posterior by the current marginal.
 
+With wanted posteriors on several nodes, each one moves the others, so one division isn't enough.
+[`SoftEvidenceFit`](../../../src/main/java/unbbayes/prs/bn/SoftEvidenceFit.java) then uses iterative proportional
+fitting (Valtorta, Kim and Vomlel, 2002): the other findings go in first, and each node in turn has its λ multiplied
+by wanted / current, with a propagation after each step, until every node is within 10⁻⁵ of its numbers. The result
+is the distribution closest to P(U | other findings), in Kullback-Leibler divergence, that has the wanted posteriors
+([#3494](https://github.com/UnBBayes/unbbayes/issues/3494)). It starts again from the other findings at every propagation,
+so the wanted posteriors still hold after another finding is added, changed or taken back
+([#3804](https://github.com/UnBBayes/unbbayes/issues/3804)).
+
 **The fallback path.** If `addVirtualNode` throws, `onBeforePropagate` catches the exception and falls
 back to the old routine: it gives the node a finding and then sets its marginal to λ
 (`setMarginalProbabilities`), so `updateEvidences` multiplies λ itself into the node's associated table.
@@ -1271,6 +1280,9 @@ No answers here: try them, then compare with a colleague or open a discussion.
 - Tarjan, R. E. and Yannakakis, M. (1984). Simple linear-time algorithms to test chordality of graphs,
   test acyclicity of hypergraphs, and selectively reduce acyclic hypergraphs. *SIAM Journal on
   Computing*, 13(3), 566–579. *(unverified: not rechecked against a source)*
+- Valtorta, M., Kim, Y.-G. and Vomlel, J. (2002). Soft evidential update for probabilistic multiagent systems.
+  *International Journal of Approximate Reasoning*, 29(1), 71–106. doi:10.1016/S0888-613X(01)00056-1 (checked
+  2026-12-24, Crossref).
 - Yannakakis, M. (1981). Computing the minimum fill-in is NP-complete. *SIAM Journal on Algebraic and
   Discrete Methods*, 2(1), 77–79. *(unverified: not rechecked against a source)*
 - Zheng, L., Mengshoel, O. J. and Chong, J. (2011). Belief propagation by message passing in junction

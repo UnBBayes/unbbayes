@@ -371,6 +371,7 @@ nav:
       - Interval answers: design/interval-answers.md
       - LPD 2 and numeric nodes: design/lpd2.md
       - Numeric nodes in the window: design/numeric-nodes.md
+      - "The Mac download: a disk image": design/mac-disk-image.md
   - Research Corner:
       - research/index.md
       - Design deep dives:

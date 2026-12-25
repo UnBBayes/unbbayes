@@ -29,6 +29,7 @@ can't use them.
 | 1349 | A network belongs to the account that made it, and nobody else can open it. The owner shares it with links to view or to edit, with or without an end date, and sees, changes or removes the people who joined. |
 | 1349, 3434 | The start page has the tabs `My networks`, `Shared with me` and `Gallery`. Deleted networks can be restored there. |
 | 1349, 2972 | Networks from before accounts still open by their link until the date the operator sets (`unbbayes.web.auth.legacy-grace-end`). Whoever made one can claim it; others can save a copy. **For operators:** a network that nobody claims within 7 days after that date is deleted, and 7 days after that it is removed for good. A server that starts after the date logs a warning with the day the deleting begins. |
+| 3885 | Earlier versions of a shared network, and its past edits, are for its owner and the people who may edit it. Whoever may only view gets the current version; `?version=` with an earlier one answers `403 forbidden_role`. With sign-in off nothing changes. |
 | 1349 | Someone who may only view a network sees `View only`, and `Open a copy` makes one of their own. |
 | 1352, 3335 | Personal access tokens for `/api/v1`, to read or also to write, for 30 days, 90 days or a year. A token is shown once and can be revoked at any time; the server keeps only its hash. |
 | 3075, 3376 | When a sign-in or the access to a network ends, the editor says so and turns read-only. Edits not sent yet are kept in the browser for 30 days and made after signing in again, but never over something that somebody else changed since. |
@@ -37,7 +38,7 @@ can't use them.
 | 1800 | `From the gallery or a URL…` opens 11 gallery models, with their licence and source, or any `https` address of a `.net`, `.net.gz`, `.dne` or `.xml` file. Your browser downloads the file, never the server. Four models have to be downloaded from their source first. |
 | 3558 | A site footer and a bar about the cookies the site needs, once the operator has set the address of their privacy notice (`unbbayes.web.auth.privacy-notice`). |
 | 3830 | The privacy notice of web.unbbayes.org, at `/privacy`, in English and Portuguese. The banner for guests on the start page and the account page link it. A server of your own links your own notice. |
-| 3863 | The terms of use of web.unbbayes.org, at `/terms`, in English and Portuguese. The footer and the Help menu link them, and the sign-in dialog says that you accept them. The **Share** window now begins with what people with a link can do, copies included. A server of your own can link its own terms (`unbbayes.web.auth.terms-of-use`). |
+| 3863 | The terms of use of web.unbbayes.org, at `/terms`, in English and Portuguese. The footer and the Help menu link them, and the sign-in dialog and the guests' banner say that you accept them. The **Share** window now begins with what people with a link can do, copies included. A server of your own can link its own terms (`unbbayes.web.auth.terms-of-use`). |
 | 2968 | Turning sign-in off again keeps private networks closed: nobody can open them until it is on again. Networks made without accounts work as before. |
 | 3592 | Limits for operators: `connections-per-client` and `edits-per-second` count people instead of addresses. New ones, all under `unbbayes.web.limits.`: `connections-per-address` (60), `connections` for the whole server (180), `address.edits-per-second` (100), `address.edit-burst` (300), `address.create-burst` and `address.sign-in-burst` (60 each). With sign-in off, only the limits for an address apply. |
 | 3434 | `unbbayes.web.allow-delete=with-sign-in` turns deleting on together with sign-in. |
@@ -49,6 +50,7 @@ can't use them.
 
 | Issue | Summary |
 |---|---|
+| 3494 | Soft evidence by target probabilities (Jeffrey's rule) on several nodes: each node ends on the numbers you gave. Before, they could end far from them, so these answers change. If no probabilities fit all the numbers, a message names them. |
 | 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.1.0. |
 | 3491 | Influence diagrams: a utility that has no connection to the decision is counted. It was left out, and every option could show 0. |
 | 3490 | Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one. |

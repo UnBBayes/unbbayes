@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
@@ -19,6 +21,8 @@ import java.util.Properties;
  * <li>{@code notice.properties}: {@code applies-from}, the day from which the text applies, as 2030-01-31. Empty while the
  * text is a placeholder. Whoever changes the words changes the date.</li>
  * </ul>
+ * In the text, {@value #UNTIL_GRACE_END} stands for how long networks from before accounts open by their link: until the
+ * server's own date, which is only set when sign-in goes on, or before that, for how long at least.
  * The text is in the page itself, readable without JavaScript: the deploy script looks for it there.
  */
 public final class SiteText {
@@ -43,17 +47,23 @@ public final class SiteText {
 
 	/** The page's languages, the same two as the editor's. */
 	public enum Language {
-		EN("en", "Applies from ", "d MMMM uuuu", Locale.UK),
-		PT("pt", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"));
+		EN("en", "Applies from ", "d MMMM uuuu", Locale.UK,
+				"until ", "until at least 90 days after people can make accounts here,"),
+		PT("pt", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"),
+				"até ", "até pelo menos 90 dias depois que for possível criar contas aqui,");
 
 		private final String code;
 		private final String appliesFrom;
 		private final DateTimeFormatter dates;
+		private final String until;
+		private final String untilUnknown;
 
-		Language(String code, String appliesFrom, String dates, Locale locale) {
+		Language(String code, String appliesFrom, String dates, Locale locale, String until, String untilUnknown) {
 			this.code = code;
 			this.appliesFrom = appliesFrom;
 			this.dates = DateTimeFormatter.ofPattern(dates, locale);
+			this.until = until;
+			this.untilUnknown = untilUnknown;
 		}
 
 		public String code() {
@@ -121,12 +131,23 @@ public final class SiteText {
 			</html>
 			""";
 
+	/** Stands in the text for until when networks from before accounts open by their link. */
+	static final String UNTIL_GRACE_END = "{{until-grace-end}}";
+
 	private final Kind kind;
 	private final Optional<LocalDate> appliesFrom;
 	private final String[] pages = new String[Language.values().length];
 
 	/** @param folder the folder on the class path, with neither a leading nor a trailing slash */
 	public SiteText(Kind kind, String folder) {
+		this(kind, folder, Optional.empty());
+	}
+
+	/**
+	 * @param folder the folder on the class path, with neither a leading nor a trailing slash
+	 * @param graceEnd when networks from before accounts stop opening by their link, if that is set
+	 */
+	public SiteText(Kind kind, String folder, Optional<Instant> graceEnd) {
 		this.kind = kind;
 		Properties properties = new Properties();
 		try (InputStream in = open(folder + "/notice.properties")) {
@@ -137,7 +158,10 @@ public final class SiteText {
 		String from = properties.getProperty("applies-from", "").strip();
 		this.appliesFrom = from.isEmpty() ? Optional.empty() : Optional.of(LocalDate.parse(from));
 		for (Language language : Language.values()) {
-			pages[language.ordinal()] = page(language, read(folder + "/" + language.code + ".html"));
+			// the day in UTC, as the setting is written; the deploy script sets midnight UTC
+			String until = graceEnd.map(end -> language.until + language.format(LocalDate.ofInstant(end, ZoneOffset.UTC)))
+					.orElse(language.untilUnknown);
+			pages[language.ordinal()] = page(language, read(folder + "/" + language.code + ".html").replace(UNTIL_GRACE_END, until));
 		}
 	}
 

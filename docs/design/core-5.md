@@ -238,7 +238,7 @@ paged tables.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
-- **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
+- **Edit in Model** goes to the same node in *Model*. The evidence follows its node and its state, also when they get another name (#3814). If an edit removes one, the status line says which observation was dropped.
 
 | State | What it shows |
 |---|---|
@@ -643,7 +643,7 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched. It is in Core (`BestPlan`), not in the window, so that the web version and the Assistant's tools give the same answer. Tests: *oil-wildcatter*, a network with three decisions, and one with a tie.
 - **D7. Beliefs before evidence** are copied when the network compiles, and the engine never writes to the copy. *What the evidence changed* reads them.
 - **D8. Updates run in the background,** with the window closed to input, as compiling does today. Measured on 4.50.0 with up to three observations, the median update takes under 0.1 ms for *asia* and *alarm*, and 7 ms for *Pathfinder*. An update can't be stopped halfway, so the time that compiling took decides whether they start at once.
-- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It is kept by the names of the node and the state.
+- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It follows its node and its state, also when they get another name. Where it isn't certain that a state was only renamed, it is kept by the state's name (#3814).
 - **D10. Small pull requests on main,** behind a start-up setting that is off until 5.0. The releases before it show today's window.
 - **D11. The check for impossible evidence** is #2923's, never a comparison with 0 in the window. It runs in the background, like an update.
 - **D12. The selected node's arcs** get their blue while they are painted, never through `Edge.setColor`, which is one colour for all arcs. Printing and saved pictures paint without it.
