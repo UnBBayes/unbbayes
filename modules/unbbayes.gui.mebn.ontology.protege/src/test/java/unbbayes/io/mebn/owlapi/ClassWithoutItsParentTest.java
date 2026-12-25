@@ -57,8 +57,6 @@ public class ClassWithoutItsParentTest {
 		MultiEntityBayesianNetwork before = open(subclass("#FastThing", "#Speed_MFrag"));
 		File saved = new File(folder.getRoot(), "saved.owl");
 		io.saveMebn(saved, before);
-		io.setLastOWLOntology(null);
-		io.setLastOWLReasoner(null);
 		MultiEntityBayesianNetwork after = io.loadMebn(saved);
 		assertEquals(describe(before), describe(after));
 		assertTrue(describe(after).contains("FastThing below [Speed_MFrag"));
@@ -215,8 +213,6 @@ public class ClassWithoutItsParentTest {
 		assertTrue(text.contains("</Ontology>"));
 		File file = folder.newFile();
 		Files.write(file.toPath(), text.replace("</Ontology>", axioms + "</Ontology>").getBytes(StandardCharsets.UTF_8));
-		io.setLastOWLOntology(null);
-		io.setLastOWLReasoner(null);
 		return io.loadMebn(file);
 	}
 }
