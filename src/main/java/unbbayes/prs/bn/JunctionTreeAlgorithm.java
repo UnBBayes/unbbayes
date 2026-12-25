@@ -203,6 +203,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	private String virtualNodePrefix = "V_";
 
+	/** Only for an algorithm without a network; see {@link #getVirtualNodesToCliquesAndSeparatorsMap()}. */
 	private Map<INode, Collection<IRandomVariable>> virtualNodesToCliquesAndSeparatorsMap = new HashMap<INode, Collection<IRandomVariable>>();
 
 	/**
@@ -813,8 +814,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			evidenceMap.clear();
 			negativeEvidenceNodeNames.clear();
 			likelihoodMap.clear();
+			// their findings are entered again in onAfterRun
+			((JunctionTreeAlgorithm) algorithm).getNet().setToKeepVirtualNodes(true);
 
-			for (Node node : algorithm.getNetwork().getNodes()) {
+			// in a new list, because a virtual node may be added below
+			for (Node node : new ArrayList<Node>(algorithm.getNetwork().getNodes())) {
 				if (node == null || !(node instanceof ProbabilisticNode)) {
 					continue; // ignore null or non-probabilistic nodes
 				}
@@ -921,6 +925,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 			// Enter the list of evidence again
 			for (String name : evidenceMap.keySet()) {
+				if (((JunctionTreeAlgorithm) algorithm).getNet().getNodeIndex(name) < 0) {
+					continue; // a virtual node whose own node was deleted
+				}
 				// if name is in negativeEvidenceNodeNames, add as negative
 				// finding. Add as normal finding otherwise
 				((TreeVariable) ((JunctionTreeAlgorithm) algorithm).getNet()
@@ -1583,9 +1590,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		return getClass() == JunctionTreeAlgorithm.class;
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
+	/**
+	 * Compiles the network, without any evidence: all findings are taken back, and the virtual nodes of likelihood evidence are
+	 * removed, whichever algorithm object added them. They used to stay as if they were nodes of the user, while
+	 * {@link #getVirtualNodesToCliquesAndSeparatorsMap()} still named their cliques in the old junction tree, and likelihood
+	 * evidence entered later could then give wrong answers (#3967).
+	 * <p>
+	 * Whoever enters the findings again after the compilation keeps the virtual nodes: see {@link #isToKeepVirtualNodes()}.
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() throws IllegalStateException {
@@ -1609,6 +1620,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// make sure all nodes have at least 1 state
 		ensureState(this.getNet());
 
+		// the tree is made of the network's own nodes: the nodes of likelihood evidence stay out of it (#3967)
+		List<VirtualNode> kept = takeOutVirtualNodes();
+
 		try {
 
 			// the following code should be equivalent to "getNet().compile()",
@@ -1622,11 +1636,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			getNet().setJunctionTree(junctionTree);
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
+			putBackVirtualNodes(kept);
 
 			// No GUI code here (issue #40): the GUI makes sure the compilation
 			// pane is present by registering a listener whose onAfterRun is
 			// called below (see unbbayes.gui.option.JunctionTreeAlgorithmGUIListener).
 		} catch (Exception e) {
+			restoreVirtualNodes(kept, e);
 			throw new IllegalStateException(e);
 		}
 
@@ -1636,6 +1652,85 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 	
+
+	/** A virtual node while it is out of the network: what {@link #addToNetwork} needs to put it back. */
+	private static final class VirtualNode {
+		private final ProbabilisticNode node;
+		private final List<INode> parents;
+		private final float[] likelihood;
+		private final int finding;
+
+		VirtualNode(ProbabilisticNode node) {
+			this.node = node;
+			this.parents = new ArrayList<INode>(node.getParentNodes());
+			PotentialTable table = node.getProbabilityFunction();
+			this.likelihood = new float[table.tableSize() / 2];
+			for (int i = 0; i < likelihood.length; i++) {
+				likelihood[i] = table.getValue(2 * i);
+			}
+			this.finding = node.getEvidence();
+		}
+	}
+
+	/**
+	 * @return whether {@link #run()} keeps the virtual nodes of likelihood evidence, without their findings. True if someone
+	 *         enters these findings again after it: {@link #BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN}, or an algorithm
+	 *         that compiles in the middle of a propagation.
+	 */
+	protected boolean isToKeepVirtualNodes() {
+		return getNet().isToKeepVirtualNodes();
+	}
+
+	/**
+	 * Removes all virtual nodes before a compilation.
+	 * @return the ones to put back after it
+	 */
+	private List<VirtualNode> takeOutVirtualNodes() {
+		List<VirtualNode> kept = new ArrayList<VirtualNode>();
+		boolean isToKeep = isToKeepVirtualNodes();
+		getNet().setToKeepVirtualNodes(false); // it was for this compilation only, also if it fails
+		Set<INode> virtualNodes = getVirtualNodesToCliquesAndSeparatorsMap().keySet();
+		if (virtualNodes.isEmpty()) {
+			return kept;
+		}
+		if (isToKeep) {
+			for (Node node : getNet().getNodes()) {
+				// without a parent, the node that the evidence was on is gone, and the evidence with it
+				if (virtualNodes.contains(node) && !node.getParentNodes().isEmpty()) {
+					kept.add(new VirtualNode((ProbabilisticNode) node));
+				}
+			}
+		}
+		clearVirtualNodes();
+		initInternalIdentificators(); // they follow the order of the nodes
+		return kept;
+	}
+
+	/** Adds the virtual nodes to the new junction tree, each in a clique of its own. Like all findings, theirs are gone. */
+	private void putBackVirtualNodes(List<VirtualNode> kept) throws Exception {
+		for (VirtualNode each : kept) {
+			addToNetwork(each.node, each.parents, each.likelihood);
+			each.node.resetEvidence();
+		}
+	}
+
+	/** After a compilation that failed, the findings are still there, so the ones of the virtual nodes must be too. */
+	private void restoreVirtualNodes(List<VirtualNode> kept, Exception failure) {
+		try {
+			for (VirtualNode each : kept) {
+				if (getNet().getNodeIndex(each.node.getName()) < 0) {
+					addToNetwork(each.node, each.parents, each.likelihood);
+				}
+				if (each.finding >= 0) {
+					each.node.addFinding(each.finding);
+				} else {
+					each.node.resetEvidence();
+				}
+			}
+		} catch (Exception e) {
+			failure.addSuppressed(e); // the reason of the failure matters more
+		}
+	}
 
 	/**
 	 * Similarly to {@link #printNetworkMetrics(ProbabilisticNetwork)},
@@ -3775,13 +3870,24 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		}
 		virtualNode.setName(newName);
-		virtualNode.setInternalIdentificator(net.getNodeCount());
 		// we need to add only 2 states (one will be set as a finding)
 		// TODO change the names of default states
 		virtualNode
 				.appendState(this.getResource().getString("softEvidenceState"));
 		virtualNode.appendState(this.getResource().getString("dummyState"));
 
+		addToNetwork(virtualNode, parentNodes, likelihood);
+		return virtualNode;
+	}
+
+	/**
+	 * Adds a virtual node, which has its name and its two states already, to the network and to its junction tree, and enters its
+	 * finding.
+	 * @param likelihood for each combination of the parents' states
+	 */
+	private void addToNetwork(ProbabilisticNode virtualNode, List<INode> parentNodes, float[] likelihood) throws Exception {
+		SingleEntityNetwork net = this.getNet();
+		virtualNode.setInternalIdentificator(net.getNodeCount());
 		net.addNode(virtualNode);
 
 		// init potential table for virtual node
@@ -3845,8 +3951,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// register new virtual node (so that it can be removed later)
 		this.getVirtualNodesToCliquesAndSeparatorsMap().put(virtualNode,
 				sepAndCliqueSet);
-
-		return virtualNode;
 	}
 
 	/**
@@ -5226,11 +5330,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * {@link #addVirtualNode(SingleEntityNetwork, Node, float[])}. This map is
 	 * used in {@link #clearVirtualNodes()} in order to revert all changes
 	 * related to virtual nodes.
+	 * <p>
+	 * It belongs to the network, as the nodes do: another algorithm object on the same network has the same map (#3967).
 	 * 
 	 * @return the virtualNodesToCliquesAndSeparatorsMap
 	 */
 	public Map<INode, Collection<IRandomVariable>> getVirtualNodesToCliquesAndSeparatorsMap() {
-		return virtualNodesToCliquesAndSeparatorsMap;
+		ProbabilisticNetwork network = getNet();
+		return network != null ? network.getVirtualNodes() : virtualNodesToCliquesAndSeparatorsMap;
 	}
 
 	/**
@@ -5246,7 +5353,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public void setVirtualNodesToCliquesAndSeparatorsMap(
 			Map<INode, Collection<IRandomVariable>> virtualNodes) {
-		this.virtualNodesToCliquesAndSeparatorsMap = virtualNodes;
+		ProbabilisticNetwork network = getNet();
+		if (network != null) {
+			network.setVirtualNodes(virtualNodes);
+		} else {
+			this.virtualNodesToCliquesAndSeparatorsMap = virtualNodes;
+		}
 	}
 
 	/**

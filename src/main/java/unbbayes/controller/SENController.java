@@ -31,6 +31,7 @@ import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
@@ -66,9 +67,6 @@ public class SENController {
 	
     // TODO ROMMEL - CHANGE THIS!! NEW MODELING!!
 	private IInferenceAlgorithm inferenceAlgorithm = new JunctionTreeAlgorithm();
-
-	/** The algorithm of the last {@link #runCompilation()}, or null. Its evidence nodes may still be in the network (#3938). */
-	private IInferenceAlgorithm compiledWith;
 
 	private int counterForNodeName = 0;
 
@@ -464,10 +462,7 @@ public class SENController {
 	public void runCompilation() throws Exception {
 		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
 		singleEntityNetwork.resetEvidences();
-		// The options window makes a new algorithm object each time, so the one that added the nodes may not be the current one
-		clearEvidenceNodes(compiledWith);
-		clearEvidenceNodes(getInferenceAlgorithm());
-		compiledWith = getInferenceAlgorithm();
+		clearEvidenceNodes();
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
@@ -476,14 +471,16 @@ public class SENController {
 	}
 
 	/**
-	 * Removes the nodes that the algorithm added to the network for likelihood evidence. If they stayed, they would be compiled as
-	 * nodes of the user, while the algorithm still ties them to the cliques of the junction tree before: likelihood evidence
-	 * entered later then gave wrong answers (#3938).
-	 * @param algorithm may be null, or one that has no such nodes
+	 * Removes the nodes that a junction tree algorithm added to the network for likelihood evidence (#3938). The junction tree
+	 * algorithms do it themselves when they compile (#3967), but another algorithm may be next, and it would take them for nodes
+	 * of the user. The network knows them, so it doesn't matter which algorithm object added them.
 	 */
-	private static void clearEvidenceNodes(IInferenceAlgorithm algorithm) {
-		if (algorithm instanceof JunctionTreeAlgorithm) {
-			((JunctionTreeAlgorithm) algorithm).clearVirtualNodes();
+	private void clearEvidenceNodes() {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).getNet() == singleEntityNetwork) {
+			((JunctionTreeAlgorithm) algorithm).clearVirtualNodes(); // a plug-in's may have more to tidy up
+		} else if (singleEntityNetwork instanceof ProbabilisticNetwork) {
+			new JunctionTreeAlgorithm((ProbabilisticNetwork) singleEntityNetwork).clearVirtualNodes();
 		}
 	}
 

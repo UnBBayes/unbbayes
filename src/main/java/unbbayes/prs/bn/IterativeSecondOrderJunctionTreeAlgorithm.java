@@ -255,6 +255,12 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 		}
 	}
 
+	/** Also true in the middle of a propagation, which compiles each sampled network and then enters the findings again. */
+	@Override
+	protected boolean isToKeepVirtualNodes() {
+		return isInSecondOrderPropagation || super.isToKeepVirtualNodes();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
