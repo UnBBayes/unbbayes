@@ -8,7 +8,7 @@ import java.util.List;
 import org.json.JSONObject;
 
 /**
- * What the "Learn MTheory from data..." dialog asks the E1 pipeline to do (#2582): the original MTheory, the
+ * What a check of the learner asks the E1 pipeline to do (#2582): the original MTheory, the
  * population file (which individuals to sample, a JSON file as python/mebn-learning/docs/sampling.md describes), the
  * seed and the run folder, which must not exist or must be empty (E1 never overwrites a run). It turns them into the
  * argument list of {@code mebn-learning e2e}; the files go in as arguments, never through a shell (Uber TL's

@@ -1706,7 +1706,13 @@ public final class LearningWindow extends JPanel {
 		if (askBothPage != null) {
 			status = askBothPage.status;
 			main = askBothPage.ask;
-			return foot(Ui.row(8, status, Ui.push(), askBothPage.cancel, askBothPage.copy, main));
+			final Step next = steps.get(at + 1);
+			JButton compare = AskPage.button(Ui.button(words.getString(next.titleKey())), "toCompare", new Runnable() {
+				public void run() {
+					show(next);
+				}
+			});
+			return foot(Ui.row(8, status, Ui.push(), askBothPage.cancel, askBothPage.copy, compare, main));
 		}
 		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
 			status.setText(doing());

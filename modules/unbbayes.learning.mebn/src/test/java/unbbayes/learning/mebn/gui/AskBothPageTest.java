@@ -433,6 +433,9 @@ public class AskBothPageTest extends OwnTablesCase {
 		click("step.check.review");
 		click("main");
 		assertEquals("check.ask", step());
+		assertEquals("Compare", on(() -> ((javax.swing.AbstractButton) Ui.named(w, "toCompare")).getText()));
+		click("toCompare");
+		assertEquals("check.compare", step());
 	}
 
 	@Test

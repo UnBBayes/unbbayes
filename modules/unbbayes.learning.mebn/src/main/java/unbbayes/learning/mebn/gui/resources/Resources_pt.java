@@ -2,7 +2,7 @@ package unbbayes.learning.mebn.gui.resources;
 
 import java.util.ListResourceBundle;
 
-/** Textos em português do plug-in "Aprender MTheory a partir de dados..." (#2582). */
+/** Textos em português do plug-in Aprendizado MEBN (#2582, #3017). */
 public class Resources_pt extends ListResourceBundle {
 
 	@Override
@@ -11,7 +11,6 @@ public class Resources_pt extends ListResourceBundle {
 	}
 
 	static final Object[][] CONTENTS = {
-			{ "menuItem", "Aprender MTheory a partir de dados... (prévia)" },
 			{ "dialogTitle", "Aprender MTheory a partir de dados (prévia)" },
 			{ "previewNote", "<html><b>Prévia.</b> MEBN Learning 0.3.0: amostra dados de uma MTheory, aprende uma MTheory de volta e compara as duas.</html>" },
 			{ "mtheoryLabel", "MTheory original (.ubf):" },
@@ -1178,35 +1177,35 @@ public class Resources_pt extends ListResourceBundle {
 			{ "compare.ask.title", "Faça a mesma pergunta aos dois modelos" },
 			{ "compare.ask.line", "Respostas próximas importam mais que arcos idênticos." },
 			{ "compare.ask.questions", "Perguntas" },
-			{ "compare.ask.head.question", "Coluna" },
+			{ "compare.ask.head.question", "Atributo" },
 			{ "compare.ask.of", "{0} ({1})" },
 			{ "compare.ask.new", "Nova pergunta…" },
-			{ "compare.ask.attribute", "Coluna a perguntar" },
+			{ "compare.ask.attribute", "Atributo a perguntar" },
 			{ "compare.ask.thing", "de" },
 			{ "compare.ask.matches", "Nomes que combinam" },
 			{ "compare.ask.things", "{0,number} combinam. Digite parte do nome para achar o seu." },
 			{ "compare.ask.things.few", "{0,choice,1#1 combina. Escolha-o, ou tecle Enter.|1<{0,number} combinam. Escolha o seu.}" },
 			{ "compare.ask.noThing", "Nenhum tem “{0}” no nome." },
-			{ "compare.ask.nothing", "Este modelo não tem uma coluna sobre a qual se possa perguntar." },
+			{ "compare.ask.nothing", "Este modelo não tem um atributo sobre o qual se possa perguntar." },
 			{ "compare.ask.choose", "Escolha Nova pergunta… para fazer uma." },
 			{ "compare.ask.alone", "Nada observado: só se sabe o que está ligado a ele." },
 			{ "compare.ask.known", "A mesma pergunta, com evidência" },
-			{ "compare.ask.press", "Escolha Perguntar aos dois. A pergunta é feita de novo com os valores que esta execução sorteou perto dele." },
+			{ "compare.ask.press", "Escolha Perguntar aos dois. A pergunta é feita de novo com os valores que esta execução gerou perto dele." },
 			{ "compare.ask.cannot", "Pertence a várias coisas ao mesmo tempo, então não dá para perguntar aqui." },
 			{ "compare.ask.wait", "As respostas vão aparecer aqui." },
-			{ "compare.ask.noValues", "Esta execução não sorteou outro valor perto dele." },
+			{ "compare.ask.noValues", "Esta execução não gerou outro valor perto dele." },
 			{ "compare.ask.value", "{0} = {1}" },
 			{ "compare.ask.original", "Original" },
 			{ "compare.ask.learned", "Aprendido" },
 			{ "compare.ask.spoken", "{0}, {1}, {2}" },
-			{ "compare.ask.apart", "As respostas estão a {0} de distância." },
+			{ "compare.ask.apart", "As respostas têm {0} de diferença." },
 			{ "compare.ask.none.original", "<b>O original não deu resposta.</b>" },
 			{ "compare.ask.none.learned", "<b>O modelo aprendido não deu resposta.</b>" },
 			{ "compare.ask.none.both", "<b>Nenhum dos modelos deu resposta.</b>" },
 			{ "compare.ask.tooLarge", "A pergunta é grande demais para uma resposta exata." },
 			{ "compare.ask.unchecked", "Não foi possível conferir a resposta, então ela não é mostrada." },
 			{ "compare.ask.programSays", "O mebn-learning diz: {0}" },
-			{ "compare.ask.old", "<b>Não dá para perguntar a estes dois modelos.</b> A verificação foi feita com o mebn-learning 0.2.0, que não guardava o que estava ligado a quê. Verifique o aprendiz de novo para perguntar." },
+			{ "compare.ask.old", "<b>Não dá para perguntar a estes dois modelos.</b> O teste foi feito com o mebn-learning 0.2.0, que não guardava o que estava ligado a quê. Teste o aprendiz de novo para perguntar." },
 			{ "compare.ask.status", "As duas calculadas exatamente, cada uma do seu modelo." },
 			{ "compare.ask.ask", "Perguntar aos dois" },
 			{ "compare.ask.copy", "Copiar respostas" },
