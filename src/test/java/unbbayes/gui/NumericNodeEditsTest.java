@@ -20,7 +20,10 @@ import java.util.TreeMap;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JViewport;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.UndoableEdit;
 
@@ -398,13 +401,13 @@ public class NumericNodeEditsTest {
 		assertNull(shown().getToolTipText());
 	}
 
-	/** The line above the table, or null if there is none. */
-	private static JLabel numberLine(java.awt.Container parent) {
+	/** The text of the line above the table, or null if there is none. */
+	private static String line(java.awt.Container parent) {
 		for (java.awt.Component child : parent.getComponents()) {
-			if ("numberIsReadOnly".equals(child.getName())) {
-				return (JLabel) child;
+			if ("calculatedLine".equals(child.getName())) {
+				return ((JLabel) child).getText();
 			}
-			JLabel inside = child instanceof java.awt.Container ? numberLine((java.awt.Container) child) : null;
+			String inside = child instanceof java.awt.Container ? line((java.awt.Container) child) : null;
 			if (inside != null) {
 				return inside;
 			}
@@ -413,17 +416,17 @@ public class NumericNodeEditsTest {
 	}
 
 	@Test
-	public void aNumberSaysThatItIsOnlyShown() {
+	public void aCalculatedTableSaysThatItIsOnlyShown() {
 		PNEditionPane panel = window.getNetWindowEdition();
 		select("Alarm");
-		assertNull("Alarm isn't a number", numberLine(panel));
+		assertEquals("The table of Alarm is calculated from its distribution, so it can't be changed by hand.", line(panel));
 		select("Temp");
-		assertEquals("This node is a number. This version can show it but not change it.", numberLine(panel).getText());
+		assertEquals("This node is a number. This version can show it but not change it.", line(panel));
 		select("Hot");
-		assertNull(numberLine(panel));
+		assertNull(line(panel));
 		select("Temp");
 		panel.clearTable();
-		assertNull(numberLine(panel));
+		assertNull(line(panel));
 	}
 
 	/** The steps are told apart by their ends, so none of them is cut. */
@@ -433,11 +436,33 @@ public class NumericNodeEditsTest {
 		assertEquals("as every other table", shown().getColumnModel().getColumn(1).getPreferredWidth(),
 				shown().getColumnModel().getColumn(0).getPreferredWidth());
 		select("Temp");
-		assertEquals(4, shown().getRowCount());
-		int width = shown().getColumnModel().getColumn(0).getPreferredWidth();
-		for (int row = 0; row < shown().getRowCount(); row++) {
-			int needed = shown().prepareRenderer(shown().getCellRenderer(row, 0), row, 0).getPreferredSize().width;
-			assertTrue(shown().getValueAt(row, 0) + " needs " + needed + " of " + width, needed <= width);
+		assertNamesFit(shown(), shown().getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	/** With the option <i>Freeze 1st column of CPT</i>, the names are in a table of their own, with another one above them. */
+	@Test
+	public void theStepsOfANumberAreReadableInAFrozenColumn() {
+		window.getNetWindowEdition().setUseFloatingColumn(true);
+		select("Hot");
+		assertEquals("as before", 75, scroll().getRowHeader().getPreferredSize().width);
+		assertEquals("each name beside its numbers", shown().getRowHeight(),
+				((JTable) ((JViewport) scroll().getRowHeader().getView()).getView()).getRowHeight());
+		select("Temp");
+		int width = scroll().getRowHeader().getPreferredSize().width;
+		assertNamesFit((JTable) ((JViewport) scroll().getRowHeader().getView()).getView(), width);
+		JTable corner = (JTable) scroll().getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
+		assertEquals("the header above them", width, corner.getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	private JScrollPane scroll() {
+		return window.getNetWindowEdition().getTable().getTopComponent();
+	}
+
+	private static void assertNamesFit(JTable names, int width) {
+		assertEquals(4, names.getRowCount());
+		for (int row = 0; row < names.getRowCount(); row++) {
+			int needed = names.prepareRenderer(names.getCellRenderer(row, 0), row, 0).getPreferredSize().width;
+			assertTrue(names.getValueAt(row, 0) + " needs " + needed + " of " + width, needed <= width);
 		}
 	}
 
@@ -451,13 +476,12 @@ public class NumericNodeEditsTest {
 			try {
 				io.save(file, net);
 				ProbabilisticNetwork loaded = (ProbabilisticNetwork) io.load(file);
-				io.save(file, loaded); // as this version writes what it has read
-				loaded = (ProbabilisticNetwork) io.load(file);
 				opened = new NetworkWindow(loaded);
 				opened.getGraphPane().update();
 				for (Node node : loaded.getNodes()) {
 					opened.getGraphPane().showCPT(node);
-					assertEquals(node.getName(), "Temp".equals(node.getName()), numberLine(opened.getNetWindowEdition()) != null);
+					assertEquals(node.getName(), Arrays.asList("Temp", "Alarm").contains(node.getName()),
+							line(opened.getNetWindowEdition()) != null);
 				}
 				io.save(again, loaded);
 				assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
