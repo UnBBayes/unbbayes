@@ -1,3 +1,4 @@
+==== release-notes/unbbayes/3938.fix.md
 Likelihood evidence is right again after you edit and compile. If you entered likelihood evidence, went back to edit mode and
 compiled again, later answers could be wrong, usually without a message, once you entered likelihood evidence again. Also when
 another algorithm was chosen in between.
