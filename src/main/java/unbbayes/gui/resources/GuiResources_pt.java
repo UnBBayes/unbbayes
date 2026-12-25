@@ -531,6 +531,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"conditionBetween","{0} entre {1} e {2}"},
         {"numberProblem.UNKNOWN_NAME","Um nome na fórmula é desconhecido."},
         {"numberProblem.HAS_STATES","{0} tem estados, por isso uma fórmula não pode usar esse nó. Use-o em Quando."},
+        {"numberProblem.POINT_TWO_WAYS","{0} pode ser lido de duas formas. Digite {2} ou {1}."},
         {"numberProblem.DECIMAL_COMMA","Em uma fórmula, o sinal decimal é um ponto."},
         {"numberProblem.NOT_A_FORMULA","Não é possível ler a fórmula a partir daqui: {0}"},
         {"numberProblem.NOT_A_FORMULA.END","Falta alguma coisa no fim da fórmula."},

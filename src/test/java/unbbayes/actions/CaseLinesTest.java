@@ -206,7 +206,7 @@ public class CaseLinesTest {
 		CaseLines lines = CaseLines.from(part("Real", "normal(1.125 * Load, 5)"), WORKSHOP, PT);
 		assertEquals(Collections.emptyList(), lines.getMistakes());
 		assertEquals("its number may stay", Collections.emptyList(), lines.with(Field.FIRST, "1.125 * Load + 3").getMistakes());
-		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "1.125 * Load + 3.000"));
+		assertMistake("0 FIRST POINT_TWO_WAYS[3.000, 3000, 3.0]", lines.with(Field.FIRST, "1.125 * Load + 3.000"));
 	}
 
 	private static void assertProblem(Problem expected, Field field, CaseLines lines) {
@@ -300,9 +300,19 @@ public class CaseLinesTest {
 		assertEquals("40 + 0.5 * Load", lines.with(Field.FIRST, "40 + 0,5 * Load").getMistakes().get(0).getCorrected());
 		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "Load+1,000"));
 		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "0,5 * Load + 1,000,000"));
-		assertMistake("0 FIRST DECIMAL_COMMA[] use 0.500", lines.with(Field.FIRST, "Load + 0,500"));
+		assertMistake("0 FIRST DECIMAL_COMMA[] use 0.5", lines.with(Field.FIRST, "Load + 0,500"));
 		CaseLines inPortuguese = CaseLines.starting(PT).withParents(WORKSHOP);
-		assertMistake("0 FIRST TWO_WAYS[]", inPortuguese.with(Field.FIRST, "1.000 + Load"));
+		assertMistake("0 FIRST POINT_TWO_WAYS[1.000, 1000, 1.0]", inPortuguese.with(Field.FIRST, "1.000 + Load"));
+		assertMistake("0 FIRST POINT_TWO_WAYS[14.125, 14125, 14.1250]", inPortuguese.with(Field.FIRST, "14.125 * Load"));
+		assertMistake("0 FIRST TWO_WAYS[]", inPortuguese.with(Field.FIRST, "14.125"));
+		String[][] commas = { { "14,125 * Load", "14.1250" }, { "1,000 + Load", "1.0" }, { "0,125 * Load", "0.125" },
+				{ "14,120 * Load + 2,000", "14.12" } };
+		for (String[] each : commas) {
+			CaseLines typed = inPortuguese.with(Field.FIRST, each[0]);
+			assertMistake("0 FIRST DECIMAL_COMMA[] use " + each[1], typed);
+			assertEquals("the button isn't a dead end: " + each[0], Collections.emptyList(),
+					typed.with(Field.FIRST, typed.getMistakes().get(0).getCorrected()).getMistakes());
+		}
 		assertMistake("0 FIRST TWO_WAYS[]", inPortuguese.with(Field.FIRST, "Load * 12.500.000"));
 		for (String formula : new String[] { "0.5 * Load", "1.5 + Load", "0.125 * Load", "1000 + Load" }) {
 			assertEquals(formula, Collections.emptyList(), inPortuguese.with(Field.FIRST, formula).getMistakes());

@@ -72,6 +72,43 @@ public class LineCurvesTest {
 		assertEquals(Collections.emptyMap(), curves.getCurves().get(1).getOtherValues());
 	}
 
+	/** What a line above takes away can't happen in the lines below it. */
+	@Test
+	public void aLineHasAValueThatTheLinesAboveLeave() {
+		assertEquals("[20.0, 100.0]", at(33, "case { Load < 50 -> normal(20, 5); else -> normal(2 * Load, 5) }"));
+		assertEquals("in the middle", "[20.0, 50.0, 80.0]",
+				at(33, "case { Load < 50 -> normal(20, 5); Load < 80 -> normal(Load, 5); else -> normal(Load, 5) }"));
+		assertEquals("the nearer side", "[1.0, 60.0]", at(55, "case { Load >= 40 and Load < 60 -> normal(1, 1); else -> normal(Load, 1) }"));
+		assertEquals("[1.0, 40.0]", at(45, "case { Load >= 40 and Load < 60 -> normal(1, 1); else -> normal(Load, 1) }"));
+		assertEquals("not in every case", "[1.0, 33.0]", at(33, "case { Type = press and Load < 50 -> normal(1, 1); else -> normal(Load, 1) }"));
+		assertEquals("in every case of this line", "[1.0, 50.0, 33.0]",
+				at(33, "case { Type = press and Load < 50 -> normal(1, 1); Type = press -> normal(Load, 1); else -> normal(Load, 1) }"));
+		assertEquals("[1.0, 50.0, 33.0]",
+				at(33, "case { Type != drill and Load < 50 -> normal(1, 1); Type = press -> normal(Load, 1); else -> normal(Load, 1) }"));
+		assertEquals("nothing is left", "[1.0, 2.0]",
+				at(33, "case { Load < 50 -> normal(1, 1); Load >= 50 -> normal(2, 1); else -> normal(Load, 1) }"));
+	}
+
+	private static String at(double load, String text) {
+		return LineCurves.of(lines("Real", text), name -> load).getCurves().stream().map(Curve::getAverage)
+				.collect(java.util.stream.Collectors.toList()).toString();
+	}
+
+	/** One possible value, and numbers that are too large for a picture. */
+	@Test
+	public void aPictureHasAWidth() {
+		LineCurves one = curves("Int[0..9]", "uniform(5, 5)");
+		assertEquals("[4.0, 6.0]", Arrays.toString(new double[] { one.getLow(), one.getHigh() }));
+		assertEquals(1, Arrays.stream(one.getPoints(one.getCurves().get(0), 10)[1]).max().getAsDouble(), 1e-9);
+		one = curves("Int[5..9]", "uniform(5, 5)");
+		assertEquals("inside the scale", "[5.0, 6.0]", Arrays.toString(new double[] { one.getLow(), one.getHigh() }));
+		one = curves("Real", "normal(1e15, 0.001)");
+		assertTrue(one.getLow() < one.getHigh());
+		assertNull(curves("Real", "normal(1e308, 1e308)"));
+		lines("Real", "normal(1e30, 5)").getTwoInThree();
+		assertNull(lines("Real", "normal(1e308, 1e308)").getTwoInThree());
+	}
+
 	@Test
 	public void onlyLinesThatAreUsedAndHaveValues() {
 		LineCurves curves = curves("Real", "case { Type = press -> normal(1, 1); Type = press -> normal(2, 1); "
@@ -82,8 +119,20 @@ public class LineCurvesTest {
 		for (int i = 1; i < 7; i++) {
 			many.append("Load < ").append(10 * i).append(" -> normal(").append(i).append(", 1); ");
 		}
-		assertEquals(LineCurves.MOST, curves("Real", many + "else -> normal(9, 1) }").getCurves().size());
+		LineCurves six = curves("Real", many + "else -> normal(9, 1) }");
+		assertEquals("the last one, and the first others", "[0, 1, 2, 6]", shown(six));
+		assertEquals("the one that the user is in", "[0, 1, 4, 6]", shown(six.at(4)));
+		assertEquals("[0, 1, 2, 6]", shown(six.at(4).at(1)));
+		assertEquals("[0, 1, 2, 6]", shown(six.at(6)));
+		LineCurves without = curves("Real", many + "Type = press -> normal(7, 1); Type = drill -> normal(8, 1); "
+				+ "else -> normal(9, 1) }");
+		assertEquals("the last one isn't used, and its colour stays free", "[0, 1, 2]", shown(without));
+		assertEquals("nor when the user is in it", "[0, 1, 2]", shown(without.at(8)));
 		assertNull("nothing to see", LineCurves.of(lines("Real", "normal(1, 1)").with(Field.SECOND, "x"), name -> 60));
+	}
+
+	private static String shown(LineCurves curves) {
+		return curves.getCurves().stream().map(each -> String.valueOf(each.getLine())).collect(java.util.stream.Collectors.toList()).toString();
 	}
 
 	@Test

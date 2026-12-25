@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -743,6 +744,69 @@ public class NumberEditingTest {
 		assertEquals("Hot = yes: average 95; Otherwise: average 70", heard("curves"));
 	}
 
+	/** In Portuguese, the button for a comma puts in a number that is accepted, and the network has the number that was meant. */
+	@Test
+	public void theButtonForACommaIsAccepted() throws Exception {
+		Locale before = Locale.getDefault();
+		Locale.setDefault(new Locale("pt", "BR"));
+		try {
+			ProbabilisticNode load = load("normal(70, 5)");
+			type("FIRST", "14,125 * 2");
+			press("distributionCorrect");
+			assertEquals("Real normal(mean: 14.125 * 2, sd: 5)", type(load));
+			type("FIRST", "1,000 + 2");
+			press("distributionCorrect");
+			assertEquals("Real normal(mean: 1 + 2, sd: 5)", type(load));
+			assertFalse(find("distributionCorrect").isVisible());
+			type("FIRST", "14.125 * 2");
+			assertEquals("refused", "Real normal(mean: 1 + 2, sd: 5)", type(load));
+			assertFalse("both readings are possible", find("distributionCorrect").isVisible());
+			type("FIRST", "14.1250 * 2");
+			assertEquals("Real normal(mean: 14.125 * 2, sd: 5)", type(load));
+		} finally {
+			Locale.setDefault(before);
+		}
+	}
+
+	/** With more lines than curves, the line that gets the focus has its curve, and its numbers move it. */
+	@Test
+	public void theLineThatTheUserIsInHasItsCurve() throws Exception {
+		ProbabilisticNode load = load("normal(70, 5)");
+		ProbabilisticNode heat = (ProbabilisticNode) add(new ProbabilisticNode(), "Heat", "on", "off");
+		net.addEdge(new Edge(load, heat));
+		StringBuilder text = new StringBuilder("case { ");
+		for (int i = 1; i < 6; i++) {
+			text.append("Load < ").append(10 * i).append(" -> normal(").append(i).append(", 1); ");
+		}
+		ParentTypes types = ParentTypes.of(Collections.singletonMap("Load", NumericType.REAL), Collections.<String, List<String>>emptyMap());
+		heat.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric(text + "else -> normal(9, 1) }",
+				NumericType.REAL, types), Collections.<Double>emptyList(), 4));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Heat");
+		assertEquals("average 1, average 2, average 3, average 9", averages());
+		focus("FIRST4");
+		assertEquals("average 1, average 2, average 5, average 9", averages());
+		type("FIRST4", "6");
+		assertEquals("average 1, average 2, average 6, average 9", averages());
+		focus("FIRST5");
+		assertEquals("average 1, average 2, average 3, average 9", averages());
+	}
+
+	private String averages() {
+		return heard("curves").replaceAll("[^;:]*: ", "").replace(";", ", ").replace(",  ", ", ");
+	}
+
+	/** A window of a test never has the focus. */
+	private void focus(String name) {
+		Component part = find(name);
+		for (java.awt.event.FocusListener each : part.getFocusListeners()) {
+			if (each.getClass().getName().startsWith(DistributionPanel.class.getName())) {
+				each.focusGained(new java.awt.event.FocusEvent(part, java.awt.event.FocusEvent.FOCUS_GAINED));
+			}
+		}
+	}
+
 	@Test
 	public void aNarrowWindowHasTheScaleAboveTheLinesAndThePictureBelow() throws Exception {
 		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
@@ -754,6 +818,9 @@ public class NumberEditingTest {
 			int lines = y("FIRST", panel);
 			assertEquals("the scale at " + width, width < 1600, y("LOWEST", panel) < y("distributionShape", panel) - 10 && y("LOWEST", panel) < lines);
 			assertEquals("the picture at " + width, width == 700, y("curves", panel) > lines);
+			assertEquals("the names beside the picture at " + width, width == 700, find("curves").getPreferredSize().width > 300);
+			assertEquals("the sentence, or its tooltip, at " + width, width < 1600 ? "Leave one empty if there is no limit." : null,
+					((JComponent) find("LOWEST")).getToolTipText());
 		}
 	}
 

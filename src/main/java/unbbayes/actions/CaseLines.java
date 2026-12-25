@@ -69,7 +69,9 @@ public final class CaseLines {
 	public enum Problem {
 		EMPTY, NOT_A_NUMBER,
 		/** 1,000 where a comma separates thousands: it could be 1 or 1000 */
-		TWO_WAYS, NOT_WHOLE, ENDS_ORDER, DEVIATION_NOT_POSITIVE, UNIFORM_ORDER, OUTSIDE_THE_ENDS,
+		TWO_WAYS,
+		/** 14.125 in a formula where a point separates thousands: it could be 14125 or have decimals */
+		POINT_TWO_WAYS, NOT_WHOLE, ENDS_ORDER, DEVIATION_NOT_POSITIVE, UNIFORM_ORDER, OUTSIDE_THE_ENDS,
 		/** a formula has a name that isn't a node above */
 		UNKNOWN_NAME,
 		/** a formula has a node with states */
@@ -724,8 +726,11 @@ public final class CaseLines {
 			Problem problem = problemOfNumber(text, whole && getShape(line) == Shape.UNIFORM);
 			return problem == null ? null : new Mistake(line, field, problem);
 		}
-		if (hasPointForThousands(text, numbersIn(lines.get(line).read))) {
-			return new Mistake(line, field, Problem.TWO_WAYS);
+		String asked = pointForThousands(text, numbersIn(lines.get(line).read));
+		if (asked != null) {
+			String without = asked.replace(".", "");
+			return asked.length() - without.length() > 1 ? new Mistake(line, field, Problem.TWO_WAYS) // 12.500.000 is only one number
+					: new Mistake(line, field, Problem.POINT_TWO_WAYS, asked, without, withDecimals(asked));
 		}
 		int wrongFrom;
 		try {
@@ -741,12 +746,16 @@ public final class CaseLines {
 		if (hasThousands(text)) { // no button here: 1.000 would be 1
 			return new Mistake(line, field, Problem.TWO_WAYS);
 		}
-		String withPoints = text.replaceAll("([0-9]),([0-9])", "$1.$2");
-		if (!withPoints.equals(text) && canBeRead(withPoints)) {
-			Matcher comma = Pattern.compile("[0-9]+,[0-9]+").matcher(text);
-			comma.find();
-			return new Mistake(line, field, Problem.DECIMAL_COMMA, Collections.<String>emptyList(), comma.group().replace(',', '.'),
-					withPoints);
+		Matcher comma = Pattern.compile("[0-9]+,[0-9]+").matcher(text);
+		StringBuffer withPoints = new StringBuffer();
+		String first = null;
+		while (comma.find()) {
+			String number = withDecimals(comma.group().replace(',', '.'));
+			first = first == null ? number : first;
+			comma.appendReplacement(withPoints, number);
+		}
+		if (first != null && canBeRead(comma.appendTail(withPoints).toString())) {
+			return new Mistake(line, field, Problem.DECIMAL_COMMA, Collections.<String>emptyList(), first, withPoints.toString());
 		}
 		if (parents.stream().noneMatch(Parent::isNumber)) {
 			return new Mistake(line, field, Problem.NOT_A_NUMBER);
@@ -766,11 +775,21 @@ public final class CaseLines {
 	}
 
 	/**
-	 * Whether a number such as 1.000 was typed in a formula where a point separates thousands: it would be 1 without a word. A
-	 * number that came like that from a file is right.
+	 * Finds a number such as 1.000 that was typed in a formula where a point separates thousands: it would be 1 without a word.
+	 * A number that came like that from a file is right.
+	 * @return the first one, or null if there is none
 	 */
-	private boolean hasPointForThousands(String formula, List<String> fromFile) {
-		return numbersIn(formula).stream().anyMatch(each -> isTwoWays(each) && !fromFile.contains(each));
+	private String pointForThousands(String formula, List<String> fromFile) {
+		return numbersIn(formula).stream().filter(each -> isTwoWays(each) && !fromFile.contains(each)).findFirst().orElse(null);
+	}
+
+	/**
+	 * Writes a number so that nobody takes its point for a sign for thousands: 1.000 as 1.0, and 14.125 as 14.1250.
+	 * @param number with one decimal point
+	 */
+	private String withDecimals(String number) {
+		String shortest = number.replaceAll("0+$", "");
+		return shortest.endsWith(".") || isTwoWays(shortest) ? shortest + "0" : shortest;
 	}
 
 	/** Whether a formula only has to lose its signs for thousands (and get its decimal points) to be read. */
@@ -1086,18 +1105,63 @@ public final class CaseLines {
 		}
 	}
 
-	/** @return this value, or the nearest one that the conditions of the line allow for this number */
+	/**
+	 * Finds a value of a number above at which a line is used: its own conditions allow it, and no line before it takes it away. A
+	 * line before it does so if its other conditions are always met where this line is used, which is certain when it has none.
+	 * Else the value is still possible in other cases, and stays.
+	 * @return this value, or the nearest such one; NaN if there is none
+	 */
 	double allowed(int line, String number, double value) {
-		double allowed = value;
-		for (Condition condition : lines.get(line).when) {
-			if (!condition.isState() && condition.parent.equals(number)) {
-				boolean only = parent(number).type.isWhole();
-				double high = condition.relation == Relation.FROM ? Double.POSITIVE_INFINITY : number(condition.high);
-				double low = condition.relation == Relation.BELOW ? Double.NEGATIVE_INFINITY : number(condition.low);
-				allowed = Math.max(only ? Math.ceil(low) : low, Math.min(allowed, only ? Math.ceil(high) - 1 : high));
+		NumericType type = parent(number).type;
+		boolean only = type.isWhole();
+		double[] own = part(line, number, only);
+		own[0] = Math.max(own[0], type.getLow());
+		own[1] = Math.min(own[1], only ? type.getHigh() + 1 : Math.nextUp(type.getHigh()));
+		List<double[]> left = Collections.singletonList(own);
+		for (int before = 0; before < line; before++) {
+			if (lines.get(before).when.stream().allMatch(each -> isAbout(each, number) || isMet(each, lines.get(line).when))) {
+				double[] taken = part(before, number, only);
+				List<double[]> rest = new ArrayList<double[]>();
+				for (double[] each : left) {
+					rest.add(new double[] { each[0], Math.min(each[1], taken[0]) });
+					rest.add(new double[] { Math.max(each[0], taken[1]), each[1] });
+				}
+				rest.removeIf(each -> each[0] >= each[1]);
+				left = rest;
 			}
 		}
-		return allowed;
+		double nearest = Double.NaN;
+		for (double[] each : left) {
+			double here = Math.max(each[0], Math.min(value, only ? each[1] - 1 : each[1]));
+			if (each[0] < each[1] && !(Math.abs(here - value) >= Math.abs(nearest - value))) { // also when there is none yet
+				nearest = here;
+			}
+		}
+		return nearest;
+	}
+
+	private static boolean isAbout(Condition condition, String number) {
+		return !condition.isState() && condition.parent.equals(number);
+	}
+
+	/** Whether a condition is certainly met where these are. */
+	private static boolean isMet(Condition condition, List<Condition> where) {
+		return where.stream().anyMatch(each -> each.equals(condition) || each.parent.equals(condition.parent)
+				&& each.relation == Relation.IS && condition.relation == Relation.IS_NOT && !each.state.equals(condition.state));
+	}
+
+	/** @return from where, and up to below where, the conditions of a line about a number let it be */
+	private double[] part(int line, String number, boolean only) {
+		double[] part = { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY };
+		for (Condition each : lines.get(line).when) {
+			if (isAbout(each, number)) {
+				double low = each.relation == Relation.BELOW ? Double.NEGATIVE_INFINITY : number(each.low);
+				double high = each.relation == Relation.FROM ? Double.POSITIVE_INFINITY : number(each.high);
+				part[0] = Math.max(part[0], only ? Math.ceil(low) : low);
+				part[1] = Math.min(part[1], only ? Math.ceil(high) : high);
+			}
+		}
+		return part;
 	}
 
 	/** @return the ends of the scale, infinite where there is none */
@@ -1145,12 +1209,15 @@ public final class CaseLines {
 		}
 		double low = kept.quantile(0.158655);
 		double high = kept.quantile(0.841345);
+		if (Double.isInfinite(low) || Double.isInfinite(high)) {
+			return null;
+		}
 		return new String[] { round(low, (high - low) / 20), round(high, (high - low) / 20) };
 	}
 
 	/** @return the value, rounded to the first decimal place that is smaller than this distance */
 	private String round(double value, double distance) {
-		int places = (int) Math.max(0, Math.ceil(-Math.log10(distance)));
+		int places = distance > 0 ? (int) Math.max(0, Math.ceil(-Math.log10(distance))) : 0; // 0 for 1e30 with 5
 		return write(new BigDecimal(value).setScale(places, RoundingMode.HALF_EVEN).doubleValue(), locale);
 	}
 }

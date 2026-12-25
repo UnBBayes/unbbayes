@@ -15,14 +15,15 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericDistribution;
 
 /**
- * What the picture beside the lines shows: a curve for each line that is used, up to four, over the part of the scale where the
- * values are (#2804, docs/design/numeric-nodes.md). A formula is calculated at the average of the nodes it uses. It knows no window.
+ * What the picture beside the lines shows: a curve for each line that is used, up to four with the last one, over the part of the scale where the
+ * values are (#2804, docs/design/numeric-nodes.md). A formula is calculated at the average of the nodes it uses, or at the nearest value at which the line is used. It knows no
+ * window.
  * <p>
  * <b>Not yet public API:</b> only the network window uses it, and it changes with the next pieces of #2804.
  */
 public final class LineCurves {
 
-	/** More curves than this can't be told apart. */
+	/** More curves than this, the last line's included, can't be told apart. */
 	public static final int MOST = 4;
 	/** what is left out at each side */
 	private static final double TAIL = 0.001;
@@ -31,11 +32,13 @@ public final class LineCurves {
 	public static final class Curve {
 		private final int line;
 		private final NumericDistribution values;
+		private final Map<String, Double> averages;
 		private final Map<String, Double> others;
 
-		private Curve(int line, NumericDistribution values, Map<String, Double> others) {
+		private Curve(int line, NumericDistribution values, Map<String, Double> averages, Map<String, Double> others) {
 			this.line = line;
 			this.values = values;
+			this.averages = averages;
 			this.others = others;
 		}
 
@@ -54,20 +57,46 @@ public final class LineCurves {
 		}
 	}
 
+	/** of every line that is used, also the ones that the picture has no room for */
+	private final List<Curve> all;
+	private final double[] ends;
+	private final int last;
 	private final List<Curve> curves;
 	private final Map<String, Double> values;
 	private final double low;
 	private final double high;
-	private final boolean everything;
 	private final boolean whole;
 
-	private LineCurves(List<Curve> curves, Map<String, Double> values, double[] range, boolean everything, boolean whole) {
-		this.curves = Collections.unmodifiableList(curves);
-		this.values = Collections.unmodifiableMap(values);
+	/** @param current the line that must have its curve, or -1 */
+	private LineCurves(List<Curve> all, double[] ends, int last, boolean whole, int current) {
+		this.all = all;
+		this.ends = ends;
+		this.last = last;
+		this.whole = whole;
+		List<Curve> chosen = new ArrayList<Curve>(all);
+		for (int i = all.size() - 1; i >= 0; i--) { // the first others stay
+			long others = chosen.stream().filter(each -> each.line != last).count();
+			int line = all.get(i).line;
+			if (others > MOST - 1 && line != last && line != current) {
+				chosen.remove(all.get(i));
+			}
+		}
+		this.curves = Collections.unmodifiableList(chosen);
+		Map<String, Double> used = new LinkedHashMap<String, Double>();
+		curves.forEach(each -> used.putAll(each.averages));
+		this.values = Collections.unmodifiableMap(used);
+		double[] range = range(curves, ends);
 		this.low = range[0];
 		this.high = range[1];
-		this.everything = everything;
-		this.whole = whole;
+	}
+
+	/**
+	 * With more lines than curves, the last line has its curve, then the one that the user is in, then the first others.
+	 * @param current the line that the user is in, or -1
+	 * @return the curves to show for that line
+	 */
+	public LineCurves at(int current) {
+		return new LineCurves(all, ends, last, whole, current);
 	}
 
 	/** @return the curves of these lines, which are the ones of this node, at the averages of its parents; null as below */
@@ -86,34 +115,26 @@ public final class LineCurves {
 		}
 		List<Use> uses = lines.getUses();
 		List<Curve> curves = new ArrayList<Curve>();
-		Map<String, Double> values = new LinkedHashMap<String, Double>();
-		for (int line = 0; line < lines.getLineCount() && curves.size() < MOST; line++) {
+		Map<String, Double> found = new LinkedHashMap<String, Double>();
+		for (int line = 0; line < lines.getLineCount(); line++) {
 			if (uses != null && uses.get(line).getCases() == 0) {
 				continue;
 			}
 			Map<String, Double> here = new LinkedHashMap<String, Double>();
+			Map<String, Double> same = new LinkedHashMap<String, Double>();
 			Map<String, Double> others = new LinkedHashMap<String, Double>();
 			for (String name : lines.getNumbersIn(line)) {
-				double average = values.containsKey(name) ? values.get(name) : averages.applyAsDouble(name);
+				double average = found.computeIfAbsent(name, averages::applyAsDouble);
 				double allowed = lines.allowed(line, name, average);
 				here.put(name, allowed);
-				if (allowed == average) {
-					values.put(name, average);
-				} else {
-					others.put(name, allowed);
-				}
+				(allowed == average ? same : others).put(name, allowed);
 			}
-			NumericDistribution found = lines.at(line, here);
-			if (found != null) {
-				curves.add(new Curve(line, found, others));
+			NumericDistribution values = here.containsValue(Double.NaN) ? null : lines.at(line, here);
+			if (values != null && Double.isFinite(values.quantile(1 - TAIL) - values.quantile(TAIL)) && Double.isFinite(values.mean())) {
+				curves.add(new Curve(line, values, same, others));
 			}
 		}
-		if (curves.isEmpty()) {
-			return null;
-		}
-		double[] ends = lines.getEnds();
-		double[] range = range(curves, ends);
-		return new LineCurves(curves, values, range, range[0] == ends[0] && range[1] == ends[1], lines.isWhole());
+		return curves.isEmpty() ? null : new LineCurves(curves, lines.getEnds(), lines.getLineCount() - 1, lines.isWhole(), -1);
 	}
 
 	/** From the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards, inside the scale. */
@@ -123,7 +144,13 @@ public final class LineCurves {
 		double size = high - low > 0 ? high - low : Math.max(1, Math.abs(low) / 10);
 		double step = Math.pow(10, Math.floor(Math.log10(size)));
 		step = size / step < 2 ? step / 5 : size / step < 5 ? step / 2 : step;
-		return new double[] { Math.max(ends[0], tidy(Math.floor(low / step) * step)), Math.min(ends[1], tidy(Math.ceil(high / step) * step)) };
+		low = tidy(Math.floor(low / step) * step);
+		high = tidy(Math.ceil(high / step) * step);
+		if (low == high) { // only one value is possible
+			low -= size;
+			high += size;
+		}
+		return new double[] { Math.max(ends[0], low), Math.min(ends[1], high) };
 	}
 
 	private static double tidy(double value) {
@@ -156,7 +183,7 @@ public final class LineCurves {
 
 	/** @return whether the picture shows the whole scale */
 	public boolean isEverything() {
-		return everything;
+		return low == ends[0] && high == ends[1];
 	}
 
 	/**

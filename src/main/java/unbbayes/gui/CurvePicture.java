@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
@@ -28,7 +29,9 @@ import unbbayes.draw.CanvasPalette.MFragNode;
 
 /**
  * The curves of the lines of a distribution (issue #2804, docs/design/numeric-nodes.md). Up to two have their names above their
- * tops, if there is room; else the names are a list above the picture, in the order of the lines. A name has the colour of its curve in front of it.
+ * tops, if there is room; else the names are a list above the picture, in the order of the lines. When the
+ * picture is below the lines, the list is to its right. A name has the colour of its curve in front of it, and in a list the average
+ * after it, so that the colour isn't the only sign.
  */
 class CurvePicture extends JComponent {
 
@@ -37,11 +40,15 @@ class CurvePicture extends JComponent {
 	private static final int WIDTH = 270;
 	private static final int HEIGHT = 84;
 	private static final int POINTS = 240;
+	private static final int WIDEST_NAMES = 420;
 
 	private transient LineCurves curves;
 	private transient List<String> names = new ArrayList<String>();
 	private transient List<double[][]> points = new ArrayList<double[][]>();
 	private transient CaseText text;
+	/** whether the names are to the right */
+	private boolean namesBeside;
+	private int lastLine;
 
 	/** Writes a number in the user's language. */
 	interface CaseText {
@@ -50,9 +57,11 @@ class CurvePicture extends JComponent {
 
 	/**
 	 * @param shown the curves, or null for none
-	 * @param names one for each curve; empty if there is only one, which needs none
+	 * @param names one for each curve; empty if there is only one line, which needs none
+	 * @param lastLine the line whose curve has the accent
 	 */
-	void show(LineCurves shown, List<String> names, CaseText text) {
+	void show(LineCurves shown, List<String> names, int lastLine, CaseText text) {
+		this.lastLine = lastLine;
 		this.curves = shown;
 		this.names = names;
 		this.text = text;
@@ -70,6 +79,15 @@ class CurvePicture extends JComponent {
 		setVisible(shown != null);
 		revalidate();
 		repaint();
+	}
+
+	/** Puts the names to the right of the picture, or above it. */
+	void setNamesBeside(boolean beside) {
+		if (namesBeside != beside) {
+			namesBeside = beside;
+			revalidate();
+			repaint();
+		}
 	}
 
 	/** @return the value, with as many places as the picture can show */
@@ -96,8 +114,17 @@ class CurvePicture extends JComponent {
 
 	@Override
 	public Dimension getPreferredSize() {
-		int line = getFontMetrics(getFont()).getHeight();
-		return new Dimension(UIScale.scale(WIDTH), UIScale.scale(HEIGHT) + line * (names.size() + 1));
+		FontMetrics font = getFontMetrics(getFont());
+		int line = font.getHeight();
+		if (!namesBeside) {
+			return new Dimension(UIScale.scale(WIDTH), UIScale.scale(HEIGHT) + line * (names.size() + 1));
+		}
+		int widest = 0;
+		for (int i = 0; i < names.size(); i++) {
+			widest = Math.max(widest, mark() + font.stringWidth(names.get(i) + average(i)) + 1);
+		}
+		return new Dimension(UIScale.scale(WIDTH) + Math.min(widest, UIScale.scale(WIDEST_NAMES)),
+				Math.max(UIScale.scale(HEIGHT) + line, line * names.size()));
 	}
 
 	@Override
@@ -110,11 +137,11 @@ class CurvePicture extends JComponent {
 		setFont(UIManager.getFont("Label.font"));
 	}
 
-	/** The last line has the accent, as the only one has; the others come before it in the order of the lines. */
+	/** The last line has the accent, as the only one has; the others have theirs in the order of the lines. */
 	private Color colour(int curve) {
 		CanvasPalette palette = CanvasPalette.current();
 		MFragNode[] others = { MFragNode.RESIDENT, MFragNode.CONTEXT, MFragNode.DECISION };
-		return curve == points.size() - 1 ? palette.accent() : palette.line(others[curve]);
+		return curves.getCurves().get(curve).getLine() == lastLine ? palette.accent() : palette.line(others[curve]);
 	}
 
 	@Override
@@ -131,20 +158,14 @@ class CurvePicture extends JComponent {
 		for (int i = 0; i < points.size(); i++) {
 			Path2D.Double path = new Path2D.Double();
 			double[][] at = points.get(i);
+			path.moveTo(x(curves.getLow()), bottom); // from the base line and back to it: a curve that ends there is closed
 			for (int j = 0; j < at[0].length; j++) {
-				if (j == 0) {
-					path.moveTo(x(at[0][j]), bottom - at[1][j] * height);
-				} else {
-					path.lineTo(x(at[0][j]), bottom - at[1][j] * height);
-				}
+				path.lineTo(x(at[0][j]), bottom - at[1][j] * height);
 			}
-			Path2D.Double area = new Path2D.Double(path);
-			area.lineTo(x(curves.getHigh()), bottom);
-			area.lineTo(x(curves.getLow()), bottom);
-			area.closePath();
+			path.lineTo(x(curves.getHigh()), bottom);
 			g2.setColor(colour(i));
 			g2.setComposite(AlphaComposite.SrcOver.derive(0.18f));
-			g2.fill(area);
+			g2.fill(path);
 			g2.setComposite(AlphaComposite.SrcOver);
 			g2.setStroke(new BasicStroke(UIScale.scale(1.75f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
 			g2.draw(path);
@@ -161,9 +182,24 @@ class CurvePicture extends JComponent {
 		return UIScale.scale(14);
 	}
 
+	/** The mark with the colour, and the space after it. */
+	private static int mark() {
+		return UIScale.scale(14);
+	}
+
+	/** How wide the picture is without names to its right. */
+	private int chartWidth() {
+		return namesBeside ? UIScale.scale(WIDTH) : getWidth();
+	}
+
+	/** What a name has after it in a list. */
+	private String average(int curve) {
+		return " \u00b7 " + GraphPane.text("curveAverage", write(curves.getCurves().get(curve).getAverage()));
+	}
+
 	private double x(double value) {
 		double size = curves.getHigh() - curves.getLow();
-		return margin() + (size > 0 ? (value - curves.getLow()) / size : 0.5) * (getWidth() - 2 * margin());
+		return margin() + (size > 0 ? (value - curves.getLow()) / size : 0.5) * (chartWidth() - 2 * margin());
 	}
 
 	/** The two ends, and the averages where there is room. */
@@ -180,7 +216,7 @@ class CurvePicture extends JComponent {
 			}
 			String written = write(value);
 			int width = font.stringWidth(written);
-			int left = Math.max(0, Math.min(getWidth() - width, (int) x(value) - width / 2));
+			int left = Math.max(0, Math.min(chartWidth() - width, (int) x(value) - width / 2));
 			Rectangle place = new Rectangle(left - UIScale.scale(4), 0, width + UIScale.scale(8), 1);
 			if (taken.stream().noneMatch(place::intersects)) {
 				taken.add(place);
@@ -191,15 +227,9 @@ class CurvePicture extends JComponent {
 
 	/** Each name above its top, if all of them have room there; else as a list. */
 	private void paintNames(Graphics2D g2, FontMetrics font, int bottom, int height) {
-		int mark = UIScale.scale(10);
-		int gap = UIScale.scale(4);
-		List<String> texts = new ArrayList<String>();
 		List<Rectangle> places = new ArrayList<Rectangle>();
-		boolean room = names.size() <= 2;
-		for (int i = 0; i < names.size(); i++) {
-			String name = SwingUtilities.layoutCompoundLabel(this, font, names.get(i), null, 0, 0, 0, 0,
-					new Rectangle(0, 0, getWidth() - margin() - mark - gap, font.getHeight()), new Rectangle(), new Rectangle(), 0);
-			texts.add(name);
+		boolean room = names.size() <= 2 && !namesBeside;
+		for (int i = 0; i < names.size() && room; i++) {
 			double[][] at = points.get(i);
 			int top = 0;
 			for (int j = 0; j < at[1].length; j++) {
@@ -207,21 +237,26 @@ class CurvePicture extends JComponent {
 			}
 			// a uniform is as high everywhere
 			double middle = (at[0][top] + curves.getCurves().get(i).getAverage()) / 2;
-			int width = mark + gap + font.stringWidth(name);
+			int width = mark() + font.stringWidth(names.get(i));
 			Rectangle place = new Rectangle(Math.max(0, Math.min(getWidth() - width, (int) x(middle) - width / 2)),
 					(int) (bottom - at[1][top] * height) - font.getHeight() - UIScale.scale(2), width, font.getHeight());
-			room &= places.stream().noneMatch(place::intersects) && !isOnACurve(place, i, bottom, height);
+			room = width <= getWidth() && places.stream().noneMatch(place::intersects) && !isOnACurve(place, i, bottom, height);
 			places.add(place);
 		}
-		for (int i = 0; i < texts.size(); i++) {
-			Rectangle place = places.get(i);
-			if (!room) {
-				place.setLocation(margin(), i * font.getHeight());
+		int left = namesBeside ? chartWidth() : margin();
+		for (int i = 0; i < names.size(); i++) {
+			Point place = room ? places.get(i).getLocation() : new Point(left, i * font.getHeight());
+			String name = names.get(i);
+			if (!room) { // a long name gets shorter, and its average stays whole
+				String average = average(i);
+				name = SwingUtilities.layoutCompoundLabel(this, font, name, null, 0, 0, 0, 0,
+						new Rectangle(0, 0, getWidth() - left - mark() - font.stringWidth(average), font.getHeight()),
+						new Rectangle(), new Rectangle(), 0) + average;
 			}
 			g2.setColor(colour(i));
-			g2.fillRect(place.x, place.y + place.height / 2 - 1, mark, UIScale.scale(3));
+			g2.fillRect(place.x, place.y + font.getHeight() / 2 - 1, UIScale.scale(10), UIScale.scale(3));
 			g2.setColor(UIManager.getColor("Label.foreground"));
-			g2.drawString(texts.get(i), place.x + mark + gap, place.y + font.getAscent());
+			g2.drawString(name, place.x + mark(), place.y + font.getAscent());
 		}
 	}
 
