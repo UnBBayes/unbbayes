@@ -2,6 +2,7 @@ package unbbayes.learning.mebn.gui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -281,6 +282,41 @@ public class SetupPageTest extends OwnTablesCase {
 		assertHas("The report of this run can't be read. It may have been made with another version of mebn-learning");
 		assertFalse("nothing to export", canClick("export"));
 		assertTrue(canClick("openBoth"));
+		assertTrue(canClick("main"));
+	}
+
+	@Test
+	public void reviewShowsWhatCameBackAndLeadsToCompare() throws Exception {
+		check("VehicleIdentification.ubf", "events");
+		population("p60.json");
+		click("main");
+		until(() -> w.getModel().getRun() == StepState.DONE);
+		click("step.check.review");
+		assertEquals("It recovered 4 of the 6 arcs it can express", text("checkReviewTitle"));
+		assertEquals("Compared with VehicleIdentification.", text("status"));
+		assertEquals("the first one with the most differences", "ObjectType", text("attributeTitle"));
+		click("asList");
+		on(() -> {
+			((javax.swing.JTable) Ui.named(w, "checkReviewList")).setRowSelectionInterval(6, 6);
+			w.updateUI(); // a new theme builds the page again
+			return null;
+		});
+		assertEquals("MTI", text("attributeTitle"));
+		assertNotNull("still the list", on(() -> Ui.named(w, "checkReviewList")));
+		click("edit");
+		assertEquals("openLearned " + new File(root("VehicleIdentification-learned-seed1"), "learned/learned.ubf"), askedHost.get(askedHost.size() - 1));
+		click("main");
+		assertEquals("check.compare", step());
+
+		File dir = root("VehicleIdentification-learned-seed1");
+		assertTrue(new File(dir, "mapping.json").delete());
+		click("step.check.review");
+		assertEquals("only the groups are gone", "It recovered 4 of the 6 arcs it can express", text("checkReviewTitle"));
+		java.nio.file.Files.write(new File(dir, "report.json").toPath(), "{}".getBytes("UTF-8"));
+		click("step.check.compare");
+		click("step.check.review");
+		assertHas("The report of this run can't be read. It may have been made with another version of mebn-learning");
+		assertTrue("the model can still be opened", canClick("edit"));
 		assertTrue(canClick("main"));
 	}
 

@@ -167,8 +167,8 @@ final class ComparePage extends JPanel {
 		return all;
 	}
 
-	/** One of the three lists. The last column takes the rest of the width; with {@code shares} it is a bar. */
-	private static final class Rows extends Ui.RowTable {
+	/** One of the three lists, and that of {@link CheckReviewPage}. The last column takes the rest of the width; with {@code shares} it is a bar. */
+	static final class Rows extends Ui.RowTable {
 		private static final long serialVersionUID = 1L;
 
 		private final transient List<List<String>> cells;

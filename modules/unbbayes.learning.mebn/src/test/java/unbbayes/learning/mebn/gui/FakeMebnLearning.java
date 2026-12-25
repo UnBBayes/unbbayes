@@ -146,6 +146,9 @@ public final class FakeMebnLearning {
 			try (java.io.InputStream report = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400.json")) {
 				Files.copy(report, new File(out, "report.json").toPath());
 			}
+			try (java.io.InputStream mapping = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400-mapping.json")) {
+				Files.copy(mapping, new File(out, "mapping.json").toPath());
+			}
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");
 			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");

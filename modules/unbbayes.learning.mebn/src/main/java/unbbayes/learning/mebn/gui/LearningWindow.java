@@ -74,6 +74,7 @@ public final class LearningWindow extends JPanel {
 	/** What the open run's Review page says, or null when it isn't open or its model can't be read; and what the user has open there. */
 	private ReviewWords review;
 	private ReviewPage.Open reviewOpen = new ReviewPage.Open();
+	private CheckReviewPage.Open checkReviewOpen = new CheckReviewPage.Open();
 	/** Asks where to save the model. */
 	ModelSaver modelSaver = ModelSaver.FILES;
 	/** Shows a column's whole table. */
@@ -951,6 +952,7 @@ public final class LearningWindow extends JPanel {
 		qualityOpen = new QualityPage.Open();
 		review = null;
 		reviewOpen = new ReviewPage.Open();
+		checkReviewOpen = new CheckReviewPage.Open();
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
@@ -1104,7 +1106,7 @@ public final class LearningWindow extends JPanel {
 		setupPage = null;
 		JPanel ofCheck = isSetup() ? setupPage() : null;
 		page.add(ofCheck != null ? ofCheck : learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
-				: isCompare() && folder != null ? comparePage()
+				: (isCompare() || isCheckReview()) && folder != null ? comparePage()
 				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
@@ -1230,11 +1232,20 @@ public final class LearningWindow extends JPanel {
 		return step.getId().equals("check.compare");
 	}
 
-	/** The page that says how close the learned model came to the original (#3024), or why its report can't be read. */
+	private boolean isCheckReview() {
+		return step.getId().equals("check.review");
+	}
+
+	/** The page that says how close the learned model came to the original, or the one that draws where it differs (#3024), or why the report can't be read. */
 	private JPanel comparePage() {
 		String why;
 		try {
-			compare = new CompareWords(words, Locale.getDefault(), CompareResults.read(folder.report()), model.getSource());
+			CompareResults results = CompareResults.read(folder.report());
+			if (isCheckReview()) {
+				CheckReviewWords words = new CheckReviewWords(this.words, Locale.getDefault(), results, CheckReview.tables(folder.mapping()), model.getSource());
+				return new CheckReviewPage(words, checkReviewOpen);
+			}
+			compare = new CompareWords(words, Locale.getDefault(), results, model.getSource());
 			return new ComparePage(compare);
 		} catch (IOException e) {
 			why = e.getClass().getSimpleName() + ": " + e.getMessage();
@@ -1470,6 +1481,26 @@ public final class LearningWindow extends JPanel {
 		return foot(Ui.row(8, status, Ui.push(), export, review, main));
 	}
 
+	/** Under the page Review of a check: the learned model in the editor, and the page Compare. */
+	private JPanel checkReviewFooter(final Step next) {
+		status.setText(PageWords.format(words, Locale.getDefault(), "compare.review.status", model.getSource()));
+		JButton edit = Ui.button(words.getString("review.open"));
+		edit.setName("edit");
+		edit.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				host.openLearned(folder.learned());
+			}
+		});
+		main = Ui.primary(words.getString(next.titleKey()));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				show(next);
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), edit, main));
+	}
+
 	/** Under the page Compare: its export, the two models, and the way to another run. */
 	private JPanel compareFooter() {
 		status.setText(compare == null ? " " : compare.status());
@@ -1542,6 +1573,9 @@ public final class LearningWindow extends JPanel {
 		}
 		if (isCompare() && folder != null) {
 			return compareFooter();
+		}
+		if (isCheckReview() && folder != null) {
+			return checkReviewFooter(steps.get(steps.size() - 1)); // Ask both models (#3024) comes between them
 		}
 		if (review != null) {
 			return reviewFooter(steps.get(at + 1));

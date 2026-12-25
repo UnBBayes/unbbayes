@@ -115,7 +115,7 @@ final class CompareWords extends PageWords implements PageExport.Content {
 		return rows;
 	}
 
-	private String means(Arc a) {
+	String means(Arc a) {
 		switch (a.result) {
 		case RECOVERED:
 			return say("means.recovered");
