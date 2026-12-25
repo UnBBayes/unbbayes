@@ -20,6 +20,9 @@ what 0.3.0 needs: UnBBayes 4.50.0 or later, the MEBN plug-in 1.24.0 or later, uv
 
 ## Install, or update from 0.3.0 or 0.2.0
 
+**If a run was stopped in 0.3.0, finish it there before you update.** 0.3.1 can't go on with it, so it would have to start again.
+Finished runs stay as they are.
+
 - **In UnBBayes:** delete the folder `unbbayes.learning.mebn-0.3.0` (or `-0.2.0`) from `plugins`, unzip the new one there and start
   UnBBayes. Choose Tools > "MEBN Learning...". The window installs the program, or offers to update yours.
 - **For the command line:** add `--force` to the first line if you have an older version.
