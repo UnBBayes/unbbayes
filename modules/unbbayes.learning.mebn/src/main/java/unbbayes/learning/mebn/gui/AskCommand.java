@@ -64,9 +64,13 @@ final class AskCommand implements AskProgram, AskBothProgram {
 		Path mine = Files.createTempFile("mebn-learning-owner", null); // whatever this user makes has this owner: on Windows it can be a group
 		try {
 			for (File dir : old) { // these have no lock, so an UnBBayes of before may still use a new one
-				if (Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS) && System.currentTimeMillis() - dir.lastModified() > DAY
-						&& Files.getOwner(dir.toPath(), LinkOption.NOFOLLOW_LINKS).equals(Files.getOwner(mine))) {
-					CheckPlace.remove(dir);
+				try {
+					if (Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS) && System.currentTimeMillis() - dir.lastModified() > DAY
+							&& Files.getOwner(dir.toPath(), LinkOption.NOFOLLOW_LINKS).equals(Files.getOwner(mine))) {
+						CheckPlace.remove(dir);
+					}
+				} catch (IOException e) {
+					e.printStackTrace(); // it doesn't keep the others; the next start tries again
 				}
 			}
 		} finally {
