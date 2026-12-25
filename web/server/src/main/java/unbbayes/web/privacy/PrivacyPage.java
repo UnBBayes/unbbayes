@@ -1,15 +1,12 @@
 package unbbayes.web.privacy;
 
 import io.swagger.v3.oas.annotations.Hidden;
-import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -28,38 +25,26 @@ import unbbayes.web.auth.AuthProperties;
 @Hidden
 @RestController
 @Conditional(PrivacyPage.Asked.class)
-public class PrivacyPage {
+public class PrivacyPage extends SitePage {
 
-	private final PrivacyNotice notice;
-
-	/** The page with the notice in the program. */
+	/** The page with the text in the program. */
 	@Autowired
 	public PrivacyPage(AuthProperties auth) {
-		this(auth, new PrivacyNotice("privacy"));
+		this(auth, new SiteText(SiteText.Kind.PRIVACY, "privacy", auth.legacyGraceEnd()));
 	}
 
-	/** For tests: with any notice. */
-	PrivacyPage(AuthProperties auth, PrivacyNotice notice) {
-		if (auth.enabled() && !notice.isPublished()) {
-			throw new IllegalStateException("unbbayes.web.auth.mode=on: this version's own privacy notice "
-					+ "(unbbayes.web.auth.privacy-notice=" + AuthProperties.OWN_NOTICE + ") is still a placeholder. Use a version "
-					+ "that has the text, or set the whole address of another notice.");
-		}
-		this.notice = notice;
+	/** For tests: with any text. */
+	PrivacyPage(AuthProperties auth, SiteText text) {
+		super(auth, text, "privacy notice", "unbbayes.web.auth.privacy-notice=" + AuthProperties.OWN_NOTICE);
 	}
 
 	@GetMapping({ AuthProperties.OWN_NOTICE, AuthProperties.OWN_NOTICE + "/" })
 	ResponseEntity<String> page(@RequestParam(name = "lang", required = false) String lang,
 			@RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String accepted) {
-		PrivacyNotice.Language language = PrivacyNotice.Language.of(lang, accepted);
-		return ResponseEntity.status(notice.isPublished() ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
-				.contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
-				.header(HttpHeaders.CONTENT_LANGUAGE, language.code())
-				.header(HttpHeaders.VARY, HttpHeaders.ACCEPT_LANGUAGE)
-				.body(notice.page(language));
+		return answer(lang, accepted);
 	}
 
-	/** True if the operator set this page as the server's notice. */
+	/** True if the operator set this page as the server's own. */
 	static final class Asked implements Condition {
 		@Override
 		public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {

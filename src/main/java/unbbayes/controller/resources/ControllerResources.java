@@ -96,6 +96,9 @@ public class ControllerResources extends ListResourceBundle {
 		{"fitToPageButtonLabel","Fit to Page"},
 		{"loading","Loading "},
 		{"cancel","Cancel"},
+		{"fitting","Fitting the network to your numbers\u2026 {0} s"},
+		{"fitStopping","Stopping\u2026"},
+		{"fitCanceled","Canceled. Your evidence is as it was before."},
 		{"of"," of "},
 		{"numberFormatError","The value must be a real number."},
 		

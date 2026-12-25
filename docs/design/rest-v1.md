@@ -106,6 +106,9 @@ logic of its own: it is routing, validation and the contract.
   For example, `query` takes `targets` and `evidence`, and `clear_evidence` takes `nodes`.
 - **Read-only actions** also accept `?version=N`, the same time travel as `/query`. Edits always
   apply to the current version.
+- **Earlier versions are for the owner and for people who may edit** (#3885), since something that was removed is still in
+  them. Whoever may only view gets `403 forbidden_role` for a `?version=` below the current one, before any `304` or remembered
+  result. The current version's number stays allowed, and a token needs only the scope `read`. With sign-in off nothing changes.
 - **Batch has one spelling:** `POST /actions/batch` with the action layer's own body,
   `{"actions": [{"action", "args"}…]}`. There is no second `{"ops": …}` endpoint.
   - It is atomic: it validates every call first, rolls back on the first failure and restores

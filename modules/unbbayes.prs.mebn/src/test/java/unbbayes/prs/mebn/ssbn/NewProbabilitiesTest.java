@@ -46,7 +46,7 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /**
  * New probabilities beside other evidence (#3482): each finding is entered as its own kind, whatever the order, and the answer is the one that Core
- * gives for the same network and findings. The model is the one of {@link UncertainEvidencePruningTest}.
+ * gives for the same network and findings, except for new probabilities on several nodes (#3495). The model is the one of {@link UncertainEvidencePruningTest}.
  */
 public class NewProbabilitiesTest {
 
@@ -157,7 +157,12 @@ public class NewProbabilitiesTest {
 				new JSONObject().put("targets", targets).put("evidence", evidence)).getData().getJSONArray("posteriors");
 	}
 
-	/** Asks, and then gives Core the same network with the same findings. */
+	/**
+	 * Asks, and then gives Core the same network with the same findings. New probabilities on one node are Core's soft evidence. On several nodes,
+	 * Core fits them together from 4.53.0 on, and MEBN doesn't until #3495: each node gets its numbers divided by its probabilities without any
+	 * new ones. So Core gets that as likelihood evidence, which is the same in every version.
+	 * TODO #3495: give Core soft evidence for several nodes too.
+	 */
 	private void checkWithCore(Model model) throws Exception {
 		SSBN answer = build(model, "ObjectType", "Obj1");
 		ProbabilisticNetwork network = answer.getProbabilisticNetwork();
@@ -171,6 +176,7 @@ public class NewProbabilitiesTest {
 		}
 		answer.getAlgorithm().reset(); // takes the findings back
 		JSONObject evidence = new JSONObject();
+		Map<String, double[]> given = new LinkedHashMap<String, double[]>();
 		for (SimpleSSBNNode finding : answer.getFindingList()) {
 			if (finding.getProbNode() == null) {
 				continue;
@@ -180,12 +186,24 @@ public class NewProbabilitiesTest {
 				evidence.put(node.getName(), finding.getState().getName());
 				continue;
 			}
-			JSONArray numbers = new JSONArray();
-			for (int state = 0; state < node.getStatesSize(); state++) {
+			double[] numbers = new double[node.getStatesSize()];
+			for (int state = 0; state < numbers.length; state++) {
 				int at = Arrays.asList(STATES).indexOf(node.getStateAt(state));
-				numbers.put(at < 0 ? 0 : WANTED[at]);
+				numbers[state] = at < 0 ? 0 : WANTED[at];
 			}
-			evidence.put(node.getName(), new JSONObject().put("soft", numbers));
+			given.put(node.getName(), numbers);
+		}
+		if (given.size() > 1) {
+			JSONArray before = core(network, evidence);
+			for (int i = 0; i < before.length(); i++) {
+				double[] numbers = given.get(before.getJSONObject(i).getString("node"));
+				for (int state = 0; numbers != null && state < numbers.length; state++) {
+					numbers[state] = numbers[state] == 0 ? 0 : numbers[state] / before.getJSONObject(i).getJSONArray("probabilities").getDouble(state);
+				}
+			}
+		}
+		for (Map.Entry<String, double[]> each : given.entrySet()) {
+			evidence.put(each.getKey(), new JSONObject().put(given.size() > 1 ? "likelihood" : "soft", new JSONArray(each.getValue())));
 		}
 		JSONArray expected = core(network, evidence);
 		assertTrue(expected.length() > 3);
@@ -207,7 +225,7 @@ public class NewProbabilitiesTest {
 	}
 
 	@Test
-	public void twoNodesAreAsInCore() throws Exception {
+	public void twoNodesAreAsLikelihoodsInCore() throws Exception {
 		for (boolean sameObject : new boolean[] {true, false}) {
 			Model model = sameObject ? twoReports() : twoObjects();
 			uncertain(model, "ImageTypeReport", "Rpt1", WANTED, false);

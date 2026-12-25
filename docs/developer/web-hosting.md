@@ -288,16 +288,16 @@ Nobody has tried a restore on the live project yet.
 
 ### What a new version does by itself
 
-With sign-in off, 1.2.0 has one timed job that changes stored data: every minute it removes for good the networks that were deleted more than 7 days ago
-(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, so a preview removes nothing that the live version would have kept.
+With sign-in off, 1.2.0 has one timed job that changes stored data: a minute after each start, and then every hour, it removes for good the networks that were deleted more than 7 days ago
+(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, every minute, so a preview removes nothing that the live version would have kept.
 
 | Job in 1.2.0 | How often | With sign-in off |
 |---|---|---|
-| Remove networks deleted more than 7 days ago | every minute | runs, as in 1.1.0 |
+| Remove networks deleted more than 7 days ago | a minute after the start, then every hour | runs; in 1.1.0 every minute |
 | Take networks that nobody uses out of memory | every minute | runs, as in 1.1.0; the database keeps them |
 | Close editors whose share link or old link has ended | every minute | runs, but finds none; it changes no data |
-| Delete guests' networks and unclaimed old ones, and ended links and tokens | every hour | doesn't exist |
-| Delete ended sessions, and close their editors | every hour | doesn't exist |
+| Delete guests' networks and unclaimed old ones, and ended links and tokens | together with the first one | doesn't exist |
+| Delete ended sessions, and close their editors | together with the first one | doesn't exist |
 
 **With sign-in on the fourth one deletes networks:** [check the end date](#turning-sign-in-on-check-the-end-date).
 
@@ -376,7 +376,8 @@ PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
 `GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
-a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
+a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. `PROMOTE` checks the 90 days again (#3859): if the preview is too old by then,
+make it again with a new date. While sign-in is on, no later release changes the date. `SIGN_IN=on` also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
 previews keep sign-in, and the API with it, as it is on the live service, so they need none of the four. #1353 lists what must be true before this.
 
 `PRIVACY_NOTICE=/privacy` is the privacy notice in the program (#3830). Without a notice the site would set cookies and have no cookie bar, so the script asks for it.
@@ -389,6 +390,8 @@ already then; Google asks for that link.
 - **The script reads the page** on the preview's own address, and again before the promotion. It stops if the page doesn't open or says nothing about privacy, because the web server
   answers any unknown address with its start page. So the start page's HTML must not say *privacy*, and the notice's text has to be readable without JavaScript.
 - **A notice somewhere else** works too: give its whole `https` address, which the script reads before it builds anything.
+- **The terms of use come with it** (#3863): `PRIVACY_NOTICE=/privacy` also turns on `/terms`, whose words are in `web/server/src/main/resources/terms/`. The same rules hold:
+  an empty day is a placeholder, and the script reads the page for its title. Sign-in never goes on without the terms, so `SIGN_IN=on` takes no notice somewhere else.
 
 `ACCOUNT_PURGE=delete` removes what is left of a deleted account, a random ID and times, 7 days after the account was deleted (#3824). The notice says so, and by default
 the server keeps that record. So the script asks for it with `SIGN_IN=on`, and `PROMOTE` refuses sign-in without it. **Try it first on a copy of the database:**
@@ -467,6 +470,23 @@ For a single network, `POST /api/networks/{id}/restore` with `unbbayes.web.admin
   Neon stops accepting writes or asks you to upgrade.
 - **Artifact Registry / Cloud Build:** small free allowances; delete old images now and then.
 
+### What keeps the database awake
+
+Neon counts the hours in which the database is awake, and lets it sleep after 5 minutes without a query. An open editor keeps the server running,
+also in a background tab that nobody uses. From Web 1.2.0 it doesn't keep the database awake (#3875). These things wake it:
+
+- **somebody uses the site:** opens a network, edits, signs in, or calls the API;
+- **the clean-ups,** a minute after the server starts and then every hour, all together. While somebody has an editor open, that is about 5 minutes awake in
+  each hour;
+- **an editor that connects again:** Cloud Run ends each connection after 60 minutes, and the editor opens a new one at once.
+
+The health checks of `service.yaml` don't ask the database. `/actuator/health` without `/liveness` or `/readiness` does, so don't let a monitor call it
+every few minutes. A connection that nobody uses is closed after 2 minutes (`spring.datasource.hikari.*` in `application-postgres.properties`): don't
+set a keep-alive or a minimum of idle connections, because both ask the database again and again.
+
+**What people notice:** the first thing that needs the database after a sleep waits until it is awake again, and then works. In an open editor the
+page shows the edit at once and the server stores it a moment later; nothing is lost.
+
 Verify these numbers on Google's and Neon's pricing pages before relying on them: they change.
 
 ## After the first deploy
@@ -521,6 +541,8 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
   those edited or restored in the last 7 days.
 - **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address, and not to `/privacy`: that page names who runs web.unbbayes.org. The sign-in dialog and the account menu then link
   to it, and the site gets a footer and a bar about cookies. Without it their link opens the Privacy section of our user guide, which is about our public copy, not yours.
+- **Your terms of use,** if you have any. Set `UNBBAYES_WEB_AUTH_TERMS_OF_USE` to their whole address, and not to `/terms`, which is for web.unbbayes.org only. The sign-in dialog
+  then says that people accept them, and the footer and the Help menu link them. The footer needs the notice above.
 - **Behind a proxy** that ends TLS, set `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **The limits** of guests and accounts are settings too: [Safety limits](web-limits.md#guests-and-accounts-with-sign-in-on).
 

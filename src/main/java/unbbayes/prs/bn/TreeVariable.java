@@ -28,6 +28,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 
 	private float[] likelihood = null;
 
+	/** See {@link #getFittedVector()}. */
+	private float[] fittedVector = null;
+
 	/** See {@link #getVectorFinding()}. */
 	private float[] vectorFinding = null;
 
@@ -217,6 +220,40 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
 
     /**
+     * The new probabilities in {@link #getLikelihood()} as a likelihood vector, from {@link SoftEvidenceFit}, until it is
+     * propagated (#3494). {@link JeffreyRuleLikelihoodExtractor} returns it instead of working out a vector for this node alone.
+     * @return null if there is none
+     */
+    float[] getFittedVector() {
+    	return fittedVector == null ? null : fittedVector.clone();
+    }
+
+    /** @param vector see {@link #getFittedVector()}. The next likelihood or finding of this node takes it away */
+    void setFittedVector(float[] vector) {
+    	fittedVector = vector;
+    }
+
+    /** @return puts the evidence and the marginals of this node back as they are now */
+    Runnable rememberFinding() {
+    	final int oldEvidence = evidence;
+    	final float[] oldLikelihood = likelihood == null ? null : likelihood.clone(); // the extractor changes it in place
+    	final float[] oldVector = vectorFinding;
+    	final float[] oldFitted = fittedVector;
+    	final boolean wasNegative = negativeFinding;
+    	final List<INode> oldParents = new ArrayList<INode>(likelihoodParents);
+    	final float[] oldMarginals = marginalList == null ? null : marginalList.clone();
+    	return () -> {
+    		evidence = oldEvidence;
+    		likelihood = oldLikelihood;
+    		vectorFinding = oldVector;
+    		fittedVector = oldFitted;
+    		negativeFinding = wasNegative;
+    		likelihoodParents = new ArrayList<INode>(oldParents);
+    		marginalList = oldMarginals;
+    	};
+    }
+
+    /**
      * @return the likelihood of each state if this node's evidence is a likelihood that was propagated without a virtual
      *         node, as in an influence diagram; null for any other evidence, and without evidence (#627)
      */
@@ -263,6 +300,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		evidence = -1;
     	}
     	likelihood = null;
+    	fittedVector = null;
     	if (this.getLikelihoodParents() != null) {
     		this.getLikelihoodParents().clear();
     	}
@@ -288,7 +326,8 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
     
     /**
-     * Add the state associated to the given index as the evidence.
+     * Add the state associated to the given index as the evidence. It replaces a likelihood or new probabilities that were
+     * entered in this node and aren't propagated yet.
      *
      * @param stateIndex the index of the state to be set as evidence.
      * @param isNegative: if set to true, the evidence will have the meaning
@@ -298,6 +337,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //        float[] likelihood = new float[getStatesSize()];
 //        likelihood[stateIndex] = 1;
 //        setMarginalProbabilities(likelihood);
+        if (hasLikelihood()) {
+        	resetLikelihood(); // it waits for the next propagation, and would count there instead of this state (#3494)
+        }
         evidence = stateIndex;
         vectorFinding = null;
         negativeFinding = isNegative;
@@ -336,6 +378,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     public void addLikeliHood(float likelihood[], final List<INode> dependencies) {
     	this.likelihood = likelihood;
     	this.vectorFinding = null;
+    	this.fittedVector = null;
     	this.negativeFinding = false;
     	if (dependencies != null) {
     		this.setLikelihoodParents(new ArrayList<INode>(dependencies));

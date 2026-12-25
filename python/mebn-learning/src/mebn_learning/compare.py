@@ -207,14 +207,16 @@ def structure(run: Run) -> dict:
     if run.original_theory is not None:
         route = "theory"
         ref = u.theory_from_families(_families(run.original_theory))
-        unstated, reasons, unstated_arcs = 0, {}, []
+        unstated, reasons, unstated_arcs, not_given = 0, {}, [], []
         learned = learned_theory(run, steps_only=False)
     else:
         route = "coverage"
         from . import coverage
 
         owl = run.folder / "original.owl"
-        c = coverage.analyse_file(owl)
+        columns = {m["resident"] for m in run.mapping.get("attributes", {}).values()}
+        not_given = sorted(coverage.analyse_file(owl).relations & columns)
+        c = coverage.analyse_file(owl, columns)
         ref, unstated, reasons = _reference(c, owl)
         unstated_arcs = c.not_learnable()
         learned = learned_theory(run, steps_only=True)
@@ -276,6 +278,7 @@ def structure(run: Run) -> dict:
         },
         "unstated_reasons": reasons,
         "unstated_arcs": unstated_arcs,
+        "not_given": not_given,
     }
 
 
@@ -677,6 +680,10 @@ def render(rep: dict) -> str:
         f"{e['reference_size']}; effort saved {_fmt(e['effort_saved'])}"
         + (f"; arcs the language cannot state: {e['unstated_arcs']}" if e["unstated_arcs"] else "")
         + ".",
+        *(
+            f"\nThe population didn't give {r}, so it was drawn like an attribute and links nothing."
+            for r in s.get("not_given", [])
+        ),
         "",
         "| child | parent | path | status |",
         "|---|---|---|---|",

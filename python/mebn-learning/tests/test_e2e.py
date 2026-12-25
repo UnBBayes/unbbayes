@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from mebn_learning import cli, e2e
+from mebn_learning import cli, compare, e2e
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -331,3 +331,21 @@ def test_the_command_passes_its_options_through(tmp_path, monkeypatch):
     assert seen["queries_off"] is True and seen["max_queries"] == 4
     assert cli.main(argv) == 0
     assert seen["options"] == e2e.LearnOptions() and seen["queries_off"] is False
+
+
+def test_the_report_counts_a_relation_that_was_drawn_as_describe_does(run_dir, tmp_path):
+    """A relation that the population leaves out is a column of the data, and so an attribute in mapping.json (#3024)."""
+    out = tmp_path / "run"
+    shutil.copytree(run_dir, out)
+    mapping = json.loads((out / "mapping.json").read_text())
+    mapping["attributes"]["Report.ReportedObject"] = {"resident": "ReportedObject", "states": {}, "original_states": []}
+    (out / "mapping.json").write_text(json.dumps(mapping))
+    s = compare.structure(compare.read_run(out))
+    assert s["not_given"] == ["ReportedObject"]
+    assert [(a["child"], a["parent"]) for a in s["unstated_arcs"]] == [
+        ("ImageTypeReport", "ObjectType"),
+        ("ImageTypeReport", "Weather"),
+        ("MTI", "Speed"),
+        ("Speed", "Speed"),
+    ]
+    assert compare.structure(compare.read_run(run_dir))["not_given"] == []

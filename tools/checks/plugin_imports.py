@@ -13,6 +13,10 @@ MEBN alone says nothing about the core. docs/developer/plugins.md tells plug-in 
 The other ``plugin.xml`` files are copies that let a module run on its own from a development folder, or belong to old
 modules that are no longer built. None of them ever gets a new version, so they aren't checked.
 
+**Which version:** for the modules listed as ``same_core_as_release``, exactly the released core in their ``pom.xml``
+(``unbbayes.core.release``). Learning 1.17.0 asked for a core that it couldn't run on (#3072). The copy of the core's
+descriptor in the module has the same version, or the module's IDE launcher would refuse its own plug-in.
+
 The plug-ins that don't meet the rule yet are in ``tools/checks/allowlist.toml`` (``[plugin_imports]``). Each one
 changes its import, and leaves the list, with its next version. An entry that is no longer needed fails the check, so
 the list only gets shorter.
@@ -109,10 +113,37 @@ def check(files: list[str], allowed: list[str], read=parse) -> list[common.Probl
     return problems
 
 
+def check_release_core(files: list[str], modules: list[str], read=parse) -> list[common.Problem]:
+    """Descriptors of these modules that ask for another core than the one their releases are built and tested on."""
+    problems: list[common.Problem] = []
+    paths = shipped(files, read)
+    for module in modules:
+        properties = [p for group in children(read(f"{module}/pom.xml"), "properties")
+                      for p in children(group, "unbbayes.core.release")]
+        if not properties:
+            problems.append((f"{module}/pom.xml", 0, "has no unbbayes.core.release"))
+            continue
+        core = (properties[0].text or "").strip()
+        own = [path for path in paths if path.startswith(module + "/")]
+        if not own:
+            problems.append((f"{module}/dist.xml", 0, "ships no plugin.xml"))
+        for path in own:
+            for element in read(path).iter("import"):
+                if element.get("plugin-id") == CORE and element.get("plugin-version") != core:
+                    problems.append((path, 0, f"asks for core {element.get('plugin-version')}, "
+                                              f"but unbbayes.core.release in {module}/pom.xml is {core}"))
+        copy = f"{module}/plugins/unbbayes.core/plugin.xml"
+        if copy in files and read(copy).get("version") != core:
+            problems.append((copy, 0, f"is version {read(copy).get('version')}, "
+                                      f"but unbbayes.core.release in {module}/pom.xml is {core}"))
+    return problems
+
+
 def main() -> int:
-    allowed = common.load_allowlist("plugin_imports").get("files", [])
+    lists = common.load_allowlist("plugin_imports")
+    files = common.tracked_files()
     return common.report(
-        check(common.tracked_files(), allowed),
+        check(files, lists.get("files", [])) + check_release_core(files, lists.get("same_core_as_release", [])),
         "plug-in imports",
         f"Write {WANTED} with a core version the plug-in is tested with (docs/developer/plugins.md, #3167).",
     )

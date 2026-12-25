@@ -19,7 +19,6 @@ import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.NoOpReasoner;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
 import org.protege.editor.owl.model.inference.ReasonerStatus;
-import org.semanticweb.owlapi.model.AddAxiom;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClass;
@@ -322,10 +321,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLClass thing = this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLThing();
 			// indicate that new class is subclass of owl:Thing
 			OWLAxiom subClassOfThingAxiom = this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLSubClassOfAxiom(owlClass, thing);
-			// add new class (add axiom)
-			AddAxiom addAxiom = new AddAxiom(this.getDefaultOWLReasoner().getRootOntology(), subClassOfThingAxiom);
-			// commit changes (it will only update the ontology's java object, not the file)
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().applyChange(addAxiom);
+			// add new class (it will only update the ontology's java object, not the file)
+			write(Collections.singleton(subClassOfThingAxiom));
 		}
 		
 		// make sure the IRI gets mapped
@@ -338,6 +335,16 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 
 	}
 	
+	/**
+	 * Adds statements to the reasoner's ontology. The model is told that they are no change by the user, so that closing it after
+	 * a query asks nothing (#3842).
+	 */
+	private void write(Set<? extends OWLAxiom> axioms) {
+		OWLOntology ontology = this.getDefaultOWLReasoner().getRootOntology();
+		IRIAwareMultiEntityBayesianNetwork.noteKnowledgeBaseAxioms(this.getDefaultMEBN(), ontology, axioms);
+		ontology.getOWLOntologyManager().addAxioms(ontology, new HashSet<OWLAxiom>(axioms));
+	}
+
 	/**
 	 * This method cleans all internal cache.
 	 * Use this method if you find out that the cache contains old elements that should be removed.
@@ -453,11 +460,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// TODO constrain domain using the 1st argument
 			
 			// add property to ontology and apply change
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxiom(this.getDefaultOWLReasoner().getRootOntology(), addPropertyAxiom);
+			write(Collections.singleton(addPropertyAxiom));
 			
 			// add range to property and apply change
 			if (rangeAxiom != null) {
-				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxiom(this.getDefaultOWLReasoner().getRootOntology(), rangeAxiom);
+				write(Collections.singleton(rangeAxiom));
 			}
 			
 			Debug.println(this.getClass(), "Added property " + property + " to ontology in order to represent the deterministic side of " + resident);
@@ -539,7 +546,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLAxiom classAssertionAxiom = factory.getOWLClassAssertionAxiom(entityClass, individual);
 			
 			// add axiom and apply change
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxiom(this.getDefaultOWLReasoner().getRootOntology(), classAssertionAxiom);
+			write(Collections.singleton(classAssertionAxiom));
 //		}
 		
 		Debug.println(this.getClass(), "The entity instance " + entityInstance.getName() + " is pointing to OWL individual " + iri);
@@ -896,7 +903,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		// add axioms and apply changes
 		if (!axiomsToInclude.isEmpty()) {
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxioms(this.getDefaultOWLReasoner().getRootOntology(), axiomsToInclude);
+			write(axiomsToInclude);
 			Debug.println(this.getClass(), "Added finding " + randomVariableFinding + " to property " + iri + " and subject " + subject);
 		} else {
 			Debug.println(this.getClass(), "No axiom could be generated from random variable finding " + randomVariableFinding);
