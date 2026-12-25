@@ -147,6 +147,8 @@ final class CompareResults {
 	final List<Arc> arcs = new ArrayList<Arc>();
 	/** The attributes whose condition only the original or only the learned model has. */
 	final List<String> conditionsMissed, conditionsAdded;
+	/** Those whose condition both models have. */
+	final List<String> conditionsKept;
 	/** The arcs that the learner can't express. A report of mebn-learning 0.2.0 only has their number, {@link #notLearnableCount}. */
 	final List<NotLearnable> notLearnable = new ArrayList<NotLearnable>();
 	final int notLearnableCount;
@@ -181,6 +183,7 @@ final class CompareResults {
 		});
 		conditionsMissed = strings(gates.getJSONArray("missing"));
 		conditionsAdded = strings(gates.getJSONArray("added"));
+		conditionsKept = strings(gates.optJSONArray("in_both"));
 		if (structure.has("unstated_arcs")) {
 			for (JSONObject a : TablesCheck.objects(structure.getJSONArray("unstated_arcs"))) {
 				notLearnable.add(new NotLearnable(a));
@@ -252,6 +255,11 @@ final class CompareResults {
 			}
 		}
 		return new ArrayList<String>(parents);
+	}
+
+	/** @return whether an attribute has a condition in the original: then it depends on something, even without a parent */
+	boolean hasConditionInOriginal(String child) {
+		return conditionsMissed.contains(child) || conditionsKept.contains(child);
 	}
 
 	/** @return whether the report names every arc of the original, so that one that isn't in it isn't in the original */

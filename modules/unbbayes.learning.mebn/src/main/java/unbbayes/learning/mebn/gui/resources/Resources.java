@@ -1140,7 +1140,7 @@ public class Resources extends ListResourceBundle {
 			{ "compare.means.missed", "Not found in {0,choice,1#1 value|1<{0,number} values} of {1}" },
 			{ "compare.means.onlyOriginal", "Only in the original" },
 			{ "compare.means.onlyLearned", "Only in the learned model" },
-			{ "compare.means.added", "In the original, {0} depends on {1} instead" },
+			{ "compare.means.added", "In the original, {0} depends on {1}, not on this" },
 			{ "compare.means.added.again", "The original has this parent only by another path" },
 			{ "compare.means.added.none", "In the original, {0} depends on nothing" },
 			{ "compare.cannot", "The original has {0,choice,1#1 more arc|1<{0,number} more arcs} that the learner can''t express, so {0,choice,1#it is|1<they are} not counted as missed." },
