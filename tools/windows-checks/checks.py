@@ -183,6 +183,13 @@ def install() -> None:
     try:
         time.sleep(2)
         code, said = run(BIN / "uv.exe", "tool", "install", f"http://127.0.0.1:8765/{next(PACKAGES.glob('*.whl')).name}")
+        pipx = shutil.which("pipx")
+        if pipx:
+            there = dict(PIPX_HOME=str(USER / "pipx"), PIPX_BIN_DIR=str(USER / "pipx-bin"))
+            pcode, psaid = run(pipx, "install", f"http://127.0.0.1:8765/{next(PACKAGES.glob('*.whl')).name}", **there)
+            row("the same with pipx", pcode == 0 and VERSION in run(USER / "pipx-bin" / "mebn-learning.exe", "--version")[1], psaid[-300:])
+        else:
+            row("the same with pipx", None, "no pipx on this machine")
     finally:
         server.kill()
     row("the line for a terminal (the wheel's web address, here from this machine) installs it", code == 0 and VERSION in run(PROGRAM, "--version")[1], said[-300:])
