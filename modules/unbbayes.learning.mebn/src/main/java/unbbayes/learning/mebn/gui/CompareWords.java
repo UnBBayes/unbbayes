@@ -128,7 +128,7 @@ final class CompareWords extends PageWords implements PageExport.Content {
 			return values == 0 ? say("means.onlyOriginal") : say("means.missed", values, a.child);
 		default:
 			List<String> parents = results.parentsInOriginal(a.child);
-			return parents.contains(a.parent) ? say("means.added.again", a.parent) : !results.isWhole() ? say("means.onlyLearned")
+			return parents.contains(a.parent) ? say("means.added.again", a.parent) : !results.isWhole() || parents.isEmpty() && results.hasConditionInOriginal(a.child) ? say("means.onlyLearned")
 					: parents.isEmpty() ? say("means.added.none", a.child) : say("means.added", a.child, names(parents));
 		}
 	}

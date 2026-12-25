@@ -84,7 +84,7 @@ public class ComparePageTest {
 				Arrays.asList("TerrainType → Speed", "Recovered", "Same parent, same path"),
 				Arrays.asList("TerrainType → ObjectType", "≈ By another path", "Same parent, found through 2 links instead of 1"),
 				Arrays.asList("Weather → ImageTypeReport", "– Missed", "Not found in 400 values of ImageTypeReport"),
-				Arrays.asList("ObjectType → MTI", "+ Added", "In the original, MTI depends on Speed instead")), say.arcRows());
+				Arrays.asList("ObjectType → MTI", "+ Added", "In the original, MTI depends on Speed, not on this")), say.arcRows());
 		JSONObject missed = report();
 		missed.getJSONObject("structure").put("arcs", new JSONArray().put(arc("TerrainType", "Speed", "missing", "steps:2")));
 		assertEquals("Speed isn't compared, but it was drawn", "Not found in 800 values of Speed", words(missed).arcRows().get(0).get(2));
@@ -106,6 +106,42 @@ public class ComparePageTest {
 				say.probabilityNotes());
 	}
 
+	private static String added(JSONObject report, String child) {
+		for (List<String> row : words(report).arcRows()) {
+			if (row.get(0).endsWith("→ " + child) && row.get(1).equals("+ Added")) {
+				return row.get(2);
+			}
+		}
+		return null;
+	}
+
+	/** An added arc never says that the learned model lacks the parents beside it, nor that nothing leads to an attribute with a condition. */
+	@Test
+	public void anAddedArcSaysOnlyWhatTheReportKnowsOfTheOriginal() throws Exception {
+		JSONObject r = report(), structure = r.getJSONObject("structure");
+		structure.getJSONArray("arcs").put(arc("Weather", "Speed", "added", "steps:2")).put(arc("GISReport", "Weather", "added", "steps:1"));
+		assertEquals("beside recovered parents", "In the original, Speed depends on ObjectType, Speed and TerrainType, not on this", added(r, "Speed"));
+		assertEquals("In the original, Weather depends on nothing", added(r, "Weather"));
+		for (String condition : new String[] { "missing", "in_both" }) {
+			structure.put("gates", new JSONObject().put("missing", new JSONArray()).put("added", new JSONArray()).put("in_both", new JSONArray()));
+			structure.getJSONObject("gates").put(condition, new JSONArray().put("Weather"));
+			assertEquals(condition, "Only in the learned model", added(r, "Weather"));
+		}
+		structure.getJSONArray("unstated_arcs").getJSONObject(0).put("parent", JSONObject.NULL);
+		assertEquals("one parent has no name", "Only in the learned model", added(r, "Speed"));
+	}
+
+	@Test
+	public void theNotesHaveReasonsOfALaterProgramAndAttributesOfOneModel() throws Exception {
+		JSONObject r = report();
+		r.getJSONObject("structure").getJSONArray("unstated_arcs").getJSONObject(0).put("code", "from-a-later-version").put("reason", "a reason of its own");
+		r.getJSONObject("unmapped").put("original", new JSONArray().put("Colour")).put("learned", new JSONArray().put("Size"));
+		CompareWords say = words(r);
+		assertTrue(plain(say.arcNotes()).toString(), plain(say.arcNotes()).get(0).contains(": a reason of its own"));
+		assertTrue(say.probabilityNotes().contains("Only in the original: Colour."));
+		assertTrue(say.probabilityNotes().contains("Only in the learned model: Size."));
+	}
+
 	/** What the vehicle model doesn't have: reversed arcs, conditions, arcs added to others, relations as attributes. */
 	@Test
 	public void theOtherResults() throws Exception {
@@ -118,7 +154,7 @@ public class ComparePageTest {
 		assertEquals("0 of 3 arcs recovered, 8 differences", say.headline());
 		assertEquals("Against the original: 1 arc by another path, 1 missed, 1 reversed, 3 added, 2 other conditions.", say.line());
 		assertEquals(Arrays.asList(Arrays.asList("F → G", "≈ By another path", "Same parent, reached another way"), Arrays.asList("H → I", "– Missed", "Only in the original"),
-				Arrays.asList("A → B", "⇄ Reversed", "The learned model has B → A"), Arrays.asList("C → B", "+ Added", "In the original, B depends on A instead"),
+				Arrays.asList("A → B", "⇄ Reversed", "The learned model has B → A"), Arrays.asList("C → B", "+ Added", "In the original, B depends on A, not on this"),
 				Arrays.asList("D → E", "+ Added", "In the original, E depends on nothing"), Arrays.asList("A → B", "+ Added", "The original has this parent only by another path"),
 				Arrays.asList("The condition of B", "– Missed", "Only in the original"), Arrays.asList("The condition of E", "+ Added", "Only in the learned model")), say.arcRows());
 		assertEquals("This population doesn't give Location and Owner. They are drawn like attributes, so they link nothing.", say.arcNotes().get(1));
