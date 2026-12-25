@@ -201,12 +201,15 @@ public class BeliefCanvas extends UCanvas {
 		repaint();
 	}
 
-	/** Brings a node to the middle of what can be seen. */
+	/** Brings a node to the middle of what can be seen, also right after {@link #setNodes(Collection, Function)}. */
 	public void showNode(Node node) {
 		JViewport viewport = getScrollViewport();
 		if (!shows(node) || viewport == null) {
 			return;
 		}
+		// other nodes give the canvas another size, which it only gets with the next layout: the old one could end before the node (#3936)
+		Dimension preferred = getPreferredSize(), room = viewport.getExtentSize();
+		setSize(Math.max(preferred.width, room.width), Math.max(preferred.height, room.height));
 		Rectangle box = boxOf(node);
 		Point2D centre = toView(new Point2D.Double(box.getCenterX(), box.getCenterY()));
 		Dimension extent = viewport.getExtentSize(), size = getSize();
