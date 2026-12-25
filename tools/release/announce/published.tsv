@@ -3,22 +3,22 @@
 # After a plug-in is published, change its line; the Core tag that the desktop app is built from comes after that.
 # artifactId	version	release tag	SHA-256 of <artifactId>-<version>-dist.zip on that release
 unbbayes.datamining	1.3.2	plugins-v4.50.0-p4	46998c2f875690066a0f2e9c441f99535110618fe214cce58e799a0cd5a22d31
-unbbayes.gui.mebn.ontology.protege	1.2.17	plugins-v4.50.0-p5	dd2225a66d22ef8ba70fb50a06f159ffdf198d0ee9fafdc7f2482f930277bab1
-unbbayes.gui.mebn.prowl2rl	1.0.12	plugins-v4.50.0-p5	1d72b25be9b25db5f8b3b0a9af8ffe6652ea00ab10fba7671607c5b482b16ae0
+unbbayes.gui.mebn.ontology.protege	1.2.16	plugins-v4.50.0-p4	ddd2e3aec56e01aaad34a270b226d3899d1fdc9d8072f8da2b20c00ddb6b0c27
+unbbayes.gui.mebn.prowl2rl	1.0.11	plugins-v4.50.0-p3	568f6422aea0798801e69f405a8df55e9bf716d8f35f63a6cba0d97bb631bf9d
 unbbayes.learning	1.18.0	learning-v1.18.0	e80179f1e6377cf95ed8d4eaa506ecc943acf8f9dde98e71a1b17aaef5ec7a01
 unbbayes.learning.incrementalLearning	1.3.2	learning-v1.18.0	d42b7e0886713c78d4825315ba8864000d61a3957f5b03874786440e7d0eb1c8
 unbbayes.metaphor	1.3.2	plugins-v4.50.0-p4	fc8c7f470eb17cdf304f8c63322b20c8567c2d74de0c3cf246ea48dcc6a6269d
 unbbayes.metaphor.afin	1.3.2	plugins-v4.50.0-p4	eb71ea5485f58fa98924163b38b760e1932b84336a5934d8925f17e83b450fe6
 unbbayes.model.umpst	1.2.2	plugins-v4.50.0-p3	87309f5d2c8f746ecaf57447ee2180f4c68ccabe8ae8926758fb482ddb60dc2f
 unbbayes.oobn.resources.ja	1.1.2	plugins-v4.50.0-p3	0939d88136fad4ff87f09a490bf8ede69a21ebcf4edc87ad321d5d23f902c0d7
-unbbayes.prs.bn.incrementalJT	1.0.7	plugins-v4.50.0-p5	643bae38d6acf181b6057a34b8bb7b5d304f2517c16953f821e1f95d73d45081
+unbbayes.prs.bn.incrementalJT	1.0.6	plugins-v4.50.0-p4	df6bdade8c0cb5092e53ca0e9a71e938ffb36a89cfbdf1ea218bde4de15a8220
 unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm	2.0.6	plugins-v4.50.0-p4	8552bfd192b53979b4f8b570939f6ee19aa16209f0827aac64321bff5f918fc2
 unbbayes.prs.bn.inference.extension.NoisyMax	0.2.1	plugins-v4.50.0-p3	b98ae6ad3aee28f99860bb75248b02f7c48779cbf887f7b408911bc39c07dd17
 unbbayes.prs.mebn	1.25.0	mebn-v1.25.0	187831b0c20a796d6eaa80ded21a4901354fdc9620d9a9bbde74610a8e4844dc
-unbbayes.prs.mebn.ontology.prowl2.textmode	1.1.2	plugins-v4.50.0-p5	d1c59775b1d2b1fc0ee0fcdffa4ac511c273fbe5519bd80735ac2848bcd0175b
+unbbayes.prs.mebn.ontology.prowl2.textmode	1.1.1	plugins-v4.50.0-p3	dfc9a2366698e4878c0e319a4d35b84c9cd5720822fdec517a06f4c0a3274995
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling	0.1.6	plugins-v4.50.0-p3	698766c0bd32cc6c694af14e4d734de22ed55684029f06c7dc5e8d032e6b2abd
 unbbayes.prs.mebn.ssbn.noisymax	0.0.6	plugins-v4.50.0-p3	8a53c02cad98a8705e139dbdea3f83170bbd033dd2eaf59799a7b2ea9377d4d7
-unbbayes.prs.medg	0.1.3	plugins-v4.50.0-p5	43e737191431e9294e93e75d7f1e87ec63f65da3d503551fb23dc5234b8487c0
+unbbayes.prs.medg	0.1.1	plugins-v4.50.0-p3	528926b74003d700115cdf3012ef01b4aa1cb0fb81fefb759c58af473d1cdcbb
 unbbayes.prs.mln	1.0.8	plugins-v4.50.0-p4	dbed2c20b5675a6667328227d9d42cdf92a7926081aea0712242aed0f9d1ad24
 unbbayes.prs.msbn	1.2.2	plugins-v4.50.0-p4	c80724149e1dc1f34b959c6055efe7446a5b7d9224c847167f3ceb3352d04db6
 unbbayes.prs.oobn	1.4.1	plugins-v4.50.0-p3	b0aa2a951bfff9d927561ff767a60637615c6fea62f6c355f5efd232ffe0d830
