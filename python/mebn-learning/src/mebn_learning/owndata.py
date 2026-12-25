@@ -1549,8 +1549,9 @@ def render_check(r: dict) -> str:
             out += [
                 (
                     f"**The columns {', '.join(first)} and {last} {used} used to find the row in {_cell(k['references'])}, so they aren't learned "
-                    f"themselves.** If one of them matters, add a copy of it to {_cell(k['table'])} under another name, then check the tables "
-                    "again. The copy can be learned, unless it is a date."
+                    f"themselves.** If one of them matters, add a copy of the matching column to {_cell(k['references'])} under another name, "
+                    f"then check the tables again. Columns of {_cell(k['table'])} can then depend on the copy. It isn't learned if it is a date, or if "
+                    "it is used as a link itself. If a link is proposed for the copy, say that it isn't one."
                 ),
                 "",
             ]
