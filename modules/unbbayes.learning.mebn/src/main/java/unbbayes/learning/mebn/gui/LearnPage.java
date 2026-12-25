@@ -228,6 +228,14 @@ final class LearnPage extends JPanel {
 		parts.add(title);
 		parts.add(Ui.gap(4));
 		parts.add(body);
+		if ("cannot-write".equals(why) && dir != null) {
+			JLabel folder = Ui.flowing("", Font.PLAIN, Ui.BODY, Ui.palette().text());
+			folder.setName("whyFolder");
+			Ui.path(folder, dir.getPath());
+			parts.add(Ui.gap(6));
+			parts.add(Ui.body(words.getString("folderAddress")));
+			parts.add(folder);
+		}
 		if (java && run != null && (refused || run.getJava() != null)) {
 			JLabel chosen = Ui.wrapped(refused ? words.getString("notJava") : MessageFormat.format(words.getString("javaChosen"), run.getJava().getPath()), TEXT_WIDTH, Ui.BODY,
 					refused ? Ui.palette().warning() : Ui.palette().mutedText());

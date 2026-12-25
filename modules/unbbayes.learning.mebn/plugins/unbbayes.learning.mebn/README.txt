@@ -16,8 +16,8 @@ needs uv.
 Needs:
 - UnBBayes 4.50.0 or later, with the MEBN plug-in 1.24.0 or later.
 - The mebn-learning program. Install it with uv or pipx:
-    uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
-    pipx install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
+    uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl
+    pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl
   The plug-in first uses the one that its Install button got, then looks on
   the PATH.
 

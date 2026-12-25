@@ -777,12 +777,14 @@ public class LearningWindowTest {
 	public void installTakesTheFileOfTheReleaseAndTheButtonsWork() throws Exception {
 		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
 		File bin = uv(INSTALLS);
-		final LearningWindow w = missing(release(true), bin);
-		assertTrue(onSwing(new Callable<String>() {
+		ProgramFile file = release(true);
+		final LearningWindow w = missing(file, bin);
+		String line = onSwing(new Callable<String>() {
 			public String call() {
 				return ((javax.swing.JTextField) named(w, "installLine")).getText();
 			}
-		}).contains("@mebn-learning-v0.3.0#"));
+		});
+		assertTrue(line, line.endsWith(" tool install " + file.getUrl())); // the same file as Install's
 		install(w);
 		String[] asked = log().split("\n");
 		assertEquals("the program just installed, by its full path", new File(bin, "mebn-learning") + " setup-java --version 0.3.0 --sha256 " + JAR_SHA256, asked[2]);
@@ -1094,9 +1096,10 @@ public class LearningWindowTest {
 		File bin = uv("[ -f \"$0.second\" ] || { touch \"$0.second\"; echo 'error: Executable already exists: mebn-learning (use `--force` to overwrite)' >&2; exit 2; }\n" + INSTALLS);
 		program(bin, "mebn-learning", "0.2.0", "");
 		locator(false).setSetting(new File(bin, "mebn-learning").getPath());
-		LearningWindow w = missing(release(true), bin);
+		ProgramFile file = release(true);
+		LearningWindow w = missing(file, bin);
 		assertFalse(page(w), page(w).contains(" stays in "));
-		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install \"git+"));
+		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install " + file.getUrl()));
 		assertTrue(uvLog().delete());
 		install(w);
 		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(Ui.escape(say("programExists", bin))));
@@ -1649,6 +1652,35 @@ public class LearningWindowTest {
 		check(folders, "This run was made with another version of mebn-learning, so it can't go on from where it stopped. Start a new one.");
 		folders.add(CHECK, dir, "vehicle", null);
 		check(folders, "UnBBayes doesn't know which files this run was started with");
+	}
+
+	/** Found on Windows (#2852): the page said that the run folder can't be written in, and not which folder that is. */
+	@Test
+	public void aRunThatCannotWriteNamesItsFolder() throws Exception {
+		final String name = "a folder with a long name that has no end in one line of the card and goes on, and on, and on, so that the card has to break it, é";
+		final LearningWindow w = learn(CHECK, request(name), "check-export-step-failed", new FakeHost(), list());
+		untilRun(w, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertNull("only when a file couldn't be written", named(w, "whyFolder"));
+				w.getModel().finished(new PipelineRun.Outcome(PipelineRun.Status.FAILED, 3, null, Collections.<File>emptyList(), null,
+						ProgressEvent.parse("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 3, \"reason\": \"cannot-write\"}")));
+				assertEquals("A file couldn't be written", text(w, "why"));
+				return null;
+			}
+		});
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				paint(w, null); // gives the card its width
+				javax.swing.JLabel folder = (javax.swing.JLabel) named(w, "whyFolder");
+				String path = new File(tmp.getRoot(), name).getPath(), shown = folder.getText();
+				assertEquals(path, folder.getAccessibleContext().getAccessibleName());
+				assertTrue(shown, shown.split("<div>").length > 2);
+				assertEquals("all of it, in lines", Ui.escape(path), shown.replaceAll("<[^>]*>", ""));
+				assertTrue("not cut", folder.getPreferredSize().width <= folder.getWidth() + 1);
+				return null;
+			}
+		});
 	}
 
 	private void check(RunFolders folders, final String why) throws Exception {
