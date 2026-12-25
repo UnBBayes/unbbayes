@@ -28,8 +28,8 @@ def test_the_committed_pom_and_plugin_xml_name_the_same_release_jar():
     pom = (PLUGIN_XML.parents[2] / "pom.xml").read_text(encoding="utf-8")
     version = build_plugin_zip.pom_version(pom)
     plugin_version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
-    assert "SNAPSHOT" not in version
-    assert plugin_version == version
+    # a plug-ins release leaves this module at -SNAPSHOT; its own release's build refuses that
+    assert version in (plugin_version, f"{plugin_version}-SNAPSHOT")
     assert library == f"unbbayes.learning.mebn-{version}.jar"
 
 
