@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for general learning module -->
-<plugin id="unbbayes.learning" version="1.17.0">
+<plugin id="unbbayes.learning" version="1.18.1">
     <requires>
         <!-- the core that a release is built and tested on, unbbayes.core.release in pom.xml; tools/checks/plugin_imports.py compares the two (#3072) -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible"/>
@@ -12,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.learning" path="unbbayes.learning-1.17.0-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.learning" path="unbbayes.learning-1.18.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>

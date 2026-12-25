@@ -1,0 +1,17 @@
+package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
+
+import java.util.ListResourceBundle;
+
+/** {@link ConditionResources} in Portuguese. */
+public class ConditionResources_pt extends ListResourceBundle {
+
+	@Override
+	protected Object[][] getContents() {
+		return new Object[][] {
+			{"NOT_SUPPORTED", "A pergunta não foi respondida, porque esta base de conhecimento não consegue verificar a condição {2} (nó de contexto {0}, MFrag {1}). Ela verifica um nó de sim ou não, uma comparação com = entre uma variável, um estado ou uma entidade e outra variável ou outro nó, e \u00AC antes disso. Escreva a condição dessa forma, por exemplo em vários nós de contexto, ou use outra base de conhecimento."},
+			{"NO_ENTITY", "A pergunta n\u00E3o foi respondida, porque o tipo da vari\u00E1vel {3} na condi\u00E7\u00E3o {2} n\u00E3o tem uma entidade neste modelo (n\u00F3 de contexto {0}, MFrag {1}). Escolha outro tipo para a vari\u00E1vel."},
+			{"NOT_KNOWN_DIFFERENT", "A pergunta não foi respondida, porque a ontologia não diz se {3} são diferentes, e a condição {2} precisa disso (nó de contexto {0}, MFrag {1}). Declare-os como indivíduos diferentes na ontologia."},
+			{"QUERY_FAILED", "A pergunta não foi respondida, porque não foi possível verificar a condição {2} (nó de contexto {0}, MFrag {1}): {3}"},
+		};
+	}
+}

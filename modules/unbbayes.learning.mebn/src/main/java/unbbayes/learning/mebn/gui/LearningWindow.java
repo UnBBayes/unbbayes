@@ -113,6 +113,9 @@ public final class LearningWindow extends JPanel {
 	private JLabel status;
 	/** How the open run was when the window last looked. */
 	private StepState seen;
+	/** What a check of the learner starts from, while its page <i>Set up</i> was opened; else null. */
+	private CheckSetup setup;
+	private SetupPage setupPage;
 	/** The user's tables, when the open run learns from them; else null. */
 	private TablesCheck tables;
 	private DataPage data;
@@ -165,7 +168,11 @@ public final class LearningWindow extends JPanel {
 			}
 
 			public void check(File mtheory) {
-				LearningWindow.this.host.checkLearner(mtheory);
+				if (start.isOlder()) { // it can't describe a model or report its progress
+					LearningWindow.this.host.checkLearner(mtheory);
+				} else {
+					setUp(new CheckSetup(mtheory, program()));
+				}
 			}
 
 			public void open(RunFolders.Run run, RunModel model, LearnRun live) {
@@ -199,6 +206,102 @@ public final class LearningWindow extends JPanel {
 		closeTables();
 		follow(new TablesCheck(source, places(), program()));
 		open(new RunModel(LearningPaths.OWN_DATA, source.getName()), null, null);
+	}
+
+	/** Opens a check that hasn't run. */
+	private void setUp(CheckSetup check) {
+		open(new RunModel(LearningPaths.CHECK, check.getName()), null, null);
+		describe(check);
+		show(step);
+	}
+
+	private void describe(final CheckSetup check) {
+		closeSetup();
+		setup = check;
+		check.setListener(new Runnable() {
+			public void run() {
+				if (setup == check && setupPage != null) {
+					setupPage.refresh();
+					refreshFoot();
+				}
+			}
+		});
+		check.ask();
+	}
+
+	private void closeSetup() {
+		if (setup != null) {
+			setup.close();
+		}
+		setup = null;
+		setupPage = null;
+	}
+
+	/** <i>Set up</i> of a check, or null when nobody knows what an earlier one started from. */
+	private JPanel setupPage() {
+		if (setup == null && run != null && run.getRequest() instanceof E2eRequest) {
+			describe(new CheckSetup((E2eRequest) run.getRequest(), program()));
+		}
+		if (setup == null) {
+			return null;
+		}
+		final CheckSetup check = setup;
+		setupPage = new SetupPage(say.data(), check, new SetupPage.Actions() {
+			public void changeModel() {
+				File f = start.asker.ask(LearningWindow.this, words.getString("chooseMTheory"), check.getModel(), words.getString("ubfFilter"), "ubf");
+				if (f != null) {
+					setUp(new CheckSetup(f, program()));
+				}
+			}
+
+			public void changePopulation() {
+				File before = check.getPopulation();
+				File f = start.asker.ask(LearningWindow.this, words.getString("setup.choosePopulation"), before != null ? before : new File(check.getModel().getAbsoluteFile().getParentFile(), "population.json"),
+						words.getString("jsonFilter"), "json");
+				if (f != null) {
+					check.setPopulation(f);
+					setupChanged();
+				}
+			}
+
+			public void changeFolder() {
+				File f = start.asker.ask(LearningWindow.this, words.getString("setup.changeFolder"), check.getFolder().getAbsoluteFile().getParentFile(), null, (String[]) null);
+				if (f != null) {
+					check.setFolder(f);
+					setupChanged();
+				}
+			}
+
+			public void tryAgain() {
+				check.ask();
+				setupChanged();
+			}
+
+			public void seedChanged() {
+				refreshFoot();
+			}
+
+			private void setupChanged() {
+				setupPage.refresh();
+				refreshFoot();
+			}
+		});
+		return setupPage;
+	}
+
+	/** <b>Draw data and learn</b>. What the files are now decides, not what they were when the page was opened. */
+	private void startCheck() {
+		String problem = !setupPage.commit() ? "problemNumber" : !setupPage.canStart() ? "" : null;
+		if (problem != null) {
+			setupPage.refresh();
+			refreshFoot();
+			if (!problem.isEmpty()) {
+				status.setText(words.getString(problem));
+			}
+			status.setForeground(Ui.palette().warning());
+			return;
+		}
+		learn(LearningPaths.CHECK, setup.request(), setup.getName());
 	}
 
 	private File places() {
@@ -262,6 +365,7 @@ public final class LearningWindow extends JPanel {
 	void close() {
 		closeQuestion();
 		closeTables();
+		closeSetup();
 	}
 
 	/** @return the first step of the open run, when it is about the user's tables */
@@ -774,6 +878,7 @@ public final class LearningWindow extends JPanel {
 	public void showStart() {
 		closeQuestion();
 		closeTables();
+		closeSetup();
 		model = null;
 		folder = null;
 		run = null;
@@ -834,6 +939,7 @@ public final class LearningWindow extends JPanel {
 		if (model.getPath() != LearningPaths.OWN_DATA || folder != null && (kept == null || kept != tables)) {
 			closeTables(); // the open run isn't about them
 		}
+		closeSetup();
 		this.model = model;
 		this.folder = folder;
 		this.run = run;
@@ -991,7 +1097,9 @@ public final class LearningWindow extends JPanel {
 		quality = null;
 		review = null;
 		askPage = null;
-		page.add(learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
+		setupPage = null;
+		JPanel ofCheck = isSetup() ? setupPage() : null;
+		page.add(ofCheck != null ? ofCheck : learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
 				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
@@ -1060,7 +1168,7 @@ public final class LearningWindow extends JPanel {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
 				Ui.text(words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
-		String gone = !isOwn("data") && !isOwn("columns") ? null : run != null && run.getRequest() instanceof OwnDataRequest
+		String gone = !isOwn("data") && !isOwn("columns") ? isSetup() ? words.getString("sourceUnknown") : null : run != null && run.getRequest() instanceof OwnDataRequest
 				? say.data().format("sourceGone", ((OwnDataRequest) run.getRequest()).getSource().getPath()) : words.getString("sourceUnknown");
 		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("pageLater"), 380, Ui.BODY, Ui.palette().text()));
 		JPanel top = Ui.panel(new BorderLayout());
@@ -1087,6 +1195,10 @@ public final class LearningWindow extends JPanel {
 			}
 		});
 		return foot(Ui.row(8, status, Ui.push(), cancel, main));
+	}
+
+	private boolean isSetup() {
+		return step.getId().equals("check.setup");
 	}
 
 	private boolean isQuality() {
@@ -1439,6 +1551,15 @@ public final class LearningWindow extends JPanel {
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
 					learnTables();
+				}
+			});
+		} else if (setupPage != null && model.getRun() != StepState.RUNNING) {
+			status.setText(setupPage.status());
+			main = Ui.primary(words.getString("setup.start"));
+			main.setEnabled(setupPage.canStart());
+			main.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					startCheck();
 				}
 			});
 		} else if (at + 1 < steps.size() && (step != model.getPath().learnStep() || model.stateOf(steps.get(at + 1)).isOpen())) {

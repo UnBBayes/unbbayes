@@ -39,6 +39,9 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `mebn-learning-gui-pt`.
 - `MebnLearningWindow.java`: the MEBN Learning window (#3017) through its real menu item: the start page without and with the learning
   program, then each run of its list opened. The class comment says what it needs.
+- `MebnLearningOwnData.java`: the same window, for the tutorial on learning from your own data (#3025): the flights of `python/mebn-learning/examples/flights`
+  through all six steps, as a reader does them, with the real learning program. Pictures: `docs/assets/tutorials/mebn-learning-own-data` and
+  `mebn-learning-own-data-pt`. Run one theme at a time, each with new folders (see the class comment).
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).

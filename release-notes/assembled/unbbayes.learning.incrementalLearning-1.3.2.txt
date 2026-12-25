@@ -1,0 +1,6 @@
+==== release-notes/unbbayes.learning.incrementalLearning/3518.fix.md
+Improving a network with new data no longer adds too many arcs. The penalty for more arcs used only the number of new rows; it now uses all the cases, old and new, and a row with a count is worth that many. The arcs that an update adds or removes can change.
+==== release-notes/unbbayes.learning.incrementalLearning/3887.note.md
+Needs core 4.50.0 or a later 4.x, and Learning 1.14.12 or a later 1.x.
+==== release-notes/unbbayes.learning.incrementalLearning/3072.fix.md
+The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, and for Learning 1.14.12 or a later 1.x. Before, it asked for UnBBayes 4.38.64 and for any Learning. On an UnBBayes older than 4.50.0 it isn't loaded any more.

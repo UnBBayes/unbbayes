@@ -118,6 +118,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
     ]);
     expect(inside.getByText('Lost a link? Revoke it and make a new one.')).toBeTruthy();
     expect(dialog.textContent).toContain('Anyone with a link can view or edit the network, as the link says, without signing in. They can also copy the network and pass the link on. Copies stay,');
+    expect(dialog.textContent).toContain('People who can edit can also read its earlier versions.'); // (#3885)
     expect(inside.queryByRole('button', { name: 'Copy' })).toBeNull();
   });
 
@@ -256,6 +257,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
 
   it('reads well in Portuguese', async () => {
     const { dialog, inside } = await share({ locale: 'pt', links: [VIEW], members: [ANA] });
+    expect(dialog.textContent).toContain('Quem pode editar também pode ler as versões anteriores.');
     expect(rows(dialog)[2]).toBe(`Ana (GitHub) · participa desde ${new Date(ANA.addedAt).toLocaleDateString('pt-BR', { dateStyle: 'medium' })}`);
     fireEvent.click(inside.getByRole('button', { name: 'Remover' }));
     expect(screen.getByRole('alertdialog').querySelector('p')!.textContent).toBe(

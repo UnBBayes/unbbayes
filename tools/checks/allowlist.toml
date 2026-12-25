@@ -100,12 +100,7 @@ files = [
   "modules/unbbayes.simulation.likelihoodweighting.inference/plugins/unbbayes.simulation.likelihoodweighting.inference/plugin.xml",
   "modules/unbbayes.simulation.montecarlo.sampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml",
   "modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.sampling.GibbsSampling/plugin.xml",
-  # Doesn't import the core. These import MEBN or another plug-in, which says nothing about the core.
-  "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.io.mebn.UbfIO2RL/plugin.xml",
-  "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml",
-  "modules/unbbayes.prs.medg/plugins/unbbayes.prs.medg/plugin.xml",
   # Imports the core without a match. JPF refuses a 5.0 core for these already; only the match="compatible" is missing.
-  "modules/unbbayes.prs.bn.incrementalJT/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml",
   "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/plugin.xml",
   "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugin.xml",
   "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.valueTree/plugin.xml",

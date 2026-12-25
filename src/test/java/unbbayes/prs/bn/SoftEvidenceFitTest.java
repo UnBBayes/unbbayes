@@ -573,6 +573,38 @@ public class SoftEvidenceFitTest {
 		assertBelief(.35, b);
 	}
 
+	/**
+	 * Refused before anything was calculated: every node shows its probabilities without any findings, also after a finding was
+	 * removed (#3883).
+	 */
+	@Test
+	public void aRefusalAtTheFirstPropagation() throws Exception {
+		a = node("A", 2, new float[] { .3f, .7f });
+		b = node("B", 2, new float[] { .9f, .1f, .2f, .8f }, a);
+		ProbabilisticNode c = node("C", 2, new float[] { .6f, .4f });
+		ProbabilisticNode d = node("D", 2, new float[] { .5f, .5f, .1f, .9f }, c);
+		compile();
+		c.addFinding(0);
+		giveFor(b, a, .6f, .4f, .1f, .9f);
+		give(d, .4, .6); // B's numbers depend on A, so they can't be combined with these
+		assertFalse(tryToPropagate());
+		assertBelief(1, c); // its finding is still there
+		assertBelief(.3, a);
+
+		c.resetEvidence();
+		assertFalse(tryToPropagate());
+		assertBelief(.3, a);
+		assertBelief(.9 * .3 + .2 * .7, b);
+		assertBelief(.6, c);
+		assertBelief(.5 * .6 + .1 * .4, d);
+
+		d.resetLikelihood(); // the next answer is right too
+		propagate();
+		assertBelief(.3 * .6 + .7 * .1, b);
+		assertBelief(.6, c);
+		assertBelief(.5 * .6 + .1 * .4, d);
+	}
+
 	/** Numbers changed, and refused: when the other finding is gone, the node ends on the changed numbers at once. */
 	@Test
 	public void changedNumbersAfterARefusal() throws Exception {

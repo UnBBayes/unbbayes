@@ -1305,7 +1305,7 @@ public class NetworkService {
 		for (String id : oplog.deletedBefore(cutoff)) {
 			try {
 				purge(id, cutoff);
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | Error e) {
 				log.warn("network {}: the purge failed; it is tried again later", id, e);
 			}
 		}

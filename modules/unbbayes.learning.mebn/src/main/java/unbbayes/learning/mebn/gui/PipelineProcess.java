@@ -26,6 +26,9 @@ public class PipelineProcess {
 	/** The exit code {@link #run} returns when the run was cancelled. */
 	public static final int CANCELLED = -1;
 
+	/** What a line with the reason of a failure begins with. */
+	static final String ERROR = "mebn-learning: error: ";
+
 	/** How long a cancelled program has to end by itself. */
 	static final int GRACE_SECONDS = 5;
 

@@ -40,7 +40,7 @@ public class MebnLearningColumns {
 			window = frame.getDesktop().getSelectedFrame();
 			MebnLearningWindow.ready(window);
 
-			open(new File(tables, "vehicle-tables"));
+			open(window, new File(tables, "vehicle-tables"));
 			press("main");
 			select("Speed");
 			shoot("05-columns");
@@ -48,7 +48,7 @@ public class MebnLearningColumns {
 			press("learningSettings");
 			shoot("21-settings");
 			press("cancelSettings");
-			open(new File(tables, "flights"));
+			open(window, new File(tables, "flights"));
 			press("main");
 			select("Origin");
 			shoot("columns-dates-to-choose");
@@ -70,7 +70,7 @@ public class MebnLearningColumns {
 				untick(c);
 			}
 			shoot("columns-too-few");
-			open(new File(tables, "wide"));
+			open(window, new File(tables, "wide"));
 			press("main");
 			press("learningSettings");
 			press("parents3");
@@ -79,10 +79,10 @@ public class MebnLearningColumns {
 			press("main");
 			shoot("21-time-question");
 			press("backToColumns");
-			open(new File(tables, "vehicle-tables"));
+			open(window, new File(tables, "vehicle-tables"));
 			press("main");
 			press("main");
-			end();
+			end(window);
 			press("step.own.learn");
 			shoot("06-learn");
 			press("step.own.columns");
@@ -99,7 +99,7 @@ public class MebnLearningColumns {
 
 	private static void press(String name) throws Exception {
 		MebnLearningWindow.press(window, name);
-		read();
+		read(window);
 	}
 
 	private static int row(String column) {
@@ -120,17 +120,17 @@ public class MebnLearningColumns {
 	private static void untick(String column) throws Exception {
 		select(column);
 		Shots.onEdt(() -> ((JTable) MebnLearningWindow.named(window, "columns")).getActionMap().get("tick").actionPerformed(null));
-		read();
+		read(window);
 	}
 
 	private static void pick(String combo, int item) throws Exception {
 		Shots.onEdt(() -> ((JComboBox<?>) MebnLearningWindow.named(window, combo)).setSelectedIndex(item));
-		read();
+		read(window);
 	}
 
 	/** Waits until the run has ended and its result is open. */
-	private static void end() throws Exception {
-		for (int i = 0; i < 900; i++) {
+	static void end(JInternalFrame window) throws Exception {
+		for (int i = 0; i < 6000; i++) {
 			boolean[] done = new boolean[1];
 			Shots.onEdt(() -> done[0] = MebnLearningWindow.named(window, "export") != null);
 			if (done[0]) {
@@ -139,12 +139,11 @@ public class MebnLearningColumns {
 			}
 			Thread.sleep(100);
 		}
-		shoot("run-not-ended");
 		throw new IllegalStateException("the run hasn't ended");
 	}
 
 	/** Opens tables as the start page does after its dialog. */
-	private static void open(File source) throws Exception {
+	static void open(JInternalFrame window, File source) throws Exception {
 		if (MebnLearningWindow.named(window, "startPage") != null) {
 			MebnLearningWindow.press(window, "startPage");
 			MebnLearningWindow.ready(window);
@@ -159,11 +158,11 @@ public class MebnLearningColumns {
 		field.setAccessible(true);
 		field.set(page, Proxy.newProxyInstance(asker.getClassLoader(), new Class<?>[] { asker }, (proxy, method, a) -> source));
 		MebnLearningWindow.press(window, "chooseTables");
-		read();
+		read(window);
 	}
 
 	/** Waits until the program has read the tables: the status line has no more dots at its end. At most 5 minutes, since the wide table takes long. */
-	private static void read() throws Exception {
+	static void read(JInternalFrame window) throws Exception {
 		for (int i = 0; i < 6000; i++) {
 			String[] says = new String[1];
 			Shots.onEdt(() -> says[0] = ((JLabel) MebnLearningWindow.named(window, "status")).getText());

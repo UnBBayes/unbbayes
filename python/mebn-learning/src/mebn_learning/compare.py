@@ -112,6 +112,9 @@ def read_run(folder: Path) -> Run:
     folder = Path(folder)
     run = _read_json(folder / "run.json")
     mapping = _read_json(folder / "mapping.json")
+    if not isinstance(mapping.get("attributes"), dict):
+        # else every arc would count as one that can't be learned (#3024)
+        raise InputError(f"{folder / 'mapping.json'}: it has no 'attributes', the columns that the run learned")
     learned = _read_json(folder / "learned" / "theory.json")
     asked = _read_json(folder / "queries.json")
     queries = asked.get("queries", [])

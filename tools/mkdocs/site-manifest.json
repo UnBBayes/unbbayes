@@ -13,13 +13,13 @@
     "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
-    "tag": "v4.52.0",
+    "tag": "v4.52.1",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
     {
       "name": "learning",
-      "tag": "learning-v1.17.0",
+      "tag": "learning-v1.18.0",
       "tag_prefix": "learning-v",
       "pages": [
         "docs/tutorials/learning*.md",
@@ -81,7 +81,7 @@
     {
       "name": "mebn",
       "_comment": "Listed one by one, because docs/tutorials/mebn-*.md would also match the pages of mebn-learning. docs/developer/library.md stays with the site tag: it is a core page with a part on MEBN.",
-      "tag": "mebn-v1.24.0",
+      "tag": "mebn-v1.25.0",
       "tag_prefix": "mebn-v",
       "pages": [
         "docs/get-started/mebn-quick-start.md",
@@ -89,10 +89,12 @@
         "docs/tutorials/mebn-api.md",
         "docs/tutorials/prowl2.md",
         "docs/tutorials/prowl2-api.md",
+        "docs/user-guide/lpd2.md",
         "docs/wiki/unbbayes-mebn-lpd-script.md",
         "docs/pt/mebn-inicio-rapido.md",
         "docs/pt/mebn.md",
         "docs/pt/mebn-api.md",
+        "docs/pt/lpd2.md",
         "docs/pt/prowl2.md",
         "docs/pt/prowl2-api.md"
       ]

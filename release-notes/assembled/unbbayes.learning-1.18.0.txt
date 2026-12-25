@@ -1,0 +1,26 @@
+==== release-notes/unbbayes.learning/3409.feature.md
+A network learned from a file has a note that says so: Learning, TAN, BAN and Virtual Evidence Learning add the names of
+the columns that were used and a random number. The note doesn't have the file's name, the number of rows or any value.
+With the note, a later version of the Assistant can ask you before an online model sees such a network. It doesn't ask yet,
+and UnBBayes 4.52 doesn't save the note with the network. Learned networks don't change.
+
+changes.xml: A network learned from a file has a note with the names of the columns that were used, so that a later
+version of the Assistant can ask before an online model sees it. It doesn't ask yet.
+==== release-notes/unbbayes.learning/3130.feature.md
+Preview: a Java program can learn a network with one request, one run and one result, whatever the method, correct its arcs in a review with undo, and make the network, all without a window. The new classes are in `unbbayes.learning.api` and may change until Learning 2.0. `LearningData` reads a table and names the line of a mistake, and `LearningRequest.check()` tells what is wrong before the run.
+==== release-notes/unbbayes.learning/3131.feature.md
+Preview: the new classes in `unbbayes.learning.api` say how sure each arc is. The result has the share of the resamples that connected two variables, and the pairs that were left out. `LearningRun.stopAndKeep()` returns what is there so far, a `LearningListener` hears the progress, and the averaged methods now obey required and forbidden arcs. `ReviewModel.leaveOutBelow` leaves out the weak arcs. The Learning API tutorial has a new step about these classes.
+==== release-notes/unbbayes.learning/3131.fix.md
+Bootstrap averaging of a file with a count column no longer writes every counted case out in memory, so a very large count can't use up the memory. The results stay the same up to 10 million cases; above that, a seed draws other resamples than before. More than 2,147,483,647 cases are refused with a message.
+==== release-notes/unbbayes.learning/3511.fix.md
+With a count column, the MDL score uses the number of cases instead of the number of rows, so it no longer keeps too many arcs. Networks learned with MDL from such files can change: on `contact-lenses3.txt`, GES now finds 3 arcs instead of 5, the same as with the cases written out.
+==== release-notes/unbbayes.learning/3132.feature.md
+Preview: a review of learned arcs can check itself. `ReviewModel.checkDirections()` says whether the directions still fit the data as well as the learned ones, which variables are in the way, and which directions fit. `ReviewModel.getCompeting` names the variables that could have been the parent instead, and in how many cases the two columns differ. `StructureConstraints.comesBefore` says that one variable comes before another, and a circle of such facts and required arcs is found before the learning starts.
+==== release-notes/unbbayes.learning/1895.feature.md
+The learning benchmark (`unbbayes.learning.bench`) reads Sachs, Child, Insurance, Hailfinder and Win95pts from the plug-in's jar, with no network access. They are the gallery's copies from the bnlearn repository, redistributed with the permission of its author, Marco Scutari. Asia and Alarm aren't in the jar: they are downloaded only with `--download true`, or `LearningBenchmark.setDownload(true)` in a program. For programs: `BenchmarkNetworks.load(name, cache)` is deprecated; use `load(name)`, or `loadOrDownload(name, cache)` for Asia and Alarm.
+==== release-notes/unbbayes.learning/3732.note.md
+Since 1.16.0, Tabu can find another network than 1.15.0 did, because it takes the first of several equally good moves. In our benchmark (600 seeds on Sachs, Child and Insurance) its networks are on average about 2% further from the true one, with no loss in BIC. Hill climbing's are as close as before. A single data set can differ more, either way.
+==== release-notes/unbbayes.learning/3887.note.md
+Needs core 4.50.0 or a later 4.x. Known limit: on core 4.50.0, `learn_network` takes no time limit (`time_limit_seconds`), so its searches run to their end. That needs core 4.51.0 or later (#2650).
+==== release-notes/unbbayes.learning/3072.fix.md
+The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, the oldest one that it is tested with. Before, it asked for 4.38.64, so an older UnBBayes loaded it although it couldn't run all of it. On an UnBBayes older than 4.50.0 it isn't loaded any more.

@@ -170,6 +170,7 @@ nav:
           - Uma ontologia PR-OWL 2 com a API: pt/prowl2-api.md
           - Aprender uma MTheory a partir de dados na janela do UnBBayes: pt/mebn-learning-na-janela.md
           - Aprender uma MTheory a partir de dados, do começo ao fim, sem janela: pt/mebn-learning-sem-janela.md
+          - Aprender uma MTheory dos seus dados na janela do UnBBayes: pt/mebn-learning-seus-dados-na-janela.md
           - Aprender uma MTheory dos seus dados, sem janela: pt/mebn-learning-seus-dados.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
@@ -259,6 +260,7 @@ nav:
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Learn an MTheory from data in the UnBBayes window: tutorials/mebn-learning-gui.md
       - Learn an MTheory from data, end to end, without a window: tutorials/mebn-learning-headless.md
+      - Learn an MTheory from your own data in the UnBBayes window: tutorials/mebn-learning-own-data-window.md
       - Learn an MTheory from your own data, without a window: tutorials/mebn-learning-own-data.md
       - Build and learn with the assistant: tutorials/assistant.md
       - Your first network in the browser: tutorials/web.md
