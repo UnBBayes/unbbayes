@@ -152,7 +152,7 @@ final class ComparePage extends JPanel {
 		return row;
 	}
 
-	private static JComponent framed(Rows table) {
+	static JComponent framed(Rows table) {
 		JPanel all = new JPanel(new BorderLayout()) {
 			private static final long serialVersionUID = 1L;
 

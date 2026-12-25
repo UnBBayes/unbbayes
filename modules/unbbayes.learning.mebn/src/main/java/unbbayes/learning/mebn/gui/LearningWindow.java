@@ -108,6 +108,11 @@ public final class LearningWindow extends JPanel {
 	private AskPage askPage;
 	/** A test's fake of {@link AskCommand}, or null. */
 	AskProgram asker;
+	/** The questions to both models of the open check, or null before its page <i>Ask</i> or <i>Review</i> was opened; and the page, or null when it isn't open. */
+	private AskBothModel bothModels;
+	private AskBothPage askBothPage;
+	/** A test's fake of {@link AskCommand} for a check, or null. */
+	AskBothProgram bothAsker;
 	/** Puts an answer in the clipboard. */
 	Clip clip = new Clip() {
 		public void put(String text) {
@@ -1122,10 +1127,12 @@ public final class LearningWindow extends JPanel {
 		compare = null;
 		review = null;
 		askPage = null;
+		askBothPage = null;
 		setupPage = null;
 		JPanel ofCheck = isSetup() ? setupPage() : null;
 		page.add(ofCheck != null ? ofCheck : learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
 				: (isCompare() || isCheckReview()) && folder != null ? comparePage()
+				: isCheckAsk() && folder != null ? askBothPage()
 				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
@@ -1262,7 +1269,7 @@ public final class LearningWindow extends JPanel {
 			CompareResults results = CompareResults.read(folder.report());
 			if (isCheckReview()) {
 				CheckReviewWords words = new CheckReviewWords(this.words, Locale.getDefault(), results, CheckReview.tables(folder.mapping()), model.getSource());
-				return new CheckReviewPage(words, checkReviewOpen);
+				return new CheckReviewPage(words, checkReviewOpen, askAboutIt());
 			}
 			compare = new CompareWords(words, Locale.getDefault(), results, model.getSource());
 			return new ComparePage(compare);
@@ -1272,6 +1279,86 @@ public final class LearningWindow extends JPanel {
 			why = say("unreadable.other") + " " + folder.report() + ": " + e.getMessage();
 		}
 		return message(true, PageWords.format(words, Locale.getDefault(), "compare.unreadable", why), "compareUnreadable");
+	}
+
+	private boolean isCheckAsk() {
+		return step.getId().equals("check.ask");
+	}
+
+	private Step checkAsk() {
+		for (Step s : model.getPath().steps()) {
+			if (s.getId().equals("check.ask")) {
+				return s;
+			}
+		}
+		throw new IllegalStateException("not a check");
+	}
+
+	private AskBothModel bothModels() throws IOException {
+		if (bothModels == null) {
+			bothModels = AskBothModel.read(folder, bothAsker != null ? bothAsker : new AskCommand(folder, locator, run));
+		}
+		return bothModels;
+	}
+
+	/** @return the way from an attribute on the page Review to a question about it, or null when the questions can't be read */
+	private CheckReviewPage.Asker askAboutIt() {
+		final AskBothModel both;
+		try {
+			both = bothModels();
+		} catch (IOException e) {
+			return null; // the page Ask says why
+		} catch (JSONException e) {
+			return null;
+		}
+		return new CheckReviewPage.Asker() {
+			public boolean canAskAbout(String attribute) {
+				return both.canAskAbout(attribute);
+			}
+
+			public void askAbout(String attribute) {
+				AskBothModel.Question there = both.about(attribute);
+				show(checkAsk());
+				if (askBothPage == null) {
+					return;
+				}
+				if (there != null) {
+					both.choose(there);
+				} else {
+					askBothPage.openForm(attribute);
+				}
+			}
+		};
+	}
+
+	/** The page that asks both models of a check the same question (#3024), or why it can't. */
+	private JPanel askBothPage() {
+		String why;
+		try {
+			askBothPage = new AskBothPage(new AskBothWords(words, Locale.getDefault(), bothModels(), model.getSource()), new AskPage.Copier() {
+				public boolean copy(String text) {
+					return toClipboard(text);
+				}
+			});
+			return askBothPage;
+		} catch (IOException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (JSONException e) {
+			why = say("unreadable.other") + " " + e.getMessage();
+		}
+		return message(true, PageWords.format(words, Locale.getDefault(), "compare.unreadable", why), "askBothUnreadable");
+	}
+
+	/** @return whether the text is in the clipboard now */
+	private boolean toClipboard(String text) {
+		try {
+			clip.put(text);
+			return true;
+		} catch (IllegalStateException e) {
+			return false;
+		} catch (HeadlessException e) {
+			return false;
+		}
 	}
 
 	private JPanel unreadable(String why) {
@@ -1406,14 +1493,7 @@ public final class LearningWindow extends JPanel {
 			}
 
 			public boolean copy(String text) {
-				try {
-					clip.put(text);
-					return true;
-				} catch (IllegalStateException e) {
-					return false;
-				} catch (HeadlessException e) {
-					return false;
-				}
+				return toClipboard(text);
 			}
 		}, model.getSource());
 		return askPage;
@@ -1465,6 +1545,10 @@ public final class LearningWindow extends JPanel {
 		}
 		question = null;
 		noQuestion = null;
+		if (bothModels != null) {
+			bothModels.close();
+		}
+		bothModels = null;
 	}
 
 	private String say(String key, Object... values) {
@@ -1500,7 +1584,7 @@ public final class LearningWindow extends JPanel {
 		return foot(Ui.row(8, status, Ui.push(), export, review, main));
 	}
 
-	/** Under the page Review of a check: the learned model in the editor, and the page Compare. */
+	/** Under the page Review of a check: the learned model in the editor, and the page Ask. */
 	private JPanel checkReviewFooter(final Step next) {
 		status.setText(PageWords.format(words, Locale.getDefault(), "compare.review.status", model.getSource()));
 		JButton edit = Ui.button(words.getString("review.open"));
@@ -1510,7 +1594,7 @@ public final class LearningWindow extends JPanel {
 				host.openLearned(folder.learned());
 			}
 		});
-		main = Ui.primary(words.getString(next.titleKey()));
+		main = Ui.primary(words.getString("compare.ask.ask"));
 		main.setName("main");
 		main.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
@@ -1594,7 +1678,7 @@ public final class LearningWindow extends JPanel {
 			return compareFooter();
 		}
 		if (isCheckReview() && folder != null) {
-			return checkReviewFooter(steps.get(steps.size() - 1)); // Ask both models (#3024) comes between them
+			return checkReviewFooter(checkAsk());
 		}
 		if (review != null) {
 			return reviewFooter(steps.get(at + 1));
@@ -1603,6 +1687,11 @@ public final class LearningWindow extends JPanel {
 			status = askPage.status;
 			main = askPage.ask;
 			return foot(Ui.row(8, status, Ui.push(), askPage.cancel, askPage.copy, main));
+		}
+		if (askBothPage != null) {
+			status = askBothPage.status;
+			main = askBothPage.ask;
+			return foot(Ui.row(8, status, Ui.push(), askBothPage.cancel, askBothPage.copy, main));
 		}
 		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
 			status.setText(doing());

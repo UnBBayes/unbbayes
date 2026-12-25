@@ -218,7 +218,7 @@ public class CheckReviewPageTest {
 		report.getJSONObject("structure").put("unstated_arcs", new JSONArray().put(new JSONObject().put("parent", name).put("child", "another_long_name_with_more_than_one_line").put("code", "no-column")));
 		CheckReviewPage.Open open = new CheckReviewPage.Open();
 		open.attribute = "Attributes." + name;
-		CheckReviewPage page = new CheckReviewPage(words(report), open);
+		CheckReviewPage page = new CheckReviewPage(words(report), open, null);
 		List<JLabel> labels = new ArrayList<JLabel>();
 		labels((java.awt.Container) Ui.named(page, "attributePanel"), labels);
 		int longest = 0;
@@ -233,13 +233,13 @@ public class CheckReviewPageTest {
 		String two = "aNameThatFitsInALine", arc = "anotherNameThatFits";
 		report.getJSONObject("structure").put("unstated_arcs", new JSONArray().put(new JSONObject().put("parent", two).put("child", arc).put("code", "no-column")));
 		labels.clear();
-		labels((java.awt.Container) Ui.named(new CheckReviewPage(words(report), open), "attributePanel"), labels);
+		labels((java.awt.Container) Ui.named(new CheckReviewPage(words(report), open, null), "attributePanel"), labels);
 		boolean whole = false;
 		for (JLabel l : labels) {
 			whole |= l.getText().contains(two + " \u2192 " + arc);
 		}
 		assertTrue("an arc ends its line at a space, not inside a name that fits", whole);
-		page = new CheckReviewPage(words(report()), new CheckReviewPage.Open());
+		page = new CheckReviewPage(words(report()), new CheckReviewPage.Open(), null);
 		assertFalse("a short name stays as it is", ((JLabel) Ui.named(page, "attributeTitle")).getText().contains("<br>"));
 	}
 
@@ -269,7 +269,7 @@ public class CheckReviewPageTest {
 			for (int i = 0; i < size; i++) {
 				arcs[i] = "TerrainType A" + i % 20 + " " + (i < 20 ? "in_both" : "missing");
 			}
-			CheckReviewPage page = new CheckReviewPage(words(only(arcs)), new CheckReviewPage.Open());
+			CheckReviewPage page = new CheckReviewPage(words(only(arcs)), new CheckReviewPage.Open(), null);
 			assertEquals(size + " arcs", size > 24, Ui.named(page, "checkReviewList") != null);
 			assertEquals(size + " arcs", size <= 24, Ui.named(page, "checkReviewPicture") != null);
 		}
@@ -298,7 +298,7 @@ public class CheckReviewPageTest {
 	@Test
 	public void inPortuguese() throws Exception {
 		CheckReviewWords say = words(report(), new Locale("pt"));
-		assertEquals("Ele recuperou 4 dos 6 arcos que consegue expressar", say.title());
+		assertEquals("Ele recuperou 4 dos 6 arcos que consegue representar", say.title());
 		assertEquals("[Recuperado 4, Por outro caminho 1, Perdido 1, A mais 1, Não aprendível 2]", say.legend().values().toString());
 		assertEquals(Arrays.asList("+ A mais: ObjectType | No original, MTI depende de Speed, e não deste pai", "∅ Não aprendível: Speed"), parts(say, "Report_TimeStep.MTI"));
 	}
@@ -309,7 +309,7 @@ public class CheckReviewPageTest {
 	public void aClickOnAnAttributeOrAnArcShowsTheAttribute() throws Exception {
 		CheckReviewWords say = words(report());
 		CheckReviewPage.Open open = new CheckReviewPage.Open();
-		CheckReviewPage page = new CheckReviewPage(say, open);
+		CheckReviewPage page = new CheckReviewPage(say, open, null);
 		ModelPicture p = (ModelPicture) Ui.named(page, "checkReviewPicture");
 		p.setSize(p.getPreferredSize());
 		press(p, p.cards().get("Region.Weather"));
@@ -335,7 +335,7 @@ public class CheckReviewPageTest {
 		CheckReviewWords say = words(report());
 		CheckReviewPage.Open open = new CheckReviewPage.Open();
 		open.list = true;
-		CheckReviewPage page = new CheckReviewPage(say, open);
+		CheckReviewPage page = new CheckReviewPage(say, open, null);
 		JTable list = (JTable) Ui.named(page, "checkReviewList");
 		assertEquals("Object.ObjectType", open.attribute);
 		assertEquals(2, list.getSelectedRow());
@@ -355,7 +355,7 @@ public class CheckReviewPageTest {
 		report.put("parameters", new JSONObject());
 		CheckReviewWords say = new CheckReviewWords(ResourceBundle.getBundle("unbbayes.learning.mebn.gui.resources.Resources", Locale.US), Locale.US, new CompareResults(report),
 				Collections.<String, String>emptyMap(), "Vehicle");
-		CheckReviewPage page = new CheckReviewPage(say, new CheckReviewPage.Open());
+		CheckReviewPage page = new CheckReviewPage(say, new CheckReviewPage.Open(), null);
 		assertEquals("The original has no arc that the learner can express\nEverything that the learner can express is as in the original.\n", texts(page));
 	}
 
@@ -374,7 +374,7 @@ public class CheckReviewPageTest {
 	@Test
 	public void eachSignLiesOnlyOnItsOwnArc() throws Exception {
 		for (Locale locale : new Locale[] { Locale.US, new Locale("pt") }) {
-			CheckReviewPage page = new CheckReviewPage(words(report(), locale), new CheckReviewPage.Open());
+			CheckReviewPage page = new CheckReviewPage(words(report(), locale), new CheckReviewPage.Open(), null);
 			ModelPicture p = (ModelPicture) Ui.named(page, "checkReviewPicture");
 			CheckReview model = words(report()).model;
 			for (int i = 0; i < model.arcs.size(); i++) {

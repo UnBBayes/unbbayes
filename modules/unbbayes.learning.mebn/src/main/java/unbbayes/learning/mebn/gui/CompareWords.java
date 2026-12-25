@@ -76,12 +76,6 @@ final class CompareWords extends PageWords implements PageExport.Content {
 				new Card(say("work"), say("work.value", results.changes), say("work.text", results.fromNothing), false));
 	}
 
-	/** @return a share as a percentage. A small one isn't shown as none */
-	String percent(double share, int digits) {
-		String said = decimal(share * 100, digits, false), least = decimal(Math.pow(10, -digits), digits, false);
-		return share > 0 && said.equals(decimal(0, digits, false)) ? say("under", least) : say("percent", said);
-	}
-
 	// ---- the arcs
 
 	static String arc(String parent, String child) {
