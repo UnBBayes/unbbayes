@@ -61,12 +61,17 @@ A relation that the population doesn't give is drawn like an attribute, and then
 learned. The report of a run counts them the same way. A type without entities gives no column, so its attributes
 aren't learned either. A relation that is given for only some entities or pairs is named too: the sampler refuses that when it needs the others.
 
+A variable whose values are entities of a type that has none is named: a run stops there.
+
 A population that the sampler would refuse for its names, types or values is refused here too. Its other refusals come only when the run starts,
-such as one for a given variable whose parent is drawn.
+such as one for a given variable whose parent is drawn, or one for relations that are drawn first and all need a type without entities.
+So is one for `ItExists` and `IsOwnStarship` of the StarTrek example, when the population leaves them out.
 
 With `--progress json`, the same is the `detail` of the step `describe` ([events](events.md)): `attributes` (their names), `arcs` and `learnable`
 (how many), `not_learnable` (for each other arc: `child`, `parent`, `arc`, `reason` and `code`), `things` (for each type: `type`, `many` and
-`rows`), `not_given` (the relations that the population leaves out) and `partly_given` (`variable`, `given` and `of`, how many it could be). Exit codes: 0 done, 2 when the model or the population can't be read.
+`rows`), `not_given` (the relations that the population leaves out) and `partly_given` (`variable`, `given` and `of`, how many it could be).
+`no_values` has each `variable` that can't be drawn, with the `type` of its values, because the population has no
+entity of it. Exit codes: 0 done, 2 when the model or the population can't be read.
 
 | `code` | The arc can't be learned because |
 |---|---|

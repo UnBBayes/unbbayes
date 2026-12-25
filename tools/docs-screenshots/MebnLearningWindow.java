@@ -192,7 +192,7 @@ public class MebnLearningWindow {
 	}
 
 	/** Waits until a control is there, or gone. */
-	private static void until(JInternalFrame window, String name, boolean there) throws Exception {
+	static void until(JInternalFrame window, String name, boolean there) throws Exception {
 		for (int i = 0; i < 6000; i++) {
 			boolean[] found = new boolean[1];
 			Shots.onEdt(() -> found[0] = named(window, name) != null);

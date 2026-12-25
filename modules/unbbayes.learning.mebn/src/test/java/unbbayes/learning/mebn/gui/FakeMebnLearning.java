@@ -43,6 +43,9 @@ import org.json.JSONTokener;
  * {@code tables-untimed} can't. Without that option, it is a run that ends well; {@code tables-over} can't say it either, and refuses a run over
  * the limits that nobody has agreed to.</li>
  * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits; it waits with the time, too.</li>
+ * <li>Every mode answers {@code describe} with what the real program said (describe.json, #3024; python/mebn-learning's test_window_descriptions.py
+ * records it), by the names of the two files. {@code describe-wait} waits, and a file {@code describe-fails} beside the model makes it
+ * fail without a reason.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -71,6 +74,10 @@ public final class FakeMebnLearning {
 			System.out.println("parent " + pid());
 			System.out.flush();
 			Thread.sleep(600000L);
+			return;
+		}
+		if (rest.length > 0 && "describe".equals(rest[0])) {
+			describe(rest, "describe-wait".equals(mode));
 			return;
 		}
 		if (mode.startsWith("tables") && "learn-data".equals(rest[0])) {
@@ -151,6 +158,50 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	private static void hold(File held) {
+		try {
+			for (long end = System.currentTimeMillis() + 60000; held.exists() && System.currentTimeMillis() < end;) {
+				Thread.sleep(20);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	private static void describe(String[] args, boolean waits) throws Exception {
+		if (waits) {
+			Thread.sleep(600000L);
+		}
+		if (Arrays.asList(args).contains("--population")) { // a file beside the population holds the answer back, also when the program is asked to end
+			final File held = new File(arg(args, "--population") + ".held");
+			Runtime.getRuntime().addShutdownHook(new Thread() {
+				@Override
+				public void run() {
+					hold(held);
+				}
+			});
+			hold(held);
+		}
+		if (new File(new File(args[1]).getAbsoluteFile().getParentFile(), "describe-fails").exists()) { // the computer has no memory left, say
+			System.err.println("Traceback (most recent call last):");
+			System.err.println("MemoryError");
+			System.exit(1);
+		}
+		InputStream recorded = FakeMebnLearning.class.getResourceAsStream("describe.json");
+		JSONObject all = new JSONObject(new JSONTokener(recorded));
+		recorded.close();
+		String model = new File(args[1]).getName().replaceFirst("\\.ubf$", "");
+		String with = Arrays.asList(args).contains("--population") ? model + " " + new File(arg(args, "--population")).getName().replaceFirst("\\.json$", "") : model;
+		JSONObject said = all.getJSONObject("Broken".equals(model) ? model : with);
+		if (said.has("error")) {
+			System.err.println("mebn-learning: error: " + said.getString("error"));
+			System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"describe\", \"exit\": 2, \"reason\": \"bad-input\"}");
+			System.exit(2);
+		}
+		System.err.println(new JSONObject().put("v", 1).put("event", "step").put("step", "describe").put("state", "done").put("seconds", 0.1).put("detail", said.getJSONObject("described")));
+		System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 	}
 
 	private static void estimate(String mode, String[] args) throws Exception {

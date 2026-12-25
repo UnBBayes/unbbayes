@@ -144,7 +144,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 		return null;
 	}
 
-	/** Until its own steps are built (#3024), the check runs in the dialog of 0.2.0. */
+	/** For a program older than this window: the dialog of 0.2.0 asks nothing of it that it can't do. */
 	@Override
 	public void checkLearner(File mtheory) {
 		new LearnMTheoryDialog(getUnbbayesFrame(), words, new ProgramLocator(), mtheory).setVisible(true);

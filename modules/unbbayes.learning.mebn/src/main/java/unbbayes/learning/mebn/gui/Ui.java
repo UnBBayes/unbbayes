@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
@@ -266,6 +267,47 @@ final class Ui {
 		return l;
 	}
 
+	/** Shows a path in a {@link #flowing} label. A line ends after a folder: Swing's pages break only at spaces and hyphens, so a long path would be cut. */
+	static void path(JLabel flowing, String path) {
+		flowing.putClientProperty(PATH, path);
+		flowPath(flowing);
+	}
+
+	private static void flowPath(JLabel l) {
+		String path = (String) l.getClientProperty(PATH);
+		flow(l, lines(l, path));
+		l.getAccessibleContext().setAccessibleName(path);
+	}
+
+	private static final String PATH = "unbbayes.path";
+
+	private static String lines(JLabel l, String path) {
+		FontMetrics m = l.getFontMetrics(l.getFont());
+		int room = l.getWidth() > 0 ? l.getWidth() - 2 : Integer.MAX_VALUE;
+		StringBuilder all = new StringBuilder();
+		String line = "";
+		for (String folder : path.split("(?<=[/\\\\])(?=[^/\\\\])")) {
+			if (!line.isEmpty() && m.stringWidth(line + folder) > room) {
+				all.append(line(line));
+				line = "";
+			}
+			line += folder;
+			while (line.length() > 1 && m.stringWidth(line) > room) { // one name that is longer than a line
+				int fits = 1;
+				while (m.stringWidth(line.substring(0, fits + 1)) <= room) {
+					fits++;
+				}
+				all.append(line(line.substring(0, fits)));
+				line = line.substring(fits);
+			}
+		}
+		return all.append(line(line)).toString();
+	}
+
+	private static String line(String s) {
+		return "<div>" + escape(s) + "</div>";
+	}
+
 	/** Text that wraps at whatever width its place has, and is as high as it then needs. The width it asks for is always small, so that a page can get narrower again. {@code html} is the inside of a page, with names {@link #escape}d. */
 	static JLabel flowing(String html, int style, float size, Color color) {
 		JLabel l = new JLabel() {
@@ -275,6 +317,9 @@ final class Ui {
 			public void setBounds(int x, int y, int width, int height) {
 				boolean other = width != getWidth();
 				super.setBounds(x, y, width, height);
+				if (other && getClientProperty(PATH) != null) {
+					flowPath(this);
+				}
 				if (other) { // the height depends on it, so the page is laid out once more, after the layout that is going on
 					revalidate();
 					javax.swing.SwingUtilities.invokeLater(this::revalidate);
