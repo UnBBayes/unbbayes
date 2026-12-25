@@ -269,5 +269,5 @@ def _ask_main_thread() -> None:
 
 def _end_running() -> None:
     for process in list(ends_with_us):
-        with suppress(OSError):  # it has ended
+        with suppress(OSError, ValueError):  # it has ended, or the main thread has just closed it
             process.kill()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import multiprocessing
 import os
 import signal
 import subprocess
@@ -15,7 +16,7 @@ import pytest
 from test_e2e import POPULATION, SEED, VI, FakeJava
 from test_progress import ANSWERS, _saved, _script
 
-from mebn_learning import e2e
+from mebn_learning import e2e, progress
 from mebn_learning.progress import ENDS_WITH_INPUT, GRACE_SECONDS
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="a shell script stands in for Java")
@@ -183,3 +184,18 @@ def test_programs_that_it_starts_get_an_empty_input_and_no_variable(tmp_path):
         assert _until((tmp_path / "result").is_file, 60)
         assert _until(lambda: (tmp_path / "result").read_text() != "", 5)
         assert json.loads((tmp_path / "result").read_text()) == [["", None], ["", None]]
+
+
+def test_a_process_that_was_just_closed_does_not_keep_the_others_running(monkeypatch):
+    """The main thread closes a pool's process while the watcher ends them all: `kill` raises a ValueError then."""
+    closed = multiprocessing.get_context("spawn").Process(target=int)
+    closed.close()
+    with pytest.raises(ValueError):
+        closed.kill()
+    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as running:
+        monkeypatch.setattr(progress, "ends_with_us", [closed, running])  # in this order; a set has none
+        try:
+            progress._end_running()
+            assert running.wait(10) != 0
+        finally:
+            running.kill()
