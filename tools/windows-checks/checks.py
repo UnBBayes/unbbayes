@@ -65,6 +65,17 @@ def end_left() -> None:
         subprocess.run(["taskkill", "/F", "/T", "/PID", x.split()[0]], capture_output=True)
 
 
+def finished(name: str, wait: int = 300) -> list[str]:
+    """Waits until the program has ended by itself, and says how long that took."""
+    start, seen, remains = time.time(), [], left()
+    while remains and time.time() - start < wait:
+        seen.append(f"{time.time() - start:.0f} s: {len(remains)}")
+        time.sleep(1)
+        remains = left()
+    row(f"{name}: what still ran ends by itself", not remains, f"all gone {time.time() - start:.0f} s after; processes before that: {seen}")
+    return remains
+
+
 def run(*command: object, cwd: Path = WORK, timeout: int = 1200, **env: str) -> tuple[int, str]:
     print(">", *command, flush=True)
     r = subprocess.run([str(c) for c in command], cwd=cwd, env={**ENV, **env}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=timeout)
@@ -105,8 +116,11 @@ def java(name: str, main: str, *args: object, language: str = "en", scale: str =
     reader.join(10)
     text = "\n".join(said)
     (OUT / f"{name}.txt").write_text(text, encoding="utf-8")
-    time.sleep(4)
-    remains = left()
+    if killed:  # nobody is there to stop the program: it finishes the job it is on, and then has to end by itself
+        remains = finished(f"{name}, ended by force")
+    else:
+        time.sleep(4)
+        remains = left()
     fails = [x for x in said if x.startswith("CHECK FAIL")]
     ok = (code == 0 or bool(killed)) and not fails
     row(f"{name}: the program", ok, f"exit {code}, {time.time() - start:.0f} s, scale {scale}" + (", ended by taskkill /F" if killed else "") + "".join("; " + f for f in fails))
@@ -272,10 +286,38 @@ def tutorials() -> None:
             java(f"tutorial-{name}-{language}", main, PROGRAM, language=language, CHECK=str(d / "VehicleIdentification"), TABLES=str(d / "flights"))
 
 
-def windows() -> None:
+def forced() -> None:
+    """The program that started a learning run or a check is ended by force. What it started has to end by itself, with a whole result."""
+    d = WORK / "forced"
+    d.mkdir()
+    shutil.copytree(WORK / "flights", d / "flights")
+    model, population = next(REPO.glob("examples/mebn/VehicleIdentification/VehicleIdentification.ubf")), next(REPO.glob("modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json"))
+    choices = REPO / "python/mebn-learning/examples/flights-choices.json"
+    for name, step, command in (("learn-data", "learn", ("learn-data", d / "flights", d / "learn-data", "--choices", choices, "--date", "flights.time_hour", "--max-parents", "3")),
+                                ("e2e", "sample", ("e2e", "--mtheory", model, "--population", population, "--seed", "7", "--out", d / "e2e"))):
+        starter = "import subprocess, sys; subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).communicate()"
+        p = subprocess.Popen([sys.executable, "-c", starter, str(PROGRAM), *map(str, command), "--progress", "json"], cwd=WORK, env=ENV)
+        events, begun = d / name / "events.jsonl", time.time()
+        while time.time() - begun < 120 and not (events.exists() and f'"step": "{step}"' in events.read_text("utf-8")):
+            time.sleep(0.1)
+        time.sleep(1)
+        code = subprocess.run(["taskkill", "/F", "/PID", str(p.pid)], capture_output=True).returncode
+        p.wait(20)
+        running = left()
+        row(f"{name}: it was running when its starter was ended by force", code == 0 and bool(running), running)
+        finished(name)
+        last = events.read_text("utf-8").splitlines()[-1]
+        row(f"{name}: its result is whole", '"state": "done"' in last and '"run"' in last and (d / name / "report.md").exists(), last)
+        end_left()
+    windows(True)
+
+
+def windows(only_kill: bool = False) -> None:
     for name, mode, end, language, scale in (("reading-close", "tables", "close", "en", "1"), ("reading-quit", "tables", "quit", "en", "1"), ("reading-kill", "tables", "kill", "en", "1"),
                                              ("reading-after-kill", "tables", "close", "en", "1"), ("own-125", "own", "quit", "en", "1.25"), ("check-150", "check", "quit", "en", "1.5"),
                                              ("check-125-pt", "check", "kill", "pt", "1.25"), ("own-150-pt", "own", "kill", "pt", "1.5")):
+        if only_kill and end != "kill":
+            continue
         d = WORK / name
         (d / "VehicleIdentification").mkdir(parents=True)
         shutil.copytree(WORK / "flights", d / "flights")
@@ -286,8 +328,8 @@ def windows() -> None:
 def main() -> int:
     start = time.time()
     prepare()
-    for part in (install, there, learn_data, ask, tutorials, windows):
-        if PARTS and part.__name__ not in PARTS:
+    for part in (install, there, learn_data, ask, tutorials, windows, forced):
+        if part.__name__ not in (PARTS or ("install", "there", "learn_data", "ask", "tutorials", "windows")):
             continue
         begun = time.time()
         try:

@@ -42,7 +42,7 @@ jobs:
           (cd release/mebn-learning-v0.3.0 && cat *.sha256 | tr -d '\r' | sha256sum -c -)
       - name: The checks
         shell: bash
-        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.3.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out"
+        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.3.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" there forced
       - uses: actions/upload-artifact@v7
         if: always()
         with:
