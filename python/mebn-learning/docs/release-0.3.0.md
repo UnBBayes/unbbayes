@@ -30,7 +30,7 @@ UnBBayes. Then choose Tools > "MEBN Learning..." and click **Install**.
 **An older MEBN plug-in?** If `plugins` has a folder such as `unbbayes.prs.mebn-1.23.3`, unzip `unbbayes.prs.mebn-1.24.0-dist.zip` there and
 delete the older folder. UnBBayes 4.52.0 was released with 1.23.3.
 
-**For the command line.** You need [Git](https://git-scm.com/), uv, and Java 21 on the PATH.
+**For the command line.** You need uv, and Java 21 on the PATH.
 
 ```bash
 uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
