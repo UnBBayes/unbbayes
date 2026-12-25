@@ -5,7 +5,8 @@ Some tests of mebn-learning need Java and run only in the build of the bridge ja
 passed every check and broke the test on the release branch. A test that starts to read another file changes itself, so this build runs
 and says what to add.
 
-It sees what Python opens, not what a Java program opens by itself; those files are in the module or beside a model that Python opens.
+It sees what Python opens and the files it gives to a program such as Java. It doesn't see what a program opens by itself: name such a
+file in ``paths`` by hand, like the .owl beside a .ubf.
 
 Use: ``PYTHONPATH=../../tools/ci uv run pytest -p repo_reads tests/...``
 """
@@ -22,18 +23,27 @@ _opened = set()
 _missing = []
 
 
-def _hook(event, args):
-    if event == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
-        path = os.path.abspath(os.fsdecode(args[0]))
+def _note(name, folder=""):
+    if isinstance(name, (str, bytes, os.PathLike)):
+        path = os.path.abspath(os.path.join(folder, os.fsdecode(name)))
         if path.startswith(REPO):
             _opened.add(path[len(REPO):].replace(os.sep, "/"))
+
+
+def _hook(event, args):
+    if event == "open":
+        _note(args[0])
+    elif event == "subprocess.Popen":
+        _, given, folder, _ = args
+        for a in [given] if isinstance(given, (str, bytes, os.PathLike)) else given:
+            _note(a, os.fsdecode(folder or ""))
 
 
 sys.addaudithook(_hook)
 
 
 def unnamed():
-    """The tracked files that were opened so far and that no pattern of the workflow names."""
+    """The tracked files that were opened or given to a program so far and that no pattern of the workflow names."""
     tracked = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8")
     patterns = pr_patterns(WORKFLOW)
     return sorted(f for f in _opened & set(tracked.split("\0")) if not matches(patterns, f))

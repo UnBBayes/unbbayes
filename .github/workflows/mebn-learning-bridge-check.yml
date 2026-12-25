@@ -21,7 +21,8 @@ on:
       - 'docs/tutorials/mebn-learning-own-data.md'
       - 'docs/pt/mebn-learning-seus-dados.md'
       - 'python/mebn-learning/examples/**'  # and the first use of the built jar
-      - 'examples/mebn/VehicleIdentification/**'  # test_e2e_java.py
+      - 'examples/mebn/VehicleIdentification/**'  # test_e2e_java.py, as the next
+      - 'examples/mebn/CGU/FraudInPublicProcurement-v04.*'  # only Java reads it
       - 'python/mebn-learning/docs/evidence/design-0.3.0-pictures/**'  # test_ask_java.py
       - 'python/mebn-learning/docs/release-*.md'  # test_build_plugin_zip.py
       - 'tools/ci/repo_reads.py'

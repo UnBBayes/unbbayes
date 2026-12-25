@@ -21,6 +21,12 @@ class RepoReadsTest(unittest.TestCase):
         self.assertEqual(["docs/tutorials/mcp.md"], self.unnamed_after_opening(
             "../../docs/tutorials/mcp.md", str(HERE.parents[1] / "docs/tutorials/mebn-learning-own-data.md"), "/dev/null"))
 
+    def test_a_file_that_only_a_program_gets_is_found(self):
+        code = ("import subprocess, sys, repo_reads\n"
+                "subprocess.run([sys.executable, '-c', '', '../docs/tutorials/mcp.md'], cwd='..', check=True)\nprint(*repo_reads.unnamed())")
+        done = subprocess.run([sys.executable, "-c", code], cwd=str(HERE), stdout=subprocess.PIPE, check=True)
+        self.assertEqual("docs/tutorials/mcp.md", done.stdout.decode().strip())
+
     def test_the_build_watches_every_step_with_tests(self):
         steps = re.findall(r"^.*uv run pytest .*$", (WORKFLOWS / BUILD).read_text(encoding="utf-8"), re.M)
         self.assertEqual(2, len(steps))
