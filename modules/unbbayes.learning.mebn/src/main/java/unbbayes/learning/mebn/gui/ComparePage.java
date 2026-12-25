@@ -67,6 +67,7 @@ final class ComparePage extends JPanel {
 			parts.add(Ui.gap(6));
 		}
 		notes(parts, say.arcNotes());
+		List<Rows> bars = new ArrayList<Rows>();
 		List<Attribute> compared = say.compared();
 		if (!compared.isEmpty()) {
 			List<List<String>> rows = new ArrayList<List<String>>();
@@ -77,7 +78,8 @@ final class ComparePage extends JPanel {
 				shares.add(a.mean);
 				tips.add(say.worst(a));
 			}
-			parts.add(framed(new Rows("compareProbabilities", say.say("probabilities"), Arrays.asList(say.say("head.probabilitiesOf"), say.say("head.away"), ""), rows, shares, tips, say.say("tip"), full)));
+			bars.add(new Rows("compareProbabilities", say.say("probabilities"), Arrays.asList(say.say("head.probabilitiesOf"), say.say("head.away"), ""), rows, shares, tips, say.say("tip"), full));
+			parts.add(framed(bars.get(bars.size() - 1)));
 			parts.add(Ui.gap(6));
 		}
 		notes(parts, say.probabilityNotes());
@@ -91,10 +93,21 @@ final class ComparePage extends JPanel {
 				shares.add(q.apart);
 				tips.add(none);
 			}
-			parts.add(framed(new Rows("compareAnswers", say.say("answers"), Arrays.asList(say.say("head.answersTo"), say.say("head.apart"), ""), rows, shares, tips, say.say("tip"), full)));
+			bars.add(new Rows("compareAnswers", say.say("answers"), Arrays.asList(say.say("head.answersTo"), say.say("head.apart"), ""), rows, shares, tips, say.say("tip"), full));
+			parts.add(framed(bars.get(bars.size() - 1)));
 			parts.add(Ui.gap(6));
 		}
 		notes(parts, say.answerNotes());
+		for (int column = 0; column < 2; column++) { // the bars of both lists start at the same place
+			int width = 0;
+			for (Rows list : bars) {
+				width = Math.max(width, list.getColumnModel().getColumn(column).getPreferredWidth());
+			}
+			for (Rows list : bars) {
+				list.getColumnModel().getColumn(column).setMaxWidth(width);
+				list.getColumnModel().getColumn(column).setPreferredWidth(width);
+			}
+		}
 		JPanel sheet = Ui.pad(new StartPage.Sheet(), 16, 18, 14, 18);
 		sheet.add(Ui.column(parts.toArray(new JComponent[0])), BorderLayout.NORTH);
 		JScrollPane page = new JScrollPane(sheet);

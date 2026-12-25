@@ -166,7 +166,8 @@ public class ComparePageTest {
 			why.add(q.apart == null ? say.noAnswer(q) : say.percent(q.apart, 1));
 		}
 		assertEquals(Arrays.asList("The original gave no answer: too-large", "The learned model gave no answer: too-large",
-				"Neither gave an answer: too-large for the original, too-large for the learned model", "The two models don't have the same values", "5.3%"), why);
+				"Neither gave an answer: too-large for the original, too-large for the learned model", "The two models don't have the same values"), why.subList(1, 5));
+		assertEquals("those without an answer are last", "5.3%", why.get(0));
 	}
 
 	@Test
@@ -264,6 +265,24 @@ public class ComparePageTest {
 			assertEquals(tip, ((JComponent) head).getToolTipText());
 			assertFalse(t.isCellEditable(0, 0));
 		}
+	}
+
+	@Test
+	public void theAnswersStartWithTheFarthestAndTheBarsBelowTheOthers() throws Exception {
+		CompareWords say = words(report());
+		List<String> all = new ArrayList<String>();
+		for (CompareResults.Question q : say.results.questions) {
+			all.add(CompareWords.question(q) + " " + say.percent(q.apart, 1));
+		}
+		assertEquals(Arrays.asList("Weather(0:r1) 5.3%", "TerrainType(0:r1) 3.6%", "ObjectType(0:o195) 2.9%", "ImageTypeReport(0:p195) 2.4%", "GISReport(0:p195) 0.7%"), all);
+		ComparePage page = new ComparePage(say);
+		JTable probabilities = (JTable) Ui.named(page, "compareProbabilities"), answers = (JTable) Ui.named(page, "compareAnswers");
+		for (JTable t : new JTable[] { probabilities, answers }) {
+			t.setSize(700, 200);
+			t.doLayout();
+		}
+		assertEquals(probabilities.getCellRect(0, 2, true).x, answers.getCellRect(0, 2, true).x);
+		assertTrue(answers.getCellRect(0, 2, true).x < 400);
 	}
 
 	/** Bars of the same length mean the same distance in both lists, also when one is longer than usual. */

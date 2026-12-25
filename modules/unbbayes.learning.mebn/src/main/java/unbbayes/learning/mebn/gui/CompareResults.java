@@ -158,6 +158,7 @@ final class CompareResults {
 	final Average probabilities, answers;
 	/** The farthest first; those that weren't compared last. */
 	final List<Attribute> attributes = new ArrayList<Attribute>();
+	/** The farthest apart first; those without an answer last. */
 	final List<Question> questions = new ArrayList<Question>();
 	/** Why no question was asked, in the program's words, or null. */
 	final String notAsked;
@@ -204,6 +205,11 @@ final class CompareResults {
 		for (String id : new TreeSet<String>(queries.keySet())) {
 			questions.add(new Question(queries.getJSONObject(id)));
 		}
+		Collections.sort(questions, new Comparator<Question>() {
+			public int compare(Question a, Question b) {
+				return Double.compare(b.apart == null ? -1 : b.apart, a.apart == null ? -1 : a.apart);
+			}
+		});
 		notAsked = report.optString("queries_not_run", null);
 		JSONObject unmapped = report.getJSONObject("unmapped");
 		onlyLearned = strings(unmapped.getJSONArray("learned"));
