@@ -1,0 +1,243 @@
+# Learn an MTheory from your own data in the UnBBayes window
+
+<!-- #3025. Pictures and numbers: tools/docs-screenshots/MebnLearningOwnData.java, which presses the window's own buttons on python/mebn-learning/examples/flights.
+     python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program. -->
+
+!!! note "Coming in MEBN Learning 0.3.0"
+    This page describes a version that isn't released yet. The numbers may still
+    change before the release.
+
+You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
+tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
+and answer questions with. You don't need a model to start from, and you don't need to know MEBN.
+
+*Em português: [Aprender uma MTheory dos seus dados na janela do UnBBayes](../pt/mebn-learning-seus-dados-na-janela.md).*
+
+The question we'll work towards: **will a flight arrive 15 minutes late or more?**
+
+You can do the same with commands: [Learn an MTheory from your own data, without a window](mebn-learning-own-data.md). Both give the
+same model and the same numbers.
+
+## What you need
+
+1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in 1.22.0 or later ([Install](../get-started/install.md)).
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.0-dist.zip` from the release *mebn-learning 0.3.0* on
+   [UnBBayes' releases page](https://github.com/UnBBayes/unbbayes/releases). Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes.
+3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
+   program, which UnBBayes installs with it.
+4. **The example's tables.** Make a folder named `flights` and save these three files in it:
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/planes.csv) and
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/weather.csv).
+   If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
+
+The tables are real: flights that left New York's three airports in 2013.
+
+| File | One row is | Columns we'll use |
+|---|---|---|
+| `flights.csv` | a flight | its airline, destination, distance and hour, and whether it was `late` |
+| `planes.csv` | a plane | its year, maker, model, seats and engines |
+| `weather.csv` | one hour at one airport | temperature, humidity, wind, rain, pressure and visibility |
+
+??? info "Where the tables come from"
+    They are part of the R package [nycflights13](https://cran.r-project.org/package=nycflights13) 1.0.2 (licence CC0): one
+    flight in 50, with the planes and the hours of weather that those flights name. We added two columns to the flights: `id`,
+    a number for each flight, and `late`, which is `yes` when it arrived 15 minutes late or more. Nothing was repaired, so
+    the tables have the gaps that real data has.
+
+**For your own tables,** make a folder with one CSV file for each kind of thing, or use one SQLite file. The
+[page with the commands](mebn-learning-own-data.md#1-the-tables) says how the files should look.
+
+## Open the window
+
+Choose **Tools > MEBN Learning...**.
+
+![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/light/01-start.png#only-light)
+![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
+
+The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
+
+Then click **Choose a folder of tables…** and choose your `flights` folder. Six steps appear on the left. We'll go through them in order.
+
+## 1. Data: check the tables
+
+### What names a row, and what points where
+
+The files don't say which column names a row (the **key** of a table), or which columns point at another table (its **links**). UnBBayes
+proposes both, and asks you about one table at a time. A wrong key or link gives a wrong model, so look before you agree.
+
+For **flights**, the key is `id`. Scroll down to see the links:
+
+![The links of flights: tailnum to planes, and origin with time_hour to weather](../assets/tutorials/mebn-learning-own-data/light/02-links.png#only-light)
+![The links of flights: tailnum to planes, and origin with time_hour to weather](../assets/tutorials/mebn-learning-own-data/dark/02-links.png#only-dark)
+
+- a flight finds its plane by the tail number, `tailnum`;
+- a flight finds its weather by **two** columns together, the airport and the time: `origin + time_hour`.
+
+Both are right, so click **Use this key**. The key and the links are now confirmed. Do the same for **planes** (key `tailnum`) and **weather**
+(key `origin` and `time_hour`).
+
+If a proposed link were wrong, you would click **Remove** beside it first.
+
+### What doesn't fit
+
+![The Data page: rows without a plane, and who is left out](../assets/tutorials/mebn-learning-own-data/light/03-data.png#only-light)
+![The Data page: rows without a plane, and who is left out](../assets/tutorials/mebn-learning-own-data/dark/03-data.png#only-dark)
+
+Real tables have gaps, and each card is about one of them. The usual choice is already picked, and we keep them all. An empty value, for
+instance, becomes a value of its own, *missing*.
+
+Do read the card on the right, **Who is left out of flights**. A flight whose plane isn't in `planes.csv` is left out, and that costs us 1,061 of
+the 6,736 flights. They aren't just any flights: 91% of them have the airline *other*, which stands for the smaller airlines of our tables. Most are
+flights of Envoy (`MQ`) and American (`AA`). So **this model can't say much about Envoy**. We accept that here and remember it.
+
+Click **Continue to Columns**.
+
+## 2. Columns: choose what to learn
+
+**First choose the dates.** Under **Dates to use**, choose `flights.time_hour`. The model will then learn from the earlier months and be tested on
+the **later** ones, as in real use. Two tables have dates, and for our question the flight's own date counts.
+
+**Then untick what the model shouldn't use.** This is the most important decision of all, and only you can make it. Untick **Learn** for
+these 16 columns:
+
+| Table | Untick | Why |
+|---|---|---|
+| flights | `dep_time`, `dep_delay`, `arr_time`, `arr_delay`, `air_time` | **They give the answer away.** They are known only once the plane has left or landed |
+| flights | `sched_dep_time`, `minute`, `sched_arr_time`, `flight` | They say the same as another column (we keep `hour`), or only number something |
+| flights | `month`, `day` | Parts of the date. The model can't have learned anything about a month it has never seen |
+| weather | `month`, `day`, `hour` | The same |
+| weather | `wind_gust` | Almost empty |
+| planes | `speed` | Almost empty |
+
+With the first five, the model would look excellent and be useless, because you want the answer before the plane leaves.
+
+![The Columns page, with the dates chosen and 20 columns to learn](../assets/tutorials/mebn-learning-own-data/light/04-columns.png#only-light)
+![The Columns page, with the dates chosen and 20 columns to learn](../assets/tutorials/mebn-learning-own-data/dark/04-columns.png#only-dark)
+
+At the bottom it now says *20 columns to learn, from 3 tables*. If your number differs, compare your ticks with the table above.
+
+- **The order counts:** a column can only depend on those above it. `late` is last, so it can depend on everything else. That's what we want.
+  In your own tables, drag a row to move it.
+- **The model works with a few values for each column,** not with every number. The line under each column says which. A number is cut into up to three
+  groups, and a category with many values keeps the five most frequent. The rest become *other*.
+
+Click **Learn**.
+
+## 3. Learn: wait a little
+
+The page shows what the program is doing. On a recent laptop it takes about a minute. It does two different things:
+
+1. **It tests.** It learns from January to August only, and predicts the flights of September to December.
+2. **It learns again from the whole year,** and saves that model. The test's scores are the best guess of how well it will do.
+
+Everything is saved in a new folder next to your tables, here `flights-learned`. Your own files are never changed. At the end, the next page opens by itself.
+
+## 4. Quality: read how good it is
+
+Read this page **before** you look at the model: a model can look sensible and still predict badly.
+
+![The Quality page: 4 of 5 columns better, and late not clear](../assets/tutorials/mebn-learning-own-data/light/06-quality.png#only-light)
+![The Quality page: 4 of 5 columns better, and late not clear](../assets/tutorials/mebn-learning-own-data/dark/06-quality.png#only-dark)
+
+The title says that it predicts 4 of 5 columns better than their overall frequencies. That sounds good. But our question is about one column, `late`, and the card in the warning
+colour is the one that matters: **Don't rely on this model to predict late.**
+
+| Column | Later months | Gain (99% range) |
+|---|---|---|
+| carrier | Better | 1.12 (1.07 to 1.16) |
+| distance | Better | 0.41 (0.38 to 0.45) |
+| dest | Better | 0.40 (0.35 to 0.46) |
+| hour | Better | 0.06 (0.03 to 0.09) |
+| late | Not clear | 0.00 (−0.01 to 0.02) |
+
+- **The gain** says how much better the model predicts the column than somebody who only knows how often each value occurs. Zero is no better.
+- **The range** in brackets says how sure that is. For `late` it goes from below zero to above it, so the model may help a little or not at
+  all. That's why it says *Not clear*.
+- **Better isn't the same as useful.** The model is good at the airline (`carrier`), because it knows the plane's maker and model. But you
+  always know a flight's airline, so nobody needs that prediction.
+
+What if you wanted to pick out the late flights? Scroll down to **Would it help you pick?** and choose `late` and `yes`:
+
+![Would it help you pick: of the 188 rows it ranked highest, 56 had yes](../assets/tutorials/mebn-learning-own-data/light/06-quality-pick.png#only-light)
+![Would it help you pick: of the 188 rows it ranked highest, 56 had yes](../assets/tutorials/mebn-learning-own-data/dark/06-quality-pick.png#only-dark)
+
+Of the 188 flights that the model thinks most likely to be late, 56 were. If you had picked 188 at random, about 42 would have been.
+
+**So the answer to our question is: not from these columns.** That is a real result, and a common one. Without the test on later months you
+wouldn't know it.
+
+The card **Not tested on later months** asks something too: will you know the weather when you use the model? We used what was measured at the hour
+of departure. The day before, you would only have a forecast.
+
+Click **Review the model**.
+
+## 5. Review: look at what it found
+
+The model has 33 **arcs**. An arc says that one column helps to predict another, and never that it is the cause. With this many, the page opens as a list. **Picture** draws
+them:
+
+![The learned model as a picture, with the arc from model to carrier selected](../assets/tutorials/mebn-learning-own-data/light/07-review-picture.png#only-light)
+![The learned model as a picture, with the arc from model to carrier selected](../assets/tutorials/mebn-learning-own-data/dark/07-review-picture.png#only-dark)
+
+Select an arc to see what supports it. Three to look at:
+
+| Arc | On hidden rows | Found again | What it means |
+|---|---|---|---|
+| model → carrier | ✓ Helps | 20 of 20 | Without it, the flights of the later months are predicted worse. A plane's model says a lot about its airline |
+| hour → late | ? Not clear | 19 of 20 | The test can't tell whether it helps |
+| precip → late | ? Not tested | 7 of 20 | Only the model of the whole year has it, not the one that was tested |
+
+**Found again** says in how many of 20 random halves of the data the same arc came up. An arc that is found in 7 of 20 could be chance.
+
+![The arc from hour to late: high support, but not clear that it helps](../assets/tutorials/mebn-learning-own-data/light/07-review-not-clear.png#only-light)
+![The arc from hour to late: high support, but not clear that it helps](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-clear.png#only-dark)
+
+The table on the right shows what the model learned. When there was no rain, 13% of the flights up to 10 o'clock were late, and 33% of those after 16 o'clock. That makes
+sense, and so does the arc from the rain. But the page says that **high support alone isn't enough**, and it's right: the test didn't confirm it.
+
+**Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
+
+??? tip "Remove an arc that makes no sense"
+    The test can't tell you whether an arc makes sense. Only you can. *humid → hour* got a ✓, because evenings and mornings differ in humidity. But the
+    weather doesn't make the timetable.
+
+    To take such an arc out, select it, click **Remove this arc**, and then **Learn again**. Three things to know:
+
+    - Another arc may take its place, so look at the list again. Here it is *dewp → hour*.
+    - You may give up a prediction for a model that makes more sense to you. Here, `hour` is then *Not clear* too. That is your decision.
+    - **The test isn't fair any more,** because you had already seen its result. Quality then says *Test, used 2 times on this computer*. If you keep changing until
+      the score looks good, you have fitted the model to the test.
+
+    The first run stays as it is. You find both on the start page, under **Recent**.
+
+Click **Ask a question**.
+
+## 6. Ask about one flight
+
+Flight 33401 was due to leave JFK at 18:20 on a day in October, and no rain was recorded at that hour. Choose the column `late`, type `33401` under `id`, press Enter, and
+click **Ask**:
+
+![Ask: flight 33401 is late with 33.5%](../assets/tutorials/mebn-learning-own-data/light/08-ask.png#only-light)
+![Ask: flight 33401 is late with 33.5%](../assets/tutorials/mebn-learning-own-data/dark/08-ask.png#only-dark)
+
+The model gives it a 33.5% chance of being late. Before it knew anything about the flight, it was 24.8%.
+
+Now ask the same about flight `287351`. It was due to leave JFK at 18:00 on a day in August, and it rained. The chance is now 65.8%.
+
+- **What is known** comes from your tables. Only the hour and the rain count here. The values in grey can't change the answer.
+- **Try a "what if":** change a value, or untick it, and click **Ask** again.
+- **How far to trust it** says that both flights are among the rows that the model learned from, so this isn't a test.
+
+Both flights were in fact late. A 33.5% chance doesn't mean *on time*: it means one in three. And *Calculated exactly* is about the arithmetic, not about the model. The
+card at the top repeats what Quality said about `late`.
+
+## What to take with you
+
+1. **Leave out what you wouldn't know in time.** With the departure delay left in, the model would look good at finding late flights, and be useless.
+2. **Look at who is left out.** Ours knows almost nothing about Envoy.
+3. **Read Quality before Review,** and look for the column that you care about, not at the title.
+4. **A weak result is a result.** Better columns, such as the airport or the delay of the plane's flight before, may do more than another try with
+   the same ones.
+
+More about each step: [the same tutorial with commands](mebn-learning-own-data.md) explains the files of a run and its report.
