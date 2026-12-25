@@ -4,10 +4,6 @@
      compares every output and table row with the run. Not in the test: the 122 under "What to take with you", from a run
      without the choice for flights.dep_delay. -->
 
-!!! note "Coming in MEBN Learning 0.3.0"
-    This page describes a version that isn't released yet. The numbers may still
-    change before the release.
-
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
 and answer questions with. You don't need a model to start from, and you don't need to know MEBN.
@@ -21,10 +17,10 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 ## What you need
 
 - [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), a free installer for Python programs. From step 5 on, also Java 8 or later.
-- UnBBayes' repository, which has the program and the example's tables:
+- UnBBayes' repository at the tag of this release, which has the program and the example's tables. Git's note about a "detached HEAD" is normal:
 
 ```text
-git clone --depth 1 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes/python/mebn-learning
 ```
 
@@ -145,7 +141,7 @@ usual choice, which the output above names.
   `sched_arr_time`, and `flight`, the flight's number.
 - **They are parts of the date:** `month`, `day` and the weather's `hour`. The model will be tested on later months, and it can't
   have learned anything about a month it has never seen.
-- **They are almost empty:** `wind_gust` and the planes' `speed`.
+- **They are mostly empty:** `wind_gust` in 4,720 of 6,178 rows, and the planes' `speed` in almost all.
 
 **For your own tables,** copy `choices.json` from the check's folder, because it already has the proposed keys and links. To
 accept a proposal, delete its `"by": "proposed"`. Then add your `columns`.
@@ -187,8 +183,8 @@ The tables are ready to learn from. Before you go on, open `flights-check/import
 
 ### Who is left out
 
-The usual choice for a flight whose plane isn't in `planes.csv` is to leave the flight out. That costs us 1,061 of the 6,736
-flights, and they aren't just any flights:
+The usual choice for a flight whose plane isn't in `planes.csv`, or whose weather isn't in `weather.csv`, is to leave the flight out. That
+costs us 1,061 of the 6,736 flights: 1,034 have no plane, and the other 27 have no weather. They aren't just any flights:
 
 <!-- from import-report.md -->
 
@@ -255,7 +251,7 @@ dates, once for each table that has it. For our question, the flight's own date 
 ## 5. Learn the model
 
 From here on you need Java 8 or later, because UnBBayes writes the model and calculates the answers. This command fetches
-UnBBayes' part once, about 35 MB:
+UnBBayes' part once, about 38 MB:
 
 ```sh
 uv run mebn-learning setup-java
@@ -278,6 +274,30 @@ It takes well under a minute on a recent laptop. The program did two different t
 1. **It tested.** It learned from January to August only, and predicted the flights of September to December.
 2. **It learned again from the whole year,** and saved that model in `flights-model/learned/learned.ubf`. The test's scores are the
    best guess of how well it will do.
+
+**How long will your own tables take?** Ask before you learn. The same command without the run folder and with `--estimate-only` says it, and learns nothing:
+
+```sh
+uv run mebn-learning learn-data examples/flights --choices examples/flights-choices.json --date flights.time_hour --estimate-only
+```
+
+```text title="On one Mac"
+With 2 parents: 8,406 sets of parents to check, 4 at a time, less than a minute, about 593 MB of memory
+With 3 parents: 93,629 sets of parents to check, 4 at a time, less than a minute, about 637 MB of memory
+Nothing was learned or written.
+```
+
+A column may depend on at most 2 others, its *parents*, unless you allow 3 with `--max-parents 3`. The time and the memory are those of your computer. The
+program also asks you before it learns when it would take more than 10 minutes or half of the memory ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/estimate.md)).
+
+**Did it stop before the end?** After Ctrl+C, a crash or a restart, give the same command again with `--continue`:
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour --continue
+```
+
+It keeps the steps that were finished, and the results are the same as without the stop. The tables, the choices and the options have to be the same, otherwise
+it says what differs and changes nothing.
 
 ## 6. Read how good it is
 
@@ -360,14 +380,16 @@ The test can't tell you whether an arc makes sense. Only you can. This one got a
 The humidity does help to guess a flight's hour, because evenings and mornings differ. But the weather doesn't make the timetable. If you would
 rather not have such arcs in your model, remove them and learn again.
 
-Copy `examples/flights-choices.json` to a new file, `my-choices.json`, and add `arcs` to it, next to `choices` and `columns`:
+Copy `examples/flights-choices.json` to a new file, `my-choices.json`. Its last line is ` ]}`. Put a comma between `]` and `}`, and then these lines before the `}`:
 
 ```json title="arcs"
-{"arcs": [
+ "arcs": [
   {"child": "flights.hour", "parent": "weather.humid", "links": ["flights.origin+time_hour"], "choice": "remove"},
   {"child": "flights.hour", "parent": "weather.temp", "links": ["flights.origin+time_hour"], "choice": "remove"}
-]}
+ ]
 ```
+
+The second arc is there too because the weather's temperature is no better reason for a flight's hour. The report lists it as *Not tested*.
 
 `child` is the column that the arc goes to, and `links` says over which link. The report names both. Then learn into a new folder:
 
@@ -392,7 +414,7 @@ The other columns are learned as before, so the answers in the next step are the
 
 ## 9. Ask about one flight
 
-`ask` answers a question about one row of your tables. You name the column and the row's key. Flight 33401 was due to leave JFK at
+`ask` answers a question about one row of your tables. You name the column and the row's key: any `id` of `flights.csv` that wasn't left out in step 4. Flight 33401 was due to leave JFK at
 18:20 on a day in October, and no rain was recorded at that hour:
 
 ```sh
@@ -420,6 +442,31 @@ the rain.
 Both flights were in fact late, by 170 and 119 minutes. A 33% chance doesn't mean *on time*: it means one in three. And *calculated exactly* is about the
 arithmetic, not about the model. Remember what the report said: don't rely on this model for `late`.
 
+**What if it had rained?** You can change a value for one question. First list what the model knows about flight 33401:
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --list --out known.json
+```
+
+In `known.json`, the rain is `weather.precip`: `row` 3780 of the weather table, with the state *up to 0*, whose `state_number` is 0. The other state, *over 0*, is number 1.
+Write that into a new file, `rain.json`, and ask again with `--known`:
+
+```json title="rain.json"
+[{"node": "weather.precip", "row": 3780, "state_number": 1}]
+```
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --known rain.json --out rain-answer.json
+```
+
+```text title="Answer"
+flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
+```
+
+With rain, its chance of being late goes from 33% to 66%. Your tables don't change. This is what the model expects of a flight with rain, not proof that
+the rain causes the delay. With `null` as the `state_number`, the model answers as if the value were unknown
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md#what-if)).
+
 ??? info "The warning about Ask in import-report.md"
     The report of step 4 says that Ask may not be able to answer questions that use `carrier`, because one plane has 13 flights.
     That can happen when the airlines of many flights of the same plane are unknown. Our question doesn't use the airline.
@@ -436,6 +483,6 @@ arithmetic, not about the model. Remember what the report said: don't rely on th
    the same ones.
 
 More about each step:
-[your tables](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/own-data.md),
-[learning and the report](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/learn-data.md) and
-[asking](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/ask.md).
+[your tables](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/own-data.md),
+[learning and the report](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/learn-data.md) and
+[asking](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md).

@@ -17,15 +17,27 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def with_the_arcs(file: str, lines: str) -> str:
+    """What step 8 says to do with a copy of the choices: a comma after the last ``]``, then the page's lines before the last ``}``."""
+    head, bracket, tail = file.rpartition("]")
+    assert bracket and tail.strip() == "}"
+    return f"{head}],\n{lines}}}\n"
+
+
 def test_the_second_model_and_the_answers(tmp_path, monkeypatch, capfd):
-    """The page's learnings, one after the other as a reader does them, and its questions to the first model."""
+    """The page's commands from step 5 on, one after the other as a reader does them: learning, what goes with it, and the
+    questions to the first model."""
     monkeypatch.setenv("UNBBAYES_CONFIG_DIR", str(tmp_path / "settings"))
     shutil.copytree(PACKAGE / "examples" / "flights", tmp_path / "examples" / "flights")
     shutil.copy(PACKAGE / "examples" / "flights-choices.json", tmp_path / "examples")
     pages = [p.read_text(encoding="utf-8") for p in PAGES.values()]
-    choices = json.loads((tmp_path / "examples" / "flights-choices.json").read_text(encoding="utf-8"))
-    choices |= json.loads(blocks(pages[0], "json", "arcs")[0])
-    (tmp_path / "my-choices.json").write_text(json.dumps(choices), encoding="utf-8")
+    file = (tmp_path / "examples" / "flights-choices.json").read_text(encoding="utf-8")
+    mine = with_the_arcs(file, blocks(pages[0], "json", "arcs")[0])
+    before, after = json.loads(file), json.loads(mine)
+    assert len(after.pop("arcs")) == 2 and after == before
+    (tmp_path / "my-choices.json").write_text(mine, encoding="utf-8")
+    (tmp_path / "rain.json").write_text(blocks(pages[0], "json", "rain.json")[0], encoding="utf-8")
+    report = tmp_path / "flights-model" / "report.md"
 
     def printed(command: str) -> str:
         capfd.readouterr()
@@ -33,8 +45,21 @@ def test_the_second_model_and_the_answers(tmp_path, monkeypatch, capfd):
         return capfd.readouterr().out
 
     with contextlib.chdir(tmp_path):
-        learned = [printed(c) for c in commands("learn-data")]
-        answers = [printed(c) for c in commands("ask")]
+        first, estimate, again, second_model = commands("learn-data")
+        assert "--estimate-only" in estimate and "--continue" in again
+        learned = [printed(first)]
+        was = report.read_bytes()
+        assert printed(estimate).endswith("Nothing was learned or written.\n")
+        assert printed(again).endswith(blocks(pages[0], "text", "Last lines")[0]) and report.read_bytes() == was
+        learned.append(printed(second_model))
+        asked = {c: printed(c) for c in commands("ask")}
+    answers = [out for c, out in asked.items() if "--list" not in c]
+    # the row and the number that the page puts into rain.json are those of the list
+    known = json.loads((tmp_path / "known.json").read_text(encoding="utf-8"))
+    rain = next(k for k in known["known"] if k["node"] == "weather.precip")
+    changed = json.loads((tmp_path / "rain.json").read_text(encoding="utf-8"))
+    assert changed == [{"node": "weather.precip", "row": rain["row"], "state_number": 1}] and rain["state_number"] == 0
+    assert known["columns"]["weather.precip"]["states"] == [rain["state"], "over 0"] == ["up to 0", "over 0"]
     assert (tmp_path / "flights-model" / "learned" / "learned.owl").is_file()
     second = (tmp_path / "flights-model-2" / "report.md").read_text(encoding="utf-8").splitlines()
     assert any(line.startswith("| flights.hour | Not clear |") for line in second)
