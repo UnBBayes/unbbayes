@@ -33,7 +33,7 @@ delete the older folder. UnBBayes 4.52.0 was released with 1.23.3.
 **For the command line.** You need uv, and Java 21 on the PATH.
 
 ```bash
-uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
+uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl
 mebn-learning --version
 mebn-learning setup-java
 ```

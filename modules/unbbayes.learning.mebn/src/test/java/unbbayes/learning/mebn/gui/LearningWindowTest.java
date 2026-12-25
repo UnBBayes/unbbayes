@@ -777,12 +777,14 @@ public class LearningWindowTest {
 	public void installTakesTheFileOfTheReleaseAndTheButtonsWork() throws Exception {
 		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
 		File bin = uv(INSTALLS);
-		final LearningWindow w = missing(release(true), bin);
-		assertTrue(onSwing(new Callable<String>() {
+		ProgramFile file = release(true);
+		final LearningWindow w = missing(file, bin);
+		String line = onSwing(new Callable<String>() {
 			public String call() {
 				return ((javax.swing.JTextField) named(w, "installLine")).getText();
 			}
-		}).contains("@mebn-learning-v0.3.0#"));
+		});
+		assertTrue(line, line.endsWith(" tool install " + file.getUrl())); // the same file as Install's
 		install(w);
 		String[] asked = log().split("\n");
 		assertEquals("the program just installed, by its full path", new File(bin, "mebn-learning") + " setup-java --version 0.3.0 --sha256 " + JAR_SHA256, asked[2]);
@@ -1094,9 +1096,10 @@ public class LearningWindowTest {
 		File bin = uv("[ -f \"$0.second\" ] || { touch \"$0.second\"; echo 'error: Executable already exists: mebn-learning (use `--force` to overwrite)' >&2; exit 2; }\n" + INSTALLS);
 		program(bin, "mebn-learning", "0.2.0", "");
 		locator(false).setSetting(new File(bin, "mebn-learning").getPath());
-		LearningWindow w = missing(release(true), bin);
+		ProgramFile file = release(true);
+		LearningWindow w = missing(file, bin);
 		assertFalse(page(w), page(w).contains(" stays in "));
-		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install \"git+"));
+		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install " + file.getUrl()));
 		assertTrue(uvLog().delete());
 		install(w);
 		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(Ui.escape(say("programExists", bin))));

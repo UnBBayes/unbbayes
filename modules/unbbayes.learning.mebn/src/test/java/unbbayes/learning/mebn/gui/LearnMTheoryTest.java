@@ -218,17 +218,18 @@ public class LearnMTheoryTest {
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<plugin id=\"unbbayes.learning.mebn\" version=\"([^\"]+)\"")
 				.matcher(xml);
 		assertTrue("plugin.xml has a version", m.find());
-		String ref = "unbbayes@mebn-learning-v" + m.group(1) + "#subdirectory=python/mebn-learning";
+		// the release's file, not the source: Git on Windows can't check out the repository's longest paths (#2852)
+		String file = ProgramFile.RELEASES + m.group(1) + "/mebn_learning-" + m.group(1) + "-py3-none-any.whl";
 		String readme = new String(Files.readAllBytes(new File("plugins/unbbayes.learning.mebn/README.txt").toPath()), "UTF-8");
 		for (String text : new String[] {
 				ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("notFoundText"),
 				ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt")).getString("notFoundText"), readme }) {
-			assertTrue(text, text.contains("uv tool install \"git+https://github.com/UnBBayes/" + ref));
-			assertTrue(text, text.contains("pipx install \"git+https://github.com/UnBBayes/" + ref));
-			assertFalse(text, text.contains("unbbayes#subdirectory"));
+			assertTrue(text, text.contains("uv tool install " + file));
+			assertTrue(text, text.contains("pipx install " + file));
+			assertFalse(text, text.contains("git+"));
 		}
 		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) { // the line to copy on the window's start page
-			assertEquals("uv tool install \"git+https://github.com/UnBBayes/" + ref + "\"", ResourceBundle.getBundle(Resources.class.getName(), l).getString("installLine"));
+			assertEquals("uv tool install " + file, ResourceBundle.getBundle(Resources.class.getName(), l).getString("installLine"));
 		}
 	}
 

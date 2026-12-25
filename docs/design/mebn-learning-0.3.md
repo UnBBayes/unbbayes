@@ -75,8 +75,9 @@ buttons disabled and the words *After you install it* beside them:
 - **The Java that runs it** is the one UnBBayes runs on, since many users of the desktop packages have none on the `PATH`.
 - **Never from PyPI** (the public Python package index) under the name `mebn-learning`: UnBBayes doesn't publish there, so anyone could take that name.
   The program's own libraries do come from PyPI, and the card says so.
-- **The line for the terminal** installs the same version from the source on GitHub:
-  `uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"`.
+- **The line for the terminal** installs the same file from the release on GitHub:
+  `uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl`.
+  Not from the source: that needs Git, and on Windows Git stops at the repository's longest paths ("Filename too long").
 - **For the release:** the program's file and the Java part are built before the plug-in, so that the plug-in can carry their SHA-256.
 - **Without `uv`** (the installer for Python programs), UnBBayes doesn't install that too: the button is disabled, and the card says *Installing needs uv, a free
   installer for Python programs.* with **Get uv…**, which opens its page in the browser.
