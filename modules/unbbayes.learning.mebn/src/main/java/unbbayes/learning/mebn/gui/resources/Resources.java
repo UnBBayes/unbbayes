@@ -1182,6 +1182,7 @@ public class Resources extends ListResourceBundle {
 			{ "compare.review.line", "The learned model, marked with what differs from the original." },
 			{ "compare.review.status", "Compared with {0}." },
 			{ "compare.review.notLearnable", "Not learnable" },
+			{ "compare.review.notDrawn", "Not in the picture: {0,choice,1#1 of these arcs|1<{0,number} of these arcs}. One end isn''t an attribute to learn, or has no name." },
 			{ "compare.review.legend", "{0} {1,number}" },
 			{ "compare.review.attributes", "Attributes" },
 			{ "compare.review.picture.spoken", "A picture of the learned model. The list has the same in words." },

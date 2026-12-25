@@ -30,6 +30,8 @@ final class CheckReviewPage extends JPanel {
 	private static final long serialVersionUID = 1L;
 
 	private static final int PANEL = 284;
+	/** The width of its lines, also beside a scroll bar. */
+	private static final int LINE = 215;
 
 	/** What the user has open, kept when the page is built again. */
 	static final class Open {
@@ -161,10 +163,34 @@ final class CheckReviewPage extends JPanel {
 		showPanel();
 	}
 
+	/** A text of the panel, whose lines can end inside an arc, and which breaks a name that is too long for one line before a capital letter or after an underscore. */
+	private JLabel narrow(String text, int style, float size, java.awt.Color color) {
+		java.awt.FontMetrics bold = getFontMetrics(Ui.font(Font.BOLD, size)); // a name in a note may be bold
+		StringBuilder all = new StringBuilder();
+		for (String word : text.replace('\u00A0', ' ').split(" ", -1)) {
+			all.append(all.length() == 0 ? "" : " ");
+			String line = "";
+			for (String piece : bold.stringWidth(word) <= LINE ? new String[] { word } : word.split("(?<=[a-z0-9])(?=[A-Z])|(?<=_)")) {
+				if (!line.isEmpty() && bold.stringWidth(line + piece) > LINE) {
+					all.append('\n');
+					line = "";
+				}
+				all.append(piece);
+				line += piece;
+			}
+		}
+		String lines = all.toString().replace(" " + PageWords.BOLD, "\n" + PageWords.BOLD); // each reason with its arcs in a line of its own
+		return Ui.flowing(PageWords.html(lines).replace("\n", "<br>"), style, size, color);
+	}
+
+	private JLabel small(String text) {
+		return narrow(text, Font.PLAIN, Ui.SMALL, Ui.palette().mutedText());
+	}
+
 	private void showPanel() {
 		panel.removeAll();
 		List<JComponent> parts = new ArrayList<JComponent>();
-		JLabel title = Ui.flowing(PageWords.html(CheckReview.name(open.attribute)), Font.BOLD, Ui.SECTION, Ui.palette().text());
+		JLabel title = narrow(CheckReview.name(open.attribute), Font.BOLD, Ui.SECTION, Ui.palette().text());
 		title.setName("attributeTitle");
 		parts.add(title);
 		List<Part> all = say.parts(open.attribute);
@@ -175,7 +201,7 @@ final class CheckReviewPage extends JPanel {
 		for (Part part : all) {
 			boolean first = true;
 			for (String[] line : part.lines) {
-				JComponent name = ReviewPage.body(line[0]);
+				JComponent name = narrow(line[0], Font.PLAIN, Ui.BODY, Ui.palette().text());
 				if (first) {
 					ReviewPage.section(parts, part.title, name);
 				} else {
@@ -185,7 +211,7 @@ final class CheckReviewPage extends JPanel {
 				first = false;
 				if (!line[1].isEmpty()) {
 					parts.add(Ui.gap(2));
-					parts.add(ReviewPage.small(line[1], true));
+					parts.add(small(line[1]));
 				}
 			}
 		}
@@ -193,8 +219,8 @@ final class CheckReviewPage extends JPanel {
 		away.setToolTipText(say.compare.say("tip"));
 		ReviewPage.section(parts, say.compare.say("probabilities"), away);
 		boolean first = true;
-		for (String note : say.compare.arcNotes()) {
-			JLabel text = ReviewPage.small(note, true);
+		for (String note : say.notes()) {
+			JLabel text = small(note);
 			if (first) {
 				parts.add(Ui.gap(8));
 				ReviewPage.section(parts, say.say("cannot"), text);

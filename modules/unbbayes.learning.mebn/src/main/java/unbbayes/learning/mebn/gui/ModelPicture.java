@@ -295,7 +295,7 @@ final class ModelPicture extends JPanel {
 		double[] channel = new double[layers.size()];
 		for (Arc a : arcs) {
 			int from = groupOf(a.parent).layer, to = groupOf(a.child).layer;
-			for (int c = Math.min(from, to); !a.within && c < Math.max(from, to) || c == from && from == to; c++) {
+			for (int c = Math.min(from, to); !a.within && (c < Math.max(from, to) || c == from && from == to); c++) {
 				channel[c]++;
 			}
 		}

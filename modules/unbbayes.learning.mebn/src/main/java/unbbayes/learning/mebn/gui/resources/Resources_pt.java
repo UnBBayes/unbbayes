@@ -1181,6 +1181,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "compare.review.line", "O modelo aprendido, marcado com o que difere do original." },
 			{ "compare.review.status", "Comparado com {0}." },
 			{ "compare.review.notLearnable", "Não aprendível" },
+			{ "compare.review.notDrawn", "Fora da figura: {0,choice,1#1 desses arcos|1<{0,number} desses arcos}. Uma das pontas não é um atributo a aprender, ou não tem nome." },
 			{ "compare.review.legend", "{0} {1,number}" },
 			{ "compare.review.attributes", "Atributos" },
 			{ "compare.review.picture.spoken", "Um desenho do modelo aprendido. A lista tem o mesmo em palavras." },
