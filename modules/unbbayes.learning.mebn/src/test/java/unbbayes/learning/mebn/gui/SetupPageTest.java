@@ -188,6 +188,7 @@ public class SetupPageTest extends OwnTablesCase {
 		});
 		assertEquals(path, html.replaceAll("<[^>]*>", ""));
 		assertTrue(html, html.split("<div>").length > 3);
+		assertTrue("a line ends after a folder, not in its name: " + html, html.contains("deep/</div><div>") && !html.matches(".*(d|de|dee|deep)</div>.*"));
 	}
 
 	@Test
