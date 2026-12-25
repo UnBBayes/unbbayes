@@ -57,6 +57,10 @@ Choose **Tools > MEBN Learning...**.
 The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
 If you have the program of 0.2.0, the card says *mebn-learning can be updated*, and the button is **Update to 0.3.0**.
 
+**Do you only want to look around?** Click **Try example tables**. It copies a small set of tables to the folder `.unbbayes/mebn-learning-examples/vehicles` in
+your home folder, and opens them: 400 objects, with the regions they are in and the reports about them. A program made them up from the *Vehicle
+Identification* model. They aren't the flights of this tutorial, so your numbers will differ from the ones below.
+
 Then click **Choose a folder of tables…** and choose your `flights` folder. Six steps appear on the left. We'll go through them in order.
 
 ## 1. Data: check the tables

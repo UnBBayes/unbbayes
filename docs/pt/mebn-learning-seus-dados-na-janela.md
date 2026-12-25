@@ -57,6 +57,10 @@ Escolha **Ferramentas > Aprendizado MEBN...**.
 Na primeira vez, um cartão diz que falta o programa que aprende. Clique em **Instalar** e espere o cartão sumir.
 Se você tem o programa da 0.2.0, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.3.0**.
 
+**Só quer dar uma olhada?** Clique em **Experimentar tabelas de exemplo**. Ele copia um conjunto pequeno de tabelas para a pasta
+`.unbbayes/mebn-learning-examples/vehicles`, na sua pasta pessoal, e as abre: 400 objetos, com as regiões onde estão e os laudos sobre eles. Um programa as
+gerou a partir do modelo *Vehicle Identification*. Elas não são os voos deste tutorial, então os seus números vão ser diferentes dos que aparecem abaixo.
+
 Depois clique em **Escolher uma pasta de tabelas…** e escolha a sua pasta `flights`. Seis passos aparecem à esquerda. Vamos segui-los em ordem.
 
 ## 1. Dados: confira as tabelas
