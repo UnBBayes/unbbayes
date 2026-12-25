@@ -365,14 +365,16 @@ O teste não sabe dizer se um arco faz sentido. Só você sabe. Este recebeu um 
 A umidade ajuda mesmo a adivinhar a hora de um voo, porque a noite e a manhã são diferentes. Mas não é o clima que faz a tabela de horários. Se você
 prefere não ter arcos assim no seu modelo, retire-os e aprenda de novo.
 
-Copie `examples/flights-choices.json` para um arquivo novo, `my-choices.json`, e acrescente `arcs` a ele, ao lado de `choices` e `columns`:
+Copie `examples/flights-choices.json` para um arquivo novo, `my-choices.json`. A última linha dele é ` ]}`. Ponha uma vírgula entre `]` e `}`, e depois estas linhas antes do `}`:
 
 ```json title="arcs"
-{"arcs": [
+ "arcs": [
   {"child": "flights.hour", "parent": "weather.humid", "links": ["flights.origin+time_hour"], "choice": "remove"},
   {"child": "flights.hour", "parent": "weather.temp", "links": ["flights.origin+time_hour"], "choice": "remove"}
-]}
+ ]
 ```
+
+O segundo arco também está aí porque a temperatura não é um motivo melhor para a hora de um voo. O relatório o mostra como *Not tested* (não testado).
 
 `child` é a coluna a que o arco chega, e `links` diz por qual ligação. O relatório mostra os dois. Depois aprenda numa pasta nova:
 
@@ -398,7 +400,7 @@ aprendidas como antes, então as respostas do próximo passo são as mesmas com 
 
 ## 9. Pergunte sobre um voo
 
-O `ask` responde uma pergunta sobre uma linha das suas tabelas. Você diz a coluna e a chave da linha. O voo 33401 deveria sair do JFK às
+O `ask` responde uma pergunta sobre uma linha das suas tabelas. Você diz a coluna e a chave da linha: qualquer `id` do `flights.csv` que não ficou de fora no passo 4. O voo 33401 deveria sair do JFK às
 18h20 de um dia de outubro, e nenhuma chuva foi registrada nessa hora:
 
 ```sh
