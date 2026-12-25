@@ -1,0 +1,279 @@
+"""0.3.0's checks on Windows (#2852), on GitHub's machine only: checks.py PACKAGES UNBBAYES_ZIP MEBN_ZIP OUT [part ...]. Nothing here is published."""
+
+import filecmp
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+PACKAGES, CORE, MEBN, OUT = (Path(a).resolve() for a in sys.argv[1:5])
+PARTS = sys.argv[5:]
+VERSION = "0.3.0"
+USER = Path(os.environ["RUNNER_TEMP"]) / "José da Silva"
+WORK = USER / "Meus dados é"
+UNB = USER / "UnBBayes"
+BIN = USER / ".local" / "bin"
+PROGRAM = BIN / "mebn-learning.exe"
+CLASSES = Path(os.environ["RUNNER_TEMP"]) / "classes"
+rows: list[tuple[str, str, str]] = []
+
+
+def environment() -> dict[str, str]:
+    """A Windows user whose folder has a space and an accent, and a PATH without Python or uv."""
+    e = {k: v for k, v in os.environ.items() if not k.upper().startswith(("UV_", "PYTHON", "MEBN_", "UNBBAYES_", "PIP"))}
+    windows = os.environ["SystemRoot"]
+    git = Path(shutil.which("git") or "").parent
+    e.update(
+        USERPROFILE=str(USER), HOME=str(USER), APPDATA=str(USER / "AppData/Roaming"), LOCALAPPDATA=str(USER / "AppData/Local"),
+        JAVA_HOME=os.environ["JAVA_HOME"], PYTHONUTF8="0", UV_PYTHON_PREFERENCE="only-managed",
+        PATH=os.pathsep.join([str(Path(os.environ["JAVA_HOME"]) / "bin"), str(BIN), str(git), windows + r"\System32", windows, windows + r"\System32\WindowsPowerShell\v1.0"]),
+    )
+    e.pop("PYTHONUTF8")
+    return e
+
+
+ENV = environment()
+
+
+def row(what: str, ok: bool | None, detail: object = "") -> None:
+    rows.append((what, "ok" if ok else "NOT TRIED" if ok is None else "FAIL", str(detail)))
+    print(rows[-1], flush=True)
+
+
+def left() -> list[str]:
+    ps = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"
+    o = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True).stdout.decode("utf-8", "replace")
+    found = []
+    for p in json.loads(o):
+        name, line = p["Name"].lower(), p["CommandLine"] or ""
+        if name in ("java.exe", "javaw.exe", "mebn-learning.exe") or name.startswith("python") and "mebn-learning" in line and "checks.py" not in line:
+            found.append(f"{p['ProcessId']} {name} {line[:160]}")
+    return found
+
+
+def end_left() -> None:
+    for x in left():
+        subprocess.run(["taskkill", "/F", "/T", "/PID", x.split()[0]], capture_output=True)
+
+
+def run(*command: object, cwd: Path = WORK, timeout: int = 1200, **env: str) -> tuple[int, str]:
+    print(">", *command, flush=True)
+    r = subprocess.run([str(c) for c in command], cwd=cwd, env={**ENV, **env}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=timeout)
+    o = r.stdout.decode("utf-8", "replace")
+    print(o[-3000:], "exit", r.returncode, flush=True)
+    return r.returncode, o
+
+
+def java(name: str, main: str, *args: object, language: str = "en", scale: str = "1", log: Path | None = None, wait: int = 1500, **env: str) -> tuple[int | None, str]:
+    """A scenario in the real program; ends it by force when it says KILL."""
+    out = OUT / name
+    out.mkdir(parents=True, exist_ok=True)
+    opens = [f"--add-opens={p}=ALL-UNNAMED" for p in ("java.base/java.security", "java.base/java.net")]
+    where = {"en": ["-Duser.language=en", "-Duser.country=US"], "pt": ["-Duser.language=pt", "-Duser.country=BR"]}[language]
+    command = ["java", *opens, f"-Duser.home={USER}", "-Dunbbayes.theme=light", *where, f"-Dunbbayes.home={UNB}", f"-Dsun.java2d.uiScale={scale}",
+               "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp", f"{CLASSES};{UNB / 'unbbayes.jar'};{UNB / 'lib'}\\*", main, str(out), *map(str, args)]
+    print(">", name, main, *args, flush=True)
+    start, said, killed = time.time(), [], []
+    p = subprocess.Popen(command, cwd=REPO, env={**ENV, **env}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+
+    def read() -> None:
+        for raw in p.stdout or []:
+            line = raw.decode("utf-8", "replace").rstrip()
+            said.append(line)
+            if line.startswith(("CHECK", "wrote")) or "Exception" in line:
+                print("  ", line[:600], flush=True)
+            if line.startswith("KILL "):
+                r = subprocess.run(["taskkill", "/F", "/PID", line.split()[1]], capture_output=True, text=True)
+                killed.append(r.returncode)
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    try:
+        code: int | None = p.wait(wait)
+    except subprocess.TimeoutExpired:
+        code = None
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+    reader.join(10)
+    text = "\n".join(said)
+    (OUT / f"{name}.txt").write_text(text, encoding="utf-8")
+    time.sleep(4)
+    remains = left()
+    fails = [x for x in said if x.startswith("CHECK FAIL")]
+    ok = (code == 0 or bool(killed)) and not fails
+    row(f"{name}: the program", ok, f"exit {code}, {time.time() - start:.0f} s, scale {scale}" + (", ended by taskkill /F" if killed else "") + "".join("; " + f for f in fails))
+    row(f"{name}: no process left", not remains, remains)
+    end_left()
+    return code, text
+
+
+def checks_folder(name: str) -> None:
+    d = USER / ".unbbayes" / "mebn-learning-checks"
+    files = sorted(str(p.relative_to(d)) for p in d.rglob("*") if p.is_file()) if d.exists() else []
+    row(f"{name}: what is in mebn-learning-checks", not any(f.endswith((".csv", ".parquet")) for f in files), files[:40])
+
+
+def closed(name: str) -> Path:
+    d = WORK / name
+    d.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["icacls", str(d), "/deny", f"{os.environ['USERNAME']}:(OI)(CI)(WD,AD)"], check=True, capture_output=True)
+    try:
+        (d / "x").write_text("x")
+        row(f"{name} can't be written in", False)
+    except OSError as e:
+        print("closed:", e)
+    return d
+
+
+def prepare() -> None:
+    files = sorted(PACKAGES.iterdir())
+    for f in files:
+        print(hashlib.sha256(f.read_bytes()).hexdigest(), f.name)
+    for d in (WORK, BIN, OUT, CLASSES, USER / "AppData/Roaming", USER / "AppData/Local/Temp"):
+        d.mkdir(parents=True, exist_ok=True)
+    zipfile.ZipFile(CORE).extractall(UNB)
+    inner = [d for d in UNB.iterdir() if d.is_dir()]
+    if not (UNB / "unbbayes.jar").exists():
+        for x in list(inner[0].iterdir()):
+            shutil.move(str(x), UNB)
+    for z in (MEBN, next(PACKAGES.glob("*-dist.zip"))):
+        zipfile.ZipFile(z).extractall(UNB / "plugins")
+    shutil.copy(shutil.which("uv") or "", BIN / "uv.exe")  # where uv's own installer puts it
+    sources = [*(REPO / "tools/docs-screenshots").glob("*.java"), *HERE.glob("*.java")]
+    subprocess.run(["javac", "-nowarn", "-d", str(CLASSES), "-cp", f"{UNB / 'unbbayes.jar'};{UNB / 'lib'}\\*", *map(str, sources)], check=True)
+    examples = REPO / "python/mebn-learning/examples"
+    shutil.copytree(examples / "flights", WORK / "flights")
+    shutil.copy(examples / "flights-choices.json", WORK)
+    (WORK / "mt").mkdir()
+    for e in ("ubf", "owl"):
+        shutil.copy(REPO / f"examples/mebn/VehicleIdentification/VehicleIdentification.{e}", WORK / "mt")
+    shutil.copy(REPO / "modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json", WORK / "mt")
+
+
+def install() -> None:
+    release = PACKAGES.parent
+    env = dict(WHEEL=str(next(PACKAGES.glob("*.whl"))), JAR=str(next(PACKAGES.glob("*.jar"))), UV_DIR=str(BIN), UV_TOOL_DIR=str(USER / "AppData/Roaming/uv/tools"),
+               UV_TOOL_BIN_DIR=str(BIN), MEBN_LEARNING_CACHE=str(USER / "AppData/Local/checks-cache"), MEBN_LEARNING_BRIDGE_URL_BASE=release.as_uri())
+    java("install", "WinInstall", "none", STAGE="install", **env)
+    row("the installed program starts", VERSION in run(PROGRAM, "--version")[1])
+    run(BIN / "uv.exe", "tool", "uninstall", "mebn-learning")
+    code, _ = run(BIN / "uv.exe", "tool", "install", "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning")
+    row("0.2.0 installs with its own line", code == 0 and "0.2.0" in run(PROGRAM, "--version")[1])
+    code, said = run(PROGRAM, "setup-java")
+    row("0.2.0's setup-java", code == 0, said[-200:])
+    env.pop("MEBN_LEARNING_CACHE")
+    java("update", "WinInstall", PROGRAM, STAGE="update", MEBN_LEARNING_CACHE=str(USER / "AppData/Local/checks-cache-2"), **env)
+    row("after the update the program is the new one", VERSION in run(PROGRAM, "--version")[1])
+
+
+LEARN = ("learn-data", "flights", "--choices", "flights-choices.json")
+DATE = ("--date", "flights.time_hour")
+
+
+def learn_data() -> None:
+    code, said = run(PROGRAM, *LEARN, *DATE, "too-early")
+    row("updated in the terminal, no setup-java yet: learn-data says what to run and writes nothing", code != 0 and "setup-java" in said and not (WORK / "too-early").exists(), said[-300:])
+    code, said = run(PROGRAM, "setup-java", "--url-base", PACKAGES.parent.as_uri())
+    row("setup-java", code == 0, said[-200:])
+    code, said = run(PROGRAM, *LEARN, "no-date")
+    row("two columns of dates without --date: asks and writes nothing", code == 2 and "flights.time_hour" in said and "weather.time_hour" in said and not (WORK / "no-date").exists(), said[-500:])
+    start = time.time()
+    code, said = run(PROGRAM, *LEARN, *DATE, "full")
+    took = time.time() - start
+    row("two columns of dates with --date", code == 0, f"{took:.0f} s; {said[-200:]}")
+    for f in ("report.md", "scores.json", "learned/theory.json"):
+        if (WORK / "full" / f).exists():
+            shutil.copy(WORK / "full" / f, OUT / f"full-{Path(f).name}")
+    for name, share in (("early", 0.25), ("middle", 0.55), ("late", 0.85)):
+        ctrl_c(f"learn-data stopped {name}", took * share, False, *LEARN, *DATE, f"stop-{name}")
+        code, said = run(PROGRAM, *LEARN, *DATE, f"stop-{name}", "--continue")
+        different = [f for f in ("report.md", "scores.json", "learned/learned.ubf", "learned/learned.owl", "learned/theory.json")
+                     if (WORK / "full" / f).exists() and not ((WORK / f"stop-{name}" / f).exists() and filecmp.cmp(WORK / "full" / f, WORK / f"stop-{name}" / f, False))]
+        row(f"--continue after the stop {name}: the same files as without a stop", code == 0 and not different, different)
+    choices = json.loads((WORK / "flights-choices.json").read_text(encoding="utf-8"))
+    print(json.dumps(choices)[:600])
+    code, said = run(PROGRAM, "learn-data", "flights", "--choices", "flights-choices.json", *DATE, "--max-parents", "3", "second")
+    report = (WORK / "second/report.md").read_text(encoding="utf-8") if code == 0 else said
+    row("a second run with another choice says the test rows were used 2 times", code == 0 and "used for 2 tests" in report and "independent" in report, [x for x in report.splitlines() if "independent" in x][:2])
+    d = closed("pasta fechada é")
+    code, said = run(PROGRAM, *LEARN, *DATE, d / "run")
+    row("learn-data into a folder that can't be written in stops and names it", code != 0 and d.name in said and "Traceback" not in said, said[-400:])
+
+
+def ctrl_c(name: str, after: float, wait_java: bool, *args: object, out: str | None = None) -> None:
+    result = OUT / (name.replace(" ", "-") + ".json")
+    command = [sys.executable, str(HERE / "ctrlc.py"), str(result), str(after), "1" if wait_java else "0", str(PROGRAM), *map(str, args)]
+    hidden = subprocess.STARTUPINFO()
+    hidden.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    subprocess.run(command, cwd=WORK, env=ENV, creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=hidden, timeout=300)
+    time.sleep(3)
+    r = json.loads(result.read_text())
+    said = Path(str(result) + ".txt").read_text("utf-8", "replace")
+    remains = left()
+    stopped = r["sent"] and r["running"] and isinstance(r["exit"], int) and r["exit"] != 0
+    row(f"Ctrl+C, {name}: stops, no process left", (None if not r["running"] else stopped and not remains and "Traceback" not in said and not (out and (WORK / out).exists())), f"{r} said {said[-250:]!r} left {remains}")
+    end_left()
+
+
+def ask() -> None:
+    data = "full/check/data" if (WORK / "full/check/data").is_dir() else "full/check"
+    a = ("ask", data, "full/learned/theory.json", "--node", "flights.late", "--key", "33401", "--out", "a.json")
+    ctrl_c("ask", 0.15, True, *a, out="a.json")
+    code, said = run(PROGRAM, *a)
+    row("ask again answers", code == 0 and (WORK / "a.json").exists(), said[-300:])
+    e = ("e2e", "--mtheory", "mt/VehicleIdentification.ubf", "--population", "mt/vehicle-identification-60.population.json", "--seed", "7", "--out", "e2e-run")
+    ctrl_c("the full check e2e", 0.6, True, *e)
+    code, said = run(PROGRAM, *e, "--continue")
+    row("the full check goes on after the cancel, with the real Java side", code == 0, said[-300:])
+
+
+def tutorials() -> None:
+    for language in ("en", "pt"):
+        for name, main in (("check", "MebnLearningCheck"), ("own", "MebnLearningOwnData")):
+            shutil.rmtree(USER / ".unbbayes", ignore_errors=True)
+            d = WORK / f"{name} {language}"
+            (d / "VehicleIdentification").mkdir(parents=True)
+            shutil.copytree(WORK / "flights", d / "flights")
+            java(f"tutorial-{name}-{language}", main, PROGRAM, language=language, CHECK=str(d / "VehicleIdentification"), TABLES=str(d / "flights"))
+
+
+def windows() -> None:
+    for name, mode, end, language, scale in (("reading-close", "tables", "close", "en", "1"), ("reading-quit", "tables", "quit", "en", "1"), ("reading-kill", "tables", "kill", "en", "1"),
+                                             ("reading-after-kill", "tables", "close", "en", "1"), ("own-125", "own", "quit", "en", "1.25"), ("check-150", "check", "quit", "en", "1.5"),
+                                             ("own-150-pt", "own", "kill", "pt", "1.5"), ("check-125-pt", "check", "kill", "pt", "1.25")):
+        d = WORK / name
+        (d / "VehicleIdentification").mkdir(parents=True)
+        shutil.copytree(WORK / "flights", d / "flights")
+        java(name, "WinCheck", PROGRAM, language=language, scale=scale, MODE=mode, END=end, ROBOT="1", CHECK=str(d / "VehicleIdentification"), TABLES=str(d / "flights"), CLOSED=str(closed(f"{name} fechada é")))
+        checks_folder(name)
+
+
+def main() -> int:
+    start = time.time()
+    prepare()
+    for part in (install, learn_data, ask, tutorials, windows):
+        if PARTS and part.__name__ not in PARTS:
+            continue
+        begun = time.time()
+        try:
+            part()
+        except Exception:
+            row(part.__name__, False, traceback.format_exc()[-900:])
+        print(f"== {part.__name__}: {time.time() - begun:.0f} s", flush=True)
+    lines = ["| Check | Result | Details |", "|---|---|---|"] + ["| " + " | ".join(c.replace("|", "/").replace("\r", "").replace("\n", " ") for c in r) + " |" for r in rows]
+    (OUT / "results.md").write_text("\n".join(lines), encoding="utf-8")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + f"\n\n{time.time() - start:.0f} s\n")
+    return any(r[1] == "FAIL" for r in rows)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
