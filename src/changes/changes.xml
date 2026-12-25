@@ -144,6 +144,36 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3792">
 				Plug-in MEBN 1.25.0: A MEBN save that fails on a full disk gives the system's reason, not another program. (3792)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3409">
+				Plug-in Learning 1.18.0: A network learned from a file has a note with the names of the columns that were used, so that a later version of the Assistant can ask before an online model sees it. It doesn't ask yet. (3409)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3130">
+				Plug-in Learning 1.18.0: Preview: a Java program can learn a network with one request, one run and one result, whatever the method, correct its arcs in a review with undo, and make the network, all without a window. The new classes are in `unbbayes.learning.api` and may change until Learning 2.0. `LearningData` reads a table and names the line of a mistake, and `LearningRequest.check()` tells what is wrong before the run. (3130)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3131">
+				Plug-in Learning 1.18.0: Preview: the new classes in `unbbayes.learning.api` say how sure each arc is. The result has the share of the resamples that connected two variables, and the pairs that were left out. `LearningRun.stopAndKeep()` returns what is there so far, a `LearningListener` hears the progress, and the averaged methods now obey required and forbidden arcs. `ReviewModel.leaveOutBelow` leaves out the weak arcs. The Learning API tutorial has a new step about these classes. (3131)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3131">
+				Plug-in Learning 1.18.0: Bootstrap averaging of a file with a count column no longer writes every counted case out in memory, so a very large count can't use up the memory. The results stay the same up to 10 million cases; above that, a seed draws other resamples than before. More than 2,147,483,647 cases are refused with a message. (3131)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3511">
+				Plug-in Learning 1.18.0: With a count column, the MDL score uses the number of cases instead of the number of rows, so it no longer keeps too many arcs. Networks learned with MDL from such files can change: on `contact-lenses3.txt`, GES now finds 3 arcs instead of 5, the same as with the cases written out. (3511)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3518">
+				Plug-in Incremental Learning 1.3.2: Improving a network with new data no longer adds too many arcs. The penalty for more arcs used only the number of new rows; it now uses all the cases, old and new, and a row with a count is worth that many. The arcs that an update adds or removes can change. (3518)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3132">
+				Plug-in Learning 1.18.0: Preview: a review of learned arcs can check itself. `ReviewModel.checkDirections()` says whether the directions still fit the data as well as the learned ones, which variables are in the way, and which directions fit. `ReviewModel.getCompeting` names the variables that could have been the parent instead, and in how many cases the two columns differ. `StructureConstraints.comesBefore` says that one variable comes before another, and a circle of such facts and required arcs is found before the learning starts. (3132)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1895">
+				Plug-in Learning 1.18.0: The learning benchmark (`unbbayes.learning.bench`) reads Sachs, Child, Insurance, Hailfinder and Win95pts from the plug-in's jar, with no network access. They are the gallery's copies from the bnlearn repository, redistributed with the permission of its author, Marco Scutari. Asia and Alarm aren't in the jar: they are downloaded only with `--download true`, or `LearningBenchmark.setDownload(true)` in a program. For programs: `BenchmarkNetworks.load(name, cache)` is deprecated; use `load(name)`, or `loadOrDownload(name, cache)` for Asia and Alarm. (1895)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3072">
+				Plug-in Incremental Learning 1.3.2: The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, and for Learning 1.14.12 or a later 1.x. Before, it asked for UnBBayes 4.38.64 and for any Learning. On an UnBBayes older than 4.50.0 it isn't loaded any more. (3072)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3072">
+				Plug-in Learning 1.18.0: The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, the oldest one that it is tested with. Before, it asked for 4.38.64, so an older UnBBayes loaded it although it couldn't run all of it. On an UnBBayes older than 4.50.0 it isn't loaded any more. (3072)
+			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3354">
