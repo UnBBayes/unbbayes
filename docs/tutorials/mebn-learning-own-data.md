@@ -230,7 +230,7 @@ The model works with a few values for each column, not with every number. The re
 - **A category with many values** keeps the five most frequent, and the rest become *other*. The model can't tell the values in *other* apart.
 - **An empty cell** can be a value of its own, *missing*. The 97 flights without a value for `late` never left, or have no recorded arrival delay.
 - **`origin` isn't learned,** because it is part of the link to the weather. If you want the model to use the airport, add a copy
-  of the column to `flights.csv` under another name, such as `leaves_from`.
+  of the column to `weather.csv` under another name, such as `airport`.
 
 The order counts too: **a column can only depend on those above it.** `late` is last, so it can depend on everything else. That's
 what we want.

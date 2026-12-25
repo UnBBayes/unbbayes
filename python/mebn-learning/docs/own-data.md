@@ -135,9 +135,16 @@ proposed links yet. The report says that they can only be proposed once it has o
 
 **The columns of a link aren't learned.** When a flight finds its weather by airport, day and hour, those three columns only connect the two tables. The
 hour is left out of both, so the model can't use it to explain a delay. If one of them matters, add a copy of it under another name to the table that
-has the link, such as `hour_of_day` in Flight. The copy is treated like any other column, and the link still uses the original. A copy of the day isn't
-learned when it is a date, because dates aren't. `import-report.md` says this for each link of several columns, and
-so does the window, under the link on *Data* and on *Edit keys…*. **Read the tables again** there takes the copy in.
+the link points at, such as `hour_of_day` in Weather. The copy is treated like any other column, it can explain columns of both tables, and the link
+still uses the original. A copy of the day isn't learned when it is a date, because dates aren't.
+
+**Don't add the copy to Flight,** although the window and the report of 0.3.0 say so. Flights with the same weather all have the same hour there, so the
+learner can take the hour of the other flights for the flight's own.
+
+**If a link is proposed for the copy,** say that it isn't one, or the copy isn't learned either. That happens when the column names a row by itself, such
+as the airport when there is a table Airport.
+
+`import-report.md` names the columns that aren't learned for each link of several columns, and so does the window, under the link on *Data* and on *Edit keys…*. **Read the tables again** there takes the copy in.
 
 **Many rows for one parent.** When many rows point at one row, the learner can still find an arc across the link, and it is scored and shown. But
 UnBBayes builds a table over the rows whose values aren't known to answer a question, so above `ask_limit` such rows Ask may not be able to answer: about 18 rows for a
