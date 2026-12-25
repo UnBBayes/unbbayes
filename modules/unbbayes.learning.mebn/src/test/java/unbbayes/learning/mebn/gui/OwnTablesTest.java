@@ -483,8 +483,9 @@ public class OwnTablesTest extends OwnTablesCase {
 
 	// ---- the columns of a link aren't learned (#3313)
 
-	private static final String NOT_LEARNED = "The columns Machine and Day are used to find the row in Reading, so they aren't learned themselves. If one of them matters, add a copy of it to Alarm "
-			+ "under another name, then read the tables again. The copy can be learned, unless it is a date.";
+	private static final String NOT_LEARNED = "The columns Machine and Day are used to find the row in Reading, so they aren't learned themselves. If one of them matters, add a copy of the "
+			+ "matching column to Reading under another name, then read the tables again. Columns of Alarm can then depend on the copy. It isn't learned if it is a date, or if it is used "
+			+ "as a link itself. If a link is proposed for it, remove that link.";
 
 	/** From now on, the tables that are open have what those of another recorded case have. */
 	private void change(String now) throws Exception {

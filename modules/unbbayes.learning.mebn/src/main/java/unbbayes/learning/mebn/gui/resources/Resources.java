@@ -319,7 +319,7 @@ public class Resources extends ListResourceBundle {
 			{ "because.other-key", "it has {0,choice,1#1 column|1<{0} columns}, and the key {1} has {2}" },
 			{ "because.same-column", "the same column already has a link" },
 			{ "because.key-repeats", "{0}.{1} is the same in {2,choice,1#1 row|1<{2} rows}, so it doesn''t name one row" },
-			{ "linkNotLearned", "The columns {0} are used to find the row in {1}, so they aren''t learned themselves. If one of them matters, add a copy of it to {2} under another name, then read the tables again. The copy can be learned, unless it is a date." },
+			{ "linkNotLearned", "The columns {0} are used to find the row in {1}, so they aren''t learned themselves. If one of them matters, add a copy of the matching column to {1} under another name, then read the tables again. Columns of {2} can then depend on the copy. It isn''t learned if it is a date, or if it is used as a link itself. If a link is proposed for it, remove that link." },
 			{ "firstRows", "First rows" },
 			{ "emptyCell", "(empty)" },
 			{ "manyTitle", "{0,number} of {1} of {2} {0,choice,1#links|1<link} more than about {3,number} rows of {4}, {5,number} at most." },
