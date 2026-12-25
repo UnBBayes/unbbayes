@@ -48,6 +48,12 @@ public class IoUbfResources_pt extends ListResourceBundle {
 		{"MTheoryConfigError", "Algumas MTheories não foram carregadas - usando default"},
 		{"MFragConfigError", "Algumas MFrags/Nós não foram carregadas - usando default"},
 		{"MFragTypeException", "O sistema executou uma tentativa de armazenamento de uma MFrag inválida"},
+		{"UbfElementNotInOwl", "O arquivo .ubf posiciona \"{0}\", que não está no seu arquivo .owl. Sua posição e sua cor foram ignoradas."},
+		{"UbfIncomplete", "{0} está incompleto: termina antes do fim. O resto do modelo vem de {1}.\nPodem faltar o lugar dos nós no desenho, as cores deles e a ordem de entidades como passos de tempo.\nSe você tem outra cópia de {0}, abra essa cópia. Se salvar este modelo por cima, o que falta fica perdido."},
+		{"UbfOrderIncomplete", "Estas entidades de {0} não têm lugar na ordem: {1}.\nO arquivo está danificado, ou uma versão anterior do UnBBayes deixou essas entidades de fora. Elas estão no modelo, depois das outras.\nPonha todas as entidades de {0} na ordem certa e salve o modelo. Até lá, uma pergunta que precise da ordem não pode ser respondida."},
+		{"UbfNamesMore", "{0} e mais {1}"},
+		{"UbfIncompleteTitle", "Arquivo incompleto"},
+		{"UbfNotWritten", "O arquivo não pôde ser escrito por completo"},
 		{"UnknownPrOWLError", "Erro ao manipular pr-owl file (.owl)"}
 	};
 }

@@ -9,6 +9,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -27,6 +29,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 /**
  * This is a customization of {@link JunctionTreeAlgorithm} which dynamically (incrementally)
  * builds (compiles) a junction tree given the junction tree previously built.
+ * <p>
+ * <b>Likelihood evidence needs a choice:</b> with {@link #isToCreateVirtualNode()} false, the default, and the listener that a new
+ * object has ({@link JunctionTreeAlgorithm#DEFAULT_INFERENCE_ALGORITHM_LISTENER}), {@link #propagate()} loses it without a message.
+ * Call {@link #setToCreateVirtualNode(boolean)} with true, or use a listener that doesn't reset the tree (#3851).
  * @author Shou Matsumoto
  *
  */
@@ -854,6 +860,15 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 		}
 		
+		// what reset() goes back to: the compilation saved the tables before the cliques and separators above were there (#3738)
+		for (Clique clique : jt.getCliques()) {
+			clique.getProbabilityFunction().copyData();
+			clique.getUtilityTable().copyData();
+		}
+		for (Separator separator : jt.getSeparators()) {
+			separator.getProbabilityFunction().copyData();
+			separator.getUtilityTable().copyData();
+		}
 	}
 	
 	/**
@@ -3732,7 +3747,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 
 	/** 
 	 * Overwrites the method in superclass in order to generate/handle multiple cliques/separators with loops
-	 * when using conditional soft/likelihood evidences with too many conditions. 
+	 * when using conditional soft/likelihood evidences with too many conditions. <br/>
+	 * As in the superclass, the new clique is never attached to the clique of another virtual node, and the numbers of the new
+	 * clique and separators are their own, so that each virtual node can be removed in any order (#3738).
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#createCliqueAndSeparatorForVirtualNode(unbbayes.prs.bn.ProbabilisticNode, java.util.List, unbbayes.prs.bn.SingleEntityNetwork)
 	 */
 	protected Collection<IRandomVariable> createCliqueAndSeparatorForVirtualNode( ProbabilisticNode virtualNode, List<INode> parentNodes, SingleEntityNetwork net) {
@@ -3754,10 +3771,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		}
 		
 		
-		// if there is a clique containing all nodes, or we are not using loopy BP, then we can use the superclass method too
-		List<Clique> cliquesContainingAllNodes = junctionTree.getCliquesContainingAllNodes(parentNodes, 1); // just check if there is at least 1 clique satisfying condition
-		if (!junctionTree.isLoopy()
-				|| (cliquesContainingAllNodes != null && !cliquesContainingAllNodes.isEmpty())) {
+		// if we are not using loopy BP, then we can use the superclass method too
+		if (!junctionTree.isLoopy()) {
 			// call superclass if this is not loopy BP
 			Debug.println(getClass(), "Not using loopy BP. Creating cliques/separators with virtual node normally.");
 			Collection<IRandomVariable> ret = super.createCliqueAndSeparatorForVirtualNode(virtualNode, parentNodes, net);
@@ -3780,12 +3795,34 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		}
 		
 		
-		// now, we have a special situation: we are using loopy BP, and there is no cluster containing all the nodes in the evidence.
-		// So, we cannot create a clique with all the nodes, and such new clique to be connected to a single clique in original JT
+		// now, we have a special situation: we are using loopy BP, and maybe there is no cluster containing all the nodes in the evidence.
+		// Then we cannot create a clique with all the nodes, and such new clique to be connected to a single clique in original JT
 		// we need approximation in the new clique (to be created for soft evidence) too.
 		// the new clique will be connected to multiple cliques in original JT, and it will also be split accordingly to size limitation.
 		// TODO instead of creating a big clique and then splitting it, create small cliques from scratch
-		Debug.println(getClass(), "Using loopyBP and unable to find cluster with " + parentNodes + ". Distributing the finding across different clusters instead.");
+		Debug.println(getClass(), "Using loopyBP. Distributing the finding about " + parentNodes + " across the clusters that hold them.");
+		
+		// One clique for each node, and never two for the same: the evidence would go round between them and count again each time (#3738)
+		Map<Clique, List<Node>> nodesOfNeighbors = new LinkedHashMap<Clique, List<Node>>();
+		List<INode> nodesToConnect = new ArrayList<INode>(parentNodes);
+		while (!nodesToConnect.isEmpty()) {
+			Clique best = null;	// the one that holds most of the nodes that are left, and the smallest of these
+			List<Node> nodesOfBest = new ArrayList<Node>();
+			for (Clique clique : getLastingCliques(junctionTree, nodesToConnect.get(0))) {
+				List<Node> common = new ArrayList<Node>(clique.getProbabilityFunction().variableList);	// in the order of the clique's table
+				common.retainAll(nodesToConnect);
+				if (common.size() > nodesOfBest.size() || common.size() == nodesOfBest.size()
+						&& clique.getProbabilityFunction().tableSize() < best.getProbabilityFunction().tableSize()) {
+					best = clique;
+					nodesOfBest = common;
+				}
+			}
+			if (best == null) {
+				throw new IllegalArgumentException(getResource().getString("noCliqueForNodes") + parentNodes);
+			}
+			nodesOfNeighbors.put(best, nodesOfBest);
+			nodesToConnect.removeAll(nodesOfBest);
+		}
 		
 		// just to guarantee that the network is fresh
 		net.resetNodesCopy();
@@ -3793,12 +3830,18 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		//create a clique containing all nodes for this soft/virtual evidence;
 		Clique cliqueOfVirtualNode = new Clique();
 		cliqueOfVirtualNode.getNodesList().add(virtualNode);
-		cliqueOfVirtualNode.getNodesList().addAll((List)parentNodes);
 		cliqueOfVirtualNode.getProbabilityFunction().addVariable(virtualNode);
-		for (INode parentNode : parentNodes) {
-			cliqueOfVirtualNode.getProbabilityFunction().addVariable(parentNode);
+		for (List<Node> nodesOfNeighbor : nodesOfNeighbors.values()) {
+			for (Node parentNode : nodesOfNeighbor) {
+				cliqueOfVirtualNode.getNodesList().add(parentNode);
+				cliqueOfVirtualNode.getProbabilityFunction().addVariable(parentNode);
+			}
 		}
-		cliqueOfVirtualNode.setInternalIdentificator(junctionTree.getCliques().size());
+		int cliqueNumber = 0;	// not the number of cliques: after a removal, another clique may have it
+		for (Clique clique : junctionTree.getCliques()) {
+			cliqueNumber = Math.max(cliqueNumber, clique.getInternalIdentificator() + 1);
+		}
+		cliqueOfVirtualNode.setInternalIdentificator(cliqueNumber);
 		
 		// add clique to junction tree, so that the algorithm can handle the clique correctly
 		junctionTree.getCliques().add(cliqueOfVirtualNode);
@@ -3812,20 +3855,18 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 		cliqueOfVirtualNode.getProbabilityFunction().copyData(); // store the potentials, so that the "reset" will restore these values
 		
-		// extract cliques sharing any common variable with the new clique;
-		Set<Clique> setWithCommonNodes = new HashSet<Clique>();	// using a set, just in order to avoid duplicates
-		for (INode node : parentNodes) {
-			setWithCommonNodes.addAll(junctionTree.getCliquesContainingAllNodes(Collections.singletonList(node), Integer.MAX_VALUE));
+		int separatorNumber = -1;	// they count down from -1
+		for (Separator separator : junctionTree.getSeparators()) {
+			separatorNumber = Math.min(separatorNumber, separator.getInternalIdentificator() - 1);
 		}
 		
 		
-		// artificially create separators between the new clique and all cliques in junction tree sharing any common variable with the new clique;
+		// artificially create separators between the new clique and these cliques
 		List<Separator> separatorsCreated = new ArrayList<Separator>();
-		for (Clique cliqueSharingNodes : setWithCommonNodes) {
-			// create separator between the clique of parent nodes and virtual node (the separator should contain all parents)
+		for (Clique cliqueSharingNodes : nodesOfNeighbors.keySet()) {
+			// create separator between the clique of parent nodes and virtual node
 			Separator separatorOfVirtualCliqueAndParents = new Separator(cliqueSharingNodes , cliqueOfVirtualNode, null, null, false);
-			ArrayList<Node> nodesInSeparator = new ArrayList<Node>((List)parentNodes);	// parentNodes supposedly contains all nodes in cliqueOfVirtualNode but the virtual node
-			nodesInSeparator.retainAll(cliqueSharingNodes.getNodesList());	// only use common variables between the cliques
+			List<Node> nodesInSeparator = nodesOfNeighbors.get(cliqueSharingNodes);
 			separatorOfVirtualCliqueAndParents.setNodes(nodesInSeparator);
 			// update references to/from parent nodes
 			junctionTree.addParent(cliqueSharingNodes, cliqueOfVirtualNode);
@@ -3835,8 +3876,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				separatorOfVirtualCliqueAndParents.getProbabilityFunction().addVariable(node);
 			}
 			// include separator into junction tree
+			separatorOfVirtualCliqueAndParents.setInternalIdentificator(separatorNumber--);
 			junctionTree.addSeparator(separatorOfVirtualCliqueAndParents);
-			separatorOfVirtualCliqueAndParents.setInternalIdentificator(-(junctionTree.getSeparators().size()+1));
 			
 			junctionTree.initBelief(separatorOfVirtualCliqueAndParents);	// this one sets all separator potentials to 1
 			separatorOfVirtualCliqueAndParents.getProbabilityFunction().copyData(); // store the potentials, so that the "reset" will restore these values
@@ -3845,7 +3886,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		}
 		
 		// split the clique we just created if necessary. 
-		if (isToSplitVirtualNodeClique()
+		if (nodesOfNeighbors.size() > 1
+				&& isToSplitVirtualNodeClique()
 				&& isToUseAgressiveLoopyBP()
 				&& cliqueOfVirtualNode.getProbabilityFunction().tableSize()/2 > getLoopyBPCliqueSizeThreshold()) {	// /2 because I don't want to consider the virtual node -- with 2 states
 			// This supposedly deletes the cliques and separators we created previously, so just return the new cliques/separtors;
@@ -3859,6 +3901,41 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		ret.addAll(separatorsCreated);
 		
 		return ret;
+	}
+
+	/** @return the cliques that hold the node, without those of virtual nodes: they go away with their evidence (#3738) */
+	private List<Clique> getLastingCliques(LoopyJunctionTree junctionTree, INode node) {
+		List<Clique> ret = new ArrayList<Clique>();
+		Set<INode> virtualNodes = getVirtualNodesToCliquesAndSeparatorsMap().keySet();
+		Set<IRandomVariable> temporary = Collections.newSetFromMap(new IdentityHashMap<IRandomVariable, Boolean>());
+		for (Collection<IRandomVariable> cliquesAndSeparators : getVirtualNodesToCliquesAndSeparatorsMap().values()) {
+			temporary.addAll(cliquesAndSeparators);	// a split clique doesn't have to hold the virtual node
+		}
+		for (Clique clique : junctionTree.getCliquesContainingAllNodes(Collections.singletonList(node), Integer.MAX_VALUE)) {
+			if (!temporary.contains(clique) && Collections.disjoint(clique.getNodesList(), virtualNodes)) {
+				ret.add(clique);
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * In the approximate tree, the clique of a virtual node can have several parents, and all of them have to let go of it (#3738).
+	 * The superclass only knows {@link Clique#getParent()}.
+	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#removeVirtualNodeFromNetwork(unbbayes.prs.INode)
+	 */
+	protected void removeVirtualNodeFromNetwork(INode virtualNode) {
+		if (getJunctionTree() instanceof LoopyJunctionTree) {
+			LoopyJunctionTree junctionTree = (LoopyJunctionTree) getJunctionTree();
+			for (IRandomVariable cliqueOrSeparator : getVirtualNodesToCliquesAndSeparatorsMap().get(virtualNode)) {
+				if (cliqueOrSeparator instanceof Clique) {
+					for (Clique parent : junctionTree.getParents((Clique) cliqueOrSeparator)) {
+						parent.removeChild((Clique) cliqueOrSeparator);
+					}
+				}
+			}
+		}
+		super.removeVirtualNodeFromNetwork(virtualNode);
 	}
 	
 	
@@ -3962,6 +4039,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * @param isToSplitVirtualNodeClique the isToSplitVirtualNodeClique to set.
 	 * If true, {@link #createCliqueAndSeparatorForVirtualNode(ProbabilisticNode, List, SingleEntityNetwork)} will
 	 * also attempt to split cliques that were temporary created for soft evidence.
+	 * <p>
+	 * <b>Known fault:</b> together with {@link #setToUseAgressiveLoopyBP(boolean)}, likelihood evidence with two conditions or
+	 * more stops with an exception (#3881).
 	 */
 	public void setToSplitVirtualNodeClique(boolean isToSplitVirtualNodeClique) {
 		this.isToSplitVirtualNodeClique = isToSplitVirtualNodeClique;
@@ -4050,7 +4130,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 
 	/**
 	 * @param isToCreateVirtualNode : true if {@link #addVirtualNode(Graph, List)} will create virtual nodes for soft/likelihood evidences.
-	 * False if such evidences will be inserted directly to cliques without using virtual nodes
+	 * False, the default, if such evidences will be inserted directly to cliques without using virtual nodes. Then
+	 * {@link JunctionTreeAlgorithm#DEFAULT_INFERENCE_ALGORITHM_LISTENER} loses them, because it resets the cliques afterwards;
+	 * {@link JunctionTreeAlgorithm#CLEAR_VIRTUAL_NODES_ALGORITHM_LISTENER} keeps them (#3851)
 	 */
 	public void setToCreateVirtualNode(boolean isToCreateVirtualNode) {
 		this.isToCreateVirtualNode = isToCreateVirtualNode;

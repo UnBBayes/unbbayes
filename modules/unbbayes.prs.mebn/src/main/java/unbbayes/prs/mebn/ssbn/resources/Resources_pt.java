@@ -41,6 +41,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"MoreThanOneContextNodeFather", "Um nó não pode ter dois nós de contexto pais!"},
 		{"NoContextNodeFather", "Context node necessário para a busca não encontrado!"},
 		{"RVNotRecursive","O nó residente não é recursivo pois não possui variáveis ordinárias ordenáveis. Ciclo Encontrado"}, 		
+		{"StepsWithoutOrder","Os passos de {0} não têm ordem, então não dá para saber qual vem antes de outro. Estes não têm nenhum antes deles: {1}. Só o primeiro passo pode não ter."},
+		{"StepsSavedWithoutOrder","Os passos de {0} não tinham ordem. No arquivo eles estão como {1}. Confira se essa é a ordem certa."},
 		{"InvalidContextNodeFormula","Formula do nó de contexto inválida"},
 		{"FindingNotHaveParent","Um finding não pode ter um pai"},
 		{"IncompleteInformation","Não foi possível encontrar entidades que validassem os nós de contexto"},
@@ -61,6 +63,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"contextInputNodeProblem", "Avaliação dos nós de contexto falhou porque não foram encontrados todas as entidades que preenchem as variáveis ordinárias"}, 
 		{"OVProblemResidentChild", "Falta instância de entidade para avaliar o nó residente filho"}, 
 		{"contextNodeFailure", "Os nós de contexto de uma instância de MFrag não puderam ser avaliados; ela usa a distribuição padrão."}, 
+		{"unknownVariableInTable", "Uma tabela de probabilidade usa uma variável que a MFrag dela não tem, talvez porque a variável foi renomeada.\nA resposta pode não considerar todas as evidências. Corrija o nome na tabela e pergunte de novo."},
+		{"tableOfNode", "Tabela de {0} em {1}"},
 		
 		//MFragContextFailException
 		{"EmptyTree", "Novos valores para as variáveis ordinárias do nó de contexto são inconsistentes com os anteriores. Arvore de avaliação vazia."},
@@ -70,6 +74,25 @@ public class Resources_pt extends ListResourceBundle {
 		{"JunctionTreeOverBudget", "A árvore de junção desta SSBN precisaria de mais de {0} células de tabela (seu maior clique, {1}, sozinho tem {2}), por isso não foi compilada (o heap é de {4} MB). Consulte com menos entidades, ou aumente o limite com -D{3}=<células> (0 o desliga)."},
 		
 		//Other
-		{"_", "End"} 
+		{"_", "End"}, 
+		{"NoCountingChain"," Também não há uma cadeia de tabelas menores para ele: {0}."},
+		{"ChainNodeDescription","Nó auxiliar de {0}: depois de {1} das suas {2} instâncias, qual linha do seu script vale até aqui. Ele substitui as setas diretas dos pais de {0}."},
+		{"InstanceNodeDescription","Nó auxiliar de {0}: quais condições do seu script a instância {1} de {2} satisfaz. Ele substitui as setas diretas dos pais de {0}."},
+		{"NoChain.ContextParent","um nó de contexto indeciso é um dos seus pais"},
+		{"NoChain.DefaultDistribution","ele usa a distribuição padrão"},
+		{"NoChain.VirtualNode","a opção que limita o número de pais já o divide"},
+		{"NoChain.TwoNamings","o pai {0} é pai com mais de um conjunto de variáveis"},
+		{"NoChain.Compiler","outro compilador preenche a sua tabela"},
+		{"NoChain.NotNormalized","o seu compilador está configurado para não fazer as probabilidades de uma coluna somarem 1"},
+		{"NoChain.ExactMatch","o seu compilador está configurado para ler um pai só quando ele tem exatamente as variáveis da condição"},
+		{"NoChain.Script","o seu script não pode ser lido"},
+		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
+		{"IncompleteConditions","Neste modelo, faltam partes de condições. Cada uma aparece como \"\u2026\".\nUma versão anterior do UnBBayes pode ter deixado essas partes fora do arquivo."},
+		{"IncompleteConditionLine","\u2022 {0} em {1}: {2}"},
+		{"IncompleteConditionsMore","\u2022 e mais {0}"},
+		{"IncompleteConditionsRepair","Escreva o que falta e salve o modelo. Até lá, uma pergunta que precise de uma dessas condições não pode ser respondida."},
+		{"IncompleteConditionInQuestion","Esta pergunta não pode ser respondida, porque falta uma parte da condição {0} em {1}: {2}. Escreva o que falta e pergunte de novo."},
+		{"IncompleteConditionsTitle","Condições incompletas"},
+		{"IncompleteConditionCut","(e mais)"},
 	};
 }

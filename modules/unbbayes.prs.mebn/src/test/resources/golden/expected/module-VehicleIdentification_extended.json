@@ -455,5 +455,5 @@
  ],
  "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
  "id": "module-VehicleIdentification_extended",
- "issues": []
+ "issues": ["#2419"]
 }

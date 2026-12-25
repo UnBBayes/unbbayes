@@ -6,7 +6,7 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.16-SNAPSHOT</version>
+	<version>1.2.17</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -15,9 +15,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
@@ -82,7 +81,7 @@
 		<!-- The released core this PR-OWL 2 release is pinned to (versioning.md section 8, #1504), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.50.0</unbbayes.core.release>
 		<!-- Felix 2.0 (embedded Protégé 4.1) needs these on Java 9+, as the core jar's manifest gives them to
 			users (Add-Opens, issue #585). Surefire passes argLine to the forked test JVM. -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
@@ -128,7 +127,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.23.3-SNAPSHOT</version>
+				<version>1.24.0</version>
 			</dependency>
 			
 			<dependency>
@@ -405,7 +404,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -432,12 +431,6 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Protégé Based Ontology Editor, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 	<scm>
 		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>

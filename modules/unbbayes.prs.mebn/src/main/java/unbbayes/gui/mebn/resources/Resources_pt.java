@@ -45,6 +45,7 @@ public class Resources_pt extends GuiResources_pt {
 	{	
 
 
+		{"nameStartsWithDigit", "Um nome não pode começar com um dígito: o modelo salvo não poderia ser aberto de novo. Comece com uma letra ou _."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Editor padrão de MTheory"},
 		{"MEBNModuleName" , "Rede Bayesiana Multi-Entidade"},
@@ -60,6 +61,20 @@ public class Resources_pt extends GuiResources_pt {
 		{"selectEntityFirst","Selecione uma entidade para a qual se deseja adicionar uma nova entidade"},
 		{"removingEntityWarning","Remover esta entidade tamb�m remover� todos os seus descendentes. Deseja Continuar?"},
 		{"removeRootWarning","Root node cannot be removed!"},
+		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "Estes n\u00f3s de contexto t\u00eam {0} em suas f\u00f3rmulas:"},
+		{"formulaOfContextNode", "- {0} em {1}: {2}"},
+		{"moreFormulas", "- e mais {0}"},
+		{"tablesLeft", "{0} agora se chama {1}. Estas tabelas de probabilidade ainda dizem {0}, porque\nt\u00eam um erro ou porque o nome pode significar outra coisa nelas:"},
+		{"tableOfNode", "- {0} em {1}"},
+		{"tablesLeftRepair", "Corrija o nome nelas \u00e0 m\u00e3o."},
+		{"deleteAndRepair", "Estas f\u00f3rmulas ficar\u00e3o incompletas, e talvez n\u00e3o seja poss\u00edvel salvar o modelo\nat\u00e9 que voc\u00ea as altere ou exclua. Excluir mesmo assim?"},
+		{"deletedArgument", "{0} \u00e9 argumento de {1}.\nEstes n\u00f3s o usam e tamb\u00e9m v\u00e3o perder esse argumento:"},
+		{"deleteAndShorten", "Ainda ser\u00e1 poss\u00edvel salvar o modelo, mas o significado destes n\u00f3s vai mudar.\nExcluir mesmo assim?"},
+		{"deletedNodeOfInputs", "Estes n\u00f3s de entrada representam {0}\ne v\u00e3o ficar vazios:"},
+		{"deleteAnyway", "Excluir mesmo assim"},
+		{"cancelDeleting", "Cancelar"},
 		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
@@ -112,6 +127,7 @@ public class Resources_pt extends GuiResources_pt {
 		
 		// miscellaneous messages
 		{"selectOnlyOneEntry" , "Por favor, selecione somente um único elemento."},
+		{"stepsWithoutOrder", "Estes ainda não têm ordem. Mova um para cima ou para baixo para definir a ordem que você vê."},
 		
 		{"useNewLPDEditor" , "Usar novo editor de LPD (em teste)."},
 		

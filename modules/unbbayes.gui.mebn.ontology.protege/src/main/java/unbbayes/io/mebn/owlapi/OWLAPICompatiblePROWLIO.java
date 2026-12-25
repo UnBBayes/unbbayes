@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.protege.editor.owl.model.OWLModelManager;
 import org.semanticweb.HermiT.Reasoner;
@@ -45,6 +46,7 @@ import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.gui.InternalErrorDialog;
+import unbbayes.io.LoadWarning;
 import unbbayes.io.mebn.LoaderPrOwlIO;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
@@ -93,6 +95,8 @@ import unbbayes.prs.mebn.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
 import unbbayes.prs.mebn.ontology.IOWLClassExpressionParserFacade;
 import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.CheapInstanceRetrieval;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.DataValues;
 import unbbayes.util.Debug;
 
 /**
@@ -159,6 +163,9 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	private IPROWL2ModelUser prowlModelUserDelegator;
 	
 	private INonPROWLClassExtractor nonPROWLClassExtractor;
+
+	/** What the last call of {@link #loadMebn(File)} left out or read in another way (#3333). */
+	protected ReadingWarnings readingWarnings = new ReadingWarnings();
 	
 	private String hasResidentNodeObjectPropertyName = "hasResidentNode";
 	private String hasInputNodeObjectPropertyName = "hasInputNode";
@@ -231,6 +238,12 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	protected void addLocalIRIMappers(OWLOntologyManager manager) {
 	}
 
+	/** @see unbbayes.io.BaseIO#getLoadWarnings() */
+	@Override
+	public List<LoadWarning> getLoadWarnings() {
+		return this.readingWarnings.getAll();
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.MebnIO#loadMebn(java.io.File)
 	 */
@@ -238,7 +251,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			IOMebnException {
 //		System.gc();
 		// the main access point to ontologies is the OWLOntology and OWLOntologyManager (both from OWL API)
-		if (this.getLastOWLOntology()  == null) {
+		if (file != null || this.getLastOWLOntology() == null) { // the last ontology can be of another file (#3263)
 			// load ontology from file and set as active
 			try {
 				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
@@ -272,10 +285,12 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 					IRI prowlIRIHTTPS = IRI.create(getProwlOntologyNamespaceURI().replace("http://", "https://"));
 					manager.addIRIMapper(new SimpleIRIMapper(prowlIRIOriginal, prowlIRIHTTPS));
 				}
+				manager.addIRIMapper(new ModelFolderIRIMapper(file == null ? null : file.toURI())); // before the web (#2217)
 				// after the https mapper, so that local copies are asked first (#601)
 				this.addLocalIRIMappers(manager);
 				
 				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
+				OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 			} catch (OWLOntologyCreationException e) {
 				if (file != null) {
 					throw new IllegalArgumentException(file.toString(), e);
@@ -334,6 +349,8 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			Debug.println(this.getClass(), "There is no ontology to load...");
 			return;
 		}
+		
+		this.readingWarnings = new ReadingWarnings();
 		
 		// fill the storage implementor of MEBN (a reference to an object that loaded/saved the mebn last time)
 		mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(ontology));
@@ -746,12 +763,10 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		// try using reasoner first
 		try {
 			if (this.getLastOWLReasoner() != null) {
-				NodeSet<OWLNamedIndividual> individuals = this.getLastOWLReasoner().getInstances(owlClassExpression, false);	// obtain indirect individuals as well
-				if (individuals != null) {
-					ret.addAll(individuals.getFlattened());
-					// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
-					return ret;
-				}
+				// obtain indirect individuals as well, if possible without a reasoning task for each individual (#3628)
+				ret.addAll(CheapInstanceRetrieval.allInstances(owlClassExpression, this.getLastOWLReasoner()));
+				// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
+				return ret;
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -806,6 +821,9 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		// also add classes that are not in PR-OWL definition
 		subClassesOfObjectEntities.addAll(this.getNonPROWLClasses(ontology));
 		
+		Set<OWLClassExpression> entityClasses = new HashSet<OWLClassExpression>(subClassesOfObjectEntities);
+		int putBack = 0;	// how many classes in a row were put back at the end of the list
+		
 		// iterate on subclasses of object entities
 		while (!subClassesOfObjectEntities.isEmpty()) {
 			OWLClassExpression owlClassExpression = subClassesOfObjectEntities.remove(0);	// retrieve 1st element and delete it from list
@@ -832,21 +850,39 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 				Set<OWLClassExpression> ancestors = this.getOWLSuperclasses(owlClassExpression, ontology, true);	// true = direct parent
 				// disconsider owl:Thing
 				ancestors.remove(getLastOWLOntology().getOWLOntologyManager().getOWLDataFactory().getOWLThing());
+				// a class of PR-OWL itself is never an entity, so it isn't a parent either (#3333)
+				ancestors.retainAll(entityClasses);
 				// if the only direct ancestor was owl:Thing, then this is a root object entity right below owl:Thing (keep parent as null). Otherwise, there is a superclass
 				if (!(ancestors.isEmpty())) {
 					// TODO Current version allows only 1 superclass. Must allow multiple inheritance.
-					String superEntityName = this.extractName(ontology, ancestors.iterator().next().asOWLClass());	// extract the 1st parent
-					parentObjectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(superEntityName);
-					if (parentObjectEntity == null) {
-						// parent was not loaded yet. Load later
-						Debug.println(getClass(), objectEntityName + " has superclass " + superEntityName +". Attempting to load superclass before it.");
+					// the 1st parent that is loaded or will be: one that is no longer in the list never will (#3333)
+					OWLClass missing = null;
+					boolean wait = false;
+					for (OWLClassExpression ancestor : ancestors) {
+						parentObjectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(this.extractName(ontology, ancestor.asOWLClass()));
+						wait = parentObjectEntity == null && subClassesOfObjectEntities.contains(ancestor);
+						if (parentObjectEntity != null || wait) {
+							break;
+						}
+						missing = ancestor.asOWLClass();
+					}
+					// after a whole pass that loaded nothing, the classes wait for each other
+					if (wait && putBack <= subClassesOfObjectEntities.size()) {
+						Debug.println(getClass(), objectEntityName + " has a superclass that was not loaded yet. Attempting to load it first.");
 						subClassesOfObjectEntities.add(owlClassExpression);	// undo removal (add at end of list), so that it is considered after all root entities were handled.
+						putBack++;
 						continue;
 					}
+					if (parentObjectEntity == null) {
+						this.readingWarnings.add(ReadingWarnings.NO_PARENT, objectEntityName, this.extractName(ontology,
+								missing != null ? missing : ancestors.iterator().next().asOWLClass()));
+					}
 				}
+				putBack = 0;
 				
 				
-				if (!mebn.getNamesUsed().contains(objectEntityName)) {
+				// the name of an MFrag or of the model is no obstacle: the MEBN window allows it, and the file keeps them apart (#3333)
+				if (mebn.getObjectEntityContainer().getObjectEntityByName(objectEntityName) == null) {
 					// create object entity if it is not already used
 					ObjectEntity objectEntityMebn = mebn.getObjectEntityContainer().createObjectEntity(objectEntityName); 	
 					mapObjectEntityLabels.put(objectEntityMebn.getType().getName(), objectEntityMebn); 
@@ -868,9 +904,39 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			}
 		}	
 		
+		this.warnAboutSameTypes(entityClasses, ontology);
 		return mapObjectEntityLabels;
 	}
 	
+	/**
+	 * Names the types that the reasoner takes for one and the same, such as two that are each below the other (#3333).
+	 * It gives none of them as the parent of another, so they are read without the links between them.
+	 * Without a reasoner the parents come from the file, and {@link ReadingWarnings#NO_PARENT} names what is left out.
+	 *
+	 * @param entityClasses the classes that were read as types
+	 */
+	protected void warnAboutSameTypes(Set<OWLClassExpression> entityClasses, OWLOntology ontology) {
+		if (this.getLastOWLReasoner() == null) {
+			return;
+		}
+		Set<OWLClassExpression> named = new HashSet<OWLClassExpression>();
+		for (OWLClassExpression entityClass : entityClasses) {
+			if (entityClass == null || entityClass.isAnonymous() || named.contains(entityClass)) {
+				continue;
+			}
+			Set<OWLClass> same = new HashSet<OWLClass>(this.getLastOWLReasoner().getEquivalentClasses(entityClass).getEntities());
+			same.retainAll(entityClasses);
+			if (same.size() > 1) {
+				named.addAll(same);
+				Set<String> names = new TreeSet<String>();
+				for (OWLClass type : same) {
+					names.add(this.extractName(ontology, type));
+				}
+				this.readingWarnings.add(ReadingWarnings.SAME_TYPE, String.join(", ", names));
+			}
+		}
+	}
+
 	/**
 	 * Simply delegates to {@link #getNonPROWLClassExtractor()}
 	 * @see unbbayes.io.mebn.owlapi.INonPROWLClassExtractor#getNonPROWLClasses(org.semanticweb.owlapi.model.OWLOntology)
@@ -1282,7 +1348,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			// this ontology has this object property and it is not anonymous
 			try {
 				if (this.getLastOWLReasoner() != null) {
-					return this.getLastOWLReasoner().getDataPropertyValues(individual.asOWLNamedIndividual(), property.asOWLDataProperty());
+					return DataValues.of(individual.asOWLNamedIndividual(), property.asOWLDataProperty(), this.getLastOWLReasoner());
 				}
 				return individual.getDataPropertyValues(property, ontology);
 			} catch (Exception e) {
@@ -2191,6 +2257,10 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			
 			mebnEntity = mebn.getObjectEntityContainer().getObjectEntityByName(this.extractName(ontology, (OWLEntity)subclassExpression));
 			
+			if (mebnEntity == null) {
+				continue;	// loadObjectEntity left this class out, and said so (#3333)
+			}
+			
 			// handle entities closer to root later
 			boolean isAllChildrenHandled = true;	// if all children were already handled, then handle this entity. Otherwise, leave it for later
 			for (ObjectEntity childEntity : mebn.getObjectEntityContainer().getChildrenOfObjectEntity(mebnEntity)) {
@@ -2377,6 +2447,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		for(ContextNode context: mapTopLevelContextNodes.values()){
 			context.setFormulaTree(buildFormulaTree(context)); 
 		}
+		Conditions.warnAboutMissingParts(mebn, this.readingWarnings);
 	}
 	
 	/**
@@ -2452,7 +2523,12 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			
 			List<Argument> argumentList = putArgumentListInOrder(contextNode.getArgumentList()); 
 		  		    
-		    for(Argument argument: argumentList){
+		    for(Argument argument: Conditions.inPlaces(builtIn, argumentList)){
+		    	if (argument == null || argument.getOVariable() == null && argument.getArgumentTerm() == null
+						&& argument.getEntityTerm() == null) { // the file has nothing at this place (#3564)
+					nodeFormulaRoot.addChild(Conditions.missing(nodeFormulaRoot, nodeFormulaRoot.getChildren().size()));
+					continue;
+				}
 		    	if(argument.getOVariable()!= null){
 		    		OrdinaryVariable ov = argument.getOVariable(); 
 		    		nodeFormulaChild = this.getMEBNFactory().createNodeFormulaTree(ov.getName(), EnumType.OPERAND, EnumSubType.OVARIABLE, ov); 
@@ -2972,9 +3048,16 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	/**
 	 * 
 	 * This is the ontology used by this class in the last time {@link #loadMebn(File)} was called.
+	 * A reasoner or a parser of expressions that belongs to another ontology is forgotten.
 	 * @param lastOWLOntology the lastOWLOntology to set
 	 */
 	public void setLastOWLOntology(OWLOntology lastOWLOntology) {
+		if (this.lastOWLOntology != lastOWLOntology) { // these would answer about the other ontology (#3263)
+			if (this.owlReasoner != null && this.owlReasoner.getRootOntology() != lastOWLOntology) {
+				this.setLastOWLReasoner(null);
+			}
+			this.setOwlClassExpressionParserDelegator(null); // a new one is made when it is needed
+		}
 		this.lastOWLOntology = lastOWLOntology;
 	}
 
@@ -3255,7 +3338,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	public void save(File output, Graph net) throws IOException {
 		
 		if (net instanceof MultiEntityBayesianNetwork) {
-			this.saveMebn(output, (MultiEntityBayesianNetwork)net);
+			super.save(output, net); // calls saveMebn, and tells the model that it was saved (#3068)
 		} else {
 			throw new IOException(net + " is not an instance of MultiEntityBayesianNetwork" );
 		}

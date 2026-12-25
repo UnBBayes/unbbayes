@@ -313,5 +313,5 @@
  ],
  "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
  "id": "module-VehicleIdentification",
- "issues": []
+ "issues": ["#2419"]
 }

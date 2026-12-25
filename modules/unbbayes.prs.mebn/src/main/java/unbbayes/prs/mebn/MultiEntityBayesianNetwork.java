@@ -2,11 +2,13 @@ package unbbayes.prs.mebn;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -76,6 +78,13 @@ public class MultiEntityBayesianNetwork extends Network {
     /** This is lazily instantiated at {@link #getGeneratedSSBNs()} */
 	private Set<SSBN> generatedSSBNs = null;
 
+	/** What the model held when it was opened, created or last saved; null while nobody asked to know its changes. */
+	private transient MTheoryContent savedContent;
+
+	private transient Consumer<String> saveNotices;
+
+	private transient List<String> openingNotices;
+
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
 	 * @param name The name of the MEBN.
@@ -101,6 +110,92 @@ public class MultiEntityBayesianNetwork extends Network {
 		}
 	}
 	
+	/*------------------------ Unsaved changes ------------------------------*/
+
+	/**
+	 * Takes the model as it is now as the one without unsaved changes, unless that is known already. An editor calls it when it
+	 * opens a model. A second editor of the same model changes nothing here, so changes stay unsaved when a model moves
+	 * from one window to another (#3068).
+	 */
+	public void startTrackingChanges() {
+		if (savedContent == null) {
+			savedContent = contentNow();
+			if (savedContent.equals(MTheoryContent.unknown())) {
+				// nothing could tell a later change, so it counts as changed until it is saved (#3314)
+				savedContent = MTheoryContent.neverSaved();
+			}
+		}
+	}
+
+	/**
+	 * Call after the model was written to a file, if that worked. The file formats do it in
+	 * {@link unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)}.
+	 * <p>
+	 * An .owl file doesn't keep where the nodes are drawn, and it still counts as saved: the main window can't say why it would
+	 * ask again.
+	 */
+	public void markSaved() {
+		savedContent = contentNow();
+	}
+
+	/**
+	 * Sets who hears what the user should check after this model was saved, such as steps that had no order (#3550). A window shows
+	 * it. Without a call to this method it goes to the error stream.
+	 *
+	 * @param saveNotices gets a text in the user's language; null for the error stream
+	 */
+	public void setSaveNotices(Consumer<String> saveNotices) {
+		this.saveNotices = saveNotices;
+	}
+
+	/** For the file formats: passes on what the user should check in the file that was just written. */
+	public void giveSaveNotice(String text) {
+		if (saveNotices == null) {
+			System.err.println(text);
+		} else {
+			saveNotices.accept(text);
+		}
+	}
+
+	/** For the file formats: keeps what the user should know about the file this model was opened from. It goes to the error stream too. */
+	public void addOpeningNotice(String text) {
+		if (openingNotices == null) {
+			openingNotices = new ArrayList<String>();
+		}
+		openingNotices.add(text);
+		System.err.println(text);
+	}
+
+	/**
+	 * What was missing in the file this model was opened from, such as steps without a place in the order (#3584). A window shows it.
+	 *
+	 * @return texts in the user's language; empty for a complete file
+	 */
+	public List<String> getOpeningNotices() {
+		return openingNotices == null ? Collections.<String>emptyList() : Collections.unmodifiableList(openingNotices);
+	}
+
+	/**
+	 * Whether closing would lose something the user changed: it compares what the files keep of the model with how it was when it
+	 * was opened, created or last saved. Findings, the knowledge base and generated networks don't count, because those files
+	 * don't have them.
+	 *
+	 * @return true if there are unsaved changes; false if there are none or nobody called {@link #startTrackingChanges()}
+	 */
+	public boolean hasUnsavedChanges() {
+		return savedContent != null && !contentNow().equals(savedContent);
+	}
+
+	/** @return what the model holds; a model that can't be read counts as changed, so that nothing is lost silently */
+	private MTheoryContent contentNow() {
+		try {
+			return MTheoryContent.of(this);
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Could not read the model to tell its changes", e);
+			return MTheoryContent.unknown();
+		}
+	}
+
 	/*------------------------ Names of objects in this MTheory ------------*/
 	public Set<String> getNamesUsed(){
 		return namesUsed; 
@@ -559,6 +654,21 @@ public class MultiEntityBayesianNetwork extends Network {
 	    
 		// TODO check if we need to remove edge containing node, if there is
 	    
+	}
+
+	/**
+	 * Takes this very object out, also when another node has its name. {@link #removeNode(Node)} goes by the name, and could
+	 * take the other one.
+	 * @see MFrag#takeOut(Node)
+	 */
+	void takeOut(Node node) {
+		if (nodeList.removeIf(one -> one == node)) {
+			node.removeNodeNameChangedListener(nodeNameChangedListener);
+			nodeIndexes.clear();
+			for (int i = 0; i < nodeList.size(); i++) {
+				nodeIndexes.putIfAbsent(nodeList.get(i).getName(), i); // the first of two with one name is the one that counts
+			}
+		}
 	}
 
 	/**

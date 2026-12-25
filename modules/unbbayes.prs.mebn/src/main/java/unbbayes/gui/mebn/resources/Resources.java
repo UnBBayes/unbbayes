@@ -42,6 +42,7 @@ public class Resources extends GuiResources {
 	 */
 	static final Object[][] contents =
 	{	
+		{"nameStartsWithDigit", "A name can't start with a digit: the saved model could not be opened again. Put a letter or _ first."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Default MTheory Editor"},
 		{"MEBNModuleName" , "Multi Entity Bayesian Network"},
@@ -57,6 +58,20 @@ public class Resources extends GuiResources {
 		{"selectEntityFirst","First select a Entity that you want to add a Child"},
 		{"removingEntityWarning","Removing this node will also remove all its descendants. Continue?"},
 		{"removeRootWarning","Root node cannot be removed!"},
+		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "These context nodes have {0} in their formulas:"},
+		{"formulaOfContextNode", "- {0} in {1}: {2}"},
+		{"moreFormulas", "- and {0} more"},
+		{"tablesLeft", "{0} is now called {1}. These probability tables still say {0}, because\nthey have an error or the name could mean something else there:"},
+		{"tableOfNode", "- {0} in {1}"},
+		{"tablesLeftRepair", "Please correct the name in them by hand."},
+		{"deleteAndRepair", "These formulas will be incomplete, and the model may not be saved\nuntil you change or delete them. Delete anyway?"},
+		{"deletedArgument", "{0} is an argument of {1}.\nThese nodes use it, and will lose that argument too:"},
+		{"deleteAndShorten", "The model can still be saved, but these nodes will say something else.\nDelete anyway?"},
+		{"deletedNodeOfInputs", "These input nodes stand for {0},\nand will be empty:"},
+		{"deleteAnyway", "Delete anyway"},
+		{"cancelDeleting", "Cancel"},
 		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
@@ -109,6 +124,7 @@ public class Resources extends GuiResources {
 		
 		// miscellaneous messages
 		{"selectOnlyOneEntry" , "Please, select only one entry"},
+		{"stepsWithoutOrder", "These have no order yet. Move one up or down to set the order you see."},
 		
 		{"useNewLPDEditor" , "Use new LPD script editor (under test)."},
 		

@@ -128,6 +128,18 @@ public class ContradictingFindingsTest {
 		}
 	}
 
+	/**
+	 * As {@link #check}, to 1e-6, for an answer that either precision may give: the double-precision check has it on every core, and
+	 * a core that keeps the state itself (#2923) leaves it to the floats.
+	 */
+	private static void checkEitherPrecision(double[] prior, int[] counts, Order order) throws Exception {
+		Answer a = ask(prior, counts, order);
+		String what = Arrays.toString(counts) + " reports, " + order + ", " + a.getPrecision() + ": " + Arrays.toString(a.getMarginals());
+		assertEquals(what, Arrays.asList(STATES), a.getStates());
+		assertArrayEquals(what, closedForm(prior, counts), a.getMarginals(), 1e-6);
+		assertTrue(what, Arrays.asList("float32", "float64").contains(a.getPrecision()));
+	}
+
 	/** Three states that the findings leave equally likely, and two (the third is ruled out by its prior) that they leave at 3 and 97 %. */
 	private static void checkBoth(int n, Order order, String precision) throws Exception {
 		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { n, n, n }, order, precision);
@@ -145,7 +157,7 @@ public class ContradictingFindingsTest {
 	/** The floats lose a state and still add up to 1: [0, 0.5, 0.5] at 15 of each kind, in blocks. */
 	@Test
 	public void aStateTheFloatsLoseIsNotLost() throws Exception {
-		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 15, 15, 15 }, Order.BLOCKS, "float64");
+		checkEitherPrecision(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 15, 15, 15 }, Order.BLOCKS);
 		for (int n : new int[] { 15, 35, 50 }) {
 			for (Order order : Order.values()) {
 				checkBoth(n, order, null); // in some orders the floats are right, and either answer will do
@@ -156,7 +168,7 @@ public class ContradictingFindingsTest {
 	/** Past about 155 of each kind the ratio between two states leaves the range of doubles too. {@link LogPosteriorTest} has more cases. */
 	@Test
 	public void aStateRescaledDoublesWouldLoseIsNotLost() throws Exception {
-		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 400, 400, 400 }, Order.BLOCKS, "float64");
+		checkEitherPrecision(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 400, 400, 400 }, Order.BLOCKS);
 	}
 
 	/** Findings that all agree are not improbable, but the other states leave the range of floats: 100 give NaN there (#2926). */
@@ -242,11 +254,41 @@ public class ContradictingFindingsTest {
 					new SoftEvidenceEntity("evidence", new ArrayList<Float>(Arrays.asList(0.9f, 0.05f, 0.05f)), likelihood), m.getMebn()));
 			Answer a = HeadlessMebn.query(m, Collections.<Finding>emptyList(), Collections.singletonList(new Question("ObjectType", "Obj1")),
 					new Options()).getAnswers().get(0);
-			// a likelihood multiplies the prior; soft evidence is the posterior itself
-			double[] expected = likelihood ? new double[] { 0.09 / 0.135, 0.04 / 0.135, 0.005 / 0.135 } : new double[] { 0.9, 0.05, 0.05 };
+			// a likelihood multiplies what the reports of the object's speed say (#3481); soft evidence is the posterior itself
+			double[] reports = HeadlessMebnTest.OBJ1; // derived by hand in VehicleIdentificationByHandTest, with this same prior
+			double sum = reports[0] * 0.9 + reports[1] * 0.05 + reports[2] * 0.05;
+			double[] expected = likelihood ? new double[] { reports[0] * 0.9 / sum, reports[1] * 0.05 / sum, reports[2] * 0.05 / sum }
+					: new double[] { 0.9, 0.05, 0.05 };
 			assertArrayEquals("likelihood " + likelihood + ": " + Arrays.toString(a.getMarginals()), expected, a.getMarginals(), 1e-6);
 			assertEquals("float32", a.getPrecision());
 		}
+	}
+
+	/**
+	 * A state that is possible never reads 0, on any core (#3190). 25 reports that agree leave the other two states near 1e-50, which no
+	 * float holds. The floats 1, 0, 0 are well within the tolerance, so only the zeros show that the double-precision answer is needed.
+	 */
+	@Test
+	public void aPossibleStateIsNotZero() throws Exception {
+		double[] prior = { 0.2, 0.3, 0.5 };
+		int[] counts = { 25, 0, 0 };
+		double[] expected = closedForm(prior, counts);
+		Answer a = ask(prior, counts, Order.BLOCKS);
+		assertEquals(Arrays.toString(a.getMarginals()), "float64", a.getPrecision());
+		for (int s = 0; s < expected.length; s++) {
+			// the tables are floats, so 25 reports carry their rounding 25 times
+			assertEquals(STATES[s] + ": " + Arrays.toString(a.getMarginals()), 1, a.getMarginals()[s] / expected[s], 1e-4);
+		}
+	}
+
+	/** Every other answer stays the floats': one whose small states a float holds, and one with a state the model rules out, which is 0. */
+	@Test
+	public void anImpossibleStateStaysZeroInTheFloatsAnswer() throws Exception {
+		Answer small = ask(new double[] { 0.2, 0.3, 0.5 }, new int[] { 5, 0, 0 }, Order.BLOCKS);
+		assertEquals(Arrays.toString(small.getMarginals()), "float32", small.getPrecision());
+		Answer ruledOut = ask(new double[] { 0.5, 0.5, 0 }, new int[] { 1, 0, 0 }, Order.BLOCKS);
+		assertEquals(Arrays.toString(ruledOut.getMarginals()), "float32", ruledOut.getPrecision());
+		assertEquals(0, ruledOut.getMarginals()[2], 0);
 	}
 
 	/** When the second pass cannot run, floats that look normal are not returned: 0.5, 0.5 and 0 add up to 1 and are wrong. */

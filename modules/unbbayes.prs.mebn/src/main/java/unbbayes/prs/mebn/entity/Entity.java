@@ -176,6 +176,24 @@ public abstract class Entity implements Comparable<Entity>{
 	}
 	
 	/**
+	 * A quick look at how a name starts, so that {@link #compareTo(Entity)} doesn't pay for an exception each time it
+	 * compares names that are not numbers, which is most of them (#2617).
+	 * @return false only if {@link Float#parseFloat(String)} refuses the name
+	 */
+	static boolean mayBeNumber(String name) {
+		int start = 0;
+		while (start < name.length() && name.charAt(start) <= ' ') {
+			start++;	// parseFloat trims the name
+		}
+		if (start == name.length()) {
+			return false;
+		}
+		char first = name.charAt(start);
+		return (first >= '0' && first <= '9') || first == '.' || first == '-' || first == '+'
+				|| name.startsWith("NaN", start) || name.startsWith("Infinity", start);
+	}
+
+	/**
 	 * If label/name is numeric, order by numeric order.
 	 * Otherwise, order by alphabetic order
 	 */
@@ -192,17 +210,19 @@ public abstract class Entity implements Comparable<Entity>{
 		}
 		
 		// check if it's a number
-		try {
-			float subtraction = Float.parseFloat(this.getName()) - Float.parseFloat(ent.getName());
-			if (subtraction < 0) {
-				return -1;
-			} else if (subtraction > 0) {
-				return 1;
-			} else {
-				return 0;
+		if (mayBeNumber(this.getName()) && mayBeNumber(ent.getName())) {
+			try {
+				float subtraction = Float.parseFloat(this.getName()) - Float.parseFloat(ent.getName());
+				if (subtraction < 0) {
+					return -1;
+				} else if (subtraction > 0) {
+					return 1;
+				} else {
+					return 0;
+				}
+			} catch (Exception e) {
+				// at least one of the entities is not a number
 			}
-		} catch (Exception e) {
-			// at least one of the entities is not a number
 		}
 		
 		// alphabetic order of name
