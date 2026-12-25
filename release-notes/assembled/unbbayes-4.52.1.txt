@@ -1,3 +1,4 @@
+==== release-notes/unbbayes/3686.fix.md
 Likelihood evidence and new probabilities on several nodes: when you changed or removed the evidence of one node, the
 evidence of another could stop counting, without a message. The same could happen after some evidence was refused as
 impossible. The probabilities are right now, in the window and in plug-ins.
