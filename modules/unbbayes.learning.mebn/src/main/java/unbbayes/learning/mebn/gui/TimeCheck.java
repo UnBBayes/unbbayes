@@ -82,7 +82,9 @@ final class TimeCheck {
 	}
 
 	/** How long the choices must stay as they are before the program is asked. */
-	private static final int PAUSE_MILLIS = 300;
+	static final int USUAL_PAUSE_MILLIS = 300;
+	/** The tests don't wait. */
+	static volatile int pauseMillis = USUAL_PAUSE_MILLIS;
 	private static final int LEAVE_SECONDS = 10;
 	/** When UnBBayes ends, nobody closes their pages. */
 	private static final Set<TimeCheck> OPEN = Collections.synchronizedSet(new LinkedHashSet<TimeCheck>());
@@ -186,7 +188,7 @@ final class TimeCheck {
 				Estimate found = null;
 				File file = null;
 				try {
-					Thread.sleep(PAUSE_MILLIS);
+					Thread.sleep(pauseMillis);
 					if (now == turn && program != null) {
 						file = File.createTempFile("mebn-learning-choices", ".json"); // only this user can read it
 						Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));

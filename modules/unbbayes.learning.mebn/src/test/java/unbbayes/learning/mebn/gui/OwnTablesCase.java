@@ -50,6 +50,7 @@ public abstract class OwnTablesCase {
 
 	@Before
 	public void setUp() throws Exception {
+		TimeCheck.pauseMillis = 0; // about 70 pauses of the tests of Columns took more than half of their time (#3628)
 		prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
 		File bin = tmp.newFolder("bin");
 		File program = new File(bin, System.getProperty("os.name").startsWith("Windows") ? "mebn-learning.exe" : "mebn-learning");
@@ -81,6 +82,7 @@ public abstract class OwnTablesCase {
 		until(() -> now() == null); // the program has ended, and the folder can be removed
 		until(() -> !words.getString("readingRuns").equals(((JLabel) Ui.named(((Container) startPage()), "startStatus")).getText()));
 		prefs.removeNode();
+		TimeCheck.pauseMillis = TimeCheck.USUAL_PAUSE_MILLIS;
 	}
 
 	Component startPage() throws Exception {
