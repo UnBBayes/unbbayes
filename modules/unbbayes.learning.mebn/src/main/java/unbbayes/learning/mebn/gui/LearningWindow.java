@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
@@ -30,6 +31,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 
 import org.json.JSONException;
@@ -119,6 +121,8 @@ public final class LearningWindow extends JPanel {
 	/** What a check of the learner starts from, while its page <i>Set up</i> was opened; else null. */
 	private CheckSetup setup;
 	private SetupPage setupPage;
+	/** The reading of the earlier runs that counts: the last one. */
+	private SwingWorker<EarlierRuns, Void> earlier;
 	/** The user's tables, when the open run learns from them; else null. */
 	private TablesCheck tables;
 	private DataPage data;
@@ -232,6 +236,31 @@ public final class LearningWindow extends JPanel {
 		check.ask();
 	}
 
+	/** Reads what the finished runs on this model gave: each time the page is shown and when a run ends, since a run may have ended meanwhile. */
+	private void readEarlier(final CheckSetup check) {
+		earlier = new SwingWorker<EarlierRuns, Void>() {
+			@Override
+			protected EarlierRuns doInBackground() {
+				return new EarlierRuns(check.getModel(), folders.list());
+			}
+
+			@Override
+			protected void done() {
+				if (earlier != this) {
+					return; // a later reading knows more
+				}
+				try {
+					check.setEarlier(get());
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				} catch (ExecutionException e) { // the page is complete without them
+					System.err.println("MEBN Learning: could not read the earlier runs: " + e.getCause());
+				}
+			}
+		};
+		earlier.execute();
+	}
+
 	private void closeSetup() {
 		if (setup != null) {
 			setup.close();
@@ -289,6 +318,7 @@ public final class LearningWindow extends JPanel {
 				refreshFoot();
 			}
 		});
+		readEarlier(check);
 		return setupPage;
 	}
 
@@ -968,6 +998,8 @@ public final class LearningWindow extends JPanel {
 						start.refresh(); // Recent says how it ended
 					} else if (review != null && card == null && model.getRun() != StepState.RUNNING) {
 						show(step); // it may have learned from the same tables, and then this one can be learned again now
+					} else if (setupPage != null && model.getRun() != StepState.RUNNING) {
+						readEarlier(setup); // it may be one on the same model
 					}
 				}
 			});

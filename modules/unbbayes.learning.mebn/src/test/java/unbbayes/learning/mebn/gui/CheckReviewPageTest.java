@@ -202,6 +202,9 @@ public class CheckReviewPageTest {
 		assertEquals("the picture has two of the four", "Not learnable 2", say.legend().get(null));
 		assertEquals("and this names the other two", "Not in the picture: 2 of these arcs. One end isn't an attribute to learn, or has no name.", say.notes().get(say.notes().size() - 1));
 		assertEquals("as a whole", 1, words(report()).notes().size());
+		report.getJSONObject("structure").put("not_given", new JSONArray().put("Owner"));
+		assertTrue("right after these arcs", words(report).notes().get(1).startsWith("Not in the picture"));
+		assertTrue(words(report).notes().get(2).startsWith("This population doesn't give Owner."));
 
 		cannot.remove(1);
 		cannot.remove(0);
@@ -248,6 +251,15 @@ public class CheckReviewPageTest {
 				labels((java.awt.Container) c, all);
 			}
 		}
+	}
+
+	@Test
+	public void anOlderReportDoesntSayWhichArcsCantBeLearned() throws Exception {
+		JSONObject report = report();
+		report.getJSONObject("structure").remove("unstated_arcs"); // the program of 0.2.0 has only their number
+		CheckReviewWords say = words(report);
+		assertEquals(2, say.model.results.notLearnableCount);
+		assertEquals("one may lead to it in the original", "No arc leads to it.", say.noArcs("Region.Weather"));
 	}
 
 	@Test

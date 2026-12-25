@@ -56,6 +56,7 @@ final class CheckSetup {
 	/** Whether the arcs that can't be learned are listed. */
 	boolean reasonsOpen;
 	private Answer answer = new Answer();
+	private EarlierRuns earlier;
 	private Runnable changed;
 	private volatile int turn;
 	private volatile PipelineProcess going;
@@ -125,6 +126,18 @@ final class CheckSetup {
 
 	E2eRequest request() {
 		return new E2eRequest(model, population, seed, getFolder());
+	}
+
+	/** @return the earlier runs on this model, or null while they are read */
+	EarlierRuns getEarlier() {
+		return earlier;
+	}
+
+	void setEarlier(EarlierRuns earlier) {
+		this.earlier = earlier;
+		if (changed != null) {
+			changed.run();
+		}
 	}
 
 	// ---- what the program says

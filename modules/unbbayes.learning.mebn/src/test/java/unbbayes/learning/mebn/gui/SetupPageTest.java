@@ -107,7 +107,7 @@ public class SetupPageTest extends OwnTablesCase {
 	public void itSaysWhatThePopulationLeavesOut() throws Exception {
 		check("VehicleIdentification.ubf", "ok");
 		population("no-links.json");
-		assertEquals("This population doesn't give Location, ReportedObject and ReportedRegion. They are drawn like attributes, so they link nothing.", text("notGiven"));
+		assertEquals("This population doesn't give Location, ReportedObject and ReportedRegion. Their values are drawn like those of attributes, so they link nothing.", text("notGiven"));
 		assertEquals("The learner can express 1 of the 8 arcs.", text("learnable"));
 		assertTrue(canClick("main"));
 		population("one-link-missing.json");
@@ -454,5 +454,228 @@ public class SetupPageTest extends OwnTablesCase {
 		} finally {
 			going.remove(dir.getAbsoluteFile());
 		}
+	}
+
+	// ---- what more data buys
+
+	private static void write(File to, String text) throws Exception {
+		java.nio.file.Files.write(to.toPath(), text.getBytes("UTF-8"));
+	}
+
+	/** Writes the two files of a model. */
+	private void model(String name, String ubf, String owl) throws Exception {
+		write(root(name + ".ubf"), "[File]\nPrOwl=\"" + name + ".owl\"\n" + ubf);
+		write(root(name + ".owl"), owl);
+	}
+
+	/** A finished run on such a model, the newest of the list. Its report has the first arcs of the real one as recovered, and the others as missed. */
+	private File earlier(String name, String ubf, String owl, long seed, int objects, int recovered) throws Exception {
+		File dir = tmp.newFolder(name);
+		write(new File(dir, "original.ubf"), "[File]\nPrOwl=\"original.owl\"\n" + ubf);
+		write(new File(dir, "original.owl"), owl);
+		write(new File(dir, "run.json"), new JSONObject().put("seed", seed).put("population", new JSONObject().put("sha256", "p" + objects)).put("learner", new JSONObject().put("max_parents", 2))
+				.put("sizes", new JSONObject().put("Region", 60).put("Object", objects).put("Report", objects).put("TimeStep", 2).put("Object_TimeStep", 2 * objects)).toString());
+		JSONObject report = new JSONObject(new org.json.JSONTokener(getClass().getResourceAsStream("/compare/vehicle-400.json")));
+		org.json.JSONArray arcs = new org.json.JSONArray();
+		for (int i = 0; i < 6; i++) {
+			arcs.put(new JSONObject().put("parent", "P" + i).put("child", "C").put("path", "steps:1").put("status", i < recovered ? "in_both" : "missing"));
+		}
+		report.getJSONObject("structure").put("arcs", arcs);
+		report.getJSONObject("summary").getJSONObject("parameters").put("tv_mean", 1.0 / objects);
+		write(new File(dir, "report.json"), report.toString());
+		things(dir, "Region", "Object", "Report", "TimeStep");
+		new RunFolders(root("runs.jsonl")).add(LearningPaths.CHECK, dir, "V", null);
+		return dir;
+	}
+
+	/** The mapping of a run names each thing of its population with its type. */
+	private void things(File run, String... types) throws Exception {
+		JSONObject entities = new JSONObject();
+		for (String type : types) {
+			entities.put(type.toLowerCase() + 1, new org.json.JSONArray().put(type).put(0)).put(type.toLowerCase() + 2, new org.json.JSONArray().put(type).put(1));
+		}
+		write(new File(run, "mapping.json"), new JSONObject().put("entities", entities).toString());
+	}
+
+	private void change(File json, String key, Object value) throws Exception {
+		write(json, new JSONObject(new String(java.nio.file.Files.readAllBytes(json.toPath()), "UTF-8")).put(key, value).toString());
+	}
+
+	/** @return the cells of the card, or null without a card */
+	private List<String> moreData() throws Exception {
+		until(() -> {
+			java.lang.reflect.Field f = LearningWindow.class.getDeclaredField("setup");
+			f.setAccessible(true);
+			return ((CheckSetup) f.get(w)).getEarlier() != null;
+		});
+		return on(() -> {
+			java.awt.Container table = (java.awt.Container) Ui.named(w, "moreData");
+			if (table == null) {
+				return null;
+			}
+			List<String> cells = new ArrayList<String>();
+			for (java.awt.Component line : table.getComponents()) {
+				StringBuilder row = new StringBuilder();
+				for (java.awt.Component c : ((java.awt.Container) line).getComponents()) {
+					row.append(c instanceof JLabel ? (row.length() == 0 ? "" : " | ") + ((JLabel) c).getText() : "");
+				}
+				cells.add(row.toString());
+			}
+			return cells;
+		});
+	}
+
+	@Test
+	public void earlierRunsShowWhatMoreDataBuys() throws Exception {
+		model("V", "a", "owl");
+		earlier("r400", "a", "owl", 7, 400, 4);
+		check("V.ubf", "ok");
+		assertNull("one run has nothing to be compared with", moreData());
+		earlier("r60", "a", "owl", 7, 60, 2);
+		click("startPage");
+		check("V.ubf", "ok");
+		assertEquals("[Object | Arcs recovered | Probabilities, 60 | 2 of 6 | 2% away, 400 | 4 of 6 | under 1% away]", moreData().toString());
+		assertEquals("On this model, with seed 7:", text("moreDataLine"));
+		assertHas("What more data buys", "From your earlier runs.");
+		String tips = on(() -> {
+			java.awt.Container least = (java.awt.Container) ((java.awt.Container) Ui.named(w, "moreData")).getComponent(1);
+			return ((JLabel) least.getComponent(0)).getToolTipText() + " " + ((JLabel) least.getComponent(4)).getToolTipText();
+		});
+		assertTrue(tips, plain(tips).startsWith("Object 60, Region 60, Report 60, TimeStep 2 Average over "));
+		assertTrue(tips, tips.contains("How much probability would have to move"));
+	}
+
+	@Test
+	public void runsWithSeveralSeedsSayWhich() throws Exception {
+		model("V", "a", "owl");
+		earlier("one", "a", "owl", 7, 400, 4);
+		earlier("again", "a", "owl", 7, 400, 4);
+		check("V.ubf", "ok");
+		assertNull("the same again has the same result", moreData());
+		earlier("other", "a", "owl", 1234, 400, 5);
+		click("startPage");
+		check("V.ubf", "ok");
+		assertEquals("Object | Seed | Arcs recovered | Probabilities", moreData().get(0));
+		assertEquals("On this model:", text("moreDataLine"));
+		assertTrue(moreData().get(1), moreData().get(1).startsWith("400 | 7 | 4 of 6 | "));
+		assertTrue(moreData().get(2), moreData().get(2).startsWith("400 | 1234 | 5 of 6 | "));
+		assertEquals(3, moreData().size());
+	}
+
+	@Test
+	public void theThingThatTellsTheRunsApartIsNamed() throws Exception {
+		model("V", "a", "owl");
+		for (int regions : new int[] { 60, 10 }) {
+			File dir = earlier("r" + regions, "a", "owl", 7, 400, 4);
+			change(new File(dir, "run.json"), "population", new JSONObject().put("sha256", "p" + regions));
+			change(new File(dir, "run.json"), "sizes", new JSONObject().put("Actor", regions / 10).put("Object", 400).put("Region", regions));
+			things(dir, "Actor", "Object", "Region");
+		}
+		check("V.ubf", "ok");
+		assertEquals("Region | Arcs recovered | Probabilities", moreData().get(0));
+		assertTrue(moreData().get(1), moreData().get(1).startsWith("10 | "));
+	}
+
+	@Test
+	public void onlyRunsThatCanBeComparedCount() throws Exception {
+		model("V", "a", "owl");
+		earlier("old", "a", "owl", 7, 90, 3);
+		File other = earlier("deeper", "a", "owl", 7, 100, 3);
+		change(new File(other, "run.json"), "learner", new JSONObject().put("max_parents", 3));
+		earlier("ubfChanged", "b", "owl", 7, 110, 3);
+		earlier("owlChanged", "a", "OWL", 7, 120, 3);
+		File broken = earlier("broken", "a", "owl", 7, 130, 3);
+		write(new File(broken, "report.json"), "{}");
+		assertTrue(new File(earlier("stopped", "a", "owl", 7, 140, 3), "report.json").delete());
+		assertTrue(new File(earlier("noOriginal", "a", "owl", 7, 150, 3), "original.owl").delete());
+		File old = earlier("without", "a", "owl", 7, 160, 3); // the report of mebn-learning 0.2.0 has no averages
+		JSONObject report = new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(old, "report.json").toPath()), "UTF-8"));
+		report.remove("summary");
+		write(new File(old, "report.json"), report.toString());
+		check("V.ubf", "ok");
+		assertEquals("[Object | Arcs recovered | Probabilities, 90 | 3 of 6 | 1% away, 160 | 3 of 6 | \u2013]", moreData().toString());
+	}
+
+	/** The sizes are those of a real run of the procurement model. */
+	@Test
+	public void relationsAreNoThings() throws Exception {
+		model("V", "a", "owl");
+		for (int more : new int[] { 0, 1 }) {
+			File dir = earlier("r" + more, "a", "owl", 7, 400, 4);
+			change(new File(dir, "run.json"), "population", new JSONObject().put("sha256", "p" + more));
+			change(new File(dir, "run.json"), "sizes", new JSONObject().put("Enterprise", 3).put("Person", 4 + more).put("Public_Agency", 2).put("Public", 1).put("Person_Enterprise", 12 + 3 * more)
+					.put("isMemberOfCommittee", 40 + more).put("livesAtSameAddress", 2));
+			things(dir, "Enterprise", "Person", "Public_Agency", "Public");
+		}
+		check("V.ubf", "ok");
+		assertEquals("[Person | Arcs recovered | Probabilities, 4 | 4 of 6 | under 1% away, 5 | 4 of 6 | under 1% away]", moreData().toString());
+		String tip = on(() -> ((JLabel) ((java.awt.Container) ((java.awt.Container) Ui.named(w, "moreData")).getComponent(1)).getComponent(0)).getToolTipText());
+		assertEquals("a thing may have a _ in its name", "Enterprise 3, Person 4, Public 1, Public_Agency 2", plain(tip).trim());
+	}
+
+	@Test
+	public void aModelMayHaveAnAccentInItsName() throws Exception {
+		String name = "Identifica\u00E7\u00E3o";
+		model(name, "a", "owl");
+		earlier("r400", "a", "owl", 7, 400, 4);
+		earlier("r60", "a", "owl", 7, 60, 2);
+		check(name + ".ubf", "ok");
+		assertEquals(3, moreData().size());
+	}
+
+	@Test
+	public void aRunThatEndedMeanwhileIsThere() throws Exception {
+		model("V", "a", "owl");
+		earlier("r400", "a", "owl", 7, 400, 4);
+		check("V.ubf", "ok");
+		assertNull(moreData());
+		earlier("r60", "a", "owl", 7, 60, 2);
+		click("step.check.setup");
+		until(() -> Ui.named(w, "moreData") != null);
+		assertEquals(3, moreData().size());
+	}
+
+	@Test
+	public void aRunThatEndsWhileSetUpIsOpenIsThere() throws Exception {
+		model("VehicleIdentification", "a", "owl");
+		earlier("r400", "a", "owl", 7, 400, 4);
+		check("VehicleIdentification.ubf", "events");
+		population("p60.json");
+		File held = file("VehicleIdentification-learned-seed1.held");
+		on(() -> {
+			w.getActionMap().get("mainButton").actionPerformed(null); // click() would wait for the end of the run
+			return null;
+		});
+		until(() -> w.getModel().getRun() == StepState.RUNNING);
+		click("step.check.setup");
+		assertNull("it is still going", moreData());
+		assertTrue(held.delete());
+		until(() -> w.getModel().getRun() == StepState.DONE);
+		assertEquals("check.setup", step());
+		until(() -> Ui.named(w, "moreData") != null);
+		assertEquals(3, moreData().size());
+		assertTrue(moreData().get(1), moreData().get(1).startsWith("60 | "));
+	}
+
+	@Test
+	public void aRunThatEndsWhileAnotherOneIsSetUpIsThere() throws Exception {
+		model("VehicleIdentification", "a", "owl");
+		earlier("r400", "a", "owl", 7, 400, 4);
+		check("VehicleIdentification.ubf", "events");
+		population("p60.json");
+		File held = file("VehicleIdentification-learned-seed1.held");
+		on(() -> {
+			w.getActionMap().get("mainButton").actionPerformed(null); // click() would wait for the end of the run
+			return null;
+		});
+		until(() -> w.getModel().getRun() == StepState.RUNNING);
+		RunModel going = w.getModel();
+		click("startPage");
+		check("VehicleIdentification.ubf", "events");
+		assertNull("it is still going", moreData());
+		assertTrue(held.delete());
+		until(() -> going.getRun() == StepState.DONE);
+		until(() -> Ui.named(w, "moreData") != null);
+		assertEquals(3, moreData().size());
 	}
 }
