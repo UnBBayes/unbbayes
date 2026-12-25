@@ -1207,6 +1207,7 @@ public class Resources extends ListResourceBundle {
 			{ "compare.ask.tooLarge", "The question is too large to answer exactly." },
 			{ "compare.ask.unchecked", "The answer couldn''t be checked, so it isn''t shown." },
 			{ "compare.ask.programSays", "mebn-learning says: {0}" },
+			{ "compare.ask.old", "<b>These two models can''t be asked.</b> The check was made with mebn-learning 0.2.0, which didn''t keep what was linked to what. Check the learner again to ask them." },
 			{ "compare.ask.status", "Both calculated exactly, each from its own model." },
 			{ "compare.ask.ask", "Ask both models" },
 			{ "compare.ask.copy", "Copy answers" },

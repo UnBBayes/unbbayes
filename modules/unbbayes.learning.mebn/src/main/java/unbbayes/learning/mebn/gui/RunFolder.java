@@ -52,6 +52,11 @@ public final class RunFolder {
 		return new File(dir, "mapping.json");
 	}
 
+	/** The questions of a check's report, and what its population gave. */
+	File queries() {
+		return new File(dir, "queries.json");
+	}
+
 	/** @return the learned model with its probabilities, for the program to ask */
 	File theory() {
 		return new File(new File(dir, "learned"), "theory.json");

@@ -152,6 +152,7 @@ public final class FakeMebnLearning {
 				org.json.JSONObject all = new org.json.JSONObject(new org.json.JSONTokener(mapping));
 				all.getJSONObject("entities").put("o1", new org.json.JSONArray().put("Object").put(0)).put("r1", new org.json.JSONArray().put("Region").put(0));
 				Files.write(new File(out, "mapping.json").toPath(), all.toString().getBytes(StandardCharsets.UTF_8));
+				Files.write(new File(out, "queries.json").toPath(), "{\"links\": [], \"queries\": []}".getBytes(StandardCharsets.UTF_8));
 			}
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");

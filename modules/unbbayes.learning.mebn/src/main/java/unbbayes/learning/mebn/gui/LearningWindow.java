@@ -1354,6 +1354,8 @@ public final class LearningWindow extends JPanel {
 				}
 			});
 			return askBothPage;
+		} catch (AskBothModel.TooOld e) {
+			return message(true, PageWords.format(words, Locale.getDefault(), "compare.ask.old"), "askBothUnreadable");
 		} catch (IOException e) {
 			why = e.getClass().getSimpleName() + ": " + e.getMessage();
 		} catch (JSONException e) {

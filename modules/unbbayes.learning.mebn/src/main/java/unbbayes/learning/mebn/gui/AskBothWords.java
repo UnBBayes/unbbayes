@@ -68,7 +68,7 @@ final class AskBothWords extends PageWords {
 
 	/** @return what stands in the second card in place of the answers, or null */
 	String noKnown(Question q) {
-		return q == model.getWorking() ? say("wait") : !q.isAsked() ? say(model.canAskAbout(q.node) ? "press" : "cannot") : q.getValues().isEmpty() ? say("noValues") : null;
+		return q == model.getWorking() ? say("wait") : !q.isAsked() ? say(model.canAsk(q) ? "press" : "cannot") : q.getValues().isEmpty() ? say("noValues") : null;
 	}
 
 	String status() {

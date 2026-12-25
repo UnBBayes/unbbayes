@@ -156,8 +156,8 @@ final class AskBothModel {
 		}
 	});
 
-	/** @param report report.json; @param mapping mapping.json */
-	AskBothModel(JSONObject report, JSONObject mapping, AskBothProgram program) {
+	/** @param report report.json; @param mapping mapping.json; @param given the {@code links} of queries.json: what the population gave */
+	AskBothModel(JSONObject report, JSONObject mapping, JSONArray given, AskBothProgram program) {
 		this.program = program;
 		if (!CompareResults.FORMAT.equals(report.optString("schema"))) {
 			throw new JSONException("not a " + CompareResults.FORMAT + " file: " + report.optString("schema"));
@@ -179,6 +179,12 @@ final class AskBothModel {
 				things.put(a.getString("resident"), new ArrayList<String>(of.get(HeldOutResults.tableOf(column)).values()));
 			}
 		}
+		for (JSONObject g : TablesCheck.objects(given)) { // only the original would be told such a value, so the program refuses to ask about it
+			if (g.getJSONArray("arguments").length() == 1 && things.containsKey(g.getString("node"))) {
+				things.get(g.getString("node")).remove(g.getJSONArray("arguments").getString(0));
+			}
+		}
+		things.values().removeAll(Collections.singleton(Collections.emptyList()));
 		JSONObject asked = report.getJSONObject("queries");
 		for (String id : new TreeSet<String>(asked.keySet())) {
 			JSONObject row = asked.getJSONObject(id), question = row.getJSONObject("question");
@@ -201,8 +207,16 @@ final class AskBothModel {
 		chosen = questions.isEmpty() ? null : questions.get(0);
 	}
 
+	/** A check of mebn-learning 0.2.0: it doesn't say what the population gave, so the program refuses to ask. */
+	static final class TooOld extends IOException {
+		private static final long serialVersionUID = 1L;
+	}
+
 	static AskBothModel read(RunFolder folder, AskBothProgram program) throws IOException {
-		return new AskBothModel(json(folder.report()), json(folder.mapping()), program);
+		if (json(folder.queries()).optJSONArray("links") == null) {
+			throw new TooOld();
+		}
+		return new AskBothModel(json(folder.report()), json(folder.mapping()), json(folder.queries()).getJSONArray("links"), program);
 	}
 
 	private static JSONObject json(File f) throws IOException {
@@ -267,7 +281,12 @@ final class AskBothModel {
 	}
 
 	boolean canAsk() {
-		return working == null && chosen != null && !chosen.isAsked() && canAskAbout(chosen.node);
+		return working == null && chosen != null && !chosen.isAsked() && canAsk(chosen);
+	}
+
+	/** @return whether the program can ask it: not about several things at once, nor about what the population gave */
+	boolean canAsk(Question q) {
+		return canAskAbout(q.node) && things.get(q.node).contains(q.thing);
 	}
 
 	/** Asks both models what the page shows. */

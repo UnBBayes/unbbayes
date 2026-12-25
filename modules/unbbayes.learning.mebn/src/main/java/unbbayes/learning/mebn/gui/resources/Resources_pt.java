@@ -1206,6 +1206,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "compare.ask.tooLarge", "A pergunta é grande demais para uma resposta exata." },
 			{ "compare.ask.unchecked", "Não foi possível conferir a resposta, então ela não é mostrada." },
 			{ "compare.ask.programSays", "O mebn-learning diz: {0}" },
+			{ "compare.ask.old", "<b>Não dá para perguntar a estes dois modelos.</b> A verificação foi feita com o mebn-learning 0.2.0, que não guardava o que estava ligado a quê. Verifique o aprendiz de novo para perguntar." },
 			{ "compare.ask.status", "As duas calculadas exatamente, cada uma do seu modelo." },
 			{ "compare.ask.ask", "Perguntar aos dois" },
 			{ "compare.ask.copy", "Copiar respostas" },

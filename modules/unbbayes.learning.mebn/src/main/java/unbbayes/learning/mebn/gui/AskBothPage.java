@@ -321,6 +321,9 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 		}
 		for (int i = 0; i < cells.size(); i++) {
 			cells.set(i, say.cells(all.get(i)));
+			for (int column = 0; column < cells.get(i).size(); column++) {
+				questions.setValueAt(cells.get(i).get(column), i, column); // a screen reader reads the model
+			}
 		}
 		int at = all.indexOf(model.getChosen());
 		if (at >= 0 && questions.getSelectedRow() != at) {
