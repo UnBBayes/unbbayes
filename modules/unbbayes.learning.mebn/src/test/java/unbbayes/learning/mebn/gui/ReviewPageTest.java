@@ -560,6 +560,23 @@ public class ReviewPageTest {
 		});
 	}
 
+	/** With the keyboard, Java selects the other button of a group without a click: the button <i>List</i> was on, over the picture (#2852). */
+	@Test
+	public void theArrowKeysChangeBetweenThePictureAndTheList() throws Exception {
+		final ReviewWords say = words("vehicle-60", Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, new ReviewPage.Open());
+				((AbstractButton) Ui.named(page, "asList")).setSelected(true);
+				assertNotNull(Ui.named(page, "reviewList"));
+				assertNull(Ui.named(page, "reviewPicture"));
+				((AbstractButton) Ui.named(page, "asPicture")).setSelected(true);
+				assertNotNull(Ui.named(page, "reviewPicture"));
+				return null;
+			}
+		});
+	}
+
 	@Test
 	public void aModelWithManyArcsOpensOnTheListToo() throws Exception {
 		final ReviewWords say = words("factory", Locale.US);
