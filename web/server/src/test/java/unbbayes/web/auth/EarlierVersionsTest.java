@@ -159,13 +159,13 @@ class EarlierVersionsTest {
 			if (who.headers.containsKey("Authorization")) {
 				continue;
 			}
-			// a page that comes back asks for what it missed, and gets the whole network instead
+			// a page that comes back asks for what it missed, and gets the whole network instead; nothing if it missed nothing
 			for (long since : new long[] { 1, BEFORE, now }) {
 				TestSocket socket = open(who, SERVER.base, id + "?since=" + since);
 				List<JSONObject> got = greeting(socket);
-				assertEquals(List.of("state", "ready"), types(got), "since " + since);
+				assertEquals(since == now ? List.of("ready") : List.of("state", "ready"), types(got), "since " + since);
 				assertFalse(got.toString().contains("Removed"), got.toString());
-				assertTrue(got.toString().contains("Kept"), got.toString());
+				assertEquals(since != now, got.toString().contains("Kept"), got.toString());
 				if (since == now) { // edits made while they are there arrive as before
 					edit(owner, id, "add_node", NODE.formatted("Live"));
 					assertEquals("add_node", socket.next("op").getString("action"));
@@ -174,6 +174,10 @@ class EarlierVersionsTest {
 				socket.ws.abort();
 			}
 			now = current(owner, id);
+			// a version that is still to come is refused, as for everybody
+			TestSocket later = open(who, SERVER.base, id + "?since=" + (now + 5));
+			assertEquals(4400, later.closed.get(20, TimeUnit.SECONDS));
+			assertEquals(0, later.messages.size(), later.messages.toString());
 		}
 	}
 
