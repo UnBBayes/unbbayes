@@ -101,7 +101,7 @@ Um servidor pode atender assistentes de IA por MCP (o Model Context Protocol), e
 você defina um token. Inicie o servidor com um e dê ao assistente o mesmo token como token de portador:
 
 ```bash
-UNBBAYES_WEB_MCP_TOKEN=escolha-uma-chave-longa-e-aleatoria java -jar unbbayes-web-1.1.0.jar
+UNBBAYES_WEB_MCP_TOKEN=escolha-uma-chave-longa-e-aleatoria java -jar unbbayes-web-1.2.0.jar
 ```
 
 O servidor web oferece 31 ferramentas (as mesmas ações do editor: montar uma rede, evidências, `query`,
@@ -126,7 +126,7 @@ criar ou apagar dez por minuto, limita o tamanho de um arquivo e se recusa a com
 seria grande demais. Você muda qualquer limite ao iniciar o servidor. Para testar, inicie-o com espaço para uma rede só:
 
 ```bash
-java -jar unbbayes-web-1.1.0.jar --unbbayes.web.limits.networks=1
+java -jar unbbayes-web-1.2.0.jar --unbbayes.web.limits.networks=1
 ```
 
 Crie duas redes (**Nova rede** duas vezes). A segunda é recusada, e a página inicial mostra a mensagem do servidor sob os botões (*O serviço recusou: this server already
