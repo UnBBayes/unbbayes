@@ -125,7 +125,7 @@ workflow made the draft, Rommel published it).
    refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
-    git clone --depth 1 --branch web-v1.1.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
+    git clone --depth 1 --branch web-v1.2.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
     PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
