@@ -533,7 +533,7 @@ final class StartPage extends JPanel {
 		});
 		act(how, "howToInstall", new Runnable() {
 			public void run() {
-				host.browse(words.getString("tutorialUrl"));
+				host.browse(words.getString("installUrl"));
 			}
 		});
 		act(copy, "copyInstallLine", new Runnable() {

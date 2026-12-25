@@ -19,17 +19,19 @@ class HourlyCleanUpTest {
 		List<String> ran = new ArrayList<>();
 		new HourlyCleanUp(List.of(() -> ran.add("networks"), () -> {
 			throw new IllegalStateException("database down");
+		}, () -> {
+			throw new StackOverflowError();
 		}, () -> ran.add("sessions")), Duration.ofHours(1), Duration.ofHours(1)).run();
 		assertEquals(List.of("networks", "sessions"), ran);
 	}
 
-	/** Also after a run that failed: a clock that stops then would never delete anything again. */
+	/** Also after a run that failed, with an error even: a clock that stops then would never delete anything again. */
 	@Test
 	void itRunsSoonAfterTheStartAndAgain() throws Exception {
 		CountDownLatch runs = new CountDownLatch(3);
 		HourlyCleanUp cleanUp = new HourlyCleanUp(List.of(() -> {
 			runs.countDown();
-			throw new IllegalStateException("database down");
+			throw new StackOverflowError();
 		}), Duration.ofMillis(1), Duration.ofMillis(1));
 		cleanUp.start();
 		try {

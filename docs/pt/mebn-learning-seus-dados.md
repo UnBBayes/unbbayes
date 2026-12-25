@@ -12,6 +12,8 @@ Você tem tabelas que apontam umas para as outras, como voos, os aviões que os 
 tutorial aprende uma **MTheory** com essas tabelas: um modelo probabilístico de todas elas juntas, que o UnBBayes abre e
 usa para responder perguntas. Você não precisa de um modelo para começar, nem precisa conhecer MEBN.
 
+O mesmo na janela do UnBBayes: [Aprender uma MTheory dos seus dados na janela do UnBBayes](mebn-learning-seus-dados-na-janela.md).
+
 *In English: [Learn an MTheory from your own data, without a window](../tutorials/mebn-learning-own-data.md).*
 
 A pergunta a que queremos chegar: **um voo vai chegar com 15 minutos de atraso ou mais?**
