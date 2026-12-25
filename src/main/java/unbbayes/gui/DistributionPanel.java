@@ -1,142 +1,206 @@
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Supplier;
 
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.Icon;
+import javax.swing.InputMap;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+
+import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.CaseLines;
+import unbbayes.actions.CaseLines.Condition;
 import unbbayes.actions.CaseLines.Field;
+import unbbayes.actions.CaseLines.Mistake;
+import unbbayes.actions.CaseLines.Parent;
 import unbbayes.actions.CaseLines.Problem;
 import unbbayes.actions.CaseLines.Shape;
+import unbbayes.actions.CaseLines.Use;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.bn.numeric.DistributionLine.Relation;
 
 /**
- * The fields of a node that is a number: its scale and its distribution (issue #2804, docs/design/numeric-nodes.md). It shows
- * {@link CaseLines} and tells its owner what the user changed, when they leave a field or press Enter. It knows no network and no
- * window.
+ * The fields of a node that is a number: its scale and the lines of its distribution (issue #2804,
+ * docs/design/numeric-nodes.md). It shows {@link CaseLines} and tells its owner what the user changed, when they leave a field or
+ * press Enter. It knows no network and no window. The line that says whether all is well stays in view while the rest scrolls.
  */
 class DistributionPanel extends JPanel {
 
 	private static final long serialVersionUID = 1L;
+
+	/** A sentence about a formula names this many nodes. */
+	private static final int NAMED_NODES = 5;
+	/** The conditions of a line get at most this wide; the tooltip has all of them. */
+	private static final int WIDEST_WHEN = 240;
 
 	private static final ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
 
 	/** Hears what the user changed. */
 	interface Listener {
-		/** @param field what was typed in, or null for the shape or <i>Whole numbers only</i> */
+		/** @param field what was typed in, or null for anything else, such as the shape or a new line */
 		void changed(CaseLines lines, Field field);
 	}
 
+	/** The parts of one line. */
+	private static final class Row {
+		final JLabel handle = new JLabel(new HandleIcon());
+		final JButton when = new WhenButton();
+		final JLabel otherwise = new JLabel(resource.getString("distributionOtherwise"));
+		final JComboBox<Shape> shape = new JComboBox<Shape>(Shape.values());
+		final Map<Field, JTextField> fields = new EnumMap<Field, JTextField>(Field.class);
+		final JButton remove = cross("removeLine", "distributionRemove");
+		final JLabel used = new JLabel();
+
+		JComponent[] parts() {
+			return new JComponent[] { handle, when, otherwise, shape, fields.get(Field.FIRST), fields.get(Field.SECOND), remove, used };
+		}
+	}
+
+	private final transient Supplier<String> owner;
 	private final transient Listener listener;
-	private final Map<Field, JTextField> fields = new EnumMap<Field, JTextField>(Field.class);
-	private final Map<Field, JLabel> labels = new EnumMap<Field, JLabel>(Field.class);
+	private final Map<Field, JTextField> scale = new EnumMap<Field, JTextField>(Field.class);
+	private final transient List<Row> rows = new ArrayList<Row>();
 	private final JCheckBox whole = new JCheckBox(resource.getString("numberWhole"));
-	private final JComboBox<Shape> shape = new JComboBox<Shape>(Shape.values());
 	private final JLabel title = quiet("distributionTitle");
+	private final JButton correct = new JButton();
+	private final JLabel hint = quiet("distributionHint");
 	private final JLabel sentence = quiet("distributionSentence");
-	private final JLabel starting = quiet("distributionStarting");
+	private final JLabel whenHeader = new JLabel(resource.getString("distributionWhen"));
+	private final JLabel shapeHeader = new JLabel(resource.getString("distributionShape"));
+	private final JLabel firstHeader = new JLabel();
+	private final JLabel secondHeader = new JLabel();
+	private final JLabel usedHeader = new JLabel(resource.getString("distributionUsedFor"));
+	private final JButton add = link("addCase", "distributionAdd");
+	private final Grid grid = new Grid();
+	private transient ConditionEditor editor;
 	private transient CaseLines lines;
+	/** the line that the user is in, or -1 */
+	private int current = -1;
 	private boolean following;
 	private String refusal;
 	private boolean filling;
 	private boolean closed;
 
-	DistributionPanel(Listener listener) {
-		super(new GridBagLayout());
+	/** @param owner gives the name of the node, for the sentences; it can change */
+	DistributionPanel(Supplier<String> owner, Listener listener) {
+		super(new BorderLayout());
+		this.owner = owner;
 		this.listener = listener;
-		for (Field field : Field.values()) {
-			JTextField text = new JTextField(field == Field.LOWEST || field == Field.HIGHEST || field == Field.UNIT ? 6 : 8);
-			text.setName(field.name());
-			text.setMinimumSize(text.getPreferredSize());
-			text.addActionListener(e -> commit());
-			text.addFocusListener(new FocusAdapter() {
-				@Override
-				public void focusLost(FocusEvent e) {
-					if (!e.isTemporary()) { // another program came to the front
-						commit();
-					}
-				}
-			});
-			JLabel label = new JLabel();
-			label.setLabelFor(text);
-			fields.put(field, text);
-			labels.put(field, label);
+		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST, Field.UNIT }) {
+			scale.put(field, field(field.name(), 6));
 		}
-		labels.get(Field.LOWEST).setText(resource.getString("numberLowest"));
-		labels.get(Field.HIGHEST).setText(resource.getString("numberHighest"));
-		labels.get(Field.UNIT).setText(resource.getString("numberUnit"));
-		JLabel shapeLabel = new JLabel(resource.getString("distributionShape"));
-		shapeLabel.setLabelFor(shape);
-		shape.setName("distributionShape");
 		whole.setName("numberWhole");
-		shape.setRenderer(new DefaultListCellRenderer() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
-				super.getListCellRendererComponent(list, resource.getString(value == Shape.UNIFORM ? "shapeUniform" : "shapeNormal"),
-						index, selected, focus);
-				if (index >= 0 && !isPossible((Shape) value)) {
-					setEnabled(false);
-					setToolTipText(resource.getString("normalNotWhole"));
-				} else {
-					setToolTipText(null);
-				}
-				return this;
-			}
-		});
-		shape.addActionListener(e -> shapeChosen());
 		whole.addActionListener(e -> {
 			if (!filling) {
 				commit();
 				changed(lines.withWhole(whole.isSelected()), null);
 			}
 		});
+		correct.setName("distributionCorrect");
+		correct.addActionListener(e -> correct());
+		add.addActionListener(e -> {
+			commit();
+			changed(lines.withNewLine(), null);
+			rows.get(rows.size() - 2).when.requestFocusInWindow();
+		});
 
-		put(title, 0, 0, 6);
-		int column = 0;
-		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST, Field.UNIT }) {
-			put(labels.get(field), column, 1, 1);
-			put(fields.get(field), column++, 2, 1);
-		}
-		put(shapeLabel, column, 1, 1);
-		put(shape, column++, 2, 1);
-		for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
-			put(labels.get(field), column, 1, 1);
-			put(fields.get(field), column++, 2, 1);
-		}
-		JLabel empty = quiet("numberEmptyEnds");
-		empty.setText(resource.getString("numberEmptyEnds"));
-		JPanel scale = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-		scale.add(whole);
-		put(empty, 0, 3, 3);
-		put(scale, 0, 4, 3);
-		put(sentence, 3, 3, 3);
-		put(starting, 3, 4, 3);
-		GridBagConstraints rest = new GridBagConstraints(); // everything else stays at the top and at the start
-		rest.gridx = 6;
-		rest.gridy = 5;
+		JPanel top = new JPanel(new GridBagLayout());
+		put(top, title, 0, 0, 1, 8);
+		put(top, correct, 1, 0, 1, 8);
+		put(top, sentence, 0, 1, 2, 8);
+		GridBagConstraints rest = new GridBagConstraints();
+		rest.gridx = 2;
 		rest.weightx = 1;
-		rest.weighty = 1;
-		add(new JLabel(), rest);
+		top.add(new JLabel(), rest);
+		add(top, BorderLayout.PAGE_START);
+		JScrollPane scroll = new JScrollPane(grid);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(16));
+		add(scroll, BorderLayout.CENTER);
+
+		bind(KeyEvent.VK_UP, -1);
+		bind(KeyEvent.VK_DOWN, 1);
+	}
+
+	/** Alt and an arrow move the line that has the focus. */
+	private void bind(int key, int by) {
+		InputMap keys = getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+		keys.put(KeyStroke.getKeyStroke(key, KeyEvent.ALT_DOWN_MASK), "move" + by);
+		getActionMap().put("move" + by, new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				moveLine(current, current + by);
+			}
+		});
+	}
+
+	static String word(String key) {
+		return resource.getString(key);
+	}
+
+	static JButton link(String name, String key) {
+		JButton link = new JButton(word(key));
+		link.setName(name);
+		link.putClientProperty("JButton.buttonType", "borderless");
+		link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:1,2,1,2");
+		link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		return link;
+	}
+
+	/** A small button with a cross. */
+	static JButton cross(String name, String key) {
+		JButton cross = new JButton("\u00d7");
+		cross.setName(name);
+		cross.putClientProperty("JButton.buttonType", "borderless");
+		cross.setMargin(new Insets(1, 4, 1, 4));
+		cross.setToolTipText(word(key));
+		cross.getAccessibleContext().setAccessibleName(word(key));
+		return cross;
 	}
 
 	private static JLabel quiet(String name) {
@@ -145,23 +209,327 @@ class DistributionPanel extends JPanel {
 		return label;
 	}
 
-	private void put(Component component, int x, int y, int width) {
+	private static void put(JPanel panel, Component component, int x, int y, int width, int before) {
+		put(panel, component, x, y, width, before, GridBagConstraints.NONE);
+	}
+
+	private static void put(JPanel panel, Component component, int x, int y, int width, int before, int fill) {
 		GridBagConstraints place = new GridBagConstraints();
 		place.gridx = x;
 		place.gridy = y;
 		place.gridwidth = width;
 		place.anchor = GridBagConstraints.LINE_START;
-		place.insets = new Insets(y == 2 ? 1 : 3, x == 3 ? 28 : 8, 1, 4); // the scale and the distribution stand apart
-		add(component, place);
+		place.insets = new Insets(2, before, 1, 4);
+		place.fill = fill;
+		panel.add(component, place);
+	}
+
+	private JTextField field(String name, int columns) {
+		JTextField text = new JTextField(columns);
+		text.setName(name);
+		text.setMinimumSize(text.getPreferredSize());
+		text.addActionListener(e -> commit());
+		text.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusLost(FocusEvent e) {
+				if (!e.isTemporary()) { // another program came to the front
+					commit();
+				}
+			}
+		});
+		return text;
+	}
+
+	/** Scrolls to a part that got the focus. */
+	private static void showWhole(Component part) {
+		((JComponent) part).scrollRectToVisible(new Rectangle(part.getSize()));
+	}
+
+	/** Builds the rows again when there are more or fewer lines, and else keeps them, with the focus. */
+	private void buildRows() {
+		boolean cases = !lines.getParents().isEmpty() || lines.getLineCount() > 1;
+		int columns = lines.getParents().stream().anyMatch(Parent::isNumber) ? 14 : 8;
+		if (rows.size() == lines.getLineCount() && add.isVisible() == cases
+				&& rows.get(0).fields.get(Field.FIRST).getColumns() == columns) {
+			return;
+		}
+		closeEditor(false);
+		rows.clear();
+		for (int i = 0; i < lines.getLineCount(); i++) {
+			rows.add(row(i, columns));
+		}
+		add.setVisible(cases);
+		grid.build();
+	}
+
+	/** The first line has names without a number, as when it is the only one. */
+	private static String name(String part, int line) {
+		return line == 0 ? part : part + line;
+	}
+
+	private Row row(int line, int columns) {
+		Row row = new Row();
+		for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
+			row.fields.put(field, field(name(field.name(), line), field == Field.FIRST ? columns : 8));
+		}
+		row.handle.setName(name("lineHandle", line));
+		row.handle.setToolTipText(word("distributionMoveToolTip"));
+		row.handle.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+		MouseAdapter drag = new MouseAdapter() {
+			@Override
+			public void mouseDragged(MouseEvent e) {
+				grid.showTarget(target(e, line));
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				grid.showTarget(-1);
+				moveLine(line, target(e, line));
+			}
+		};
+		row.handle.addMouseListener(drag);
+		row.handle.addMouseMotionListener(drag);
+		row.when.setName(name("lineWhen", line));
+		row.when.addActionListener(e -> openEditor(line));
+		row.shape.setName(name("distributionShape", line));
+		row.shape.setRenderer(new ShapeRenderer());
+		row.shape.addActionListener(e -> shapeChosen(line));
+		row.remove.setName(name("removeLine", line));
+		row.remove.addActionListener(e -> {
+			commit();
+			changed(lines.withoutLine(line), null);
+			rows.get(Math.min(line, rows.size() - 1)).shape.requestFocusInWindow();
+		});
+		row.used.setName(name("lineUsed", line));
+		FocusAdapter focus = new FocusAdapter() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				current = line;
+				showSentences();
+				showWhole(e.getComponent());
+			}
+		};
+		for (JComponent each : row.parts()) {
+			each.addFocusListener(focus);
+		}
+		return row;
+	}
+
+	/** Names each shape, and greys the normal out while there are whole numbers only. */
+	private final class ShapeRenderer extends DefaultListCellRenderer {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+			super.getListCellRendererComponent(list, word(value == Shape.UNIFORM ? "shapeUniform" : "shapeNormal"), index, selected, focus);
+			boolean grey = index >= 0 && !isPossible((Shape) value);
+			setEnabled(!grey);
+			setToolTipText(grey ? word("normalNotWhole") : null);
+			return this;
+		}
+	}
+
+	/** Looks like a list that can be opened: the text at the start, and an arrow at the end. */
+	private static final class WhenButton extends JButton {
+
+		private static final long serialVersionUID = 1L;
+
+		WhenButton() {
+			setHorizontalAlignment(LEADING);
+			setMargin(new Insets(2, 6, 2, 22));
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D arrow = (Graphics2D) g.create(); // the arrow of the list beside it
+			arrow.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			arrow.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			Color colour = UIManager.getColor("ComboBox.buttonArrowColor");
+			arrow.setColor(colour == null ? getForeground() : colour);
+			arrow.setStroke(new BasicStroke(UIScale.scale(1f)));
+			float half = UIScale.scale(4f);
+			float right = getWidth() - UIScale.scale(7f);
+			float top = (getHeight() - half) / 2;
+			Path2D.Float path = new Path2D.Float();
+			path.moveTo(right - 2 * half, top);
+			path.lineTo(right - half, top + half);
+			path.lineTo(right, top);
+			arrow.draw(path);
+			arrow.dispose();
+		}
+	}
+
+	/** Six dots, where a line can be taken with the mouse. */
+	private static final class HandleIcon implements Icon {
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			g.setColor(UIManager.getColor("Label.disabledForeground"));
+			int dot = UIScale.scale(2);
+			for (int i = 0; i < 6; i++) {
+				g.fillRect(x + i % 2 * 2 * dot, y + i / 2 * 2 * dot, dot, dot);
+			}
+		}
+
+		@Override
+		public int getIconWidth() {
+			return UIScale.scale(6);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return UIScale.scale(10);
+		}
+	}
+
+	/** The scale, and the lines beside it. */
+	private final class Grid extends JPanel {
+
+		private static final long serialVersionUID = 1L;
+
+		/** where a dragged line would go, or -1 */
+		private int target = -1;
+
+		Grid() {
+			super(new GridBagLayout());
+		}
+
+		void build() {
+			removeAll();
+			JPanel left = new JPanel(new GridBagLayout());
+			int column = 0;
+			for (Map.Entry<Field, JTextField> each : scale.entrySet()) {
+				JLabel label = new JLabel(word(each.getKey() == Field.LOWEST ? "numberLowest"
+						: each.getKey() == Field.HIGHEST ? "numberHighest" : "numberUnit"));
+				label.setLabelFor(each.getValue());
+				put(left, label, column, 0, 1, 8);
+				put(left, each.getValue(), column++, 1, 1, 8);
+			}
+			JPanel box = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0)); // its text lines up with the fields
+			box.add(whole);
+			put(left, new JLabel(word("numberEmptyEnds")), 0, 2, 3, 8);
+			put(left, box, 0, 3, 3, 8);
+
+			JPanel right = new JPanel(new GridBagLayout());
+			boolean several = rows.size() > 1;
+			if (several) {
+				put(right, whenHeader, 1, 0, 1, 4);
+				put(right, usedHeader, 6, 0, 1, 12);
+			}
+			put(right, shapeHeader, 2, 0, 1, 8);
+			put(right, firstHeader, 3, 0, 1, 8);
+			put(right, secondHeader, 4, 0, 1, 8);
+			shapeHeader.setLabelFor(rows.get(0).shape);
+			for (int i = 0; i < rows.size(); i++) {
+				Row row = rows.get(i);
+				boolean last = i == rows.size() - 1;
+				if (!last) {
+					put(right, row.handle, 0, i + 1, 1, 4);
+					put(right, row.when, 1, i + 1, 1, 4, GridBagConstraints.HORIZONTAL); // all as wide as the widest
+					put(right, row.remove, 5, i + 1, 1, 2);
+				} else if (several) {
+					put(right, row.otherwise, 1, i + 1, 1, 6);
+				}
+				put(right, row.shape, 2, i + 1, 1, 8);
+				put(right, row.fields.get(Field.FIRST), 3, i + 1, 1, 8);
+				put(right, row.fields.get(Field.SECOND), 4, i + 1, 1, 8);
+				if (several) {
+					put(right, row.used, 6, i + 1, 1, 12);
+				}
+			}
+			int y = rows.size() + 1;
+			put(right, add, 0, y, 7, 4);
+			put(right, hint, 0, y + 1, 7, 8);
+
+			GridBagConstraints place = new GridBagConstraints(); // everything stays at the top and at the start
+			place.anchor = GridBagConstraints.FIRST_LINE_START;
+			add(left, place);
+			place.insets = new Insets(0, 20, 0, 0); // the scale and the distribution stand apart
+			add(right, place);
+			place.weightx = 1;
+			place.weighty = 1;
+			place.gridy = 1;
+			place.gridx = 2;
+			add(new JLabel(), place);
+			revalidate();
+			repaint();
+		}
+
+		void showTarget(int line) {
+			target = line;
+			repaint();
+		}
+
+		@Override
+		protected void paintChildren(Graphics g) {
+			super.paintChildren(g);
+			if (target >= 0) {
+				Row row = rows.get(target);
+				Rectangle place = SwingUtilities.convertRectangle(row.shape.getParent(),
+						row.when.getBounds().union(row.remove.getBounds()), this);
+				g.setColor(UIManager.getColor("Component.focusColor"));
+				g.drawRoundRect(place.x - 2, place.y - 2, place.width + 3, place.height + 3, 6, 6);
+			}
+		}
+	}
+
+	/** @return the line at the place of the mouse, which isn't the last one */
+	private int target(MouseEvent e, int from) {
+		Component handle = rows.get(from).handle;
+		Point at = SwingUtilities.convertPoint(handle, e.getPoint(), handle.getParent());
+		int nearest = from;
+		for (int i = 0; i < rows.size() - 1; i++) {
+			if (Math.abs(centre(i) - at.y) < Math.abs(centre(nearest) - at.y)) {
+				nearest = i;
+			}
+		}
+		return nearest;
+	}
+
+	private int centre(int line) {
+		Component when = rows.get(line).when;
+		return when.getY() + when.getHeight() / 2;
+	}
+
+	/** Moves a line, with the focus. */
+	private void moveLine(int from, int to) {
+		commit();
+		CaseLines moved = from < 0 ? lines : lines.withLineMoved(from, to);
+		if (moved != lines) {
+			changed(moved, null);
+			current = to;
+			rows.get(to).when.requestFocusInWindow();
+			showSentences();
+		}
+	}
+
+	private void openEditor(int line) {
+		if (editor != null) {
+			closeEditor(true);
+			return;
+		}
+		commit();
+		editor = new ConditionEditor(lines, line, when -> {
+			editor = null;
+			changed(lines.withWhen(line, when), null);
+		}, () -> editor = null);
+		editor.open(rows.get(line).when);
+	}
+
+	private void closeEditor(boolean apply) {
+		if (editor != null) {
+			editor.close(apply);
+		}
 	}
 
 	private boolean isPossible(Shape value) {
 		return value != Shape.NORMAL || lines == null || !lines.isWhole();
 	}
 
-	private void shapeChosen() {
-		Shape chosen = (Shape) shape.getSelectedItem();
-		if (filling || chosen == lines.getShape()) {
+	private void shapeChosen(int line) {
+		Shape chosen = (Shape) rows.get(line).shape.getSelectedItem();
+		if (filling || chosen == lines.getShape(line)) {
 			return;
 		}
 		if (!isPossible(chosen)) {
@@ -169,7 +537,7 @@ class DistributionPanel extends JPanel {
 			return;
 		}
 		commit();
-		changed(lines.withShape(chosen), null);
+		changed(lines.withShape(line, chosen), null);
 	}
 
 	private void changed(CaseLines now, Field field) {
@@ -182,10 +550,20 @@ class DistributionPanel extends JPanel {
 		if (closed || filling) {
 			return;
 		}
-		for (Map.Entry<Field, JTextField> each : fields.entrySet()) {
-			if (!each.getValue().getText().trim().equals(lines.getText(each.getKey()))) {
-				changed(lines.with(each.getKey(), each.getValue().getText()), each.getKey());
+		closeEditor(true);
+		for (Map.Entry<Field, JTextField> each : scale.entrySet()) {
+			commit(0, each.getKey(), each.getValue());
+		}
+		for (int i = 0; i < rows.size(); i++) {
+			for (Map.Entry<Field, JTextField> each : rows.get(i).fields.entrySet()) {
+				commit(i, each.getKey(), each.getValue());
 			}
+		}
+	}
+
+	private void commit(int line, Field field, JTextField text) {
+		if (!text.getText().trim().equals(lines.getText(line, field))) {
+			changed(lines.with(line, field, text.getText()), field);
 		}
 	}
 
@@ -193,6 +571,17 @@ class DistributionPanel extends JPanel {
 	void close() {
 		commit();
 		closed = true;
+	}
+
+	/** Puts in what the button of the title line says. */
+	private void correct() {
+		commit();
+		List<Mistake> mistakes = lines.getMistakes();
+		if (!mistakes.isEmpty() && mistakes.get(0).getCorrected() != null) {
+			Mistake mistake = mistakes.get(0);
+			changed(lines.with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField());
+			rows.get(mistake.getLine()).fields.get(mistake.getField()).requestFocusInWindow();
+		}
 	}
 
 	/**
@@ -204,29 +593,75 @@ class DistributionPanel extends JPanel {
 		this.lines = now;
 		this.following = following;
 		this.refusal = refusal;
+		buildRows();
+		current = Math.min(current, rows.size() - 1);
 		fill();
-		Map<Field, Problem> problems = lines.getProblems();
-		for (Map.Entry<Field, JTextField> each : fields.entrySet()) {
-			Problem problem = problems.get(each.getKey());
-			boolean wrong = problem != null || each.getKey() == Field.LOWEST && problems.get(Field.HIGHEST) == Problem.ENDS_ORDER
-					|| each.getKey() == Field.FIRST && problems.get(Field.SECOND) == Problem.UNIFORM_ORDER;
-			each.getValue().putClientProperty("JComponent.outline", wrong ? CanvasPalette.current().warning() : null);
-			each.getValue().setToolTipText(problem == null ? null : text(problem));
+		scale.values().forEach(field -> mark(field, null));
+		for (Row row : rows) {
+			row.fields.values().forEach(field -> mark(field, null));
+			mark(row.when, null);
 		}
-		boolean wrong = !problems.isEmpty() || refusal != null;
-		title.setText(!problems.isEmpty() ? "! " + text(problems.values().iterator().next()) : refusal != null ? "! " + refusal : kept());
+		List<Mistake> mistakes = lines.getMistakes();
+		for (Mistake mistake : mistakes) {
+			JComponent wrong = part(mistake.getLine(), mistake.getField());
+			mark(wrong, text(mistake));
+			if (mistake.getProblem() == Problem.ENDS_ORDER) {
+				mark(scale.get(Field.LOWEST), text(mistake));
+			} else if (mistake.getProblem() == Problem.UNIFORM_ORDER && mistake.getField() == Field.SECOND) {
+				mark(part(mistake.getLine(), Field.FIRST), text(mistake));
+			}
+		}
+		String use = mistakes.isEmpty() ? null : mistakes.get(0).getUse();
+		correct.setVisible(use != null);
+		correct.setText(use == null ? "" : GraphPane.text("distributionUse", use));
+		showSentences();
+	}
+
+	private JComponent part(int line, Field field) {
+		return field.isScale() ? scale.get(field) : field == Field.WHEN ? rows.get(line).when : rows.get(line).fields.get(field);
+	}
+
+	/** @param mistake what is wrong, or null for nothing */
+	private static void mark(JComponent part, String mistake) {
+		part.putClientProperty("JComponent.outline", mistake == null ? null : CanvasPalette.current().warning());
+		if (mistake != null || !(part instanceof JButton)) { // the button's tooltip has the conditions
+			part.setToolTipText(mistake);
+		}
+	}
+
+	/** What is said about the line that the user is in, or else about the first one with plain numbers. */
+	void showSentences() {
+		List<Mistake> mistakes = lines.getMistakes();
+		int about = current >= 0 ? current : 0;
+		for (int i = 0; i < lines.getLineCount() && current < 0 && !lines.hasPlainNumbers(about); i++) {
+			about = i;
+		}
+		boolean wrong = !mistakes.isEmpty() || refusal != null;
+		title.setText(!mistakes.isEmpty() ? "! " + text(mistakes.get(0)) : refusal != null ? "! " + refusal : kept(about));
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
 		title.setForeground(wrong ? CanvasPalette.current().warning() : null); // null is the colour of the panel
 		title.setFont(getFont().deriveFont(wrong ? Font.BOLD : Font.PLAIN));
-		String[] most = lines.getTwoInThree();
-		sentence.setText(most == null ? " " : GraphPane.text("distributionTwoInThree", lines.getText(Field.SECOND), most[0], most[1]));
-		starting.setText(wrong ? resource.getString("distributionUnused") : following ? resource.getString("distributionStarting") : " ");
+		hint.setText(rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting") : " ");
+		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
+		String[] most = lines.getTwoInThree(about);
+		sentence.setText(names != null ? names : wrong ? word("distributionUnused") : most == null ? " "
+				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
+	}
+
+	/** @return what a formula can use, if a name in it is wrong; else null */
+	private String aboutNames(Mistake mistake) {
+		if (mistake.getProblem() != Problem.UNKNOWN_NAME) {
+			return null;
+		}
+		List<String> names = new ArrayList<String>();
+		lines.getParents().stream().filter(Parent::isNumber).limit(NAMED_NODES).forEach(each -> names.add(each.getName()));
+		return GraphPane.text("distributionNames", mistake.getAbout().get(0), owner.get(), String.join(", ", names));
 	}
 
 	/** @return the field to correct first */
-	JTextField getWrongField() {
-		Map<Field, Problem> problems = lines.getProblems();
-		return fields.get(problems.isEmpty() ? Field.FIRST : problems.keySet().iterator().next());
+	JComponent getWrongField() {
+		List<Mistake> mistakes = lines.getMistakes();
+		return mistakes.isEmpty() ? rows.get(0).fields.get(Field.FIRST) : part(mistakes.get(0).getLine(), mistakes.get(0).getField());
 	}
 
 	/** The colours of a mistake belong to the theme. */
@@ -241,30 +676,116 @@ class DistributionPanel extends JPanel {
 	private void fill() {
 		filling = true;
 		try {
-			for (Map.Entry<Field, JTextField> each : fields.entrySet()) {
-				if (!each.getValue().getText().equals(lines.getText(each.getKey()))) {
-					each.getValue().setText(lines.getText(each.getKey()));
+			scale.forEach((field, text) -> fill(text, lines.getText(field)));
+			boolean normal = false;
+			boolean uniform = false;
+			List<Use> uses = rows.size() > 1 ? lines.getUses() : null;
+			for (int i = 0; i < rows.size(); i++) {
+				Row row = rows.get(i);
+				boolean isNormal = lines.getShape(i) == Shape.NORMAL;
+				normal |= isNormal;
+				uniform |= !isNormal;
+				row.shape.setSelectedItem(lines.getShape(i));
+				String place = rows.size() == 1 ? "" : ", " + (i == rows.size() - 1 ? word("distributionOtherwise") : words(i));
+				row.shape.getAccessibleContext().setAccessibleName(word("distributionShape") + place);
+				for (Map.Entry<Field, JTextField> each : row.fields.entrySet()) {
+					fill(each.getValue(), lines.getText(i, each.getKey()));
+					each.getValue().getAccessibleContext().setAccessibleName(header(each.getKey(), isNormal) + place);
 				}
+				if (i < rows.size() - 1) {
+					showWhen(row, words(i));
+				}
+				showUse(row.used, uses == null ? null : uses.get(i));
+				String heard = rows.size() == 1 ? null : place(i, uses == null ? null : uses.get(i));
+				row.when.getAccessibleContext().setAccessibleDescription(heard);
+				row.shape.getAccessibleContext().setAccessibleDescription(heard);
 			}
-			boolean normal = lines.getShape() == Shape.NORMAL;
-			labels.get(Field.FIRST).setText(resource.getString(normal ? "distributionAverage" : "distributionFrom"));
-			labels.get(Field.SECOND).setText(resource.getString(normal ? "distributionDeviation" : "distributionTo"));
-			labels.get(Field.SECOND).setToolTipText(normal ? resource.getString("distributionDeviationToolTip") : null);
-			shape.setSelectedItem(lines.getShape());
+			for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
+				JLabel header = field == Field.FIRST ? firstHeader : secondHeader;
+				header.setText(normal && uniform ? header(field, true) + " / " + header(field, false) : header(field, normal));
+				header.setLabelFor(rows.get(0).fields.get(field));
+			}
+			secondHeader.setToolTipText(normal ? word("distributionDeviationToolTip") : null);
 			whole.setSelected(lines.isWhole());
 			whole.setEnabled(!normal);
-			whole.setToolTipText(normal ? resource.getString("normalNotWhole") : null);
+			whole.setToolTipText(normal ? word("normalNotWhole") : null);
 		} finally {
 			filling = false;
 		}
 	}
 
-	private static String text(Problem problem) {
-		return resource.getString("numberProblem." + problem);
+	private static void fill(JTextField field, String text) {
+		if (!field.getText().equals(text)) {
+			field.setText(text);
+			field.setCaretPosition(0); // a long formula shows how it starts
+		}
+	}
+
+	private static String header(Field field, boolean normal) {
+		return word(field == Field.FIRST ? normal ? "distributionAverage" : "distributionFrom"
+				: normal ? "distributionDeviation" : "distributionTo");
+	}
+
+	private static void showWhen(Row row, String words) {
+		row.when.setText(words);
+		row.when.setPreferredSize(null);
+		Dimension size = row.when.getPreferredSize();
+		row.when.setPreferredSize(new Dimension(Math.max(UIScale.scale(130), Math.min(size.width, UIScale.scale(WIDEST_WHEN))), size.height));
+		row.when.setMinimumSize(row.when.getPreferredSize());
+		row.when.setToolTipText(words);
+		row.when.getAccessibleContext().setAccessibleName(word("distributionWhen") + " " + words);
+	}
+
+	private static void showUse(JLabel label, Use use) {
+		boolean never = use != null && use.getCases() == 0;
+		label.setText(use == null ? " " : never ? word("usedNever")
+				: GraphPane.text((use.isPart() ? "usedPart" : "used") + (use.getCases() == 1 ? "One" : "Many"), use.getCases()));
+		Color colour = never ? CanvasPalette.current().warning() : null;
+		label.setForeground(colour);
+	}
+
+	/** @return what a screen reader says about a line: Line 2 of 4, used for 2 cases */
+	private String place(int line, Use use) {
+		String key = use == null ? "lineOf" : use.getCases() == 0 ? "lineOfNever" : "lineOfUsed";
+		return GraphPane.text(key, line + 1, rows.size(), rows.get(line).used.getText());
+	}
+
+	/** @return the conditions of a line, in words: Type = press and Load below 50 kW */
+	private String words(int line) {
+		List<String> words = new ArrayList<String>();
+		for (Condition each : lines.getWhen(line)) {
+			String unit = lines.getParents().stream().filter(parent -> parent.getName().equals(each.getParent())).map(Parent::getUnit)
+					.findFirst().orElse("");
+			String after = unit.isEmpty() ? "" : " " + unit;
+			switch (each.getRelation()) {
+			case IS:
+			case IS_NOT:
+				words.add(each.getParent() + (each.getRelation() == Relation.IS ? " = " : " \u2260 ")
+						+ each.getState());
+				break;
+			case BELOW:
+				words.add(GraphPane.text("conditionBelow", each.getParent(), each.getHigh() + after));
+				break;
+			case FROM:
+				words.add(GraphPane.text("conditionFrom", each.getParent(), each.getLow() + after));
+				break;
+			default:
+				words.add(GraphPane.text("conditionBetween", each.getParent(), each.getLow(), each.getHigh() + after));
+			}
+		}
+		return String.join(" " + word("conditionAnd") + " ", words);
+	}
+
+	private String text(Mistake mistake) {
+		String key = "numberProblem." + mistake.getProblem();
+		if (mistake.getProblem() == Problem.NOT_A_FORMULA && mistake.getAbout().get(0).isEmpty()) {
+			key += ".END";
+		}
+		return mistake.getAbout().isEmpty() ? word(key) : GraphPane.text(key, mistake.getAbout().toArray());
 	}
 
 	/** @return that the values are kept between the ends, if there are two */
-	private String kept() {
+	private String kept(int line) {
 		String low = lines.getText(Field.LOWEST);
 		String high = lines.getText(Field.HIGHEST);
 		if (low.isEmpty() || high.isEmpty()) {
@@ -272,13 +793,7 @@ class DistributionPanel extends JPanel {
 		}
 		String unit = lines.getText(Field.UNIT);
 		String end = unit.isEmpty() ? high : high + " " + unit;
-		String average = lines.getMovedAverage();
+		String average = lines.getMovedAverage(line);
 		return average == null ? GraphPane.text("numberKept", low, end) : GraphPane.text("numberKeptMoved", low, end, average);
-	}
-
-	/** The fields never get narrower than what they need; a small window scrolls. */
-	@Override
-	public Dimension getMinimumSize() {
-		return getPreferredSize();
 	}
 }

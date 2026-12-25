@@ -3,15 +3,23 @@ package unbbayes.actions;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import unbbayes.prs.bn.numeric.DistributionLine;
+import unbbayes.prs.bn.numeric.DistributionLine.Part;
+import unbbayes.prs.bn.numeric.DistributionLine.Relation;
+import unbbayes.prs.bn.numeric.Expression;
 import unbbayes.prs.bn.numeric.NodeDistribution;
 import unbbayes.prs.bn.numeric.NumericDistribution;
 import unbbayes.prs.bn.numeric.NumericModelException;
@@ -23,10 +31,12 @@ import unbbayes.prs.bn.numeric.ParentTypes;
 import unbbayes.prs.bn.numeric.ParentValues;
 
 /**
- * What the user fills in for a node that is a number: its scale and its distribution, as they are typed, also while something in
- * them is wrong (#2804, docs/design/numeric-nodes.md). It can't be changed: each step makes a new one. It knows no window.
+ * What the user fills in for a node that is a number: its scale and the lines of its distribution, as they are typed, also while
+ * something in them is wrong (#2804, docs/design/numeric-nodes.md). It can't be changed: each step makes a new one. It knows no
+ * window.
  * <p>
- * So far it has one line, for a distribution that doesn't depend on another node.
+ * The first line whose conditions hold is used. The last one has no conditions: it is for everything else. Methods without the
+ * number of a line are about the first one, for a distribution that has only that.
  * <p>
  * <b>Not yet public API:</b> only the network window uses it, and it changes with the next pieces of #2804.
  */
@@ -37,98 +47,355 @@ public final class CaseLines {
 		NORMAL, UNIFORM
 	}
 
-	/** A field that the user types in. */
+	/** A place where the user fills something in. */
 	public enum Field {
 		LOWEST, HIGHEST, UNIT,
-		/** the average of a normal, or where a uniform starts */
+		/** the conditions of a line */
+		WHEN,
+		/** the average of a normal, or where a uniform starts: a number or a formula */
 		FIRST,
-		/** the standard deviation of a normal, or where a uniform ends */
-		SECOND
+		/** the standard deviation of a normal, or where a uniform ends: a number or a formula */
+		SECOND;
+
+		/** @return whether it belongs to the scale, and not to a line */
+		public boolean isScale() {
+			return this == LOWEST || this == HIGHEST || this == UNIT;
+		}
 	}
 
 	/** What is wrong in a field. */
 	public enum Problem {
 		EMPTY, NOT_A_NUMBER,
 		/** 1,000 where a comma separates thousands: it could be 1 or 1000 */
-		TWO_WAYS, NOT_WHOLE, ENDS_ORDER, DEVIATION_NOT_POSITIVE, UNIFORM_ORDER, OUTSIDE_THE_ENDS
+		TWO_WAYS, NOT_WHOLE, ENDS_ORDER, DEVIATION_NOT_POSITIVE, UNIFORM_ORDER, OUTSIDE_THE_ENDS,
+		/** a formula has a name that isn't a node above */
+		UNKNOWN_NAME,
+		/** a formula has a node with states */
+		HAS_STATES,
+		/** 0,5 in a formula, where the comma separates things */
+		DECIMAL_COMMA,
+		/** a formula can't be read from some place on */
+		NOT_A_FORMULA,
+		/** a condition is about a node that isn't above any more */
+		PARENT_GONE,
+		/** a condition is about a state that the node doesn't have any more */
+		STATE_GONE,
+		/** a condition compares a node with states with a number, or the other way round */
+		OTHER_VALUES
 	}
 
-	private static final String NUMBER = "(-?[0-9.]+(?:E-?[0-9]+)?|-?inf)";
-	private static final Pattern NORMAL = Pattern.compile("normal\\(mean: " + NUMBER + ", sd: " + NUMBER + "\\)");
-	private static final Pattern KEPT = Pattern.compile("truncate\\(" + NORMAL.pattern() + ", " + NUMBER + ", " + NUMBER + "\\)");
-	private static final Pattern UNIFORM = Pattern.compile("uniform\\(low: " + NUMBER + ", high: " + NUMBER + "\\)");
-	private static final ParentTypes NO_PARENTS = ParentTypes.of(new HashMap<String, NumericType>(), new HashMap<String, List<String>>());
+	/** A node above the number: one with states, or another number. */
+	public static final class Parent {
+		private final String name;
+		private final String description;
+		private final List<String> states;
+		private final NumericType type;
+
+		private Parent(String name, String description, List<String> states, NumericType type) {
+			this.name = name;
+			this.description = description;
+			this.states = states;
+			this.type = type;
+		}
+
+		/** @param description the long name, or null */
+		public static Parent withStates(String name, String description, List<String> states) {
+			return new Parent(name, description, Collections.unmodifiableList(new ArrayList<String>(states)), null);
+		}
+
+		/** @param description the long name, or null */
+		public static Parent number(String name, String description, NumericType type) {
+			return new Parent(name, description, null, type);
+		}
+
+		public String getName() {
+			return name;
+		}
+
+		/** @return its states, or null if it is a number */
+		public List<String> getStates() {
+			return states;
+		}
+
+		public boolean isNumber() {
+			return states == null;
+		}
+
+		/** @return the unit of a number; empty if there is none */
+		public String getUnit() {
+			return type == null || type.getUnit() == null ? "" : type.getUnit();
+		}
+	}
+
+	/** One condition of a line, with its numbers as they are typed. */
+	public static final class Condition {
+		private final String parent;
+		private final Relation relation;
+		private final String state;
+		private final String low;
+		private final String high;
+
+		private Condition(String parent, Relation relation, String state, String low, String high) {
+			this.parent = parent;
+			this.relation = relation;
+			this.state = state;
+			this.low = low;
+			this.high = high;
+		}
+
+		/** @param relation {@link Relation#IS} or {@link Relation#IS_NOT} */
+		public static Condition state(String parent, Relation relation, String state) {
+			return new Condition(parent, relation, state, "", "");
+		}
+
+		/**
+		 * @param relation one of those of a number
+		 * @param low what {@link Relation#BELOW} doesn't use
+		 * @param high what {@link Relation#FROM} doesn't use
+		 */
+		public static Condition number(String parent, Relation relation, String low, String high) {
+			return new Condition(parent, relation, "", relation == Relation.BELOW ? "" : low.trim(), relation == Relation.FROM ? "" : high.trim());
+		}
+
+		public String getParent() {
+			return parent;
+		}
+
+		public Relation getRelation() {
+			return relation;
+		}
+
+		public String getState() {
+			return state;
+		}
+
+		public String getLow() {
+			return low;
+		}
+
+		public String getHigh() {
+			return high;
+		}
+
+		private boolean isState() {
+			return relation == Relation.IS || relation == Relation.IS_NOT;
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Condition && toString().equals(other.toString());
+		}
+
+		@Override
+		public int hashCode() {
+			return toString().hashCode();
+		}
+
+		@Override
+		public String toString() {
+			return parent + "|" + relation + "|" + state + "|" + low + "|" + high;
+		}
+	}
+
+	/** Something that is wrong, and how to correct it, if that is clear. */
+	public static final class Mistake {
+		private final int line;
+		private final Field field;
+		private final Problem problem;
+		private final List<String> about;
+		private final String use;
+		private final String corrected;
+
+		private Mistake(int line, Field field, Problem problem, List<String> about, String use, String corrected) {
+			this.line = line;
+			this.field = field;
+			this.problem = problem;
+			this.about = about;
+			this.use = use;
+			this.corrected = corrected;
+		}
+
+		private Mistake(int line, Field field, Problem problem, String... about) {
+			this(line, field, problem, Arrays.asList(about), null, null);
+		}
+
+		/** @return the line, from 0; for a field of the scale, -1 */
+		public int getLine() {
+			return line;
+		}
+
+		public Field getField() {
+			return field;
+		}
+
+		public Problem getProblem() {
+			return problem;
+		}
+
+		/** @return the names that the message needs: the unknown name, or the node and its state; may be empty */
+		public List<String> getAbout() {
+			return about;
+		}
+
+		/** @return what the button that corrects it puts in, or null if nobody can tell */
+		public String getUse() {
+			return use;
+		}
+
+		/** @return the whole text of the field after the correction, or null */
+		public String getCorrected() {
+			return corrected;
+		}
+
+		@Override
+		public String toString() {
+			return (line < 0 ? "" : line + " ") + field + " " + problem + about + (use == null ? "" : " use " + use);
+		}
+	}
+
+	/** How many cases a line is used for. A case is one combination of the states of the nodes above. */
+	public static final class Use {
+		private final long cases;
+		private final boolean part;
+
+		private Use(long cases, boolean part) {
+			this.cases = cases;
+			this.part = part;
+		}
+
+		/** @return in how many cases it is used, at least for some values of the numbers above; 0 if it is never used */
+		public long getCases() {
+			return cases;
+		}
+
+		/** @return whether another line is used in some of these cases too, depending on a number */
+		public boolean isPart() {
+			return part;
+		}
+
+		@Override
+		public String toString() {
+			return (part ? "part of " : "") + cases;
+		}
+	}
+
+	private static final class Line {
+		final List<Condition> when;
+		final Shape shape;
+		final String first;
+		final String second;
+
+		Line(List<Condition> when, Shape shape, String first, String second) {
+			this.when = Collections.unmodifiableList(new ArrayList<Condition>(when));
+			this.shape = shape;
+			this.first = first;
+			this.second = second;
+		}
+
+		String get(Field field) {
+			return field == Field.FIRST ? first : second;
+		}
+
+		Line with(Field field, String text) {
+			return field == Field.FIRST ? new Line(when, shape, text, second) : new Line(when, shape, first, text);
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Line && when.equals(((Line) other).when) && shape == ((Line) other).shape
+					&& first.equals(((Line) other).first) && second.equals(((Line) other).second);
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(when, shape, first, second);
+		}
+	}
+
+	private static final Pattern NUMBER = Pattern.compile("[-+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][-+]?[0-9]+)?");
+	/** a number, which has no name in it; a name; a name in back-quotes */
+	private static final Pattern WORDS = Pattern.compile("[0-9][0-9.]*(?:[eE][-+]?[0-9]+)?|(\\p{L}[\\p{L}\\p{Nd}_]*)|`([^`]+)`");
+	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
+	/** With more combinations than this among the nodes that the lines name, nobody counts cases. */
+	private static final int MOST_COUNTED = 20000;
 
 	private static final ParentValues NO_VALUES = new ParentValues() {
 		@Override
 		public double number(ParentReference parent) {
-			throw new IllegalStateException("One line uses no parent");
+			throw new IllegalStateException("A number uses no parent");
 		}
 
 		@Override
 		public String state(ParentReference parent) {
-			throw new IllegalStateException("One line uses no parent");
+			throw new IllegalStateException("A number uses no parent");
 		}
 	};
 
-	private final Map<Field, String> texts;
+	private final Map<Field, String> scale;
 	private final boolean whole;
-	private final Shape shape;
+	private final List<Line> lines;
+	private final List<Parent> parents;
 	private final Locale locale;
 
-	private CaseLines(Map<Field, String> texts, boolean whole, Shape shape, Locale locale) {
-		this.texts = texts;
+	private CaseLines(Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale) {
+		this.scale = scale;
 		this.whole = whole;
-		this.shape = shape;
+		this.lines = lines;
+		this.parents = parents;
 		this.locale = locale;
 	}
 
 	/** @return what a node starts with when it becomes a number: 0 to 100, normal, average 50, standard deviation 20 */
 	public static CaseLines starting(Locale locale) {
-		return of(0, 100, null, false, Shape.NORMAL, 50, 20, locale);
+		return new CaseLines(scale(NumericType.real(0, 100), locale), false,
+				Collections.singletonList(new Line(Collections.<Condition>emptyList(), Shape.NORMAL, "50", "20")),
+				Collections.<Parent>emptyList(), locale);
 	}
 
-	/** @return what the user sees of this number, or null if one line can't show its distribution */
-	public static CaseLines from(NumericPart part, Locale locale) {
-		if (!part.isNumeric()) {
+	/** @return what the user sees of this number, or null if lines can't show its distribution */
+	public static CaseLines from(NumericPart part, List<Parent> parents, Locale locale) {
+		List<DistributionLine> shown = part.isNumeric() ? DistributionLine.of(part.getDistribution(), part.getType()) : null;
+		if (shown == null) {
 			return null;
 		}
-		NumericType type = part.getType();
-		String text = part.getDistribution().toString();
-		Matcher uniform = UNIFORM.matcher(text);
-		if (uniform.matches()) {
-			return of(type, Shape.UNIFORM, uniform, locale);
+		List<Line> lines = new ArrayList<Line>();
+		for (DistributionLine each : shown) {
+			List<Condition> when = new ArrayList<Condition>();
+			for (Part condition : each.getWhen()) {
+				when.add(new Condition(condition.getParent(), condition.getRelation(), condition.getState() == null ? "" : condition.getState(),
+						writeOrNothing(condition.getLow(), locale), writeOrNothing(condition.getHigh(), locale)));
+			}
+			lines.add(new Line(when, each.isUniform() ? Shape.UNIFORM : Shape.NORMAL, formula(each.getFirst(), locale),
+					formula(each.getSecond(), locale)));
 		}
-		Matcher normal = NORMAL.matcher(text);
-		if (normal.matches()) { // without ends nothing is cut off
-			return Double.isInfinite(type.getLow()) && Double.isInfinite(type.getHigh()) ? of(type, Shape.NORMAL, normal, locale) : null;
-		}
-		Matcher kept = KEPT.matcher(text);
-		return kept.matches() && value(kept.group(3)) == type.getLow() && value(kept.group(4)) == type.getHigh()
-				? of(type, Shape.NORMAL, kept, locale) : null;
+		return new CaseLines(scale(part.getType(), locale), part.getType().isWhole(), lines, copy(parents), locale);
 	}
 
-	private static CaseLines of(NumericType type, Shape shape, Matcher numbers, Locale locale) {
-		return of(type.getLow(), type.getHigh(), type.getUnit(), type.isWhole(), shape, value(numbers.group(1)), value(numbers.group(2)),
-				locale);
+	private static List<Parent> copy(List<Parent> parents) {
+		return Collections.unmodifiableList(new ArrayList<Parent>(parents));
 	}
 
-	private static double value(String text) {
-		return text.endsWith("inf") ? text.startsWith("-") ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY : Double.parseDouble(text);
-	}
-
-	private static CaseLines of(double low, double high, String unit, boolean whole, Shape shape, double first, double second,
-			Locale locale) {
+	private static Map<Field, String> scale(NumericType type, Locale locale) {
 		Map<Field, String> texts = new EnumMap<Field, String>(Field.class);
-		texts.put(Field.LOWEST, write(low, locale));
-		texts.put(Field.HIGHEST, write(high, locale));
-		texts.put(Field.UNIT, unit == null ? "" : unit);
-		texts.put(Field.FIRST, write(first, locale));
-		texts.put(Field.SECOND, write(second, locale));
-		return new CaseLines(texts, whole, shape, locale);
+		texts.put(Field.LOWEST, write(type.getLow(), locale));
+		texts.put(Field.HIGHEST, write(type.getHigh(), locale));
+		texts.put(Field.UNIT, type.getUnit() == null ? "" : type.getUnit());
+		return texts;
 	}
 
-	/** @return the number with all its digits and a comma where the language has one, else a point: both can be typed; empty for an end that isn't there */
+	private static String writeOrNothing(double value, Locale locale) {
+		return Double.isNaN(value) ? "" : write(value, locale);
+	}
+
+	/** A plain number is written as the language does; a formula stays as it is in the file. */
+	private static String formula(String text, Locale locale) {
+		return NUMBER.matcher(text).matches() ? write(Double.parseDouble(text), locale) : text;
+	}
+
+	/**
+	 * @return the number with all its digits and a comma where the language has one, else a point: both can be typed; empty for an
+	 *         end that isn't there
+	 */
 	public static String write(double value, Locale locale) {
 		if (Double.isInfinite(value)) {
 			return "";
@@ -139,42 +406,174 @@ public final class CaseLines {
 		return DecimalFormatSymbols.getInstance(locale).getDecimalSeparator() == ',' ? text.replace('.', ',') : text;
 	}
 
+	/** @return how many lines there are, with the last one, which is for everything else */
+	public int getLineCount() {
+		return lines.size();
+	}
+
+	/** @return the nodes above */
+	public List<Parent> getParents() {
+		return parents;
+	}
+
+	/** @return the text of the scale, or of the first line */
 	public String getText(Field field) {
-		return texts.get(field);
+		return getText(0, field);
+	}
+
+	/** @param field a field of the scale, where the line doesn't matter, or {@link Field#FIRST} or {@link Field#SECOND} */
+	public String getText(int line, Field field) {
+		return field.isScale() ? scale.get(field) : lines.get(line).get(field);
 	}
 
 	public Shape getShape() {
-		return shape;
+		return getShape(0);
+	}
+
+	public Shape getShape(int line) {
+		return lines.get(line).shape;
+	}
+
+	/** @return the conditions of the line, which must all hold; empty for the last one */
+	public List<Condition> getWhen(int line) {
+		return lines.get(line).when;
 	}
 
 	public boolean isWhole() {
 		return whole;
 	}
 
-	/** @return these lines with another text in this field */
+	/** @return whether a normal distribution is among the lines, so that there can't be whole numbers only */
+	public boolean hasNormal() {
+		return lines.stream().anyMatch(line -> line.shape == Shape.NORMAL);
+	}
+
+	/** @return the same lines below these nodes: one was renamed, for example, or an arc was added */
+	public CaseLines withParents(List<Parent> now) {
+		return new CaseLines(scale, whole, lines, copy(now), locale);
+	}
+
+	private CaseLines withLines(List<Line> changed) {
+		return new CaseLines(scale, whole, Collections.unmodifiableList(changed), parents, locale);
+	}
+
+	private CaseLines withLine(int line, Line changed) {
+		List<Line> copy = new ArrayList<Line>(lines);
+		copy.set(line, changed);
+		return withLines(copy);
+	}
+
+	/** @return these lines with another text in this field of the scale or of the first line */
 	public CaseLines with(Field field, String text) {
-		Map<Field, String> changed = new EnumMap<Field, String>(texts);
+		return with(0, field, text);
+	}
+
+	/** @return these lines with another text in this field */
+	public CaseLines with(int line, Field field, String text) {
+		if (!field.isScale()) {
+			return withLine(line, lines.get(line).with(field, text.trim()));
+		}
+		Map<Field, String> changed = new EnumMap<Field, String>(scale);
 		changed.put(field, text.trim());
-		return new CaseLines(changed, whole, shape, locale);
+		return new CaseLines(changed, whole, lines, parents, locale);
+	}
+
+	/** @return these lines with other conditions in this one, which isn't the last; they can't be empty */
+	public CaseLines withWhen(int line, List<Condition> when) {
+		if (line == lines.size() - 1 || when.isEmpty()) {
+			throw new IllegalArgumentException("Only the last line has no conditions");
+		}
+		Line old = lines.get(line);
+		return withLine(line, new Line(when, old.shape, old.first, old.second));
+	}
+
+	/**
+	 * @return these lines and a new one before the last. It has the numbers of the last one, so no belief changes until one is
+	 *         typed. Without a node above, there is no case to add
+	 */
+	public CaseLines withNewLine() {
+		if (parents.isEmpty()) {
+			return this;
+		}
+		Line last = lines.get(lines.size() - 1);
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.add(lines.size() - 1, new Line(Collections.singletonList(nextCondition()), last.shape, last.first, last.second));
+		return withLines(changed);
+	}
+
+	/** The first state that no line has for itself; else half of the scale of a number; else the first state again. */
+	private Condition nextCondition() {
+		for (Parent parent : parents) {
+			for (String state : parent.isNumber() ? Collections.<String>emptyList() : parent.states) {
+				Condition condition = Condition.state(parent.name, Relation.IS, state);
+				if (lines.stream().noneMatch(line -> line.when.equals(Collections.singletonList(condition)))) {
+					return condition;
+				}
+			}
+		}
+		for (Parent parent : parents) {
+			if (parent.isNumber()) {
+				return firstCondition(parent);
+			}
+		}
+		return firstCondition(parents.get(0));
+	}
+
+	/** @return a condition to start with, for this node */
+	public Condition firstCondition(Parent parent) {
+		if (!parent.isNumber()) {
+			return Condition.state(parent.name, Relation.IS, parent.states.get(0));
+		}
+		double low = parent.type.getLow();
+		double high = parent.type.getHigh();
+		double middle = Double.isInfinite(low) ? Double.isInfinite(high) ? 0 : high : Double.isInfinite(high) ? low : low / 2 + high / 2;
+		return Condition.number(parent.name, Relation.BELOW, "", write(parent.type.isWhole() ? Math.rint(middle) : tidy(middle), locale));
+	}
+
+	/** @return these lines without this one, which isn't the last */
+	public CaseLines withoutLine(int line) {
+		if (line == lines.size() - 1) {
+			throw new IllegalArgumentException("The last line can't go away");
+		}
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.remove(line);
+		return withLines(changed);
+	}
+
+	/** @return these lines with this one at another place; the last one stays the last */
+	public CaseLines withLineMoved(int from, int to) {
+		int last = lines.size() - 1;
+		if (from == to || from >= last || to < 0 || to >= last) {
+			return this;
+		}
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.add(to, changed.remove(from));
+		return withLines(changed);
 	}
 
 	/** @return these lines for whole numbers only, or not; a normal distribution has none */
 	public CaseLines withWhole(boolean only) {
-		return new CaseLines(texts, only && shape != Shape.NORMAL, shape, locale);
+		return new CaseLines(scale, only && !hasNormal(), lines, parents, locale);
+	}
+
+	public CaseLines withShape(Shape other) {
+		return withShape(0, other);
 	}
 
 	/**
-	 * @return these lines with another shape, whose numbers stand for about the same values. A uniform goes from the lowest to the
-	 *         highest, or, where there is no end, two standard deviations from the average.
+	 * @return these lines with another shape in this one, whose numbers stand for about the same values. A uniform goes from the
+	 *         lowest to the highest, or, where there is no end, two standard deviations from the average. A formula can't be
+	 *         turned into that, so its shape starts with the numbers for the scale
 	 */
-	public CaseLines withShape(Shape other) {
-		if (other == shape || other == Shape.NORMAL && whole) {
+	public CaseLines withShape(int line, Shape other) {
+		Line old = lines.get(line);
+		if (other == old.shape || other == Shape.NORMAL && whole) {
 			return this;
 		}
 		double low = end(Field.LOWEST);
 		double high = end(Field.HIGHEST);
-		double first = number(Field.FIRST);
-		double second = number(Field.SECOND);
+		double first = number(old.first);
+		double second = number(old.second);
 		double[] numbers;
 		if (other == Shape.UNIFORM) {
 			// the ends as they are: rounded, they could lie outside themselves
@@ -182,38 +581,41 @@ public final class CaseLines {
 					Double.isInfinite(high) ? tidy(first + 2 * second) : high };
 		} else {
 			numbers = new double[] { tidy((first + second) / 2), tidy((second - first) / 5) };
-		}
-		CaseLines changed = new CaseLines(texts, whole, other, locale);
-		for (int i = 0; i < 2; i++) { // what can't be read stays as it is
-			if (!Double.isNaN(numbers[i])) {
-				changed = changed.with(i == 0 ? Field.FIRST : Field.SECOND, write(numbers[i], locale));
+			if (Double.isNaN(numbers[0]) && !Double.isInfinite(high - low) && low < high) {
+				numbers = new double[] { tidy(low / 2 + high / 2), tidy(high / 5 - low / 5) };
 			}
 		}
-		return changed;
+		// what can't be read stays as it is
+		return withLine(line, new Line(old.when, other, Double.isNaN(numbers[0]) ? old.first : write(numbers[0], locale),
+				Double.isNaN(numbers[1]) ? old.second : write(numbers[1], locale)));
 	}
 
+	/** Two are equal when the user sees the same; the nodes above don't count. */
 	@Override
 	public boolean equals(Object other) {
-		return other instanceof CaseLines && texts.equals(((CaseLines) other).texts) && whole == ((CaseLines) other).whole
-				&& shape == ((CaseLines) other).shape;
+		return other instanceof CaseLines && scale.equals(((CaseLines) other).scale) && whole == ((CaseLines) other).whole
+				&& lines.equals(((CaseLines) other).lines);
 	}
 
 	@Override
 	public int hashCode() {
-		return texts.hashCode();
+		return Objects.hash(scale, lines);
 	}
 
 	/** @return whether the average and the standard deviation are the ones that a scale starts with */
 	public boolean hasStartingNumbers() {
 		CaseLines starting = following();
-		return starting != null && texts.equals(starting.texts);
+		return starting != null && equals(starting);
 	}
 
-	/** @return these lines with the starting numbers for their scale, or null if there are none: an end is empty or wrong */
+	/**
+	 * @return these lines with the starting numbers for their scale, or null if there are none: an end is empty or wrong, or there
+	 *         are several lines
+	 */
 	public CaseLines following() {
 		double low = end(Field.LOWEST);
 		double high = end(Field.HIGHEST);
-		if (shape != Shape.NORMAL || !(low < high) || Double.isInfinite(low) || Double.isInfinite(high)) {
+		if (lines.size() > 1 || getShape() != Shape.NORMAL || !(low < high) || Double.isInfinite(low) || Double.isInfinite(high)) {
 			return null;
 		}
 		return with(Field.FIRST, write(tidy(low / 2 + high / 2), locale)).with(Field.SECOND, write(tidy(high / 5 - low / 5), locale));
@@ -225,59 +627,231 @@ public final class CaseLines {
 				: new BigDecimal(value).round(new java.math.MathContext(12, RoundingMode.HALF_EVEN)).doubleValue();
 	}
 
-	/** @return what is wrong, by field, in the order of the fields; empty if nothing is */
-	public Map<Field, Problem> getProblems() {
-		Map<Field, Problem> problems = new EnumMap<Field, Problem>(Field.class);
-		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST, Field.FIRST, Field.SECOND }) {
-			String text = texts.get(field);
-			boolean end = field == Field.LOWEST || field == Field.HIGHEST;
-			if (text.isEmpty()) {
-				if (!end) {
-					problems.put(field, Problem.EMPTY);
+	/** @return what is wrong: first in the scale, then line by line; empty if nothing is. A field has one mistake at most */
+	public List<Mistake> getMistakes() {
+		List<Mistake> mistakes = new ArrayList<Mistake>();
+		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST }) {
+			Problem problem = scale.get(field).isEmpty() ? null : problemOfNumber(scale.get(field), whole);
+			if (problem != null) {
+				mistakes.add(new Mistake(-1, field, problem));
+			}
+		}
+		if (mistakes.isEmpty() && end(Field.LOWEST) >= end(Field.HIGHEST)) {
+			mistakes.add(new Mistake(-1, Field.HIGHEST, Problem.ENDS_ORDER));
+		}
+		for (int line = 0; line < lines.size(); line++) {
+			for (Condition condition : lines.get(line).when) {
+				Mistake mistake = mistakeIn(line, condition);
+				if (mistake != null) {
+					mistakes.add(mistake);
+					break;
 				}
-			} else if (isTwoWays(text)) {
-				problems.put(field, Problem.TWO_WAYS);
-			} else if (Double.isNaN(number(field))) {
-				problems.put(field, Problem.NOT_A_NUMBER);
-			} else if (whole && number(field) != Math.rint(number(field))) {
-				problems.put(field, Problem.NOT_WHOLE);
+			}
+			addMistakes(line, mistakes);
+		}
+		return mistakes;
+	}
+
+	private Problem problemOfNumber(String text, boolean mustBeWhole) {
+		if (text.isEmpty()) {
+			return Problem.EMPTY;
+		}
+		double value = number(text);
+		return isTwoWays(text) ? Problem.TWO_WAYS : Double.isNaN(value) ? Problem.NOT_A_NUMBER
+				: mustBeWhole && value != Math.rint(value) ? Problem.NOT_WHOLE : null;
+	}
+
+	private void addMistakes(int line, List<Mistake> mistakes) {
+		Line checked = lines.get(line);
+		Mistake inFirst = mistakeInFormula(line, Field.FIRST, checked.first);
+		Mistake inSecond = mistakeInFormula(line, Field.SECOND, checked.second);
+		double first = number(checked.first); // NaN for a formula, for which nothing below is true
+		double second = number(checked.second);
+		if (checked.shape == Shape.NORMAL) {
+			if (inSecond == null && second <= 0) {
+				inSecond = new Mistake(line, Field.SECOND, Problem.DEVIATION_NOT_POSITIVE);
+			}
+		} else {
+			double low = end(Field.LOWEST);
+			double high = end(Field.HIGHEST);
+			if (inFirst == null && (first < low || first > high)) {
+				inFirst = new Mistake(line, Field.FIRST, Problem.OUTSIDE_THE_ENDS);
+			}
+			if (inSecond == null && (whole ? first > second : first >= second)) {
+				inSecond = new Mistake(line, Field.SECOND, Problem.UNIFORM_ORDER);
+			} else if (inSecond == null && (second < low || second > high)) {
+				inSecond = new Mistake(line, Field.SECOND, Problem.OUTSIDE_THE_ENDS);
 			}
 		}
-		double low = end(Field.LOWEST);
-		double high = end(Field.HIGHEST);
-		if (low >= high) {
-			problems.putIfAbsent(Field.HIGHEST, Problem.ENDS_ORDER);
-		}
-		double first = number(Field.FIRST);
-		double second = number(Field.SECOND);
-		if (shape == Shape.NORMAL) {
-			if (second <= 0) {
-				problems.putIfAbsent(Field.SECOND, Problem.DEVIATION_NOT_POSITIVE);
+		for (Mistake each : new Mistake[] { inFirst, inSecond }) {
+			if (each != null) {
+				mistakes.add(each);
 			}
-			return problems;
 		}
-		if (whole ? first > second : first >= second) {
-			problems.putIfAbsent(Field.SECOND, Problem.UNIFORM_ORDER);
+	}
+
+	private Parent parent(String name) {
+		return parents.stream().filter(each -> each.name.equals(name)).findFirst().orElse(null);
+	}
+
+	private Mistake mistakeIn(int line, Condition condition) {
+		Parent parent = parent(condition.parent);
+		if (parent == null) {
+			return new Mistake(line, Field.WHEN, Problem.PARENT_GONE, condition.parent);
 		}
-		if (first < low || first > high) {
-			problems.putIfAbsent(Field.FIRST, Problem.OUTSIDE_THE_ENDS);
+		if (parent.isNumber() == condition.isState()) {
+			return new Mistake(line, Field.WHEN, Problem.OTHER_VALUES, condition.parent);
 		}
-		if (second < low || second > high) {
-			problems.putIfAbsent(Field.SECOND, Problem.OUTSIDE_THE_ENDS);
+		if (condition.isState()) {
+			return parent.states.contains(condition.state) ? null
+					: new Mistake(line, Field.WHEN, Problem.STATE_GONE, condition.parent, condition.state);
 		}
-		return problems;
+		Problem low = condition.relation == Relation.BELOW ? null : problemOfNumber(condition.low, false); // below 2.5 has a meaning for whole numbers too
+		Problem high = condition.relation == Relation.FROM ? null : problemOfNumber(condition.high, false);
+		Problem problem = low != null ? low : high != null ? high
+				: condition.relation == Relation.BETWEEN && number(condition.low) >= number(condition.high) ? Problem.UNIFORM_ORDER : null;
+		return problem == null ? null : new Mistake(line, Field.WHEN, problem);
+	}
+
+	private Mistake mistakeInFormula(int line, Field field, String text) {
+		if (!Double.isNaN(number(text)) || text.isEmpty() || isTwoWays(text)) {
+			Problem problem = problemOfNumber(text, whole && getShape(line) == Shape.UNIFORM);
+			return problem == null ? null : new Mistake(line, field, problem);
+		}
+		int wrongFrom;
+		try {
+			expression(text);
+			return null;
+		} catch (NumericModelException e) {
+			wrongFrom = e.getPosition();
+		}
+		Mistake name = mistakeInNames(line, field, text);
+		if (name != null) {
+			return name;
+		}
+		if (hasThousands(text)) { // no button here: 1.000 would be 1
+			return new Mistake(line, field, Problem.TWO_WAYS);
+		}
+		String withPoints = text.replaceAll("([0-9]),([0-9])", "$1.$2");
+		if (!withPoints.equals(text) && canBeRead(withPoints)) {
+			Matcher comma = Pattern.compile("[0-9]+,[0-9]+").matcher(text);
+			comma.find();
+			return new Mistake(line, field, Problem.DECIMAL_COMMA, Collections.<String>emptyList(), comma.group().replace(',', '.'),
+					withPoints);
+		}
+		if (parents.stream().noneMatch(Parent::isNumber)) {
+			return new Mistake(line, field, Problem.NOT_A_NUMBER);
+		}
+		return new Mistake(line, field, Problem.NOT_A_FORMULA, wrongFrom < 0 ? "" : text.substring(Math.min(wrongFrom, text.length())));
+	}
+
+	/** Whether a formula only has to lose its signs for thousands (and get its decimal points) to be read. */
+	private boolean hasThousands(String text) {
+		Matcher number = Pattern.compile("[0-9]+(?:,[0-9]+)+").matcher(text);
+		StringBuffer without = new StringBuffer();
+		boolean found = false;
+		while (number.find()) {
+			boolean thousands = isTwoWays(number.group());
+			found |= thousands;
+			number.appendReplacement(without, number.group().replace(",", thousands ? "" : "."));
+		}
+		return found && canBeRead(number.appendTail(without).toString());
+	}
+
+	private boolean canBeRead(String formula) {
+		try {
+			expression(formula);
+			return true;
+		} catch (NumericModelException e) {
+			return false;
+		}
+	}
+
+	/** @return the first name in the formula that it can't use, or null */
+	private Mistake mistakeInNames(int line, Field field, String text) {
+		for (Parent parent : parents) { // the long name instead of the short one
+			if (parent.isNumber() && parent.description != null && !parent.description.trim().isEmpty()
+					&& !parent.description.equals(parent.name)) {
+				String corrected = text.replace(parent.description, written(parent.name));
+				if (!corrected.equals(text) && canBeRead(corrected)) {
+					return new Mistake(line, field, Problem.UNKNOWN_NAME, Collections.singletonList(parent.description), parent.name,
+							corrected);
+				}
+			}
+		}
+		Matcher words = WORDS.matcher(text);
+		while (words.find()) {
+			String name = words.group(1) != null ? words.group(1) : words.group(2);
+			if (name == null || words.group(1) != null && text.substring(words.end()).trim().startsWith("(") && FUNCTIONS.contains(name)) {
+				continue;
+			}
+			Parent parent = parent(name);
+			if (parent != null && !parent.isNumber()) {
+				return new Mistake(line, field, Problem.HAS_STATES, name);
+			}
+			if (parent == null) {
+				if (parents.stream().noneMatch(Parent::isNumber)) {
+					return new Mistake(line, field, Problem.NOT_A_NUMBER); // no name would do
+				}
+				String close = closest(name);
+				return new Mistake(line, field, Problem.UNKNOWN_NAME, Collections.singletonList(name), close,
+						close == null ? null : text.substring(0, words.start()) + written(close) + text.substring(words.end()));
+			}
+		}
+		return null;
+	}
+
+	private static String written(String name) {
+		return new ParentReference(name, null).toString();
+	}
+
+	/** @return the one number above whose name is close to this one, or null if there is none, or more than one */
+	private String closest(String name) {
+		String found = null;
+		int least = Math.max(1, name.length() / 3) + 1;
+		boolean twice = false;
+		for (Parent parent : parents) {
+			int distance = parent.isNumber() ? distance(name.toLowerCase(Locale.ROOT), parent.name.toLowerCase(Locale.ROOT))
+					: Integer.MAX_VALUE;
+			twice = distance == least ? found != null : distance > least && twice;
+			if (distance < least) {
+				least = distance;
+				found = parent.name;
+			}
+		}
+		return twice ? null : found;
+	}
+
+	/** How many letters must be typed, taken away, changed, or swapped with the next one. */
+	private static int distance(String a, String b) {
+		int[][] steps = new int[a.length() + 1][b.length() + 1];
+		for (int i = 0; i <= a.length(); i++) {
+			for (int j = 0; j <= b.length(); j++) {
+				if (i == 0 || j == 0) {
+					steps[i][j] = i + j;
+					continue;
+				}
+				int same = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+				steps[i][j] = Math.min(Math.min(steps[i - 1][j], steps[i][j - 1]) + 1, steps[i - 1][j - 1] + same);
+				if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+					steps[i][j] = Math.min(steps[i][j], steps[i - 2][j - 2] + 1);
+				}
+			}
+		}
+		return steps[a.length()][b.length()];
 	}
 
 	/** @return the end, infinite if the field is empty, NaN if it can't be read */
 	private double end(Field field) {
-		return !texts.get(field).isEmpty() ? number(field) : field == Field.LOWEST ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+		return !scale.get(field).isEmpty() ? number(scale.get(field))
+				: field == Field.LOWEST ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
 	}
 
-	/** @return the number in the field, typed with a point or a comma; NaN if there is none */
-	private double number(Field field) {
-		String text = texts.get(field).replace(',', '.');
-		return isTwoWays(texts.get(field)) || !text.matches("[-+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][-+]?[0-9]+)?")
-				|| Double.isInfinite(Double.parseDouble(text)) ? Double.NaN : Double.parseDouble(text) + 0.0;
+	/** @return the number, typed with a point or a comma; NaN if it isn't one */
+	private double number(String typed) {
+		String text = typed.replace(',', '.');
+		return isTwoWays(typed) || !NUMBER.matcher(text).matches() || Double.isInfinite(Double.parseDouble(text)) ? Double.NaN
+				: Double.parseDouble(text) + 0.0;
 	}
 
 	/** Whether it looks like thousands in the user's language, such as 1,000 in English and 1.000 in Portuguese. */
@@ -287,68 +861,203 @@ public final class CaseLines {
 	}
 
 	/**
+	 * How many cases each line is used for. A line with a condition on a number takes only a part of a case, so that the lines
+	 * after it are used in that case too.
+	 * @return one for each line, or null if something is wrong in a condition or there are too many combinations to count
+	 */
+	public List<Use> getUses() {
+		Map<Parent, Integer> named = new LinkedHashMap<Parent, Integer>(); // with the present state of each
+		for (int line = 0; line < lines.size(); line++) {
+			for (Condition condition : lines.get(line).when) {
+				if (mistakeIn(line, condition) != null) {
+					return null;
+				}
+				if (condition.isState()) {
+					named.put(parent(condition.parent), 0);
+				}
+			}
+		}
+		double combinations = 1;
+		double others = 1; // each combination of the nodes that no line names has the same line
+		for (Parent parent : parents) {
+			if (named.containsKey(parent)) {
+				combinations *= parent.states.size();
+			} else if (!parent.isNumber()) {
+				others *= parent.states.size();
+			}
+		}
+		if (combinations > MOST_COUNTED || combinations * others > Long.MAX_VALUE / 2) {
+			return null;
+		}
+		long[] cases = new long[lines.size()];
+		boolean[] part = new boolean[lines.size()];
+		for (int i = 0; i < combinations; i++) {
+			count(named, (long) others, cases, part);
+			for (Map.Entry<Parent, Integer> each : named.entrySet()) { // the next combination
+				each.setValue((each.getValue() + 1) % each.getKey().states.size());
+				if (each.getValue() > 0) {
+					break;
+				}
+			}
+		}
+		List<Use> uses = new ArrayList<Use>();
+		for (int line = 0; line < cases.length; line++) {
+			uses.add(new Use(cases[line], part[line]));
+		}
+		return uses;
+	}
+
+	private void count(Map<Parent, Integer> combination, long size, long[] cases, boolean[] part) {
+		boolean partTaken = false;
+		for (int line = 0; line < cases.length; line++) {
+			boolean onNumber = false;
+			boolean matches = true;
+			for (Condition condition : lines.get(line).when) {
+				onNumber |= !condition.isState();
+				if (condition.isState()) {
+					Parent parent = parent(condition.parent);
+					boolean same = parent.states.get(combination.get(parent)).equals(condition.state);
+					matches &= same == (condition.relation == Relation.IS);
+				}
+			}
+			if (matches) {
+				partTaken |= onNumber;
+				cases[line] += size;
+				part[line] |= partTaken;
+				if (!onNumber) {
+					return;
+				}
+			}
+		}
+	}
+
+	/** @return how many cases there are: combinations of the states above; at most {@link Long#MAX_VALUE} */
+	public long getCaseCount() {
+		double count = 1;
+		for (Parent parent : parents) {
+			count *= parent.isNumber() ? 1 : parent.states.size();
+		}
+		return (long) count;
+	}
+
+	/**
 	 * @param before the number as it is now, whose steps stay as many and as fixed; null for a new one
 	 * @return what the node's table is calculated from
-	 * @throws NumericModelException if something is wrong, see {@link #getProblems()}
+	 * @throws NumericModelException if something is wrong, see {@link #getMistakes()}
 	 */
 	public NumericPart toPart(NumericPart before) {
-		if (!getProblems().isEmpty()) {
-			throw new NumericModelException("The fields have problems: " + getProblems());
+		if (!getMistakes().isEmpty()) {
+			throw new NumericModelException("The fields have mistakes: " + getMistakes());
 		}
 		NumericType type = type();
-		return NumericPart.numeric(type, distribution(type), before == null ? Collections.<Double>emptyList() : before.getUserEdges(),
+		StringBuilder text = new StringBuilder(lines.size() == 1 ? "" : "case { ");
+		for (int i = 0; i < lines.size(); i++) {
+			Line line = lines.get(i);
+			if (i < lines.size() - 1) {
+				for (int j = 0; j < line.when.size(); j++) {
+					text.append(j == 0 ? "" : " and ").append(part(line.when.get(j)));
+				}
+				text.append(" -> ").append(body(line, type)).append("; ");
+			} else {
+				text.append(i == 0 ? "" : "else -> ").append(body(line, type)).append(i == 0 ? "" : " }");
+			}
+		}
+		return NumericPart.numeric(type, NumericParser.numeric(text.toString(), type, types()),
+				before == null ? Collections.<Double>emptyList() : before.getUserEdges(),
 				before == null ? NumericPart.DEFAULT_BINS : before.getWantedBins());
+	}
+
+	private Part part(Condition condition) {
+		return condition.isState() ? Part.state(condition.parent, condition.relation, condition.state)
+				: Part.number(condition.parent, condition.relation, number(condition.low), number(condition.high));
 	}
 
 	private NumericType type() {
 		double low = end(Field.LOWEST);
 		double high = end(Field.HIGHEST);
-		return (whole ? NumericType.whole(low, high) : NumericType.real(low, high)).withUnit(texts.get(Field.UNIT));
+		return (whole ? NumericType.whole(low, high) : NumericType.real(low, high)).withUnit(scale.get(Field.UNIT));
 	}
 
-	private NodeDistribution distribution(NumericType type) {
-		String numbers = "(" + number(Field.FIRST) + ", " + number(Field.SECOND) + ")";
-		String text = shape == Shape.UNIFORM ? "uniform" + numbers
+	private ParentTypes types() {
+		Map<String, NumericType> numbers = new HashMap<String, NumericType>();
+		Map<String, List<String>> states = new HashMap<String, List<String>>();
+		for (Parent parent : parents) {
+			if (parent.isNumber()) {
+				numbers.put(parent.name, parent.type);
+			} else {
+				states.put(parent.name, parent.states);
+			}
+		}
+		return ParentTypes.of(numbers, states);
+	}
+
+	private Expression expression(String text) {
+		return NumericParser.expression(text, types());
+	}
+
+	/** The distribution of a line, in the language. A formula is written again from what was read, so nothing else comes in with it. */
+	private String body(Line line, NumericType type) {
+		String numbers = "(" + argument(line.first) + ", " + argument(line.second) + ")";
+		return line.shape == Shape.UNIFORM ? "uniform" + numbers
 				: Double.isInfinite(type.getLow()) && Double.isInfinite(type.getHigh()) ? "normal" + numbers
 						: "truncate(normal" + numbers + ", " + limit(type.getLow()) + ", " + limit(type.getHigh()) + ")";
-		return NumericParser.numeric(text, type, NO_PARENTS);
+	}
+
+	private String argument(String text) {
+		double number = number(text);
+		return Double.isNaN(number) ? expression(text).toString() : String.valueOf(number);
 	}
 
 	private static String limit(double value) {
 		return Double.isInfinite(value) ? value < 0 ? "-inf" : "inf" : String.valueOf(value);
 	}
 
-	/** @return the values as they come out, with what the ends cut off; null if something is wrong or no value is left */
-	private NumericDistribution kept() {
-		if (!getProblems().isEmpty()) {
+	/** @return the values as they come out, with what the ends cut off; null for a formula, or if something is wrong or no value is left */
+	private NumericDistribution kept(int line) {
+		Line shown = lines.get(line);
+		if (Double.isNaN(number(shown.first)) || Double.isNaN(number(shown.second)) || !getMistakes().isEmpty()) {
 			return null;
 		}
 		try {
 			NumericType type = type();
-			return distribution(type).numeric(type, NO_VALUES);
+			NodeDistribution distribution = NumericParser.numeric(body(shown, type), type, types());
+			return distribution.numeric(type, NO_VALUES);
 		} catch (NumericModelException e) { // an average far outside the ends
 			return null;
 		}
 	}
 
-	/**
-	 * @return the average that comes out, if the ends move it by more than 1 % of the scale; else, and with an open end or a
-	 *         problem, null
-	 */
+	/** @return whether both fields of the line have a plain number, so that something can be said about its values */
+	public boolean hasPlainNumbers(int line) {
+		return !Double.isNaN(number(lines.get(line).first)) && !Double.isNaN(number(lines.get(line).second));
+	}
+
 	public String getMovedAverage() {
+		return getMovedAverage(0);
+	}
+
+	/**
+	 * @return the average that comes out, if the ends move it by more than 1 % of the scale; else, and with an open end, a
+	 *         formula or a mistake, null
+	 */
+	public String getMovedAverage(int line) {
 		double length = end(Field.HIGHEST) - end(Field.LOWEST);
-		NumericDistribution kept = kept();
-		if (shape != Shape.NORMAL || kept == null || Double.isInfinite(length)) {
+		NumericDistribution kept = getShape(line) == Shape.NORMAL && !Double.isInfinite(length) ? kept(line) : null;
+		if (kept == null) {
 			return null;
 		}
 		double average = kept.mean();
-		return Math.abs(average - number(Field.FIRST)) > length / 100 ? round(average, length / 1000) : null;
+		return Math.abs(average - number(lines.get(line).first)) > length / 100 ? round(average, length / 1000) : null;
 	}
 
-	/** @return the two values between which about 2 in 3 fall, or null if the shape isn't normal or something is wrong */
 	public String[] getTwoInThree() {
-		NumericDistribution kept = kept();
-		if (shape != Shape.NORMAL || kept == null) {
+		return getTwoInThree(0);
+	}
+
+	/** @return the two values between which about 2 in 3 fall, or null if the line isn't normal, has a formula or something is wrong */
+	public String[] getTwoInThree(int line) {
+		NumericDistribution kept = getShape(line) == Shape.NORMAL ? kept(line) : null;
+		if (kept == null) {
 			return null;
 		}
 		double low = kept.quantile(0.158655);

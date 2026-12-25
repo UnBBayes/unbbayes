@@ -72,7 +72,7 @@ table changes at once. Every table that came from a file counts as typed, becaus
 name that formulas and files use: only letters, digits and `_`. **Description** is the long one, such as *Faulty?*. A formula with a long name gets the short one as its correction.
 
 - **The first line that matches is used.** Lines can be dragged, or moved with Alt+↑ and Alt+↓. **Otherwise** is always last and can't be removed.
-- **When** opens a small list: a node, *is* or *is not*, and a state; for a number, *below*, *from … up* or *between*. **and** adds one more. *or* is only for **As text**.
+- **When** opens a small list: a node, *is* or *is not*, and a state; for a number, *below*, *from … up* or *between*. **Add a condition** joins one more with *and*. *or* is only for **As text**. A line keeps its conditions when the list closes with **Done** or when you click elsewhere; Esc leaves them as they were.
 - **Average** and **Std. dev.** take a number or a formula. A formula uses the short names of the nodes it depends on. While someone types, a list offers them.
 - **The decimal sign** in a formula is a point in every language, as in the file, because the comma separates things there. A plain number may be typed with either.
 - **Shape:** *Normal*, *Uniform* and *Shares you fill in*. The fields beside it change with the shape: *From* and *To* for uniform.
@@ -86,7 +86,7 @@ name that formulas and files use: only letters, digits and `_`. **Description** 
 **Each line says how many cases it is used for.** A line that is used for none, because earlier lines take them all, says *never used* in the
 warning colour. That is allowed.
 
-**A case is one combination of the states above.** A line with a condition on a number, such as *Load below 50*, covers only a part of a case: *part of 3 cases*. It says *never used* only when lines without such a condition take everything before it.
+**A case is one combination of the states above.** A line with a condition on a number, such as *Load below 50*, covers only a part of a case: *part of 3 cases*. A line after such a line gets only the rest of those cases, so it can say *part of* too. It says *never used* only when lines without such a condition take everything before it.
 
 ![All 12 cases in a table](../assets/design/numeric-nodes/light/13-all-cases.png#only-light)
 ![All 12 cases in a table](../assets/design/numeric-nodes/dark/13-all-cases.png#only-dark)
@@ -453,6 +453,17 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | This node is a number. This version can show it but not change it. | Este nó é um número. Esta versão pode mostrá-lo, mas não mudá-lo. |
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
 | part of 3 cases | parte de 3 casos |
+| is · is not · below · from … up · between … and | é · não é · abaixo de · de … para cima · entre … e |
+| Add a condition · Done · Remove this line · Remove this condition | Adicionar uma condição · Pronto · Remover esta linha · Remover esta condição |
+| Load below 50 kW · Load from 50 kW up · Load between 20 and 50 kW | Carga abaixo de 50 kW · Carga de 50 kW para cima · Carga entre 20 e 50 kW |
+| Laod isn't a node that Temperature depends on. A formula can use: Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. A compilação espera até ela estar certa. |
+| Line 2 of 4, used for 2 cases · Line 2 of 4, never used | Linha 2 de 4, vale para 2 casos · Linha 2 de 4, nunca usada |
+| Age has states, so a formula can't use it. Use it under When. | Idade tem estados, por isso uma fórmula não pode usar esse nó. Use-o em Quando. |
+| In a formula, the decimal sign is a point. · Use 0.5 | Em uma fórmula, o sinal decimal é um ponto. · Usar 0.5 |
+| The formula can't be read from here on: ) + 1 · Something is missing at the end of the formula. | Não é possível ler a fórmula a partir daqui: ) + 1 · Falta alguma coisa no fim da fórmula. |
+| A line names Type, but this node doesn't depend on it. | Uma linha usa Tipo, mas este nó não depende dele. |
+| A line names the state press, but Type doesn't have it. | Uma linha usa o estado prensa, mas Tipo não tem esse estado. |
+| The values of Type have changed. Choose its condition again. | Os valores de Tipo mudaram. Escolha a condição dele de novo. |
 | A decision can't use a number yet. Put a node with states between them. | Uma decisão ainda não pode usar um número. Ponha um nó com estados entre eles. |
 | A utility node can't use a number yet. Put a node with states between them. | Um nó de utilidade ainda não pode usar um número. Ponha um nó com estados entre eles. |
 | Alarm wasn't pasted: its distribution uses Temperature, which isn't in this network. | Alarme não foi colado: a distribuição dele usa Temperatura, que não está nesta rede. |
@@ -484,7 +495,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 ## Accessibility
 
 - **The curve has a description:** the two sentences of the panel, *The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C.* Before and after evidence, both.
-- **Tab** goes through a line from left to right, then to the next. **Alt+↑** and **Alt+↓** move the line. **Delete** on the handle removes it. A screen reader hears *Line 2 of 4, used for 2 cases*.
+- **Tab** goes through a line from left to right, then to the next. **Alt+↑** and **Alt+↓** move the line. A screen reader hears *Line 2 of 4, used for 2 cases*.
 - **The steps** in the picture of *Accuracy* can't be reached with the keyboard. The list beside it has the same values, each with a button to remove it.
 - **Never colour alone:** the observed node has a check mark, a wrong field a sentence, and the dashed line its words.
 - **In the picture with several curves,** each has its words beside it.
@@ -562,7 +573,7 @@ For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses e
 | 0 | `NumericSummary` with `below(v)`, and the function that says when one step holds too much, in the engine | On the machine, with nothing observed, with Alarm on, with 80 to 92 °C and with an empty highest value, at 8 and at 32 steps: the average and the *9 of 10* are within 0.5 % of the scale of direct integration, and the chance of 110 °C or more within 0.5 points. Also: whole numbers; *From 115* on a machine that isn't faulty; a decision still open, and one made. A reading of 130 is reported, a limit isn't, and after adding steps neither is. After adding steps for 130, a reading of 80 still gives 76.7 to 83.3. The time for the largest table allowed is measured |
 | 1 | A numeric node that comes from a file, also without the start-up setting: its states and its table are read-only, and a line says *This node is a number. This version can show it but not change it.* | A file with a numeric node opens, shows this and is saved without a change |
 | 1 | *Values*, the scale, one line without *When*, and the change from states, with their refusals: not a number, the ends, the standard deviation, a decision or a utility node under a number | A new node becomes a number and back; the question comes only when typed numbers would go away; Undo restores the network exactly |
-| 2 | All lines, *All cases*, the picture, *As text*, and what is wrong in a formula | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
+| 2 | Three parts. First all lines, and what is wrong in a formula. Then the picture, *As text*, and the names offered while a formula is typed. Then *All cases*, and lines marked when a node above goes away; until that part, the change above is refused | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
 | 3 | States that depend on a number, the three ways, with their refusals | The example gives the numbers of the pictures within 0.5 points; the curve keeps its two points through a file, also at 2000 and 3000 |
 | 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *one wide step*, *too large* with its button and the field *Steps*, *Shares you fill in*; the question before saving `.dne` | A card is ready in 0.1 s for a node with three numbers above it, or draws its curve later. Saving as `.dne` never loses a distribution without a word; `save_network` refuses it, naming the node. Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
 | 5 | The rest of the tab *Accuracy*: the picture and one's own ends | A limit of another node can't be removed; the size in the title line is the real one |
