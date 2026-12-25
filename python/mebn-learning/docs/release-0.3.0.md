@@ -72,6 +72,8 @@ Each release asset has a `.sha256` file next to it. To check a download: `shasum
 - Queries in the MEBN window, with an UnBBayes before 4.51.1: many strong findings that contradict each other can give a wrong answer with no
   error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). MEBN Learning's own answers are checked.
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735), and **Cancel** ends the program at once.
+- If UnBBayes itself is ended by force, for example in the Task Manager, a run or a question that was going on finishes in the background and then
+  ends by itself. That can take as long as the run would have. Its result is complete.
 
 ## How it was tried
 
@@ -79,7 +81,7 @@ Programs tried this release from its packages. **Nobody has yet tried it by hand
 
 - **On Windows** (Windows Server 2025, 100%, 125% and 150% display scale, a user folder with a space and an accent), a program
   pressed the real keys and the window's own buttons: the install, the update from 0.2.0, both tutorials in English and
-  Portuguese, a run stopped with Ctrl+C, and UnBBayes ended by force.
+  Portuguese, a run stopped with Ctrl+C, and UnBBayes ended by force (see *Known limits*).
 - **On macOS**, the same tutorials and the command line. There the window's keys were started from inside UnBBayes.
 - Every control on the pages that were visited can be reached with the keyboard, and has a name and a role for a screen reader.
 
@@ -91,7 +93,8 @@ Programas testaram esta versão a partir dos seus pacotes. **Ninguém ainda a te
 
 - **No Windows** (Windows Server 2025, tela em 100%, 125% e 150%, uma pasta de usuário com espaço e acento), um programa
   apertou as teclas reais e os botões da própria janela: a instalação, a atualização da 0.2.0, os dois tutoriais em inglês e
-  em português, uma execução parada com Ctrl+C e o UnBBayes encerrado à força.
+  em português, uma execução parada com Ctrl+C e o UnBBayes encerrado à força. Neste último caso, a execução ou a pergunta em
+  andamento termina em segundo plano, com o resultado completo, e depois se encerra sozinha.
 - **No macOS**, os mesmos tutoriais e a linha de comando. Lá, as teclas da janela foram acionadas de dentro do UnBBayes.
 - Todos os controles das páginas visitadas podem ser alcançados pelo teclado e têm nome e função para um leitor de tela.
 
