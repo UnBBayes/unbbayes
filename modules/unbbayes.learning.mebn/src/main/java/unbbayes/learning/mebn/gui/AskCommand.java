@@ -16,10 +16,10 @@ import javax.swing.SwingUtilities;
 import org.json.JSONException;
 
 /**
- * Asks with {@code mebn-learning ask} (#3023), a new process for each question. Its files are in a folder of their own that is deleted at the end:
+ * Asks with {@code mebn-learning ask} (#3023) or {@code ask-both} (#3024), a new process for each question. Its files are in a folder of their own that is deleted at the end:
  * they have values of the user's tables.
  */
-final class AskCommand implements AskProgram {
+final class AskCommand implements AskProgram, AskBothProgram {
 
 	private static final String ERROR = "error: ";
 
@@ -61,10 +61,26 @@ final class AskCommand implements AskProgram {
 			if (q.before) {
 				all.add("--before");
 			}
-			all.addAll(java != null ? Arrays.asList("--java", java.getPath()) : PipelineRun.ownJava(new File(System.getProperty("java.home"))));
+			all.addAll(java(java));
 		}
 		all.addAll(Arrays.asList("--out", out(in).getPath()));
 		return all;
+	}
+
+	private static List<String> java(File java) {
+		return java != null ? Arrays.asList("--java", java.getPath()) : PipelineRun.ownJava(new File(System.getProperty("java.home")));
+	}
+
+	List<String> bothArguments(String node, String thing, File in, File java) {
+		List<String> all = new ArrayList<String>(Arrays.asList("ask-both", folder.getDir().getPath(), "--node", node, "--entity", thing));
+		all.addAll(java(java));
+		all.addAll(Arrays.asList("--out", out(in).getPath()));
+		return all;
+	}
+
+	/** What to ask, as the program's arguments. */
+	private interface Arguments {
+		List<String> of(File in, File java) throws IOException;
 	}
 
 	private static File out(File in) {
@@ -72,7 +88,24 @@ final class AskCommand implements AskProgram {
 	}
 
 	@Override
-	public Runnable ask(final Question question, final Asker asker) {
+	public Runnable ask(final Question question, Asker asker) {
+		return start(new Arguments() {
+			public List<String> of(File in, File java) throws IOException {
+				return arguments(question, in, java);
+			}
+		}, asker);
+	}
+
+	@Override
+	public Runnable askBoth(final String node, final String thing, Asker asker) {
+		return start(new Arguments() {
+			public List<String> of(File in, File java) {
+				return bothArguments(node, thing, in, java);
+			}
+		}, asker);
+	}
+
+	private Runnable start(final Arguments question, final Asker asker) {
 		final PipelineProcess[] process = new PipelineProcess[1];
 		final boolean[] cancelled = new boolean[1]; // on the Swing thread
 		final List<String> program = new ArrayList<String>();
@@ -125,13 +158,13 @@ final class AskCommand implements AskProgram {
 		};
 	}
 
-	private Reply reply(List<String> program, Question question, File java, PipelineProcess[] process) {
+	private Reply reply(List<String> program, Arguments question, File java, PipelineProcess[] process) {
 		File in = null;
 		PipelineProcess p = null;
 		try {
 			in = Files.createTempDirectory("mebn-learning-ask").toFile(); // only the user can read it, where the system can say so
 			List<String> argv = new ArrayList<String>(program);
-			argv.addAll(arguments(question, in, java));
+			argv.addAll(question.of(in, java));
 			p = new PipelineProcess(argv, folder.getDir());
 			synchronized (process) {
 				if (process[0] != null) {

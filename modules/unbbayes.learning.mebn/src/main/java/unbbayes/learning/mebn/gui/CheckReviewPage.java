@@ -41,14 +41,24 @@ final class CheckReviewPage extends JPanel {
 		Boolean list;
 	}
 
+	/** Leads from an attribute to the page <i>Ask</i>. */
+	interface Asker {
+		boolean canAskAbout(String attribute);
+
+		void askAbout(String attribute);
+	}
+
 	private final CheckReviewWords say;
+	private final Asker asker;
 	private final CheckReview model;
 	private final Open open;
 	private final JPanel shown = Ui.panel(new BorderLayout()), panel = Ui.panel(new BorderLayout());
 	private ModelPicture picture;
 
-	CheckReviewPage(CheckReviewWords say, Open open) {
+	/** @param asker null when nothing can be asked */
+	CheckReviewPage(CheckReviewWords say, Open open, Asker asker) {
 		super(new BorderLayout(0, 12));
+		this.asker = asker;
 		this.say = say;
 		this.model = say.model;
 		this.open = open;
@@ -218,6 +228,15 @@ final class CheckReviewPage extends JPanel {
 		JLabel away = ReviewPage.small(say.probabilities(open.attribute), true);
 		away.setToolTipText(say.compare.say("tip"));
 		ReviewPage.section(parts, say.compare.say("probabilities"), away);
+		final String shownNow = CheckReview.name(open.attribute);
+		if (asker != null && asker.canAskAbout(shownNow)) {
+			parts.add(Ui.gap(10));
+			parts.add(AskPage.button(Ui.button(say.say("ask")), "askAboutIt", new Runnable() {
+				public void run() {
+					asker.askAbout(shownNow);
+				}
+			}));
+		}
 		boolean first = true;
 		for (String note : say.notes()) {
 			JLabel text = small(note);

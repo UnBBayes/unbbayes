@@ -4,10 +4,19 @@ side. ``test_e2e_java.py`` asks the real engine."""
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
 
 import pytest
+from test_e2e import POPULATION, SEED, VI, FakeJava
+from test_progress import ANSWERS, _script, posix_only
 
-from mebn_learning import askboth, compare
+from mebn_learning import askboth, cli, compare, e2e
+from mebn_learning.progress import Cancelled
 
 
 def _run(tmp_path, links=True) -> compare.Run:
@@ -178,3 +187,56 @@ def test_a_thing_with_no_known_value_is_asked_once(tmp_path, monkeypatch):
     assert found["values"] == [] and found["values_known"] is None
     assert askboth.line(found) == "Size of h1: 0.0% apart with only the links known"
     json.dumps(found)
+
+
+# --- a cancelled question -------------------------------------------------------------------------------------------------
+
+
+def _folder(tmp_path) -> Path:
+    """A run of the vehicle model, made without Java."""
+    folder = tmp_path / "run"
+    assert e2e.run(VI, POPULATION, SEED, folder, runner=FakeJava(), queries_off=True) == e2e.EXIT_OK
+    return folder
+
+
+@posix_only
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
+def test_cancel_while_a_model_answers_stops_java_and_leaves_no_file(tmp_path, sig):
+    pid_file, out = tmp_path / "pid", tmp_path / "both.json"
+    java = _script(tmp_path / "java", f'{ANSWERS}echo $$ > "{pid_file}"\nexec sleep 60\n')
+    argv = ["ask-both", str(_folder(tmp_path)), "--node", "ObjectType", "--entity", "o1", "--out", str(out)]
+    argv += ["--classpath", "x.jar", "--java", str(java)]
+    p = subprocess.Popen(
+        [sys.executable, "-c", "import sys; from mebn_learning.cli import main; sys.exit(main(sys.argv[1:]))", *argv],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 30
+        while not (pid_file.is_file() and pid_file.read_text().strip()):
+            assert p.poll() is None and time.monotonic() < deadline, p.communicate()[1] if p.poll() is not None else ""
+            time.sleep(0.02)
+        p.send_signal(sig)
+        p.communicate(timeout=30)
+    finally:
+        p.kill()
+    assert p.returncode == cli.EXIT_CANCELLED
+    assert not out.exists()
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+
+
+def test_a_cancel_while_the_answers_are_written_leaves_no_half_of_them(tmp_path, monkeypatch):
+    folder, out = _folder(tmp_path), tmp_path / "both.json"
+    monkeypatch.setattr(askboth, "ask", lambda *_: {"asked": True})
+
+    def half(self, text, **_):
+        with open(self, "w") as f:
+            f.write(text[:5])
+        raise Cancelled
+
+    monkeypatch.setattr(Path, "write_text", half)
+    with pytest.raises(Cancelled):
+        askboth.ask_file(folder, "ObjectType", "o1", out, runner=lambda *_: {})
+    assert not out.exists()

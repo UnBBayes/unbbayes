@@ -286,7 +286,7 @@ public class SetupPageTest extends OwnTablesCase {
 	}
 
 	@Test
-	public void reviewShowsWhatCameBackAndLeadsToCompare() throws Exception {
+	public void reviewShowsWhatCameBackAndLeadsToAsk() throws Exception {
 		check("VehicleIdentification.ubf", "events");
 		population("p60.json");
 		click("main");
@@ -306,7 +306,7 @@ public class SetupPageTest extends OwnTablesCase {
 		click("edit");
 		assertEquals("openLearned " + new File(root("VehicleIdentification-learned-seed1"), "learned/learned.ubf"), askedHost.get(askedHost.size() - 1));
 		click("main");
-		assertEquals("check.compare", step());
+		assertEquals("check.ask", step());
 
 		File dir = root("VehicleIdentification-learned-seed1");
 		assertTrue(new File(dir, "mapping.json").delete());

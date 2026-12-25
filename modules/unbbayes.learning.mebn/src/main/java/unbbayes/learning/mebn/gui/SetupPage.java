@@ -405,7 +405,7 @@ final class SetupPage extends JPanel {
 		}
 		CompareWords compare = say.compare(earlier.runs.get(0).results, setup.getName());
 		String arcs = compare.say("arcs"), probabilities = compare.say("probabilities");
-		JPanel table = seed == null ? Ui.grid(new int[] { 70, 66, 130, 144 }, 32, new Object[] { earlier.thing, say.get("seed"), arcs, probabilities }, rows)
+		JPanel table = seed == null ? Ui.grid(new int[] { 95, 66, 130, 144 }, 32, new Object[] { earlier.thing, say.get("seed"), arcs, probabilities }, rows)
 				: Ui.grid(new int[] { 110, 140, 160 }, 32, new Object[] { earlier.thing, arcs, probabilities }, rows);
 		for (int i = 0; i < cells.size(); i++) { // the grid sets its own
 			if (tips.get(i) != null) {

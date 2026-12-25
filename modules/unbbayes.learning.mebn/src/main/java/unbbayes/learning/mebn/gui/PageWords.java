@@ -155,6 +155,12 @@ abstract class PageWords {
 		return (rounded.signum() < 0 ? "−" : "") + f.format(rounded.abs());
 	}
 
+	/** @return a share of a check (#3024) as a percentage. A small one isn't shown as none */
+	final String percent(double share, int digits) {
+		String said = decimal(share * 100, digits, false), least = decimal(Math.pow(10, -digits), digits, false);
+		return share > 0 && said.equals(decimal(0, digits, false)) ? format(words, locale, "compare.under", least) : format(words, locale, "compare.percent", said);
+	}
+
 	// ---- texts
 
 	static String join(String... sentences) {
