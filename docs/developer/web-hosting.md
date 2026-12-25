@@ -371,11 +371,12 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
-`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
+`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. Give
+noon in UTC: with midnight, the editor names the day before to people in the Americas. The script refuses
 a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. `PROMOTE` checks the 90 days again (#3859): if the preview is too old by then,
 make it again with a new date. While sign-in is on, no later release changes the date. `SIGN_IN=on` also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
 previews keep sign-in, and the API with it, as it is on the live service, so they need none of the four. #1353 lists what must be true before this.
@@ -427,7 +428,7 @@ not count.
 gcloud run services logs read unbbayes-web --region us-east4 --project unbbayes --limit 500 | grep "from before accounts"
 ```
 
-- **Right:** `Networks from before accounts open by their link until 2027-03-24T00:00:00Z`, with the date you meant, the
+- **Right:** `Networks from before accounts open by their link until 2027-04-01T12:00:00Z`, with the date you meant, the
   year too.
 - **Wrong:** `Networks from before accounts no longer open by their link`, or `with no end`, or another date. Correct
   `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` and deploy again at once.
@@ -536,7 +537,7 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
 **Before you turn it on for others:**
 
 - **Networks that are there already** belong to nobody, and open by their link as before. Set `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` to when that ends, a date
-  and time such as `2030-01-31T00:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
+  and time such as `2030-01-31T12:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
   So [check the year](#turning-sign-in-on-check-the-end-date): with a date more than 7 days in the past, the server deletes them one minute after it starts, except
   those edited or restored in the last 7 days.
 - **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address, and not to `/privacy`: that page names who runs web.unbbayes.org. The sign-in dialog and the account menu then link

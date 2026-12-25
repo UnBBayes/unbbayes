@@ -36,7 +36,7 @@
 #   Turn it on: a preview like any other, whose promotion turns sign-in on for everybody. GRACE_END is when networks from
 #   before accounts stop opening by their link. PRIVACY_NOTICE=/privacy is the notice in the program (#3830); without
 #   it the site would set cookies and have no cookie bar. Later previews keep sign-in as it is on the live service:
-#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy \
+#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy \
 #       ACCOUNT_PURGE=delete deploy/cloudrun/deploy.sh
 #   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or to show /privacy before sign-in goes on.
 #   It can also be the whole https address of a notice somewhere else.
@@ -99,7 +99,7 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
     exit 1
   fi
   if ! [[ "$GRACE_END" =~ ^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$ ]]; then
-    echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T00:00:00Z, not \"$GRACE_END\"." >&2
+    echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T12:00:00Z, not \"$GRACE_END\"." >&2
     exit 1
   fi
   if [ -z "$PRIVACY_NOTICE" ]; then
