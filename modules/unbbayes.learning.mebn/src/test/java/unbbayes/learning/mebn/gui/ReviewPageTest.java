@@ -108,6 +108,21 @@ public class ReviewPageTest {
 		}
 	}
 
+	/** A scaled display draws a text a little wider than it is measured, and a name that just fitted was cut: "Regi…" (#3024). */
+	@Test
+	public void aTablesNameHasRoomToSpare() throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				for (String table : new String[] { "Region", "Object_TimeStep", "Report_TimeStep_x" }) {
+					ModelPicture p = new ModelPicture(Arrays.asList(table + ".A"), new ArrayList<ModelPicture.Arc>(), null);
+					int measured = p.getFontMetrics(p.getFont()).stringWidth(table);
+					assertTrue(table + ": " + p.titleRoom(table) + " for " + measured, p.titleRoom(table) >= measured + 7);
+				}
+				return null;
+			}
+		});
+	}
+
 	static void keepsClear(final String what, final List<String> columns, final List<ModelPicture.Arc> arcs) throws Exception {
 		onSwing(new Callable<Void>() {
 			public Void call() {

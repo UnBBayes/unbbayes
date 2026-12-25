@@ -62,6 +62,11 @@ def test_a_snapshot_version_fails_on_a_release_run_only():
             _check_no_snapshot("0.3.0-SNAPSHOT", env)
 
 
+def test_the_plugin_adds_one_menu_item():
+    """#3024: the window took the place of the dialog of 0.2.0, whose module had a menu item of its own."""
+    assert re.findall(r'point-id="Module" id="(\w+)"', PLUGIN_XML.read_text(encoding="utf-8")) == ["MebnLearningWindow"]
+
+
 def test_the_committed_pom_and_plugin_xml_name_the_same_jar():
     """#1761: the module's version (set by tools/release/set_versions.py) names the code library, with no -SNAPSHOT in a
     release; main carries the next development version, with it (#2938)."""

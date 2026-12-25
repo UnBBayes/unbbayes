@@ -28,15 +28,10 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `first-network-gallery-pt pt`). Its own folders, because `capture.sh` empties the output folder first. The
   picture of the download page beside it (`gallery-download.png`) is a browser screenshot of the Asia entry
   (`#asia`) in the built site, 900 px wide at 2x, light and dark.
-- `LearnMTheoryChecks.java`: checks the same dialog through its real menu item, without a run or pictures (#2712): the selected MTheory is
-  filled in, and the message for a missing `mebn-learning` shows the tutorial's address.
-- `LearnMTheoryTutorial.java`: MEBN Learning's GUI path (#2582): Tools > "Learn MTheory from data... (preview)", the dialog, the
-  run's output, then the original and the learned MTheory with the comparison report. It runs the real `mebn-learning e2e`, so
-  it needs the MEBN plug-in and the `unbbayes.learning.mebn` plug-in in `UNBBAYES_HOME/plugins`, `mebn-learning` on the PATH and
-  its Java side (`MEBN_LEARNING_CLASSPATH`, or `mebn-learning setup-java`). Pass `-Dshots.population=<file>` (and `shots.seed`,
-  `shots.run`) through `JAVA_TOOL_OPTIONS`. The run folder defaults to the dialog's, `<name>-learned-seed<seed>` next to the
-  MTheory, and the scenario's earlier run there is removed first. Pictures: `docs/assets/tutorials/mebn-learning-gui` and
-  `mebn-learning-gui-pt`.
+- `MebnLearningCheck.java`: the tutorial on checking the learner in the MEBN Learning window (#3024): the vehicle model with 400 objects through all five steps,
+  then with 60, with the real learning program. Pictures: `docs/assets/tutorials/mebn-learning-gui` and `mebn-learning-gui-pt`. Run one theme at a time, each with
+  new folders (see the class comment). Without a display, run it on Linux with `xvfb-run -a -s "-screen 0 3200x2400x24"` and `-Dsun.java2d.uiScale=2` in
+  `JAVA_TOOL_OPTIONS`: at a scale of 1, the text is measured for half the size of the pictures, and its ends are cut off.
 - `MebnLearningWindow.java`: the MEBN Learning window (#3017) through its real menu item: the start page without and with the learning
   program, then each run of its list opened. The class comment says what it needs.
 - `MebnLearningOwnData.java`: the same window, for the tutorial on learning from your own data (#3025): the flights of `python/mebn-learning/examples/flights`

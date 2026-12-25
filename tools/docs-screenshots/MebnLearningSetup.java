@@ -3,6 +3,7 @@ import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
 import javax.swing.JInternalFrame;
@@ -34,12 +35,11 @@ public class MebnLearningSetup {
 		File model = copy("examples/mebn/VehicleIdentification/VehicleIdentification.ubf", dir);
 		copy("examples/mebn/VehicleIdentification/VehicleIdentification.owl", dir);
 		File population = copy("modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json", dir);
-		File more = new File(dir, "vehicle-identification-400.population.json");
-		Files.write(more.toPath(), population(60, 400).getBytes("UTF-8"));
+		File more = copy("modules/unbbayes.learning.mebn/samples/vehicle-identification-400.population.json", dir);
 		File fewer = new File(dir, "no-links.json");
 		String all = new String(Files.readAllBytes(population.toPath()), "UTF-8");
 		Files.write(fewer.toPath(), (all.substring(0, all.indexOf("\"relations\"")).replaceFirst(",\\s*$", "") + "}").getBytes("UTF-8"));
-		Runnable restore = LearnMTheoryTutorial.keepProgramSetting();
+		Runnable restore = MebnLearningWindow.keepProgramSetting();
 		try {
 			Preferences.userRoot().node("unbbayes/learning/mebn/gui").put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
 			UnBBayesFrame frame = Shots.start();
@@ -50,7 +50,7 @@ public class MebnLearningSetup {
 			Shots.settle();
 			window = frame.getDesktop().getSelectedFrame();
 			MebnLearningWindow.ready(window);
-			asker();
+			asker(window, () -> chosen);
 
 			choose("chooseMTheory", model);
 			shoot("13-setup-no-population");
@@ -126,27 +126,6 @@ public class MebnLearningSetup {
 		Shots.quit();
 	}
 
-	/** A population like the sample with 60 objects, with one report on each object. */
-	private static String population(int regions, int objects) {
-		StringBuilder relations = new StringBuilder();
-		for (int i = 0; i < objects; i++) {
-			String object = "o" + (i + 1), report = "p" + (i + 1), region = "r" + (i % regions + 1);
-			for (String[] one : new String[][] { { "Location", object, region }, { "ReportedObject", report, object }, { "ReportedRegion", report, region } }) {
-				relations.append(relations.length() == 0 ? "" : ",\n").append("{\"node\":\"" + one[0] + "\",\"args\":[\"" + one[1] + "\"],\"value\":\"" + one[2] + "\"}");
-			}
-		}
-		return "{\"entities\": {\"Region\": " + names("r", regions) + ", \"Object\": " + names("o", objects) + ", \"Report\": " + names("p", objects)
-				+ ", \"TimeStep\": [\"T0\",\"T1\"]},\n\"relations\": [" + relations + "]}";
-	}
-
-	private static String names(String letter, int many) {
-		StringBuilder names = new StringBuilder();
-		for (int i = 1; i <= many; i++) {
-			names.append(i == 1 ? "[\"" : ",\"").append(letter).append(i).append('"');
-		}
-		return names.append(']').toString();
-	}
-
 	/** Runs with what is chosen, and shows <i>What more data buys</i> on the page <i>Set up</i>. */
 	private static void again(String name) throws Exception {
 		MebnLearningWindow.press(window, "main");
@@ -158,7 +137,7 @@ public class MebnLearningSetup {
 		shoot(name);
 	}
 
-	private static File copy(String file, File dir) throws Exception {
+	static File copy(String file, File dir) throws Exception {
 		File to = new File(dir, new File(file).getName());
 		dir.mkdirs();
 		Files.copy(new File(file).toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -188,8 +167,8 @@ public class MebnLearningSetup {
 		throw new IllegalStateException("the program is still reading");
 	}
 
-	/** Answers for the file dialogs. */
-	private static void asker() throws Exception {
+	/** Answers for the file dialogs: what {@code chosen} gives then. */
+	static void asker(JInternalFrame window, Supplier<File> chosen) throws Exception {
 		Component start = MebnLearningWindow.named(window, "startStatus");
 		while (!start.getClass().getSimpleName().equals("StartPage")) {
 			start = start.getParent();
@@ -197,6 +176,6 @@ public class MebnLearningSetup {
 		Class<?> asker = start.getClass().getClassLoader().loadClass("unbbayes.learning.mebn.gui.StartPage$Asker");
 		java.lang.reflect.Field field = start.getClass().getDeclaredField("asker");
 		field.setAccessible(true);
-		field.set(start, Proxy.newProxyInstance(asker.getClassLoader(), new Class<?>[] { asker }, (proxy, method, a) -> chosen));
+		field.set(start, Proxy.newProxyInstance(asker.getClassLoader(), new Class<?>[] { asker }, (proxy, method, a) -> chosen.get()));
 	}
 }

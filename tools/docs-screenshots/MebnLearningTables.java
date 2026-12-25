@@ -28,7 +28,7 @@ public class MebnLearningTables {
 		out = new File(args[0]);
 		out.mkdirs();
 		File tables = new File(System.getenv("TABLES"));
-		Runnable restore = LearnMTheoryTutorial.keepProgramSetting();
+		Runnable restore = MebnLearningWindow.keepProgramSetting();
 		try {
 			Preferences.userRoot().node("unbbayes/learning/mebn/gui").put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
 			UnBBayesFrame frame = Shots.start();

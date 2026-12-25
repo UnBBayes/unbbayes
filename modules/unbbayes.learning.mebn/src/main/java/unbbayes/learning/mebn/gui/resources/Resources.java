@@ -2,7 +2,7 @@ package unbbayes.learning.mebn.gui.resources;
 
 import java.util.ListResourceBundle;
 
-/** English strings of the "Learn MTheory from data..." plug-in (#2582); Portuguese in {@link Resources_pt}. */
+/** English strings of the MEBN Learning plug-in (#2582, #3017); Portuguese in {@link Resources_pt}. */
 public class Resources extends ListResourceBundle {
 
 	@Override
@@ -11,7 +11,6 @@ public class Resources extends ListResourceBundle {
 	}
 
 	static final Object[][] CONTENTS = {
-			{ "menuItem", "Learn MTheory from data... (preview)" },
 			{ "dialogTitle", "Learn MTheory from data (preview)" },
 			{ "previewNote", "<html><b>Preview.</b> MEBN Learning 0.3.0: it samples data from an MTheory, learns an MTheory back and compares the two.</html>" },
 			{ "mtheoryLabel", "Original MTheory (.ubf):" },
@@ -1179,16 +1178,16 @@ public class Resources extends ListResourceBundle {
 			{ "compare.ask.title", "Ask both models the same question" },
 			{ "compare.ask.line", "Close answers matter more than identical arcs." },
 			{ "compare.ask.questions", "Questions" },
-			{ "compare.ask.head.question", "Column" },
+			{ "compare.ask.head.question", "Attribute" },
 			{ "compare.ask.of", "{0} ({1})" },
 			{ "compare.ask.new", "New question…" },
-			{ "compare.ask.attribute", "Column to ask about" },
+			{ "compare.ask.attribute", "Attribute to ask about" },
 			{ "compare.ask.thing", "of" },
 			{ "compare.ask.matches", "Names that match" },
 			{ "compare.ask.things", "{0,number} match. Type a part of the name to find yours." },
 			{ "compare.ask.things.few", "{0,choice,1#1 matches. Choose it, or press Enter.|1<{0,number} match. Choose yours.}" },
 			{ "compare.ask.noThing", "None has “{0}” in its name." },
-			{ "compare.ask.nothing", "This model has no column that can be asked about." },
+			{ "compare.ask.nothing", "This model has no attribute that can be asked about." },
 			{ "compare.ask.choose", "Choose New question… to ask one." },
 			{ "compare.ask.alone", "Nothing observed: only what is linked to it is known." },
 			{ "compare.ask.known", "The same question, with evidence" },
@@ -1204,6 +1203,7 @@ public class Resources extends ListResourceBundle {
 			{ "compare.ask.none.original", "<b>The original gave no answer.</b>" },
 			{ "compare.ask.none.learned", "<b>The learned model gave no answer.</b>" },
 			{ "compare.ask.none.both", "<b>Neither model gave an answer.</b>" },
+			{ "compare.ask.reason", "{0}: {1}" },
 			{ "compare.ask.tooLarge", "The question is too large to answer exactly." },
 			{ "compare.ask.unchecked", "The answer couldn''t be checked, so it isn''t shown." },
 			{ "compare.ask.programSays", "mebn-learning says: {0}" },
