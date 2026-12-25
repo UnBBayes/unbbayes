@@ -347,11 +347,11 @@ public class NetworkService {
 		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
-		// unload idle networks, and the least recently used above the cap (#1263)
+		// unload idle networks, and the least recently used above the cap (#1263). Every minute, so nothing here may ask the
+		// database, or it could never sleep while a tab is open (#3875); what does is in HourlyCleanUp
 		sweeper.scheduleWithFixedDelay(() -> {
 			try {
 				sweep(clock.getAsLong());
-				purgeExpired(clock.getAsLong());
 			} catch (RuntimeException e) {
 				this.log().warn("sweeping idle networks failed", e);
 			}
@@ -1294,7 +1294,12 @@ public class NetworkService {
 		}
 	}
 
-	/** Purges the networks deleted more than the retention ago (#1283); runs with the idle sweep. */
+	/** Purges the networks deleted more than the retention ago (#1283); {@link NetworkPurge} asks for it once an hour. */
+	void purgeExpired() {
+		purgeExpired(clock.getAsLong());
+	}
+
+	/** As {@link #purgeExpired()}, at the time {@code now}. */
 	void purgeExpired(long now) {
 		Instant cutoff = Instant.ofEpochMilli(now).minus(retention);
 		for (String id : oplog.deletedBefore(cutoff)) {

@@ -49,6 +49,12 @@ Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=ga
 WebSockets, 1 GiB de memória. O plano gratuito do Neon tem 0,5 GB: reduza
 `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` para cerca de 400000000.
 
+**O que mantém o banco acordado** (#3875): o Neon conta as horas em que o banco está acordado e o deixa dormir depois de 5 minutos sem consultas. A partir da Web 1.2.0,
+um editor aberto que ninguém usa não o mantém mais acordado. O que o acorda: alguém usar o site; as limpezas, todas juntas, um minuto depois de o servidor iniciar e
+então a cada hora; e um editor que se conecta de novo, porque o Cloud Run encerra cada conexão depois de 60 minutos. A primeira ação depois disso espera o
+banco acordar e então funciona; nenhuma edição se perde. Não ligue o keep-alive nem um mínimo de conexões ociosas (`spring.datasource.hikari.*`), e não deixe um monitor
+chamar `/actuator/health` a cada poucos minutos: isso consulta o banco. `/actuator/health/readiness` não consulta.
+
 ## Login no seu próprio servidor
 
 Um servidor que você mesmo roda não tem login até você ligá-lo. Com ele, cada pessoa tem as próprias redes, visitantes têm limites menores, e as redes

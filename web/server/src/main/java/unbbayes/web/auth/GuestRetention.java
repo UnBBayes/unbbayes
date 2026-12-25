@@ -1,17 +1,15 @@
 package unbbayes.web.auth;
 
 import java.time.Instant;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.function.IntSupplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
+import unbbayes.web.HourlyCleanUp;
 import unbbayes.web.access.ShareLinks;
 import unbbayes.web.network.NetworkService;
 
@@ -24,7 +22,8 @@ import unbbayes.web.network.NetworkService;
  */
 @Component
 @ConditionalOnSignIn
-class GuestRetention {
+@Order(HourlyCleanUp.ACCOUNTS)
+class GuestRetention implements HourlyCleanUp.Task {
 
 	private static final Logger LOG = LoggerFactory.getLogger(GuestRetention.class);
 
@@ -34,8 +33,6 @@ class GuestRetention {
 	private final AccountDeletion accounts;
 	/** When networks from before accounts stop opening by their link; null while no date is set. */
 	private final Instant graceEnd;
-	private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(
-			Thread.ofPlatform().daemon().name("guest-retention").factory());
 
 	GuestRetention(NetworkService networks, AuthProperties auth, ShareLinks links, ApiTokens tokens,
 			AccountDeletion accounts) {
@@ -59,11 +56,11 @@ class GuestRetention {
 					+ "passed. Those that nobody claims are deleted from {} on. If the date is wrong, correct it and restart",
 					graceEnd, networks.legacyNetworksDeletedFrom(graceEnd));
 		}
-		clock.scheduleWithFixedDelay(this::run, 1, 60, TimeUnit.MINUTES);
 	}
 
 	/** Every clean-up, now. */
-	void run() {
+	@Override
+	public void cleanUp() {
 		run("guests' networks that were not edited for as long as they are kept", networks::expireGuestNetworks);
 		if (graceEnd != null) {
 			run("networks from before accounts that nobody claimed", () -> networks.expireLegacyNetworks(graceEnd));
@@ -85,10 +82,5 @@ class GuestRetention {
 		} catch (RuntimeException e) {
 			LOG.warn("Deleting {} failed; it is tried again in an hour", what, e);
 		}
-	}
-
-	@PreDestroy
-	void stop() {
-		clock.shutdownNow();
 	}
 }
