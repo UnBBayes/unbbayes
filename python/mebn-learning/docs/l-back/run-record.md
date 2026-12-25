@@ -419,3 +419,13 @@ This changes one thing in amendment 3, item 2, before the baseline runs: the `uv
 - **The only difference** is the version of this package, 0.2.0 to 0.3.0.dev0 (#3639). Every other package has the same version and the same hashes.
 
 The boosting run still records the hash it used, and a different one is reported, not hidden.
+
+## 16. Amendment 7 (2026-12-25): the baseline's `uv.lock`, after 0.3.0
+
+This changes one thing in amendment 6, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `4728cd654d7538f82f16f0a4d32cecadf10ed327e3b5ad6a4c04f175efb39b40`.
+- **Before:** `42fbf7dfd9d39968223bbff38cb19694397ed0739e54671bd0bbcce6c2cba86e`.
+- **The only difference** is the version of this package, 0.3.0.dev0 to 0.4.0.dev0 (#3998). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.
