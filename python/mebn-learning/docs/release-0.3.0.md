@@ -30,7 +30,7 @@ UnBBayes. Then choose Tools > "MEBN Learning..." and click **Install**.
 **For the command line.** You need uv, and Java 21 on the PATH.
 
 ```bash
-uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
+uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl
 mebn-learning --version
 mebn-learning setup-java
 ```

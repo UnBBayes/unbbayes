@@ -380,7 +380,7 @@ public class MebnLearningMockups {
 	static JComponent installCard() {
 		JPanel c = new DesignKit.Rounded(p.warningFill(), p.warning(), 10);
 		c.setLayout(new BorderLayout());
-		JTextField f = DesignKit.field("uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning\"", "");
+		JTextField f = DesignKit.field("uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl", "");
 		f.setFont(DesignKit.mono(11f));
 		c.add(DesignKit.column(DesignKit.section(t("One thing to install first", "Uma instalação antes de começar")), g(3),
 				DesignKit.body(t("The learning itself runs in a small separate program, mebn-learning. UnBBayes can install it for you, from the UnBBayes release on GitHub. The program's own libraries come from PyPI.",

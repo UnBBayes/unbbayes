@@ -485,10 +485,7 @@ final class StartPage extends JPanel {
 		if (javaPart) {
 			return (program == null ? "mebn-learning" : locator.inTerminal(program, home)) + " setup-java";
 		}
-		String line = words.getString("installLine");
-		if (file != null) {
-			line = line.replaceFirst("@mebn-learning-v[^#]+#", "@mebn-learning-v" + file.getVersion() + "#");
-		}
+		String line = file == null ? words.getString("installLine") : "uv tool install " + file.getUrl();
 		return uv == null ? line : locator.inTerminal(uv, home) + line.substring("uv".length());
 	}
 
