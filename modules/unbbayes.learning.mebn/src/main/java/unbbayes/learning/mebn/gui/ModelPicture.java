@@ -42,7 +42,7 @@ import unbbayes.draw.NodeStyle;
  * can't cross the title of a group or a column that isn't its own, whatever the model is. In a check of the learner, an arc between two neighbours in a table
  * goes straight from one to the other, and one from a column to itself is a loop below it, so that they leave the channel to the others. The layout depends only on the columns, their order and the arcs.
  */
-final class ModelPicture extends JPanel {
+class ModelPicture extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 

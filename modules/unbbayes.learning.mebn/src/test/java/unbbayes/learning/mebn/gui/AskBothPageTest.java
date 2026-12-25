@@ -342,7 +342,7 @@ public class AskBothPageTest extends OwnTablesCase {
 			m.choose(m.getQuestions().get(1));
 			m.ask();
 			reading(failed("original", "OTHER", "learned", "TIMEOUT"));
-			assertEquals("Neither model gave an answer. Original: mebn-learning says: in the program's words Learned: The question is too large to answer exactly. mebn-learning says: in the program's words",
+			assertEquals("Neither model gave an answer.\nOriginal: mebn-learning says: in the program's words\nLearned: The question is too large to answer exactly. mebn-learning says: in the program's words",
 					PageWords.plain(say.none(m.getChosen().getAlone())));
 			assertEquals("\u2013", say.cells(m.getChosen()).get(1));
 			m.choose(m.getQuestions().get(2));
@@ -430,6 +430,8 @@ public class AskBothPageTest extends OwnTablesCase {
 		assertTrue(card("askBothAlone"), card("askBothAlone").contains("Wheeled | Original | 45.0% | Learned | 0.0%"));
 		choose(3);
 		assertTrue(card("askBothAlone"), card("askBothAlone").endsWith("Original: The answer couldn't be checked, so it isn't shown. mebn-learning says: one Learned: mebn-learning says: two"));
+		assertEquals("a screen reader hears spaces between them", 1,
+				on(() -> spoken(w, "Neither model gave an answer. Original: The answer couldn't be checked, so it isn't shown. mebn-learning says: one Learned: mebn-learning says: two")).intValue());
 		choose(4);
 		assertEquals("TerrainType (r1) | Nothing observed: only what is linked to it is known.", card("askBothAlone"));
 	}

@@ -1,7 +1,20 @@
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.3.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later. A preview asset of the mebn-learning 0.3.0 GitHub release; not on Maven Central.
+Needs core 4.50.0 or later and the MEBN plug-in 1.24.0 or later. A preview asset of the mebn-learning 0.3.0 GitHub release; not on Maven Central.
+With MEBN 1.24.0, a learned model that you open in UnBBayes can answer some questions that were too large before. A learned table that depends on whether any of many linked objects has some value is then built from small tables, with the same result. The mebn-learning program, which this plug-in's window also runs, has its own copy of MEBN, 1.23.1, and still lists these questions as too large.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	3013		A learned model can have the words of your data as its states, such as Tracked and not Object__ObjectType_s1.
+2	3017, 3252		The window installs the mebn-learning program with its Java part, and offers the update when yours is older. It takes only the two files of its own release, and checks them before it uses them. The program runs on the Java of UnBBayes.
+3	3017, 3024		Tools > "MEBN Learning..." opens one window for everything: learn an MTheory from your own tables, or check the learner on a model you know. Its start page lists the recent runs, and each opens again with its results. It takes the place of Tools > "Learn MTheory from data... (preview)" (#3024).
+4	3019, 3010, 3030, 3313		Data and Columns: the window shows your tables, how they link and which rows have problems, with a choice for each problem. Then you choose what to learn, how each column is treated and in which order, and see how long it will take before it starts.
+5	3020		The window follows a run step by step. Cancel keeps the finished steps, and Run again goes on at the step that stopped.
+6	3021		Quality: how well the learned model predicts rows that it has not seen, column by column, and what not to rely on. You can export the page.
+7	3022		Review: a picture of the learned model with the support of each arc. You can remove an arc, choose another path that fits as well, or leave out a column, and learn again.
+8	3023		Ask: a question about one row of your tables, with what is known near it. You can leave out or change a value to try a "what if".
+9	3024		Check the learner: before a run, the window says what there is to learn from your model and what the learner cannot express. After it, Compare, Review and Ask show which arcs came back and how close the answers are to those of the original.
 
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.2.0
 ----------------------------
