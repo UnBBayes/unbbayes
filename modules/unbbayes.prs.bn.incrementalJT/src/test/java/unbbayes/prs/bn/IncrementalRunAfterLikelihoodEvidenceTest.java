@@ -2,14 +2,18 @@ package unbbayes.prs.bn;
 
 import static org.junit.Assert.assertEquals;
 
+import java.util.Map;
+import java.util.Random;
+import java.util.TreeMap;
+
 import org.junit.Assume;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
 
 /**
- * The steps of the core's {@link RunAfterLikelihoodEvidenceTest} with {@link IncrementalJunctionTreeAlgorithm}, which has a
- * <code>run()</code> of its own (#3967). Only likelihood evidence: compiling again after a state was entered is #3923.
+ * The steps of the core's <code>RunAfterLikelihoodEvidenceTest</code> with {@link IncrementalJunctionTreeAlgorithm}, which has
+ * a <code>run()</code> of its own (#3967). Only likelihood evidence: compiling again after a state was entered is #3923.
  * <p>
  * The random networks need a core with the repair of #3967: the plug-in is built on core 4.49.0, whose own junction tree gives wrong
  * answers there. They run in the nightly job <code>modules-own-core</code>.
@@ -78,37 +82,102 @@ public class IncrementalRunAfterLikelihoodEvidenceTest {
 		}
 	}
 
+	private static final int NODES = 5;
+
+	/** Each node has the one before it as its parent, and maybe one more. */
+	private static ProbabilisticNetwork network(long seed) throws Exception {
+		Random random = new Random(seed);
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net" + seed);
+		for (int i = 0; i < NODES; i++) {
+			ProbabilisticNode node = node(net, "N" + i);
+			for (int parent = Math.max(0, i - 2); parent < i; parent++) {
+				if (parent == i - 1 || random.nextBoolean()) {
+					net.addEdge(new Edge(net.getNode("N" + parent), node));
+				}
+			}
+			float[] numbers = new float[node.getProbabilityFunction().tableSize()];
+			for (int cell = 0; cell < numbers.length; cell += 2) {
+				numbers[cell] = .1f + .8f * random.nextFloat();
+				numbers[cell + 1] = 1 - numbers[cell];
+			}
+			fill(node, numbers);
+		}
+		return net;
+	}
+
+	private static void enter(ProbabilisticNetwork net, int node, float[] likelihood) {
+		((ProbabilisticNode) net.getNode("N" + node)).addLikeliHood(likelihood.clone());
+	}
+
+	/**
+	 * Evidence and compilations in a random order, compared with a new network that gets the same evidence once.
+	 * @param isNew whether each compilation is done by a new algorithm object
+	 * @param isKept whether the listener enters the evidence again after each compilation
+	 */
+	private static void check(boolean isDynamic, boolean isNew, boolean isKept) throws Exception {
+		for (long seed = 0; seed < 300; seed++) {
+			Random random = new Random(~seed);
+			ProbabilisticNetwork net = network(seed);
+			Map<Integer, float[]> evidence = new TreeMap<Integer, float[]>();
+			JunctionTreeAlgorithm algorithm = null;
+			for (int step = 0; step <= 8; step++) {
+				String what = "network " + seed + ", step " + step + (isDynamic ? ", dynamic" : "");
+				if (step == 0 || random.nextInt(3) == 0) {
+					if (algorithm == null || isNew) {
+						algorithm = algorithm(net, isDynamic);
+						if (isKept) {
+							algorithm.addInferencceAlgorithmListener(
+									JunctionTreeAlgorithm.BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN);
+						}
+					}
+					algorithm.run();
+					if (isKept) {
+						algorithm.propagate();
+					} else {
+						evidence.clear();
+						assertEquals(what + ": only the network's own nodes", NODES, net.getNodeCount());
+					}
+				} else {
+					int node = random.nextInt(NODES);
+					float[] likelihood = { .1f + .9f * random.nextFloat(), .1f + .9f * random.nextFloat() };
+					enter(net, node, likelihood);
+					evidence.put(node, likelihood);
+					algorithm.propagate();
+				}
+				ProbabilisticNetwork fresh = network(seed);
+				JunctionTreeAlgorithm right = new JunctionTreeAlgorithm(fresh);
+				right.run();
+				for (Map.Entry<Integer, float[]> each : evidence.entrySet()) {
+					enter(fresh, each.getKey(), each.getValue());
+				}
+				right.propagate();
+				for (int i = 0; i < NODES; i++) {
+					assertEquals(what + ", N" + i, ((TreeVariable) fresh.getNode("N" + i)).getMarginalAt(0),
+							((TreeVariable) net.getNode("N" + i)).getMarginalAt(0), 1e-3);
+				}
+			}
+		}
+	}
+
 	@Test
 	public void theSameAlgorithmRunsAgain() throws Exception {
 		assumeCoreHasTheRepair();
-		for (boolean isDynamic : new boolean[] { false, true }) {
-			RunAfterLikelihoodEvidenceTest.check(net -> algorithm(net, isDynamic), false, algorithm -> {
-				algorithm.run();
-				return algorithm;
-			});
-		}
+		check(false, false, false);
+		check(true, false, false);
 	}
 
 	@Test
 	public void aNewAlgorithmRunsOnTheSameNetwork() throws Exception {
 		assumeCoreHasTheRepair();
-		for (boolean isDynamic : new boolean[] { false, true }) {
-			RunAfterLikelihoodEvidenceTest.check(net -> algorithm(net, isDynamic), false, algorithm -> {
-				JunctionTreeAlgorithm another = algorithm(algorithm.getNet(), isDynamic);
-				another.run();
-				return another;
-			});
-		}
+		check(false, true, false);
+		check(true, true, false);
 	}
 
 	@Test
 	public void theListenerKeepsTheEvidence() throws Exception {
 		assumeCoreHasTheRepair();
-		for (boolean isDynamic : new boolean[] { false, true }) {
-			RunAfterLikelihoodEvidenceTest.check(net -> algorithm(net, isDynamic), true, algorithm -> {
-				RunAfterLikelihoodEvidenceTest.withListener(algorithm).run();
-				return algorithm;
-			});
-		}
+		check(false, false, true);
+		check(true, false, true);
+		check(true, true, true);
 	}
 }

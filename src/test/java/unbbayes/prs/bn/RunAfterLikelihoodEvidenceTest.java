@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
-import java.util.function.Function;
 
 import org.junit.Test;
 
@@ -32,7 +31,7 @@ public class RunAfterLikelihoodEvidenceTest {
 	private static final int NETWORKS = 300;
 
 	/** How the program compiles again; it returns the algorithm to go on with. */
-	interface Again {
+	private interface Again {
 		JunctionTreeAlgorithm run(JunctionTreeAlgorithm algorithm);
 	}
 
@@ -111,16 +110,15 @@ public class RunAfterLikelihoodEvidenceTest {
 
 	/**
 	 * Evidence and compilations in a random order.
-	 * @param first makes the first algorithm for a network
 	 * @param isKept whether the evidence is still there after compiling again
 	 */
-	static void check(Function<ProbabilisticNetwork, JunctionTreeAlgorithm> first, boolean isKept, Again again) throws Exception {
+	private static void check(boolean isKept, Again again) throws Exception {
 		for (long seed = 0; seed < NETWORKS; seed++) {
 			Random random = new Random(~seed);
 			ProbabilisticNetwork net = network(seed);
 			List<String> own = names(net);
 			Map<Integer, float[]> evidence = new TreeMap<Integer, float[]>();
-			JunctionTreeAlgorithm algorithm = again.run(first.apply(net));
+			JunctionTreeAlgorithm algorithm = again.run(new JunctionTreeAlgorithm(net));
 			for (int step = 1; step <= 8; step++) {
 				String what = "network " + seed + ", step " + step;
 				if (random.nextInt(3) == 0) {
@@ -146,7 +144,7 @@ public class RunAfterLikelihoodEvidenceTest {
 
 	@Test
 	public void theSameAlgorithmRunsAgain() throws Exception {
-		check(JunctionTreeAlgorithm::new, false, algorithm -> {
+		check(false, algorithm -> {
 			algorithm.run();
 			return algorithm;
 		});
@@ -155,7 +153,7 @@ public class RunAfterLikelihoodEvidenceTest {
 	/** The new object did not add the nodes, but the network knows them. */
 	@Test
 	public void aNewAlgorithmRunsOnTheSameNetwork() throws Exception {
-		check(JunctionTreeAlgorithm::new, false, algorithm -> {
+		check(false, algorithm -> {
 			JunctionTreeAlgorithm another = new JunctionTreeAlgorithm(algorithm.getNet());
 			another.run();
 			return another;
@@ -165,7 +163,7 @@ public class RunAfterLikelihoodEvidenceTest {
 	/** The listener enters all evidence again after compiling, so its nodes have to be in the new tree. */
 	@Test
 	public void theListenerKeepsTheEvidence() throws Exception {
-		check(JunctionTreeAlgorithm::new, true, algorithm -> {
+		check(true, algorithm -> {
 			withListener(algorithm).run();
 			return algorithm;
 		});
@@ -173,14 +171,14 @@ public class RunAfterLikelihoodEvidenceTest {
 
 	@Test
 	public void theListenerKeepsTheEvidenceForANewAlgorithm() throws Exception {
-		check(JunctionTreeAlgorithm::new, true, algorithm -> {
+		check(true, algorithm -> {
 			JunctionTreeAlgorithm another = withListener(new JunctionTreeAlgorithm(algorithm.getNet()));
 			another.run();
 			return another;
 		});
 	}
 
-	static JunctionTreeAlgorithm withListener(JunctionTreeAlgorithm algorithm) {
+	private static JunctionTreeAlgorithm withListener(JunctionTreeAlgorithm algorithm) {
 		if (!algorithm.getInferenceAlgorithmListeners()
 				.contains(JunctionTreeAlgorithm.BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN)) {
 			algorithm.addInferencceAlgorithmListener(JunctionTreeAlgorithm.BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN);
