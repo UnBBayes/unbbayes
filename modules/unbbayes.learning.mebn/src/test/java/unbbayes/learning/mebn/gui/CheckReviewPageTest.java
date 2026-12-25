@@ -202,6 +202,9 @@ public class CheckReviewPageTest {
 		assertEquals("the picture has two of the four", "Not learnable 2", say.legend().get(null));
 		assertEquals("and this names the other two", "Not in the picture: 2 of these arcs. One end isn't an attribute to learn, or has no name.", say.notes().get(say.notes().size() - 1));
 		assertEquals("as a whole", 1, words(report()).notes().size());
+		report.getJSONObject("structure").put("not_given", new JSONArray().put("Owner"));
+		assertTrue("right after these arcs", words(report).notes().get(1).startsWith("Not in the picture"));
+		assertTrue(words(report).notes().get(2).startsWith("This population doesn't give Owner."));
 
 		cannot.remove(1);
 		cannot.remove(0);

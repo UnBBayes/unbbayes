@@ -118,7 +118,7 @@ final class CheckReviewWords extends PageWords {
 	List<String> notes() {
 		List<String> notes = new ArrayList<String>(compare.arcNotes());
 		if (!model.notDrawn.isEmpty()) {
-			notes.add(say("notDrawn", model.notDrawn.size()));
+			notes.add(1, say("notDrawn", model.notDrawn.size())); // right after these arcs
 		}
 		return notes;
 	}

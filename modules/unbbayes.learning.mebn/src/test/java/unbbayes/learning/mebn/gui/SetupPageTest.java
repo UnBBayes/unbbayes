@@ -107,7 +107,7 @@ public class SetupPageTest extends OwnTablesCase {
 	public void itSaysWhatThePopulationLeavesOut() throws Exception {
 		check("VehicleIdentification.ubf", "ok");
 		population("no-links.json");
-		assertEquals("This population doesn't give Location, ReportedObject and ReportedRegion. They are drawn like attributes, so they link nothing.", text("notGiven"));
+		assertEquals("This population doesn't give Location, ReportedObject and ReportedRegion. Their values are drawn like those of attributes, so they link nothing.", text("notGiven"));
 		assertEquals("The learner can express 1 of the 8 arcs.", text("learnable"));
 		assertTrue(canClick("main"));
 		population("one-link-missing.json");

@@ -156,6 +156,7 @@ They show how a finished `e2e` run differs from the model it started from (#3024
 ([format](../../python/mebn-learning/docs/comparison-report.md)).
 
 - `CompareResults` reads the file and counts its arcs. Every distance is the program's.
+- `EarlierRuns` finds the finished runs that *Set up* lists under *What more data buys*. It compares the copy of the model in each run folder with the model's two files, so a run from before a change of the model isn't there.
 - `CompareWords` makes the sentences of *Compare*, on the page (`ComparePage`) and in its export. `PageExport` writes that export and the one of *Quality*.
 - `CheckReview` puts each attribute into its table, with `mapping.json`, and each arc into the direction in which the picture has it: a reversed arc goes as in the learned model. Without that
   file, the attributes are in one group.

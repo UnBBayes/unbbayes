@@ -580,7 +580,7 @@ public class Resources extends ListResourceBundle {
 			{ "setup.choosePopulation", "Choose a population file…" },
 			{ "setup.populationFrom", "From {0}. More things take longer and recover more." },
 			{ "setup.noValues", "{0} can''t be drawn: its values are of the type {1}, and there are none in this population." },
-			{ "setup.notGiven", "This population doesn''t give {0}. {1,choice,1#It is drawn like an attribute, so it links nothing.|1<They are drawn like attributes, so they link nothing.}" },
+			{ "setup.notGiven", "This population doesn''t give {0}. {1,choice,1#Its values are drawn like those of an attribute, so it links nothing.|1<Their values are drawn like those of attributes, so they link nothing.}" },
 			{ "setup.partlyGiven", "This population gives {0} for only {1,number} of {2,number}. The run may stop because of that." },
 			{ "setup.newSeed", "New seed" },
 			{ "setup.seedNote", "The same seed gives the same data and the same result." },
