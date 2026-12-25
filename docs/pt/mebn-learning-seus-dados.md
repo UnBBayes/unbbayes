@@ -236,7 +236,7 @@ Algumas das suas linhas:
 - **Uma célula vazia** pode ser um valor próprio, *missing* (ausente). Os 97 voos sem valor em `late` não partiram ou não têm
   um atraso de chegada registrado.
 - **`origin` não é aprendida,** porque faz parte da ligação com o clima. Se você quer que o modelo use o aeroporto, acrescente ao
-  `flights.csv` uma cópia da coluna com outro nome, como `leaves_from`.
+  `weather.csv` uma cópia da coluna com outro nome, como `airport`.
 
 A ordem também conta: **uma coluna só pode depender das que estão acima dela.** `late` é a última, então pode depender de todas as
 outras. É o que queremos.
