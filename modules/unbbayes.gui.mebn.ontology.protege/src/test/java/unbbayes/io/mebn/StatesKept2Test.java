@@ -2,9 +2,11 @@ package unbbayes.io.mebn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -97,8 +99,10 @@ public class StatesKept2Test {
 		}
 	}
 
+	/** Needs MEBN 1.26.0, whose UbfIO has the message; the plug-in is also built with older versions. */
 	@Test
 	public void theSaveSaysThatTheMarkIsNotKept() throws Exception {
+		assumeTrue("this MEBN has no message", Arrays.stream(UbfIO.class.getDeclaredMethods()).anyMatch(m -> m.getName().equals("keepsGloballyExclusive")));
 		MultiEntityBayesianNetwork model = model();
 		List<String> told = new ArrayList<String>();
 		model.setSaveNotices(told::add);

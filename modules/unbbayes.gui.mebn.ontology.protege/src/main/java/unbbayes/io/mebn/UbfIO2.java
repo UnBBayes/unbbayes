@@ -891,8 +891,10 @@ public class UbfIO2 extends UbfIO {
 		});
 	}
 
-	/** PR-OWL 2 has no place for this mark of a state (#3837). */
-	@Override
+	/**
+	 * PR-OWL 2 has no place for this mark of a state (#3837). There is no {@code @Override}, because the method came with MEBN 1.26.0 and
+	 * this plug-in also compiles with older versions, which never call it. Add it when the plug-in needs MEBN 1.26.0 or later.
+	 */
 	protected boolean keepsGloballyExclusive() {
 		return false;
 	}
