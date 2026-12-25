@@ -79,7 +79,7 @@ class GuestRetention implements HourlyCleanUp.Task {
 			if (deleted > 0) {
 				LOG.info("Deleted {} {}", deleted, what);
 			}
-		} catch (RuntimeException e) {
+		} catch (RuntimeException | Error e) {
 			LOG.warn("Deleting {} failed; it is tried again in an hour", what, e);
 		}
 	}

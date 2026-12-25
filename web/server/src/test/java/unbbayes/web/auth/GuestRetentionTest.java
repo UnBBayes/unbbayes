@@ -2,6 +2,10 @@ package unbbayes.web.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -14,6 +18,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.env.MockEnvironment;
 
 import unbbayes.web.CoreSetup;
+import unbbayes.web.access.ShareLinks;
 import unbbayes.web.network.InMemoryOpLog;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.OpRecord;
@@ -38,11 +43,13 @@ class GuestRetentionTest {
 		return id;
 	}
 
+	private final ShareLinks links = mock(ShareLinks.class);
+	private final AccountDeletion accounts = mock(AccountDeletion.class);
+
 	private GuestRetention retention(String graceEnd) {
 		return new GuestRetention(networks, new AuthProperties(new MockEnvironment()
 				.withProperty("unbbayes.web.auth.mode", "on").withProperty("unbbayes.web.auth.legacy-grace-end", graceEnd)),
-				org.mockito.Mockito.mock(unbbayes.web.access.ShareLinks.class), org.mockito.Mockito.mock(ApiTokens.class),
-				org.mockito.Mockito.mock(AccountDeletion.class));
+				links, mock(ApiTokens.class), accounts);
 	}
 
 	private void cleanUp(String graceEnd) {
@@ -62,6 +69,15 @@ class GuestRetentionTest {
 		cleanUp(Instant.now().minus(Duration.ofDays(8)).toString());
 		assertEquals(true, networks.isDeleted(legacy));
 		assertEquals(false, networks.isDeleted(agents));
+	}
+
+	/** With an error too: if it came back every hour, a deleted account would never go (#3875). */
+	@Test
+	void aStepThatFailsDoesNotStopTheNextOnes() {
+		when(links.purge()).thenThrow(new StackOverflowError());
+		cleanUp("");
+		verify(accounts).clearLeftovers(any());
+		verify(accounts).purge(any());
 	}
 
 	/** The line a server with this end date logs when it starts. */
