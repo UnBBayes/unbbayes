@@ -1,8 +1,14 @@
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
-import java.awt.Color;
-import java.awt.GridLayout;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.util.Locale;
+import java.util.ResourceBundle;
 
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -10,16 +16,19 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
-import javax.swing.border.TitledBorder;
+import javax.swing.text.View;
 
 import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLReasonerInfo;
+import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.resources.Resources;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 
 /**
- * This is the option panel related to {@link PROWL2KnowledgeBaseBuilder}
+ * This is the option panel related to {@link PROWL2KnowledgeBaseBuilder}: two check boxes, and a line that names the reasoner,
+ * which can't be changed. It has no title of its own, because the options that show it name the knowledge base above it (#2217).
  * 
  * @author Shou Matsumoto
  *
@@ -27,6 +36,9 @@ import unbbayes.util.Debug;
 public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements IKBOptionPanelBuilder {
 
 	private static final long serialVersionUID = 852831723404785005L;
+
+	/** How wide a line of text wants to be, in letters; it fits in the narrowest options window. */
+	private static final int TEXT_COLUMNS = 45;
 
 	private transient KnowledgeBase kb;
 
@@ -62,9 +74,7 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 	 * @return
 	 */
 	protected JComponent createDefaultErrorPanel() {
-		JTextArea textArea = new JTextArea("Could not create OWL2 Knowledge Base");
-		textArea.setEditable(false);
-		return textArea;
+		return text("noKnowledgeBase");
 	}
 
 	/*
@@ -141,9 +151,14 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 		}
 
 		// revert the choice of using separate file for ontology
-		getChooseFileCheckBox().setSelected(!((PROWL2KnowledgeBase) this.getKB()).isToUseSameOntology());
-		getChooseFileCheckBox().updateUI();
-		getChooseFileCheckBox().repaint();
+		if (getChooseFileCheckBox() != null) {
+			getChooseFileCheckBox().setSelected(!((PROWL2KnowledgeBase) this.getKB()).isToUseSameOntology());
+		}
+
+		// and the choice of using rdf:type, which stayed as the user had left it (#2217)
+		if (getEnableRDFTypeCheckBox() != null) {
+			getEnableRDFTypeCheckBox().setSelected(((PROWL2KnowledgeBase) this.getKB()).supportsRDFType());
+		}
 
 	}
 
@@ -169,36 +184,97 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 			return;
 		}
 		this.kb = kb;
-		this.updateUI();
+		this.showSettings();
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see javax.swing.JScrollPane#updateUI()
+	/**
+	 * Fills this panel for the current knowledge base. A change of theme doesn't, or it would undo what the user has just
+	 * chosen; each part takes the colours of the theme by itself.
 	 */
-	@Override
-	public void updateUI() {
-
-		JPanel newView = new JPanel(new GridLayout(0, 1));
-		newView.setBackground(Color.WHITE);
-		newView.setBorder(new TitledBorder(this.getName()));
+	private void showSettings() {
+		JPanel newView = column();
+		newView.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
 
 		try {
 			JComponent chooseFileComponent = this.chooseFileOptionPanel();
 			if (chooseFileComponent != null) {
 				newView.add(chooseFileComponent);
+				newView.add(Box.createVerticalStrut(10));
+				newView.add(text("reasoner"));
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error creating choose File Option Panel", e);
 		}
 
-		this.setViewportView(newView);
+		JPanel top = new JPanel(new BorderLayout()); // in a tall window the settings stay together at the top
+		top.setOpaque(false);
+		top.add(newView, BorderLayout.NORTH);
+		this.setViewportView(top);
+		this.setBorder(BorderFactory.createEmptyBorder());
+		this.setOpaque(false);
+		this.getViewport().setOpaque(false);
+		this.setHorizontalScrollBarPolicy(HORIZONTAL_SCROLLBAR_AS_NEEDED);
+	}
 
-		super.updateUI();
+	private static JPanel column() {
+		JPanel column = new JPanel();
+		column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+		column.setOpaque(false);
+		column.setAlignmentX(Component.LEFT_ALIGNMENT);
+		return column;
+	}
 
-		this.repaint();
+	/** @return a line that wraps in a narrow window and that Tab skips */
+	private static JTextArea text(String key) {
+		JTextArea text = new JTextArea(word(key)) {
+			private static final long serialVersionUID = 1L;
 
+			@Override
+			public void updateUI() {
+				super.updateUI();
+				setFont(UIManager.getFont("Label.font"));
+				setForeground(UIManager.getColor("Label.foreground"));
+			}
+
+			/** The text's height depends on its width, which the options don't know yet when they ask for the size. */
+			@Override
+			public Dimension getPreferredSize() {
+				int width = getFontMetrics(getFont()).charWidth('n') * TEXT_COLUMNS;
+				View view = getUI().getRootView(this);
+				view.setSize(width, Short.MAX_VALUE);
+				return new Dimension(width, (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS)));
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Short.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		text.setName(key);
+		text.setLineWrap(true);
+		text.setWrapStyleWord(true);
+		text.setEditable(false);
+		text.setFocusable(false);
+		text.setOpaque(false);
+		text.setBorder(BorderFactory.createEmptyBorder());
+		text.setAlignmentX(Component.LEFT_ALIGNMENT);
+		return text;
+	}
+
+	private static JCheckBox checkBox(String key, boolean selected) {
+		JCheckBox box = new JCheckBox(word(key), selected);
+		box.setName(key);
+		box.setToolTipText(word(key + "Tip"));
+		box.setOpaque(false);
+		box.setAlignmentX(Component.LEFT_ALIGNMENT);
+		return box;
+	}
+
+	/** @return the text in the language that UnBBayes shows */
+	private static String word(String key) {
+		ResourceBundle words = ResourceController.newInstance().getBundle(Resources.class.getName(), Locale.getDefault(),
+				PROWL2KnowledgeBaseOptionPanelBuilder.class.getClassLoader()); // the program's own doesn't see a plug-in's classes
+		return words.getString(key);
 	}
 
 	/**
@@ -215,22 +291,14 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 		PROWL2KnowledgeBase knowledgeBase = ((PROWL2KnowledgeBase) this.getKB());
 
 		// this is the return of this method
-		JPanel ret = new JPanel(new GridLayout(0, 1));
-		ret.setBackground(Color.WHITE);
-		ret.setBorder(new TitledBorder("File configuration"));
+		JPanel ret = column();
 
 		// instantiate the check box
-		chooseFileCheckBox = new JCheckBox("Choose a separate file for findings.",
-				!knowledgeBase.isToUseSameOntology());
-		chooseFileCheckBox.setBackground(Color.WHITE);
+		chooseFileCheckBox = checkBox("separateFile", !knowledgeBase.isToUseSameOntology());
 		ret.add(chooseFileCheckBox);
 
-		// check whether we should enable reasoning with rdf:type
-		Object property = knowledgeBase.getDefaultMEBN().getProperty(OWLPropertyViewerPanel.SHOW_RDF_TYPE_AS_PROPERTY);
 		// instantiate another check box to enable type reasoning
-		enableRDFTypeCheckBox = new JCheckBox("Enable reasoning with rdf:type.",
-				(property != null && Boolean.parseBoolean(property.toString())));
-		enableRDFTypeCheckBox.setBackground(Color.WHITE);
+		enableRDFTypeCheckBox = checkBox("rdfType", knowledgeBase.supportsRDFType());
 		ret.add(enableRDFTypeCheckBox);
 
 		return ret;

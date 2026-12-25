@@ -19,7 +19,6 @@ import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.NoOpReasoner;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
 import org.protege.editor.owl.model.inference.ReasonerStatus;
-import org.semanticweb.owlapi.model.AddAxiom;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClass;
@@ -51,6 +50,7 @@ import unbbayes.io.mebn.owlapi.INonPROWLClassExtractor;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.owlapi.IPROWL2ModelUser;
 import unbbayes.io.mebn.protege.ProtegeStorageImplementorDecorator;
+import unbbayes.io.mebn.protege.ReasonerStart;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.DefaultMappingArgumentExtractor;
@@ -321,10 +321,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLClass thing = this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLThing();
 			// indicate that new class is subclass of owl:Thing
 			OWLAxiom subClassOfThingAxiom = this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLSubClassOfAxiom(owlClass, thing);
-			// add new class (add axiom)
-			AddAxiom addAxiom = new AddAxiom(this.getDefaultOWLReasoner().getRootOntology(), subClassOfThingAxiom);
-			// commit changes (it will only update the ontology's java object, not the file)
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().applyChange(addAxiom);
+			// add new class (it will only update the ontology's java object, not the file)
+			write(Collections.singleton(subClassOfThingAxiom));
 		}
 		
 		// make sure the IRI gets mapped
@@ -337,6 +335,16 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 
 	}
 	
+	/**
+	 * Adds statements to the reasoner's ontology. The model is told that they are no change by the user, so that closing it after
+	 * a query asks nothing (#3842).
+	 */
+	private void write(Set<? extends OWLAxiom> axioms) {
+		OWLOntology ontology = this.getDefaultOWLReasoner().getRootOntology();
+		IRIAwareMultiEntityBayesianNetwork.noteKnowledgeBaseAxioms(this.getDefaultMEBN(), ontology, axioms);
+		ontology.getOWLOntologyManager().addAxioms(ontology, new HashSet<OWLAxiom>(axioms));
+	}
+
 	/**
 	 * This method cleans all internal cache.
 	 * Use this method if you find out that the cache contains old elements that should be removed.
@@ -452,11 +460,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// TODO constrain domain using the 1st argument
 			
 			// add property to ontology and apply change
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxiom(this.getDefaultOWLReasoner().getRootOntology(), addPropertyAxiom);
+			write(Collections.singleton(addPropertyAxiom));
 			
 			// add range to property and apply change
 			if (rangeAxiom != null) {
-				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxiom(this.getDefaultOWLReasoner().getRootOntology(), rangeAxiom);
+				write(Collections.singleton(rangeAxiom));
 			}
 			
 			Debug.println(this.getClass(), "Added property " + property + " to ontology in order to represent the deterministic side of " + resident);
@@ -538,7 +546,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLAxiom classAssertionAxiom = factory.getOWLClassAssertionAxiom(entityClass, individual);
 			
 			// add axiom and apply change
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxiom(this.getDefaultOWLReasoner().getRootOntology(), classAssertionAxiom);
+			write(Collections.singleton(classAssertionAxiom));
 //		}
 		
 		Debug.println(this.getClass(), "The entity instance " + entityInstance.getName() + " is pointing to OWL individual " + iri);
@@ -895,7 +903,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		// add axioms and apply changes
 		if (!axiomsToInclude.isEmpty()) {
-			this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().addAxioms(this.getDefaultOWLReasoner().getRootOntology(), axiomsToInclude);
+			write(axiomsToInclude);
 			Debug.println(this.getClass(), "Added finding " + randomVariableFinding + " to property " + iri + " and subject " + subject);
 		} else {
 			Debug.println(this.getClass(), "No axiom could be generated from random variable finding " + randomVariableFinding);
@@ -982,7 +990,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		}
 		
 		// reload reasoner
-		this.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(this.getOWLModelManager().getReasonerPreferences().getPrecomputedInferences());
+		this.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(ReasonerStart.inferences(this.getOWLModelManager().getOWLReasonerManager()));
 		
 		// maybe there would be some synchronization problems, because of protege's asynchronous initialization of reasoners. Let's wait until it becomes ready
 		for (long i = 0; i < this.getMaximumBuzyWaitingCount(); i++) {
@@ -1146,7 +1154,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				OWLDataProperty property = factory.getOWLDataProperty(propertyIRI);
 				
 				// search values using reasoner
-				Set<OWLLiteral> booleanLiterals = reasoner.getDataPropertyValues(subject, property);
+				Set<OWLLiteral> booleanLiterals = DataValues.of(subject, property, reasoner);
 				if (booleanLiterals != null) {
 					for (OWLLiteral owlLiteral : booleanLiterals) {
 						try {
@@ -1707,13 +1715,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
 		OWLClassExpression parsed = this.parseExpression(expression);
-		// the shapes that name an individual are answered by cheap lookups, without a reasoning task per
-		// individual (#2617); the others, and any doubt, go to the reasoner as before
-		Collection<OWLIndividual> cheap = (Collection)CheapInstanceRetrieval.instances(parsed, reasoner);
-		if (cheap != null) {
-			return cheap;
-		}
-		return (Collection)reasoner.getInstances(parsed, false).getFlattened();
+		// most questions are answered without a reasoning task per individual (#2617, #3628)
+		return (Collection)CheapInstanceRetrieval.allInstances(parsed, reasoner);
 	}
 
 	/**
@@ -1929,7 +1932,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						// generate argument (it should have only 1 argument if code reaches this point)...
 						ObjectEntityInstance argument = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
 						// for each individual, extract the associated value and create resident node's finding
-						for (OWLLiteral literal : reasoner.getDataPropertyValues(subject.asOWLNamedIndividual(), property)) {
+						for (OWLLiteral literal : DataValues.of(subject.asOWLNamedIndividual(), property, reasoner)) {
 							try {
 								// generate finding
 								RandomVariableFinding finding = new RandomVariableFinding(
@@ -2548,6 +2551,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			ovInstances = new ArrayList<OVInstance>();
 		}
 		
+		// not "nothing found": stops if the condition can't be asked here (#3583)
+		ContextCondition condition = context.getFormulaTree() == null ? null : ContextCondition.of(context);
+		if (condition != null && this.getDefaultMEBN() != null) {
+			ContextCondition.checkEntities(context, ovInstances, this.getDefaultMEBN());
+		}
+		
 		// check cache
 		if (this.getSearchContextCache() != null && this.getSearchContextCache().containsKey(context)) {
 			Map<Collection<OVInstance>, SearchResult> cache = this.getSearchContextCache().get(context);
@@ -2587,7 +2596,16 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// solve formula tree normally 
 		// (the last "true, false" means that we want to evaluate "formulaTree" instead of "not formulaTree" and we do not want the returned values
 		// to contain ovInstances)
-		SearchResult ret = this.solveFormulaTree(formulaTree, ovInstances, context, true, false);
+		SearchResult ret;
+		if (condition != null && condition.isComparison() && !condition.isVariableEqualToSimpleNode()) {
+			try {
+				ret = condition.search(ovInstances, conditionFindings);
+			} catch (RuntimeException e) {
+				throw notAnswered(context, e);
+			}
+		} else {
+			ret = this.solveFormulaTree(formulaTree, ovInstances, context, true, false);
+		}
 		
 		// only return ret if it is valid
 		if (ret == null || ret.getValuesResultList() == null || ret.getValuesResultList().isEmpty()) {
@@ -2728,6 +2746,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					return this.solveFormulaTreeOV1EqualsOV2(formulaTree.getChildren().get(0), formulaTree.getChildren().get(1), knownValues, context, isToSolveAsPositiveOperation, isToAddKnownValuesToSearchResult);
 				}
 			} catch (Exception e) {
+				if (e instanceof ConditionNotAnsweredException) {
+					throw (ConditionNotAnsweredException) e; // not "nothing found" (#3583)
+				}
 				Debug.println(this.getClass(), "Could not check arguments of " + formulaTree, e);
 			}
 			
@@ -2743,11 +2764,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					try {
 						return this.solveFormulaTreeBooleanNode(formulaTree, knownValues, context, isToSolveAsPositiveOperation, isToAddKnownValuesToSearchResult);
 					} catch (Exception e) {
-						Debug.println(this.getClass(), e.getMessage() + ". Could not solve " + formulaTree, e);
-						return null;	
+						throw notAnswered(context, e);
 					}
 				}
 			} catch (Exception e) {
+				if (e instanceof ConditionNotAnsweredException) {
+					throw (ConditionNotAnsweredException) e; // not "nothing found" (#3583)
+				}
 				Debug.println(this.getClass(), "Could not check arguments of " + formulaTree, e);
 			}
 			
@@ -2766,6 +2789,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					return this.solveFormulaTreeOVEqualsToNonBooleanNode(formulaTree.getChildren().get(0), formulaTree.getChildren().get(1), knownValues, context, isToSolveAsPositiveOperation, isToAddKnownValuesToSearchResult);
 				}
 			} catch (Exception e) {
+				if (e instanceof ConditionNotAnsweredException) {
+					throw (ConditionNotAnsweredException) e; // not "nothing found" (#3583)
+				}
 				Debug.println(this.getClass(), "Could not check arguments of " + formulaTree, e);
 			}
 
@@ -2785,6 +2811,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					return this.solveFormulaTreeOVEqualsToNonBooleanNode(formulaTree.getChildren().get(1), formulaTree.getChildren().get(0), knownValues, context, isToSolveAsPositiveOperation, isToAddKnownValuesToSearchResult);
 				}
 			} catch (Exception e) {
+				if (e instanceof ConditionNotAnsweredException) {
+					throw (ConditionNotAnsweredException) e; // not "nothing found" (#3583)
+				}
 				Debug.println(this.getClass(), "Could not check arguments of " + formulaTree, e);
 			}
 			
@@ -2802,9 +2831,15 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					return this.solveFormulaTree(formulaTree.getChildren().get(0), knownValues, context, !isToSolveAsPositiveOperation, isToAddKnownValuesToSearchResult);
 				}
 			} catch (Exception e) {
+				if (e instanceof ConditionNotAnsweredException) {
+					throw (ConditionNotAnsweredException) e; // not "nothing found" (#3583)
+				}
 				Debug.println(this.getClass(), "Could not check arguments of " + formulaTree, e);
 			}
 		} catch (Exception e) {
+			if (e instanceof ConditionNotAnsweredException) {
+				throw (ConditionNotAnsweredException) e; // not "nothing found" (#3583)
+			}
 			Debug.println(this.getClass(), formulaTree.toString() + " cannot be solved even when the following ordinary variables are knwon: " + knownValues, e);
 		}
 		
@@ -3227,10 +3262,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 			
 		} catch (Exception e) {
-			Debug.println(this.getClass(), "This method can only solve expressions like \"[not] ov = nonBooleanNode(arg)\"", e);
+			throw notAnswered(context, e);
 		}
-		
-		return null;
 	}
 
 	/**
@@ -3620,7 +3653,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					} else {
 						// we can query the property directly
 						if (property.isDataPropertyExpression()) {
-							Set<OWLLiteral> dataPropertyValues = reasoner.getDataPropertyValues(tuple.asOWLNamedIndividual(), property.asOWLDataProperty());
+							Set<OWLLiteral> dataPropertyValues = DataValues.of(tuple.asOWLNamedIndividual(), property.asOWLDataProperty(), reasoner);
 							if (dataPropertyValues != null && !dataPropertyValues.isEmpty() ) {
 								result[i] = dataPropertyValues.iterator().next().getLiteral();
 							}
@@ -4353,10 +4386,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			return knownSearchResults;
 			
 		} catch (Exception e) {
-			Debug.println(this.getClass(), "This method can only solve expressions like \"[not] ov = nonBooleanNode(arg)\"", e);
+			throw notAnswered(context, e);
 		}
-		
-		return null;
 	}
 
 	/* (non-Javadoc)
@@ -4392,10 +4423,67 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		return ret;
 	}
 	
+	/** What {@link ContextCondition} asks this knowledge base for a comparison (#3583) */
+	private final ContextCondition.Findings conditionFindings = new ContextCondition.Findings() {
+		public String valueOf(ResidentNode node, List<OVInstance> arguments) {
+			OWLReasoner reasoner = getDefaultOWLReasoner();
+			IRI property = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(getDefaultMEBN(), node);
+			if (property == null || !reasoner.getRootOntology().containsObjectPropertyInSignature(property, true)) {
+				return null; // the ontology can't have a finding of it
+			}
+			StateLink finding = searchFinding(node, arguments);
+			return finding == null ? null : finding.getState().getName();
+		}
+		
+		public Collection<String> individualsOf(OrdinaryVariable variable) {
+			return getEntityByType(variable.getValueType().getName());
+		}
+		
+		public Collection<String> sameAs(String individual) {
+			return names("{ " + individual + " }");
+		}
+		
+		public boolean areDifferent(String individual, String other) {
+			return !names("{ " + individual + " } that not { " + other + " }").isEmpty();
+		}
+		
+		private Collection<String> names(String expression) {
+			OWLReasoner reasoner = getDefaultOWLReasoner();
+			Collection<String> names = new HashSet<String>();
+			for (OWLIndividual individual : getOWLIndividuals(expression, reasoner, reasoner.getRootOntology())) {
+				names.add(extractName(individual));
+			}
+			return names;
+		}
+	};
+	
+	/** @return the exception for a question that ended with an error, which isn't the same as "nothing found" (#3583) */
+	private static ConditionNotAnsweredException notAnswered(ContextNode context, Exception e) {
+		if (e instanceof ConditionNotAnsweredException) {
+			return (ConditionNotAnsweredException) e;
+		}
+		return new ConditionNotAnsweredException(ConditionNotAnsweredException.Reason.QUERY_FAILED, context,
+				e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e);
+	}
+	
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#evaluateContextNodeFormula(unbbayes.prs.mebn.ContextNode, java.util.List)
 	 */
 	public Boolean evaluateContextNodeFormula(ContextNode context, List<OVInstance> ovInstances) {
+		if (context.getFormulaTree() != null) {
+			ContextCondition condition = ContextCondition.of(context); // stops if this can't be asked here (#3583)
+			if (condition.isComparison()) {
+				List<OVInstance> known = ovInstances == null ? new ArrayList<OVInstance>() : ovInstances;
+				if (!context.getOVFaultForOVInstanceSet(known).isEmpty()) {
+					return this.evaluateSearchContextNodeFormula(context, known) != null;
+				}
+				try {
+					return condition.holds(known, conditionFindings);
+				} catch (RuntimeException e) {
+					throw notAnswered(context, e);
+				}
+			}
+		}
 		Boolean ret = true;
 		try {
 			SearchResult result = this.solveFormulaTree(context.getFormulaTree(), ovInstances, context, true, true);
@@ -4404,6 +4492,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			} else {
 				ret = !result.getValuesResultList().isEmpty();
 			}
+		} catch (ConditionNotAnsweredException e) {
+			throw e;
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error during node context formula evalutation", e);
 			ret = false;

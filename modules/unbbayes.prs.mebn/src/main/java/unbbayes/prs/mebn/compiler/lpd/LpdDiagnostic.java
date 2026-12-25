@@ -22,6 +22,8 @@ public final class LpdDiagnostic {
 		WRONG_ARGUMENTS,
 		/** a name in an expression that is not a state or a variable given a value before */
 		UNDECLARED_VALUE,
+		/** a warning: a parent that has none of the variables after the {@code any} or {@code all} of its condition */
+		UNMATCHED_PARENT,
 		/** text where a number is needed */
 		NOT_A_NUMBER,
 		/** a state gets a probability before a nested {@code if} */

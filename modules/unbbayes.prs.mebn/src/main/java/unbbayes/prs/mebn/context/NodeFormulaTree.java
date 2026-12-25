@@ -6,8 +6,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.StateLink;
 
 
 /**
@@ -39,6 +43,11 @@ public class NodeFormulaTree{
 		children = new ArrayList<NodeFormulaTree>(); 
 	}
 	
+	/**
+	 * The free variables of this formula: the ones that need an entity before the formula can be true or false. A variable that
+	 * &#8704; or &#8707; binds isn't one inside it (#3548), so in <i>A(s) &#8743; &#8707;s B(s)</i> only the first s is free.
+	 * {@link #getNamedNodes()} has the bound ones too.
+	 */
 	public Set<OrdinaryVariable> getVariableList(){
 		
 		Set<OrdinaryVariable> set = new HashSet<OrdinaryVariable>(); 
@@ -49,7 +58,7 @@ public class NodeFormulaTree{
 			switch(subType){
 			
 			case OVARIABLE:
-				set.add((OrdinaryVariable)this.getNodeVariable());
+				set.add(getVariable());
 				break;
 				
 			case NODE:
@@ -65,8 +74,53 @@ public class NodeFormulaTree{
 		for(NodeFormulaTree child: this.getChildren()){
 			set.addAll(child.getVariableList()); 
 		}
+		if (type == EnumType.QUANTIFIER_OPERATOR && !children.isEmpty()) {
+			for (NodeFormulaTree bound : children.get(0).getChildren()) {
+				set.remove(bound.getVariable());
+			}
+		}
 		
 		return set; 
+	}
+	
+	/**
+	 * Shows the name that a resident node or a variable has now, wherever this formula names it (#3253, #3472).
+	 * 
+	 * @return whether it does
+	 */
+	public boolean updateName(Node node) {
+		boolean names = nodeVariable == node || getVariable() == node || nodeVariable instanceof ResidentNodePointer
+				&& ((ResidentNodePointer) nodeVariable).getResidentNode() == node;
+		if (names) {
+			name = node.getName();
+		}
+		for (NodeFormulaTree child : children) {
+			names |= child.updateName(node);
+		}
+		return names;
+	}
+	
+	/**
+	 * The resident nodes and the ordinary variables that this formula names, the arguments of the resident nodes too, in the
+	 * order of the formula. A model can be saved only while it has them all (#3242).
+	 */
+	public List<Node> getNamedNodes() {
+		List<Node> named = new ArrayList<Node>();
+		if (nodeVariable instanceof ResidentNodePointer) {
+			ResidentNodePointer pointer = (ResidentNodePointer) nodeVariable;
+			named.add(pointer.getResidentNode());
+			for (OrdinaryVariable argument : pointer.getOrdinaryVariableArray()) {
+				if (argument != null) {
+					named.add(argument);
+				}
+			}
+		} else if (getVariable() != null) {
+			named.add(getVariable()); // also one that a quantifier binds: a file can't name a deleted one either (#3545)
+		}
+		for (NodeFormulaTree child : children) {
+			named.addAll(child.getNamedNodes());
+		}
+		return named;
 	}
 	
 	/**
@@ -162,6 +216,63 @@ public class NodeFormulaTree{
 		this.nodeVariable = nodeVariable; 
 	}
 	
+	/**
+	 * @return the variable that this part is: an operand such as the <i>s</i> of s = st, or one that &#8704; or &#8707; binds;
+	 *         null when it is something else. The classic formula editor makes an operand of a bound variable by pointing at the
+	 *         part that binds it, and that one counts too
+	 */
+	public OrdinaryVariable getVariable() {
+		Object variable = nodeVariable instanceof NodeFormulaTree ? ((NodeFormulaTree) nodeVariable).nodeVariable : nodeVariable;
+		return variable instanceof OrdinaryVariable ? (OrdinaryVariable) variable : null;
+	}
+
+	/** @return the state or the entity's instance that this operand is, such as the <i>ST0</i> of s = ST0; null for anything else */
+	public Entity getEntity() {
+		Object entity = nodeVariable instanceof StateLink ? ((StateLink) nodeVariable).getState() : nodeVariable;
+		return type == EnumType.OPERAND && entity instanceof Entity ? (Entity) entity : null;
+	}
+
+	/**
+	 * Tells whether nothing is missing in this formula and its parts (#3545). An operand can be missing because the user hasn't
+	 * filled it in yet, or because an earlier version of UnBBayes didn't write it to the file. Such a formula says nothing about
+	 * the entities, so it is neither true nor false.
+	 *
+	 * @return false when an operand, an argument of a node, or the variables of &#8704; or &#8707; are missing
+	 */
+	public boolean isComplete() {
+		switch (type) {
+		case OPERAND:
+			if (nodeVariable instanceof ResidentNodePointer) {
+				for (OrdinaryVariable argument : ((ResidentNodePointer) nodeVariable).getOrdinaryVariableArray()) {
+					if (argument == null) {
+						return false;
+					}
+				}
+				return ((ResidentNodePointer) nodeVariable).getResidentNode() != null;
+			}
+			return getVariable() != null || getEntity() != null;
+		case VARIABLE:
+			return getVariable() != null;
+		case VARIABLE_SEQUENCE:
+			return !children.isEmpty() && areComplete(children);
+		case SIMPLE_OPERATOR:
+		case QUANTIFIER_OPERATOR:
+			return nodeVariable instanceof BuiltInRV && children.size() == ((BuiltInRV) nodeVariable).getNumOperandos()
+					&& areComplete(children);
+		default: // nothing was chosen yet
+			return false;
+		}
+	}
+
+	private static boolean areComplete(List<NodeFormulaTree> parts) {
+		for (NodeFormulaTree part : parts) {
+			if (!part.isComplete()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public String getMnemonic() {
 		return mnemonic;
 	}
@@ -198,6 +309,8 @@ public class NodeFormulaTree{
 							returnName+=name;
 						}
 //					   returnName+= pointer.getArgument(i).getName();
+					} else {
+						returnName+= "\u2026"; // so that one sees that it is missing
 					}
 					returnName+= ","; 
 				}
@@ -213,6 +326,8 @@ public class NodeFormulaTree{
 								returnName+=name;
 							}
 //					    returnName+= pointer.getArgument(numberAguments - 1).getName(); // without ","
+					} else {
+						returnName+= "\u2026";
 					}
 				}
 				return returnName + ")"; 
@@ -253,6 +368,7 @@ public class NodeFormulaTree{
 				formula+= exemplarList.getChildren().get(i).getName();
 				if(i < exemplarListSize - 1) formula+= ","; 
 			}
+			if(exemplarListSize == 0) formula+= "\u2026"; // so that one sees that they are missing
 			formula+= " )"; 
 			
 			// formula 

@@ -9,9 +9,4 @@
 # dry-run-plugins.sh builds and signs every bundle on this list with a throwaway key (CI: maven-central-dry-run.yml);
 # maven-central-plugins.yml publishes them, in this order, on a team tag plugins-v<core>-p<n>.
 # Add a plug-in here in the PR that gives it its release profile (one issue per plug-in, split from #1481).
-modules/unbbayes.metaphor
-modules/unbbayes.prs.bn.inference.extension.NoisyMax
-modules/unbbayes.prs.bn.incrementalJT
-modules/unbbayes.prs.msbn
-modules/unbbayes.prs.prm
 modules/unbbayes.simulation.montecarlo.sampling

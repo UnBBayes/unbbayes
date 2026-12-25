@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -14,7 +16,11 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
@@ -132,6 +138,63 @@ public class HeadlessMebnTest {
 		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE);
 	}
 
+	/** VehicleIdentification with another text for its facts. */
+	private static Model vehiclesWith(String facts) throws Exception {
+		File file = File.createTempFile("vehicles", ".plm");
+		file.deleteOnExit();
+		Files.write(file.toPath(), facts.getBytes(StandardCharsets.UTF_8));
+		return HeadlessMebn.load(new File(VEHICLES, "VehicleIdentification.ubf"), file);
+	}
+
+	private static String vehicleFacts() throws Exception {
+		return new String(Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
+	}
+
+	/** @return the text without the lines that have one of the words */
+	private static String without(String facts, String... words) {
+		StringBuilder rest = new StringBuilder();
+		for (String line : facts.split("\\r?\\n")) {
+			if (Arrays.stream(words).noneMatch(line::contains)) {
+				rest.append(line).append('\n');
+			}
+		}
+		assertTrue("the file has " + Arrays.toString(words), rest.length() < facts.length() - words.length * 10);
+		return rest.toString();
+	}
+
+	/** Puts a finding on the model itself, as a script does. */
+	private static void onTheModel(Model model, String node, Entity value, String argument) {
+		MultiEntityBayesianNetwork mebn = model.getMebn();
+		mebn.getDomainResidentNode(node).addRandomVariableFinding(new RandomVariableFinding(mebn.getDomainResidentNode(node),
+				new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName(argument) }, value, mebn));
+	}
+
+	/**
+	 * A fact on the model itself counts like one of the file (#3388): the context nodes ask the knowledge base, so it has to be
+	 * there too. ReportedObject(Rpt1) = Obj1 is in a context node, and without it the reports don't reach Obj1.
+	 */
+	@Test
+	public void aFactOnTheModelReachesTheContextNodes() throws Exception {
+		Model model = vehiclesWith(without(vehicleFacts(), "(REPORTEDOBJECT RPT1)"));
+		onTheModel(model, "ReportedObject", model.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj1"), "Rpt1");
+		for (int call = 0; call < 2; call++) { // the second one finds the model as it was
+			Result r = ask(model, none(), new Question("ObjectType", "Obj1"), new Question("ObjectType", "Obj2"));
+			check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+			check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2);
+			assertEquals(1, model.getMebn().getDomainResidentNode("ReportedObject").getRandomVariableFindingList().size());
+		}
+	}
+
+	/** What a rule of the file concludes from a fact on the model is evidence too, as if both were in the file. */
+	@Test
+	public void aRuleOfTheFileUsesAFactOnTheModel() throws Exception {
+		Model model = vehiclesWith(without(vehicleFacts(), "(REPORTEDOBJECT RPT1)", "(MTI RPT1 T0)", "(MTI RPT1 T1)")
+				+ "(ASSERT (FORALL (?R) (=> (= (REPORTEDOBJECT ?R) OBJ1) (= (MTI ?R T0) SLOW))))\n"
+				+ "(ASSERT (FORALL (?R) (=> (= (REPORTEDOBJECT ?R) OBJ1) (= (MTI ?R T1) SLOW))))\n");
+		onTheModel(model, "ReportedObject", model.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj1"), "Rpt1");
+		check(ask(model, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
 	/** Two questions of different nodes share one SSBN. */
 	@Test
 	public void twoNodesOnOneSsbn() throws Exception {
@@ -144,7 +207,7 @@ public class HeadlessMebnTest {
 
 	private static final List<String> SPECIES = Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown");
 	// engine regression values, not derived by hand (class comment); Absurd = 0 is derived
-	private static final double[] SPECIES_ST1 = { 0.0, 0.23572877, 0.20308962, 0.158342, 0.14870463, 0.254135 };
+	private static final double[] SPECIES_ST1 = { 0.0, 0.23573002, 0.20309088, 0.15834253, 0.1487053, 0.2541313 };
 
 	/**
 	 * StarTrek, situation 1: StarshipClass(ST1) = Freighter is a fact of the file, and the StarshipClass table gives Freighter
@@ -357,8 +420,10 @@ public class HeadlessMebnTest {
 		Model laxmi = HeadlessMebn.load(new File(STAR_TREK, "StarTrek_Laxmi.ubf"), new File(STAR_TREK, "KB_Laxmi.plm"));
 		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "OperatorSpecies(ST0) has no posterior: the model rules out the finding OperatorSpecies(ST0) = Romulan",
 				laxmi, none(), new Question("OperatorSpecies", "ST0"));
-		// two findings that the model rules out together: ZoneMD(Z0,T0) = High and ZoneNature(Z0) = DeepSpace, among others
-		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "ZoneMD(Z0,T0) = High", laxmi, none(), new Question("CloakMode", "ST0"));
+		// several findings that the model rules out, the species of ST1 to ST4: the message names them all
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "the model rules out these findings, alone or together: OperatorSpecies(ST4) = Romulan; "
+				+ "OperatorSpecies(ST3) = Friend; OperatorSpecies(ST2) = Cardassian; OperatorSpecies(ST1) = Friend", laxmi, none(),
+				new Question("DangerToSelf", "ST0", "T0"));
 		Answer harm = ask(laxmi, none(), new Question("HarmPotential", "ST0", "T0")).getAnswers().get(0);
 		assertEquals(1.0, harm.getMarginals()[0], 0);
 	}

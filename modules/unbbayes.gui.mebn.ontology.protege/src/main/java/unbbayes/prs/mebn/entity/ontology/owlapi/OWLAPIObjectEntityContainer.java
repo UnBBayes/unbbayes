@@ -4,14 +4,21 @@
 package unbbayes.prs.mebn.entity.ontology.owlapi;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
+import org.semanticweb.owlapi.model.OWLOntologyID;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
+import org.semanticweb.owlapi.util.OWLEntityRemover;
+import org.semanticweb.owlapi.util.OWLEntityRenamer;
 
 import unbbayes.io.mebn.owlapi.IOWLAPIObjectEntityBuilder;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
@@ -151,6 +158,7 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		this.getListEntityInstances().addAll(failedToInclude);
 		
 		this.setEntityNum(oldContainer.getEntityNum());
+		this.refreshTreeModel(); // MEBN's own .ubf format is written from the tree; without it, that save failed (#3564)
 		
 	}
 	
@@ -294,7 +302,7 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		// extract the OWL class of entity, but in order to do so, extract the IRI first
 		IRI entityIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(getMEBN(), entity);
 		if (entityIRI == null) {	// generate IRI if it was not mapped in mebn
-			entityIRI = IRI.create(ontology.getOntologyID().getOntologyIRI().getStart() + "#" + entity.getName());
+			entityIRI = newClassIRI(ontology, entity.getName());
 			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(getMEBN(), entity, entityIRI);
 		}
 		OWLClassExpression entityClass = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(entityIRI);
@@ -302,7 +310,7 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		// extract the OWL class of entity
 		IRI parentIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(getMEBN(), parentObjectEntity);
 		if (parentIRI == null) {	// generate IRI if it was not mapped in mebn
-			parentIRI = IRI.create(ontology.getOntologyID().getOntologyIRI().getStart() + "#" + parentObjectEntity.getName());
+			parentIRI = newClassIRI(ontology, parentObjectEntity.getName());
 			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(getMEBN(), parentObjectEntity, parentIRI);
 		}
 		OWLClassExpression parentClass = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(parentIRI);
@@ -323,6 +331,92 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		);
 	}
 	
+	/** @return the address of the class that a save writes for an entity of this name; the writer and this container must agree (#3598) */
+	private static IRI newClassIRI(OWLOntology ontology, String name) {
+		return ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLClass(name, OWLAPIObjectEntity.DEFAULT_MODEL_USER_DELEGATOR.getOntologyPrefixManager(ontology)).getIRI();
+	}
+
+	/** @return the address of the entity's class: the one it was read from or, for a new entity, the one a save gives it */
+	private IRI getClassIRI(ObjectEntity entity, OWLOntology ontology) {
+		IRI known = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(getMEBN(), entity);
+		return known != null ? known : newClassIRI(ontology, entity.getName());
+	}
+
+	/**
+	 * Puts the two classes of each entity together again, in a file that an older version saved (#3598). In the PR-OWL 2
+	 * plug-in, this container left the file's name out of a new class's address, and the writer did not. So the file has
+	 * <code>file:/folder/#Truck</code> with the parents, and <code>file:/folder/model.owl#Truck</code> with everything else.
+	 * <br/>
+	 * Call it before a reasoner starts. A class at the old address that has no second class is left as it is.
+	 *
+	 * @param ontology the ontology that was just read; the ones it imports aren't changed
+	 */
+	public static void joinDividedClasses(OWLOntology ontology) {
+		OWLOntologyID id = ontology == null ? null : ontology.getOntologyID();
+		if (id == null || id.getOntologyIRI() == null) {
+			return;
+		}
+		String oldStart = id.getOntologyIRI().getStart() + "#";
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		OWLEntityRenamer renamer = new OWLEntityRenamer(manager, Collections.singleton(ontology));
+		for (OWLClass divided : new ArrayList<OWLClass>(ontology.getClassesInSignature())) {
+			String address = divided.getIRI().toString();
+			if (!address.startsWith(oldStart) || address.length() == oldStart.length()) {
+				continue;
+			}
+			IRI right = newClassIRI(ontology, address.substring(oldStart.length()));
+			if (!right.equals(divided.getIRI()) && ontology.containsClassInSignature(right)) {
+				manager.applyChanges(renamer.changeIRI(divided.getIRI(), right));
+			}
+		}
+	}
+
+	/**
+	 * Also renames the entity's class. {@link OWLAPIObjectEntity#setName(String)} does it only for an entity that was made after
+	 * the model had an ontology: without this, the old name was back after a save (#3598).
+	 */
+	@Override
+	public void renameEntity(ObjectEntity entity, String name) throws TypeAlreadyExistsException {
+		OWLOntology ontology = getOWLOntology();
+		String oldName = entity.getName();
+		IRI oldIRI = getClassIRI(entity, ontology);
+		super.renameEntity(entity, name);
+		if (entity.equals(getRootObjectEntity()) || oldName.equals(entity.getName())
+				|| !ontology.containsClassInSignature(oldIRI)) {
+			return;	// owl:Thing, the same name, or a class that is only in an imported ontology or was renamed already
+		}
+		IRI newIRI = newClassIRI(ontology, entity.getName());
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		manager.applyChanges(new OWLEntityRenamer(manager, Collections.singleton(ontology)).changeIRI(oldIRI, newIRI));
+		IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(getMEBN(), entity, newIRI);
+	}
+
+	/**
+	 * Also removes the classes of the entity and of those below it. {@link OWLAPIObjectEntity#delete()} does it only for an entity
+	 * that was made after the model had an ontology: without this, the others were back after a save (#3598).
+	 */
+	@Override
+	public void removeEntity(ObjectEntity entity) throws TypeDoesNotExistException, Exception {
+		OWLOntology ontology = getOWLOntology();
+		Map<ObjectEntity, IRI> removed = new LinkedHashMap<ObjectEntity, IRI>();
+		for (ObjectEntity one : getDescendantsAndSelf(entity)) {
+			if (!one.equals(getRootObjectEntity())) {
+				removed.put(one, getClassIRI(one, ontology));
+			}
+		}
+		super.removeEntity(entity);
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		OWLEntityRemover remover = new OWLEntityRemover(manager, Collections.singleton(ontology));
+		for (Map.Entry<ObjectEntity, IRI> one : removed.entrySet()) {
+			if (ontology.containsClassInSignature(one.getValue())) {	// not the classes of imported ontologies
+				remover.visit(manager.getOWLDataFactory().getOWLClass(one.getValue()));
+			}
+			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(getMEBN(), one.getKey(), null);
+		}
+		manager.applyChanges(remover.getChanges());
+	}
+
 	/**
 	 * @return the owlOntology : an ontology will be extracted from {@link IOWLAPIStorageImplementorDecorator#getAdaptee()}
 	 * at {@link MultiEntityBayesianNetwork#getStorageImplementor()}.

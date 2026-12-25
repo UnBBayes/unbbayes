@@ -273,4 +273,30 @@ public class EntityOrderTest extends TestCase {
 		
 	}
 
+	/** Issue #2617: a name that can't be a number skips the parsing, which must not change any order. */
+	@Test
+	public void testNamesThatAreNotNumbersKeepTheirOrder() {
+		String[] names = { "", " ", "a", "ST4", "true", "1", " 1", "1 ", "\t2", "01", "1.0", ".5", "-1", "+1", "-", "+", ".",
+				"1e3", "1f", "1d", "0x1p3", "0x", "NaN", " NaN", "nan", "NaNa", "-NaN", "Infinity", "-Infinity", "Infinit",
+				"infinity", "e1", "f", "1_1", "10", "9", "T10", "T9", "\u00a01", "\u0661", "--1" };
+		CategoricalStatesEntityContainer container = new CategoricalStatesEntityContainer();
+		for (String a : names) {
+			for (String b : names) {
+				Entity first = container.createCategoricalEntity(a);
+				Entity second = container.createCategoricalEntity(b);
+				assertEquals("[" + a + "] and [" + b + "]", compareAsBefore(a, b), first.compareTo(second));
+				assertEquals("[" + a + "] equals [" + b + "]", compareAsBefore(a, b) == 0, first.equals(second));
+			}
+		}
+	}
+
+	/** How {@link Entity#compareTo(Entity)} compared two names before #2617. */
+	private static int compareAsBefore(String a, String b) {
+		try {
+			float subtraction = Float.parseFloat(a) - Float.parseFloat(b);
+			return subtraction < 0 ? -1 : subtraction > 0 ? 1 : 0;
+		} catch (NumberFormatException e) {
+			return a.compareTo(b);
+		}
+	}
 }

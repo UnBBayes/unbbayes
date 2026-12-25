@@ -157,7 +157,6 @@ public class PowerLoomKBLoadOrderTest {
 		Answer answer = HeadlessMebn.query(model, Collections.<Finding>emptyList(),
 				Arrays.asList(new Question("ZoneMD", "Z1", "T3"))).getAnswers().get(0);
 		assertEquals(Arrays.asList("High", "Low", "Medium"), answer.getStates());
-		// main has 0.05, 0.85, 0.10: its StarTrek example has a corrected script (#3200) that the example of 1.23.x does not have
-		assertArrayEquals(new double[] { 0.064499, 0.821535, 0.113966 }, answer.getMarginals(), 1e-5);
+		assertArrayEquals(new double[] { 0.05, 0.85, 0.10 }, answer.getMarginals(), 1e-5);
 	}
 }

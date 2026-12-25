@@ -3,7 +3,11 @@ package unbbayes.controller.mebn;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ResourceBundle;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
@@ -16,6 +20,7 @@ import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -23,6 +28,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -41,15 +47,19 @@ import unbbayes.prs.mebn.exception.MEBNConstructionException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
+import unbbayes.prs.mebn.ssbn.EngineBusyException;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -65,6 +75,9 @@ import unbbayes.util.Debug;
  * names the holder.
  */
 public class ModelController {
+
+	/** The names that {@link #isFileName} takes. The classic editor's own rule is made from it. */
+	public static final Pattern FILE_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z_0-9]*");
 
 	private static final ResourceBundle RESOURCE = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
@@ -99,6 +112,11 @@ public class ModelController {
 				knowledgeBase = PowerLoomKB.getNewInstanceKB();
 			}
 		}
+		return knowledgeBase;
+	}
+
+	/** @return the knowledge base, or null if none was set or needed yet; it never makes one, unlike {@link #getKnowledgeBase()} */
+	public KnowledgeBase getKnowledgeBaseInUse() {
 		return knowledgeBase;
 	}
 
@@ -164,11 +182,18 @@ public class ModelController {
 	/**
 	 * Fills the knowledge base from the model, loads a file of findings into it, and copies what it finds to the
 	 * model's resident nodes. A node whose findings can't be read doesn't stop the others.
+	 * <p>
+	 * The entities that the file names become part of the model. They are in that file, so a model without unsaved changes
+	 * still has none after it (#3068).
+	 * <p>
+	 * It can't say what the file has that wasn't loaded, or that a node now has two values for the same entities: use
+	 * {@link #readFindings(File)}, which tells (#3388).
 	 *
 	 * @param file the file, or null for a knowledge base that isn't in a file
 	 * @return true if the findings of every node were read
 	 */
 	public boolean loadFindings(File file) throws UBIOException, MEBNException {
+		boolean changed = model.hasUnsavedChanges();
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			resetKnowledgeBase();
 
@@ -189,6 +214,68 @@ public class ModelController {
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
+		} finally {
+			if (!changed) {
+				model.markSaved();
+			}
+		}
+	}
+
+	/**
+	 * Reads a file of findings and compares it with the model, which stays as it was (#3388). Unlike {@link #loadFindings(File)}, it
+	 * says which lines can't be used and which observations have another value here.
+	 *
+	 * @param file the file, or null for a knowledge base that isn't in a file
+	 * @return what was read; {@link #loadFindings(FindingsLoad, FindingsLoad.Choice)} puts it into the model
+	 */
+	public FindingsLoad readFindings(File file) throws UBIOException {
+		boolean changed = model.hasUnsavedChanges();
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			return FindingsLoad.read(model, getKnowledgeBase(), file);
+		} finally {
+			keepSaved(changed);
+		}
+	}
+
+	/**
+	 * Puts findings that were read into the model. The model must be as it was when they were read.
+	 *
+	 * @param load   what {@link #readFindings(File)} gave
+	 * @param choice which values win where the model has another one; null only if there are none
+	 */
+	public void loadFindings(FindingsLoad load, FindingsLoad.Choice choice) {
+		boolean changed = model.hasUnsavedChanges();
+		// the engine first: when it is busy, nothing changes
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			load.apply(choice);
+			if (!load.getDifferences().isEmpty()) {
+				resetKnowledgeBase(); // it has the values that were read, and some may have lost
+			} else if (load.hadFindings()) {
+				load.complete(getKnowledgeBase()); // it has only what was read
+			}
+		} finally {
+			keepSaved(changed);
+		}
+	}
+
+	/**
+	 * Whether the knowledge base can't store a finding with a value, because it keeps the word for itself (#3388).
+	 *
+	 * @param value the name of a state or an entity
+	 * @return true if it would refuse it; false if it stores it, or if the engine is busy and can't be asked
+	 */
+	public boolean refuses(String value) {
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			return getKnowledgeBase().refuses(value);
+		} catch (EngineBusyException e) {
+			return false;
+		}
+	}
+
+	/** The entities that findings bring are in their file, so a model without unsaved changes still has none (#3068). */
+	private void keepSaved(boolean changed) {
+		if (!changed) {
+			model.markSaved();
 		}
 	}
 
@@ -234,8 +321,14 @@ public class ModelController {
 	 */
 	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
-			resetKnowledgeBase();
-			return generateSSBN(queries, null, cancelled);
+			try {
+				resetKnowledgeBase();
+				return generateSSBN(queries, null, cancelled);
+			} finally {
+				// So that a model can be freed when its window is closed. The nodes are one map for the whole program, so only while the
+				// engine is still held: after it, or when it was refused, they are another question's.
+				SimpleSSBNNodeUtils.forgetNodes();
+			}
 		}
 	}
 
@@ -351,15 +444,50 @@ public class ModelController {
 		return mfrag;
 	}
 
-	/** Removes an MFrag. If it was the current one, the first of the others is, or none when it was the last. */
+	/**
+	 * Removes an MFrag, and frees its name and those of its nodes. If it was the current one, the first of the others is,
+	 * or none when it was the last.
+	 */
 	public void removeMFrag(MFrag mfrag) {
 		MFrag current = model.getCurrentMFrag();
+		Set<String> names = namesOf(mfrag); // while it still has its nodes
 		model.removeDomainMFrag(mfrag); // which leaves the model with no current MFrag
-		model.getNamesUsed().remove(mfrag.getName());
+		free(names);
 		if (current == mfrag) {
 			current = model.getDomainMFragList().isEmpty() ? null : model.getDomainMFragList().get(0);
 		}
 		model.setCurrentMFrag(current);
+	}
+
+	/** @return the names in use that an MFrag has: its own and its nodes', but not its variables', which only it knows */
+	private static Set<String> namesOf(MFrag mfrag) {
+		Set<String> names = new HashSet<String>();
+		names.add(mfrag.getName());
+		for (Node node : mfrag.getNodes()) {
+			if (!(node instanceof OrdinaryVariable)) {
+				names.add(node.getName());
+			}
+		}
+		return names;
+	}
+
+	/** Frees the names of something that was removed, except those that something else in the model has. */
+	private void free(Set<String> names) {
+		Set<String> free = new HashSet<String>(names);
+		free.remove(model.getName());
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			free.removeAll(namesOf(mfrag));
+		}
+		for (ObjectEntity entity : model.getObjectEntityContainer().getListEntity()) {
+			free.remove(entity.getName());
+		}
+		for (ObjectEntityInstance instance : model.getObjectEntityContainer().getListEntityInstances()) {
+			free.remove(instance.getName());
+		}
+		for (CategoricalStateEntity state : model.getCategoricalStatesEntityContainer().getListEntity()) {
+			free.remove(state.getName());
+		}
+		model.getNamesUsed().removeAll(free);
 	}
 
 	/** Renames an MFrag; throws as {@link #renameMTheory(String)} does. */
@@ -445,6 +573,90 @@ public class ModelController {
 		return variable;
 	}
 
+	/**
+	 * Whether a model with this name in it can be saved and opened again. Other names are saved without an error, and then
+	 * the file can't be read (#3243).
+	 *
+	 * @return whether it has only letters without accents, digits and _, and doesn't start with a digit
+	 */
+	public static boolean isFileName(String name) {
+		return name != null && FILE_NAME.matcher(name).matches();
+	}
+
+	private static void checkFileName(Node node) {
+		if (!isFileName(node.getName())) {
+			throw new IllegalArgumentException("A file can't have a node with this name: " + node.getName());
+		}
+	}
+
+	/** Puts a plug-in's node in the MFrag, or leaves nothing of it behind if the node refuses. */
+	private void addPluginNode(IMEBNPluginNode plugin, Node node, MFrag mfrag, double x, double y)
+			throws MFragDoesNotExistException {
+		Set<String> names = new HashSet<String>(model.getNamesUsed());
+		boolean added = false;
+		try {
+			node.setPosition(x, y);
+			mfrag.addNode(node);
+			plugin.onAddToMFrag(mfrag);
+			checkFileName(node); // only now, because it may have taken another name
+			added = true;
+		} finally {
+			if (!added) {
+				mfrag.takeOut(node);
+				model.getNamesUsed().retainAll(names);
+			}
+		}
+	}
+
+	/**
+	 * Puts a node that was made elsewhere, such as in a plug-in, in the current MFrag. A resident node keeps its name,
+	 * which must be free. A plug-in's node is told of its MFrag, and may take another name then. If anything is thrown, the
+	 * model is as it was.
+	 *
+	 * @param node a node that is in no MFrag yet. MEBN's own nodes must be made for the current MFrag
+	 * @throws IllegalArgumentException   if it was made for another one, or {@link #isFileName} refuses its name
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 * @throws DuplicatedNameException    if something in the model, or for a variable in the MFrag, has the name
+	 * @throws ReservedWordException      if the file format or the knowledge base uses the word
+	 */
+	public void addNode(Node node, double x, double y)
+			throws MFragDoesNotExistException, DuplicatedNameException, ReservedWordException {
+		MFrag mfrag = currentMFrag();
+		if (node instanceof IMEBNPluginNode) {
+			addPluginNode((IMEBNPluginNode) node, node, mfrag, x, y);
+			return;
+		}
+		if (node instanceof IMultiEntityNode && ((IMultiEntityNode) node).getMFrag() != mfrag
+				|| node instanceof OrdinaryVariable && ((OrdinaryVariable) node).getMFrag() != mfrag) {
+			throw new IllegalArgumentException(node + " was made for another MFrag than " + mfrag);
+		}
+		checkFileName(node);
+		if (node instanceof OrdinaryVariable) {
+			if (mfrag.getOrdinaryVariableByName(node.getName()) != null) {
+				throw new DuplicatedNameException(node.getName());
+			}
+			checkReservedWord(node.getName());
+			node.setPosition(x, y);
+			mfrag.addOrdinaryVariable((OrdinaryVariable) node);
+			return;
+		}
+		checkName(node.getName());
+		String description = node.getDescription();
+		place(node, x, y);
+		if (description != null && !description.isEmpty()) {
+			node.setDescription(description); // it came with its own
+		}
+		if (node instanceof ResidentNode) {
+			mfrag.addResidentNode((ResidentNode) node);
+		} else if (node instanceof InputNode) {
+			mfrag.addInputNode((InputNode) node);
+		} else if (node instanceof ContextNode) {
+			mfrag.addContextNode((ContextNode) node);
+		} else {
+			mfrag.addNode(node);
+		}
+	}
+
 	/** Adds an ordinary variable to the current MFrag, with no position or description of its own. */
 	public OrdinaryVariable addOrdinaryVariable() {
 		OrdinaryVariable variable = newOrdinaryVariable(model.getCurrentMFrag());
@@ -460,7 +672,7 @@ public class ModelController {
 	}
 
 	/**
-	 * Removes a node or an edge from the model, and frees the node's name. Something that isn't one of MEBN's own
+	 * Removes a node or an edge from the model, and frees the node's name if nothing else has it. Something that isn't one of MEBN's own
 	 * nodes, such as a plug-in's, is removed from the current MFrag. Anything else is ignored.
 	 */
 	public void delete(Object selected) {
@@ -472,6 +684,7 @@ public class ModelController {
 			((InputNode) selected).delete();
 		} else if (selected instanceof OrdinaryVariable) {
 			((OrdinaryVariable) selected).delete();
+			return; // its name was never one of the model's
 		} else {
 			if (selected instanceof Edge) {
 				model.getCurrentMFrag().removeEdge((Edge) selected);
@@ -480,17 +693,30 @@ public class ModelController {
 			}
 			return;
 		}
-		model.getNamesUsed().remove(((Node) selected).getName());
+		free(Collections.singleton(((Node) selected).getName()));
+	}
+
+	/**
+	 * Does the same as {@link #renameResidentNodeAndTables}, for callers that have no user to tell about tables that keep the old name.
+	 *
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public void renameResidentNode(ResidentNode resident, String name) throws DuplicatedNameException, ReservedWordException {
+		renameResidentNodeAndTables(resident, name);
 	}
 
 	/**
 	 * Renames a resident node. With {@linkplain #isPolymorphismEnabled() polymorphism}, a name another resident node
 	 * has is allowed: the node gets its MFrag's name in front of it, and becomes an alias of the other one.
+	 * <p>
+	 * The tables, formulas and input nodes that name the node get the new name too (#3253).
 	 *
+	 * @return the tables that changed, and those that keep the old name because it can't be changed there safely: tell the user
 	 * @throws DuplicatedNameException if something in the model has the name
 	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
 	 */
-	public void renameResidentNode(ResidentNode resident, String name)
+	public LpdRename renameResidentNodeAndTables(ResidentNode resident, String name)
 			throws DuplicatedNameException, ReservedWordException {
 		ResidentNode existing = isPolymorphismEnabled() ? model.getDomainResidentNode(name) : null;
 		if (existing != null) {
@@ -500,13 +726,33 @@ public class ModelController {
 		} else if (!isPolymorphismEnabled()) {
 			checkName(name);
 		}
+		LpdRename tables = new LpdRename(resident, name); // all of it is known before anything changes
 		model.getNamesUsed().remove(resident.getName());
 		resident.setName(name);
 		model.getNamesUsed().add(name);
+		tables.apply();
+		showNewName(resident);
+		return tables;
+	}
+
+	/** Shows a node's or variable's new name in the formulas and input nodes. */
+	private void showNewName(Node renamed) {
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (ContextNode context : mfrag.getContextNodeList()) {
+				if (context.getFormulaTree() != null) {
+					context.getFormulaTree().updateName(renamed);
+					context.updateLabel(); // a variable can be an argument in the formula too
+				}
+			}
+			for (InputNode input : mfrag.getInputNodeList()) {
+				input.updateLabel();
+			}
+		}
 	}
 
 	/**
-	 * Renames an ordinary variable of the current MFrag.
+	 * Does the same as {@link #renameOrdinaryVariableAndTables}, for callers that have no user to tell about tables that keep the old
+	 * name.
 	 *
 	 * @throws DuplicatedNameException if the MFrag has a variable with the name, or both the name and
 	 *                                 <code>MFrag.name</code> are in use in the model
@@ -514,7 +760,20 @@ public class ModelController {
 	 */
 	public void renameOrdinaryVariable(OrdinaryVariable variable, String name)
 			throws DuplicatedNameException, ReservedWordException {
-		if (model.getCurrentMFrag().getOrdinaryVariableByName(name) != null) {
+		renameOrdinaryVariableAndTables(variable, name);
+	}
+
+	/**
+	 * Renames an ordinary variable. The tables, formulas and input nodes of its MFrag that name it get the new name too (#3472).
+	 *
+	 * @return the tables that changed, and those that keep the old name because it can't be changed there safely: tell the user
+	 * @throws DuplicatedNameException if the MFrag has a variable with the name, or both the name and
+	 *                                 <code>MFrag.name</code> are in use in the model
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public LpdRename renameOrdinaryVariableAndTables(OrdinaryVariable variable, String name)
+			throws DuplicatedNameException, ReservedWordException {
+		if (variable.getMFrag().getOrdinaryVariableByName(name) != null) {
 			throw new DuplicatedNameException(name);
 		}
 		try {
@@ -523,8 +782,12 @@ public class ModelController {
 			// PR-OWL usually supports "MFragName.OVName" as well
 			checkName(variable.getMFrag().getName() + "." + name);
 		}
+		LpdRename tables = new LpdRename(variable, name); // all of it is known before anything changes
 		variable.setName(name);
 		variable.updateLabel();
+		tables.apply();
+		showNewName(variable);
+		return tables;
 	}
 
 	/** Changes the type of an ordinary variable, and its label with it. */
@@ -624,15 +887,20 @@ public class ModelController {
 	}
 
 	/**
-	 * Renames an entity. If the name is in use, the entity is removed, and the one with that name gets its parents.
+	 * Renames an entity. If another entity has the name, this one is removed, and the one with that name gets its parents.
 	 *
 	 * @return true if the entity was renamed, false if it was removed
+	 * @throws TypeAlreadyExistsException if something else has the name, such as an MFrag, a node or an entity's instance;
+	 *                                    the model is as before (#3596)
 	 * @throws ReservedWordException if the file format or the knowledge base uses the word
 	 */
 	public boolean renameObjectEntity(ObjectEntity entity, String name)
 			throws TypeAlreadyExistsException, ReservedWordException {
 		ObjectEntityContainer entities = model.getObjectEntityContainer();
 		checkReservedWord(name);
+		if (model.getNamesUsed().contains(name) && entities.getObjectEntityByName(name) == null) {
+			throw new TypeAlreadyExistsException(name);
+		}
 		model.getNamesUsed().remove(entity.getName());
 		if (!model.getNamesUsed().contains(name)) {
 			model.getNamesUsed().add(name);
@@ -709,9 +977,11 @@ public class ModelController {
 			throw new EntityInstanceAlreadyExistsException();
 		}
 		try {
+			// with no order to add it to, it gets none either, and the user is still told so (#3550)
+			boolean unordered = ObjectEntityInstanceOrdereable.withoutPrevious(entity).size() > 1;
 			ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity.addInstance(name);
-			instance.setPrev(previous);
-			if (previous != null) {
+			if (previous != null && !unordered) {
+				instance.setPrev(previous);
 				previous.setProc(instance);
 			}
 			addInstance(instance);
@@ -736,7 +1006,8 @@ public class ModelController {
 	public void renameEntityInstance(ObjectEntityInstance instance, String name)
 			throws EntityInstanceAlreadyExistsException, ReservedWordException {
 		checkReservedWord(name);
-		if (model.getObjectEntityContainer().getEntityInstanceByName(name) != null) {
+		ObjectEntityInstance known = model.getObjectEntityContainer().getEntityInstanceByName(name);
+		if (known != null && known != instance) { // its own name in small or capital letters is found too
 			throw new EntityInstanceAlreadyExistsException();
 		}
 		model.getNamesUsed().remove(instance.getName());

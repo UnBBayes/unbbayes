@@ -41,6 +41,8 @@ public class Resources extends ListResourceBundle {
 		{"MoreThanOneContextNodeFather", "A node can not have more than one context node as father!"},
 		{"NoContextNodeFather", "Context node necessary for search not found!"},
 		{"RVNotRecursive","The resident node is not recursive because it does not have ordereable ordinary variable. Cycle found!"}, 	
+		{"StepsWithoutOrder","The steps of {0} have no order, so nobody can tell which one is before another. These have none before them: {1}. Only the first step may have none."},
+		{"StepsSavedWithoutOrder","The steps of {0} had no order. The file has them as {1}. Check that this is the right order."},
 		{"InvalidContextNodeFormula","Invalid Context node Formula"}, 
 		{"FindingNotHaveParent","An finding don't should have a parent"}, 
 		{"IncompleteInformation","Impossible find variables that validate the context nodes"},
@@ -61,6 +63,8 @@ public class Resources extends ListResourceBundle {
 		{"contextInputNodeProblem", "Evaluation of context nodes fail because don't found all entities that match the ordinary variables."}, 
 		{"OVProblemResidentChild", "Entity instance fault for evaluation the resident node child"}, 
 		{"contextNodeFailure", "The context nodes of an MFrag instance could not be evaluated, so it uses the default distribution."}, 
+		{"unknownVariableInTable", "A probability table names a variable that its MFrag doesn't have, perhaps because the variable was renamed.\nThe answer may leave out evidence. Please correct the name in the table, and ask again."},
+		{"tableOfNode", "Table of {0} in {1}"},
 		
 		//MFragContextFailException
 		{"EmptyTree", "The new values for context node ordinary variables are inconsistent with previous. Empty evaluation tree."},
@@ -70,8 +74,27 @@ public class Resources extends ListResourceBundle {
 		{"JunctionTreeOverBudget", "The junction tree of this SSBN would need more than {0} table cells (its largest clique, {1}, alone has {2}), so it was not compiled (the heap is {4} MB). Query with fewer entities, or raise the budget with -D{3}=<cells> (0 turns it off)."},
 		
 		//Others 
-		{"_", "End"} 
+		{"_", "End"}, 
 		
 		
+		{"NoCountingChain"," It has no chain of smaller tables either: {0}."},
+		{"ChainNodeDescription","Helper node of {0}: after {1} of its {2} instances, which line of its script applies so far. It replaces direct arrows from the parents of {0}."},
+		{"InstanceNodeDescription","Helper node of {0}: which conditions of its script instance {1} of {2} meets. It replaces direct arrows from the parents of {0}."},
+		{"NoChain.ContextParent","an undecided context node is one of its parents"},
+		{"NoChain.DefaultDistribution","it uses the default distribution"},
+		{"NoChain.VirtualNode","the option that limits the number of parents already splits it"},
+		{"NoChain.TwoNamings","the parent {0} is a parent under more than one set of variables"},
+		{"NoChain.Compiler","another compiler fills its table"},
+		{"NoChain.NotNormalized","its compiler is set not to make the probabilities of a column add up to 1"},
+		{"NoChain.ExactMatch","its compiler is set to read a parent only when it has exactly the variables of the condition"},
+		{"NoChain.Script","its script cannot be read"},
+		{"NoChain.TableOverBudget","one table of the chain would have {0} cells"},
+		{"IncompleteConditions","In this model, parts of conditions are missing. Each one shows as \"\u2026\".\nAn earlier version of UnBBayes may have left them out of the file."},
+		{"IncompleteConditionLine","\u2022 {0} in {1}: {2}"},
+		{"IncompleteConditionsMore","\u2022 and {0} more"},
+		{"IncompleteConditionsRepair","Write what is missing and save the model. Until then, a question that needs such a condition can't be answered."},
+		{"IncompleteConditionInQuestion","This question can''t be answered, because a part of the condition {0} in {1} is missing: {2}. Write what is missing and ask again."},
+		{"IncompleteConditionsTitle","Incomplete conditions"},
+		{"IncompleteConditionCut","(and more)"},
 	};
 }

@@ -1,0 +1,29 @@
+package unbbayes.io.mebn.owlapi;
+
+import java.util.ListResourceBundle;
+
+/** The texts of {@link ReadingWarnings}. In a {@link java.text.MessageFormat}, '' is one apostrophe. */
+public class ReadingWarningsResources extends ListResourceBundle {
+
+	@Override
+	protected Object[][] getContents() {
+		return new Object[][] {
+			{ReadingWarnings.NO_PARENT, "The type {0} was read without the type above it, {1}."},
+			{ReadingWarnings.SAME_TYPE, "The file makes these types one and the same, for example by putting each below the other: {0}. They were read as separate types, without the links between them, and a saved copy can lack these links. Keep the original file."},
+			{ReadingWarnings.DECISION_NODES, "This model has decision or utility nodes: {0}. They were read as ordinary nodes, so don''t trust the answers. To use the decisions, install the MEDG plug-in and open the file with PR-OWL 2 Decision."},
+			{ReadingWarnings.INCOMPLETE_CONDITION, "A part of the condition {0} in {1} is missing in the file: {2}. Enter it again before you ask a question."},
+			{ReadingWarnings.UBF_INCOMPLETE, "{0} is incomplete: it ends too early. The rest of the model comes from {1}.\nWhere nodes are drawn, their colors, and the order of entities such as time steps may be missing.\nIf you have another copy of {0}, open that one. If you save this model over it, what is missing stays lost."},
+			{ReadingWarnings.ORDER_INCOMPLETE, "These entities of {0} have no place in the order: {1}.\nThe file is damaged, or an earlier version of UnBBayes left them out. They are in the model, after the others.\nPut all of {0} in the right order and save the model. Until then, a question that needs the order can''t be answered."},
+			{ReadingWarnings.NAMES_MORE, "{0} and {1} more"},
+			{OtherFormatException.IS_RL, "{0} wasn''t opened. It is a PR-OWL 2 RL model, not an ordinary PR-OWL 2 one.\nOpen it again and choose \"UnBBayes File with PR-OWL 2 RL\".\nIf UnBBayes doesn''t offer that format, install the PR-OWL 2 RL plug-in."},
+			{OtherFormatException.IS_ORDINARY, "{0} wasn''t opened. It is an ordinary PR-OWL 2 model, not a PR-OWL 2 RL one.\nOpen it again and choose \"UnBBayes File with PR-OWL 2.0\"."},
+			{Conditions.NOT_SAVED, "The model was not saved, because a PR-OWL 2 file would lose a part of these conditions:{0}"},
+			{Conditions.OLD_FILE, "The old file is as it was."},
+			{Conditions.REPAIR, "Complete these conditions or write them another way, and save again."},
+			{Conditions.KEPT_BY_UBF, "To keep them as they are, save the model with the extension .ubf and, if UnBBayes asks, choose \"UnBBayes File\"."},
+			{Conditions.LINE, "\u2022 {0} in {1}: {2}"},
+			{Conditions.MORE, "\u2022 and {0} more"},
+			{Conditions.NOT_CHECKED, "The model was not saved, because UnBBayes could not read its conditions back from what it would write: {0}."},
+		};
+	}
+}

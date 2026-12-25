@@ -27,6 +27,14 @@ import unbbayes.util.Debug;
 public class SimpleSSBNNodeUtils {
 	
 	public static Map<SimpleSSBNNode, SSBNNode> correspondencyMap;
+
+	/**
+	 * Lets go of the nodes of the last translation, which would keep their model in memory until the next query (#2880). To call when a query
+	 * has ended, by the thread that still holds {@link EngineLock}: the map is the running query's.
+	 */
+	public static void forgetNodes() {
+		correspondencyMap = null;
+	}
 	
 	/**
 	 * Translate the SimpleSSBNNode's for the SSBNNode and add the informations 
@@ -52,6 +60,26 @@ public class SimpleSSBNNodeUtils {
 	public static List<SSBNNode> translateSimpleSSBNNodeListToSSBNNodeList( 
 			List<SimpleSSBNNode> simpleSSBNNodeList, 
 			ProbabilisticNetwork pn) throws 
+			                SSBNNodeGeneralException,  
+			                ImplementationRestrictionException{
+		return translateSimpleSSBNNodeListToSSBNNodeList(simpleSSBNNodeList, pn, null);
+	}
+	
+	/**
+	 * As {@link #translateSimpleSSBNNodeListToSSBNNodeList(List, ProbabilisticNetwork)}, but a node with a counting chain (#2593) gets
+	 * the helper nodes and tables of its chain instead of an edge from each parent.
+	 * 
+	 * @param simpleSSBNNodeList
+	 * @param pn the network where the nodes are created
+	 * @param chains the chains of these nodes; null for none
+	 * @return the SSBNNodes of the simple nodes, without the helper nodes, which are only in the network
+	 * @throws SSBNNodeGeneralException
+	 * @throws ImplementationRestrictionException
+	 */
+	public static List<SSBNNode> translateSimpleSSBNNodeListToSSBNNodeList( 
+			List<SimpleSSBNNode> simpleSSBNNodeList, 
+			ProbabilisticNetwork pn, 
+			CountingChains chains) throws 
 			                SSBNNodeGeneralException,  
 			                ImplementationRestrictionException{
 		
@@ -238,6 +266,11 @@ public class SimpleSSBNNodeUtils {
 //			}
 			
 			SSBNNode ssbnNode = correspondencyMap.get(simple); 
+			
+			if (chains != null && chains.getChain(simple) != null) {
+				chains.build(simple, ssbnNode, correspondencyMap); // an edge from each parent would allocate the full table
+				continue;
+			}
 			
 			for(SimpleSSBNNode parent: simple.getParents()){
 				SSBNNode parentSSBNNode = correspondencyMap.get(parent); 
