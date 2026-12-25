@@ -321,9 +321,10 @@ public class NetworkSession {
 	}
 
 	/**
-	 * Sets how long an action may run while soft evidence on several nodes is fitted. After that, the fit stops before its next
-	 * propagation, and the action fails with {@link ActionException#TIMEOUT} and changes nothing. The time counts from the start
-	 * of the action, so a batch, or an action that answers several questions, has it once (#3886).
+	 * Sets how long an action may run while soft evidence is fitted. After that, the fit stops before its next propagation, and
+	 * the action fails with {@link ActionException#TIMEOUT} and changes nothing. The time counts from the start of the action, so
+	 * a batch, or an action that answers several questions, has it once. The time that fit_cpts learns doesn't count: it has
+	 * {@link #setLearnTimeoutSeconds a limit of its own} (#3886).
 	 *
 	 * @param limit zero for no limit, for example when actions that were accepted before run again to rebuild a network
 	 */
@@ -337,6 +338,16 @@ public class NetworkSession {
 	/** For tests: the clock that {@link #setSoftEvidenceLimit} goes by, in nanoseconds. */
 	void setClock(LongSupplier clock) {
 		this.clock = clock;
+	}
+
+	/** Runs work that has a time limit of its own, so its time doesn't count for {@link #setSoftEvidenceLimit}. */
+	<T> T outsideSoftEvidenceLimit(Work<T> work) throws ActionException {
+		long before = clock.getAsLong();
+		try {
+			return work.call();
+		} finally {
+			callStart += clock.getAsLong() - before;
+		}
 	}
 
 	/**
@@ -1696,7 +1707,8 @@ public class NetworkSession {
 			} catch (CancellationException e) {
 				throw new ActionException(ActionException.TIMEOUT, "the calculation was stopped"
 						+ (isOverTime.getAsBoolean() ? " after " + softEvidenceLimit.toMillis() / 1000.0 + " s," : "")
-						+ " before every node with soft evidence was on its numbers", "Give soft evidence to fewer nodes.", e);
+						+ " before every node with soft evidence was on its numbers",
+						"Give soft evidence to fewer nodes, or ask for less in one call.", e);
 			}
 			if (softFit == null) {
 				throw impossible(null);

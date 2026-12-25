@@ -12,7 +12,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * Soft evidence on several nodes is fitted in rounds, and no server can stop that from outside. So an action stops by itself
+ * Soft evidence is fitted in rounds, and no server can stop that from outside. So an action stops by itself
  * after {@link NetworkSession#setSoftEvidenceLimit a time limit}, which counts for the whole call (#3886).
  */
 public class SoftEvidenceLimitTest extends ActionTestSupport {
@@ -54,7 +54,7 @@ public class SoftEvidenceLimitTest extends ActionTestSupport {
 
 		ActionException e = fails(ActionException.TIMEOUT, "set_evidence", "{'evidence': " + BOTH + "}");
 		assertTrue(e.getMessage(), e.getMessage().contains("after 4.0 s, before every node"));
-		assertEquals("Give soft evidence to fewer nodes.", e.getHint());
+		assertEquals("Give soft evidence to fewer nodes, or ask for less in one call.", e.getHint());
 
 		session.setSoftEvidenceLimit(Duration.ZERO);
 		assertEquals(evidence, ok("describe_network", "{}").get("evidence").toString());

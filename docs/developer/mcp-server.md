@@ -456,7 +456,7 @@ By hand, take `unbbayes.learning-1.17.0-dist.zip` from the
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
   which applies to every tool call. `learn_network` and `fit_cpts` (offered when learning is installed) have
   their own limit, `--learn-timeout-seconds` (120 by default); past it the network stays open and unchanged.
-  So it does when soft evidence on several nodes isn't on its numbers after 20 s: give it to fewer nodes.
+  So it does when soft evidence isn't on its numbers after 20 s: give it to fewer nodes, or ask for less in one call.
 - **`busy`.** An earlier call timed out and its inference is still running in the background; the
   server refuses every call until it ends, because two inferences at once could corrupt each
   other. Retry later, or restart the server.
