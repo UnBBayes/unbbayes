@@ -254,6 +254,15 @@ public class CheckReviewPageTest {
 	}
 
 	@Test
+	public void anOlderReportDoesntSayWhichArcsCantBeLearned() throws Exception {
+		JSONObject report = report();
+		report.getJSONObject("structure").remove("unstated_arcs"); // the program of 0.2.0 has only their number
+		CheckReviewWords say = words(report);
+		assertEquals(2, say.model.results.notLearnableCount);
+		assertEquals("one may lead to it in the original", "No arc leads to it.", say.noArcs("Region.Weather"));
+	}
+
+	@Test
 	public void aLargeModelOpensAsAList() throws Exception {
 		for (int size : new int[] { 24, 25 }) {
 			String[] arcs = new String[size];

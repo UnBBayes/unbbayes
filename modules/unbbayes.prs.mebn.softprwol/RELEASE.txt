@@ -4,6 +4,7 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes t
 Base: 1.0.11, released in plugins-v4.50.0-p3.
 Needs core 4.50.0 or later, MEBN 1.24.0 or later, and PR-OWL 2 1.2.17 or later.
 PR-OWL 2 RL files can't hold these conditions yet: ∃ (there is), ∀ (for all), a comparison with true, false or absurd, or a comparison with an instance of an entity, such as ship = ST0. The save stops and names them. From MEBN 1.24.0 on, a model saved as UnBBayes' own `.ubf` keeps them.
+Known limit, for programs that open PR-OWL 2 RL files: use a new `UbfIO2RL` for each file. Without a display, open only one ontology file in each run of the program, of any PR-OWL 2 format. Otherwise you can get the model of the file before, or an empty one, without an error, and a save would then write that model (#3911). The UnBBayes window isn't affected.
 
 BUG LIST
 Number	Request ID	Summary
@@ -14,7 +15,7 @@ Number	Request ID	Summary
 5	2217		MEBN's options for the triplestore: changing the theme no longer clears the address you typed. Whether you are connected is said in words, in place of a red or green button. The settings are in English and Portuguese and follow the dark theme.
 6	3838		PR-OWL 2 RL: an ordinary PR-OWL 2 `.owl` file is no longer opened as an empty model, which a save then wrote over the file. UnBBayes refuses it, and a message names the format to choose. An `.owl` without any MFrag opens as before.
 7	3583		With the Triplestore Reasoner, a comparison of a node with a state or an entity in a context node, such as hasValue(procurement) = Lower10k, is answered; before, it was always false. Conditions joined by "and" (∧) and "or" (∨) work with any variables. The question now stops when the knowledge base can't check a context node's condition, and a message in English or Portuguese names the condition and its MFrag. Before, a search with "implies" (→), "if and only if" (↔), "for all" (∀) or "there is" (∃) gave every individual, and a query that the triplestore refused counted as false.
-8	3263		A program that uses one reader (`UbfIO2RL`) for several files gets the model of each file. When Protégé's part didn't start, the reader gave the model that it had saved or opened before, with some of its conditions empty. The UnBBayes window wasn't affected, because it makes a new reader for each file.
+8	3263		When Protégé's part doesn't start, a program that uses one reader (`UbfIO2RL`) for several files now gets the model of each file. Before, the reader gave the model that it had saved or opened before, with some of its conditions empty. When Protégé's part runs, this isn't repaired yet: see the known limits (#3911). The UnBBayes window isn't affected.
 
 
 UNBBAYES PLUGIN - PR-OWL 2 RL VERSION 1.0.11

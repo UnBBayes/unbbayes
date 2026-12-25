@@ -28,6 +28,8 @@ With the Triplestore Reasoner, a comparison of a node with a state or an entity 
 
 changes.xml: The Triplestore Reasoner answers comparisons with a state or an entity in context nodes, and a question stops with a message when a condition can't be checked.
 ==== release-notes/unbbayes.gui.mebn.prowl2rl/3263.fix.md
-A program that uses one reader (`UbfIO2RL`) for several files gets the model of each file. When Protégé's part didn't start, the reader gave the model that it had saved or opened before, with some of its conditions empty. The UnBBayes window wasn't affected, because it makes a new reader for each file.
+When Protégé's part doesn't start, a program that uses one reader (`UbfIO2RL`) for several files now gets the model of each file. Before, the reader gave the model that it had saved or opened before, with some of its conditions empty. When Protégé's part runs, this isn't repaired yet: see the known limits (#3911). The UnBBayes window isn't affected.
 
-changes.xml: One UbfIO2RL can read several files: a file opened after a save no longer gives the saved model with empty conditions.
+changes.xml: One UbfIO2RL can read several files when Protégé's part doesn't start.
+==== release-notes/unbbayes.gui.mebn.prowl2rl/3911.note.md
+Known limit, for programs that open PR-OWL 2 RL files: use a new `UbfIO2RL` for each file. Without a display, open only one ontology file in each run of the program, of any PR-OWL 2 format. Otherwise you can get the model of the file before, or an empty one, without an error, and a save would then write that model (#3911). The UnBBayes window isn't affected.
