@@ -406,6 +406,42 @@ public class LikelihoodEvidenceRecompileTest {
 		});
 	}
 
+	/**
+	 * A program compiled the network and entered evidence before the window opened, and OK in the options window sets a new
+	 * algorithm object. No algorithm object that the window ever had knows the evidence nodes, but the network does (#3967).
+	 */
+	@Test
+	public void openedWithEvidenceAndOptionsSet() throws Throwable {
+		onEdt(none -> {
+			for (long seed : SEEDS) {
+				for (IInferenceAlgorithm next : new IInferenceAlgorithm[] { new JunctionTreeAlgorithm(), new Sampling() }) {
+					ProbabilisticNetwork net = network(seed);
+					List<String> own = names(net);
+					Random random = new Random(seed);
+					JunctionTreeAlgorithm program = new JunctionTreeAlgorithm(net);
+					program.run();
+					for (int i = 0; i < 3; i++) {
+						new Evidence(random, net, own, true).enterIn(net);
+						program.propagate();
+					}
+					assertTrue("the evidence added nodes", net.getNodeCount() > NODES);
+					NetworkWindow window = new NetworkWindow(net);
+					try {
+						window.getController().setInferenceAlgorithm(next);
+						if (next instanceof Sampling) {
+							compile(window);
+							assertEquals("the sampling gets only the network's own nodes", own, names(net));
+						} else {
+							compareWithNewNetwork("opened with evidence, network " + seed, window, network(seed), random, true);
+						}
+					} finally {
+						window.dispose();
+					}
+				}
+			}
+		});
+	}
+
 	/** Stands for the sampling plug-ins; it calculates nothing. */
 	private static final class Sampling extends AbstractInferenceAlgorithm {
 		public void run() {

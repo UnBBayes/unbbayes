@@ -32,8 +32,9 @@ import unbbayes.prs.bn.numeric.ParentReference;
  * What the actions and the network window (#3483) need to know about nodes whose table is calculated from a distribution
  * (#2803): what they refuse, and how the tables follow each change. In a network without such a node, nothing here does anything.
  * <p>
- * <b>Not yet public API:</b> numeric nodes are being built. Code that changes a network without this, for example a plug-in that
- * calls the network window's controller, has to bring the tables up to date itself, with {@link NumericEdit}.
+ * <b>Not yet public API:</b> only the actions and the network window use it, and it changes with them. Code that changes a
+ * network without this, for example a plug-in that calls the network window's controller, has to bring the tables up to date
+ * itself, with {@link NumericEdit}.
  */
 public final class NumericNodes {
 

@@ -453,6 +453,7 @@ public class GuiResources extends ListResourceBundle {
         {"nothingChangedTitle","Nothing was changed"},
         {"tableIsCalculated","The table of {0} is calculated from its distribution, so it can''t be changed by hand."},
         {"statesAreSteps","{0} is a number: its states are its calculation steps. They can''t be added, removed or renamed."},
+        {"numberIsReadOnly","This node is a number. This version can show it but not change it."},
         {"tableTooLarge","{0} is too large to calculate: {1} numbers. The limit is {2}."},
         {"tableTooLargeMillions","{0} is too large to calculate: {1} million numbers. The limit is {2} million."},
         {"lightThemeItem","Light"},

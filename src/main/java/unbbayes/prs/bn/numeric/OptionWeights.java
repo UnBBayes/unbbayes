@@ -34,6 +34,9 @@ import unbbayes.prs.id.DecisionNode;
  * <li>they are possible, but too improbable to compute with: {@link #areLost}. The total of the network, which the engine checks,
  * can look normal all the same.</li>
  * </ul>
+ * <p>
+ * <b>Not yet public API,</b> except {@link #impossible(Network)}, which every program needs that shows expected utilities: only
+ * the actions and the window use the rest, and it can still change with them.
  */
 public final class OptionWeights {
 

@@ -83,6 +83,47 @@ public class IterativeSecondOrderCompileOnceTest {
 		});
 	}
 
+	/**
+	 * Likelihood evidence that rules out all states but one gives the same as the finding, in every sample. The nodes that the
+	 * likelihood adds have to be in the tree of each compilation in the middle of a propagation (#3967). Here another algorithm
+	 * adds them before the propagation.
+	 */
+	@Test
+	public void testLikelihoodEvidenceIsInEverySample() throws Exception {
+		for (boolean recompile : new boolean[] { false, true }) {
+			List<List<double[]>> results = new ArrayList<List<double[]>>();
+			for (boolean likelihood : new boolean[] { false, true }) {
+				ProbabilisticNetwork net = loadWithCounts(N1N2N3);
+				IterativeSecondOrderJunctionTreeAlgorithm alg = newAlgorithm(
+						recompile ? new Recompiling() : new IterativeSecondOrderJunctionTreeAlgorithm(), net, 50);
+				alg.run();
+				List<double[]> result = new ArrayList<double[]>();
+				for (String name : new String[] { "N3", "N2" }) {
+					TreeVariable node = (TreeVariable) net.getNode(name);
+					if (likelihood) {
+						float[] onlyState1 = new float[node.getStatesSize()];
+						onlyState1[1] = 1;
+						node.addLikeliHood(onlyState1);
+						new JunctionTreeAlgorithm(net).propagate();
+					} else {
+						node.addFinding(1);
+					}
+					alg.propagate();
+					for (String each : new String[] { "N1", "N2", "N3" }) {
+						for (StatisticalSummary summary : statistics(net).get(net.getNode(each))) {
+							result.add(((DescriptiveStatistics) summary).getValues());
+						}
+					}
+				}
+				results.add(result);
+			}
+			assertEquals(results.get(0).size(), results.get(1).size());
+			for (int i = 0; i < results.get(0).size(); i++) {
+				assertArrayEquals("entry " + i, results.get(0).get(i), results.get(1).get(i), 1e-4);
+			}
+		}
+	}
+
 	/** Same statistics on a network with many cliques, with evidence. */
 	@Test
 	public void testSameStatisticsOnAlarm() throws Exception {
