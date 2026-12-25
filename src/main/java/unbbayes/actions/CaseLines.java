@@ -9,10 +9,12 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -284,12 +286,15 @@ public final class CaseLines {
 		final Shape shape;
 		final String first;
 		final String second;
+		/** the formulas as the engine wrote them: a number in them is one with a decimal point, also 1.125 in Portuguese */
+		final String read;
 
-		Line(List<Condition> when, Shape shape, String first, String second) {
+		Line(List<Condition> when, Shape shape, String first, String second, String read) {
 			this.when = Collections.unmodifiableList(new ArrayList<Condition>(when));
 			this.shape = shape;
 			this.first = first;
 			this.second = second;
+			this.read = read;
 		}
 
 		String get(Field field) {
@@ -297,7 +302,7 @@ public final class CaseLines {
 		}
 
 		Line with(Field field, String text) {
-			return field == Field.FIRST ? new Line(when, shape, text, second) : new Line(when, shape, first, text);
+			return field == Field.FIRST ? new Line(when, shape, text, second, read) : new Line(when, shape, first, text, read);
 		}
 
 		@Override
@@ -348,7 +353,7 @@ public final class CaseLines {
 	/** @return what a node starts with when it becomes a number: 0 to 100, normal, average 50, standard deviation 20 */
 	public static CaseLines starting(Locale locale) {
 		return new CaseLines(scale(NumericType.real(0, 100), locale), false,
-				Collections.singletonList(new Line(Collections.<Condition>emptyList(), Shape.NORMAL, "50", "20")),
+				Collections.singletonList(new Line(Collections.<Condition>emptyList(), Shape.NORMAL, "50", "20", "")),
 				Collections.<Parent>emptyList(), locale);
 	}
 
@@ -366,7 +371,7 @@ public final class CaseLines {
 						writeOrNothing(condition.getLow(), locale), writeOrNothing(condition.getHigh(), locale)));
 			}
 			lines.add(new Line(when, each.isUniform() ? Shape.UNIFORM : Shape.NORMAL, formula(each.getFirst(), locale),
-					formula(each.getSecond(), locale)));
+					formula(each.getSecond(), locale), each.getFirst() + " " + each.getSecond()));
 		}
 		return new CaseLines(scale(part.getType(), locale), part.getType().isWhole(), lines, copy(parents), locale);
 	}
@@ -484,7 +489,7 @@ public final class CaseLines {
 			throw new IllegalArgumentException("Only the last line has no conditions");
 		}
 		Line old = lines.get(line);
-		return withLine(line, new Line(when, old.shape, old.first, old.second));
+		return withLine(line, new Line(when, old.shape, old.first, old.second, old.read));
 	}
 
 	/**
@@ -497,7 +502,8 @@ public final class CaseLines {
 		}
 		Line last = lines.get(lines.size() - 1);
 		List<Line> changed = new ArrayList<Line>(lines);
-		changed.add(lines.size() - 1, new Line(Collections.singletonList(nextCondition()), last.shape, last.first, last.second));
+		changed.add(lines.size() - 1, new Line(Collections.singletonList(nextCondition()), last.shape, last.first, last.second,
+				last.read));
 		return withLines(changed);
 	}
 
@@ -587,7 +593,7 @@ public final class CaseLines {
 		}
 		// what can't be read stays as it is
 		return withLine(line, new Line(old.when, other, Double.isNaN(numbers[0]) ? old.first : write(numbers[0], locale),
-				Double.isNaN(numbers[1]) ? old.second : write(numbers[1], locale)));
+				Double.isNaN(numbers[1]) ? old.second : write(numbers[1], locale), old.read));
 	}
 
 	/** Two are equal when the user sees the same; the nodes above don't count. */
@@ -718,6 +724,9 @@ public final class CaseLines {
 			Problem problem = problemOfNumber(text, whole && getShape(line) == Shape.UNIFORM);
 			return problem == null ? null : new Mistake(line, field, problem);
 		}
+		if (hasPointForThousands(text, numbersIn(lines.get(line).read))) {
+			return new Mistake(line, field, Problem.TWO_WAYS);
+		}
 		int wrongFrom;
 		try {
 			expression(text);
@@ -743,6 +752,25 @@ public final class CaseLines {
 			return new Mistake(line, field, Problem.NOT_A_NUMBER);
 		}
 		return new Mistake(line, field, Problem.NOT_A_FORMULA, wrongFrom < 0 ? "" : text.substring(Math.min(wrongFrom, text.length())));
+	}
+
+	private static List<String> numbersIn(String formula) {
+		List<String> numbers = new ArrayList<String>();
+		Matcher words = WORDS.matcher(formula);
+		while (words.find()) {
+			if (words.group(1) == null && words.group(2) == null) {
+				numbers.add(words.group());
+			}
+		}
+		return numbers;
+	}
+
+	/**
+	 * Whether a number such as 1.000 was typed in a formula where a point separates thousands: it would be 1 without a word. A
+	 * number that came like that from a file is right.
+	 */
+	private boolean hasPointForThousands(String formula, List<String> fromFile) {
+		return numbersIn(formula).stream().anyMatch(each -> isTwoWays(each) && !fromFile.contains(each));
 	}
 
 	/** Whether a formula only has to lose its signs for thousands (and get its decimal points) to be read. */
@@ -1025,6 +1053,61 @@ public final class CaseLines {
 		} catch (NumericModelException e) { // an average far outside the ends
 			return null;
 		}
+	}
+
+	/** @return the numbers above that the formulas of a line use; nothing may be wrong in the lines */
+	Set<String> getNumbersIn(int line) {
+		Set<String> names = new LinkedHashSet<String>();
+		NumericType type = type();
+		NumericParser.numeric(body(lines.get(line), type), type, types()).getParents().forEach(each -> names.add(each.getName()));
+		return names;
+	}
+
+	/**
+	 * @param values a value for each number that the line uses
+	 * @return the values of a line as they come out, or null if there are none, as for a standard deviation below 0
+	 */
+	NumericDistribution at(int line, Map<String, Double> values) {
+		try {
+			NumericType type = type();
+			return NumericParser.numeric(body(lines.get(line), type), type, types()).numeric(type, new ParentValues() {
+				@Override
+				public double number(ParentReference parent) {
+					return values.get(parent.getName());
+				}
+
+				@Override
+				public String state(ParentReference parent) {
+					throw new IllegalStateException("A formula uses no states");
+				}
+			});
+		} catch (NumericModelException e) {
+			return null;
+		}
+	}
+
+	/** @return this value, or the nearest one that the conditions of the line allow for this number */
+	double allowed(int line, String number, double value) {
+		double allowed = value;
+		for (Condition condition : lines.get(line).when) {
+			if (!condition.isState() && condition.parent.equals(number)) {
+				boolean only = parent(number).type.isWhole();
+				double high = condition.relation == Relation.FROM ? Double.POSITIVE_INFINITY : number(condition.high);
+				double low = condition.relation == Relation.BELOW ? Double.NEGATIVE_INFINITY : number(condition.low);
+				allowed = Math.max(only ? Math.ceil(low) : low, Math.min(allowed, only ? Math.ceil(high) - 1 : high));
+			}
+		}
+		return allowed;
+	}
+
+	/** @return the ends of the scale, infinite where there is none */
+	double[] getEnds() {
+		return new double[] { end(Field.LOWEST), end(Field.HIGHEST) };
+	}
+
+	/** @return the number as the user's language writes it */
+	public String write(double value) {
+		return write(value, locale);
 	}
 
 	/** @return whether both fields of the line have a plain number, so that something can be said about its values */

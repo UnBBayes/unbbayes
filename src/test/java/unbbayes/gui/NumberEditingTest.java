@@ -729,6 +729,54 @@ public class NumberEditingTest {
 		loop.enter();
 	}
 
+	/** The picture shows what the network uses, and stays while a text is wrong. */
+	@Test
+	public void thePictureFollowsTheNetwork() throws Exception {
+		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
+		assertEquals("Hot = yes: average 95; Otherwise: average 70", heard("curves"));
+		assertFalse("no formula", find("curvesAt").isVisible());
+		type("FIRST1", "80");
+		assertEquals("Hot = yes: average 95; Otherwise: average 80", heard("curves"));
+		type("FIRST1", "x");
+		assertEquals("Hot = yes: average 95; Otherwise: average 80", heard("curves"));
+		pane.undo();
+		assertEquals("Hot = yes: average 95; Otherwise: average 70", heard("curves"));
+	}
+
+	@Test
+	public void aNarrowWindowHasTheScaleAboveTheLinesAndThePictureBelow() throws Exception {
+		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
+		DistributionPanel panel = (DistributionPanel) SwingUtilities.getAncestorOfClass(DistributionPanel.class, find("FIRST"));
+		for (int width : new int[] { 1600, 1000, 700 }) {
+			panel.setSize(width, 600);
+			layOut(panel);
+			layOut(panel); // the places are found when the width is known
+			int lines = y("FIRST", panel);
+			assertEquals("the scale at " + width, width < 1600, y("LOWEST", panel) < y("distributionShape", panel) - 10 && y("LOWEST", panel) < lines);
+			assertEquals("the picture at " + width, width == 700, y("curves", panel) > lines);
+		}
+	}
+
+	private static void layOut(Container all) {
+		all.doLayout();
+		for (Component each : all.getComponents()) {
+			if (each instanceof javax.swing.JScrollPane) { // the event of a window that is on a screen
+				each.dispatchEvent(new java.awt.event.ComponentEvent(each, java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+			}
+			if (each instanceof Container) {
+				layOut((Container) each);
+			}
+		}
+	}
+
+	private int y(String name, Component in) {
+		return SwingUtilities.convertPoint(find(name), 0, 0, in).y;
+	}
+
+	private String heard(String name) {
+		return find(name).getAccessibleContext().getAccessibleDescription();
+	}
+
 	@Test
 	public void aScreenReaderHearsThePlaceOfALine() throws Exception {
 		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");

@@ -200,6 +200,15 @@ public class CaseLinesTest {
 		assertEquals("Int[0..100]", whole.toPart(null).getType().toString());
 	}
 
+	/** A file has 1.125 * Load with a decimal point, in every language. */
+	@Test
+	public void aFormulaFromAFileIsntThousands() {
+		CaseLines lines = CaseLines.from(part("Real", "normal(1.125 * Load, 5)"), WORKSHOP, PT);
+		assertEquals(Collections.emptyList(), lines.getMistakes());
+		assertEquals("its number may stay", Collections.emptyList(), lines.with(Field.FIRST, "1.125 * Load + 3").getMistakes());
+		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "1.125 * Load + 3.000"));
+	}
+
 	private static void assertProblem(Problem expected, Field field, CaseLines lines) {
 		assertMistake((field.isScale() ? "" : "0 ") + field + " " + expected + "[]", lines);
 	}
@@ -292,6 +301,13 @@ public class CaseLinesTest {
 		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "Load+1,000"));
 		assertMistake("0 FIRST TWO_WAYS[]", lines.with(Field.FIRST, "0,5 * Load + 1,000,000"));
 		assertMistake("0 FIRST DECIMAL_COMMA[] use 0.500", lines.with(Field.FIRST, "Load + 0,500"));
+		CaseLines inPortuguese = CaseLines.starting(PT).withParents(WORKSHOP);
+		assertMistake("0 FIRST TWO_WAYS[]", inPortuguese.with(Field.FIRST, "1.000 + Load"));
+		assertMistake("0 FIRST TWO_WAYS[]", inPortuguese.with(Field.FIRST, "Load * 12.500.000"));
+		for (String formula : new String[] { "0.5 * Load", "1.5 + Load", "0.125 * Load", "1000 + Load" }) {
+			assertEquals(formula, Collections.emptyList(), inPortuguese.with(Field.FIRST, formula).getMistakes());
+		}
+		assertEquals("in English it is a decimal point", Collections.emptyList(), lines.with(Field.FIRST, "1.000 + Load").getMistakes());
 		assertMistake("0 FIRST NOT_A_FORMULA[]", lines.with(Field.FIRST, "40 + "));
 		assertMistake("0 FIRST NOT_A_FORMULA[) + 1]", lines.with(Field.FIRST, "Load) + 1"));
 		assertMistake("0 FIRST NOT_A_NUMBER[]", start.with(Field.FIRST, "Load"));
@@ -343,7 +359,7 @@ public class CaseLinesTest {
 					lines = lines.withShape(i, Shape.UNIFORM).with(i, Field.FIRST, "" + random.nextInt(50))
 							.with(i, Field.SECOND, "" + (50 + random.nextInt(50)));
 				} else if (random.nextBoolean()) {
-					lines = lines.with(i, Field.FIRST, CaseLines.write(random.nextInt(900) / 8.0, Locale.ENGLISH) + " * Load - " + random.nextInt(50));
+					lines = lines.with(i, Field.FIRST, CaseLines.write(random.nextInt(900) / 4.0, Locale.ENGLISH) + " * Load - " + random.nextInt(50));
 				} else {
 					lines = lines.with(i, Field.FIRST, CaseLines.write(random.nextInt(900) / 8.0, locale));
 				}
