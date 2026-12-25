@@ -118,6 +118,16 @@ public final class SiteText {
 			.table { overflow-x: auto; }
 			table { border-collapse: collapse; }
 			th, td { padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+			/* On a phone each row is a block, with the column's title before each cell but the first (#3921). The roles in the text keep it a
+			   table for a screen reader, which hears the titles from there and not a second time from here. */
+			@media (max-width: 599.98px) {
+				table, tbody, tr, td { display: block; }
+				thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%%); white-space: nowrap; }
+				tr { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+				td { padding: 0.1rem 0; border: 0; overflow-wrap: anywhere; }
+				td:first-child:not(:has(strong)) { font-weight: 600; }
+				td:not(:first-child)::before { color: var(--muted); content: attr(data-title) ': '; content: attr(data-title) ': ' / ''; }
+			}
 			</style>
 			<script>try { const theme = localStorage.getItem('unbbayes.theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch { /* storage off: the system's theme */ }</script>
 			</head>
