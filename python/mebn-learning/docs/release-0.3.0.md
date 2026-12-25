@@ -73,7 +73,9 @@ Each release asset has a `.sha256` file next to it. To check a download: `shasum
   error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). MEBN Learning's own answers are checked.
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735), and **Cancel** ends the program at once.
 - If UnBBayes itself is ended by force, for example in the Task Manager, a run or a question that was going on finishes in the background and then
-  ends by itself. That can take as long as the run would have. Its result is complete.
+  ends by itself. That can take as long as the run would have. Its result is complete. Wait until it has ended before you click **Run again**: on
+  Windows, that can stop with "being used by another process". A question that was cut off leaves its answer, and the values you gave, in a folder
+  `mebn-learning-ask…` in the system's temporary folder ([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
 
 ## How it was tried
 
@@ -93,9 +95,14 @@ Programas testaram esta versão a partir dos seus pacotes. **Ninguém ainda a te
 
 - **No Windows** (Windows Server 2025, tela em 100%, 125% e 150%, uma pasta de usuário com espaço e acento), um programa
   apertou as teclas reais e os botões da própria janela: a instalação, a atualização da 0.2.0, os dois tutoriais em inglês e
-  em português, uma execução parada com Ctrl+C e o UnBBayes encerrado à força. Neste último caso, a execução ou a pergunta em
-  andamento termina em segundo plano, com o resultado completo, e depois se encerra sozinha.
+  em português, uma execução parada com Ctrl+C e o UnBBayes encerrado à força (veja a limitação abaixo).
 - **No macOS**, os mesmos tutoriais e a linha de comando. Lá, as teclas da janela foram acionadas de dentro do UnBBayes.
 - Todos os controles das páginas visitadas podem ser alcançados pelo teclado e têm nome e função para um leitor de tela.
+
+**Limitação conhecida:** se o próprio UnBBayes for encerrado à força, por exemplo no Gerenciador de Tarefas, a execução ou a pergunta em
+andamento termina em segundo plano, com o resultado completo, e depois se encerra sozinha. Isso pode levar tanto tempo quanto a execução levaria.
+Espere ela terminar antes de clicar em **Executar de novo**: no Windows, isso pode parar com a mensagem "being used by another process". Uma pergunta
+interrompida assim deixa a resposta, e os valores que você informou, em uma pasta `mebn-learning-ask…` na pasta temporária do sistema
+([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
 
 Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).
