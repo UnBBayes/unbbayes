@@ -944,6 +944,7 @@ public class PNEditionPane extends JPanel {
 		// cpfPane.add(jspTable);
 
 		// this.centerPanel.setTopComponent(jspTable);
+		int divider = centerPanel.getDividerLocation(); // another component may move it
 		this.centerPanel.setTopComponent(cpfPane);
 
 		// ajusting divider's locationint location =
@@ -951,10 +952,8 @@ public class PNEditionPane extends JPanel {
 		if (numbers.isEditable(tableOwner)) {
 			// all fields, and at least half of the window for the network
 			int height = Math.min(cpfPane.getPreferredSize().height, Math.max(netWindow.getHeight() / 2, 0));
-			if (height > centerPanel.getDividerLocation()) {
-				centerPanel.setDividerLocation(height);
-				centerPanel.setLastDividerLocation(height);
-			}
+			centerPanel.setDividerLocation(Math.max(height, divider));
+			centerPanel.setLastDividerLocation(Math.max(height, divider));
 		} else {
 			this.fitCPFDividerLocationToComponent(table.getTable());
 		}

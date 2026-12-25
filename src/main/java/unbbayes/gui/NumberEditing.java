@@ -10,13 +10,12 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
-import javax.swing.JScrollPane;
 
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Field;
+import unbbayes.actions.CaseLines.Parent;
 import unbbayes.actions.NumberOrStates;
 import unbbayes.actions.NumericNodes;
 import unbbayes.prs.Graph;
@@ -130,7 +129,24 @@ class NumberEditing {
 	}
 
 	private static CaseLines linesOf(Node number) {
-		return CaseLines.from(((ProbabilisticNode) number).getNumericPart(), Locale.getDefault());
+		return CaseLines.from(((ProbabilisticNode) number).getNumericPart(), parentsOf(number), Locale.getDefault());
+	}
+
+	/** @return the nodes that the lines can name */
+	private static List<Parent> parentsOf(Node node) {
+		List<Parent> parents = new ArrayList<Parent>();
+		for (Node parent : node.getParents()) {
+			if (NumericNodes.isNumber(parent)) {
+				parents.add(Parent.number(parent.getName(), parent.getDescription(), ((ProbabilisticNode) parent).getNumericPart().getType()));
+			} else if (parent.getStatesSize() > 0) {
+				List<String> states = new ArrayList<String>();
+				for (int i = 0; i < parent.getStatesSize(); i++) {
+					states.add(parent.getStateAt(i));
+				}
+				parents.add(Parent.withStates(parent.getName(), parent.getDescription(), states));
+			}
+		}
+		return parents;
 	}
 
 	/** Applies what was typed for the node that is shown. */
@@ -164,20 +180,18 @@ class NumberEditing {
 	/** @return the fields for the node of {@link #setNode}, which must be {@link #isEditable} */
 	JComponent buildPanel() {
 		final Node shown = node;
-		panel = new DistributionPanel((lines, field) -> changed(shown, lines, field));
+		panel = new DistributionPanel(shown.getName(), (lines, field) -> changed(shown, lines, field));
 		CaseLines lines = linesOf(shown);
 		Draft draft = drafts.get(shown);
 		if (draft != null && draft.instead.equals(lines)) {
 			following = draft.following;
-			panel.show(draft.lines, following, draft.refusal);
+			panel.show(draft.lines.withParents(parentsOf(shown)), following, draft.refusal);
 		} else {
 			drafts.remove(shown); // an undo changed the numbers since then
 			following = madeHere.contains(shown) && !confirmed.contains(shown) && lines.hasStartingNumbers();
 			panel.show(lines, following, null);
 		}
-		JScrollPane pane = new JScrollPane(panel);
-		pane.setBorder(BorderFactory.createEmptyBorder());
-		return pane;
+		return panel;
 	}
 
 	/** The user typed or chose something in the panel of this node. */
@@ -201,10 +215,10 @@ class NumberEditing {
 		}
 		CaseLines before = linesOf(changed);
 		String refusal = null;
-		if (lines.getProblems().isEmpty()) {
+		if (lines.getMistakes().isEmpty()) {
 			refusal = apply(network, (ProbabilisticNode) changed, lines);
 		}
-		if (refusal == null && lines.getProblems().isEmpty()) {
+		if (refusal == null && lines.getMistakes().isEmpty()) {
 			drafts.remove(changed);
 		} else {
 			drafts.put(changed, new Draft(lines, following, refusal, before));

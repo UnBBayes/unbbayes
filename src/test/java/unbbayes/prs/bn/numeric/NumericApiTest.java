@@ -34,7 +34,7 @@ public class NumericApiTest {
 	private static final File SOURCES = new File("src/main/java/unbbayes/prs/bn/numeric");
 	private static final File LIST = new File("src/test/resources/unbbayes/prs/bn/numeric/public-api.txt");
 	/** Public only because another package of UnBBayes calls them; their comments say that they aren't public API yet. */
-	private static final List<Class<?>> INTERNAL = Arrays.<Class<?>>asList(NumericPartText.class, OptionWeights.class);
+	private static final List<Class<?>> INTERNAL = Arrays.<Class<?>>asList(NumericPartText.class, OptionWeights.class, DistributionLine.class);
 
 	/** The public classes of the package, without the internal ones; nested classes too. */
 	private static List<Class<?>> classes() throws ClassNotFoundException {
