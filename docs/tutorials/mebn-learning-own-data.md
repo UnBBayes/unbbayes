@@ -356,14 +356,16 @@ The test can't tell you whether an arc makes sense. Only you can. This one got a
 The humidity does help to guess a flight's hour, because evenings and mornings differ. But the weather doesn't make the timetable. If you would
 rather not have such arcs in your model, remove them and learn again.
 
-Copy `examples/flights-choices.json` to a new file, `my-choices.json`, and add `arcs` to it, next to `choices` and `columns`:
+Copy `examples/flights-choices.json` to a new file, `my-choices.json`. Its last line is ` ]}`. Put a comma between `]` and `}`, and then these lines before the `}`:
 
 ```json title="arcs"
-{"arcs": [
+ "arcs": [
   {"child": "flights.hour", "parent": "weather.humid", "links": ["flights.origin+time_hour"], "choice": "remove"},
   {"child": "flights.hour", "parent": "weather.temp", "links": ["flights.origin+time_hour"], "choice": "remove"}
-]}
+ ]
 ```
+
+The second arc is there too because the weather's temperature is no better reason for a flight's hour. The report lists it as *Not tested*.
 
 `child` is the column that the arc goes to, and `links` says over which link. The report names both. Then learn into a new folder:
 
@@ -388,7 +390,7 @@ The other columns are learned as before, so the answers in the next step are the
 
 ## 9. Ask about one flight
 
-`ask` answers a question about one row of your tables. You name the column and the row's key. Flight 33401 was due to leave JFK at
+`ask` answers a question about one row of your tables. You name the column and the row's key: any `id` of `flights.csv` that wasn't left out in step 4. Flight 33401 was due to leave JFK at
 18:20 on a day in October, and no rain was recorded at that hour:
 
 ```sh
