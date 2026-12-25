@@ -242,7 +242,10 @@ In the evidence tree:
   **Conditions:** you can make the likelihood depend on other nodes of the same clique of the junction tree.
   **Confirm** applies
   it. The **Use soft evidence instead of likelihood evidence** option in [Global options](#global-options)
-  turns these values into soft evidence.
+  turns these values into soft evidence: the probabilities that the node should end up with (Jeffrey's rule).
+  With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
+  Other evidence is used first. Probabilities that depend on another node work only when no second node has new
+  probabilities. From UnBBayes 4.53.0, your numbers also hold when you add, change or remove other evidence later.
 - **Click a node's name** to select the node in the drawing.
 
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate

@@ -203,8 +203,8 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   - The cookie's `Max-Age` is the 90 days, so closing the browser doesn't sign anyone out. It is written
     only when a session is made, so 14 days there would end a session in daily use; the server ends idle
     sessions itself.
-  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour, not
-    Spring Session's once a minute, so that a database that sleeps when idle can sleep.
+  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour together with
+    every other clean-up (`HourlyCleanUp`, #3875), not Spring Session's once a minute, so that a database that sleeps when idle can sleep.
 - **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** with the first
   network the visitor creates or imports in the editor, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random
   value. The server stores only its SHA-256 as the guest principal, on the networks it owns, so the browser never
@@ -384,6 +384,7 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 |---|---|---|---|
 | read (open, query, export) | anyone with the id | the guest principal; for an orphaned former legacy network, its owner-token holder until purge | owner, member, link holder |
 | edit (ops) | anyone with the id | the guest principal | owner, editor, editor-link holder |
+| read earlier versions and past edits (#3885) | as edit | as edit | as edit; a token needs only the scope `read` |
 | rename, delete, restore | owner-token holder | the guest principal | owner |
 | share (links, members) | — (claim first) | — | owner |
 | claim | owner-token holder; the guest principal that made it | the guest principal (after sign-in); for an orphaned former legacy network, its owner-token holder until purge | — |

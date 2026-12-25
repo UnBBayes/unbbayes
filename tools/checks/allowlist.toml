@@ -73,6 +73,9 @@ files = [
 [plugin_imports]
 # Plug-ins whose plugin.xml doesn't say which core they need yet (#3167). Each one changes its import, and leaves this
 # list, with its next version. Don't add one: a new plug-in follows the rule. Empty before Core 5.0's cut (#1438).
+# Modules whose plug-ins ask for exactly the released core in their pom.xml (unbbayes.core.release), because their releases
+# are tested on that one (#3072).
+same_core_as_release = ["modules/unbbayes.learning", "modules/unbbayes.learning.incrementalLearning"]
 files = [
   # Imports the core without a version. JPF accepts any core for these, 5.0 included.
   "modules/unbbayes.oobn.resources.ja/plugins/unbbayes.oobn.resources.ja/plugin.xml",
@@ -84,10 +87,7 @@ files = [
   "plugins/unbbayes.io.XMLBIFIO/plugin.xml",
   # Imports the core with match="greater-or-equal". JPF accepts every later core for these too.
   "modules/unbbayes.datamining/plugins/unbbayes.datamining/plugin.xml",
-  "modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.learning.incrementalLearning/plugin.xml",
   "modules/unbbayes.learning.mebn/plugins/unbbayes.learning.mebn/plugin.xml",
-  "modules/unbbayes.learning/plugins/unbbayes.learning/plugin.xml",
-  "modules/unbbayes.learning/plugins/unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm/plugin.xml",
   "modules/unbbayes.metaphor.afin/plugins/unbbayes.metaphor.afin/plugin.xml",
   "modules/unbbayes.metaphor/plugins/unbbayes.metaphor/plugin.xml",
   "modules/unbbayes.plugins.examples.helloworld/plugins/unbbayes.plugin.module.stub/plugin.xml",
@@ -105,7 +105,6 @@ files = [
   "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml",
   "modules/unbbayes.prs.medg/plugins/unbbayes.prs.medg/plugin.xml",
   # Imports the core without a match. JPF refuses a 5.0 core for these already; only the match="compatible" is missing.
-  "modules/unbbayes.learning/plugins/unbbayes.io.CountCompatibleNetIO/plugin.xml",
   "modules/unbbayes.prs.bn.incrementalJT/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml",
   "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/plugin.xml",
   "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugin.xml",

@@ -376,14 +376,15 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
-		long since;
+		long asked;
 		try {
 			String given = query.getFirst("since");
-			since = given == null ? 0 : Long.parseLong(given);
+			asked = given == null ? 0 : Long.parseLong(given);
 		} catch (NumberFormatException e) {
 			session.close(new CloseStatus(BAD_REQUEST, "since must be a version number"));
 			return;
 		}
+		long since = asked;
 		String author = query.getFirst(AUTHOR);
 		// with sign-in on the author is the server's to say, and what the client sent is ignored
 		if (!authorizer.enabled() && ReservedAuthors.isReserved(author)) {
@@ -415,8 +416,9 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		// replay and join on the network's executor, between two ops: no op is missed or sent twice
-		long from = since;
 		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
+			// past edits are for people who may edit (#3885): anyone else who comes back gets the network as it is now
+			long from = since > 0 && authorizer.may(caller, networkId, Need.HISTORY, null) ? since : 0;
 			if (from == 0) {
 				// a client starting from scratch gets the state, not every op since the start
 				// it may be bigger than the outbound limit on its own, so it is not counted

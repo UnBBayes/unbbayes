@@ -79,7 +79,7 @@ def test_leaving_out_a_relation_never_makes_an_arc_learnable(ubf):
         pytest.skip("no PR-OWL 1 model")
     stated = {a.label for a in full.stated_arcs}
     for relation in (v for v, x in full.variables.items() if x.rule in ("V2", "V3")):
-        less = describe.model(owl, [relation])
+        less = describe.model(owl, (set(full.variables) - full.relations) | {relation})
         assert {a.label for a in less.stated_arcs} <= stated
         assert [a.label for a in less.counted] == [a.label for a in full.counted]
 
@@ -151,6 +151,7 @@ ONE = {"Object": ["o1"], "Region": ["r1"]}
     [
         ({"object": ["o1"]}, [], "no entity type 'object'; it has Object, Region, Report, TimeStep"),
         ({"Object": [1]}, [], "no name in quotes"),
+        ({"Object": [""]}, [], "no name in quotes"),
         ({"Object": ["o1"], "Region": ["O1"]}, [], "used twice"),
         (ONE, "x", "must be a list"),
         (ONE, [1], "needs a 'node'"),
@@ -161,7 +162,10 @@ ONE = {"Object": ["o1"], "Region": ["r1"]}
         (ONE, [{"node": "Location", "args": ["r1"], "value": "r1"}], "entities of Object, in this order"),
         (ONE, [{"node": "Location", "args": ["o1", "o1"], "value": "r1"}], "entities of Object, in this order"),
         (ONE, [{"node": "Location", "args": ["o2"], "value": "r1"}], "entities of Object, in this order"),
-        (ONE, [{"node": "Location", "args": ["o1"], "value": "True"}], "must be true, false or an entity"),
+        (ONE, [{"node": "Location", "args": ["o1"], "value": "True"}], "must be an entity of Region"),
+        (ONE, [{"node": "Location", "args": ["o1"], "value": "true"}], "must be an entity of Region"),
+        (ONE, [{"node": "Location", "args": ["o1"], "value": "o1"}], "must be an entity of Region"),
+        (ONE, [{"node": "ObjectType", "args": ["o1"], "value": "r1"}], "ObjectType has states, so it is drawn"),
     ],
 )
 def test_a_population_that_the_sampler_would_refuse_is_refused(tmp_path, capsys, entities, relations, said):
@@ -169,3 +173,41 @@ def test_a_population_that_the_sampler_would_refuse_is_refused(tmp_path, capsys,
     p.write_text(json.dumps({"entities": entities, "relations": relations}))
     assert main(["describe", str(VI), "--population", str(p)]) == 2
     assert said in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["True", "e1", "false"])
+def test_a_pair_is_true_or_false_and_not_both(tmp_path, capsys, value):
+    doc = json.loads(FRAUD_POPULATION.read_text())
+    true = next(r for r in doc["relations"] if r["node"] == "isParticipantIn" and r["value"] == "true")
+    doc["relations"].append({**true, "value": value})
+    (tmp_path / "p.json").write_text(json.dumps(doc))
+    assert main(["describe", str(FRAUD), "--population", str(tmp_path / "p.json")]) == 2
+    assert ("given as true too" if value == "false" else "must be true or false") in capsys.readouterr().err
+
+
+def test_a_type_without_entities_has_nothing_to_learn(tmp_path):
+    doc = json.loads(VI_60.read_text())
+    doc["entities"]["TimeStep"] = []
+    (tmp_path / "p.json").write_text(json.dumps(doc))
+    d = describe.describe(VI, tmp_path / "p.json")
+    assert d["attributes"] == ["GISReport", "ImageTypeReport", "ObjectType", "TerrainType", "Weather"]
+    assert (d["arcs"], d["learnable"]) == (8, 4)
+    assert "no-column" in {a["code"] for a in d["not_learnable"]}
+
+
+def test_a_relation_given_for_only_some_is_named(tmp_path):
+    doc = json.loads(VI_60.read_text())
+    first = next(r for r in doc["relations"] if r["node"] == "Location")
+    doc["relations"].remove(first)
+    (tmp_path / "p.json").write_text(json.dumps(doc))
+    d = describe.describe(VI, tmp_path / "p.json")
+    assert d["partly_given"] == [{"variable": "Location", "given": 59, "of": 60}]
+    assert "The population gives Location for 59 of 60 only." in describe.says(d)
+    assert describe.describe(VI, VI_60)["partly_given"] == []
+
+
+def test_a_population_without_relations_draws_them_all(tmp_path):
+    p = tmp_path / "p.json"
+    for none in ({}, {"relations": None}, {"relations": []}):
+        p.write_text(json.dumps({"entities": json.loads(VI_60.read_text())["entities"], **none}))
+        assert describe.describe(VI, p)["not_given"] == ["Location", "ReportedObject", "ReportedRegion"]

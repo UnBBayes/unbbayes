@@ -10,7 +10,7 @@
      1.0.1 registered unbbayes.io.CountCompatibleNetIOPluginWrapper, which claimed every .net file. -->
 <plugin id="unbbayes.io.CountCompatibleNetIO" version="1.1.0">	
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible"/>
         <import plugin-id="unbbayes.learning" plugin-version="1.15.0"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">

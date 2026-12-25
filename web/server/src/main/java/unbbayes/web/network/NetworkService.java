@@ -179,6 +179,8 @@ public class NetworkService {
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
+	/** How long a client's action may fit soft evidence on several nodes (#3886). */
+	private volatile Duration softEvidenceLimit = NetworkSession.DEFAULT_SOFT_EVIDENCE_LIMIT;
 	/** How fast one account may create or import networks (#1263). */
 	private final RateLimiter creations;
 	/** The same for everybody without an account behind one address: a class at once, then the same rate (#3592). */
@@ -345,15 +347,20 @@ public class NetworkService {
 		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
-		// unload idle networks, and the least recently used above the cap (#1263)
+		// unload idle networks, and the least recently used above the cap (#1263). Every minute, so nothing here may ask the
+		// database, or it could never sleep while a tab is open (#3875); what does is in HourlyCleanUp
 		sweeper.scheduleWithFixedDelay(() -> {
 			try {
 				sweep(clock.getAsLong());
-				purgeExpired(clock.getAsLong());
 			} catch (RuntimeException e) {
 				this.log().warn("sweeping idle networks failed", e);
 			}
 		}, 1, 1, TimeUnit.MINUTES);
+	}
+
+	/** For tests: how long a client's action may fit soft evidence, see {@link NetworkSession#setSoftEvidenceLimit}. */
+	void setSoftEvidenceLimit(Duration limit) {
+		softEvidenceLimit = limit;
 	}
 
 	private Logger log() {
@@ -1287,7 +1294,12 @@ public class NetworkService {
 		}
 	}
 
-	/** Purges the networks deleted more than the retention ago (#1283); runs with the idle sweep. */
+	/** Purges the networks deleted more than the retention ago (#1283); {@link NetworkPurge} asks for it once an hour. */
+	void purgeExpired() {
+		purgeExpired(clock.getAsLong());
+	}
+
+	/** As {@link #purgeExpired()}, at the time {@code now}. */
 	void purgeExpired(long now) {
 		Instant cutoff = Instant.ofEpochMilli(now).minus(retention);
 		for (String id : oplog.deletedBefore(cutoff)) {
@@ -1570,6 +1582,9 @@ public class NetworkService {
 		session.setFileAccess(noFiles);
 		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
 		session.setExactNodeNames(true);
+		// ops that were accepted run again on it: on a busy server a time limit could refuse one, and the network
+		// would no longer load. What a client asks for has the limit, see run() (#3886)
+		session.setSoftEvidenceLimit(Duration.ZERO);
 		return session;
 	}
 
@@ -1656,6 +1671,7 @@ public class NetworkService {
 	 * without them, so one that is over a limit lowered since still loads.
 	 */
 	private Ran run(OpenNetwork net, NetworkSession session, String action, JSONObject args) {
+		session.setSoftEvidenceLimit(softEvidenceLimit);
 		if (net.guests) {
 			AccountLimits.Guest guest = accounts.guest();
 			fit(session, Math.min(guest.nodes(), maxNodes), Math.min(guest.compileCells(), limits.compileCells()));

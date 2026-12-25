@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
@@ -35,11 +34,6 @@ class SignedInSocketsTest {
 
 	private final Set<String> live = ConcurrentHashMap.newKeySet();
 	private final SignedInSockets sockets = new SignedInSockets(live::contains);
-
-	@AfterEach
-	void shutDown() {
-		sockets.shutdown();
-	}
 
 	private static WebSocketSession socket(String session) {
 		Map<String, Object> attributes = new HashMap<>();
@@ -78,7 +72,6 @@ class SignedInSocketsTest {
 			return true; // as if the session had been read just before it was deleted
 		});
 		assertFalse(self[0].add(socket("s1")));
-		self[0].shutdown();
 	}
 
 	@Test
@@ -121,7 +114,6 @@ class SignedInSocketsTest {
 		checked.closeExpired();
 		assertClosed(one);
 		assertNotClosed(two);
-		checked.shutdown();
 	}
 
 	/** One session that cannot be read does not keep the check from the others. */
@@ -151,7 +143,6 @@ class SignedInSocketsTest {
 		for (WebSocketSession socket : bad) {
 			assertFalse(SignedInSockets.ended(socket));
 		}
-		checked.shutdown();
 	}
 
 	@Test
@@ -162,7 +153,6 @@ class SignedInSocketsTest {
 		SignedInSockets off = new SignedInSockets((java.util.function.Predicate<String>) null);
 		assertTrue(off.add(anonymous));
 		off.signedOut(new SignedOut(ANA, null));
-		off.shutdown();
 		verify(anonymous, never()).close(any());
 	}
 

@@ -3,8 +3,8 @@
 <!-- This is a plugin descriptor for general learning module -->
 <plugin id="unbbayes.learning" version="1.17.0">
     <requires>
-        <!-- core 4.38.64 or later draws the .svg icons below (UnBBayesFrame and CoreCPFPluginManager load them with SvgIcons.fromUrl; #1806) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
+        <!-- the core that a release is built and tested on, unbbayes.core.release in pom.xml; tools/checks/plugin_imports.py compares the two (#3072) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible"/>
     </requires>
     <runtime>
     	 <library type="resources" path="icons/" id="learningIcons">
