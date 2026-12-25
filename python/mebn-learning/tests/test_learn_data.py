@@ -57,6 +57,33 @@ def flights(folder: Path, n: int = 240, seed: int = 0) -> Path:
     return write(folder, {"Airport": airports, "Plane": planes, "Flight": rows}, keys, links)
 
 
+def test_a_copy_of_a_links_column_in_the_other_table_explains_the_delay(tmp_path):
+    """The advice about the columns of a link, followed to its end (#4008): the hour of the day causes the delay."""
+    rng = np.random.default_rng(0)
+    weather = [
+        {"hour_of_day": h, "airport": a, "day": d, "hour": h, "rain": rng.choice(["yes", "no"])}
+        for a in ("JFK", "LGA")
+        for d in range(1, 16)
+        for h in ("6", "18")
+    ]
+    flight = []
+    for i in range(400):
+        w = weather[rng.integers(len(weather))]
+        late = rng.random() < (0.85 if w["hour"] == "18" else 0.1)
+        row = {"id": i, "airport": w["airport"], "day": w["day"], "dep_hour": w["hour"]}
+        flight.append(row | {"late": "yes" if late else "no"})
+    src = write(tmp_path / "f", {"Weather": weather, "Flight": flight}, {"Flight": "id"}, [])
+    spec = json.loads((src / "database.json").read_text())
+    parts = ["airport", "day", "hour"]
+    spec["tables"]["Weather"]["primary_key"] = parts
+    spec["foreign_keys"] = [
+        {"table": "Flight", "columns": ["airport", "day", "dep_hour"], "references": "Weather", "ref_columns": parts}
+    ]
+    (src / "database.json").write_text(json.dumps(spec))
+    arcs = saved_model_arcs(loaded(src))
+    assert [a[0] for a in arcs["Flight.late"]] == ["Weather.hour_of_day"]
+
+
 # --- the numbers of the pictures -------------------------------------------------------------------------------------
 
 
