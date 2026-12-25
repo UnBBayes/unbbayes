@@ -103,8 +103,8 @@ final class CheckReviewWords extends PageWords {
 	}
 
 	/** @return what it says about an attribute that no arc leads to */
-	String noArcs() {
-		return say(model.results.isWhole() ? "noArcs.either" : "noArcs");
+	String noArcs(String key) {
+		return say(model.results.isWhole() && !model.results.hasConditionInOriginal(CheckReview.name(key)) ? "noArcs.either" : "noArcs");
 	}
 
 	/** @return how far the attribute's probabilities are from the original's, or why they weren't compared */
@@ -133,6 +133,6 @@ final class CheckReviewWords extends PageWords {
 		for (Attribute a : model.results.attributes) {
 			away = a.name.equals(CheckReview.name(key)) && a.mean != null ? compare.percent(a.mean, 1) : away;
 		}
-		return Arrays.asList(CheckReview.name(key), away, all.isEmpty() ? noArcs() : String.join("; ", all));
+		return Arrays.asList(CheckReview.name(key), away, all.isEmpty() ? noArcs(key) : String.join("; ", all));
 	}
 }

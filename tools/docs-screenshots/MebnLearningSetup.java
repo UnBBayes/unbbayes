@@ -99,6 +99,14 @@ public class MebnLearningSetup {
 				throw new IllegalStateException("not the two MTheories: " + frame.getDesktop().getAllFrames().length + " windows, " + before + " before");
 			}
 			Shots.onEdt(() -> frame.getDesktop().getDesktopManager().activateFrame(window));
+			press("step.check.review");
+			shoot("14-check-review");
+			for (String name : new String[] { "asList", "edit" }) {
+				MebnLearningWindow.shootFocused(window, out, "focus-review-" + name, name);
+			}
+			press("asList");
+			shoot("14-check-review-list");
+			MebnLearningWindow.shootFocused(window, out, "focus-review-checkReviewList", "checkReviewList");
 			press("step.check.setup");
 			if (MebnLearningWindow.named(window, "modelProblem") != null) {
 				shoot("setup-failed");

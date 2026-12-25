@@ -1193,7 +1193,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "compare.review.noValues", "Não comparado: nenhum valor foi gerado." },
 			{ "compare.review.never", "O modelo aprendido exclui algo que pode acontecer no original." },
 			{ "compare.review.cannot", "Não pode ser aprendido" },
-			{ "compare.review.list.arcs", "O que voltou" },
+			{ "compare.review.list.arcs", "O que foi recuperado" },
 			{ "compare.review.list.part", "{0}: {1}" },
 			{ "program.check", "Verificar os arquivos e o Java" },
 			{ "program.copy", "Copiar a MTheory" },

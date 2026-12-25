@@ -29,6 +29,8 @@ final class CheckReviewPage extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	private static final int PANEL = 284;
+
 	/** What the user has open, kept when the page is built again. */
 	static final class Open {
 		/** The chosen attribute, or null before one was chosen. */
@@ -168,7 +170,7 @@ final class CheckReviewPage extends JPanel {
 		List<Part> all = say.parts(open.attribute);
 		if (all.isEmpty()) {
 			parts.add(Ui.gap(8));
-			parts.add(ReviewPage.small(say.noArcs(), true));
+			parts.add(ReviewPage.small(say.noArcs(open.attribute), true));
 		}
 		for (Part part : all) {
 			boolean first = true;
@@ -202,6 +204,6 @@ final class CheckReviewPage extends JPanel {
 			}
 			first = false;
 		}
-		ReviewPage.beside(panel, parts, "attributePanel");
+		ReviewPage.beside(panel, parts, "attributePanel", PANEL);
 	}
 }

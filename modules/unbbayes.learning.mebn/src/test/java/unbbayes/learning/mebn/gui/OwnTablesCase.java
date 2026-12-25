@@ -45,6 +45,8 @@ public abstract class OwnTablesCase {
 	final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
 	Preferences prefs;
 	LearningWindow w;
+	/** What the window asked UnBBayes to do. */
+	final List<String> askedHost = new ArrayList<String>();
 
 	@Before
 	public void setUp() throws Exception {
@@ -59,7 +61,10 @@ public abstract class OwnTablesCase {
 		return on(new Callable<LearningWindow>() {
 			public LearningWindow call() {
 				WindowHost host = (WindowHost) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { WindowHost.class },
-						(proxy, method, args) -> null);
+						(proxy, method, args) -> {
+							askedHost.add(method.getName() + " " + (args == null ? "" : args[0]));
+							return null;
+						});
 				LearningWindow made = new LearningWindow(words, host, new ProgramLocator(prefs, bin.getPath(), System.getProperty("os.name").startsWith("Windows")), new RunFolders(new File(tmp.getRoot(), "runs.jsonl")));
 				made.places = new File(tmp.getRoot(), "places");
 				return made;

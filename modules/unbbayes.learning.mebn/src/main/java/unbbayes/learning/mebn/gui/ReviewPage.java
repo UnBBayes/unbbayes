@@ -341,11 +341,11 @@ final class ReviewPage extends JPanel {
 			});
 			parts.add(away);
 		}
-		beside(panel, parts, "arcPanel");
+		beside(panel, parts, "arcPanel", PANEL);
 	}
 
 	/** Shows the parts in a card beside the picture or the list. */
-	static void beside(JPanel panel, List<JComponent> parts, String name) {
+	static void beside(JPanel panel, List<JComponent> parts, String name, int width) {
 		JPanel sheet = Ui.pad(new StartPage.Sheet(), 0, 0, 0, 0);
 		JPanel card = Ui.card(false, parts.toArray(new JComponent[0]));
 		card.setName(name);
@@ -355,7 +355,7 @@ final class ReviewPage extends JPanel {
 		scroll.setOpaque(false);
 		scroll.getViewport().setOpaque(false);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
-		scroll.setPreferredSize(new Dimension(PANEL, 10));
+		scroll.setPreferredSize(new Dimension(width, 10));
 		panel.add(scroll);
 		Ui.pad(panel, 0, 12, 0, 0);
 		panel.revalidate();

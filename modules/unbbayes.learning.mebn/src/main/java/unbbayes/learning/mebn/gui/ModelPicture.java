@@ -64,6 +64,11 @@ final class ModelPicture extends JPanel {
 			return this == MISSED ? p.warning() : this == ADDED ? p.accent() : this == OTHER_PATH || this == NOT_LEARNABLE ? p.mutedText() : p.arc();
 		}
 
+		/** @return whether it says how an arc differs from the original */
+		boolean ofCheck() {
+			return ordinal() > DASHED.ordinal();
+		}
+
 		BasicStroke stroke(boolean chosen) {
 			float width = chosen ? 2.8f : this == ADDED ? 3f : 1.7f;
 			float[] parts = this == DASHED || this == MISSED ? new float[] { 7, 5 } : this == NOT_LEARNABLE ? new float[] { 2, 4 } : null;
@@ -269,6 +274,11 @@ final class ModelPicture extends JPanel {
 				channel[c]++;
 			}
 		}
+		int widest = 0;
+		for (Arc a : arcs) {
+			widest = Math.max(widest, a.label.length());
+		}
+		int least = widest > 1 ? 74 : 32, each = widest > 1 ? 6 : 4; // a sign of one letter needs less room
 		double x = EDGE, high = 0;
 		for (List<Group> layer : layers) {
 			high = Math.max(high, heightOf(layer));
@@ -287,7 +297,7 @@ final class ModelPicture extends JPanel {
 				}
 			}
 			boolean last = i == layers.size() - 1;
-			channel[i] = channel[i] == 0 ? last ? 0 : 50 : 74 + 6 * Math.min(channel[i], 18);
+			channel[i] = channel[i] == 0 ? last ? 0 : 50 : least + each * Math.min(channel[i], 18);
 			x += width + 2 * PAD + channel[i];
 		}
 		size = new Dimension((int) Math.ceil(x) + EDGE, (int) Math.ceil(high) + 2 * EDGE);
@@ -340,7 +350,7 @@ final class ModelPicture extends JPanel {
 		return groups.get(HeldOutResults.tableOf(column));
 	}
 
-	/** @return for each arc the groups it goes from, through and to. The arcs of one column share a lane */
+	/** @return for each arc the groups it goes from, through and to. The arcs of one column share a lane, unless a check has different results for them */
 	private List<List<Group>> lanes() {
 		Map<String, Group> lanes = new HashMap<String, Group>();
 		List<List<Group>> ways = new ArrayList<List<Group>>();
@@ -350,7 +360,7 @@ final class ModelPicture extends JPanel {
 			way.add(from);
 			int step = from.layer < to.layer ? 1 : -1;
 			for (int layer = from.layer + step; from != to && layer != to.layer; layer += step) {
-				String key = layer + " " + a.parent;
+				String key = layer + " " + (a.look.ofCheck() ? a.look : "") + " " + a.parent;
 				if (!lanes.containsKey(key)) {
 					lanes.put(key, new Group(null, layer));
 					layers.get(layer).add(lanes.get(key));
@@ -654,7 +664,7 @@ final class ModelPicture extends JPanel {
 
 	/** @return a short piece of such an arc with its sign and its name, for a legend */
 	static JComponent sample(final Look look, final String mark, String name) {
-		final int wide = 38;
+		final int wide = 48;
 		JLabel l = new JLabel(name) {
 			private static final long serialVersionUID = 1L;
 
@@ -676,7 +686,7 @@ final class ModelPicture extends JPanel {
 		};
 		l.setFont(Ui.font(Font.PLAIN, Ui.SMALL));
 		l.setForeground(Ui.palette().text());
-		l.setBorder(BorderFactory.createEmptyBorder(3, wide + 7, 3, 0));
+		l.setBorder(BorderFactory.createEmptyBorder(5, wide + 7, 5, 0));
 		return l;
 	}
 
