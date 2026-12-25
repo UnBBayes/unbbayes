@@ -72,10 +72,11 @@ Each release asset has a `.sha256` file next to it. To check a download: `shasum
 - Queries in the MEBN window, with an UnBBayes before 4.51.1: many strong findings that contradict each other can give a wrong answer with no
   error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). MEBN Learning's own answers are checked.
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735), and **Cancel** ends the program at once.
-- If UnBBayes itself is ended by force, for example in the Task Manager, a run or a question that was going on finishes in the background and then
-  ends by itself. That can take as long as the run would have. Its result is complete. Wait until it has ended before you click **Run again**: on
-  Windows, that can stop with "being used by another process". A question that was cut off leaves its answer, and the values you gave, in a folder
-  `mebn-learning-ask…` in the system's temporary folder ([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
+- If UnBBayes itself is ended by force, for example in the Task Manager, a run or a question that was going on ends by itself, in the background.
+  That can take as long as the run would have. A run that was already learning leaves a complete result. One that was still reading the tables or
+  estimating the time leaves nothing: start it again. Wait until the old run has ended before you click **Run again**: on Windows, that can stop
+  with "being used by another process". A question that was cut off leaves its answer, and the values you gave, in a folder `mebn-learning-ask…` in
+  the system's temporary folder ([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
 
 ## How it was tried
 
@@ -100,9 +101,10 @@ Programas testaram esta versão a partir dos seus pacotes. **Ninguém ainda a te
 - Todos os controles das páginas visitadas podem ser alcançados pelo teclado e têm nome e função para um leitor de tela.
 
 **Limitação conhecida:** se o próprio UnBBayes for encerrado à força, por exemplo no Gerenciador de Tarefas, a execução ou a pergunta em
-andamento termina em segundo plano, com o resultado completo, e depois se encerra sozinha. Isso pode levar tanto tempo quanto a execução levaria.
-Espere ela terminar antes de clicar em **Executar de novo**: no Windows, isso pode parar com a mensagem "being used by another process". Uma pergunta
-interrompida assim deixa a resposta, e os valores que você informou, em uma pasta `mebn-learning-ask…` na pasta temporária do sistema
+andamento se encerra sozinha, em segundo plano. Isso pode levar tanto tempo quanto a execução levaria. Uma execução que já estava aprendendo deixa um
+resultado completo. Uma que ainda lia as tabelas ou estimava o tempo não deixa nada: comece de novo. Espere a execução antiga terminar antes de
+clicar em **Executar de novo**: no Windows, isso pode parar com a mensagem "being used by another process". Uma pergunta interrompida assim deixa a
+resposta, e os valores que você informou, em uma pasta `mebn-learning-ask…` na pasta temporária do sistema
 ([#3994](https://github.com/UnBBayes/unbbayes/issues/3994)).
 
 Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).
