@@ -22,8 +22,8 @@ You need **Java 21**: `java -version` in a terminal says which Java you have
 
 ## 1. Download UnBBayes
 
-From the core release on GitHub, for example [v4.52.1](https://github.com/UnBBayes/unbbayes/releases/tag/v4.52.1),
-download `unbbayes-<version>.zip` (`unbbayes-4.52.1.zip`, 18 MB).
+From the core release on GitHub, for example [v4.52.2](https://github.com/UnBBayes/unbbayes/releases/tag/v4.52.2),
+download `unbbayes-<version>.zip` (`unbbayes-4.52.2.zip`, 18 MB).
 
 ## 2. Download the MEBN plug-in
 
@@ -44,8 +44,8 @@ Unzip `unbbayes-<version>.zip` anywhere. Then unzip the MEBN ZIP into the `plugi
 got. In a terminal:
 
 ```sh
-unzip unbbayes-4.52.1.zip
-unzip unbbayes.prs.mebn-1.24.0-dist.zip -d unbbayes-4.52.1/plugins
+unzip unbbayes-4.52.2.zip
+unzip unbbayes.prs.mebn-1.24.0-dist.zip -d unbbayes-4.52.2/plugins
 ```
 
 ## 4. Start UnBBayes
