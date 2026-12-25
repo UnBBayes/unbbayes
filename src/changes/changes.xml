@@ -312,6 +312,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="3017, 3024">
 				Plug-in MEBN Learning 0.3.0: MEBN Learning has a window, Tools &gt; "MEBN Learning...", to learn an MTheory from your own tables or to check the learner on a model you know. (3017, 3024)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4008">
+				Plug-in MEBN Learning 0.3.1: The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again. (4008)
+			</action>
 		</release>
 		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3938">
