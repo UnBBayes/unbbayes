@@ -115,10 +115,14 @@ def java(name: str, main: str, *args: object, language: str = "en", scale: str =
     return code, text
 
 
-def checks_folder(name: str) -> None:
+def checks_folder(name: str, killed: bool) -> None:
     d = USER / ".unbbayes" / "mebn-learning-checks"
     files = sorted(str(p.relative_to(d)) for p in d.rglob("*") if p.is_file()) if d.exists() else []
-    row(f"{name}: what is in mebn-learning-checks", not any(f.endswith((".csv", ".parquet")) for f in files), files[:40])
+    only = not any(f.endswith((".csv", ".parquet")) for f in files)
+    if killed:  # a program ended by force can't clear up; the next one that opens tables does, which reading-after-kill checks
+        print("after taskkill:", files)
+    else:
+        row(f"{name}: only the choices are in mebn-learning-checks", only, files[:40])
 
 
 def closed(name: str) -> Path:
@@ -165,13 +169,23 @@ def install() -> None:
     java("install", "WinInstall", "none", STAGE="install", **env)
     row("the installed program starts", VERSION in run(PROGRAM, "--version")[1])
     run(BIN / "uv.exe", "tool", "uninstall", "mebn-learning")
-    code, _ = run(BIN / "uv.exe", "tool", "install", "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning")
-    row("0.2.0 installs with its own line", code == 0 and "0.2.0" in run(PROGRAM, "--version")[1])
+    # 0.2.0's own line stops at the repository's longest paths; Git's setting for them is off unless somebody turns it on
+    long_paths = dict(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.longpaths", GIT_CONFIG_VALUE_0="true")
+    code, _ = run(BIN / "uv.exe", "tool", "install", "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning", **long_paths)
+    row("0.2.0 installs with its own line, with Git's long paths turned on", code == 0 and "0.2.0" in run(PROGRAM, "--version")[1])
     code, said = run(PROGRAM, "setup-java")
     row("0.2.0's setup-java", code == 0, said[-200:])
     env.pop("MEBN_LEARNING_CACHE")
     java("update", "WinInstall", PROGRAM, STAGE="update", MEBN_LEARNING_CACHE=str(USER / "AppData/Local/checks-cache-2"), **env)
     row("after the update the program is the new one", VERSION in run(PROGRAM, "--version")[1])
+    run(BIN / "uv.exe", "tool", "uninstall", "mebn-learning")
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", str(PACKAGES)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(2)
+        code, said = run(BIN / "uv.exe", "tool", "install", f"http://127.0.0.1:8765/{next(PACKAGES.glob('*.whl')).name}")
+    finally:
+        server.kill()
+    row("the line for a terminal (the wheel's web address, here from this machine) installs it", code == 0 and VERSION in run(PROGRAM, "--version")[1], said[-300:])
 
 
 LEARN = ("learn-data", "flights", "--choices", "flights-choices.json")
@@ -181,7 +195,7 @@ DATE = ("--date", "flights.time_hour")
 def there() -> None:
     """The later parts need the program, also when the update failed."""
     if not PROGRAM.exists() or VERSION not in run(PROGRAM, "--version")[1]:
-        row("the program had to be installed by hand", False, run(BIN / "uv.exe", "tool", "install", "--force", next(PACKAGES.glob("*.whl")))[1][-300:])
+        row("the program had to be installed by hand", bool(PARTS) and "install" not in PARTS, run(BIN / "uv.exe", "tool", "install", "--force", next(PACKAGES.glob("*.whl")))[1][-300:])
 
 
 def learn_data() -> None:
@@ -254,12 +268,12 @@ def tutorials() -> None:
 def windows() -> None:
     for name, mode, end, language, scale in (("reading-close", "tables", "close", "en", "1"), ("reading-quit", "tables", "quit", "en", "1"), ("reading-kill", "tables", "kill", "en", "1"),
                                              ("reading-after-kill", "tables", "close", "en", "1"), ("own-125", "own", "quit", "en", "1.25"), ("check-150", "check", "quit", "en", "1.5"),
-                                             ("own-150-pt", "own", "kill", "pt", "1.5"), ("check-125-pt", "check", "kill", "pt", "1.25")):
+                                             ("check-125-pt", "check", "kill", "pt", "1.25"), ("own-150-pt", "own", "kill", "pt", "1.5")):
         d = WORK / name
         (d / "VehicleIdentification").mkdir(parents=True)
         shutil.copytree(WORK / "flights", d / "flights")
         java(name, "WinCheck", PROGRAM, language=language, scale=scale, MODE=mode, END=end, ROBOT="1", CHECK=str(d / "VehicleIdentification"), TABLES=str(d / "flights"), CLOSED=str(closed(f"{name} fechada é")))
-        checks_folder(name)
+        checks_folder(name, end == "kill")
 
 
 def main() -> int:

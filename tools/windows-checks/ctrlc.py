@@ -8,6 +8,7 @@ import time
 
 result, after, java, command = sys.argv[1], float(sys.argv[2]), sys.argv[3] == "1", sys.argv[4:]
 kernel = ctypes.windll.kernel32
+kernel.SetConsoleCtrlHandler(None, False)  # GitHub starts a step with Ctrl+C switched off, and a child inherits that
 with open(result + ".txt", "wb") as said:
     p = subprocess.Popen(command, stdout=said, stderr=subprocess.STDOUT)
     seen, start = False, time.time()

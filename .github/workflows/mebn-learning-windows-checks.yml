@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  PACKAGES_RUN: '51767648773' # the build of the release branch whose files are tried
+  PACKAGES_RUN: '51772726206' # the build of the release branch whose files are tried
   PYTHONIOENCODING: utf-8
 
 jobs:
@@ -42,7 +42,7 @@ jobs:
           (cd release/mebn-learning-v0.3.0 && cat *.sha256 | tr -d '\r' | sha256sum -c -)
       - name: The checks
         shell: bash
-        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.3.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out"
+        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.3.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" install there learn_data ask
       - uses: actions/upload-artifact@v7
         if: always()
         with:
