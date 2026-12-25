@@ -275,6 +275,30 @@ It takes well under a minute on a recent laptop. The program did two different t
 2. **It learned again from the whole year,** and saved that model in `flights-model/learned/learned.ubf`. The test's scores are the
    best guess of how well it will do.
 
+**How long will your own tables take?** Ask before you learn. The same command without the run folder and with `--estimate-only` says it, and learns nothing:
+
+```sh
+uv run mebn-learning learn-data examples/flights --choices examples/flights-choices.json --date flights.time_hour --estimate-only
+```
+
+```text title="On one Mac"
+With 2 parents: 8,406 sets of parents to check, 4 at a time, less than a minute, about 593 MB of memory
+With 3 parents: 93,629 sets of parents to check, 4 at a time, less than a minute, about 637 MB of memory
+Nothing was learned or written.
+```
+
+A column may depend on at most 2 others, its *parents*, unless you allow 3 with `--max-parents 3`. The time and the memory are those of your computer. The
+program also asks you before it learns when it would take more than 10 minutes or half of the memory ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/estimate.md)).
+
+**Did it stop before the end?** After Ctrl+C, a crash or a restart, give the same command again with `--continue`:
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour --continue
+```
+
+It keeps the steps that were finished, and the results are the same as without the stop. The tables, the choices and the options have to be the same, otherwise
+it says what differs and changes nothing.
+
 ## 6. Read how good it is
 
 Open `flights-model/report.md`. Read it **before** you look at the model: a model can look sensible and still predict badly. Its title says:
@@ -417,6 +441,31 @@ the rain.
 
 Both flights were in fact late, by 170 and 119 minutes. A 33% chance doesn't mean *on time*: it means one in three. And *calculated exactly* is about the
 arithmetic, not about the model. Remember what the report said: don't rely on this model for `late`.
+
+**What if it had rained?** You can change a value for one question. First list what the model knows about flight 33401:
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --list --out known.json
+```
+
+In `known.json`, the rain is `weather.precip`: `row` 3780 of the weather table, with the state *up to 0*, whose `state_number` is 0. The other state, *over 0*, is number 1.
+Write that into a new file, `rain.json`, and ask again with `--known`:
+
+```json title="rain.json"
+[{"node": "weather.precip", "row": 3780, "state_number": 1}]
+```
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --known rain.json --out rain-answer.json
+```
+
+```text title="Answer"
+flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
+```
+
+With rain, its chance of being late goes from 33% to 66%. Your tables don't change. This is what the model expects of a flight with rain, not proof that
+the rain causes the delay. With `null` as the `state_number`, the model answers as if the value were unknown
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md#what-if)).
 
 ??? info "The warning about Ask in import-report.md"
     The report of step 4 says that Ask may not be able to answer questions that use `carrier`, because one plane has 13 flights.

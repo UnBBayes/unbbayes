@@ -37,6 +37,28 @@ cd python/mebn-learning
 uv run mebn-learning setup-java
 ```
 
+## Before the run: see what there is to learn
+
+`describe` reads the MTheory and the population, and says what a run could learn from them. It takes a moment, needs no Java and writes nothing:
+
+```sh
+uv run mebn-learning describe ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json
+```
+
+```text title="Output"
+7 attributes to learn.
+The model has 8 arcs, and the learner can express 6 of them.
+  Not MTI(rpt, t) <- Speed(obj, t): tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+  Not Speed(obj, t) <- Speed(obj, tPrev): on its own instances (A2)
+Region: 10, which gives 10 rows
+Object: 60, which gives 60 + 120 rows
+Report: 60, which gives 60 + 120 rows
+TimeStep: 2, which gives 2 rows
+```
+
+So two of the original's eight arcs can't be found, however much data there is: the learner has no way to express them. The report in step 3 compares the
+other six. The rows are those of the tables that the run will draw. [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#before-a-run) explains each reason.
+
 ## 1. Run the cycle
 
 The MTheory is *Vehicle Identification*, which ships with the MEBN plug-in: regions have a terrain type and a
@@ -150,6 +172,20 @@ wrote 1 queries to vi-run/terrain-weather.json
 
 Road rises to 75.44 %, and OffRoad and VeryRough fall to 12.28 % each. The learner linked `Weather` to `TerrainType`
 (an arc the original doesn't have), so a finding on one moves the other.
+
+**Ask both MTheories the same question.** `ask-both` asks the original and the learned one about any object, region or report, by the original's names:
+
+```sh
+uv run mebn-learning ask-both vi-run --node ObjectType --entity o1 --out vi-run/both.json
+```
+
+```text title="Output"
+ObjectType of o1: 4.2% apart with only the links known, 5.9% apart with 4 values known
+```
+
+With only the links known, this is the question about `o1` in step 3. Then both are also told four values that the run drew: the terrain and the weather
+of the object's region, and the two things that the report about it says. One is *Tracked*, and both MTheories agree: 98% in the original, 93% in the learned one.
+`both.json` has the four values and all the answers ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask-both.md)).
 
 The state names in the file are the learned ones (`Region__TerrainType_s0` and so on); `learned/data/labels.json`
 gives their original names in the same order.

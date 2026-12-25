@@ -39,6 +39,29 @@ cd python/mebn-learning
 uv run mebn-learning setup-java
 ```
 
+## Antes da execução: veja o que há para aprender
+
+O `describe` lê a MTheory e a população e diz o que uma execução poderia aprender com elas. É rápido, não precisa de Java e não grava nada:
+
+```sh
+uv run mebn-learning describe ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json
+```
+
+```text title="Output"
+7 attributes to learn.
+The model has 8 arcs, and the learner can express 6 of them.
+  Not MTI(rpt, t) <- Speed(obj, t): tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+  Not Speed(obj, t) <- Speed(obj, tPrev): on its own instances (A2)
+Region: 10, which gives 10 rows
+Object: 60, which gives 60 + 120 rows
+Report: 60, which gives 60 + 120 rows
+TimeStep: 2, which gives 2 rows
+```
+
+Ou seja, há 7 atributos a aprender, e dois dos oito arcos da original não podem ser encontrados, por mais dados que haja: o aprendiz não tem como
+expressá-los. O relatório do passo 3 compara os outros seis. As linhas (*rows*) são as das tabelas que a execução vai sortear. O
+[e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#before-a-run) explica cada motivo (em inglês).
+
 ## 1. Execute o ciclo
 
 A MTheory é a *Vehicle Identification*, que vem com o plug-in MEBN: regiões têm um tipo de terreno e um clima, objetos
@@ -154,6 +177,21 @@ wrote 1 queries to vi-run/terrain-weather.json
 
 Road sobe para 75,44 %, e OffRoad e VeryRough caem para 12,28 % cada. O aprendiz ligou `Weather` a `TerrainType` (um
 arco que a original não tem), então uma evidência num move o outro.
+
+**Faça a mesma pergunta às duas MTheories.** O `ask-both` pergunta à original e à aprendida sobre qualquer objeto, região ou laudo, pelos nomes da
+original:
+
+```sh
+uv run mebn-learning ask-both vi-run --node ObjectType --entity o1 --out vi-run/both.json
+```
+
+```text title="Output"
+ObjectType of o1: 4.2% apart with only the links known, 5.9% apart with 4 values known
+```
+
+Só com as ligações conhecidas, as respostas diferem em 4,2%: é a pergunta sobre `o1` do passo 3. Depois as duas também recebem quatro valores que a
+execução sorteou: o terreno e o clima da região do objeto e as duas coisas que o laudo sobre ele diz. Uma é *Tracked*, e as duas MTheories concordam: 98% na
+original, 93% na aprendida. A diferença então é de 5,9%. O `both.json` tem os quatro valores e todas as respostas ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask-both.md), em inglês).
 
 Os nomes dos estados no arquivo são os aprendidos (`Region__TerrainType_s0` e assim por diante); o
 `learned/data/labels.json` dá os nomes originais deles na mesma ordem.
