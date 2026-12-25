@@ -43,8 +43,14 @@ final class AskBothWords extends PageWords {
 
 	/** @return why there are no two answers to compare, or null */
 	String none(Answers a) {
-		return a.originalFailure != null && a.learnedFailure != null ? join(say("none.both"), why(a.originalFailure))
+		return a.originalFailure != null && a.learnedFailure != null ? join(say("none.both"), why(a.originalFailure, a.learnedFailure))
 				: a.originalFailure != null ? join(say("none.original"), why(a.originalFailure)) : a.learnedFailure != null ? join(say("none.learned"), why(a.learnedFailure)) : null;
+	}
+
+	/** @return the two reasons, each with its model, or the one that both have */
+	private String why(Failure original, Failure learned) {
+		String one = why(original), other = why(learned);
+		return one.equals(other) ? one : join(say("reason", say("original"), one), say("reason", say("learned"), other));
 	}
 
 	private String why(Failure f) {

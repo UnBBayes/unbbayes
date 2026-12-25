@@ -35,12 +35,12 @@ public class MebnLearningOwnData {
 
 	private static JInternalFrame window;
 	private static File out;
-	private static final StringBuilder WORDS = new StringBuilder();
+	static final StringBuilder WORDS = new StringBuilder();
 
 	public static void main(String[] args) throws Exception {
 		out = new File(args[0]);
 		out.mkdirs();
-		Runnable restore = LearnMTheoryTutorial.keepProgramSetting();
+		Runnable restore = MebnLearningWindow.keepProgramSetting();
 		try {
 			Preferences.userRoot().node("unbbayes/learning/mebn/gui").put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
 			UnBBayesFrame frame = Shots.start();
@@ -231,7 +231,8 @@ public class MebnLearningOwnData {
 		Shots.onEdt(() -> words(window));
 	}
 
-	private static void words(Container root) {
+	/** Adds what a page says to {@link #WORDS}. */
+	static void words(Container root) {
 		for (Component c : root.getComponents()) {
 			if (!c.isVisible()) {
 				continue;

@@ -342,10 +342,109 @@ public class AskBothPageTest extends OwnTablesCase {
 			m.choose(m.getQuestions().get(1));
 			m.ask();
 			reading(failed("original", "OTHER", "learned", "TIMEOUT"));
-			assertEquals("Neither model gave an answer. mebn-learning says: in the program's words", PageWords.plain(say.none(m.getChosen().getAlone())));
+			assertEquals("Neither model gave an answer. Original: mebn-learning says: in the program's words Learned: The question is too large to answer exactly. mebn-learning says: in the program's words",
+					PageWords.plain(say.none(m.getChosen().getAlone())));
 			assertEquals("\u2013", say.cells(m.getChosen()).get(1));
+			m.choose(m.getQuestions().get(2));
+			m.ask();
+			reading(failed("original", "NOT_CHECKED", "learned", "NOT_CHECKED"));
+			assertEquals("the reason of both, once", "Neither model gave an answer. The answer couldn't be checked, so it isn't shown. mebn-learning says: in the program's words", PageWords.plain(say.none(m.getChosen().getAlone())));
+			m.choose(m.getQuestions().get(3));
+			m.ask();
+			program.asker.answered(Reply.NO_PROGRAM);
+			assertEquals("mebn-learning wasn't found, so there is no answer. The start page says how to install it.", PageWords.plain(say.failed(m.getChosen())));
 			return null;
 		});
+	}
+
+	/** On a computer that is less busy, another try can work (the review of #3965). */
+	@Test
+	public void aModelThatRanOutOfTimeCanBeAskedAgain() throws Exception {
+		check();
+		click("step.check.ask");
+		choose(2);
+		click("main");
+		says(written(answers(.2, .3, .5), failed("learned", "TIMEOUT"), 1));
+		assertTrue(canClick("main"));
+		click("main");
+		assertTrue(card("askBothKnown").endsWith("The answers will be here."));
+		says(written(failed("original", "TIMEOUT"), answers(.1, .2, .7), 1));
+		assertTrue(canClick("main"));
+		click("main");
+		says(written(answers(.2, .3, .5), failed("learned", "CELL_CAP_EXCEEDED"), 1));
+		assertFalse("a question that is too large stays so", canClick("main"));
+		assertEquals(3, program.asked.size());
+	}
+
+	@Test
+	public void anotherCheckHasItsOwnQuestions() throws Exception {
+		File first = check(), second = new File(tmp.getRoot(), "another");
+		click("step.check.ask");
+		choose(2);
+		click("main");
+		says(written(answers(.2, .3, .5), answers(.1, .2, .7), 1));
+		assertTrue(second.mkdir());
+		for (File f : first.listFiles()) {
+			if (f.isFile()) {
+				Files.copy(f.toPath(), new File(second, f.getName()).toPath());
+			}
+		}
+		JSONObject report = json(new File(second, "report.json")), asked = report.getJSONObject("queries");
+		for (String id : new ArrayList<String>(asked.keySet())) {
+			if (!asked.getJSONObject(id).getJSONObject("question").getString("node").equals("ObjectType")) {
+				asked.remove(id);
+			}
+		}
+		write(new File(second, "report.json"), report);
+		on(() -> {
+			w.open(w.getModel(), new RunFolder(second));
+			return null;
+		});
+		click("step.check.ask");
+		assertEquals("[ObjectType (o195) 3%]", list());
+		assertTrue(card("askBothKnown"), card("askBothKnown").contains("Choose Ask both models."));
+	}
+
+	@Test
+	public void theReportsAnswersAreReadWithTheirGaps() throws Exception {
+		File dir = check();
+		JSONObject report = json(new File(dir, "report.json")), asked = report.getJSONObject("queries");
+		for (String id : asked.keySet()) {
+			JSONObject row = asked.getJSONObject(id), learned = row.getJSONObject("learned");
+			String node = row.getJSONObject("question").getString("node");
+			if (node.equals("ObjectType")) { // Wheeled was never drawn, so the learned model doesn't have it
+				assertEquals(3, learned.getJSONArray("states").length());
+				learned.getJSONArray("states").remove(2);
+				learned.getJSONArray("marginals").remove(2);
+			} else if (node.equals("TerrainType")) {
+				row.put("tv", JSONObject.NULL);
+			} else if (node.equals("ImageTypeReport")) {
+				row.put("original", failed("x", "NOT_CHECKED").getJSONObject("error").getJSONObject("x").put("message", "one")).put("learned", new JSONObject().put("error", new JSONObject().put("code", "OTHER").put("message", "two")));
+				row.put("original", new JSONObject().put("error", row.getJSONObject("original")));
+			}
+		}
+		write(new File(dir, "report.json"), report);
+		click("step.check.ask");
+		assertEquals("those without two answers come last", "[Weather (r1) 5%], ObjectType (o195) 3%, GISReport (p195) 1%, ImageTypeReport (p195) \u2013, TerrainType (r1) \u2013", list());
+		choose(1);
+		assertTrue(card("askBothAlone"), card("askBothAlone").contains("Wheeled | Original | 45.0% | Learned | 0.0%"));
+		choose(3);
+		assertTrue(card("askBothAlone"), card("askBothAlone").endsWith("Original: The answer couldn't be checked, so it isn't shown. mebn-learning says: one Learned: mebn-learning says: two"));
+		choose(4);
+		assertEquals("TerrainType (r1) | Nothing observed: only what is linked to it is known.", card("askBothAlone"));
+	}
+
+	@Test
+	public void aFailureStaysWithItsQuestion() throws Exception {
+		check();
+		click("step.check.ask");
+		choose(2);
+		click("main");
+		choose(0);
+		reply(new Reply(null, "no memory left"));
+		assertNull(card("askBothFailed"));
+		choose(2);
+		assertTrue(card("askBothFailed"), card("askBothFailed").contains("no memory left"));
 	}
 
 	private void reading(JSONObject alone) {

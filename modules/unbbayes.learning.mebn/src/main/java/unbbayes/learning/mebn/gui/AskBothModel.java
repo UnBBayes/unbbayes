@@ -37,6 +37,10 @@ final class AskBothModel {
 			code = error.optString("code");
 			message = error.optString("message");
 		}
+
+		private static boolean isTimeout(Failure f) {
+			return f != null && f.code.equals("TIMEOUT");
+		}
 	}
 
 	/** The answers of the two models to one question, or why one of them has none. */
@@ -70,6 +74,10 @@ final class AskBothModel {
 
 		boolean isFailed() {
 			return apart == null;
+		}
+
+		private boolean ranOutOfTime() {
+			return Failure.isTimeout(originalFailure) || Failure.isTimeout(learnedFailure);
 		}
 
 		/** @return the answers of a question of report.json, or null when it doesn't have them. @param mapped the learned state's number in the original's words */
@@ -138,6 +146,11 @@ final class AskBothModel {
 		/** @return whether the program has answered it with the values that are known */
 		boolean isAsked() {
 			return values != null;
+		}
+
+		/** @return whether a model ran out of time: on a computer that is less busy, another try can work */
+		private boolean ranOutOfTime() {
+			return alone != null && alone.ranOutOfTime() || known != null && known.ranOutOfTime();
 		}
 	}
 
@@ -281,7 +294,7 @@ final class AskBothModel {
 	}
 
 	boolean canAsk() {
-		return working == null && chosen != null && !chosen.isAsked() && canAsk(chosen);
+		return working == null && chosen != null && (!chosen.isAsked() || chosen.ranOutOfTime()) && canAsk(chosen);
 	}
 
 	/** @return whether the program can ask it: not about several things at once, nor about what the population gave */

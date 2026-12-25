@@ -1203,6 +1203,7 @@ public class Resources extends ListResourceBundle {
 			{ "compare.ask.none.original", "<b>The original gave no answer.</b>" },
 			{ "compare.ask.none.learned", "<b>The learned model gave no answer.</b>" },
 			{ "compare.ask.none.both", "<b>Neither model gave an answer.</b>" },
+			{ "compare.ask.reason", "{0}: {1}" },
 			{ "compare.ask.tooLarge", "The question is too large to answer exactly." },
 			{ "compare.ask.unchecked", "The answer couldn''t be checked, so it isn''t shown." },
 			{ "compare.ask.programSays", "mebn-learning says: {0}" },
