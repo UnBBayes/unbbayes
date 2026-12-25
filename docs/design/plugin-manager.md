@@ -67,8 +67,8 @@ is under *More plug-ins*, still under *Supported*.
 plug-in that isn't there, that one is installed too, and the row says so before the click: *Also installs Learning.*
 
 **Update, Update all.** *Update all* takes every plug-in that has a newer version for this UnBBayes. The number on the button says how
-many. When a new version needs a newer version of another plug-in, the row says *Also updates Learning.* One that fails doesn't stop the others, except those that need it. The new version goes to the user's own folder, also for a plug-in that came with
-UnBBayes, because the program's folder can't be written to.
+many. When a new version needs a newer version of another plug-in, the row says *Also updates Learning.* One that fails doesn't stop the others, except those that need it. The new version goes to UnBBayes 5's folder in the user's home, also for a plug-in that came with
+UnBBayes, because the program's folder can't be written to. A copy for UnBBayes 4 stays where it is, see [UnBBayes 4 beside 5](#unbbayes-4-beside-5).
 
 ![Three plug-ins being updated: one ready, one downloading, one waiting](../assets/design/plugin-manager/light/03-updating.png#only-light)
 ![Three plug-ins being updated: one ready, one downloading, one waiting](../assets/design/plugin-manager/dark/03-updating.png#only-dark)
@@ -105,6 +105,18 @@ The status bar then says *3 plug-ins were changed.* with a link **Show**. The ro
 
 What waits is always a set that works together. UnBBayes checks the whole set before the restart, not one plug-in at a time.
 
+### UnBBayes 4 beside 5
+
+Some people keep UnBBayes 4 for a while, for example for a course. It reads its plug-ins from `~/.unbbayes/plugins`. If UnBBayes 5 changed that folder, *Update all* would take MEBN away from UnBBayes 4, because MEBN 2.0 needs UnBBayes 5.
+So **UnBBayes 5 doesn't change what UnBBayes 4 uses:**
+
+- **UnBBayes 5 has a folder of its own,** `~/.unbbayes/5/plugins`. *Install* and *Update* write only there, and **Open my plug-ins folder** opens it. A later major version gets its own too.
+- **It still looks into today's folder,** `~/.unbbayes/plugins`. A plug-in there that it can use is loaded. One made for UnBBayes 4 is named at the first start and offered as an update.
+- **After the update, the copy for UnBBayes 4 stays.** It isn't named and isn't counted. A quiet line says *1.24.0 is for UnBBayes 4. This UnBBayes doesn't use it.*, with **Remove 1.24.0** for those who don't have UnBBayes 4 any more.
+- **Only a click on *Remove* takes something out of today's folder,** and then it goes to `kept`. *Update*, *Go back* and the clean-up never touch that folder.
+- ***Remove* on a plug-in that has a copy for UnBBayes 4 too** takes only the one that UnBBayes 5 uses. The plug-in goes back to *More plug-ins*, and the copy that stays isn't named at later starts, because the user has decided.
+- **With `-Dunbbayes.user.plugins=FOLDER`** UnBBayes uses that folder only, as today. There too, *Update* and the clean-up leave a copy for UnBBayes 4 in place.
+
 ### Files of the user in a plug-in's folder
 
 People do have files there. The tutorials open models in a plug-in's `examples` folder, and *Save* writes there. Markov logic networks can read its database settings from its own folder.
@@ -125,11 +137,11 @@ opens the manager at *Need your attention*. A plug-in for which UnBBayes knows n
 ![The message at the start: five plug-ins need a newer version, four have one](../assets/design/plugin-manager/light/08-refused.png#only-light)
 ![The message at the start: five plug-ins need a newer version, four have one](../assets/design/plugin-manager/dark/08-refused.png#only-dark)
 
-**Which plug-ins the message names,** at this start and at every other one ([the Uber TL's rule](https://github.com/UnBBayes/unbbayes/pull/3915#issuecomment-8049792964), for each plug-in, over both folders):
+**Which plug-ins the message names,** at this start and at every other one ([the Uber TL's rule](https://github.com/UnBBayes/unbbayes/pull/3915#issuecomment-8049792964), for each plug-in, over all the folders that UnBBayes 5 looks into):
 
 | What UnBBayes finds | Message at the start | Row in the window |
 |---|---|---|
-| The newest copy is in use, and an older one is left out, also one made for UnBBayes 4. Example: MEBN 1.24.0 in the user's folder, and 5.0 brings 2.0.0 | Not named, not counted | In its usual group: the older copy isn't used, with **Remove 1.24.0** |
+| The newest copy is in use, and an older one is left out, also one made for UnBBayes 4. Example: MEBN 1.24.0 in today's folder, and 5.0 brings 2.0.0 | Not named, not counted | In its usual group: the older copy isn't used, or is for UnBBayes 4, with **Remove 1.24.0** |
 | The newest copy can't be used, and an older one is in use in its place | Named: which one can't be used, why, and which one is in use | The same, under *Need your attention* |
 | No copy can be used | Named once, with its newest version | The same, under *Need your attention* |
 
@@ -150,7 +162,7 @@ A plug-in that needs a refused one is in the last row only if no usable copy of 
 
 - **Made for UnBBayes 4:** not in use. The button updates it, if there is a version. If not, the row says so.
 - **Two versions of one plug-in** ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)): the newest is in use, wherever it is. That isn't a problem, so the plug-in stays in its usual group. A line says which copy isn't used, and the button removes that one. The manager removes
-  older copies that it installed itself, so this line is for copies added by hand.
+  older copies that it installed itself, so this line is for copies added by hand and for those in today's folder.
 - **The same version twice:** the one in UnBBayes' own folder is in use. The line says *It is installed twice. One is enough.*
 - **The newest needs a newer UnBBayes:** the row and the message at the start say which version it needs and which one is in use instead.
 - A newer version that needs a newer UnBBayes is never offered as an update. The row of the plug-in says *2.2.0 needs UnBBayes 5.1*, with a
@@ -221,7 +233,7 @@ Not every failure is the internet:
 |---|---|---|
 | List the published plug-ins, with version and description | [#1788](https://github.com/UnBBayes/unbbayes/issues/1788) | Both views, one row each |
 | Show which come with UnBBayes and which were installed | #1788 | *Comes with UnBBayes*, *Experimental*, *Added by hand* on the row |
-| Install into the user's folder after the SHA-256 check, and refuse on a mismatch | #1788 | **Install**; [A check that fails](#a-check-that-fails) |
+| Install into the user's folder, now one for each major version, after the SHA-256 check, and refuse on a mismatch | #1788 | **Install**; [A check that fails](#a-check-that-fails) |
 | Remove a plug-in that the user installed | #1788 | **Remove**, with **Undo** until the restart |
 | Update all, and name those with no version for this UnBBayes | #1788, [#3358](https://github.com/UnBBayes/unbbayes/issues/3358) | **Update all**; the start message; *Need your attention* |
 | A newer version replaces the one that came with UnBBayes, and this can be seen | #1788 | *Newer than the one that came with UnBBayes*, and **Go back to {0}** |
@@ -233,6 +245,7 @@ Not every failure is the internet:
 | A restart, when one is needed | #1788 | The strip at the bottom |
 | Plug-ins that depend on each other in a circle | #2395 | One general sentence, because only authors will see it |
 | Which loader is used, a setting | #2395 | Not in this window: it is for developers |
+| UnBBayes 4 on the same computer keeps its plug-ins | review of this page | [UnBBayes 4 beside 5](#unbbayes-4-beside-5) |
 | Another folder for the user's plug-ins (`-Dunbbayes.user.plugins`) | today | **Open my plug-ins folder** opens that one, and *Install* uses it |
 | MEBN Learning, with releases of its own | today | *More plug-ins*, under *Experimental* |
 | A plug-in merged into another | [#2212](https://github.com/UnBBayes/unbbayes/issues/2212) | **Replace** |
@@ -308,6 +321,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Row | Undo also takes back {0}. | Desfazer também cancela: {0}. |
 | Row | Not updated, because it needs {0} {1}. | Não atualizado, porque precisa de {0} {1}. |
 | Row | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
+| Row | {0} is for UnBBayes 4. This UnBBayes doesn't use it. | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. |
 | Row | It is installed twice. One is enough. | Está instalado duas vezes. Uma basta. |
 | Row | It is in the program's folder: {0} | Está na pasta do programa: {0} |
 | Row | {0} is now part of {1}. · Replace | {0} agora faz parte de {1}. · Substituir |
@@ -357,6 +371,7 @@ Counts of one have words of their own, for example *1 plug-in was changed.* / *1
 - **It has every version that can still be wanted,** not only the newest. Otherwise UnBBayes 5.0 finds nothing any more on the day a plug-in asks for 5.1.
 - **It has a format number.** UnBBayes 5.0 will read lists written years later. It ignores fields that it doesn't know.
 - **It can say *replaced by*,** for a plug-in that became part of another.
+- **It is a plain file at a fixed address,** not a question to GitHub's API. The API allows few requests per hour from one address, so a class of students behind one address would read that the list can't be read.
 - It includes plug-ins with releases of their own, such as MEBN and MEBN Learning.
 
 **Names and sentences** come from one file. The release tools make from it the copy inside Core, which is there without internet, and the one in the list. When the list has a newer text, the list wins. The same file says where a plug-in is
@@ -378,7 +393,7 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 
 ## Key decisions
 
-- **D1. Two views, not one long list.** What I have and what I could add are two questions, and 26 rows with every kind of button can't be read.
+- **D1. Two views, not one long list.** What I have and what I could add are two questions, and 27 rows with every kind of button can't be read.
 - **D2. Changes wait for the restart.** Windows doesn't let a program replace a file that is in use, and models that are open may need the old
   version. Waiting also makes *Undo* free. Should loading without a restart come later, only the strip goes away.
 - **D3. Remove doesn't ask.** *Undo* is better than a question that everybody answers with yes.
@@ -387,10 +402,10 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 - **D6. UnBBayes looks for updates only when this window opens,** or when the start message has refused plug-ins to name. Nothing about the user or
   the installed plug-ins is sent. *Open question 1.*
 - **D7. A plug-in that comes with UnBBayes can't be removed or switched off.** *Open question 2.*
-
 - **D8. The user's own files are kept, without a question.** People don't know that a model they saved is inside a plug-in's folder, so a question about it would not help them.
 - **D9. After *Restart UnBBayes* the window opens again.** It is the only moment when *where is it now?* and *what couldn't be done?* have a reader.
 - **D10. An old copy that a newer one replaces isn't a problem.** It gets a quiet line, no message and no number.
+- **D11. Each major version has its own plug-ins folder.** Nobody expects a click in one program to take a plug-in away from another. The cost is a second copy on the disk, which **Remove 1.24.0** takes away.
 
 ## Risks and open questions
 
@@ -405,6 +420,6 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 | Phase | Builds | Done when |
 |---|---|---|
 | 1 | The published list and the file of names; the start message in two languages | A 5.0 with five 4.x plug-ins shows one message that names all five, in English and Portuguese. With an old MEBN in the user's folder as well, the message still names five. The check fails when the list and a published ZIP differ |
-| 2 | The window: both views, search, install, update, Update all, remove, undo, restart | From that same 5.0, *Update all* and one restart leave every plug-in that has a 5.0 version in use. The test uses a local server, not GitHub |
+| 2 | The window: both views, search, install, update, Update all, remove, undo, restart | From that same 5.0, *Update all* and one restart leave every plug-in that has a 5.0 version in use. The test uses a local server, not GitHub. After it, a 4.x started with the same user folder still has every plug-in that it had |
 | 3 | The things that go wrong: no internet, a wrong file, a full disk, two versions, too new, plug-ins that need each other, a change that fails at the restart, the user's own files | One test for each row of *Other states* and of *Plug-ins that need each other*, and for each problem sentence. A changed file is never unpacked. A ZIP with a name that points outside is refused. A model saved in a plug-in's `examples` is in `kept` after *Remove*, *Update*, *Go back* and the clean-up of an older copy, with a test for each, and an OOBN example kept there opens. One test for each row of the table of what the message names |
 | 4 | Pictures and pages in English and Portuguese: *Install a plug-in*, the tutorials that say to unzip, *What's new*, the migration guide ([#1050](https://github.com/UnBBayes/unbbayes/issues/1050)) | The product designer has seen real pictures, light and dark, in both languages, also at 200% text |
