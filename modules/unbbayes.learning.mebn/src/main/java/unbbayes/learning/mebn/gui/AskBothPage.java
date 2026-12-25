@@ -108,7 +108,12 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 			}
 		});
 		prepareThings();
-		form = Ui.column(Ui.row(8, attribute, Ui.push()), Ui.gap(6), Ui.row(8, label(), thing), Ui.gap(4), found, Ui.gap(4), matchesPane);
+		JButton close = AskPage.button(Ui.button(say.words.getString("cancel")), "closeQuestion", new Runnable() {
+			public void run() {
+				closeForm();
+			}
+		});
+		form = Ui.column(Ui.row(8, attribute, Ui.push(), close), Ui.gap(6), Ui.row(8, label(), thing), Ui.gap(4), found, Ui.gap(4), matchesPane);
 		form.setName("askBothForm");
 		form.setVisible(false);
 		another.setVisible(!model.attributes().isEmpty());
@@ -173,6 +178,14 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 				}
 			}
 		});
+		thing.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close");
+		thing.getActionMap().put("close", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			public void actionPerformed(ActionEvent e) {
+				closeForm();
+			}
+		});
 		thing.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "toMatches");
 		thing.getActionMap().put("toMatches", new AbstractAction() {
 			private static final long serialVersionUID = 1L;
@@ -225,6 +238,13 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 		revalidate();
 	}
 
+	private void closeForm() {
+		form.setVisible(false);
+		another.setVisible(true);
+		another.requestFocusInWindow();
+		revalidate();
+	}
+
 	/** The things whose name has the typed text; those that begin with it come first. */
 	private void showMatches() {
 		String typed = thing.getText().trim().toLowerCase(say.locale);
@@ -255,8 +275,7 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 	}
 
 	private void add(String name) {
-		form.setVisible(false);
-		another.setVisible(true);
+		closeForm();
 		model.add((String) attribute.getSelectedItem(), name);
 		(ask.isEnabled() ? ask : another).requestFocusInWindow(); // the fields are gone
 	}

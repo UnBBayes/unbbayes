@@ -254,6 +254,12 @@ public class AskBothPageTest extends OwnTablesCase {
 			}
 			return all.toString();
 		}));
+		press("askBothThing", KeyEvent.VK_ESCAPE);
+		assertFalse(on(() -> Ui.named(w, "askBothForm").isVisible()));
+		click("newQuestion");
+		click("closeQuestion");
+		assertFalse(on(() -> Ui.named(w, "askBothForm").isVisible()));
+		click("newQuestion");
 		pick("askBothAttribute", "Weather");
 		assertEquals("r2's is given", Arrays.asList("r1"), matches());
 		assertEquals("1 matches. Choose it, or press Enter.", text("askBothFound"));

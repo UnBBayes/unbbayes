@@ -150,7 +150,7 @@ It asks `mebn-learning ask` about one column of one row of the user's tables (#3
 The program gives its reasons for no answer as text, and `AskWords` puts those it knows in the user's words. `AskPageTest` holds those patterns against the program's sources, so a
 change there fails here.
 
-### The *Review* and *Compare* pages of a check of the learner
+### The *Review*, *Ask* and *Compare* pages of a check of the learner
 
 They show how a finished `e2e` run differs from the model it started from (#3024), from the `report.json` in its folder
 ([format](../../python/mebn-learning/docs/comparison-report.md)).
@@ -163,6 +163,9 @@ They show how a finished `e2e` run differs from the model it started from (#3024
 - `CheckReviewPage` draws them with `ModelPicture`, or lists them. `ModelPicture.Look` has the line and the colour of each result. Arcs of one attribute with different results never share a lane.
   An arc between neighbours in a table goes straight from one to the other, and one from an attribute to itself hangs below it, so the channels between the tables stay clear.
   An arc that can't be learned and has an end without a card is only in the words: at its child, and counted in a note. The legend counts what the picture has.
+- `AskBothModel` has the questions of *Ask*: those of the report with its answers, and the user's own. `AskCommand` puts one to both models with `mebn-learning ask-both`
+  ([page](../../python/mebn-learning/docs/ask-both.md)), which also chooses the evidence. What the population gives isn't on the list, because the command refuses it. `AskBothWords` makes the
+  sentences, and `AskBothPage` shows them.
 
 `src/test/resources/compare` has the report of a real run on the vehicle model with 400 objects, and its mapping without the entities.
 
