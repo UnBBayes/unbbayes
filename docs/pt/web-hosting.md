@@ -22,12 +22,12 @@ Em resumo:
    serviço à parte, `unbbayes-web-gate`, com um banco vazio que some junto com ele. Os testes que criam redes rodam nele, e não no banco
    dos visitantes. Depois, apague-o: `PROJECT=unbbayes GATE_DROP=1 deploy/cloudrun/deploy.sh`. A conta de serviço dele é criada uma
    vez e não recebe nenhum papel; veja os comandos em [The gate copy](../developer/web-hosting.md#the-gate-copy) (em inglês).
-7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
-   cria uma revisão com **0% do tráfego** na tag `v110` do Cloud Run, com as configurações da revisão atual (banco
+7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
+   cria uma revisão com **0% do tráfego** na tag `v120` do Cloud Run, com as configurações da revisão atual (banco
    incluído, sem digitar nada dele), e mostra a URL da tag. Ele também põe essa URL em
    `UNBBAYES_WEB_ALLOWED_ORIGINS`; sem isso, o WebSocket do editor recebe 403 na prévia. Rode nela o portão de
    lançamento da web; ela usa o banco de produção, então só fluxos que não criam redes. Pelo menos 60 minutos
-   depois, com o "vai", `PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
+   depois, com o "vai", `PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
    mostra a linha para voltar à revisão anterior. O build usa BuildKit (`DOCKER_BUILDKIT=1`), porque o
    `FROM --platform=$BUILDPLATFORM` do `web/Dockerfile` não funciona no builder clássico.
    **`LIVE_DATABASE=1` deixa a nova versão iniciar no banco de produção,** e as migrações dela o alteram na hora, antes de

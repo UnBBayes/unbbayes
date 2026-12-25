@@ -47,6 +47,7 @@ A Web 1.1.0 também tem estes limites. A próxima versão Web com o Core 4.53.0 
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
 - **Uma opção que a evidência exclui** mostra utilidade esperada 0 e pode ser marcada como a melhor (#3490). Confira se a opção é possível com as suas evidências.
 - **Várias decisões em aberto.** As utilidades esperadas podem estar erradas, com evidência (#3528) e às vezes sem (#3531). Tome as decisões na ordem delas e informe o que já se sabe em cada momento.
+- **Descartar uma opção de uma decisão** é recusado, com a mensagem de que a evidência é improvável demais (#3675), embora restem outras opções. Nenhum número errado aparece. Em vez disso, escolha uma opção.
 - **Uma utilidade sem ligação com uma decisão** não é contada (#3491). A melhor opção continua a mesma.
 - **Avaliação:** um estado do alvo que não pode acontecer conta como nunca reconhecido, então a PCC fica baixa demais, e o método exato falha (#3803). Remova esse estado antes.
 

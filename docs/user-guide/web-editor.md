@@ -48,6 +48,7 @@ Web 1.1.0 has these limits too. The next Web release on Core 4.53.0 is planned t
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
 - **An option that the evidence rules out** shows an expected utility of 0 and can be marked as the best one (#3490). Check whether the option is possible with your evidence.
 - **Several open decisions.** Expected utilities can be wrong, with evidence (#3528) and sometimes without (#3531). Make the decisions in their order, and enter what is known by then.
+- **Ruling out one option of a decision** is refused with a message that the evidence is too improbable (#3675), although other options are left. No wrong number is shown. Choose an option instead.
 - **A utility with no connection to a decision** isn't counted (#3491). The best option stays the same.
 - **Evaluation:** a target state that can't happen counts as never recognized, so the PCC is too low, and the exact method fails (#3803). Remove that state first.
 
