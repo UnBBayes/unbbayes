@@ -81,6 +81,15 @@ Leva cerca de 20 segundos. A maior parte são as perguntas do relatório, cada u
 processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos saem iguais, byte a
 byte, menos o `cost.json`, o `events.jsonl` e a pasta `logs/`, que guardam os tempos.
 
+**Parou antes do fim?** Depois de um Ctrl+C, de uma queda ou de reiniciar o computador, dê o mesmo comando de novo com `--continue`:
+
+```sh
+uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json --seed 7 --out vi-run --continue
+```
+
+Ele mantém os passos que já tinham terminado e segue dali, e os resultados são os mesmos que sem a parada. As entradas, a semente e as opções têm de ser as
+mesmas; se não forem, ele diz o que mudou e para ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#going-on-after-a-stop), em inglês).
+
 ## 2. O que ele gerou
 
 | passo | o que fez | onde |

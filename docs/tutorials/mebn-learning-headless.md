@@ -78,6 +78,15 @@ It takes about 20 seconds. Most of it is the questions of the report, each asked
 process. Run it again with the same seed into another folder and every file is the same,
 byte for byte, except `cost.json`, `events.jsonl` and `logs/`, which hold the times.
 
+**Did it stop before the end?** After Ctrl+C, a crash or a restart, give the same command again with `--continue`:
+
+```sh
+uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json --seed 7 --out vi-run --continue
+```
+
+It keeps the steps that were finished and goes on from there, and the results are the same as without the stop. The inputs, the seed and the options have to
+be the same, otherwise it says what differs and stops ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#going-on-after-a-stop)).
+
 ## 2. What it made
 
 | step | what it did | where |
