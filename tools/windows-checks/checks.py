@@ -31,7 +31,7 @@ def environment() -> dict[str, str]:
     """A Windows user whose folder has a space and an accent, and a PATH without Python or uv."""
     e = {k: v for k, v in os.environ.items() if not k.upper().startswith(("UV_", "PYTHON", "MEBN_", "UNBBAYES_", "PIP"))}
     windows = os.environ["SystemRoot"]
-    git = Path(shutil.which("git") or "").parent
+    git = Path(os.environ["ProgramFiles"]) / "Git" / "cmd"  # what Git's installer puts on PATH
     e.update(
         USERPROFILE=str(USER), HOME=str(USER), APPDATA=str(USER / "AppData/Roaming"), LOCALAPPDATA=str(USER / "AppData/Local"),
         JAVA_HOME=os.environ["JAVA_HOME"], PYTHONUTF8="0", UV_PYTHON_PREFERENCE="only-managed",
@@ -178,6 +178,12 @@ LEARN = ("learn-data", "flights", "--choices", "flights-choices.json")
 DATE = ("--date", "flights.time_hour")
 
 
+def there() -> None:
+    """The later parts need the program, also when the update failed."""
+    if not PROGRAM.exists() or VERSION not in run(PROGRAM, "--version")[1]:
+        row("the program had to be installed by hand", False, run(BIN / "uv.exe", "tool", "install", "--force", next(PACKAGES.glob("*.whl")))[1][-300:])
+
+
 def learn_data() -> None:
     code, said = run(PROGRAM, *LEARN, *DATE, "too-early")
     row("updated in the terminal, no setup-java yet: learn-data says what to run and writes nothing", code != 0 and "setup-java" in said and not (WORK / "too-early").exists(), said[-300:])
@@ -259,7 +265,7 @@ def windows() -> None:
 def main() -> int:
     start = time.time()
     prepare()
-    for part in (install, learn_data, ask, tutorials, windows):
+    for part in (install, there, learn_data, ask, tutorials, windows):
         if PARTS and part.__name__ not in PARTS:
             continue
         begun = time.time()

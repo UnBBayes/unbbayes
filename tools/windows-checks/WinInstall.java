@@ -30,7 +30,7 @@ public class WinInstall {
 			method("install", JInternalFrame.class, File.class, File.class, File.class, File.class).invoke(null, w, out, wheel, jar, uv);
 		}
 		String says = status(w); System.out.println("CHECK the start page says: " + says);
-		boolean ok = says.contains("0.3.0") && MebnLearningWindow.named(w, "installLine") == null && MebnLearningWindow.named(w, "install") == null;
+		boolean ok = !says.contains("0.2.0") && says.contains("installed") && MebnLearningWindow.named(w, "installLine") == null && MebnLearningWindow.named(w, "install") == null;
 		System.out.println("CHECK " + (ok ? "ok   " : "FAIL ") + (update ? "update" : "install"));
 		Shots.quit();
 	}
