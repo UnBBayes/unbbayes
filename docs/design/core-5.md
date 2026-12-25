@@ -122,7 +122,7 @@ is one step, so one undo brings all of it back.
 ![After: the start page with recent files and examples](../assets/design/core-5/dark/01-start.png#only-dark)
 
 - It is the first tab and stays there. It has no ×, and ⌘W doesn't close it.
-- *Other kinds of model…* lists what the plug-ins can create, and hides when there are none.
+- *Other kinds of model…* lists what the plug-ins can create. Its last line, *More plug-ins…*, opens [the plug-in manager](plugin-manager.md), so it is there also when no plug-in is.
 - Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
