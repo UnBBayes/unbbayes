@@ -1622,8 +1622,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// the tree is made of the network's own nodes: the nodes of likelihood evidence stay out of it (#3967)
 		List<VirtualNode> kept = takeOutVirtualNodes();
+		Collection<Edge> forcedArcs = getNet().getMarkovArcsToBeForced();
 
 		try {
+			getNet().setMarkovArcsToBeForced(withArcsBetweenParents(kept, forcedArcs));
 
 			// the following code should be equivalent to "getNet().compile()",
 			// but without filling getNet() with garbage related to compilation
@@ -1644,6 +1646,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} catch (Exception e) {
 			restoreVirtualNodes(kept, e);
 			throw new IllegalStateException(e);
+		} finally {
+			getNet().setMarkovArcsToBeForced(forcedArcs);
 		}
 
 		for (IInferenceAlgorithmListener listener : this
@@ -1695,8 +1699,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		if (isToKeep) {
 			for (Node node : getNet().getNodes()) {
-				// without a parent, the node that the evidence was on is gone, and the evidence with it
-				if (virtualNodes.contains(node) && !node.getParentNodes().isEmpty()) {
+				if (virtualNodes.contains(node) && hasAllParents(node)) {
 					kept.add(new VirtualNode((ProbabilisticNode) node));
 				}
 			}
@@ -1704,6 +1707,48 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		clearVirtualNodes();
 		initInternalIdentificators(); // they follow the order of the nodes
 		return kept;
+	}
+
+	/** @return false if the node that the evidence was on, or one of its condition, was deleted: the evidence is gone with it */
+	private boolean hasAllParents(INode virtualNode) {
+		Collection<IRandomVariable> parts = getVirtualNodesToCliquesAndSeparatorsMap().get(virtualNode);
+		int parents = virtualNode.getParentNodes().size();
+		return parts instanceof PartsOfVirtualNode ? parents == ((PartsOfVirtualNode) parts).parents : parents > 0;
+	}
+
+	/** The clique and the separator of a virtual node, and how many parents it had when it was added. */
+	private static final class PartsOfVirtualNode extends HashSet<IRandomVariable> {
+		private static final long serialVersionUID = 1L;
+		private final int parents;
+
+		PartsOfVirtualNode(Collection<IRandomVariable> cliqueAndSeparator, int parents) {
+			super(cliqueAndSeparator);
+			this.parents = parents;
+		}
+	}
+
+	/**
+	 * Evidence with a condition needs a clique with all its nodes. The user may have deleted the arc between them, and the virtual
+	 * node isn't there to join them, so they get an arc for the compilation, as the parents of any other node.
+	 * @param forcedArcs the arcs that are forced already; may be null, and isn't changed
+	 */
+	private Collection<Edge> withArcsBetweenParents(List<VirtualNode> kept, Collection<Edge> forcedArcs) {
+		List<Edge> arcs = new ArrayList<Edge>();
+		if (forcedArcs != null) {
+			arcs.addAll(forcedArcs);
+		}
+		for (VirtualNode each : kept) {
+			for (int i = 1; i < each.parents.size(); i++) {
+				for (int j = 0; j < i; j++) {
+					Node one = (Node) each.parents.get(j);
+					Node other = (Node) each.parents.get(i);
+					if (getNet().hasEdge(one, other) < 0 && getNet().hasEdge(one, other, arcs) < 0) {
+						arcs.add(new Edge(one, other));
+					}
+				}
+			}
+		}
+		return arcs.isEmpty() ? forcedArcs : arcs;
 	}
 
 	/** Adds the virtual nodes to the new junction tree, each in a clique of its own. Like all findings, theirs are gone. */
@@ -3950,7 +3995,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// register new virtual node (so that it can be removed later)
 		this.getVirtualNodesToCliquesAndSeparatorsMap().put(virtualNode,
-				sepAndCliqueSet);
+				new PartsOfVirtualNode(sepAndCliqueSet, parentNodes.size()));
 	}
 
 	/**

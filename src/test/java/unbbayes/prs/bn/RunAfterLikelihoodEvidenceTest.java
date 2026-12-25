@@ -44,8 +44,7 @@ public class RunAfterLikelihoodEvidenceTest {
 			node.setName("N" + i);
 			node.appendState("yes");
 			node.appendState("no");
-			PotentialTable table = node.getProbabilityFunction();
-			table.addVariable(node);
+			node.getProbabilityFunction().addVariable(node);
 			net.addNode(node);
 			if (i > 0) {
 				net.addEdge(new Edge(net.getNode("N" + (i - 1)), node));
@@ -53,13 +52,18 @@ public class RunAfterLikelihoodEvidenceTest {
 			if (i > 1 && random.nextBoolean()) {
 				net.addEdge(new Edge(net.getNode("N" + (i - 2)), node));
 			}
-			for (int cell = 0; cell < table.tableSize(); cell += 2) {
-				float yes = .1f + .8f * random.nextFloat();
-				table.setValue(cell, yes);
-				table.setValue(cell + 1, 1 - yes);
-			}
+			fill(node, random);
 		}
 		return net;
+	}
+
+	private static void fill(ProbabilisticNode node, Random random) {
+		PotentialTable table = node.getProbabilityFunction();
+		for (int cell = 0; cell < table.tableSize(); cell += 2) {
+			float yes = .1f + .8f * random.nextFloat();
+			table.setValue(cell, yes);
+			table.setValue(cell + 1, 1 - yes);
+		}
 	}
 
 	private static ProbabilisticNode node(ProbabilisticNetwork net, int index) {
@@ -186,29 +190,76 @@ public class RunAfterLikelihoodEvidenceTest {
 		return algorithm;
 	}
 
-	/** The evidence of a deleted node goes with it, and the evidence of the other nodes stays. */
+	/**
+	 * The evidence of a deleted node goes with it, also if it depends on a node that is still there, and so does evidence that
+	 * depends on the deleted node. The evidence of the other nodes stays.
+	 */
 	@Test
 	public void theListenerForgetsTheEvidenceOfADeletedNode() throws Exception {
+		for (int deleted : new int[] { 0, NODES - 1 }) { // N4 depends on N3, and N1 on N0
+			for (int conditional = 0; conditional < 2; conditional++) {
+				int on = conditional == 1 && deleted == 0 ? 1 : deleted;
+				ProbabilisticNetwork net = network(1);
+				ProbabilisticNetwork fresh = network(1);
+				JunctionTreeAlgorithm algorithm = withListener(new JunctionTreeAlgorithm(net));
+				algorithm.run();
+				enter(net, on, conditional == 0 ? new float[] { .2f, .9f } : new float[] { .2f, .9f, .8f, .1f });
+				enter(net, 2, new float[] { .7f, .3f });
+				algorithm.propagate();
+				JunctionTreeAlgorithm right = new JunctionTreeAlgorithm(fresh);
+				for (ProbabilisticNetwork each : new ProbabilisticNetwork[] { net, fresh }) {
+					each.removeNode(node(each, deleted));
+					for (Node node : each.getNodes()) { // a child of the deleted node has a smaller table now
+						if (each.getNodeIndex(node.getName()) < NODES - 1) {
+							fill((ProbabilisticNode) node, new Random(node.getName().hashCode()));
+						}
+					}
+				}
+				algorithm.run();
+				algorithm.propagate();
+				right.run();
+				enter(fresh, 2, new float[] { .7f, .3f });
+				right.propagate();
+				String what = "N" + deleted + " deleted, evidence on N" + on + (conditional == 0 ? "" : " with a condition");
+				for (int i = 0; i < NODES; i++) {
+					if (i != deleted) {
+						assertEquals(what + ", N" + i, node(fresh, i).getMarginalAt(0), node(net, i).getMarginalAt(0), 1e-4);
+					}
+				}
+				assertEquals(what + ": the evidence node of N2 is left", NODES, net.getNodeCount());
+			}
+		}
+	}
+
+	/** Without the arc between its two nodes, evidence with a condition is what keeps them in one clique. */
+	@Test
+	public void theListenerKeepsEvidenceWithAConditionWhenItsArcIsDeleted() throws Exception {
 		ProbabilisticNetwork net = network(1);
-		ProbabilisticNetwork fresh = network(1);
+		for (int i = 2; i < NODES; i++) {
+			net.removeNode(node(net, i));
+		}
 		JunctionTreeAlgorithm algorithm = withListener(new JunctionTreeAlgorithm(net));
 		algorithm.run();
-		enter(net, NODES - 1, new float[] { .2f, .9f });
-		enter(net, 0, new float[] { .7f, .3f });
+		enter(net, 1, new float[] { .9f, .2f, .1f, .5f });
 		algorithm.propagate();
-		net.removeNode(node(net, NODES - 1));
-		algorithm.run();
-		algorithm.propagate();
-
-		fresh.removeNode(node(fresh, NODES - 1));
-		JunctionTreeAlgorithm right = new JunctionTreeAlgorithm(fresh);
-		right.run();
-		enter(fresh, 0, new float[] { .7f, .3f });
-		right.propagate();
-		for (int i = 0; i < NODES - 1; i++) {
-			assertEquals("N" + i, node(fresh, i).getMarginalAt(0), node(net, i).getMarginalAt(0), 1e-4);
+		net.removeEdge(net.getEdge(node(net, 0), node(net, 1)));
+		node(net, 0).getProbabilityFunction().setValue(0, .4f);
+		node(net, 0).getProbabilityFunction().setValue(1, .6f);
+		node(net, 1).getProbabilityFunction().setValue(0, .3f);
+		node(net, 1).getProbabilityFunction().setValue(1, .7f);
+		// by hand: yes/yes, yes/no, no/yes, no/no (N0/N1)
+		double yesYes = .4 * .3 * .9;
+		double yesNo = .4 * .7 * .2;
+		double noYes = .6 * .3 * .1;
+		double noNo = .6 * .7 * .5;
+		double sum = yesYes + yesNo + noYes + noNo;
+		for (int run = 1; run <= 2; run++) {
+			algorithm.run();
+			algorithm.propagate();
+			assertEquals("run " + run + ", N0", (yesYes + yesNo) / sum, node(net, 0).getMarginalAt(0), 1e-4);
+			assertEquals("run " + run + ", N1", (yesYes + noYes) / sum, node(net, 1).getMarginalAt(0), 1e-4);
+			assertEquals("the arc for the compilation is gone", null, net.getMarkovArcsToBeForced());
 		}
-		assertEquals("one evidence node", NODES, net.getNodeCount());
 	}
 
 	/** A compilation that fails changes nothing, and the next one without the listener removes the evidence as always. */
@@ -217,7 +268,7 @@ public class RunAfterLikelihoodEvidenceTest {
 		ProbabilisticNetwork net = network(2);
 		JunctionTreeAlgorithm algorithm = withListener(new JunctionTreeAlgorithm(net));
 		algorithm.run();
-		enter(net, 2, new float[] { .2f, .9f });
+		enter(net, 2, new float[] { .2f, .9f, .6f, .1f }); // with a condition
 		algorithm.propagate();
 		List<String> before = names(net);
 		float yes = node(net, 0).getProbabilityFunction().getValue(0);
