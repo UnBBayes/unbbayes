@@ -109,9 +109,9 @@ What waits is always a set that works together. UnBBayes checks the whole set be
 
 People do have files there. The tutorials open models in a plug-in's `examples` folder, and *Save* writes there. Markov logic networks can read its database settings from its own folder.
 
-- Before a folder goes, by *Remove*, *Update*, *Go back* or the clean-up of an older copy, UnBBayes looks for files that were added or changed since the installation. It moves them to
+- **Nothing in this window deletes a file that the user made or changed.** Before a folder goes, by *Remove*, *Update*, *Go back* or the clean-up of an older copy, UnBBayes looks for files that were added or changed since the installation. It moves them to
   `~/.unbbayes/kept/<plug-in>-<version>`, and the row says *2 files of yours in its folder were kept.* with **Show the files**.
-- For a copy added by hand there is nothing to compare with. The whole folder is moved there.
+- When UnBBayes can't tell, as for a copy added by hand, it moves the whole folder there, and the row names the place.
 - UnBBayes never deletes anything in `kept`.
 
 ## When something is wrong
@@ -124,14 +124,22 @@ opens the manager at *Need your attention*. A plug-in for which UnBBayes knows n
 ![The message at the start: five plug-ins need a newer version, four have one](../assets/design/plugin-manager/light/08-refused.png#only-light)
 ![The message at the start: five plug-ins need a newer version, four have one](../assets/design/plugin-manager/dark/08-refused.png#only-dark)
 
-- **An old copy of a plug-in that now comes with UnBBayes isn't named,** for example MEBN 1.24.0 in the user's folder: MEBN 2.0.0 is in use, and there is nothing to do. This is the rule of
-  [#3421](https://github.com/UnBBayes/unbbayes/issues/3421), and it narrows the words of [#2395](https://github.com/UnBBayes/unbbayes/issues/2395). Its row under *Supported* says so quietly, with **Remove 1.24.0**.
+**Which plug-ins the message names,** at this start and at every other one ([the Uber TL's rule](https://github.com/UnBBayes/unbbayes/pull/3915#issuecomment-8049792964), for each plug-in, over both folders):
+
+| What UnBBayes finds | Message at the start | Row in the window |
+|---|---|---|
+| The newest copy is in use, and an older one is left out, also one made for UnBBayes 4. Example: MEBN 1.24.0 in the user's folder, and 5.0 brings 2.0.0 | Not named, not counted | In its usual group: the older copy isn't used, with **Remove 1.24.0** |
+| The newest copy can't be used, and an older one is in use in its place | Named: which one can't be used, why, and which one is in use | The same, under *Need your attention* |
+| No copy can be used | Named once, with its newest version | The same, under *Need your attention* |
+
+A plug-in that needs a refused one is in the last row only if no usable copy of the one it needs is there. This narrows *every refused plug-in* in [#2395](https://github.com/UnBBayes/unbbayes/issues/2395). The console still has a line for each copy.
+
 - **Plug-ins in the folder of the old UnBBayes aren't seen.** Until now the guides said to unzip a plug-in inside the UnBBayes folder, and 5.0 comes in a new one. UnBBayes doesn't search the disk for the old one. *What's new* and the
   migration guide ([#1050](https://github.com/UnBBayes/unbbayes/issues/1050)) say in one line: *Plug-ins that you had put in the old UnBBayes folder: add them again under Plugins › Manage plug-ins… › More plug-ins.* The install page and the tutorials then use this window, not a ZIP.
 - The message comes back at a start only when the list of plug-ins with a problem has changed. Until then, the menu item shows
   the number: *Manage plug-ins… (5)*.
 - Without internet, the right side is empty and the blue button is **Manage plug-ins…**.
-- Other problems, such as a missing plug-in, use the same message, titled *{0} plug-ins can't be used*, with the reason under each name. There is never a second
+- Other problems, such as a missing plug-in or a newest copy that can't be used, are in the same message, with the reason under each name. Its title is then *{0} plug-ins need your attention*. There is never a second
   message at the same start.
 
 ### Too old, too new, and two versions
@@ -143,7 +151,7 @@ opens the manager at *Need your attention*. A plug-in for which UnBBayes knows n
 - **Two versions of one plug-in** ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)): the newest is in use, wherever it is. That isn't a problem, so the plug-in stays in its usual group. A line says which copy isn't used, and the button removes that one. The manager removes
   older copies that it installed itself, so this line is for copies added by hand.
 - **The same version twice:** the one in UnBBayes' own folder is in use. The line says *It is installed twice. One is enough.*
-- **The newest needs a newer UnBBayes:** the row says which version it needs and which one is in use instead.
+- **The newest needs a newer UnBBayes:** the row and the message at the start say which version it needs and which one is in use instead.
 - A newer version that needs a newer UnBBayes is never offered as an update. The row of the plug-in says *2.2.0 needs UnBBayes 5.1*, with a
   link to the download page.
 - **A plug-in unzipped by hand into UnBBayes' own folder** is *Added by hand* too, because UnBBayes knows what was in its download. When that folder can't be written to, **Remove** is off, and the row says *It is in the program's folder:* with
@@ -309,7 +317,7 @@ The window. What the pictures show isn't repeated here.
 | Problem | Made for UnBBayes {0}, so it isn't in use. | Feito para o UnBBayes {0}, por isso não está em uso. |
 | Problem | It didn't start. Remove it and install it again. | Não iniciou. Remova-o e instale-o de novo. |
 | Problem | It and {0} need each other, so neither can start. Tell its author. | Ele e {0} precisam um do outro, por isso nenhum inicia. Avise o autor. |
-| Message | {0} plug-ins can't be used | {0} plug-ins não podem ser usados |
+| Message | {0} plug-ins need your attention | {0} plug-ins precisam de atenção |
 | Message | {0} changes couldn't be made | {0} mudanças não puderam ser feitas |
 | Message | ask its author | peça ao autor |
 
@@ -373,5 +381,5 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 |---|---|---|
 | 1 | The published list and the file of names; the start message in two languages | A 5.0 with five 4.x plug-ins shows one message that names all five, in English and Portuguese. With an old MEBN in the user's folder as well, the message still names five. The check fails when the list and a published ZIP differ |
 | 2 | The window: both views, search, install, update, Update all, remove, undo, restart | From that same 5.0, *Update all* and one restart leave every plug-in that has a 5.0 version in use. The test uses a local server, not GitHub |
-| 3 | The things that go wrong: no internet, a wrong file, a full disk, two versions, too new, plug-ins that need each other, a change that fails at the restart, the user's own files | One test for each row of *Other states* and of *Plug-ins that need each other*, and for each problem sentence. A changed file is never unpacked. A ZIP with a name that points outside is refused. A model saved in a plug-in's `examples` is in `kept` after *Remove*, *Update* and *Go back* |
+| 3 | The things that go wrong: no internet, a wrong file, a full disk, two versions, too new, plug-ins that need each other, a change that fails at the restart, the user's own files | One test for each row of *Other states* and of *Plug-ins that need each other*, and for each problem sentence. A changed file is never unpacked. A ZIP with a name that points outside is refused. A model saved in a plug-in's `examples` is in `kept` after *Remove*, *Update*, *Go back* and the clean-up of an older copy, with a test for each. One test for each row of the table of what the message names |
 | 4 | Pictures and pages in English and Portuguese: *Install a plug-in*, the tutorials that say to unzip, *What's new*, the migration guide ([#1050](https://github.com/UnBBayes/unbbayes/issues/1050)) | The product designer has seen real pictures, light and dark, in both languages, also at 200% text |
