@@ -28,7 +28,7 @@ import unbbayes.draw.CanvasPalette;
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
  * thread, like every Swing component.
  * <p>
- * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
+ * <b>Not yet public API:</b> in Core 4.x only the choice <i>Values</i> of a node uses it (#2804), and it may change until MEBN 2.0 ships.
  */
 public class ViewSwitch extends PartRow {
 

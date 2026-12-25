@@ -2011,6 +2011,7 @@ public class GraphPane extends UCanvas {
 
 	/** Undoes the last recorded edit, if any; does nothing in compiled mode. */
 	public void undo() {
+		applyTypedText(); // it is the last thing the user did
 		if (canUndo()) {
 			try {
 				undoManager.undo();
@@ -2023,8 +2024,16 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	private void applyTypedText() {
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		if (screen != null) {
+			screen.applyTypedText();
+		}
+	}
+
 	/** Redoes the last undone edit, if any; does nothing in compiled mode. */
 	public void redo() {
+		applyTypedText();
 		if (canRedo()) {
 			try {
 				undoManager.redo();
@@ -2112,7 +2121,7 @@ public class GraphPane extends UCanvas {
 		return true;
 	}
 
-	private static String text(String key, Object... arguments) {
+	static String text(String key, Object... arguments) {
 		return java.text.MessageFormat.format(resource.getString(key), arguments);
 	}
 
@@ -2152,6 +2161,23 @@ public class GraphPane extends UCanvas {
 		} catch (NumericModelException e) {
 			tellRefused("nothingChangedTitle", notCalculated(e, nodes));
 			return false;
+		}
+	}
+
+	/**
+	 * Makes a change of a numeric node (issue #2804) and records it as one step.
+	 * @param change does it, with what to run after each undo and redo, and returns the step, or null if nothing changed
+	 * @return null, or why nothing was changed
+	 */
+	String recordNumberChange(java.util.function.Function<Runnable, UndoableEdit> change) {
+		try {
+			UndoableEdit edit = change.apply(afterUndoOrRedo);
+			if (edit != null) {
+				undoManager.addEdit(edit);
+			}
+			return null;
+		} catch (NumericModelException e) {
+			return notCalculated(e, controller.getGraph().getNodes());
 		}
 	}
 
@@ -2280,7 +2306,16 @@ public class GraphPane extends UCanvas {
 					Collections.singletonList(node), Collections.<Edge> emptyList());
 			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
 					resource.getString("addNodeEdit"), afterUndoOrRedo));
+			addedHere.add(node);
 		}
+	}
+
+	/** The nodes that the user added with a tool, so that nobody has typed their first table. */
+	private final java.util.Set<Node> addedHere = Collections.newSetFromMap(new java.util.IdentityHashMap<Node, Boolean>());
+
+	/** @return whether the user added this node here, with a tool: not from a file, not pasted */
+	boolean isAddedHere(Node node) {
+		return addedHere.contains(node);
 	}
 
 	/**
@@ -2344,7 +2379,7 @@ public class GraphPane extends UCanvas {
 		tellRefused(titleKey, text(messageKey, edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
 	}
 
-	private void tellRefused(String titleKey, String message) {
+	void tellRefused(String titleKey, String message) {
 		if (refusalHandler != null) {
 			refusalHandler.accept(resource.getString(titleKey), message);
 		}
@@ -2590,6 +2625,11 @@ public class GraphPane extends UCanvas {
 	 * what undo changed. Falls back to the plain refresh if the node is not on the canvas.
 	 */
 	private void afterNodeEditUndoneOrRedone(Node node) {
+		selectAndShow(node);
+	}
+
+	/** Selects this node alone and shows its table, name and description. */
+	void selectAndShow(Node node) {
 		if (controller != null) {
 			controller.unselectAll();
 		}

@@ -419,6 +419,13 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
+	/** Applies text that was typed in a field of the node that is shown, as when the field is left (issue #2804). */
+	void applyTypedText() {
+		if (pnEditionPane != null) {
+			pnEditionPane.getNumbers().applyTypedText();
+		}
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}
@@ -899,8 +906,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	}
 	
 	public void setAddRemoveStateButtonVisible(boolean visible) {
-		pnEditionPane.getBtnAddState().setVisible(visible);
-		pnEditionPane.getBtnRemoveState().setVisible(visible);
+		// the steps of a number that is edited here aren't states to add or remove (issue #2804)
+		boolean shown = visible && !pnEditionPane.getNumbers().isEditable(pnEditionPane.getTableOwner());
+		pnEditionPane.getBtnAddState().setVisible(shown);
+		pnEditionPane.getBtnRemoveState().setVisible(shown);
 	}
 
 	/**

@@ -1267,6 +1267,9 @@ public class UnBBayesFrame extends JFrame {
 	 * @return null if it was saved; empty if the user cancelled; else what went wrong
 	 */
 	private String writeModule(UnBBayesModule currentWindow, File file, List<File> own) {
+		if (currentWindow instanceof NetworkWindow) {
+			((NetworkWindow) currentWindow).applyTypedText();
+		}
 		try {
 			BaseIO io = currentWindow.getIO();
 			try {

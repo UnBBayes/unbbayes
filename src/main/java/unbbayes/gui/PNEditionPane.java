@@ -122,6 +122,10 @@ public class PNEditionPane extends JPanel {
 
 	private final JLabel lblName;
 
+	private final JLabel lblValues;
+
+	private final Component gapAfterValues = javax.swing.Box.createHorizontalStrut(16);
+
 	private final JLabel lblDescription;
 
 	private final JButton btnEvaluate;
@@ -178,9 +182,13 @@ public class PNEditionPane extends JPanel {
 			.newInstance().getBundle(
 					unbbayes.gui.resources.GuiResources.class.getName());
 
+	/** What the values of the node are, states or a number, and its distribution (issue #2804). */
+	private final NumberEditing numbers;
+
 	public PNEditionPane(NetworkWindow _netWindow, NetworkController _controller) {
 		super();
 		this.netWindow = _netWindow;
+		this.numbers = new NumberEditing(_netWindow);
 		this.controller = _controller;
 		this.setLayout(new BorderLayout());
 		
@@ -266,6 +274,13 @@ public class PNEditionPane extends JPanel {
 
 		jtbState.addSeparator();
 		jtbState.addSeparator();
+
+		lblValues = new JLabel(resource.getString("valuesLabel") + " ");
+		lblValues.setLabelFor(numbers.getValues());
+		jtbState.add(lblValues);
+		jtbState.add(numbers.getValues());
+		jtbState.add(gapAfterValues);
+		setNodeOfNumbers(null); // no node is shown yet
 
 		jtbState.add(btnAddState);
 		jtbState.add(btnRemoveState);
@@ -368,6 +383,9 @@ public class PNEditionPane extends JPanel {
 					return; // one compilation at a time (issue #121)
 				}
 				checkIfFilterIsOn();
+				if (numbers.showsUnfinished()) {
+					return; // a field has text that isn't a number yet (issue #2804)
+				}
 				new CompilationThread(controller, netWindow);
 
 			}
@@ -915,7 +933,16 @@ public class PNEditionPane extends JPanel {
 
 		// ajusting divider's locationint location =
 		// table.getPreferredSize().height + centerPanel.getDividerSize() + 30;
-		this.fitCPFDividerLocationToComponent(table.getTable());
+		if (numbers.isEditable(tableOwner)) {
+			// all fields, and at least half of the window for the network
+			int height = Math.min(cpfPane.getPreferredSize().height, Math.max(netWindow.getHeight() / 2, 0));
+			if (height > centerPanel.getDividerLocation()) {
+				centerPanel.setDividerLocation(height);
+				centerPanel.setLastDividerLocation(height);
+			}
+		} else {
+			this.fitCPFDividerLocationToComponent(table.getTable());
+		}
 	}
 
 	/**
@@ -962,11 +989,15 @@ public class PNEditionPane extends JPanel {
 		final JTabbedPane ret = tabs;
 		final Node tableOwner = node;
 
-		// initializing pane with the basic discrete node's JTable
-		ret.addTab(this.resource.getString("CPFTableTitle"),
-				iconController.getTableIcon(), 
-				this.getCPTPane(),
-				this.resource.getString("CPFTableToolTip"));
+		if (numbers.isEditable(node)) { // a number has a distribution where the others have a table (issue #2804)
+			ret.addTab(resource.getString("distributionTab"), null, numbers.buildPanel(), resource.getString("distributionTabToolTip"));
+		} else {
+			// initializing pane with the basic discrete node's JTable
+			ret.addTab(this.resource.getString("CPFTableTitle"),
+					iconController.getTableIcon(), 
+					this.getCPTPane(),
+					this.resource.getString("CPFTableToolTip"));
+		}
 
 		// getting singleton instance of plugin manager
 		CoreCPFPluginManager cpfManager = CoreCPFPluginManager.newInstance();
@@ -1201,6 +1232,18 @@ public class PNEditionPane extends JPanel {
 		return tableOwner;
 	}
 
+	/** Applies what was typed for the node before, and shows <i>Values</i> for this one. */
+	private void setNodeOfNumbers(Node node) {
+		numbers.setNode(node);
+		lblValues.setVisible(numbers.getValues().isVisible());
+		gapAfterValues.setVisible(numbers.getValues().isVisible());
+	}
+
+	/** @return the part of this pane that edits numbers */
+	NumberEditing getNumbers() {
+		return numbers;
+	}
+
 	/**
 	 * Switches off what can't be done with a node whose table is calculated from a distribution, with the reason as tooltip
 	 * (issue #3483). The cells that can't be edited come from {@link CptTableModel}.
@@ -1227,7 +1270,7 @@ public class PNEditionPane extends JPanel {
 		empty.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 		this.table = new GUIPotentialTableImpl(empty);
 		this.table.getTopComponent().setPreferredSize(new Dimension(150, 50));
-		this.tableOwner = null;
+		setTableOwner(null);
 		showWhatIsCalculated(null);
 		this.cpfPane = null;
 		// keep the divider where the user left it
@@ -1240,6 +1283,7 @@ public class PNEditionPane extends JPanel {
 
 	public void setTableOwner(Node node) {
 		this.tableOwner = node;
+		setNodeOfNumbers(node); // every kind of node comes through here, also one with a panel of its own
 	}
 
 	/**
