@@ -112,7 +112,8 @@ People do have files there. The tutorials open models in a plug-in's `examples` 
 - **Nothing in this window deletes a file that the user made or changed.** Before a folder goes, by *Remove*, *Update*, *Go back* or the clean-up of an older copy, UnBBayes looks for files that were added or changed since the installation. It moves them to
   `~/.unbbayes/kept/<plug-in>-<version>`, and the row says *2 files of yours in its folder were kept.* with **Show the files**.
 - When UnBBayes can't tell, as for a copy added by hand, it moves the whole folder there, and the row names the place.
-- UnBBayes never deletes anything in `kept`.
+- **A kept model has to open.** An OOBN or MSBN example is a folder with one file for each class or section. So when a file in a folder inside `examples` was added or changed, that whole folder is kept, and not only the file.
+- **Nothing in `kept` is written over.** When `<plug-in>-<version>` is already there, the next one is `<plug-in>-<version>-2`, then `-3`. UnBBayes never deletes anything in `kept`.
 
 ## When something is wrong
 
@@ -160,8 +161,12 @@ A plug-in that needs a refused one is in the last row only if no usable copy of 
 
 ### A change that fails at the restart
 
-The files are exchanged when UnBBayes starts, before any plug-in is loaded. When a file is in use or can't be written, that plug-in and those that need it stay as they were, and work. The start message
-says so, in the same window as other problems: *1 change couldn't be made*, with the reason under the name. The change isn't lost: UnBBayes tries it again at each start, until it works or the user clicks **Don't update** (or **Don't install**,
+The files are exchanged when UnBBayes starts, before any plug-in is loaded. When a file is in use or can't be written, that plug-in and those that need it stay as they were, and work. There is one window at the start, not two:
+
+- After **Restart UnBBayes**, this window opens anyway and says it under *Not changed*. The start message doesn't come.
+- After **Later**, the start message says it, together with other problems: *1 change couldn't be made*, with the reason under the name.
+
+ The change isn't lost: UnBBayes tries it again at each start, until it works or the user clicks **Don't update** (or **Don't install**,
 **Don't remove**). It is under *Not changed* until then.
 
 **With a second UnBBayes open,** the changes can't be made safely. **Restart UnBBayes** is then off, and the strip says *Close the other UnBBayes first.* When the last one is closed and UnBBayes is started again, the changes are made.
@@ -271,13 +276,30 @@ These names are used everywhere: in this window, in the release notes, in the do
 | `unbbayes.prs.sbn.plugin` | **Subjective networks** · Beliefs that also say how much data is behind them. | **Redes subjetivas** · Crenças que também dizem quantos dados há por trás delas. |
 | `unbbayes.model.umpst` | **UMP-ST** · Writes down what a MEBN model is for, before you build it. | **UMP-ST** · Registra para que serve um modelo MEBN, antes de construí-lo. |
 
-The window. What the pictures show isn't repeated here.
+The window. What the Portuguese pictures show isn't repeated here.
 
 | Where | English | Português |
 |---|---|---|
 | Menu | Manage plug-ins… | Gerenciar plug-ins… |
+| Group | Not updated | Não atualizado |
+| Group | Not changed | Não alterado |
+| Group | Updating {0} plug-ins | Atualizando {0} plug-ins |
+| Group | After the restart | Depois de reiniciar |
+| Group | Changed at this start | Alterados ao abrir |
+| Buttons | Undo · Restart UnBBayes · Quit UnBBayes · Later | Desfazer · Reiniciar o UnBBayes · Sair do UnBBayes · Depois |
+| Buttons | Cancel · Try again · Tell us · Clear search | Cancelar · Tentar de novo · Avisar · Limpar busca |
+| Foot | What is already updated is kept if you cancel. | O que já foi atualizado fica, se você cancelar. |
+| Foot | Restart to use the changes: {0} updated, {1} new, {2} removed. (a count of zero is left out) | Reinicie para usar as mudanças: {0} atualizados, {1} novos, {2} removidos. |
 | Foot | Checking for updates… | Verificando atualizações… |
 | Foot | Everything is up to date | Tudo está atualizado |
+| Row | Downloading, {0} of {1} MB | Baixando, {0} de {1} MB |
+| Row | Waiting | Na fila |
+| Row | Checked and ready | Verificado e pronto |
+| Row | Updated. Until the restart, {0} is in use. | Atualizado. Até reiniciar, a versão {0} continua em uso. |
+| Row | Installed. It appears after the restart. | Instalado. Aparece depois de reiniciar. |
+| Row | Goes away at the restart. Your files stay. | Sai ao reiniciar. Seus arquivos ficam. |
+| Row | The file that arrived isn't the one we published, so it was deleted. You still have {0}. Try again. If it happens again, tell us. | O arquivo recebido não é o que publicamos, por isso foi apagado. Você continua com a {0}. Tente de novo. Se acontecer outra vez, avise-nos. |
+| Row, a new plug-in | The file that arrived isn't the one we published, so it was deleted. Try again. If it happens again, tell us. | O arquivo recebido não é o que publicamos, por isso foi apagado. Tente de novo. Se acontecer outra vez, avise-nos. |
 | Row | Also installs {0}. | Instala também: {0}. |
 | Row | {0} needs UnBBayes {1}. | A versão {0} precisa do UnBBayes {1}. |
 | Row | Version {0} needs UnBBayes {1}, so {2} is in use. | A versão {0} precisa do UnBBayes {1}, por isso a {2} está em uso. |
@@ -300,12 +322,15 @@ The window. What the pictures show isn't repeated here.
 | Restart | Start it again to use the changes. | Abra-o de novo para usar as mudanças. |
 | Restart | Close the other UnBBayes first. | Feche antes o outro UnBBayes. |
 | After the restart | Installed. Find it under {0}. | Instalado. Está no menu {0}. |
+| After the restart | Updated from {0}. | Atualizado a partir da {0}. |
+| After the restart | Removed. | Removido. |
 | After the restart | Still {0}, because a file was in use. UnBBayes tries again at the next start. | Continua na {0}, porque um arquivo estava em uso. O UnBBayes tenta de novo quando for aberto. |
 | After the restart | {0} files of yours in its folder were kept. · Show the files | {0} arquivos seus que estavam na pasta dele foram guardados. · Mostrar os arquivos |
 | After the restart | Don't update · Don't install · Don't remove | Não atualizar · Não instalar · Não remover |
 | Status bar | {0} plug-ins were changed. Show | {0} plug-ins foram alterados. Mostrar |
 | Start page | More plug-ins… | Mais plug-ins… |
 | Search | No installed plug-in matches “{0}”. · In More plug-ins · In Installed | Nenhum plug-in instalado corresponde a “{0}”. · Em Mais plug-ins · Em Instalados |
+| No internet | UnBBayes can't reach the internet. The plug-ins you have keep working. | O UnBBayes não consegue acessar a internet. Os plug-ins que você tem continuam funcionando. |
 | List | The list of plug-ins can't be read right now. Try again later. | Não é possível ler a lista de plug-ins agora. Tente mais tarde. |
 | List | This UnBBayes is too old for the list of plug-ins. Update UnBBayes. | Este UnBBayes é antigo demais para a lista de plug-ins. Atualize o UnBBayes. |
 | Empty | You have every plug-in. | Você tem todos os plug-ins. |
@@ -381,5 +406,5 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 |---|---|---|
 | 1 | The published list and the file of names; the start message in two languages | A 5.0 with five 4.x plug-ins shows one message that names all five, in English and Portuguese. With an old MEBN in the user's folder as well, the message still names five. The check fails when the list and a published ZIP differ |
 | 2 | The window: both views, search, install, update, Update all, remove, undo, restart | From that same 5.0, *Update all* and one restart leave every plug-in that has a 5.0 version in use. The test uses a local server, not GitHub |
-| 3 | The things that go wrong: no internet, a wrong file, a full disk, two versions, too new, plug-ins that need each other, a change that fails at the restart, the user's own files | One test for each row of *Other states* and of *Plug-ins that need each other*, and for each problem sentence. A changed file is never unpacked. A ZIP with a name that points outside is refused. A model saved in a plug-in's `examples` is in `kept` after *Remove*, *Update*, *Go back* and the clean-up of an older copy, with a test for each. One test for each row of the table of what the message names |
+| 3 | The things that go wrong: no internet, a wrong file, a full disk, two versions, too new, plug-ins that need each other, a change that fails at the restart, the user's own files | One test for each row of *Other states* and of *Plug-ins that need each other*, and for each problem sentence. A changed file is never unpacked. A ZIP with a name that points outside is refused. A model saved in a plug-in's `examples` is in `kept` after *Remove*, *Update*, *Go back* and the clean-up of an older copy, with a test for each, and an OOBN example kept there opens. One test for each row of the table of what the message names |
 | 4 | Pictures and pages in English and Portuguese: *Install a plug-in*, the tutorials that say to unzip, *What's new*, the migration guide ([#1050](https://github.com/UnBBayes/unbbayes/issues/1050)) | The product designer has seen real pictures, light and dark, in both languages, also at 200% text |
