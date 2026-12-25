@@ -122,9 +122,9 @@ amostrados a partir deles.
 
 Uma pergunta que falha é uma linha do relatório com um erro, não uma queda do programa. Aqui nenhuma falhou. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
 
-**Limite conhecido.** Na janela MEBN de um UnBBayes anterior ao 4.51.1, muitas evidências fortes que se contradizem podem dar uma
-resposta errada, sem erro ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). Isso conta se você abrir nela a MTheory
-aprendida. As respostas do próprio MEBN Learning, nesta página, são conferidas.
+**Limite conhecido.** Se você der ao `compare` perguntas suas, muitas evidências fortes que se contradizem podem dar uma
+resposta errada, sem erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas deste relatório não têm
+evidências, e o `mebn-learning query` (passo 4) não é afetado.
 
 ## 4. Faça uma pergunta sua
 

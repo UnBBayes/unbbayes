@@ -152,7 +152,7 @@ Com mais dados, as probabilidades aprendidas chegam bem mais perto, e mais um ar
 **Com um modelo seu,** escolha o `.ubf` dele e uma população para ele. O
 [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md), em inglês, diz como escrever uma. Comece com uma pequena.
 
-**Limite conhecido.** Na janela MEBN de um UnBBayes anterior ao 4.51.1, muitas evidências fortes que se contradizem podem dar uma resposta errada, sem
-erro ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). As respostas do próprio MEBN Learning são conferidas.
+**Limite conhecido.** Na janela MEBN, muitas evidências fortes que se contradizem podem dar uma resposta errada, sem
+erro, e evidências demais que concordam entre si podem mostrar NaN ou zeros em vez de uma resposta ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)).
 
 Mais sobre os números: [o mesmo com comandos](mebn-learning-sem-janela.md#3-leia-o-relatório) explica cada parte do relatório.

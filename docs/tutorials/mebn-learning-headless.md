@@ -119,9 +119,9 @@ links between the rows, such as which region an object is in. The facts in
 
 A question that fails is a row of the report with an error, not a crash. None failed here. The learned numbers come from one world of 60 objects; more data brings them closer.
 
-**Known limit.** In the MEBN window of an UnBBayes before 4.51.1, many strong findings that contradict each other can give a
-wrong answer with no error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). It counts if you open the learned MTheory
-there. The answers of MEBN Learning itself, on this page, are checked.
+**Known limit.** If you give `compare` questions of your own, many strong findings that contradict each other can give a
+wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The questions of this report have no
+findings, and `mebn-learning query` (step 4) is not affected.
 
 ## 4. Ask a question of your own
 
