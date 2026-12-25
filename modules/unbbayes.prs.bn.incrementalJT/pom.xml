@@ -148,7 +148,7 @@
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the released core this plug-in compiles against, from Maven Central (#2060, as metaphor in #2040);
 		     check-tag.sh plugins checks it equals the team tag's core -->
-		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
  	</properties>
 	<build>
 		<plugins>
