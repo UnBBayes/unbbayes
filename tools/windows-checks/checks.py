@@ -293,21 +293,51 @@ def forced() -> None:
     shutil.copytree(WORK / "flights", d / "flights")
     model, population = next(REPO.glob("examples/mebn/VehicleIdentification/VehicleIdentification.ubf")), next(REPO.glob("modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json"))
     choices = REPO / "python/mebn-learning/examples/flights-choices.json"
-    for name, step, command in (("learn-data", "learn", ("learn-data", d / "flights", d / "learn-data", "--choices", choices, "--date", "flights.time_hour", "--max-parents", "3")),
-                                ("e2e", "sample", ("e2e", "--mtheory", model, "--population", population, "--seed", "7", "--out", d / "e2e"))):
-        starter = "import subprocess, sys; subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).communicate()"
+    code, said = run(PROGRAM, "setup-java", "--url-base", PACKAGES.parent.as_uri())
+    row("forced: setup-java", code == 0, said[-200:])
+
+    def starts(command: tuple, folder: Path, ready, wait: float) -> list[str]:  # noqa: ANN001
+        """Starts the program as the window does, ends the starter by force `wait` seconds after `ready`, and returns what still runs."""
+        starter = "import subprocess, sys; o, e = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).communicate(); print(e.decode('utf-8', 'replace')[-600:])"
         p = subprocess.Popen([sys.executable, "-c", starter, str(PROGRAM), *map(str, command), "--progress", "json"], cwd=WORK, env=ENV)
-        events, begun = d / name / "events.jsonl", time.time()
-        while time.time() - begun < 120 and not (events.exists() and f'"step": "{step}"' in events.read_text("utf-8")):
-            time.sleep(0.1)
-        time.sleep(1)
-        code = subprocess.run(["taskkill", "/F", "/PID", str(p.pid)], capture_output=True).returncode
+        begun = time.time()
+        while time.time() - begun < 120 and p.poll() is None and not ready(folder / "events.jsonl"):
+            time.sleep(0.05)
+        time.sleep(wait)
+        if p.poll() is not None:
+            return []
+        subprocess.run(["taskkill", "/F", "/PID", str(p.pid)], capture_output=True)
         p.wait(20)
-        running = left()
-        row(f"{name}: it was running when its starter was ended by force", code == 0 and bool(running), running)
+        return left()
+
+    def files(folder: Path) -> dict[str, bytes]:
+        changing = {"cost.json", "events.jsonl", "uses.json"}
+        return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file() and p.name not in changing and "logs" not in p.relative_to(folder).parts}
+
+    def reached(step: str):  # noqa: ANN202
+        return lambda e: e.exists() and f'"step": "{step}"' in e.read_text("utf-8")
+
+    for name, steps, command in (("learn-data", ("learn", "test", "export"), lambda out: ("learn-data", d / "flights", out, "--choices", choices, "--date", "flights.time_hour", "--max-parents", "3")),
+                                 ("e2e", ("sample", "learn", "compare"), lambda out: ("e2e", "--mtheory", model, "--population", population, "--seed", "7", "--out", out))):
+        begun = time.time()
+        code, said = run(PROGRAM, *command(d / f"{name}-whole"))
+        whole = files(d / f"{name}-whole")
+        row(f"{name}: a run without a stop", code == 0, f"{time.time() - begun:.0f} s; {said[-200:]}")
+        running = starts(command(d / name), d / name, reached(steps[0]), 0.5)
+        row(f"{name}: it still ran when its starter was ended by force", bool(running), running)
         finished(name)
-        last = events.read_text("utf-8").splitlines()[-1]
-        row(f"{name}: its result is whole", '"state": "done"' in last and '"run"' in last and (d / name / "report.md").exists(), last)
+        row(f"{name}: left alone, it wrote the same files as without a stop", files(d / name) == whole)
+        for step in steps:
+            out = d / f"{name}-again-{step}"
+            running = starts(command(out), out, reached(step), 0.3)
+            code, said = run(PROGRAM, *command(out), "--continue")
+            first = f"{len(running)} still ran; --continue at once: exit {code} {said[-300:] if code else ''}"
+            remains = finished(f"{name} again at {step}")
+            if code:
+                code, said = run(PROGRAM, *command(out), "--continue")
+                first += f"; later: exit {code} {said[-300:] if code else ''}"
+            have = files(out)
+            row(f"{name}: Run again at {step} while the old run still writes", code == 0 and have == whole and not remains, first + f"; files that differ: {sorted(k for k in whole.keys() | have.keys() if whole.get(k) != have.get(k))}")
         end_left()
     windows(True)
 
