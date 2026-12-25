@@ -25,7 +25,17 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, UNEXPECTED, Cancelled, Progress, cancellable
+from .progress import (
+    BAD_INPUT,
+    CANNOT_WRITE,
+    OVER_LIMIT,
+    STEP_FAILED,
+    UNEXPECTED,
+    Cancelled,
+    Progress,
+    cancellable,
+    end_with_starter,
+)
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -851,6 +861,7 @@ def import_warnings(folder: Path) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code."""
+    end_with_starter()
     args = _build_parser().parse_args(argv)
     if args.command not in STOP_THEIR_JAVA:
         return _run_command(args)

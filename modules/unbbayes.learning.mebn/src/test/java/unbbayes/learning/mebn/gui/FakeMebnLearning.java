@@ -47,6 +47,8 @@ import org.json.JSONTokener;
  * records it), by the names of the two files. {@code describe-wait} waits, and a file {@code describe-fails} beside the model makes it
  * fail without a reason.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
+ * <li>{@code input}: says which variable it got, waits until its input ends, and then writes that to the file it is given.</li>
+ * <li>{@code starter}: starts the fake itself through {@link PipelineProcess}, as the window does, in mode {@code input}.</li>
  * </ul>
  */
 public final class FakeMebnLearning {
@@ -66,6 +68,26 @@ public final class FakeMebnLearning {
 			System.out.println("pid " + pid());
 			System.out.flush();
 			Thread.sleep(600000L);
+			return;
+		}
+		if ("input".equals(mode)) {
+			String told = System.getenv(PipelineProcess.ENDS_WITH_INPUT);
+			System.out.println("told " + told);
+			System.out.flush();
+			while (System.in.read() >= 0) {
+				// nothing is sent
+			}
+			Files.write(new File(rest[0]).toPath(), ("ended, told " + told).getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		if ("starter".equals(mode)) {
+			new PipelineProcess(Arrays.asList(java(), "-cp", System.getProperty("java.class.path"), FakeMebnLearning.class.getName(), "input", rest[0]), null)
+					.run(new PipelineProcess.LineSink() {
+						public void line(String line) {
+							System.out.println(line);
+							System.out.flush();
+						}
+					});
 			return;
 		}
 		if ("tree".equals(mode)) {
