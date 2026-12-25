@@ -184,6 +184,8 @@ def learn(name: str, folder: str, cache: str) -> None:
 def note() -> None:
     """The corrected advice, in the window and in the report."""
     tables = HERE / "tables"
+    code, said = run(PROGRAM, "setup-java", "--url-base", PACKAGES.parent.as_uri())  # installed in a terminal: the window is off until it has its Java part
+    row("setup-java of the program installed in a terminal", code == 0, said[-200:])
     for language in ("en", "pt"):
         java(f"note-{language}", "WinNote", PROGRAM, language=language, TABLES=str(tables))
     run(PROGRAM, "check-data", tables / "factory-tables", "note-check")
