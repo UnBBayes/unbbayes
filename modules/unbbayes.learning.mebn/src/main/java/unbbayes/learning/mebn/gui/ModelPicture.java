@@ -39,7 +39,8 @@ import unbbayes.draw.NodeStyle;
  * shows; {@link ReviewPage} has the same arcs in a list, for the keyboard and a screen reader.
  * <p>
  * The tables are in layers from left to right. An arc runs only in the channels between two layers, or through a free lane when it passes a layer. So it
- * can't cross the title of a group or a column that isn't its own, whatever the model is. The layout depends only on the columns, their order and the arcs.
+ * can't cross the title of a group or a column that isn't its own, whatever the model is. In a check of the learner, an arc between two neighbours in a table
+ * goes straight from one to the other, and one from a column to itself is a loop below it, so that they leave the channel to the others. The layout depends only on the columns, their order and the arcs.
  */
 final class ModelPicture extends JPanel {
 
@@ -84,6 +85,8 @@ final class ModelPicture extends JPanel {
 		/** The middle of the last channel it goes through: where its sign goes, if there is room. */
 		private double signAt;
 		private Rectangle2D sign;
+		/** Whether it stays in its table: straight down or up to the next column, or a loop below its own. */
+		private boolean within;
 
 		Arc(String parent, String child, String label, boolean dashed) {
 			this(parent, child, label, dashed ? Look.DASHED : Look.PLAIN);
@@ -105,6 +108,9 @@ final class ModelPicture extends JPanel {
 		final List<String> columns = new ArrayList<String>();
 		final Set<Group> beside = new LinkedHashSet<Group>();
 		final Rectangle2D box = new Rectangle2D.Double();
+		/** The columns with a loop below them, and those with a straight arc to or from the next one; and the room that these need. */
+		final Set<String> loops = new LinkedHashSet<String>();
+		final Map<String, Integer> straight = new HashMap<String, Integer>();
 
 		Group(String table, int layer) {
 			this.table = table;
@@ -112,11 +118,20 @@ final class ModelPicture extends JPanel {
 		}
 
 		double height() {
-			return table == null ? LANE : TITLE + columns.size() * (CARD + BETWEEN) - BETWEEN + PAD;
+			return table == null ? LANE : TITLE + down(columns.size() - 1) + CARD + (loops.contains(columns.get(columns.size() - 1)) ? LOOP - 6 : 0) + PAD;
+		}
+
+		/** @return how far a column is below the first one */
+		double down(int column) {
+			double y = 0;
+			for (String above : columns.subList(0, column)) {
+				y += CARD + Math.max(straight.containsKey(above) ? straight.get(above) : BETWEEN, loops.contains(above) ? LOOP : 0);
+			}
+			return y;
 		}
 	}
 
-	private static final int EDGE = 12, PAD = 10, TITLE = 30, CARD = 36, BETWEEN = 14, DOWN = 22, LANE = 20, MIN = 84, MAX = 168, SIGN = 20;
+	private static final int EDGE = 12, PAD = 10, TITLE = 30, CARD = 36, BETWEEN = 14, DOWN = 22, LANE = 20, MIN = 84, MAX = 168, SIGN = 20, APART = 4, LOOP = 40;
 
 	private final Map<String, Group> groups = new LinkedHashMap<String, Group>();
 	private final Map<String, Rectangle2D> cards = new LinkedHashMap<String, Rectangle2D>();
@@ -124,6 +139,8 @@ final class ModelPicture extends JPanel {
 	private final List<Arc> arcs;
 	private final List<List<Group>> layers = new ArrayList<List<Group>>();
 	private Dimension size = new Dimension();
+	/** Whether these are the arcs of a check: their signs have one letter, and lines of several kinds run side by side. */
+	private boolean check;
 	private int selected = -1;
 	/** The column with the outline, or null. */
 	private String chosenCard;
@@ -264,21 +281,25 @@ final class ModelPicture extends JPanel {
 	// ---- layout
 
 	private void layOut(List<String> columns) {
+		int widest = 0;
+		for (Arc a : arcs) {
+			widest = Math.max(widest, a.label.length());
+		}
+		check = widest < 2;
 		layers(columns);
+		if (check) {
+			keepWithin();
+		}
 		List<List<Group>> ways = lanes();
 		sort();
 		double[] channel = new double[layers.size()];
 		for (Arc a : arcs) {
 			int from = groupOf(a.parent).layer, to = groupOf(a.child).layer;
-			for (int c = Math.min(from, to); c < Math.max(from, to) || c == from && from == to; c++) {
+			for (int c = Math.min(from, to); !a.within && c < Math.max(from, to) || c == from && from == to; c++) {
 				channel[c]++;
 			}
 		}
-		int widest = 0;
-		for (Arc a : arcs) {
-			widest = Math.max(widest, a.label.length());
-		}
-		int least = widest > 1 ? 74 : 32, each = widest > 1 ? 6 : 4; // a sign of one letter needs less room
+		int least = check ? 32 : 74, each = check ? 4 : 6; // a sign of one letter needs less room
 		double x = EDGE, high = 0;
 		for (List<Group> layer : layers) {
 			high = Math.max(high, heightOf(layer));
@@ -293,7 +314,7 @@ final class ModelPicture extends JPanel {
 				}
 				titles.put(g.table, new Rectangle2D.Double(x + PAD, g.box.getY() + 7, Math.min(width, getFontMetrics(getFont()).stringWidth(g.table) + 1), 17));
 				for (int c = 0; c < g.columns.size(); c++) {
-					cards.put(g.columns.get(c), new Rectangle2D.Double(x + PAD, g.box.getY() + TITLE + c * (CARD + BETWEEN), width, CARD));
+					cards.put(g.columns.get(c), new Rectangle2D.Double(x + PAD, g.box.getY() + TITLE + g.down(c), width, CARD));
 				}
 			}
 			boolean last = i == layers.size() - 1;
@@ -343,6 +364,23 @@ final class ModelPicture extends JPanel {
 		}
 		for (String c : columns) {
 			groupOf(c).columns.add(c);
+		}
+	}
+
+	/** Finds the arcs that stay in their table. A second one at the same place goes through the channel. */
+	private void keepWithin() {
+		for (Arc a : arcs) {
+			Group g = groupOf(a.parent);
+			int parent = g.columns.indexOf(a.parent), child = g.columns.indexOf(a.child);
+			if (parent == child) {
+				a.within = g.loops.add(a.parent);
+			} else if (child >= 0 && Math.abs(parent - child) == 1) {
+				String upper = g.columns.get(Math.min(parent, child));
+				a.within = !g.straight.containsKey(upper);
+				if (a.within) {
+					g.straight.put(upper, a.label.isEmpty() ? 30 : SIGN + 2 * 14); // its line is seen above and below the sign, and all of the arrow
+				}
+			}
 		}
 	}
 
@@ -446,6 +484,9 @@ final class ModelPicture extends JPanel {
 			int n = way.size();
 			boolean right = way.get(0).layer <= way.get(n - 1).layer; // also within one table
 			boolean own = way.get(0) == way.get(n - 1);
+			if (a.within) {
+				continue;
+			}
 			end(sides, a.parent, right, new End(i, true, n > 2 ? way.get(1).box.getCenterY() : cards.get(a.child).getCenterY()));
 			end(sides, a.child, own || !right, new End(i, false, n > 2 ? way.get(n - 2).box.getCenterY() : cards.get(a.parent).getCenterY()));
 		}
@@ -467,6 +508,19 @@ final class ModelPicture extends JPanel {
 			List<Group> way = ways.get(i);
 			Rectangle2D parent = cards.get(a.parent), child = cards.get(a.child);
 			boolean own = way.get(0) == way.get(way.size() - 1), right = way.get(0).layer <= way.get(way.size() - 1).layer;
+			if (a.within && parent == child) {
+				double x = parent.getX() + parent.getWidth() * 3 / 4, y = parent.getMaxY();
+				a.way.moveTo(x - 17, y);
+				a.way.curveTo(x - 17, y + 30, x + 17, y + 30, x + 17, y);
+				continue;
+			}
+			if (a.within) {
+				boolean down = parent.getY() < child.getY();
+				double x = parent.getX() + parent.getWidth() / (way.get(0).loops.contains(down ? a.parent : a.child) ? 4 : 2); // beside a loop
+				a.way.moveTo(x, down ? parent.getMaxY() : parent.getY());
+				a.way.lineTo(x, down ? child.getY() : child.getMaxY());
+				continue;
+			}
 			double x = right ? parent.getMaxX() : parent.getX(), y = from[i];
 			a.way.moveTo(x, y);
 			if (own) { // out into the channel and back
@@ -499,10 +553,14 @@ final class ModelPicture extends JPanel {
 		sides.get(key).add(end);
 	}
 
-	/** Puts each arc's sign on its line, in a channel, where it covers no other sign, card or title; when there is no such place, where it covers least. */
+	/** Puts each arc's sign on its line, in a channel, where it covers no other sign, card or title, and in a check no other arc's line; when there is no such place, where it covers least. */
 	private void placeSigns() {
 		List<Rectangle2D> taken = new ArrayList<Rectangle2D>(cards.values());
 		taken.addAll(titles.values());
+		Map<Arc, List<Line2D>> lines = new LinkedHashMap<Arc, List<Line2D>>();
+		for (Arc a : arcs) {
+			lines.put(a, check ? pieces(a.way) : Collections.<Line2D>emptyList());
+		}
 		for (Arc a : arcs) {
 			final Arc arc = a;
 			List<Line2D> pieces = pieces(a.way);
@@ -514,7 +572,7 @@ final class ModelPicture extends JPanel {
 			double wide = none ? 0 : getFontMetrics(getFont()).stringWidth(a.label) + 14, high = none ? 0 : SIGN, least = Double.MAX_VALUE;
 			List<Point2D> places = new ArrayList<Point2D>();
 			for (int k = 2; k <= 98; k++) {
-				places.add(at(pieces, whole * k / 100));
+				places.add(at(pieces, whole * (a.within ? 50 : k) / 100));
 			}
 			Collections.sort(places, new Comparator<Point2D>() {
 				public int compare(Point2D p, Point2D q) {
@@ -531,15 +589,34 @@ final class ModelPicture extends JPanel {
 					Rectangle2D both = r.createIntersection(t);
 					covers += both.isEmpty() ? 0 : both.getWidth() * both.getHeight();
 				}
+				covers *= 1000; // a line that is covered is better than a name
+				for (Map.Entry<Arc, List<Line2D>> other : lines.entrySet()) {
+					covers += none || other.getKey() == a ? 0 : inside(other.getValue(), r);
+				}
 				if (covers < least) {
 					least = covers;
 					a.sign = r;
 				}
 			}
 			if (!none) {
-				taken.add(a.sign);
+				double apart = check ? APART : 0;
+				taken.add(new Rectangle2D.Double(a.sign.getX() - apart, a.sign.getY() - apart, wide + 2 * apart, high + 2 * apart));
 			}
 		}
+	}
+
+	/** @return about how much of a line is under a sign, or so near that it seems to end there */
+	private static double inside(List<Line2D> line, Rectangle2D sign) {
+		Rectangle2D near = new Rectangle2D.Double(sign.getX() - 1.5, sign.getY() - 1.5, sign.getWidth() + 3, sign.getHeight() + 3);
+		double sum = 0;
+		for (Line2D p : line) {
+			int parts = (int) Math.ceil(length(p));
+			for (int k = 0; k < parts; k++) {
+				double at = (k + .5) / parts;
+				sum += near.contains(p.getX1() + (p.getX2() - p.getX1()) * at, p.getY1() + (p.getY2() - p.getY1()) * at) ? 1 : 0;
+			}
+		}
+		return sum;
 	}
 
 	private static double length(Line2D p) {
@@ -638,11 +715,11 @@ final class ModelPicture extends JPanel {
 		g.draw(a.way);
 		List<Line2D> pieces = pieces(a.way);
 		Point2D tip = pieces.get(pieces.size() - 1).getP2(), before = pieces.get(pieces.size() - 1).getP1();
-		boolean right = before.getX() < tip.getX();
-		Path2D head = new Path2D.Double(); // an arc always arrives level
+		double back = (a.within ? before.getY() < tip.getY() : before.getX() < tip.getX()) ? -10 : 10;
+		Path2D head = new Path2D.Double(); // an arc through a channel arrives level
 		head.moveTo(tip.getX(), tip.getY());
-		head.lineTo(tip.getX() + (right ? -10 : 10), tip.getY() - 4.5);
-		head.lineTo(tip.getX() + (right ? -10 : 10), tip.getY() + 4.5);
+		head.lineTo(tip.getX() + (a.within ? -4.5 : back), tip.getY() + (a.within ? back : -4.5));
+		head.lineTo(tip.getX() + (a.within ? 4.5 : back), tip.getY() + (a.within ? back : 4.5));
 		head.closePath();
 		g.fill(head);
 	}

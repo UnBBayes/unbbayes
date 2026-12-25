@@ -1184,6 +1184,8 @@ public class Resources extends ListResourceBundle {
 			{ "compare.review.reversed", "The original has {0}" },
 			{ "compare.review.condition", "Its condition" },
 			{ "compare.review.itself", "Itself" },
+			{ "compare.review.condition.inList", "its condition" },
+			{ "compare.review.itself.inList", "itself" },
 			{ "compare.review.noArcs", "No arc leads to it." },
 			{ "compare.review.noArcs.either", "It depends on nothing, as in the original." },
 			{ "compare.review.away", "{0} away from the original on average, over {1,number} values; {2} at worst." },

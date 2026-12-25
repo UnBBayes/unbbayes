@@ -160,6 +160,7 @@ They show how a finished `e2e` run differs from the model it started from (#3024
 - `CheckReview` puts each attribute into its table, with `mapping.json`, and each arc into the direction in which the picture has it: a reversed arc goes as in the learned model. Without that
   file, the attributes are in one group.
 - `CheckReviewPage` draws them with `ModelPicture`, or lists them. `ModelPicture.Look` has the line and the colour of each result. Arcs of one attribute with different results never share a lane.
+  An arc between neighbours in a table goes straight from one to the other, and one from an attribute to itself hangs below it, so the channels between the tables stay clear.
 
 `src/test/resources/compare` has the report of a real run on the vehicle model with 400 objects, and its mapping without the entities.
 

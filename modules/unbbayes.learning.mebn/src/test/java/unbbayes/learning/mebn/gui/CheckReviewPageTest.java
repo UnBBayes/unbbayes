@@ -158,6 +158,7 @@ public class CheckReviewPageTest {
 		assertEquals("It depends on nothing, as in the original.", say.noArcs("Region.Weather"));
 		assertEquals(Arrays.asList("ImageTypeReport", "7.2%", "Recovered: ObjectType; – Missed: Weather"), say.cells("Report.ImageTypeReport"));
 		assertEquals(Arrays.asList("MTI", "–", "+ Added: ObjectType; ∅ Not learnable: Speed"), say.cells("Report_TimeStep.MTI"));
+		assertTrue("lower case after the colon", say.cells("Object_TimeStep.Speed").get(2).endsWith("; \u2205 Not learnable: itself"));
 		assertEquals("It depends on nothing, as in the original.", say.cells("Region.Weather").get(2));
 	}
 
@@ -179,6 +180,7 @@ public class CheckReviewPageTest {
 				new JSONObject().put("missing", new JSONArray().put("Weather")).put("added", new JSONArray().put("GISReport")).put("in_both", new JSONArray().put("TerrainType")));
 		CheckReviewWords say = words(report);
 		assertEquals(Arrays.asList("– Missed: Its condition | Only in the original"), parts(say, "Region.Weather"));
+		assertEquals("\u2013 Missed: its condition", say.cells("Region.Weather").get(2));
 		assertEquals(Arrays.asList("+ Added: Its condition | Only in the learned model"), parts(say, "Report.GISReport"));
 		assertEquals("Region.Weather", say.model.first());
 		assertEquals("it has a condition", "No arc leads to it.", say.noArcs("Region.TerrainType"));
@@ -286,6 +288,85 @@ public class CheckReviewPageTest {
 			double middle = p.cards().get("B.b").getCenterX();
 			assertEquals(second.name(), second == Look.PLAIN, Math.abs(at(p, 2, middle) - at(p, 3, middle)) < 5);
 		}
+	}
+
+	@Test
+	public void eachSignLiesOnlyOnItsOwnArc() throws Exception {
+		for (Locale locale : new Locale[] { Locale.US, new Locale("pt") }) {
+			CheckReviewPage page = new CheckReviewPage(words(report(), locale), new CheckReviewPage.Open());
+			ModelPicture p = (ModelPicture) Ui.named(page, "checkReviewPicture");
+			CheckReview model = words(report()).model;
+			for (int i = 0; i < model.arcs.size(); i++) {
+				if (model.arcs.get(i).arc != null && model.arcs.get(i).arc.result == Result.RECOVERED) {
+					continue; // it has none
+				}
+				java.awt.geom.Rectangle2D sign = p.signOf(i);
+				for (int k = 0; k < model.arcs.size(); k++) {
+					for (Line2D piece : ModelPicture.pieces(p.wayOf(k))) {
+						assertTrue(model.arcs.get(i).to + " has its sign on " + model.arcs.get(k).to, k == i || !piece.intersects(sign));
+					}
+					boolean signed = model.arcs.get(k).arc == null || model.arcs.get(k).arc.result != Result.RECOVERED;
+					assertTrue("4 pixels between two signs", k == i || !signed || between(sign, p.signOf(k)) >= 4);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void signsOfArcsSideBySideAreApart() throws Exception {
+		List<String> columns = new ArrayList<String>();
+		List<ModelPicture.Arc> arcs = new ArrayList<ModelPicture.Arc>(Arrays.asList(new ModelPicture.Arc("A.0", "B.0", "+", Look.ADDED), new ModelPicture.Arc("B.0", "A.0", "\u2013", Look.MISSED)));
+		for (String table : new String[] { "A", "B" }) {
+			for (int i = 0; i < 9; i++) {
+				columns.add(table + "." + i);
+			}
+		}
+		for (int i = 1; i < 9; i++) { // they make the channel wide enough
+			arcs.add(new ModelPicture.Arc("A." + i, "B." + i, "", Look.PLAIN));
+		}
+		ModelPicture p = new ModelPicture(columns, arcs, null);
+		assertTrue("4 pixels: " + p.signOf(0) + " and " + p.signOf(1), p.signOf(1).getX() - p.signOf(0).getMaxX() >= 4 || p.signOf(0).getX() - p.signOf(1).getMaxX() >= 4);
+	}
+
+	/** The pixels between two signs, whose ends are round. */
+	private static double between(java.awt.geom.Rectangle2D a, java.awt.geom.Rectangle2D b) {
+		double aside = Math.abs(a.getCenterX() - b.getCenterX()) - (a.getWidth() + b.getWidth()) / 2 + a.getHeight();
+		return Math.hypot(Math.max(0, aside), a.getCenterY() - b.getCenterY()) - a.getHeight();
+	}
+
+	@Test
+	public void anArcBetweenNeighboursStaysOutOfTheChannel() throws Exception {
+		List<String> columns = Arrays.asList("A.a", "A.b", "A.c");
+		ModelPicture p = new ModelPicture(columns, Arrays.asList(new ModelPicture.Arc("A.a", "A.b", "+", Look.ADDED), new ModelPicture.Arc("A.c", "A.b", "", Look.PLAIN),
+				new ModelPicture.Arc("A.b", "A.a", "\u2205", Look.NOT_LEARNABLE), new ModelPicture.Arc("A.a", "A.c", "", Look.PLAIN)), null);
+		java.awt.geom.Rectangle2D a = p.cards().get("A.a"), b = p.cards().get("A.b"), c = p.cards().get("A.c");
+		assertEquals("straight down", new java.awt.geom.Rectangle2D.Double(a.getCenterX(), a.getMaxY(), 0, b.getY() - a.getMaxY()), p.wayOf(0).getBounds2D());
+		assertEquals("and straight up", new java.awt.geom.Rectangle2D.Double(a.getCenterX(), b.getMaxY(), 0, c.getY() - b.getMaxY()), p.wayOf(1).getBounds2D());
+		assertEquals("its sign is in the middle", (a.getMaxY() + b.getY()) / 2, p.signOf(0).getCenterY(), .5);
+		assertTrue("the line is seen above and below it", p.signOf(0).getY() - a.getMaxY() > 10 && b.getY() - p.signOf(0).getMaxY() > 10);
+		assertTrue("a second one between the same two goes around", p.wayOf(2).getBounds2D().getMaxX() > a.getMaxX() + 20);
+		assertTrue("and so does one past a card", p.wayOf(3).getBounds2D().getMaxX() > a.getMaxX() + 20);
+
+		p.setSize(p.getPreferredSize());
+		java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(p.getWidth(), p.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+		p.paint(image.getGraphics());
+		int x = (int) a.getCenterX(), y = (int) b.getY() - 9, up = (int) b.getMaxY() + 8;
+		for (int aside : new int[] { -2, 2 }) {
+			assertEquals("an arrow that points down", Look.ADDED.color().getRGB(), image.getRGB(x + aside, y));
+			assertEquals("and one that points up", Look.PLAIN.color().getRGB(), image.getRGB(x + aside, up));
+		}
+
+		p = new ModelPicture(columns, Arrays.asList(new ModelPicture.Arc("A.b", "A.b", "\u2205", Look.NOT_LEARNABLE), new ModelPicture.Arc("A.b", "A.c", "+", Look.ADDED),
+				new ModelPicture.Arc("A.c", "A.c", "\u2205", Look.NOT_LEARNABLE), new ModelPicture.Arc("A.c", "A.c", "+", Look.ADDED)), null);
+		b = p.cards().get("A.b");
+		c = p.cards().get("A.c");
+		assertTrue("a loop hangs below its column", p.wayOf(0).getBounds2D().getY() == b.getMaxY() && p.signOf(0).getMaxY() < c.getY() && p.signOf(0).getMaxX() < b.getMaxX());
+		assertTrue("beside the straight arc", between(p.signOf(0), p.signOf(1)) >= 4);
+		assertTrue("also below the last one", p.wayOf(2).getBounds2D().getY() == c.getMaxY() && p.signOf(2).getMaxY() < p.getPreferredSize().height - 20);
+		assertTrue("a second loop goes through the channel", p.wayOf(3).getBounds2D().getMaxX() > c.getMaxX() + 20);
+
+		ModelPicture own = new ModelPicture(columns, Arrays.asList(new ModelPicture.Arc("A.a", "A.b", "Better", false)), null);
+		assertTrue("the picture of the user's own data is as it was", own.wayOf(0).getBounds2D().getMaxX() > own.cards().get("A.a").getMaxX() + 20);
 	}
 
 	private static double at(ModelPicture p, int arc, double x) {

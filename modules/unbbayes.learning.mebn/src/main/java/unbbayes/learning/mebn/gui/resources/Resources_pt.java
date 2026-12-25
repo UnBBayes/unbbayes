@@ -1183,6 +1183,8 @@ public class Resources_pt extends ListResourceBundle {
 			{ "compare.review.reversed", "O original tem {0}" },
 			{ "compare.review.condition", "A condição dele" },
 			{ "compare.review.itself", "Ele mesmo" },
+			{ "compare.review.condition.inList", "a condição dele" },
+			{ "compare.review.itself.inList", "ele mesmo" },
 			{ "compare.review.noArcs", "Nenhum arco chega a ele." },
 			{ "compare.review.noArcs.either", "Ele não depende de nada, como no original." },
 			{ "compare.review.away", "{0} de distância do original em média, em {1,number} valores; {2} no pior caso." },

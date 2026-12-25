@@ -14,7 +14,7 @@ import unbbayes.learning.mebn.gui.CompareResults.Result;
 /** Every sentence of the page <i>Review</i> of a check (#3024), from {@link CheckReview}. What it says about an arc is what <i>Compare</i> says. */
 final class CheckReviewWords extends PageWords {
 
-	/** What an attribute has under one heading: names, each with a sentence about it, which can be empty. */
+	/** What an attribute has under one heading: names, each with a sentence about it, which can be empty, and with the name inside a sentence if that is another. */
 	static final class Part {
 		final String title;
 		final List<String[]> lines = new ArrayList<String[]>();
@@ -83,10 +83,10 @@ final class CheckReviewWords extends PageWords {
 				}
 			}
 			if (r == Result.MISSED && model.results.conditionsMissed.contains(name)) {
-				part.lines.add(new String[] { say("condition"), compare.say("means.onlyOriginal") });
+				part.lines.add(new String[] { say("condition"), compare.say("means.onlyOriginal"), say("condition.inList") });
 			}
 			if (r == Result.ADDED && model.results.conditionsAdded.contains(name)) {
-				part.lines.add(new String[] { say("condition"), compare.say("means.onlyLearned") });
+				part.lines.add(new String[] { say("condition"), compare.say("means.onlyLearned"), say("condition.inList") });
 			}
 			if (!part.lines.isEmpty()) {
 				parts.add(part);
@@ -95,7 +95,7 @@ final class CheckReviewWords extends PageWords {
 		if (arcs.containsKey(null)) {
 			Part part = new Part(result(null));
 			for (Drawn a : arcs.get(null)) {
-				part.lines.add(new String[] { a.from.equals(key) ? say("itself") : CheckReview.name(a.from), "" });
+				part.lines.add(a.from.equals(key) ? new String[] { say("itself"), "", say("itself.inList") } : new String[] { CheckReview.name(a.from), "" });
 			}
 			parts.add(part);
 		}
@@ -125,7 +125,7 @@ final class CheckReviewWords extends PageWords {
 		for (Part p : parts(key)) {
 			List<String> names = new ArrayList<String>();
 			for (String[] line : p.lines) {
-				names.add(line[0]);
+				names.add(line[line.length > 2 ? 2 : 0]);
 			}
 			all.add(say("list.part", p.title, String.join(", ", names)));
 		}
