@@ -452,6 +452,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"nothingChangedTitle","Nada foi alterado"},
         {"tableIsCalculated","A tabela de {0} é calculada a partir da distribuição, por isso não pode ser mudada à mão."},
         {"statesAreSteps","{0} é um número: seus estados são os passos de cálculo. Não é possível adicionar, remover nem renomear esses passos."},
+        {"numberIsReadOnly","Este nó é um número. Esta versão pode mostrá-lo, mas não mudá-lo."},
         {"tableTooLarge","{0} é grande demais para calcular: {1} números. O limite é {2}."},
         {"tableTooLargeMillions","{0} é grande demais para calcular: {1} milhões de números. O limite é {2} milhões."},
         {"lightThemeItem","Claro"},
