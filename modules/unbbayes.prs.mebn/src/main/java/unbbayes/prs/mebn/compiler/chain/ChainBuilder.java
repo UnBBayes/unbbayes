@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -171,6 +172,8 @@ public final class ChainBuilder {
 	private static final class Reads {
 		/** the parents whose comparisons can be true; the others that the condition names never are */
 		final Set<String> names = new LinkedHashSet<String>();
+		/** the ground parents with these names that the arm reads: of A(s, x) and A(t, x), an arm over s reads only the first */
+		final Set<Parent> parents = Collections.newSetFromMap(new IdentityHashMap<Parent, Boolean>());
 		/** the variables that tell the instances apart, those of each of these parents; null if there is no such parent */
 		Set<String> variables;
 		/** the value of a guard that reads no parent: that of its condition when no comparison is true */
@@ -661,6 +664,11 @@ public final class ChainBuilder {
 						one.size++;
 					}
 				}
+				if (one.size == 0) { // each parent is read somewhere, but never all that the condition needs: false, as over nothing
+					one.variables = null;
+					one.constant = false;
+					one.size = 1;
+				}
 			}
 		}
 		List<Instance> instances = new ArrayList<Instance>();
@@ -676,15 +684,18 @@ public final class ChainBuilder {
 		return instances;
 	}
 
-	/** @return whether an instance has the parents that a guard reads; false if it has none, a refusal if it has only some */
+	/** @return whether a guard reads an instance; false if it has none of the parents or one that the guard doesn't read, a refusal if it has only some */
 	private static boolean reads(Reads guard, Instance instance) throws NoChain {
 		String missing = null;
 		int found = 0;
 		for (String name : guard.names) {
-			if (instance.parents.containsKey(name)) {
-				found++;
-			} else {
+			Parent parent = instance.parents.get(name);
+			if (parent == null) {
 				missing = name;
+			} else if (!guard.parents.contains(parent)) {
+				return false;
+			} else {
+				found++;
 			}
 		}
 		if (found > 0 && missing != null) {
@@ -704,25 +715,29 @@ public final class ChainBuilder {
 				continue; // no ground node
 			}
 			Set<String> free = null;
-			Set<String> all = null;
+			boolean read = false;
 			for (Parent parent : byName.get(name)) {
-				Set<String> variablesOfOne = new TreeSet<String>(parent.instance.keySet());
-				variablesOfOne.addAll(parent.own);
 				if (free == null) {
 					free = parent.instance.keySet();
-					all = variablesOfOne;
 				} else if (free.isEmpty() != parent.instance.isEmpty()) {
 					throw new NoChain("NoInstance", name);
-				} else if (!free.equals(parent.instance.keySet()) || !all.equals(variablesOfOne)) {
-					throw new NoChain("TwoSets", name, String.join(".", all), String.join(".", variablesOfOne));
+				} else if (!free.equals(parent.instance.keySet())) {
+					throw new NoChain("TwoSets", name, variables(free), variables(parent.instance.keySet()));
 				}
-			}
-			if (!all.isEmpty() && Collections.disjoint(all, guard.varset)) {
+				Set<String> all = new TreeSet<String>(free);
+				all.addAll(parent.own);
+				if (all.isEmpty() || !Collections.disjoint(all, guard.varset)) {
+					result.parents.add(parent);
+					read = true;
+					continue;
+				}
 				for (String variable : guard.varset) {
 					if (containsInAnyCase(all, variable)) { // the compiler's two checks of this do not agree on the case
 						throw new NoChain("OtherVariables", name, String.join(".", all), String.join(".", guard.varset));
 					}
 				}
+			}
+			if (!read) {
 				continue;
 			}
 			if (first == null) {

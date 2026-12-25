@@ -290,9 +290,15 @@ would need 2^31 cells. Before it builds any table, a query checks every node's t
 over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap).
 
 MEBN 1.24.0 and later can give a node over that budget a **chain** of small tables instead of the large one, with the same
-answer. A chain is possible when all the conditions of the script are over the same variables, as in
-`if any y have (...) [...] else if any y have (...) [...]`. A script with one condition over `y` and another over `x` can't
-have one yet ([#3227](https://github.com/UnBBayes/unbbayes/issues/3227)).
+answer:
+
+- **Conditions over one variable**, as in `if any y have (...) [...] else if any y have (...) [...]`.
+- **Conditions over different variables, from MEBN 1.26.0 on**, as in `if any y have (...) [...] else if any z have (...) [...]`,
+  also one inside the other.
+- **Not possible yet:** one condition that compares parents over different variables, such as `A(y)` and `B(z)` in
+  `if any y.z have ( A = Yes & B = Yes )`. A chain would have to read pairs of entities.
+
+A large model can still be refused after that, because its junction tree is too large.
 
 In the network, the node then has helper nodes, such as `OR__a__chain1`, one after the other. Each reads the parents of one
 entity and passes on what the script needs to know so far. **The arrows from the parents go to the helper nodes, not to

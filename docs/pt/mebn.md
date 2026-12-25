@@ -303,9 +303,15 @@ com um limite que acompanha o heap (seu tamanho dividido por 2.048 bytes por cé
 4.194.304 num heap de 8 GB).
 
 O MEBN 1.24.0 e os seguintes podem dar a um nó acima desse limite uma **cadeia** de tabelas pequenas no lugar da grande, com
-a mesma resposta. A cadeia é possível quando todas as condições do script são sobre as mesmas variáveis, como em
-`if any y have (...) [...] else if any y have (...) [...]`. Um script com uma condição sobre `y` e outra sobre `x` ainda não
-pode ter uma ([#3227](https://github.com/UnBBayes/unbbayes/issues/3227)).
+a mesma resposta:
+
+- **Condições sobre uma variável**, como em `if any y have (...) [...] else if any y have (...) [...]`.
+- **Condições sobre variáveis diferentes, a partir do MEBN 1.26.0**, como em
+  `if any y have (...) [...] else if any z have (...) [...]`, também uma dentro da outra.
+- **Ainda não é possível:** uma condição que compara pais sobre variáveis diferentes, como `A(y)` e `B(z)` em
+  `if any y.z have ( A = Yes & B = Yes )`. A cadeia teria de ler pares de entidades.
+
+Um modelo grande ainda pode ser recusado depois disso, porque a sua árvore de junção é grande demais.
 
 Na rede, o nó passa a ter nós auxiliares, como `OR__a__chain1`, um depois do outro. Cada um lê os pais de uma entidade e
 passa adiante o que o script precisa saber até ali. **As setas dos pais vão para os nós auxiliares, e não para `OR__a`, e

@@ -13,6 +13,7 @@ import java.util.Random;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -23,15 +24,19 @@ import unbbayes.prs.mebn.entity.Type;
 
 /**
  * Chains for scripts whose arms are over different variables (#3227), against the tables that the compiler fills. The node is
- * {@code C(st)}, and its parents are {@code OfAgent(agt)}, {@code OfBoth(agt, pln)}, {@code OfPlan(pln)}, {@code OfNode(st)},
- * {@code Mixed(st, pln)} and {@code Alone()}, each with the states a and b.
+ * {@code C(st, tt)}, and its parents are {@code OfAgent(agt)}, {@code OfBoth(agt, pln)}, {@code OfPlan(pln)}, {@code OfNode(st)},
+ * {@code Mixed(st, pln)} and {@code Alone()}, each with the states a and b; {@code Twice} is a parent as {@code Twice(st, pln)} and as
+ * {@code Twice(tt, pln)}.
  */
 public class ChainsOverSetsTest {
 
 	private static final String[] PARENTS = { "OfAgent", "OfBoth", "OfPlan", "OfNode", "Mixed", "Alone" };
+	/** the name of the parent through two input nodes; only {@link #twice} has it, to keep the tables of the others small */
+	private static final String TWICE = "Twice";
 	private static final String[][] VARIABLES = { { "agt" }, { "agt", "pln" }, { "pln" }, { "st" }, { "st", "pln" }, {} };
 
 	private static ResidentNode child;
+	private static ResidentNode twice;
 	private static Map<String, OrdinaryVariable> variables;
 
 	@BeforeClass
@@ -40,15 +45,29 @@ public class ChainsOverSetsTest {
 		MFrag frag = new MFrag("frag", mebn);
 		mebn.addDomainMFrag(frag);
 		variables = new HashMap<String, OrdinaryVariable>();
-		for (String name : new String[] { "st", "agt", "pln", "z" }) {
-			Type type = mebn.getTypeContainer().createType("Type_" + name);
+		for (String name : new String[] { "st", "tt", "agt", "pln", "z" }) {
+			Type type = name.equals("tt") ? variables.get("st").getValueType() : mebn.getTypeContainer().createType("Type_" + name);
 			OrdinaryVariable variable = new OrdinaryVariable(name, type, frag);
 			frag.addOrdinaryVariable(variable);
 			variables.put(name, variable);
 		}
-		child = node(mebn, frag, "C", new String[] { "st" }, "yes", "no", "maybe");
+		child = node(mebn, frag, "C", new String[] { "st", "tt" }, "yes", "no", "maybe");
 		for (int i = 0; i < PARENTS.length; i++) {
 			child.addParent(node(mebn, frag, PARENTS[i], VARIABLES[i], "a", "b"));
+		}
+		MFrag home = new MFrag("home", mebn);
+		mebn.addDomainMFrag(home);
+		ResidentNode of = node(mebn, home, TWICE, new String[] { "st", "pln" }, "a", "b");
+		twice = node(mebn, frag, "D", new String[] { "st", "tt" }, "yes", "no", "maybe");
+		twice.addParent(child.getParents().get(2));
+		for (String own : new String[] { "st", "tt" }) {
+			InputNode input = new InputNode(TWICE + "_" + own, frag);
+			frag.addInputNode(input);
+			input.setInputInstanceOf(of);
+			input.getResidentNodePointer().addOrdinaryVariable(variables.get(own), 0);
+			input.getResidentNodePointer().addOrdinaryVariable(variables.get("pln"), 1);
+			input.updateResidentNodePointer();
+			twice.addParent(input);
 		}
 	}
 
@@ -65,12 +84,16 @@ public class ChainsOverSetsTest {
 	}
 
 	private static GroundNode ground(String script, int agents, int plans) throws Exception {
+		return ground(child, script, agents, plans);
+	}
+
+	private static GroundNode ground(ResidentNode node, String script, int agents, int plans) throws Exception {
 		assertNotNull(script, LpdParser.parse(script).getScript());
-		child.setTableFunction(script);
+		node.setTableFunction(script);
 		Map<String, Integer> entities = new HashMap<String, Integer>();
 		entities.put("agt", agents);
 		entities.put("pln", plans);
-		return new GroundNode(child, entities);
+		return new GroundNode(node, entities);
 	}
 
 	private static ChainBuilder.Result build(String script, GroundNode ground, Random order) {
@@ -146,6 +169,32 @@ public class ChainsOverSetsTest {
 				}
 			}
 		}
+	}
+
+	/** As IsAgentOf in the Lahore models: the arm over st reads only the plans of st, that over tt only those of tt, and that over pln all. */
+	@Test
+	public void aParentThroughTwoInputNodesIsReadByTheArmsOverEach() throws Exception {
+		String row = " have ( Twice = a ) [ yes = .1 + .1 * CARDINALITY(%s) ] else ";
+		int chains = 0;
+		for (String first : new String[] { "any st", "all st", "any tt", "all pln", "any agt", "all st.tt" }) {
+			for (String second : new String[] { "any tt", "all tt", "any pln", "all agt" }) {
+				String script = "if " + first + String.format(row, first.substring(4)) + "if " + second + " have ( Twice = b & OfPlan = a ) [ no = 1 ] else "
+						+ "if " + second + " have ( ~ Twice = b ) [ no = .5 ] else [ maybe = 1 ]";
+				for (int plans = 0; plans <= 2; plans++) {
+					for (String one : new String[] { script, script.replace(" & OfPlan = a", "") }) {
+						GroundNode ground = ground(twice, one, 1, plans);
+						ChainBuilder.Result result = build(one, ground, null);
+						if (result.getChain() == null) { // the plans of tt are others than those of OfPlan
+							assertTrue(result.getReason(), one == script && plans > 0 && result.getReason().contains("has no parent"));
+							continue;
+						}
+						same(one, ground, result.getChain());
+						chains++;
+					}
+				}
+			}
+		}
+		assertTrue(chains + " chains", chains > 90);
 	}
 
 	/** One condition over parents of different sets would need pairs of instances: refused, with the parents' names. */

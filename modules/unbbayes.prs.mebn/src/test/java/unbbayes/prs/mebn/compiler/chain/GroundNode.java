@@ -46,7 +46,8 @@ final class GroundNode {
 	/**
 	 * @param resident the node whose script is compiled
 	 * @param entities for each variable that the node does not have, how many entities it has: a parent gets a ground node for every
-	 *        combination of the entities of its variables, so the instances over agt and those over agt and pln have entities in common
+	 *        combination of the entities of its variables, so the instances over agt and those over agt and pln have entities in common.
+	 *        If a node is a parent through several input nodes, each one after the first gets entities of its own
 	 */
 	GroundNode(ResidentNode resident, Map<String, Integer> entities) throws Exception {
 		this(resident, 0, entities);
@@ -62,6 +63,7 @@ final class GroundNode {
 		}
 		List<ChainInput.Parent> parents = new ArrayList<ChainInput.Parent>();
 		Map<String, List<String>> absent = new LinkedHashMap<String, List<String>>();
+		Map<ResidentNode, Integer> namings = new HashMap<ResidentNode, Integer>();
 		for (Node parent : resident.getParents()) {
 			ResidentNode of = parent instanceof InputNode ? ((InputNode) parent).getResidentNodePointer().getResidentNode() : (ResidentNode) parent;
 			List<OrdinaryVariable> variables = new ArrayList<OrdinaryVariable>();
@@ -73,6 +75,7 @@ final class GroundNode {
 				variables.addAll(of.getOrdinaryVariableList());
 			}
 			int instances = own.containsAll(variables) ? 1 : n;
+			int naming = namings.merge(of, 1, Integer::sum);
 			if (entities != null) {
 				instances = 1;
 				for (OrdinaryVariable variable : variables) {
@@ -95,7 +98,7 @@ final class GroundNode {
 						entity = "own_" + variable.getName();
 						shared.add(variable.getName());
 					} else if (entities != null) {
-						entity = variable.getName() + rest % entities.get(variable.getName());
+						entity = variable.getName() + (naming == 1 ? "" : "_" + naming + "_") + rest % entities.get(variable.getName());
 						rest /= entities.get(variable.getName());
 					}
 					arguments.add(value(variable, entity));

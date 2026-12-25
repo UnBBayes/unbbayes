@@ -148,6 +148,24 @@ public class CountingChainsTest {
 		assertTrue(messages[1], messages[1].contains("negative"));
 	}
 
+	/** A script in LPD 2 has no chain yet: within the budget it is answered, over it the reason names LPD 2 (#3227). */
+	@Test
+	public void aScriptInLpd2IsRefusedWithItsReason() throws Exception {
+		LaskeySSBNGenerator generator = generator();
+		generator.setCountingChains(Mode.OVER_BUDGET);
+		MultiEntityBayesianNetwork model = model(10);
+		double inTheOldLanguage = marginal((ProbabilisticNetwork) query(generator, model, "a").getNetwork(), "OR__a", "Yes");
+		model.getDomainResidentNode("OR").setTableFunction("lpd2\ncase { any { y : Parent(y) = Yes } -> Yes; else -> No }");
+		assertEquals(inTheOldLanguage, marginal((ProbabilisticNetwork) query(generator, model, "a").getNetwork(), "OR__a", "Yes"), 1e-6);
+		generator.setMaxTableCells(2047);
+		try {
+			query(generator, model, "a");
+			fail("OR__a has 2,048 cells");
+		} catch (SSBNTableTooLargeException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("the script is in LPD 2"));
+		}
+	}
+
 	/** Every text has a translation. */
 	@Test
 	public void theTextsAreInBothLanguages() {
