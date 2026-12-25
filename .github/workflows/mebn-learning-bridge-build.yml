@@ -98,7 +98,7 @@ jobs:
             exit 1
           fi
 
-      # the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data..., #2582) from the same released core and MEBN
+      # the preview plug-in zip of unbbayes.learning.mebn (Tools > MEBN Learning..., #2582) from the same released core and MEBN
       # plug-in, without Maven, load-checked by the core's PluginLoadCheck; a release asset next to the jar, never on Maven Central (#2714).
       # On a tag, plugin.xml must give the release's version; on a pull request it builds whatever plugin.xml says.
       - name: Build the preview plug-in zip

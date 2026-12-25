@@ -8,7 +8,7 @@ import java.util.List;
 import org.json.JSONObject;
 
 /**
- * What the "Learn MTheory from data..." dialog asks the E1 pipeline to do (#2582): the original MTheory, the
+ * What a check of the learner asks the E1 pipeline to do (#2582): the original MTheory, the
  * population file (which individuals to sample, a JSON file as python/mebn-learning/docs/sampling.md describes), the
  * seed and the run folder, which must not exist or must be empty (E1 never overwrites a run). It turns them into the
  * argument list of {@code mebn-learning e2e}; the files go in as arguments, never through a shell (Uber TL's
@@ -73,16 +73,33 @@ public final class E2eRequest implements RunRequest {
 
 	/**
 	 * @return the run folder suggested for an MTheory and a seed: a sibling folder named after both, with -2, -3, ...
-	 *         added when that folder already holds a run
+	 *         added when that folder already holds a run; in the user's own folder when nothing can be written beside the MTheory
 	 */
 	public static File defaultOutDir(File mtheory, String seed) {
-		String name = mtheory.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed.trim();
 		File parent = mtheory.getAbsoluteFile().getParentFile();
+		return newDir(parent == null || parent.isDirectory() && !parent.canWrite() ? new File(System.getProperty("user.home")) : parent, runName(mtheory, seed));
+	}
+
+	static String runName(File mtheory, String seed) {
+		return mtheory.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed.trim();
+	}
+
+	/** @return a folder with this name that no run has, with -2, -3, ... added when it takes that */
+	static File newDir(File parent, String name) {
 		File dir = new File(parent, name);
-		for (int i = 2; !isEmptyOrAbsent(dir); i++) {
+		for (int i = 2; !isEmptyOrAbsent(dir) || LearnRun.going(dir) != null; i++) {
 			dir = new File(parent, name + "-" + i);
 		}
 		return dir;
+	}
+
+	/** @return whether a folder is there and can't be written in, or can't be made because the one it goes in is so */
+	private static boolean isClosed(File dir) {
+		File there = dir.getAbsoluteFile();
+		while (there != null && !there.exists()) {
+			there = there.getParentFile();
+		}
+		return there == null || !there.canWrite();
 	}
 
 	/**
@@ -131,6 +148,8 @@ public final class E2eRequest implements RunRequest {
 			problems.add("problemOutDirIsFile");
 		} else if (!isEmptyOrAbsent(outDir)) {
 			problems.add("problemOutDirNotEmpty");
+		} else if (isClosed(outDir)) {
+			problems.add("problemOutDirClosed");
 		}
 		return problems;
 	}

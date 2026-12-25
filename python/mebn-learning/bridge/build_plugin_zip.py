@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data...) from released UnBBayes (#2714, #2582).
+"""Build the preview plug-in zip of unbbayes.learning.mebn (Tools > MEBN Learning...) from released UnBBayes (#2714, #2582).
 
     python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --mebn-zip F --sums F]
 

@@ -174,6 +174,141 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3072">
 				Plug-in Learning 1.18.0: The plug-in now asks for UnBBayes 4.50.0 or a later 4.x, the oldest one that it is tested with. Before, it asked for 4.38.64, so an older UnBBayes loaded it although it couldn't run all of it. On an UnBBayes older than 4.50.0 it isn't loaded any more. (3072)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3333">
+				Plug-in PR-OWL 2 1.2.17: Opening a PR-OWL 2 model could freeze UnBBayes: when an entity had the name of an MFrag and another entity below it, which the MEBN window lets you make, or when a class was below one of PR-OWL 2's own classes, as in the files of PR-OWL 2 Decision (MEDG). These models now open. If a model has decision or utility nodes, a message names them: they are read as ordinary nodes, so use the MEDG plug-in for the decisions. (3333)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3333">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Opening a PR-OWL 2 model with an entity named like an MFrag, or with decision nodes, no longer freezes UnBBayes. (3333)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3333">
+				Plug-ins PR-OWL 2 TextMode 1.1.2 and PR-OWL 2 1.2.17: Opening a PR-OWL 2 model names the types that the file makes one and the same. (3333)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2 models open sooner, and queries that use the ontology's findings take less time: most questions about which individuals fit are now answered with a few tests of the reasoner, and no longer with one for each individual. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in PR-OWL 2 1.2.17: Saving as PR-OWL 2 stops with a message when the file would lose a part of a condition, and files that already lost a part open again. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in PR-OWL 2 RL 1.0.12: Saving as PR-OWL 2 RL stops with a message when the file would lose a part of a condition, and files that already lost a part open again. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Saving as PR-OWL 2 in text mode stops with a message when the file would lose a part of a condition, and files that already lost a part open again. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2 models open sooner: the reasoner no longer puts all data properties in order at every opening. If an ontology says that two data properties are equivalent, the values of one now also count for the other. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: In rare ontologies a PR-OWL 2 query can now give another answer: where a class covers everything that another one leaves out, the reasoner's own list missed individuals that fit. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in PR-OWL 2 1.2.17: Opening a PR-OWL 2 model takes less time again: which node belongs to a random variable is now settled with a few tests of the reasoner, and no longer with one for each node of the model. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3598">
+				Plug-in PR-OWL 2 1.2.17: Saving as PR-OWL 2 keeps the parents of entities, and older files get theirs back. (3598)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3598">
+				Plug-in PR-OWL 2 RL 1.0.12: PR-OWL 2 RL files keep the parents of entities, and opening a file reads them. (3598)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3598">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Renamed and removed entities stay that way after a save, and files of the PR-OWL 2 plug-in get lost parents back. (3598)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3256">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A PR-OWL 2 text mode save that fails leaves the old .ubf and .owl files as they were. (3256)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A renamed resident node keeps its link to an OWL property. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-ins PR-OWL 2 TextMode 1.1.2 and PR-OWL 2 1.2.17: A model that was saved as PR-OWL 2 can be saved as .ubf again, and the message of a save that stops says when .ubf keeps the condition. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3564">
+				Plug-in MEDG 0.1.3: Saving as PR-OWL 2 Decision stops with a message when the file would lose a part of a condition. (3564)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3502">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2: a .ubf file that ends inside a line no longer hangs, names that start with a digit open again, and the states keep the order of the file. (3502)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3502">
+				Plug-in PR-OWL 2 TextMode 1.1.2: PR-OWL 2 text mode: a .ubf file that ends inside a line no longer hangs, names that start with a digit open again, and the states keep the order of the file. (3502)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3767">
+				Plug-in PR-OWL 2 1.2.17: A PR-OWL 2 save that fails, for example on a full disk, names the file and the reason. (3767)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3767">
+				Plug-in PR-OWL 2 RL 1.0.12: A PR-OWL 2 RL save of only the .owl file that fails leaves the old file as it was, and the message gives the reason. (3767)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3767">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A PR-OWL 2 text mode save that fails on a full disk gives the system's reason. (3767)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Closing a model asks whether to save it when only an OWL property, the match of its arguments or an import was changed, with MEBN 1.25.0 or later. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 1.2.17: Closing a model asks whether to save it when only its ontology was changed, such as a class in Prot&#233;g&#233;'s tab or a node's OWL property, with MEBN 1.25.0 or later. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 1.2.17: On a Mac, Prot&#233;g&#233;'s menu inside the MEBN window is drawn again. Drawing it used to fail with an error. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-ins PR-OWL 2 RL 1.0.12 and PR-OWL 2 1.2.17: A renamed resident node keeps its link to an OWL property, and imports are found in the model's folder. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 1.2.17: MEBN's options for Prot&#233;g&#233;: changing the theme no longer undoes what you had just chosen. The settings are in English and Portuguese and follow the dark theme. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 RL 1.0.12: MEBN's options for the triplestore: changing the theme no longer clears the address you typed. Whether you are connected is said in words, in place of a red or green button. The settings are in English and Portuguese and follow the dark theme. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in PR-OWL 2 TextMode 1.1.2: PR-OWL 2's options: Cancel puts back the rdf:type check box; English and Portuguese texts, dark theme. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3807">
+				Plug-in PR-OWL 2 1.2.17: In rare ontologies, opening a PR-OWL 2 model or asking a query never ended: the reasoner could run without end when two names turned out to be one individual without the ontology saying so directly. (3807)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3738">
+				Plug-in Incremental Junction Tree 1.0.7: Likelihood evidence works in the approximate junction tree, for the programs that use it with virtual nodes. In networks with a loop, the first propagation with evidence failed. Evidence that depends on another node was counted several times when no clique holds both nodes, and could be lost when other evidence changed. (3738)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3838">
+				Plug-in PR-OWL 2 1.2.17: PR-OWL 2: a PR-OWL 2 RL .owl file is refused with a message that names the format to choose, instead of opening as an empty model. (3838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3838">
+				Plug-in PR-OWL 2 RL 1.0.12: PR-OWL 2 RL: an ordinary PR-OWL 2 .owl file is refused with a message that names the format to choose, instead of opening as an empty model that a save writes over the file. (3838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3838">
+				Plug-in PR-OWL 2 TextMode 1.1.2: PR-OWL 2 text mode: a PR-OWL 2 RL .owl file is refused with a message that names the format to choose. (3838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3817">
+				Plug-in PR-OWL 2 1.2.17: A .ubf file of PR-OWL 2 that was cut off after a complete line opens with a message. (3817)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3817">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A .ubf file of the text mode that was cut off after a complete line opens with a message. (3817)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3851">
+				Plug-in Incremental Junction Tree 1.0.7: Likelihood evidence now changes the probabilities when *Junction tree (incremental)* is chosen in the window. Until now the window accepted it and then showed the old probabilities, without a message. Programs that make the algorithm themselves need `setToCreateVirtualNode(true)` for that. For the programs that already do so, answers in the approximate junction tree change in this release: evidence that depends on another node is counted once. (3851)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 1.2.17: Comparisons of a node with a state or an entity in context nodes are answered for the individual asked about. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 1.2.17: A question stops with a message when the PR-OWL 2 knowledge base can't check a context node's condition; before, the condition counted as false. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 RL 1.0.12: The Triplestore Reasoner answers comparisons with a state or an entity in context nodes, and a question stops with a message when a condition can't be checked. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3583">
+				Plug-in PR-OWL 2 TextMode 1.1.2: A question stops with a message when the text mode of PR-OWL 2 can't check a context node's condition, and a comparison with a state looks at the state also for nodes with two arguments. (3583)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="252">
+				Plug-in PR-OWL 2 1.2.17: Saving with PR-OWL 2 no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (252)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="252">
+				Plug-in PR-OWL 2 TextMode 1.1.2: Saving no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (252)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3263">
+				Plug-in PR-OWL 2 1.2.17: One UbfIO2 can read several files: a file opened after a save no longer gives the saved model with empty conditions. (3263)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3263">
+				Plug-in PR-OWL 2 RL 1.0.12: One UbfIO2RL can read several files when Prot&#233;g&#233;'s part doesn't start. (3263)
+			</action>
 		</release>
 		<release version="4.52.1" date="unreleased" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3686">

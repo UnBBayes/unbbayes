@@ -1,0 +1,6 @@
+==== release-notes/unbbayes.prs.medg/3564.fix.md
+Saving as PR-OWL 2 Decision could lose a part of a context node's condition without a word. The save now stops, and a message names the condition and its MFrag. If the model has no decision or utility node, the message also says that UnBBayes' own `.ubf` keeps the condition, from MEBN 1.24.0 on.
+
+changes.xml: Saving as PR-OWL 2 Decision stops with a message when the file would lose a part of a condition.
+==== release-notes/unbbayes.prs.medg/3564.note.md
+PR-OWL 2 Decision files can't hold these conditions yet: ∃ (there is), ∀ (for all), a comparison with true, false or absurd, or a comparison with an instance of an entity, such as ship = ST0. The save stops and names them. From MEBN 1.24.0 on, a model saved as UnBBayes' own `.ubf` keeps them. That format has no decision or utility nodes: don't use it for a model that has them, because they become ordinary nodes.

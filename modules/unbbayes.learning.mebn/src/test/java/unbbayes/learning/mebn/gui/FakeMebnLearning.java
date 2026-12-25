@@ -43,6 +43,9 @@ import org.json.JSONTokener;
  * {@code tables-untimed} can't. Without that option, it is a run that ends well; {@code tables-over} can't say it either, and refuses a run over
  * the limits that nobody has agreed to.</li>
  * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits; it waits with the time, too.</li>
+ * <li>Every mode answers {@code describe} with what the real program said (describe.json, #3024; python/mebn-learning's test_window_descriptions.py
+ * records it), by the names of the two files. {@code describe-wait} waits, and a file {@code describe-fails} beside the model makes it
+ * fail without a reason.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -71,6 +74,10 @@ public final class FakeMebnLearning {
 			System.out.println("parent " + pid());
 			System.out.flush();
 			Thread.sleep(600000L);
+			return;
+		}
+		if (rest.length > 0 && "describe".equals(rest[0])) {
+			describe(rest, "describe-wait".equals(mode));
 			return;
 		}
 		if (mode.startsWith("tables") && "learn-data".equals(rest[0])) {
@@ -112,7 +119,7 @@ public final class FakeMebnLearning {
 		}
 		out.mkdirs();
 		if ("events".equals(mode) || "hang".equals(mode) || "polite".equals(mode)) {
-			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
+			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"learner\": {\"max_parents\": 2}, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"running\"}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"done\", \"seconds\": 0.5, \"detail\": {\"tables\": 6, \"rows\": 2462, \"columns\": 7}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"running\"}");
@@ -136,11 +143,24 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 		}
 		if ("events".equals(mode)) {
+			hold(new File(out.getPath() + ".held"));
+			keepModel(new File(arg(rest, "--mtheory")), out);
+			try (java.io.InputStream report = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400.json")) {
+				Files.copy(report, new File(out, "report.json").toPath());
+			}
+			try (java.io.InputStream mapping = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400-mapping.json")) {
+				org.json.JSONObject all = new org.json.JSONObject(new org.json.JSONTokener(mapping));
+				all.getJSONObject("entities").put("o1", new org.json.JSONArray().put("Object").put(0)).put("r1", new org.json.JSONArray().put("Region").put(0));
+				Files.write(new File(out, "mapping.json").toPath(), all.toString().getBytes(StandardCharsets.UTF_8));
+				Files.write(new File(out, "queries.json").toPath(), "{\"links\": [], \"queries\": []}".getBytes(StandardCharsets.UTF_8));
+			}
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");
 			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 		}
-		write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
+		if (!new File(out, "original.ubf").exists()) {
+			write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
+		}
 		if ("partial".equals(mode)) {
 			System.exit(0);
 		}
@@ -151,6 +171,60 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	/** The run keeps the model as original.ubf and original.owl, as the real program does. A test's model may also be an empty file, or none. */
+	private static void keepModel(File ubf, File out) throws IOException {
+		String text = ubf.isFile() ? new String(Files.readAllBytes(ubf.toPath()), StandardCharsets.UTF_8) : "";
+		java.util.regex.Matcher owl = java.util.regex.Pattern.compile("PrOwl=\"([^\"]*)\"").matcher(text);
+		if (owl.find()) {
+			Files.write(new File(out, "original.ubf").toPath(), text.replace(owl.group(), "PrOwl=\"original.owl\"").getBytes(StandardCharsets.UTF_8));
+			Files.copy(new File(ubf.getAbsoluteFile().getParentFile(), owl.group(1)).toPath(), new File(out, "original.owl").toPath());
+		}
+	}
+
+	private static void hold(File held) {
+		try {
+			for (long end = System.currentTimeMillis() + 60000; held.exists() && System.currentTimeMillis() < end;) {
+				Thread.sleep(20);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	private static void describe(String[] args, boolean waits) throws Exception {
+		if (waits) {
+			Thread.sleep(600000L);
+		}
+		if (Arrays.asList(args).contains("--population")) { // a file beside the population holds the answer back, also when the program is asked to end
+			final File held = new File(arg(args, "--population") + ".held");
+			Runtime.getRuntime().addShutdownHook(new Thread() {
+				@Override
+				public void run() {
+					hold(held);
+				}
+			});
+			hold(held);
+		}
+		if (new File(new File(args[1]).getAbsoluteFile().getParentFile(), "describe-fails").exists()) { // the computer has no memory left, say
+			System.err.println("Traceback (most recent call last):");
+			System.err.println("MemoryError");
+			System.exit(1);
+		}
+		InputStream recorded = FakeMebnLearning.class.getResourceAsStream("describe.json");
+		JSONObject all = new JSONObject(new JSONTokener(recorded));
+		recorded.close();
+		String model = new File(args[1]).getName().replaceFirst("\\.ubf$", "");
+		String with = Arrays.asList(args).contains("--population") ? model + " " + new File(arg(args, "--population")).getName().replaceFirst("\\.json$", "") : model;
+		JSONObject said = all.getJSONObject("Broken".equals(model) ? model : with);
+		if (said.has("error")) {
+			System.err.println("mebn-learning: error: " + said.getString("error"));
+			System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"describe\", \"exit\": 2, \"reason\": \"bad-input\"}");
+			System.exit(2);
+		}
+		System.err.println(new JSONObject().put("v", 1).put("event", "step").put("step", "describe").put("state", "done").put("seconds", 0.1).put("detail", said.getJSONObject("described")));
+		System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 	}
 
 	private static void estimate(String mode, String[] args) throws Exception {

@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
@@ -30,6 +31,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 
 import org.json.JSONException;
@@ -69,9 +71,12 @@ public final class LearningWindow extends JPanel {
 	/** What the open run's Quality page says, or null when it isn't open or its report can't be read. */
 	private QualityWords quality;
 	private QualityPage.Open qualityOpen = new QualityPage.Open();
+	/** What the page Compare says, or null when it isn't open or its report can't be read. */
+	private CompareWords compare;
 	/** What the open run's Review page says, or null when it isn't open or its model can't be read; and what the user has open there. */
 	private ReviewWords review;
 	private ReviewPage.Open reviewOpen = new ReviewPage.Open();
+	private CheckReviewPage.Open checkReviewOpen = new CheckReviewPage.Open();
 	/** Asks where to save the model. */
 	ModelSaver modelSaver = ModelSaver.FILES;
 	/** Shows a column's whole table. */
@@ -103,6 +108,11 @@ public final class LearningWindow extends JPanel {
 	private AskPage askPage;
 	/** A test's fake of {@link AskCommand}, or null. */
 	AskProgram asker;
+	/** The questions to both models of the open check, or null before its page <i>Ask</i> or <i>Review</i> was opened; and the page, or null when it isn't open. */
+	private AskBothModel bothModels;
+	private AskBothPage askBothPage;
+	/** A test's fake of {@link AskCommand} for a check, or null. */
+	AskBothProgram bothAsker;
 	/** Puts an answer in the clipboard. */
 	Clip clip = new Clip() {
 		public void put(String text) {
@@ -113,6 +123,11 @@ public final class LearningWindow extends JPanel {
 	private JLabel status;
 	/** How the open run was when the window last looked. */
 	private StepState seen;
+	/** What a check of the learner starts from, while its page <i>Set up</i> was opened; else null. */
+	private CheckSetup setup;
+	private SetupPage setupPage;
+	/** The reading of the earlier runs that counts: the last one. */
+	private SwingWorker<EarlierRuns, Void> earlier;
 	/** The user's tables, when the open run learns from them; else null. */
 	private TablesCheck tables;
 	private DataPage data;
@@ -165,7 +180,11 @@ public final class LearningWindow extends JPanel {
 			}
 
 			public void check(File mtheory) {
-				LearningWindow.this.host.checkLearner(mtheory);
+				if (start.isOlder()) { // it can't describe a model or report its progress
+					LearningWindow.this.host.checkLearner(mtheory);
+				} else {
+					setUp(new CheckSetup(mtheory, program()));
+				}
 			}
 
 			public void open(RunFolders.Run run, RunModel model, LearnRun live) {
@@ -199,6 +218,128 @@ public final class LearningWindow extends JPanel {
 		closeTables();
 		follow(new TablesCheck(source, places(), program()));
 		open(new RunModel(LearningPaths.OWN_DATA, source.getName()), null, null);
+	}
+
+	/** Opens a check that hasn't run. */
+	private void setUp(CheckSetup check) {
+		open(new RunModel(LearningPaths.CHECK, check.getName()), null, null);
+		describe(check);
+		show(step);
+	}
+
+	private void describe(final CheckSetup check) {
+		closeSetup();
+		setup = check;
+		check.setListener(new Runnable() {
+			public void run() {
+				if (setup == check && setupPage != null) {
+					setupPage.refresh();
+					refreshFoot();
+				}
+			}
+		});
+		check.ask();
+	}
+
+	/** Reads what the finished runs on this model gave: each time the page is shown and when a run ends, since a run may have ended meanwhile. */
+	private void readEarlier(final CheckSetup check) {
+		earlier = new SwingWorker<EarlierRuns, Void>() {
+			@Override
+			protected EarlierRuns doInBackground() {
+				return new EarlierRuns(check.getModel(), folders.list());
+			}
+
+			@Override
+			protected void done() {
+				if (earlier != this) {
+					return; // a later reading knows more
+				}
+				try {
+					check.setEarlier(get());
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				} catch (ExecutionException e) { // the page is complete without them
+					System.err.println("MEBN Learning: could not read the earlier runs: " + e.getCause());
+				}
+			}
+		};
+		earlier.execute();
+	}
+
+	private void closeSetup() {
+		if (setup != null) {
+			setup.close();
+		}
+		setup = null;
+		setupPage = null;
+	}
+
+	/** <i>Set up</i> of a check, or null when nobody knows what an earlier one started from. */
+	private JPanel setupPage() {
+		if (setup == null && run != null && run.getRequest() instanceof E2eRequest) {
+			describe(new CheckSetup((E2eRequest) run.getRequest(), program()));
+		}
+		if (setup == null) {
+			return null;
+		}
+		final CheckSetup check = setup;
+		setupPage = new SetupPage(say.data(), check, new SetupPage.Actions() {
+			public void changeModel() {
+				File f = start.asker.ask(LearningWindow.this, words.getString("chooseMTheory"), check.getModel(), words.getString("ubfFilter"), "ubf");
+				if (f != null) {
+					setUp(new CheckSetup(f, program()));
+				}
+			}
+
+			public void changePopulation() {
+				File before = check.getPopulation();
+				File f = start.asker.ask(LearningWindow.this, words.getString("setup.choosePopulation"), before != null ? before : new File(check.getModel().getAbsoluteFile().getParentFile(), "population.json"),
+						words.getString("jsonFilter"), "json");
+				if (f != null) {
+					check.setPopulation(f);
+					setupChanged();
+				}
+			}
+
+			public void changeFolder() {
+				File f = start.asker.ask(LearningWindow.this, words.getString("setup.changeFolder"), check.getFolder().getAbsoluteFile().getParentFile(), null, (String[]) null);
+				if (f != null) {
+					check.setFolder(f);
+					setupChanged();
+				}
+			}
+
+			public void tryAgain() {
+				check.ask();
+				setupChanged();
+			}
+
+			public void seedChanged() {
+				refreshFoot();
+			}
+
+			private void setupChanged() {
+				setupPage.refresh();
+				refreshFoot();
+			}
+		});
+		readEarlier(check);
+		return setupPage;
+	}
+
+	/** <b>Draw data and learn</b>. What the files are now decides, not what they were when the page was opened. */
+	private void startCheck() {
+		String problem = !setupPage.commit() ? "problemNumber" : !setupPage.canStart() ? "" : null;
+		if (problem != null) {
+			setupPage.refresh();
+			refreshFoot();
+			if (!problem.isEmpty()) {
+				status.setText(words.getString(problem));
+			}
+			status.setForeground(Ui.palette().warning());
+			return;
+		}
+		learn(LearningPaths.CHECK, setup.request(), setup.getName());
 	}
 
 	private File places() {
@@ -262,6 +403,7 @@ public final class LearningWindow extends JPanel {
 	void close() {
 		closeQuestion();
 		closeTables();
+		closeSetup();
 	}
 
 	/** @return the first step of the open run, when it is about the user's tables */
@@ -774,6 +916,7 @@ public final class LearningWindow extends JPanel {
 	public void showStart() {
 		closeQuestion();
 		closeTables();
+		closeSetup();
 		model = null;
 		folder = null;
 		run = null;
@@ -834,14 +977,17 @@ public final class LearningWindow extends JPanel {
 		if (model.getPath() != LearningPaths.OWN_DATA || folder != null && (kept == null || kept != tables)) {
 			closeTables(); // the open run isn't about them
 		}
+		closeSetup();
 		this.model = model;
 		this.folder = folder;
 		this.run = run;
 		learning = null;
 		quality = null;
+		compare = null;
 		qualityOpen = new QualityPage.Open();
 		review = null;
 		reviewOpen = new ReviewPage.Open();
+		checkReviewOpen = new CheckReviewPage.Open();
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
@@ -857,6 +1003,8 @@ public final class LearningWindow extends JPanel {
 						start.refresh(); // Recent says how it ended
 					} else if (review != null && card == null && model.getRun() != StepState.RUNNING) {
 						show(step); // it may have learned from the same tables, and then this one can be learned again now
+					} else if (setupPage != null && model.getRun() != StepState.RUNNING) {
+						readEarlier(setup); // it may be one on the same model
 					}
 				}
 			});
@@ -989,9 +1137,15 @@ public final class LearningWindow extends JPanel {
 					}
 				}, open);
 		quality = null;
+		compare = null;
 		review = null;
 		askPage = null;
-		page.add(learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
+		askBothPage = null;
+		setupPage = null;
+		JPanel ofCheck = isSetup() ? setupPage() : null;
+		page.add(ofCheck != null ? ofCheck : learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
+				: (isCompare() || isCheckReview()) && folder != null ? comparePage()
+				: isCheckAsk() && folder != null ? askBothPage()
 				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
@@ -1055,12 +1209,12 @@ public final class LearningWindow extends JPanel {
 		return keys != null ? keys : data;
 	}
 
-	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, {@link QualityPage} the first result, and {@link AskPage} asks. */
+	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, {@link QualityPage} and {@link ComparePage} the results, and {@link AskPage} asks. */
 	private JPanel stepPage() {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
 				Ui.text(words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
-		String gone = !isOwn("data") && !isOwn("columns") ? null : run != null && run.getRequest() instanceof OwnDataRequest
+		String gone = !isOwn("data") && !isOwn("columns") ? isSetup() ? words.getString("sourceUnknown") : null : run != null && run.getRequest() instanceof OwnDataRequest
 				? say.data().format("sourceGone", ((OwnDataRequest) run.getRequest()).getSource().getPath()) : words.getString("sourceUnknown");
 		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("pageLater"), 380, Ui.BODY, Ui.palette().text()));
 		JPanel top = Ui.panel(new BorderLayout());
@@ -1089,6 +1243,10 @@ public final class LearningWindow extends JPanel {
 		return foot(Ui.row(8, status, Ui.push(), cancel, main));
 	}
 
+	private boolean isSetup() {
+		return step.getId().equals("check.setup");
+	}
+
 	private boolean isQuality() {
 		return isOwn("quality");
 	}
@@ -1106,6 +1264,115 @@ public final class LearningWindow extends JPanel {
 			return unreadable(folder.report() + ": " + e.getMessage());
 		} catch (JSONException e) {
 			return unreadable(say("unreadable.other") + " " + folder.report() + ": " + e.getMessage());
+		}
+	}
+
+	private boolean isCompare() {
+		return step.getId().equals("check.compare");
+	}
+
+	private boolean isCheckReview() {
+		return step.getId().equals("check.review");
+	}
+
+	/** The page that says how close the learned model came to the original, or the one that draws where it differs (#3024), or why the report can't be read. */
+	private JPanel comparePage() {
+		String why;
+		try {
+			CompareResults results = CompareResults.read(folder.report());
+			if (isCheckReview()) {
+				CheckReviewWords words = new CheckReviewWords(this.words, Locale.getDefault(), results, CheckReview.tables(folder.mapping()), model.getSource());
+				return new CheckReviewPage(words, checkReviewOpen, askAboutIt());
+			}
+			compare = new CompareWords(words, Locale.getDefault(), results, model.getSource());
+			return new ComparePage(compare);
+		} catch (IOException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (JSONException e) {
+			why = say("unreadable.other") + " " + folder.report() + ": " + e.getMessage();
+		}
+		return message(true, PageWords.format(words, Locale.getDefault(), "compare.unreadable", why), "compareUnreadable");
+	}
+
+	private boolean isCheckAsk() {
+		return step.getId().equals("check.ask");
+	}
+
+	private Step checkAsk() {
+		for (Step s : model.getPath().steps()) {
+			if (s.getId().equals("check.ask")) {
+				return s;
+			}
+		}
+		throw new IllegalStateException("not a check");
+	}
+
+	private AskBothModel bothModels() throws IOException {
+		if (bothModels == null) {
+			bothModels = AskBothModel.read(folder, bothAsker != null ? bothAsker : new AskCommand(folder, locator, run));
+		}
+		return bothModels;
+	}
+
+	/** @return the way from an attribute on the page Review to a question about it, or null when the questions can't be read */
+	private CheckReviewPage.Asker askAboutIt() {
+		final AskBothModel both;
+		try {
+			both = bothModels();
+		} catch (IOException e) {
+			return null; // the page Ask says why
+		} catch (JSONException e) {
+			return null;
+		}
+		return new CheckReviewPage.Asker() {
+			public boolean canAskAbout(String attribute) {
+				return both.canAskAbout(attribute);
+			}
+
+			public void askAbout(String attribute) {
+				AskBothModel.Question there = both.about(attribute);
+				show(checkAsk());
+				if (askBothPage == null) {
+					return;
+				}
+				if (there != null) {
+					both.choose(there);
+				} else {
+					askBothPage.openForm(attribute);
+				}
+			}
+		};
+	}
+
+	/** The page that asks both models of a check the same question (#3024), or why it can't. */
+	private JPanel askBothPage() {
+		String why;
+		try {
+			askBothPage = new AskBothPage(new AskBothWords(words, Locale.getDefault(), bothModels(), model.getSource()), new AskPage.Copier() {
+				public boolean copy(String text) {
+					return toClipboard(text);
+				}
+			});
+			return askBothPage;
+		} catch (AskBothModel.TooOld e) {
+			return message(true, PageWords.format(words, Locale.getDefault(), "compare.ask.old"), "askBothUnreadable");
+		} catch (IOException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (JSONException e) {
+			why = say("unreadable.other") + " " + e.getMessage();
+		}
+		return message(true, PageWords.format(words, Locale.getDefault(), "compare.unreadable", why), "askBothUnreadable");
+	}
+
+	/** @return whether the text is in the clipboard now */
+	private boolean toClipboard(String text) {
+		try {
+			clip.put(text);
+			return true;
+		} catch (IllegalStateException e) {
+			return false;
+		} catch (HeadlessException e) {
+			return false;
 		}
 	}
 
@@ -1241,14 +1508,7 @@ public final class LearningWindow extends JPanel {
 			}
 
 			public boolean copy(String text) {
-				try {
-					clip.put(text);
-					return true;
-				} catch (IllegalStateException e) {
-					return false;
-				} catch (HeadlessException e) {
-					return false;
-				}
+				return toClipboard(text);
 			}
 		}, model.getSource());
 		return askPage;
@@ -1300,6 +1560,10 @@ public final class LearningWindow extends JPanel {
 		}
 		question = null;
 		noQuestion = null;
+		if (bothModels != null) {
+			bothModels.close();
+		}
+		bothModels = null;
 	}
 
 	private String say(String key, Object... values) {
@@ -1312,13 +1576,7 @@ public final class LearningWindow extends JPanel {
 		if (quality.isUsedAgain()) {
 			status.setForeground(Ui.palette().warning());
 		}
-		JButton export = Ui.button(say("export")), review = quality.isNothingBetter() ? Ui.button(say("review")) : Ui.primary(say("review"));
-		export.setName("export");
-		export.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				export();
-			}
-		});
+		JButton export = exportButton(QualityExport.of(quality, model.getSource()), "quality.export.name"), review = quality.isNothingBetter() ? Ui.button(say("review")) : Ui.primary(say("review"));
 		review.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				model.finish(step);
@@ -1341,14 +1599,65 @@ public final class LearningWindow extends JPanel {
 		return foot(Ui.row(8, status, Ui.push(), export, review, main));
 	}
 
-	private void export() {
-		File proposed = new File(folder.getDir(), say("export.name", model.getSource()).replaceAll("[\\\\/:*?\"<>|]", "-") + ".html");
+	/** Under the page Review of a check: the learned model in the editor, and the page Ask. */
+	private JPanel checkReviewFooter(final Step next) {
+		status.setText(PageWords.format(words, Locale.getDefault(), "compare.review.status", model.getSource()));
+		JButton edit = Ui.button(words.getString("review.open"));
+		edit.setName("edit");
+		edit.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				host.openLearned(folder.learned());
+			}
+		});
+		main = Ui.primary(words.getString("compare.ask.ask"));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				show(next);
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), edit, main));
+	}
+
+	/** Under the page Compare: its export, the two models, and the way to another run. */
+	private JPanel compareFooter() {
+		status.setText(compare == null ? " " : compare.status());
+		JButton both = Ui.button(words.getString("compare.openBoth"));
+		both.setName("openBoth");
+		both.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				host.showCheck(folder);
+			}
+		});
+		main = Ui.primary(words.getString("compare.again"));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				show(model.getPath().steps().get(0));
+			}
+		});
+		return foot(compare == null ? Ui.row(8, status, Ui.push(), both, main) : Ui.row(8, status, Ui.push(), both, exportButton(compare, "compare.export.name"), main));
+	}
+
+	private JButton exportButton(final PageExport.Content content, final String nameKey) {
+		JButton export = Ui.button(say("export"));
+		export.setName("export");
+		export.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				export(content, PageWords.format(words, Locale.getDefault(), nameKey, model.getSource()));
+			}
+		});
+		return export;
+	}
+
+	private void export(PageExport.Content content, String name) {
+		File proposed = new File(folder.getDir(), name.replaceAll("[\\\\/:*?\"<>|]", "-") + ".html");
 		File file = saver.ask(this, words, proposed);
 		if (file == null) {
 			return;
 		}
 		try {
-			QualityExport.write(quality, model.getSource(), Locale.getDefault(), file);
+			PageExport.write(content, Locale.getDefault(), file);
 			status.setForeground(Ui.palette().mutedText());
 			status.setText(say("export.saved", file.getPath()));
 		} catch (IOException e) {
@@ -1380,6 +1689,12 @@ public final class LearningWindow extends JPanel {
 		if (quality != null) {
 			return qualityFooter(steps, at);
 		}
+		if (isCompare() && folder != null) {
+			return compareFooter();
+		}
+		if (isCheckReview() && folder != null) {
+			return checkReviewFooter(checkAsk());
+		}
 		if (review != null) {
 			return reviewFooter(steps.get(at + 1));
 		}
@@ -1387,6 +1702,17 @@ public final class LearningWindow extends JPanel {
 			status = askPage.status;
 			main = askPage.ask;
 			return foot(Ui.row(8, status, Ui.push(), askPage.cancel, askPage.copy, main));
+		}
+		if (askBothPage != null) {
+			status = askBothPage.status;
+			main = askBothPage.ask;
+			final Step next = steps.get(at + 1);
+			JButton compare = AskPage.button(Ui.button(words.getString(next.titleKey())), "toCompare", new Runnable() {
+				public void run() {
+					show(next);
+				}
+			});
+			return foot(Ui.row(8, status, Ui.push(), askBothPage.cancel, askBothPage.copy, compare, main));
 		}
 		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
 			status.setText(doing());
@@ -1426,19 +1752,21 @@ public final class LearningWindow extends JPanel {
 					}
 				}
 			});
-		} else if (step == model.getPath().resultStep() && model.getPath() == LearningPaths.CHECK && folder != null) {
-			main = Ui.primary(words.getString("showCheck"));
-			main.addActionListener(new ActionListener() {
-				public void actionPerformed(ActionEvent e) {
-					host.showCheck(folder);
-				}
-			});
 		} else if (step == columnsStep() && model.getRun() != StepState.RUNNING) {
 			main = Ui.primary(words.getString("headLearn"));
 			main.setEnabled(columns.canLearn() && !learnWhenTimed);
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
 					learnTables();
+				}
+			});
+		} else if (setupPage != null && model.getRun() != StepState.RUNNING) {
+			status.setText(setupPage.status());
+			main = Ui.primary(words.getString("setup.start"));
+			main.setEnabled(setupPage.canStart());
+			main.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					startCheck();
 				}
 			});
 		} else if (at + 1 < steps.size() && (step != model.getPath().learnStep() || model.stateOf(steps.get(at + 1)).isOpen())) {

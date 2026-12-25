@@ -350,12 +350,12 @@ class DocsReadersTest(unittest.TestCase):
         for rel, pages in found.items():
             self.assertLessEqual(pages, set(sj.DOCS_READERS[rel]), rel)
 
-    def test_the_two_pages_the_learning_dialog_links_to_are_listed(self):
-        """LearnMTheoryTest takes its pages from the dialog's links, so the scan above cannot see them."""
+    def test_the_pages_the_learning_plug_in_links_to_are_listed(self):
+        """LearnMTheoryTest takes its pages from the plug-in's links, so the scan above cannot see them."""
         gui = ROOT / 'modules/unbbayes.learning.mebn/src/main/java/unbbayes/learning/mebn/gui/resources'
         linked = {'docs/%s.md' % m for name in ('Resources.java', 'Resources_pt.java')
-                  for m in re.findall(r'"tutorialUrl", "https://[^/"]+/unbbayes/([^"#]+?)/#', (gui / name).read_text(encoding='utf-8'))}
-        self.assertEqual(2, len(linked))
+                  for m in re.findall(r'"(?:tutorial|install)Url", "https://[^/"]+/unbbayes/([^"#]+?)/#', (gui / name).read_text(encoding='utf-8'))}
+        self.assertEqual(4, len(linked))
         self.assertEqual(linked, {p for test, pages in sj.DOCS_READERS.items() if test.endswith('LearnMTheoryTest.java') for p in pages})
 
 

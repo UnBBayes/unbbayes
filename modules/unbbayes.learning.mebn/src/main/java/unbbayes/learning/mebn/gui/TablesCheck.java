@@ -843,8 +843,8 @@ final class TablesCheck {
 			public void line(String line) {
 				final ProgressEvent e = ProgressEvent.parse(line);
 				if (e == null) {
-					if (line.startsWith("mebn-learning: error: ")) {
-						errors.append(errors.length() == 0 ? "" : "\n").append(line.substring("mebn-learning: error: ".length()));
+					if (line.startsWith(PipelineProcess.ERROR)) {
+						errors.append(errors.length() == 0 ? "" : "\n").append(line.substring(PipelineProcess.ERROR.length()));
 					}
 				} else if (e.isRun()) {
 					done[0] = ProgressEvent.DONE.equals(e.getState());

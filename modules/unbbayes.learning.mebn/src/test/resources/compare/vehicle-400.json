@@ -1,0 +1,369 @@
+{
+ "inputs_sha256": {
+  "data/": "53568bd9a767e04a37604d7b9cf737a9a7e896f2fb7e6130c629bad5d4939177",
+  "learned/learned.ubf": "6c7580a8ef11f0c35f293c1da27865c37b0d27e6f478af4f1957763d0a02fc7f",
+  "learned/theory.json": "4560ef3b220ac3018aa02cf2db7b65a198956d063946a4ca12396b732afa2df4",
+  "mapping.json": "46a5ba3d2757090b367d7808c040ed51a5e05f2fa9d41d52cd24402eb61ff737",
+  "original.ubf": "a4d3940d2407d6183d25f93c11dd49d4d440f1e1a240e826deaf9f6ecaf9894c",
+  "queries.json": "5b8fbcc4df825e7e732bd49378a6e08258bb7be004d631b396487d61b77ef1a2",
+  "run.json": "4e467b1e55e84983980836ae7563239c080577cc40adbc14e3b47869d384da84"
+ },
+ "label": "development data",
+ "parameters": {
+  "GISReport": {
+   "ground_nodes": 400,
+   "kl_infinite": 0,
+   "kl_mean": 0.00715700464563,
+   "tv_max": 0.0454748247291,
+   "tv_mean": 0.0309977153102
+  },
+  "ImageTypeReport": {
+   "ground_nodes": 400,
+   "kl_infinite": 0,
+   "kl_mean": 0.0265796445524,
+   "tv_max": 0.163085399449,
+   "tv_mean": 0.071895329332
+  },
+  "MTI": {
+   "ground_nodes": 0,
+   "kl_infinite": 0,
+   "kl_mean": null,
+   "skipped_multi_argument": 800,
+   "tv_max": null,
+   "tv_mean": null
+  },
+  "ObjectType": {
+   "ground_nodes": 400,
+   "kl_infinite": 0,
+   "kl_mean": 0.000558851343565,
+   "tv_max": 0.0109639440765,
+   "tv_mean": 0.0101000725293
+  },
+  "Speed": {
+   "ground_nodes": 0,
+   "kl_infinite": 0,
+   "kl_mean": null,
+   "skipped_multi_argument": 800,
+   "tv_max": null,
+   "tv_mean": null
+  },
+  "TerrainType": {
+   "ground_nodes": 60,
+   "kl_infinite": 0,
+   "kl_mean": 0.00406753182324,
+   "tv_max": 0.0355191256831,
+   "tv_mean": 0.0355191256831
+  },
+  "Weather": {
+   "ground_nodes": 60,
+   "kl_infinite": 0,
+   "kl_mean": 0.00696797958565,
+   "tv_max": 0.0532786885246,
+   "tv_mean": 0.0532786885246
+  }
+ },
+ "queries": {
+  "q001": {
+   "learned": {
+    "largest_clique_cells": 9,
+    "marginals": [
+     0.32544923616,
+     0.442803996381,
+     0.231746767459
+    ],
+    "states": [
+     "Report__GISReport_s0",
+     "Report__GISReport_s1",
+     "Report__GISReport_s2"
+    ]
+   },
+   "max_abs_difference": 0.0071959982171,
+   "original": {
+    "largest_clique_cells": 9,
+    "marginals": [
+     0.325000005309,
+     0.449999994598,
+     0.225000000093
+    ],
+    "states": [
+     "OffRoad",
+     "Road",
+     "VeryRough"
+    ]
+   },
+   "question": {
+    "arguments": [
+     "0:p195"
+    ],
+    "node": "GISReport"
+   },
+   "tv": 0.0071959982171
+  },
+  "q002": {
+   "learned": {
+    "largest_clique_cells": 9,
+    "marginals": [
+     0.170525498421,
+     0.424174656683,
+     0.405299844896
+    ],
+    "states": [
+     "Report__ImageTypeReport_s0",
+     "Report__ImageTypeReport_s1",
+     "Report__ImageTypeReport_s2"
+    ]
+   },
+   "max_abs_difference": 0.0240751550556,
+   "original": {
+    "largest_clique_cells": 18,
+    "marginals": [
+     0.169374995935,
+     0.401250004114,
+     0.429374999952
+    ],
+    "states": [
+     "NonVehicle",
+     "Tracked",
+     "Wheeled"
+    ]
+   },
+   "question": {
+    "arguments": [
+     "0:p195"
+    ],
+    "node": "ImageTypeReport"
+   },
+   "tv": 0.0240751550556
+  },
+  "q003": {
+   "learned": {
+    "largest_clique_cells": 6,
+    "marginals": [
+     0.0978056121764,
+     0.478759052649,
+     0.423435335175
+    ],
+    "states": [
+     "Object__ObjectType_s0",
+     "Object__ObjectType_s1",
+     "Object__ObjectType_s2"
+    ]
+   },
+   "max_abs_difference": 0.0287590474336,
+   "original": {
+    "largest_clique_cells": 9,
+    "marginals": [
+     0.1,
+     0.450000005215,
+     0.449999994785
+    ],
+    "states": [
+     "NonVehicle",
+     "Tracked",
+     "Wheeled"
+    ]
+   },
+   "question": {
+    "arguments": [
+     "0:o195"
+    ],
+    "node": "ObjectType"
+   },
+   "tv": 0.0287590474336
+  },
+  "q004": {
+   "learned": {
+    "largest_clique_cells": 3,
+    "marginals": [
+     0.30054644939,
+     0.46448087904,
+     0.23497267157
+    ],
+    "states": [
+     "Region__TerrainType_s0",
+     "Region__TerrainType_s1",
+     "Region__TerrainType_s2"
+    ]
+   },
+   "max_abs_difference": 0.0355191135097,
+   "original": {
+    "largest_clique_cells": 3,
+    "marginals": [
+     0.300000007451,
+     0.499999992549,
+     0.2
+    ],
+    "states": [
+     "OffRoad",
+     "Road",
+     "VeryRough"
+    ]
+   },
+   "question": {
+    "arguments": [
+     "0:r1"
+    ],
+    "node": "TerrainType"
+   },
+   "tv": 0.0355191135097
+  },
+  "q005": {
+   "learned": {
+    "largest_clique_cells": 2,
+    "marginals": [
+     0.696721315384,
+     0.303278684616
+    ],
+    "states": [
+     "Region__Weather_s0",
+     "Region__Weather_s1"
+    ]
+   },
+   "max_abs_difference": 0.0532786846161,
+   "original": {
+    "largest_clique_cells": 2,
+    "marginals": [
+     0.75,
+     0.25
+    ],
+    "states": [
+     "Clear",
+     "Cloudy"
+    ]
+   },
+   "question": {
+    "arguments": [
+     "0:r1"
+    ],
+    "node": "Weather"
+   },
+   "tv": 0.0532786846161
+  }
+ },
+ "run": {
+  "run_json_sha256": "4e467b1e55e84983980836ae7563239c080577cc40adbc14e3b47869d384da84",
+  "seed": 7
+ },
+ "schema": "mebn-learning/comparison-report/1",
+ "structure": {
+  "arcs": [
+   {
+    "child": "GISReport",
+    "parent": "TerrainType",
+    "path": "steps:1",
+    "status": "in_both"
+   },
+   {
+    "child": "ImageTypeReport",
+    "parent": "ObjectType",
+    "path": "steps:1",
+    "status": "in_both"
+   },
+   {
+    "child": "ImageTypeReport",
+    "parent": "Weather",
+    "path": "steps:2",
+    "status": "missing"
+   },
+   {
+    "child": "MTI",
+    "parent": "ObjectType",
+    "path": "steps:2",
+    "status": "added"
+   },
+   {
+    "child": "ObjectType",
+    "learned_path": "steps:2",
+    "parent": "TerrainType",
+    "path": "steps:1",
+    "status": "other_path"
+   },
+   {
+    "child": "Speed",
+    "parent": "ObjectType",
+    "path": "steps:1",
+    "status": "in_both"
+   },
+   {
+    "child": "Speed",
+    "parent": "TerrainType",
+    "path": "steps:2",
+    "status": "in_both"
+   }
+  ],
+  "counts": {
+   "added": 1,
+   "in_both": 4,
+   "missing": 1,
+   "other_path": 1,
+   "reversed": 0
+  },
+  "gates": {
+   "added": [],
+   "in_both": [],
+   "missing": []
+  },
+  "nodes": {
+   "in_both": [
+    "GISReport",
+    "ImageTypeReport",
+    "ObjectType",
+    "Speed",
+    "TerrainType",
+    "Weather"
+   ],
+   "only_in_learned": [
+    "MTI"
+   ],
+   "only_in_original": []
+  },
+  "not_given": [],
+  "reference": "coverage",
+  "repair_effort": {
+   "distance": 3,
+   "effort_saved": 0.5,
+   "gate_distance": 0,
+   "reference_size": 6,
+   "slot_distance": 3,
+   "unstated_arcs": 2
+  },
+  "unstated_arcs": [
+   {
+    "arc": "MTI(rpt, t) <- Speed(obj, t)",
+    "child": "MTI",
+    "code": "several-chains",
+    "parent": "Speed",
+    "reason": "tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)"
+   },
+   {
+    "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+    "child": "Speed",
+    "code": "own-instances",
+    "parent": "Speed",
+    "reason": "on its own instances (A2)"
+   }
+  ],
+  "unstated_reasons": {
+   "not stated: on its own instances (A2)": 1,
+   "not stated: tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)": 1
+  }
+ },
+ "summary": {
+  "parameters": {
+   "attributes": 5,
+   "not_compared": 2,
+   "tv_mean": 0.0403581862758,
+   "tv_worst": 0.071895329332
+  },
+  "queries": {
+   "not_compared": 0,
+   "questions": 5,
+   "tv_mean": 0.0297655997664,
+   "tv_worst": 0.0532786846161
+  }
+ },
+ "unmapped": {
+  "learned": [],
+  "original": []
+ }
+}

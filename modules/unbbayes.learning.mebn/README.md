@@ -5,7 +5,7 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
 
 
 The package `unbbayes.learning.mebn.gui` is a JPF plug-in, a **preview** (#2582; the Uber TL's ruling A on #2582): see
-[The GUI path](#the-gui-path-tools--learn-mtheory-from-data) below.
+[The GUI path](#the-gui-path-tools--mebn-learning) below.
 
 The package `unbbayes.learning.mebn.sample` goes the other way: it samples relational tables from a hand-built MTheory and a population (#1911). See [python/mebn-learning/docs/sampling.md](../../python/mebn-learning/docs/sampling.md).
 
@@ -89,27 +89,24 @@ for a context node, `A11(o...` for a resident node); the MTheory tree beside the
 The editor case (`theFiveWorldsOpenInTheMebnEditor`) needs a display: it runs on Linux when `DISPLAY` is set, as under the CI shards' `xvfb-run`
 (the pom's `display` profile turns `java.awt.headless` off), and skips itself on any Mac, the macOS job included, even with XQuartz's `DISPLAY` (#2738).
 
-## The GUI path: Tools > Learn MTheory from data...
+## The GUI path: Tools > MEBN Learning...
 
-A **preview** plug-in (#2582): `plugins/unbbayes.learning.mebn/plugin.xml` adds Tools > "Learn MTheory from data... (preview)"
-(PT: "Aprender MTheory a partir de dados... (prévia)"). Its zip ships only as an asset of the mebn-learning GitHub release,
-never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later (1.23.1 recommended).
+A **preview** plug-in (#2582, #3017): `plugins/unbbayes.learning.mebn/plugin.xml` adds Tools > "MEBN Learning..." (PT: "Aprendizado MEBN...").
+Its zip ships only as an asset of the mebn-learning GitHub release, never on Maven Central. It needs core 4.50.0 or later and the
+MEBN plug-in 1.22.0 or later (1.23.1 recommended).
 
-- The dialog (`LearnMTheoryDialog`) asks for the original MTheory (the active MEBN window's `.ubf` by default), the
-  population file (`<name>.population.json` next to the MTheory by default; see
-  [sampling.md](../../python/mebn-learning/docs/sampling.md)), the seed, the run folder and the `mebn-learning` program. The
-  run folder must not exist or must be empty, since a run never overwrites another. The default is
-  `<name>-learned-seed<seed>` next to the MTheory, with `-2`, `-3` and so on added when that folder already holds a run.
-- `ProgramLocator` finds the program: the dialog's setting (Java preferences) first, then `PATH`. If neither has it, a dialog
-  says how to install it (`uv tool install` or `pipx install` from `python/mebn-learning` at the plug-in's release tag, such as `mebn-learning-v0.2.0`) and links the tutorial.
-- `PipelineRun` and `PipelineProcess` run `mebn-learning e2e --mtheory M.ubf --population P.json --seed S --out DIR` (E1, #2580) as a
-  child process. The command is an argument list, never a shell string. Its output streams into the dialog, and Cancel ends
-  the program and every process it started (ProcessHandle on Java 9 or later).
-- When the run ends with exit 0, `ResultsView` opens `DIR/original.ubf` and `DIR/learned/learned.ubf` side by side in the MEBN
-  editor, where they can be queried as usual, and `DIR/report.md` (E2, #2581) below them. `MarkdownHtml` turns the report into
-  HTML. A run that ends without one of those files says which file is missing. E1's exit codes 2 (bad input or no Java side),
-  3 (the run folder can't be written) and 4 (a step failed) each get their own message, and the streamed output names the step
-  and its log.
+- `LearningModule` is the inner window of UnBBayes. It proposes the `.ubf` of the topmost MEBN window to a check of the learner. `LearningWindow` has the
+  steps and their pages.
+- `ProgramLocator` finds the `mebn-learning` program: the one that *Install* saved in the Java preferences first, then `PATH`. If neither has it, the start
+  page offers *Install*, or says how to install it by hand.
+- `PipelineRun` and `PipelineProcess` run the program (`learn-data` for the user's tables, `e2e` for a check of the learner) as a child process. The command
+  is an argument list, never a shell string. Cancel ends the program and every process it started (ProcessHandle on Java 9 or later).
+- `RunFolder` knows the files of a run, and `RunFolders` the runs that the start page lists. A run never overwrites another.
+- `ResultsView` opens the learned MTheory in the MEBN editor, where it can be queried as usual. `MarkdownHtml` turns a report into HTML.
+
+**With a program older than the window,** *Check the learner* opens the dialog of 0.2.0 (`LearnMTheoryDialog`), since that program can't describe a model
+for *Set up*. The dialog had a menu item of its own until 0.3.0. When its run ends, `ResultsView` opens `DIR/original.ubf` and `DIR/learned/learned.ubf` side
+by side, with `DIR/report.md` below them.
 
 ### The *Quality* page of Tools > MEBN Learning...
 
@@ -150,6 +147,25 @@ It asks `mebn-learning ask` about one column of one row of the user's tables (#3
 The program gives its reasons for no answer as text, and `AskWords` puts those it knows in the user's words. `AskPageTest` holds those patterns against the program's sources, so a
 change there fails here.
 
+### The *Review*, *Ask* and *Compare* pages of a check of the learner
+
+They show how a finished `e2e` run differs from the model it started from (#3024), from the `report.json` in its folder
+([format](../../python/mebn-learning/docs/comparison-report.md)).
+
+- `CompareResults` reads the file and counts its arcs. Every distance is the program's.
+- `EarlierRuns` finds the finished runs that *Set up* lists under *What more data buys*. It compares the copy of the model in each run folder with the model's two files, so a run from before a change of the model isn't there.
+- `CompareWords` makes the sentences of *Compare*, on the page (`ComparePage`) and in its export. `PageExport` writes that export and the one of *Quality*.
+- `CheckReview` puts each attribute into its table, with `mapping.json`, and each arc into the direction in which the picture has it: a reversed arc goes as in the learned model. Without that
+  file, the attributes are in one group.
+- `CheckReviewPage` draws them with `ModelPicture`, or lists them. `ModelPicture.Look` has the line and the colour of each result. Arcs of one attribute with different results never share a lane.
+  An arc between neighbours in a table goes straight from one to the other, and one from an attribute to itself hangs below it, so the channels between the tables stay clear.
+  An arc that can't be learned and has an end without a card is only in the words: at its child, and counted in a note. The legend counts what the picture has.
+- `AskBothModel` has the questions of *Ask*: those of the report with its answers, and the user's own. `AskCommand` puts one to both models with `mebn-learning ask-both`
+  ([page](../../python/mebn-learning/docs/ask-both.md)), which also chooses the evidence. What the population gives isn't on the list, because the command refuses it. `AskBothWords` makes the
+  sentences, and `AskBothPage` shows them.
+
+`src/test/resources/compare` has the report of a real run on the vehicle model with 400 objects, and its mapping without the entities.
+
 Build the zip:
 
 ```sh
@@ -163,6 +179,5 @@ Plugins > Reload Plugins.
 `LearnMTheoryTest` tests the logic headless, with a fake `mebn-learning` (`FakeMebnLearning`, started in a child JVM): the form,
 the program lookup, the report's HTML, a run that is done, failed or missing a file, a program that can't start, and Cancel
 ending the process tree. No window is opened. The pictures of each step come from
-`tools/docs-screenshots/LearnMTheoryTutorial.java` (in-process, printAll), with the plug-ins in `UNBBAYES_HOME`:
-`docs/assets/tutorials/mebn-learning-gui/{light,dark}/` (EN) and `mebn-learning-gui-pt/` (PT), made on a released UnBBayes
-4.50.0 with the MEBN plug-in 1.22.0 and a real `mebn-learning e2e` run on Vehicle Identification, seed 1.
+`tools/docs-screenshots/MebnLearningCheck.java` (in-process, with the real program), with the plug-ins in `UNBBAYES_HOME`:
+`docs/assets/tutorials/mebn-learning-gui/{light,dark}/` (EN) and `mebn-learning-gui-pt/` (PT).

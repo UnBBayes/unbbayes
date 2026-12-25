@@ -63,9 +63,12 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	private static final int ROW = 32, KNOWN_ROWS = 8, MATCHES = 6;
 
 	/** What the page needs from the window. */
-	interface Actions {
+	interface Actions extends Copier {
 		void backToData();
+	}
 
+	/** Puts a text in the clipboard. */
+	interface Copier {
 		/** @return whether the text is in the clipboard now */
 		boolean copy(String text);
 	}
@@ -181,7 +184,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	}
 
 	/** The two halves share the width as their weights say, whatever is in them. */
-	private static JPanel narrow(JComponent part) {
+	static JPanel narrow(JComponent part) {
 		JPanel p = new JPanel(new BorderLayout()) {
 			private static final long serialVersionUID = 1L;
 
@@ -200,7 +203,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		return p;
 	}
 
-	private static JButton button(JButton b, String name, final Runnable what) {
+	static JButton button(JButton b, String name, final Runnable what) {
 		b.setName(name);
 		b.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
@@ -300,17 +303,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		matches.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		matches.setVisibleRowCount(MATCHES);
 		matches.setPrototypeCellValue("M"); // the height; the width is the card's
-		matches.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
-				putClientProperty("html.disable", Boolean.TRUE);
-				super.getListCellRendererComponent(list, value, index, selected, focus);
-				setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-				return this;
-			}
-		});
+		matches.setCellRenderer(new MatchCell());
 		matches.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
@@ -327,6 +320,19 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		});
 		matchesPane.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
 		matchesPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+	}
+
+	/** A name on the list of those that match what is typed. */
+	static final class MatchCell extends javax.swing.DefaultListCellRenderer {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+			putClientProperty("html.disable", Boolean.TRUE);
+			super.getListCellRendererComponent(list, value, index, selected, focus);
+			setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+			return this;
+		}
 	}
 
 	private void chooseMatch() {
@@ -467,11 +473,11 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		return Ui.text(say.say(key), Font.BOLD, Ui.SECTION, Ui.palette().text());
 	}
 
-	private static JLabel text(String text) {
+	static JLabel text(String text) {
 		return Ui.flowing(PageWords.html(text), Font.PLAIN, Ui.BODY, Ui.palette().text());
 	}
 
-	private static JPanel named(JPanel card, String name) {
+	static JPanel named(JPanel card, String name) {
 		card.setName(name);
 		return card;
 	}
@@ -509,7 +515,8 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		return all;
 	}
 
-	private static final class Bar extends JComponent {
+	/** A probability as a bar. */
+	static final class Bar extends JComponent {
 		private static final long serialVersionUID = 1L;
 
 		private final double part;

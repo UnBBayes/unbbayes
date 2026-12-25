@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -129,17 +130,31 @@ final class ReviewPage extends JPanel {
 	// ---- the arcs
 
 	private JComponent views() {
+		return views(say.words, isList(), new Shown() {
+			public void as(boolean asList) {
+				open.list = asList;
+				showArcs();
+			}
+		});
+	}
+
+	/** What happens when the user chooses between the picture and the list. */
+	interface Shown {
+		void as(boolean list);
+	}
+
+	/** The two buttons <i>Picture</i> and <i>List</i>. */
+	static JComponent views(ResourceBundle words, boolean list, final Shown shown) {
 		JPanel both = Ui.row(0);
 		ButtonGroup group = new ButtonGroup();
 		for (final boolean asList : new boolean[] { false, true }) {
-			final JToggleButton b = new JToggleButton(say.say(asList ? "list" : "picture"), asList == isList());
+			final JToggleButton b = new JToggleButton(words.getString(asList ? "review.list" : "review.picture"), asList == list);
 			b.setName(asList ? "asList" : "asPicture");
 			b.setFont(Ui.font(Font.PLAIN, Ui.BODY));
-			b.getAccessibleContext().setAccessibleDescription(say.say("show"));
+			b.getAccessibleContext().setAccessibleDescription(words.getString("review.show"));
 			b.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
-					open.list = asList;
-					showArcs();
+					shown.as(asList);
 				}
 			});
 			group.add(b);
@@ -176,6 +191,19 @@ final class ReviewPage extends JPanel {
 		picture.setName("reviewPicture");
 		picture.getAccessibleContext().setAccessibleName(say.say("picture.spoken"));
 		picture.select(open.arc);
+		JComponent legend = null;
+		if (!model.arcs.isEmpty()) {
+			List<JComponent> lines = new ArrayList<JComponent>();
+			for (String s : say.legend()) {
+				lines.add(Ui.flowing(PageWords.html(s).replace("     ", " &nbsp; &nbsp; "), Font.PLAIN, Ui.SMALL, Ui.palette().text()));
+			}
+			legend = Ui.column(lines.toArray(new JComponent[0]));
+		}
+		arcs.add(framed(picture, legend));
+	}
+
+	/** @param legend what is under the picture, or null */
+	static JComponent framed(ModelPicture picture, JComponent legend) {
 		JScrollPane scroll = new JScrollPane(picture);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getViewport().setBackground(Ui.palette().canvas());
@@ -183,17 +211,13 @@ final class ReviewPage extends JPanel {
 		scroll.getHorizontalScrollBar().setUnitIncrement(16);
 		JPanel all = Ui.panel(new BorderLayout());
 		all.add(scroll);
-		if (!model.arcs.isEmpty()) {
-			JPanel legend = Ui.filled(new BorderLayout(), Ui.palette().nodeFill());
-			List<JComponent> lines = new ArrayList<JComponent>();
-			for (String s : say.legend()) {
-				lines.add(Ui.flowing(PageWords.html(s).replace("     ", " &nbsp; &nbsp; "), Font.PLAIN, Ui.SMALL, Ui.palette().text()));
-			}
-			legend.add(Ui.column(lines.toArray(new JComponent[0])));
-			all.add(Ui.edge(legend, 1, 0, 0, 0, 7, 12), BorderLayout.SOUTH);
+		if (legend != null) {
+			JPanel under = Ui.filled(new BorderLayout(), Ui.palette().nodeFill());
+			under.add(legend);
+			all.add(Ui.edge(under, 1, 0, 0, 0, 7, 12), BorderLayout.SOUTH);
 		}
 		all.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
-		arcs.add(all);
+		return all;
 	}
 
 	private void showList() {
@@ -317,16 +341,21 @@ final class ReviewPage extends JPanel {
 			});
 			parts.add(away);
 		}
+		beside(panel, parts, "arcPanel", PANEL);
+	}
+
+	/** Shows the parts in a card beside the picture or the list. */
+	static void beside(JPanel panel, List<JComponent> parts, String name, int width) {
 		JPanel sheet = Ui.pad(new StartPage.Sheet(), 0, 0, 0, 0);
 		JPanel card = Ui.card(false, parts.toArray(new JComponent[0]));
-		card.setName("arcPanel");
+		card.setName(name);
 		sheet.add(card, BorderLayout.NORTH);
 		JScrollPane scroll = new JScrollPane(sheet, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.setOpaque(false);
 		scroll.getViewport().setOpaque(false);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
-		scroll.setPreferredSize(new Dimension(PANEL, 10));
+		scroll.setPreferredSize(new Dimension(width, 10));
 		panel.add(scroll);
 		Ui.pad(panel, 0, 12, 0, 0);
 		panel.revalidate();
@@ -577,22 +606,22 @@ final class ReviewPage extends JPanel {
 
 	// ---- text
 
-	private static void section(List<JComponent> parts, String title, JComponent text) {
+	static void section(List<JComponent> parts, String title, JComponent text) {
 		parts.add(Ui.gap(10));
 		parts.add(bold(title));
 		parts.add(Ui.gap(2));
 		parts.add(text);
 	}
 
-	private static JLabel bold(String text) {
+	static JLabel bold(String text) {
 		return Ui.flowing(PageWords.html(text), Font.BOLD, Ui.BODY, Ui.palette().text());
 	}
 
-	private static JLabel body(String text) {
+	static JLabel body(String text) {
 		return Ui.flowing(PageWords.html(text), Font.PLAIN, Ui.BODY, Ui.palette().text());
 	}
 
-	private static JLabel small(String text, boolean muted) {
+	static JLabel small(String text, boolean muted) {
 		return Ui.flowing(PageWords.html(text), Font.PLAIN, Ui.SMALL, muted ? Ui.palette().mutedText() : Ui.palette().text());
 	}
 }

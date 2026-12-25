@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import bridge, compare, describe, e2e
+from mebn_learning import askboth, bridge, compare, describe, e2e
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("MEBN_LEARNING_CLASSPATH"), reason="needs the Java side ($MEBN_LEARNING_CLASSPATH)"
@@ -96,6 +96,23 @@ def test_every_question_is_answered_by_both_models(run_dir):
         assert "error" not in row["original"], (qid, row["original"])
         assert "error" not in row["learned"], (qid, row["learned"])
         assert "tv" in row and "state_mismatch" not in row, (qid, row)  # every question is compared, state by state
+
+
+def test_ask_both_gives_the_reports_answer_and_one_with_the_drawn_values(run_dir, tmp_path):
+    """#3024: a question of the user's is asked as the report asks, and again with what the run drew near it."""
+    row = next(r for r in _report(run_dir)["queries"].values() if r["question"]["node"] == "ObjectType")
+    entity = row["question"]["arguments"][0]
+    out = tmp_path / "both.json"
+    askboth.ask_file(run_dir, "ObjectType", entity.split(":")[-1], out)
+    both = json.loads(out.read_text())
+    alone, known = both["links_known"], both["values_known"]
+    assert alone["states"] == row["original"]["states"]
+    assert alone["original"] == pytest.approx(row["original"]["marginals"], abs=1e-9)
+    assert alone["tv"] == pytest.approx(row["tv"], abs=1e-9)
+    assert {f["node"] for f in both["values"]} == {"GISReport", "ImageTypeReport", "TerrainType", "Weather"}
+    for a in (known["original"], known["learned"]):
+        assert sum(a) == pytest.approx(1)
+    assert max(abs(a - b) for a, b in zip(known["original"], alone["original"], strict=True)) > 0.01  # the values count
 
 
 def test_a_plm_beside_the_mtheory_does_not_change_the_answers(run_dir, tmp_path):

@@ -108,7 +108,22 @@ public class ReviewPageTest {
 		}
 	}
 
-	private static void keepsClear(final String what, final List<String> columns, final List<ModelPicture.Arc> arcs) throws Exception {
+	/** A scaled display draws a text a little wider than it is measured, and a name that just fitted was cut: "Regi…" (#3024). */
+	@Test
+	public void aTablesNameHasRoomToSpare() throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				for (String table : new String[] { "Region", "Object_TimeStep", "Report_TimeStep_x" }) {
+					ModelPicture p = new ModelPicture(Arrays.asList(table + ".A"), new ArrayList<ModelPicture.Arc>(), null);
+					int measured = p.getFontMetrics(p.getFont()).stringWidth(table);
+					assertTrue(table + ": " + p.titleRoom(table) + " for " + measured, p.titleRoom(table) >= measured + 7);
+				}
+				return null;
+			}
+		});
+	}
+
+	static void keepsClear(final String what, final List<String> columns, final List<ModelPicture.Arc> arcs) throws Exception {
 		onSwing(new Callable<Void>() {
 			public Void call() {
 				ModelPicture p = new ModelPicture(columns, arcs, null);
@@ -119,14 +134,15 @@ public class ReviewPageTest {
 					List<Line2D> pieces = ModelPicture.pieces(p.wayOf(i));
 					Rectangle2D bounds = p.wayOf(i).getBounds2D(); // a level arc has no height, and nothing contains a rectangle without one
 					assertTrue(arc + " is in the picture", all.contains(bounds.getMinX(), bounds.getMinY()) && all.contains(bounds.getMaxX(), bounds.getMaxY()));
-					assertTrue(arc + " has its sign in the picture", all.contains(p.signOf(i)));
+					boolean signed = !arcs.get(i).label.isEmpty();
+					assertTrue(arc + " has its sign in the picture", !signed || all.contains(p.signOf(i)));
 					for (Map.Entry<String, Rectangle2D> t : p.titles().entrySet()) {
 						assertFalse(arc + " crosses the title " + t.getKey(), crosses(pieces, t.getValue()));
 					}
 					for (Map.Entry<String, Rectangle2D> c : p.cards().entrySet()) {
 						assertFalse(arc + " crosses " + c.getKey(), crosses(pieces, inside(c.getValue())));
 					}
-					assertTrue(arc + " has its sign on it", crosses(pieces, p.signOf(i)));
+					assertTrue(arc + " has its sign on it", !signed || crosses(pieces, p.signOf(i)));
 				}
 				return null;
 			}
@@ -145,6 +161,26 @@ public class ReviewPageTest {
 			}
 		}
 		return false;
+	}
+
+	/** The same for a check of the learner, which has arcs without a sign, arcs from a column to itself, and arcs of circles. */
+	@Test
+	public void arcsOfACheckKeepClearToo() throws Exception {
+		ModelPicture.Look[] looks = ModelPicture.Look.values();
+		for (int seed = 0; seed < 60; seed++) {
+			Random random = new Random(seed);
+			List<String> columns = new ArrayList<String>();
+			int size = 1 + random.nextInt(20), tables = 1 + random.nextInt(6);
+			for (int i = 0; i < size; i++) {
+				columns.add("Table" + random.nextInt(tables) + ".C" + i);
+			}
+			List<ModelPicture.Arc> arcs = new ArrayList<ModelPicture.Arc>();
+			for (int k = random.nextInt(2 * size); k >= 0; k--) {
+				ModelPicture.Look look = looks[random.nextInt(looks.length)];
+				arcs.add(new ModelPicture.Arc(columns.get(random.nextInt(size)), columns.get(random.nextInt(size)), look == ModelPicture.Look.PLAIN ? "" : "≈", look));
+			}
+			keepsClear("seed " + seed, columns, arcs);
+		}
 	}
 
 	@Test

@@ -32,7 +32,7 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.learning.mebn.gui.resources.Resources;
 
 /**
- * The "Learn MTheory from data..." plug-in's logic, headless (#2582, Uber TL's condition 4): the form, the program
+ * A check of the learner without the window's pages, headless (#2582, Uber TL's condition 4): the form, the program
  * lookup, the report's HTML, and real child processes of a fake mebn-learning ({@link FakeMebnLearning}). No window
  * is opened.
  */
@@ -107,44 +107,19 @@ public class LearnMTheoryTest {
 		for (String key : Collections.list(en.getKeys())) {
 			assertFalse(key, pt.getString(key).isEmpty());
 		}
-		assertTrue(en.getString("menuItem").contains("preview"));
-		assertTrue(pt.getString("menuItem").contains("prévia"));
+		assertTrue(en.getString("dialogTitle").contains("preview"));
+		assertTrue(pt.getString("dialogTitle").contains("prévia"));
 	}
 
 	/**
-	 * #2712: UnBBayes adds the module to the desktop before it hands over the frame, which selects the module itself. The MTheory to fill in is
-	 * the one of the window that was selected before. On the core's own desktop pane, without a display: Swing selects only a window that shows,
-	 * so these say they do. tools/docs-screenshots/LearnMTheoryChecks.java clicks the real menu item.
+	 * #2712: UnBBayes adds the window to the desktop, which selects it, before it asks for the open MTheory. The one to propose is that of the
+	 * topmost window under it that has one (#3024). On the core's own desktop pane, without a display: Swing selects only a window that shows, so
+	 * these say they do.
 	 */
 	@Test
-	public void theMTheoryIsTheOneSelectedBeforeTheModuleWasAdded() throws Exception {
+	public void theOpenMTheoryIsProposed() throws Exception {
 		unbbayes.gui.MDIDesktopPane desktop = new unbbayes.gui.MDIDesktopPane();
-		LearnMTheoryModule first = showingModule();
-		desktop.add(first);
-		assertNull("no window open", first.leaveDesktop(desktop));
-		desktop.add(new FileWindow(tmp.newFile("other.ubf")));
-		FileWindow vehicle = new FileWindow(tmp.newFile("vehicle.ubf"));
-		desktop.add(vehicle);
-		for (int time = 1; time <= 2; time++) { // its window is selected again, so a second dialog is filled in too
-			LearnMTheoryModule module = showingModule();
-			desktop.add(module);
-			assertEquals("UnBBayes selects the module itself", module, desktop.getSelectedFrame());
-			assertEquals("time " + time, vehicle.getFile(), module.leaveDesktop(desktop));
-			assertEquals(vehicle, desktop.getSelectedFrame());
-			assertEquals("the module leaves no window behind", 2, desktop.getAllFrames().length);
-		}
-		for (File other : new File[] { tmp.newFile("asia.net"), null }) { // another kind of file, and a model that was never saved
-			FileWindow window = new FileWindow(other);
-			desktop.add(window);
-			LearnMTheoryModule module = showingModule();
-			desktop.add(module);
-			assertNull(String.valueOf(other), module.leaveDesktop(desktop));
-			assertEquals(window, desktop.getSelectedFrame());
-		}
-	}
-
-	private static LearnMTheoryModule showingModule() {
-		return new LearnMTheoryModule() {
+		LearningModule module = new LearningModule() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -152,6 +127,20 @@ public class LearnMTheoryTest {
 				return true;
 			}
 		};
+		desktop.add(module);
+		assertNull("no other window open", LearningModule.openMTheory(desktop));
+		FileWindow other = new FileWindow(tmp.newFile("other.ubf")), vehicle = new FileWindow(tmp.newFile("vehicle.UBF"));
+		desktop.add(other);
+		desktop.add(vehicle);
+		module.moveToFront();
+		assertEquals(vehicle.getFile(), LearningModule.openMTheory(desktop));
+		other.moveToFront(); // the user goes to the other model, and back to the window
+		module.moveToFront();
+		assertEquals(other.getFile(), LearningModule.openMTheory(desktop));
+		for (File not : new File[] { tmp.newFile("asia.net"), null }) { // another kind of file, and a model that was never saved
+			desktop.add(new FileWindow(not));
+			assertEquals(String.valueOf(not), other.getFile(), LearningModule.openMTheory(desktop));
+		}
 	}
 
 	/** A window with a file, as File &rarr; Open leaves one. */
@@ -199,7 +188,7 @@ public class LearnMTheoryTest {
 			for (String key : Collections.list(texts.getKeys())) {
 				String text = texts.getString(key);
 				String where = texts.getClass().getSimpleName() + " " + key;
-				boolean quality = key.startsWith("quality.") || key.startsWith("ask.") || key.startsWith("review.");
+				boolean quality = key.startsWith("quality.") || key.startsWith("ask.") || key.startsWith("review.") || key.startsWith("compare.");
 				if (!quality && !text.contains("{0")) {
 					assertFalse(where, text.contains("''"));
 					continue;
@@ -218,7 +207,7 @@ public class LearnMTheoryTest {
 					assertEquals(where, plain, shown);
 				}
 			}
-			assertEquals(texts.getClass().getSimpleName(), 170, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 181, formatted);
 		}
 	}
 
@@ -244,31 +233,38 @@ public class LearnMTheoryTest {
 	}
 
 	/**
-	 * The tutorial link of the "not found" dialog, in each language, names a page of the docs and one of its headings
-	 * (#2583). The PT link once named a page that had been renamed, so the dialog would have linked a 404. The site
-	 * path after {@code /unbbayes/} is {@code docs/<path>.md}, and the anchor is the slug MkDocs gives a {@code ## }
+	 * The tutorial links of the "not found" dialog and of the window's start page (#3025), in each language, name a page of
+	 * the docs and one of its headings (#2583), and the window's <i>Help</i> opens the same page as its start page. The PT
+	 * link once named a page that had been renamed, so the dialog would have linked a 404. The site path after {@code /unbbayes/} is {@code docs/<path>.md}, and the anchor is the slug MkDocs gives a {@code ## }
 	 * heading (mkdocs.yml: pymdownx slugify, lower case).
 	 */
 	@Test
 	public void tutorialLinkNamesAnExistingPageAndHeading() throws Exception {
 		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
-			String url = ResourceBundle.getBundle(Resources.class.getName(), locale).getString("tutorialUrl");
-			java.net.URI uri = new java.net.URI(url);	// the dialog opens it as a URI: it must parse as written
-			String prefix = "/unbbayes/";
-			assertTrue(url, uri.getPath().startsWith(prefix) && uri.getPath().endsWith("/"));
-			String page = uri.getPath().substring(prefix.length(), uri.getPath().length() - 1);
-			File md = new File("../../docs/" + page + ".md");
-			assertTrue(url + ": no page " + md, md.isFile());
-			assertNotNull(url + ": the link names a heading", uri.getFragment());
-			List<String> slugs = new ArrayList<String>();
-			for (String line : Files.readAllLines(md.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
-				if (line.startsWith("## ")) {
-					slugs.add(slug(line.substring(3)));
-				}
+			ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), locale);
+			assertEquals(words.getString("helpUrl"), words.getString("installUrl").replaceFirst("#.*", ""));
+			for (String key : new String[] { "tutorialUrl", "installUrl" }) {
+				namesAPageAndHeading(words.getString(key));
 			}
-			assertTrue(url + ": no heading of " + md + " has the slug " + uri.getFragment() + " " + slugs,
-					slugs.contains(uri.getFragment()));
 		}
+	}
+
+	private static void namesAPageAndHeading(String url) throws Exception {
+		java.net.URI uri = new java.net.URI(url);	// the dialog opens it as a URI: it must parse as written
+		String prefix = "/unbbayes/";
+		assertTrue(url, uri.getPath().startsWith(prefix) && uri.getPath().endsWith("/"));
+		String page = uri.getPath().substring(prefix.length(), uri.getPath().length() - 1);
+		File md = new File("../../docs/" + page + ".md");
+		assertTrue(url + ": no page " + md, md.isFile());
+		assertNotNull(url + ": the link names a heading", uri.getFragment());
+		List<String> slugs = new ArrayList<String>();
+		for (String line : Files.readAllLines(md.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+			if (line.startsWith("## ")) {
+				slugs.add(slug(line.substring(3)));
+			}
+		}
+		assertTrue(url + ": no heading of " + md + " has the slug " + uri.getFragment() + " " + slugs,
+				slugs.contains(uri.getFragment()));
 	}
 
 	/** The slug pymdownx gives a heading with {@code case: lower}: lower case, word characters, hyphens and spaces kept, spaces as hyphens. */
