@@ -349,9 +349,8 @@ public final class RoundTrip {
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
-			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
-			// MEBN plug-in, and the plug-in zip against the oldest one it accepts, 1.22.0, which has no UnknownContextNodeException and throws the
-			// NullPointerException
+			// relation finding is missing instead. The class is matched by name: MEBN 1.22.0, which --classpath can still give,
+			// has no UnknownContextNodeException and throws the NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {

@@ -58,6 +58,9 @@ public final class FakeMebnLearning {
 		String mode = args[0];
 		String[] rest = Arrays.copyOfRange(args, 1, args.length);
 		System.out.println("fake mebn-learning " + String.join(" ", rest));
+		if (System.getProperty("fake.asked") != null) { // each start leaves a line
+			Files.write(new File(System.getProperty("fake.asked")).toPath(), (String.join(" ", rest) + "\n").getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		}
 		System.out.flush();
 		if ("sleep".equals(mode)) {
 			System.out.println("pid " + pid());
@@ -232,7 +235,7 @@ public final class FakeMebnLearning {
 			System.exit(1);
 		}
 		if ("tables-slow".equals(mode)) {
-			Thread.sleep(1500);
+			Thread.sleep(300);
 		}
 		if ("tables-wait".equals(mode)) {
 			Thread.sleep(600000L);

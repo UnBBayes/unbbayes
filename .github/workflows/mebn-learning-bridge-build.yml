@@ -21,7 +21,7 @@ env:
   UV_VERSION: '0.13.12'
   UV_LOCKED: '1'
   # The released core the jar is built on. The jar's MEBN plug-in comes from its own release (MEBN_PLUGIN_VERSION in build_bridge.py, #2712);
-  # the plug-in zip is compiled against the MEBN of this core release, 1.22.0 (MEBN_MINIMUM_VERSION in build_plugin_zip.py); the plug-ins' unbbayes.core.release pin is still 4.49.0.
+  # the plug-in zip is compiled against the release of the oldest MEBN it accepts, 1.24.0 (MEBN_MINIMUM_VERSION in build_plugin_zip.py); the plug-ins' unbbayes.core.release pin is still 4.49.0.
   CORE_RELEASE: '4.50.0'
 
 jobs:

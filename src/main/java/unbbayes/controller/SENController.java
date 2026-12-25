@@ -67,6 +67,9 @@ public class SENController {
     // TODO ROMMEL - CHANGE THIS!! NEW MODELING!!
 	private IInferenceAlgorithm inferenceAlgorithm = new JunctionTreeAlgorithm();
 
+	/** The algorithm of the last {@link #runCompilation()}, or null. Its evidence nodes may still be in the network (#3938). */
+	private IInferenceAlgorithm compiledWith;
+
 	private int counterForNodeName = 0;
 
 	private boolean isToGroupCPTHeaders = true;
@@ -453,16 +456,35 @@ public class SENController {
 	 * {@link #prepareCompilation()} has returned (issue #117). The GUI listener of the
 	 * junction tree algorithm (#40) runs its Swing step (making sure the compilation pane is in
 	 * the window) on the event dispatch thread (issue #135).
+	 * <p>
+	 * The compiled network has no evidence: the findings are taken back, and the nodes that a junction tree algorithm added
+	 * for likelihood evidence are removed, also if another algorithm was chosen since then (#3938).
 	 * @throws Exception whatever the inference algorithm throws
 	 */
 	public void runCompilation() throws Exception {
 		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
 		singleEntityNetwork.resetEvidences();
+		// The options window makes a new algorithm object each time, so the one that added the nodes may not be the current one
+		clearEvidenceNodes(compiledWith);
+		clearEvidenceNodes(getInferenceAlgorithm());
+		compiledWith = getInferenceAlgorithm();
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
 		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 		this.getInferenceAlgorithm().run();
+	}
+
+	/**
+	 * Removes the nodes that the algorithm added to the network for likelihood evidence. If they stayed, they would be compiled as
+	 * nodes of the user, while the algorithm still ties them to the cliques of the junction tree before: likelihood evidence
+	 * entered later then gave wrong answers (#3938).
+	 * @param algorithm may be null, or one that has no such nodes
+	 */
+	private static void clearEvidenceNodes(IInferenceAlgorithm algorithm) {
+		if (algorithm instanceof JunctionTreeAlgorithm) {
+			((JunctionTreeAlgorithm) algorithm).clearVirtualNodes();
+		}
 	}
 
 	/**

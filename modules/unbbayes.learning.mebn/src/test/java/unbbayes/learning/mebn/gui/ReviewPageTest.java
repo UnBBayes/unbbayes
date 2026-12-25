@@ -10,6 +10,8 @@ import static org.junit.Assert.fail;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
@@ -121,6 +123,46 @@ public class ReviewPageTest {
 				return null;
 			}
 		});
+	}
+
+	/** The names are measured 4 pixels narrower than they are drawn, as on a scaled display. Nothing of a name may be missing in the picture then. */
+	@Test
+	public void theWholeNameOfATableIsDrawn() throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				for (String table : new String[] { "Region", "Weather" }) { // shorter than their cards, so the frame stays as wide
+					List<String> columns = Arrays.asList(table + ".A");
+					BufferedImage usual = drawn(new ModelPicture(columns, new ArrayList<ModelPicture.Arc>(), null)), scaled = drawn(new ModelPicture(columns, new ArrayList<ModelPicture.Arc>(), null) {
+						private static final long serialVersionUID = 1L;
+
+						@Override
+						public FontMetrics getFontMetrics(Font font) {
+							final FontMetrics drawn = super.getFontMetrics(font);
+							return new FontMetrics(font) {
+								private static final long serialVersionUID = 1L;
+
+								@Override
+								public int stringWidth(String s) {
+									return drawn.stringWidth(s) - 4;
+								}
+							};
+						}
+					});
+					assertArrayEquals(table, usual.getRGB(0, 0, usual.getWidth(), usual.getHeight(), null, 0, usual.getWidth()),
+							scaled.getRGB(0, 0, usual.getWidth(), usual.getHeight(), null, 0, usual.getWidth()));
+				}
+				return null;
+			}
+		});
+	}
+
+	private static BufferedImage drawn(ModelPicture p) {
+		p.setSize(400, 200);
+		BufferedImage image = new BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		p.paint(g);
+		g.dispose();
+		return image;
 	}
 
 	static void keepsClear(final String what, final List<String> columns, final List<ModelPicture.Arc> arcs) throws Exception {
@@ -513,6 +555,23 @@ public class ReviewPageTest {
 				((AbstractButton) Ui.named(page, "asPicture")).doClick(0);
 				assertNotNull(Ui.named(page, "reviewPicture"));
 				assertEquals("the same arc is still chosen", "ObjectType → MTI", text(page, "arcTitle"));
+				return null;
+			}
+		});
+	}
+
+	/** With the keyboard, Java selects the other button of a group without a click: the button <i>List</i> was on, over the picture (#2852). */
+	@Test
+	public void theArrowKeysChangeBetweenThePictureAndTheList() throws Exception {
+		final ReviewWords say = words("vehicle-60", Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, new ReviewPage.Open());
+				((AbstractButton) Ui.named(page, "asList")).setSelected(true);
+				assertNotNull(Ui.named(page, "reviewList"));
+				assertNull(Ui.named(page, "reviewPicture"));
+				((AbstractButton) Ui.named(page, "asPicture")).setSelected(true);
+				assertNotNull(Ui.named(page, "reviewPicture"));
 				return null;
 			}
 		});

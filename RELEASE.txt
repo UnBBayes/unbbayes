@@ -11,6 +11,14 @@ Number	Request ID	Summary
 API CHANGES (source and binary)
 Number	Request ID	Summary
 
+UNBBAYES VERSION 4.52.2
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+BUG LIST
+Number	Request ID	Summary
+1	3938		Likelihood evidence is right again after you edit and compile. If you entered likelihood evidence, went back to edit mode and compiled again, later answers could be wrong, usually without a message, once you entered likelihood evidence again. Also when another algorithm was chosen in between.
+
 UNBBAYES VERSION 4.52.1
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
