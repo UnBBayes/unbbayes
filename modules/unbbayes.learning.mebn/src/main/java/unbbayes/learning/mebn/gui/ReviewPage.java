@@ -6,6 +6,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ItemEvent;
+import java.awt.event.ItemListener;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -152,9 +154,12 @@ final class ReviewPage extends JPanel {
 			b.setName(asList ? "asList" : "asPicture");
 			b.setFont(Ui.font(Font.PLAIN, Ui.BODY));
 			b.getAccessibleContext().setAccessibleDescription(words.getString("review.show"));
-			b.addActionListener(new ActionListener() {
-				public void actionPerformed(ActionEvent e) {
-					shown.as(asList);
+			// not a listener for clicks: with an arrow key, Java selects the other button of the group without one
+			b.addItemListener(new ItemListener() {
+				public void itemStateChanged(ItemEvent e) {
+					if (e.getStateChange() == ItemEvent.SELECTED) {
+						shown.as(asList);
+					}
 				}
 			});
 			group.add(b);
