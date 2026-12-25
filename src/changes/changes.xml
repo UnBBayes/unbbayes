@@ -313,6 +313,11 @@
 				Plug-in MEBN Learning 0.3.0: MEBN Learning has a window, Tools &gt; "MEBN Learning...", to learn an MTheory from your own tables or to check the learner on a model you know. (3017, 3024)
 			</action>
 		</release>
+		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3938">
+				Likelihood evidence, then editing and compiling again: the nodes that the evidence added to the network are removed before it is compiled, so likelihood evidence entered later gives the right answers. (3938)
+			</action>
+		</release>
 		<release version="4.52.1" date="unreleased" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3686">
 				Changing or removing the evidence of one node no longer drops the likelihood evidence of another. (3686)
