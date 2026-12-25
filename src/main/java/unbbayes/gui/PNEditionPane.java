@@ -724,6 +724,10 @@ public class PNEditionPane extends JPanel {
 				jspTable.createHorizontalScrollBar();
 				location += jspTable.getHorizontalScrollBar().getHeight() - 10;
 			}
+			JLabel number = numberLine(getTableOwner());
+			if (number != null) { // it stands above the table
+				location += number.getPreferredSize().height;
+			}
 		}
 		// ignore configuration if height is not set
 		// (some GUI initializes height with zero until updated)
@@ -889,6 +893,9 @@ public class PNEditionPane extends JPanel {
 //			// simply display the table "as is"
 //			jspTable.setViewportView(table.getTable());
 //			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
+			if (NumericNodes.isNumber(tableOwner)) {
+				fitFirstColumn(table.getTable());
+			}
 		}
 		
 		cpfPane = this.buildCPFPaneFromPlugin(tableOwner);
@@ -1143,8 +1150,43 @@ public class PNEditionPane extends JPanel {
 		}
 
 		pane.add(getTable().getTopComponent(), BorderLayout.CENTER);
+		JLabel number = numberLine(getTableOwner());
+		if (number != null) {
+			pane.add(number, BorderLayout.NORTH);
+		}
 
 		return pane;
+	}
+
+	/**
+	 * Makes the column with the names of the states wide enough for the longest one. The steps of a number are only told apart by
+	 * their ends, and those have many digits (issue #2804).
+	 */
+	private static void fitFirstColumn(JTable cells) {
+		TableColumn names = cells.getColumnModel().getColumn(0);
+		int width = names.getPreferredWidth();
+		for (int row = 0; row < cells.getRowCount(); row++) {
+			width = Math.max(width, cells.prepareRenderer(cells.getCellRenderer(row, 0), row, 0).getPreferredSize().width
+					+ cells.getColumnModel().getColumnMargin());
+		}
+		names.setPreferredWidth(width);
+	}
+
+	/**
+	 * The line above the table of a node that is a number: this version shows the node and can't change it (issue #2804).
+	 * 
+	 * @return the line, or null if the node isn't a number
+	 */
+	private JLabel numberLine(Node node) {
+		if (!NumericNodes.isNumber(node)) {
+			return null;
+		}
+		String text = resource.getString("numberIsReadOnly");
+		JLabel line = new JLabel(text);
+		line.setName("numberIsReadOnly");
+		line.setToolTipText(text); // whole, also where a narrow window cuts the line
+		line.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+		return line;
 	}
 
 	public Node getTableOwner() {

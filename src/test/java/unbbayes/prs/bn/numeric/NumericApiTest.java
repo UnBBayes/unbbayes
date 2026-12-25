@@ -10,6 +10,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -66,10 +67,17 @@ public class NumericApiTest {
 				method.getName() + parameters(method));
 	}
 
-	/** Everything public that the classes declare themselves. */
+	/** Everything public that the classes declare themselves, with what each one extends and implements. */
 	private static Set<String> present() throws Exception {
 		Set<String> lines = new TreeSet<String>();
 		for (Class<?> type : classes()) {
+			// a program that catches IllegalArgumentException counts on the parent class of NumericModelException
+			if (type.getSuperclass() != null && type.getSuperclass() != Object.class) {
+				lines.add(line(type, 0, "extends ", type.getGenericSuperclass().getTypeName()));
+			}
+			for (Type parent : type.getGenericInterfaces()) {
+				lines.add(line(type, 0, type.isInterface() ? "extends " : "implements ", parent.getTypeName()));
+			}
 			for (Field field : type.getDeclaredFields()) {
 				if (Modifier.isPublic(field.getModifiers())) {
 					lines.add(line(type, field.getModifiers(), field.getGenericType().getTypeName() + " ", field.getName()));
@@ -106,6 +114,10 @@ public class NumericApiTest {
 	public void whatIsNewIsInTheListToo() throws Exception {
 		Set<String> added = present();
 		added.removeAll(listed());
+		for (String line : added) {
+			assertTrue("A program implements this interface, so a new method there needs a default: " + line,
+					!line.matches("Parent(Types|Values): abstract .*"));
+		}
 		assertEquals("New public API can't be taken back. If a program needs these, add the lines to " + LIST
 				+ "; if not, make them less visible", "", String.join("\n", added));
 	}

@@ -20,6 +20,7 @@ BinEdges: static unbbayes.prs.bn.numeric.BinEdges of(unbbayes.prs.bn.numeric.Num
 BinEdges: unbbayes.prs.bn.numeric.BinEdges$Origin getOrigin(int)
 BinEdges: unbbayes.prs.bn.numeric.NumericType getType()
 Comparison: boolean test(double, double)
+Comparison: extends java.lang.Enum<unbbayes.prs.bn.numeric.Comparison>
 Comparison: java.lang.String toString()
 Comparison: static unbbayes.prs.bn.numeric.Comparison AT_LEAST
 Comparison: static unbbayes.prs.bn.numeric.Comparison AT_MOST
@@ -32,6 +33,7 @@ Comparison: static unbbayes.prs.bn.numeric.Comparison[] values()
 Condition: abstract boolean test(unbbayes.prs.bn.numeric.ParentValues)
 Condition: boolean equals(java.lang.Object)
 Condition: int hashCode()
+DistributionRefusedException: extends unbbayes.prs.bn.numeric.NumericModelException
 DistributionRefusedException: java.lang.String getNodeName()
 DistributionRefusedException: static void check(unbbayes.prs.Graph, unbbayes.util.extension.bn.inference.IInferenceAlgorithm)
 End: boolean isExact()
@@ -62,6 +64,7 @@ NumericDistribution: double density(double)
 NumericDistribution: double logProbability(double, double)
 NumericDistribution: double meanBetween(double, double)
 NumericDistribution: double peakDensity()
+NumericEdit: extends javax.swing.undo.AbstractUndoableEdit
 NumericEdit: java.lang.String getPresentationName()
 NumericEdit: static unbbayes.prs.bn.numeric.NumericEdit change(unbbayes.prs.Network, java.util.Map<unbbayes.prs.bn.ProbabilisticNode, unbbayes.prs.bn.numeric.NumericPart>, java.lang.String, java.lang.Runnable)
 NumericEdit: static unbbayes.prs.bn.numeric.NumericEdit change(unbbayes.prs.Network, java.util.Map<unbbayes.prs.bn.ProbabilisticNode, unbbayes.prs.bn.numeric.NumericPart>, java.util.Collection<? extends unbbayes.prs.Node>, java.lang.String, java.lang.Runnable)
@@ -89,6 +92,7 @@ NumericFinding: double getLow()
 NumericFinding: java.lang.String toString()
 NumericFinding: static unbbayes.prs.bn.numeric.NumericFinding range(double, double)
 NumericFinding: static unbbayes.prs.bn.numeric.NumericFinding value(double)
+NumericModelException: extends java.lang.IllegalArgumentException
 NumericModelException: int getPosition()
 NumericModelException: new(java.lang.String)
 NumericModelException: new(java.lang.String, int)
@@ -135,6 +139,7 @@ NumericType: static unbbayes.prs.bn.numeric.NumericType real(double, double)
 NumericType: static unbbayes.prs.bn.numeric.NumericType whole(double, double)
 NumericType: unbbayes.prs.bn.numeric.NumericType withUnit(java.lang.String)
 OptionWeights: static java.util.Map<unbbayes.prs.id.DecisionNode, java.util.Set<java.lang.Integer>> impossible(unbbayes.prs.Network)
+Origin: extends java.lang.Enum<unbbayes.prs.bn.numeric.BinEdges$Origin>
 Origin: static unbbayes.prs.bn.numeric.BinEdges$Origin AUTOMATIC
 Origin: static unbbayes.prs.bn.numeric.BinEdges$Origin RANGE
 Origin: static unbbayes.prs.bn.numeric.BinEdges$Origin THRESHOLD
@@ -156,5 +161,6 @@ ParentValues: abstract java.lang.String state(unbbayes.prs.bn.numeric.ParentRefe
 ProbabilisticNode: unbbayes.prs.bn.numeric.NumericPart getNumericPart()
 ProbabilisticNode: void setNumericPart(unbbayes.prs.bn.numeric.NumericPart)
 TableTooLargeException: double getCells()
+TableTooLargeException: extends unbbayes.prs.bn.numeric.NumericModelException
 TableTooLargeException: int getLimit()
 TableTooLargeException: java.lang.String getNodeName()

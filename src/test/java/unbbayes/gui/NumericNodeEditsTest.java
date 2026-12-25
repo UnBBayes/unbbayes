@@ -6,6 +6,9 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,6 +19,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.UndoableEdit;
@@ -29,6 +33,9 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.draw.UShape;
 import unbbayes.draw.UShapeLine;
+import unbbayes.io.BaseIO;
+import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -389,6 +396,78 @@ public class NumericNodeEditsTest {
 		assertTrue(panel.getBtnAddState().isEnabled() && panel.getBtnRemoveState().isEnabled());
 		assertEquals("Add state", panel.getBtnAddState().getToolTipText());
 		assertNull(shown().getToolTipText());
+	}
+
+	/** The line above the table, or null if there is none. */
+	private static JLabel numberLine(java.awt.Container parent) {
+		for (java.awt.Component child : parent.getComponents()) {
+			if ("numberIsReadOnly".equals(child.getName())) {
+				return (JLabel) child;
+			}
+			JLabel inside = child instanceof java.awt.Container ? numberLine((java.awt.Container) child) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void aNumberSaysThatItIsOnlyShown() {
+		PNEditionPane panel = window.getNetWindowEdition();
+		select("Alarm");
+		assertNull("Alarm isn't a number", numberLine(panel));
+		select("Temp");
+		assertEquals("This node is a number. This version can show it but not change it.", numberLine(panel).getText());
+		select("Hot");
+		assertNull(numberLine(panel));
+		select("Temp");
+		panel.clearTable();
+		assertNull(numberLine(panel));
+	}
+
+	/** The steps are told apart by their ends, so none of them is cut. */
+	@Test
+	public void theStepsOfANumberAreReadable() {
+		select("Hot");
+		assertEquals("as every other table", shown().getColumnModel().getColumn(1).getPreferredWidth(),
+				shown().getColumnModel().getColumn(0).getPreferredWidth());
+		select("Temp");
+		assertEquals(4, shown().getRowCount());
+		int width = shown().getColumnModel().getColumn(0).getPreferredWidth();
+		for (int row = 0; row < shown().getRowCount(); row++) {
+			int needed = shown().prepareRenderer(shown().getCellRenderer(row, 0), row, 0).getPreferredSize().width;
+			assertTrue(shown().getValueAt(row, 0) + " needs " + needed + " of " + width, needed <= width);
+		}
+	}
+
+	/** Opening a file and looking at each node change nothing in what is saved. */
+	@Test
+	public void aFileThatIsOnlyShownIsSavedWithoutAChange() throws Throwable {
+		for (BaseIO io : new BaseIO[] { new NetIO(), new XMLBIFIO() }) {
+			File file = File.createTempFile("numbers", "." + io.getSupportedFileExtensions(false)[0]);
+			File again = File.createTempFile("again", "." + io.getSupportedFileExtensions(false)[0]);
+			NetworkWindow opened = null;
+			try {
+				io.save(file, net);
+				ProbabilisticNetwork loaded = (ProbabilisticNetwork) io.load(file);
+				io.save(file, loaded); // as this version writes what it has read
+				loaded = (ProbabilisticNetwork) io.load(file);
+				opened = new NetworkWindow(loaded);
+				opened.getGraphPane().update();
+				for (Node node : loaded.getNodes()) {
+					opened.getGraphPane().showCPT(node);
+					assertEquals(node.getName(), "Temp".equals(node.getName()), numberLine(opened.getNetWindowEdition()) != null);
+				}
+				io.save(again, loaded);
+				assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
+						new String(Files.readAllBytes(again.toPath()), StandardCharsets.UTF_8));
+			} finally {
+				EdtTestSupport.disposeAndSettle(opened);
+				file.delete();
+				again.delete();
+			}
+		}
 	}
 
 	@Test
