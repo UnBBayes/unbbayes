@@ -281,6 +281,31 @@ Leva bem menos de um minuto num laptop recente. O programa fez duas coisas difer
 2. **Ele aprendeu de novo com o ano inteiro** e gravou esse modelo em `flights-model/learned/learned.ubf`. Os resultados do teste são a
    melhor estimativa de como ele vai se sair.
 
+**Quanto tempo vão levar as suas tabelas?** Pergunte antes de aprender. O mesmo comando, sem a pasta da execução e com `--estimate-only`, diz isso e não aprende nada:
+
+```sh
+uv run mebn-learning learn-data examples/flights --choices examples/flights-choices.json --date flights.time_hour --estimate-only
+```
+
+```text title="On one Mac"
+With 2 parents: 8,406 sets of parents to check, 4 at a time, less than a minute, about 593 MB of memory
+With 3 parents: 93,629 sets of parents to check, 4 at a time, less than a minute, about 637 MB of memory
+Nothing was learned or written.
+```
+
+São os conjuntos de pais a conferir, o tempo e a memória. Uma coluna pode depender de no máximo 2 outras, os seus *pais* (*parents*), a não ser que você
+permita 3 com `--max-parents 3`. O tempo e a memória são os do seu computador. O programa também pergunta antes de aprender quando for levar mais de 10
+minutos ou usar mais da metade da memória ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/estimate.md), em inglês).
+
+**Parou antes do fim?** Depois de um Ctrl+C, de uma queda ou de reiniciar o computador, dê o mesmo comando de novo com `--continue`:
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour --continue
+```
+
+Ele mantém os passos que já tinham terminado, e os resultados são os mesmos que sem a parada. As tabelas, as escolhas e as opções têm de ser as mesmas; se
+não forem, ele diz o que mudou e não altera nada.
+
 ## 6. Leia se ele é bom
 
 Abra o `flights-model/report.md`. Leia-o **antes** de olhar o modelo: um modelo pode parecer sensato e mesmo assim prever mal. O título diz:
@@ -427,6 +452,31 @@ chuva.
 
 Os dois voos, na verdade, atrasaram: 170 e 119 minutos. Uma chance de 33% não quer dizer *no horário*: quer dizer um em cada três. E
 *calculated exactly* (calculado exatamente) fala da conta, não do modelo. Lembre o que o relatório disse: não confie neste modelo para `late`.
+
+**E se tivesse chovido?** Você pode mudar um valor só para uma pergunta. Primeiro liste o que o modelo sabe do voo 33401:
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --list --out known.json
+```
+
+No `known.json`, a chuva é `weather.precip`: `row` 3780 (a linha) da tabela do tempo, com o estado *up to 0* (até 0), cujo `state_number` é 0. O outro
+estado, *over 0* (acima de 0), é o número 1. Escreva isso num arquivo novo, `rain.json`, e pergunte de novo com `--known`:
+
+```json title="rain.json"
+[{"node": "weather.precip", "row": 3780, "state_number": 1}]
+```
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --known rain.json --out rain-answer.json
+```
+
+```text title="Answer"
+flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
+```
+
+Com chuva, a chance de atrasar passa de 33% para 66%. As suas tabelas não mudam. Isto é o que o modelo espera de um voo com chuva, não uma prova de que a
+chuva causa o atraso. Com `null` no `state_number`, o modelo responde como se o valor fosse desconhecido
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md#what-if), em inglês).
 
 ??? info "O aviso sobre o Ask no import-report.md"
     O relatório do passo 4 diz que o Ask talvez não consiga responder perguntas que usam `carrier`, porque um avião tem 13 voos.
