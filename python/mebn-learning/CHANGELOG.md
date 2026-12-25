@@ -4,6 +4,10 @@ The `mebn-learning` package: the reference learner and generator of relational d
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
 [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
+## 0.4.0 (not released yet)
+
+- **A run stops when the UnBBayes that started it is ended by force** (#3994). It used to finish in the background, which could take an hour, and nobody saw it. Now the program and its Java stop within seconds, as after *Cancel*, on Windows, macOS and Linux. The run keeps its finished steps and can go on from there. Runs that you start in a terminal are not affected. Another program can ask for the same with `MEBN_LEARNING_ENDS_WITH_INPUT`: see [docs/events.md](docs/events.md#when-the-program-that-started-the-run-is-gone).
+
 ## 0.3.0 (2026-12-25)
 
 - **`describe` says what there is to learn from an MTheory, before `e2e` runs** (#3024, part of #2852): its attributes and arcs, which arcs the learner has no way to express and why, and how many rows a population gives. It names the relations that the population leaves out or gives only in part, says when a variable can't be drawn because the population has no entity for its values, and refuses a population with a wrong name, type or value. The report of a run now counts the arcs the same way: when the population leaves a relation out, the arcs that need it are no longer called missing, and `not_given` in `report.json` names it. It needs no Java and writes nothing. Each reason also has a fixed `code`, here and under `unstated_arcs` in `report.json`. See [docs/e2e.md](docs/e2e.md#before-a-run).

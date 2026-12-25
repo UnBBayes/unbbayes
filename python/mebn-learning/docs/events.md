@@ -86,3 +86,16 @@ run folder keeps what was finished.
 
 **A run whose last line isn't one of those was killed.** That is always so on Windows when another program ends it, because Windows has no
 such request.
+
+## When the program that started the run is gone
+
+A window or another program can start `mebn-learning` so that nothing goes on without it (#3994):
+
+- Set the environment variable `MEBN_LEARNING_ENDS_WITH_INPUT` to `1`, start the program with a pipe as its standard input, and keep that
+  pipe open until the program has ended. Send nothing.
+- When the starter ends, also by force, the system closes the pipe. The run and its Java then stop as after a cancel, on every system. If the
+  program can't stop by itself, it ends by force after 5 seconds.
+- The variable isn't passed on to the programs that `mebn-learning` starts.
+
+UnBBayes' window does this from MEBN Learning 0.4.0 on. Without the variable nothing changes: a run in a terminal, in the background or
+behind a pipe goes on when its input ends.

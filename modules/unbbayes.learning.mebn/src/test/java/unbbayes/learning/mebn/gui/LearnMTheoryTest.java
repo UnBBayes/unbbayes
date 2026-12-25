@@ -6,8 +6,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -497,7 +499,48 @@ public class LearnMTheoryTest {
 		assertFalse("the fake " + parent + " was ended", isAlive(parent));
 	}
 
+	/** #3994: UnBBayes keeps the program's input open while it lives. When it is ended by force, the input ends, and with that the program stops. */
+	@Test(timeout = 60000)
+	public void theProgramsInputEndsWithUnBBayes() throws Exception {
+		final File ended = new File(tmp.getRoot(), "ended");
+		List<String> argv = new ArrayList<String>(fake("starter"));
+		argv.add(ended.getPath());
+		Process starter = new ProcessBuilder(argv).redirectErrorStream(true).start();
+		try {
+			BufferedReader said = new BufferedReader(new InputStreamReader(starter.getInputStream(), "UTF-8"));
+			String line;
+			do {
+				line = said.readLine();
+				assertNotNull("the program never started", line);
+			} while (!line.startsWith("told "));
+			assertEquals("told 1", line);
+			Thread.sleep(500);
+			assertFalse("the input ended while the starter was there", ended.exists());
+		} finally {
+			starter.destroyForcibly();
+		}
+		assertEquals("ended, told 1", content(ended));
+	}
+
+	/** uv and other programs that aren't ours get an input that has ended, and don't hear of the variable. */
+	@Test(timeout = 60000)
+	public void anotherProgramGetsNoInput() throws Exception {
+		File ended = new File(tmp.getRoot(), "ended");
+		List<String> argv = new ArrayList<String>(fake("input"));
+		argv.add(ended.getPath());
+		assertEquals(0, new PipelineProcess(argv, null, false).run(sink(new ArrayList<String>())));
+		assertEquals("ended, told null", content(ended));
+	}
+
 	// ---- helpers
+
+	/** What is in a file, once it is there and written. The test's time limit ends a wait for nothing. */
+	private static String content(File file) throws Exception {
+		while (!file.isFile() || file.length() == 0) {
+			Thread.sleep(50);
+		}
+		return new String(Files.readAllBytes(file.toPath()), "UTF-8");
+	}
 
 	private static final class Result {
 		PipelineRun.Outcome outcome;

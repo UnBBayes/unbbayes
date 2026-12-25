@@ -9,14 +9,16 @@ See docs/events.md.
 
 from __future__ import annotations
 
+import _thread
 import json
+import os
 import signal
 import subprocess
 import sys
 import threading
 import time
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import TextIO
 
@@ -174,12 +176,13 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
     """``subprocess.run(cmd, check=False)`` that a cancel can't leave running (#3416). ``subprocess.run`` stops the program
     only once ``Popen`` has returned: a signal just before that raises :class:`Cancelled` while the program runs already and
     nobody holds it. Every program started inside :func:`cancellable` is started with this. Elsewhere it is ``subprocess.run``."""
-    cancel = _cancel
+    cancel = _cancel or (_Cancel() if _with_starter else None)
     if cancel is None or threading.current_thread() is not threading.main_thread():
         return subprocess.run(cmd, timeout=timeout, check=False, **kwargs)
     if kwargs.pop("capture_output", False):
         kwargs |= {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
     process = None
+    global _running
 
     def stop() -> None:
         if process is not None:
@@ -189,7 +192,7 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
     try:
         try:
             with cancel.later():
-                process = subprocess.Popen(cmd, **kwargs)
+                process = _running = subprocess.Popen(cmd, **kwargs)
             out, err = process.communicate(timeout=timeout)
         except Exception:  # the time limit
             with cancel.later():
@@ -200,4 +203,72 @@ def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> s
     ):  # also one that came just before that clean-up. No second one can come: the first turns signals off
         stop()
         raise
+    finally:
+        _running = None
     return subprocess.CompletedProcess(cmd, process.returncode, out, err)
+
+
+# --- the end of the program that started this one (#3994)
+
+ENDS_WITH_INPUT = "MEBN_LEARNING_ENDS_WITH_INPUT"
+GRACE_SECONDS = 5  # as long as UnBBayes waits after its Cancel
+EXIT_WITHOUT_STARTER = 130  # nobody reads it; the same as after a cancel
+
+_with_starter = False
+_running: subprocess.Popen | None = None  # what `run_program` waits for
+
+
+def end_with_starter() -> None:
+    """If ``MEBN_LEARNING_ENDS_WITH_INPUT`` is 1, stop as after a cancel once the standard input ends.
+
+    UnBBayes sets it and keeps the input open. When it is ended by force, the system closes the input: that works on every
+    system, also through a launcher such as uv's. The number of the parent process would be the launcher's. Without the
+    variable nothing changes, so a run in a terminal, in the background or behind a pipe never stops for this reason."""
+    global _with_starter
+    if os.environ.pop(ENDS_WITH_INPUT, None) != "1":  # taken out, so no program started here gets it
+        return
+    try:
+        sign = os.dup(0)
+    except OSError:  # there is no input
+        return
+    # The input goes to the watcher alone. Every program started here gets an empty one: on Windows, a program whose input is
+    # being read by another one can wait for it when it starts
+    empty = os.open(os.devnull, os.O_RDWR)
+    os.dup2(empty, 0)
+    os.close(empty)
+    _with_starter = True
+    threading.Thread(target=_stop_after, args=(sign,), name="end with starter", daemon=True).start()
+
+
+def _stop_after(sign: int) -> None:
+    try:
+        while os.read(sign, 1024):
+            pass
+    except OSError:  # Windows can say it like this
+        pass
+    empty = os.open(os.devnull, os.O_RDWR)
+    for output in (1, 2):  # nobody reads them any more, and a message must not end the clean-up
+        os.dup2(empty, output)
+    asked, until = False, time.monotonic() + GRACE_SECONDS
+    while time.monotonic() < until:  # if the main thread ends the program meanwhile, this thread ends with it
+        if not asked and _cancel is not None:
+            _ask_main_thread()
+            asked = True
+        _end_running()  # after it was asked, or its end would look like a failure
+        time.sleep(0.05)
+    _end_running()
+    os._exit(EXIT_WITHOUT_STARTER)
+
+
+def _ask_main_thread() -> None:
+    if hasattr(signal, "pthread_kill"):  # sent to that thread, it also ends its waiting
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
+    else:  # Windows: the thread sees it when it stops waiting for the program that `_end_running` ends
+        _thread.interrupt_main(signal.SIGTERM)
+
+
+def _end_running() -> None:
+    running = _running
+    if running is not None:
+        with suppress(OSError):  # it has ended
+            running.kill()
