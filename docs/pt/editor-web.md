@@ -34,14 +34,21 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **Mais pessoas na mesma conexão de internet** (#3592): os limites contam cada pessoa, e um editor que não encontra lugar avisa e se conecta sozinho depois.
 - **Abra um modelo da galeria ou um arquivo da web** (#1800): **Da galeria ou de uma URL…**, na página inicial e no menu **Arquivo**. Cada modelo mostra antes a
   licença e a fonte. O [passo 4 do tutorial](tutorial-web-construir.md#4-traga-arquivos-leve-arquivos-imprima) abre um.
-- **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490), uma decisão já tomada diz qual opção foi escolhida
-  (#3521) e, com várias decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
-  Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
-- **Números corrigidos em diagramas de influência** (#3488, #3491): na 1.1.0, P(evidência) e as probabilidades dos nós de chance ficavam erradas enquanto uma
-  decisão estava em aberto e a evidência dependia dela (um estado observado podia mostrar 50%), e uma utilidade sem ligação com a decisão não era contada.
-  Se você usou esses números da 1.1.0, abra a rede de novo e confira.
+- **Diagramas de influência:** uma decisão já tomada diz qual opção foi escolhida (#3521) e, com várias decisões, uma utilidade fica de fora com menos frequência (#3531).
+  Esses números podem mudar em relação à 1.1.0. [Limites conhecidos](#limites-conhecidos-da-120) diz quando eles ainda podem estar errados.
 - **Para quem opera servidores:** o login fica desligado até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor) e, com ele desligado,
   o servidor funciona como antes. A atualização cria tabelas no banco de dados, então faça uma cópia de segurança antes.
+
+### Limites conhecidos da 1.2.0
+
+A Web 1.1.0 também tem estes limites. A próxima versão Web com o Core 4.53.0 deve corrigi-los.
+
+- **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
+- **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
+- **Uma opção que a evidência exclui** mostra utilidade esperada 0 e pode ser marcada como a melhor (#3490). Confira se a opção é possível com as suas evidências.
+- **Várias decisões em aberto.** As utilidades esperadas podem estar erradas, com evidência (#3528) e às vezes sem (#3531). Tome as decisões na ordem delas e informe o que já se sabe em cada momento.
+- **Uma utilidade sem ligação com uma decisão** não é contada (#3491). A melhor opção continua a mesma.
+- **Avaliação:** um estado do alvo que não pode acontecer conta como nunca reconhecido, então a PCC fica baixa demais, e o método exato falha (#3803). Remova esse estado antes.
 
 ## Novidades da 1.1.0
 
@@ -223,18 +230,9 @@ utilidade esperada de cada opção, com a melhor em negrito. Um nó de utilidade
 combinação de estados dos pais, editada no inspetor. Observar uma opção de uma decisão fixa essa decisão.
 Se duas opções são igualmente boas, as duas ficam em negrito.
 
-Numa decisão que vem depois de outra ainda em aberto, o número de uma opção é a maior utilidade esperada que você ainda
-pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a melhor opção em todas as
-outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que escolher naquele momento.
+Tome as decisões na ordem delas. Enquanto uma decisão anterior está em aberto, os números de uma posterior podem estar errados: veja [Limites conhecidos](#limites-conhecidos-da-120).
 
-Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
-Opções que mostram **?** ainda não têm número, porque parte das evidências depende de outra decisão ainda em aberto. A barra
-de status diz o que fazer.
-
-Se parte das evidências depende de uma decisão ainda em aberto, tome essa decisão primeiro. Até lá, os números dela
-respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
-opção pode parecer boa porque os casos ruins dela ficam de fora. Por isso nenhuma opção fica em negrito nem tem barra, e a barra de status diz por quê.
 
 Enquanto uma decisão está em aberto, as probabilidades são as que você teria se a opção tivesse sido sorteada, todas com a
 mesma chance, e você não soubesse qual saiu. Isso vale para os outros nós e para a probabilidade da evidência. Para ver as
@@ -275,9 +273,8 @@ Os nós de que um resultado trata ficam destacados no canvas.
   Esses nós precisam compartilhar uma clique com o nó, como os pais dele.
 - **Evidência suave pela regra de Jeffrey.** No diálogo de evidência suave, escolha o *Tipo de evidência suave* e
   dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências.
-  Com vários nós assim, cada um fica com os seus números, e o resto da rede muda o mínimo possível. As outras evidências são
-  usadas primeiro.
-  Em uma rede grande, isso pode demorar demais: depois de 20 segundos o servidor para, avisa e mantém as evidências como estavam.
+  As outras evidências são usadas primeiro. Com vários nós assim que dependem uns dos outros, eles podem ficar longe dos seus números:
+  veja [Limites conhecidos](#limites-conhecidos-da-120).
 - **Abas de análise.** *Árvore de junção* compila a rede e mostra suas cliques e o log de compilação (clique em
   uma clique para destacar seus nós). *Cenários* carrega um CSV de casos, roda cada linha separadamente e deixa
   baixar as probabilidades em CSV. *Avaliação* é o Avaliar rede do desktop: quão bem observar alguns nós

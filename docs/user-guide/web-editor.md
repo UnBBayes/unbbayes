@@ -35,14 +35,21 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **More people behind one internet connection** (#3592): limits count each person, and an editor that finds no room says so and connects by itself later.
 - **Open a gallery model or a file on the web** (#1800): **From the gallery or a URL…**, on the start page and in the **File** menu. Each model shows its licence
   and its source first. [Step 4 of the tutorial](../tutorials/web-build.md#4-bring-files-in-take-them-out-print) opens one.
-- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), a decision already made says which option was chosen
-  (#3521), and with several decisions each one shows the best expected utility you can still reach (#3531).
-  A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
-- **Corrected numbers in influence diagrams** (#3488, #3491): in 1.1.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
-  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
-  If you used such numbers from 1.1.0, open the network again and check them.
+- **Influence diagrams:** a decision already made says which option was chosen (#3521), and with several decisions a utility is left out less often (#3531).
+  These numbers can change from 1.1.0. [Known limits](#known-limits-of-120) says when they can still be wrong.
 - **For operators:** sign-in is off until you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), and with it off
   the server works as before. The update adds tables to the database, so make a backup first.
+
+### Known limits of 1.2.0
+
+Web 1.1.0 has these limits too. The next Web release on Core 4.53.0 is planned to repair them.
+
+- **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
+- **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
+- **An option that the evidence rules out** shows an expected utility of 0 and can be marked as the best one (#3490). Check whether the option is possible with your evidence.
+- **Several open decisions.** Expected utilities can be wrong, with evidence (#3528) and sometimes without (#3531). Make the decisions in their order, and enter what is known by then.
+- **A utility with no connection to a decision** isn't counted (#3491). The best option stays the same.
+- **Evaluation:** a target state that can't happen counts as never recognized, so the PCC is too low, and the exact method fails (#3803). Remove that state first.
 
 ## What's new in 1.1.0
 
@@ -221,18 +228,9 @@ utility of each option, with the best one in bold. A utility node has one row of
 of its parents' states, edited in its inspector. Observing a decision's option fixes that decision.
 If two options are equally good, both are in bold.
 
-For a decision that comes after another open one, the number of an option is the best expected utility you can still reach
-if you settle on this option now, whatever you learn before, and choose the best option everywhere else. Make the decisions
-in their order, and each one shows what to choose then.
+Make the decisions in their order. While an earlier decision is open, the numbers of a later one can be wrong: see [Known limits](#known-limits-of-120).
 
-An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
-Options that show **?** have no number yet, because some of the evidence depends on another decision that is still open. The
-status bar says what to do.
-
-If some of the evidence depends on a decision that is still open, make that decision first. Until then, its numbers answer
-a what-if and don't say which option to choose. Each number counts only the cases that end with this evidence. An option can
-look good because its bad cases are left out. So no option is in bold or has a bar, and the status bar says why.
 
 While a decision is open, the probabilities are those you'd have if the option had been picked at random, each one equally
 likely, and you hadn't been told which. This goes for the other nodes and for the probability of the evidence. To see the
@@ -272,9 +270,8 @@ Nodes that a result is about are ringed on the canvas.
   Those nodes must share a clique with the node, such as its parents.
 - **Soft evidence by Jeffrey's rule.** In the soft evidence dialog, choose *Kind of soft evidence* and give
   each state the probability it should end up with, given the other evidence.
-  With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
-  Other evidence is used first.
-  In a large network this can take too long: after 20 seconds the server stops, says so and keeps your evidence as it was.
+  Other evidence is used first. With several such nodes that depend on each other, they can end far from your numbers:
+  see [Known limits](#known-limits-of-120).
 - **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
   clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
   probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes
