@@ -191,6 +191,8 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
   - The arcs the language cannot state are counted under `repair_effort.unstated_arcs`, never compared as missing.
     `structure.unstated_arcs` lists them: `child`, `parent`, `arc` (with the arguments, as `Speed(obj, t) <- Speed(obj, tPrev)`),
     `reason`, and the reason's `code`, for a program that chooses its own words (`REASONS` in `coverage.py`). It is empty on the `theory` route.
+  - A relation that the population left out was drawn, so it is a column of the data and an attribute in `mapping.json`. It links nothing, and the
+    arcs that need it are among the ones that can't be stated. `structure.not_given` names it. [`describe`](e2e.md#before-a-run) says the same before the run.
 - **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
 - **Statuses:**
   - `in_both` and `missing` are exact.

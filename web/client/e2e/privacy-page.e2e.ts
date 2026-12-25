@@ -45,3 +45,15 @@ test('is dark where the system is, unless the person chose light in the editor',
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+// the terms of use are the same kind of page (#3863)
+test('the terms of use open in both languages on a phone, and the start page does not name them', async ({ page, request }) => {
+  expect(await (await request.get('/')).text()).not.toMatch(/terms of use|termos de uso/i); // deploy.sh looks for these words
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/terms?lang=pt');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Termos de uso');
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/\/terms\?lang=en$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms of use');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

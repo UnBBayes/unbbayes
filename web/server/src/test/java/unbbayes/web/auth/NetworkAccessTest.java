@@ -509,7 +509,8 @@ class NetworkAccessTest {
 		Instant end = Instant.now().plus(Duration.ofDays(80)).truncatedTo(ChronoUnit.SECONDS);
 		try (ConfigurableApplicationContext grace = new SpringApplicationBuilder(WebServerApplication.class)
 				.profiles("postgres").run(SERVER.arguments("--unbbayes.web.auth.legacy-grace-end=" + end,
-						"--unbbayes.web.grace-check-ms=200", "--unbbayes.web.auth.privacy-notice=https://uni.example/privacy"))) {
+						"--unbbayes.web.grace-check-ms=200", "--unbbayes.web.auth.privacy-notice=https://uni.example/privacy",
+						"--unbbayes.web.auth.terms-of-use=https://uni.example/terms"))) {
 			String base = "http://localhost:" + grace.getEnvironment().getRequiredProperty("local.server.port");
 			Browser owner = new Browser();
 			owner.signIn();
@@ -557,6 +558,7 @@ class NetworkAccessTest {
 			assertEquals(end.plus(Duration.ofDays(7)).toString(), dates.getString("claimBy"));
 			// the operator's own notice, which the footer and the cookie bar link (#3558)
 			assertEquals("https://uni.example/privacy", info.getString("privacyNotice"));
+			assertEquals("https://uni.example/terms", info.getString("termsOfUse"));
 
 			grace.getBean(Authorizer.class).setClock(() -> end);
 			// nobody edits, so only the server's own regular check can close them

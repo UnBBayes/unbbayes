@@ -42,7 +42,7 @@ Em resumo:
    só usa os nomes deles. `PREVIEW=signin` cria uma prévia para testar o login, que nunca recebe tráfego. No banco de produção, só
    depois que a Web 1.2.0 estiver no ar. `PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete` prepara o login para todos, que
    começa com o `PROMOTE` e abre junto a API REST, `/api/v1`; `GRACE_END` é a data em que as redes de antes das contas deixam de abrir pelo link, 90 dias depois, e
-   `PRIVACY_NOTICE=/privacy` é o aviso de privacidade do próprio programa (#3830), sem o qual não haveria barra de cookies: o script para se a página não abrir. `ACCOUNT_PURGE=delete` remove, depois de 7 dias, o que resta de uma conta excluída, como diz o aviso (#3824).
+   `PRIVACY_NOTICE=/privacy` é o aviso de privacidade do próprio programa (#3830), sem o qual não haveria barra de cookies: o script para se a página não abrir. Com ele vêm os termos de uso, em `/terms` (#3863), e sem eles não dá para ligar a entrada: `SIGN_IN=on` não aceita um aviso de outro endereço. `ACCOUNT_PURGE=delete` remove, depois de 7 dias, o que resta de uma conta excluída, como diz o aviso (#3824).
    Os segredos, os endereços de retorno e os comandos estão em [Sign-in](../developer/web-hosting.md#sign-in) (em inglês).
 
 Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc3: veja o [aviso de segurança](seguranca-lista-redes-web.md)), exclusão de redes desligada (`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`: ela só é ligada junto com o login; antes da Web 1.2.0, `false`), no máximo 1 instância, mínimo 0 (escala a zero), tempo limite de 3600 s para os
@@ -96,6 +96,8 @@ em que `uni` é um id que você escolhe. Como variáveis de ambiente: `UNBBAYES_
   ([detalhes, em inglês](../developer/web-hosting.md#turning-sign-in-on-check-the-end-date)).
 - **O seu aviso de privacidade.** Defina `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` com o endereço completo dele, e não com `/privacy`: essa página diz quem mantém o web.unbbayes.org. A janela para entrar e o menu da conta passam a
   apontar para ele, e o site ganha um rodapé e uma barra sobre cookies. Sem ele, o link abre a seção Privacidade do nosso guia, que é sobre a nossa cópia pública, não sobre a sua.
+- **Os seus termos de uso,** se você tiver. Defina `UNBBAYES_WEB_AUTH_TERMS_OF_USE` com o endereço completo deles, e não com `/terms`, que é só para o web.unbbayes.org. A janela para entrar
+  diz então que a pessoa aceita os termos, e o rodapé e o menu Ajuda têm o link. O rodapé precisa do aviso acima.
 - **Atrás de um proxy** que termina o TLS, defina `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **Os limites** de visitantes e contas também são configurações: [Safety limits](../developer/web-limits.md#guests-and-accounts-with-sign-in-on) (em inglês).
 

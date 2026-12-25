@@ -4,40 +4,66 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Properties;
 
 /**
- * The words of the privacy notice of the project's public copy (issue #3830), one HTML page per language. They are read
- * from a folder on the class path:
+ * The words of a page of the project's public copy, one HTML page per language: its privacy notice (issue #3830) or its
+ * terms of use (#3863). They are read from a folder on the class path:
  * <ul>
- * <li>{@code en.html} and {@code pt.html}: the text, as the HTML inside the page's {@code main}. Both have a section with
- * the id {@code guests}, which the editor links.</li>
+ * <li>{@code en.html} and {@code pt.html}: the text, as the HTML inside the page's {@code main}. In the notice
+ * both have a section with the id {@code guests}, which the editor links.</li>
  * <li>{@code notice.properties}: {@code applies-from}, the day from which the text applies, as 2030-01-31. Empty while the
  * text is a placeholder. Whoever changes the words changes the date.</li>
  * </ul>
+ * In the text, {@value #UNTIL_GRACE_END} stands for how long networks from before accounts open by their link: until the
+ * server's own date, which is only set when sign-in goes on, or before that, for how long at least.
  * The text is in the page itself, readable without JavaScript: the deploy script looks for it there.
  */
-public final class PrivacyNotice {
+public final class SiteText {
+
+	/** Which text it is, and its title. */
+	public enum Kind {
+		PRIVACY("Privacy notice", "Aviso de privacidade"),
+		TERMS("Terms of use", "Termos de uso");
+
+		private final String english;
+		private final String portuguese;
+
+		Kind(String english, String portuguese) {
+			this.english = english;
+			this.portuguese = portuguese;
+		}
+
+		String title(Language language) {
+			return language == Language.EN ? english : portuguese;
+		}
+	}
 
 	/** The page's languages, the same two as the editor's. */
 	public enum Language {
-		EN("en", "Privacy notice", "Applies from ", "d MMMM uuuu", Locale.UK),
-		PT("pt", "Aviso de privacidade", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"));
+		EN("en", "Applies from ", "d MMMM uuuu", Locale.UK,
+				"until ", "until at least 90 days after people can make accounts here,"),
+		PT("pt", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"),
+				"até ", "até pelo menos 90 dias depois que for possível criar contas aqui,");
 
 		private final String code;
-		private final String title;
 		private final String appliesFrom;
 		private final DateTimeFormatter dates;
+		private final String until;
+		private final String untilUnknown;
 
-		Language(String code, String title, String appliesFrom, String dates, Locale locale) {
+		Language(String code, String appliesFrom, String dates, Locale locale, String until, String untilUnknown) {
 			this.code = code;
-			this.title = title;
 			this.appliesFrom = appliesFrom;
 			this.dates = DateTimeFormatter.ofPattern(dates, locale);
+			this.until = until;
+			this.untilUnknown = untilUnknown;
 		}
 
 		public String code() {
@@ -105,11 +131,24 @@ public final class PrivacyNotice {
 			</html>
 			""";
 
+	/** Stands in the text for until when networks from before accounts open by their link. */
+	static final String UNTIL_GRACE_END = "{{until-grace-end}}";
+
+	private final Kind kind;
 	private final Optional<LocalDate> appliesFrom;
 	private final String[] pages = new String[Language.values().length];
 
 	/** @param folder the folder on the class path, with neither a leading nor a trailing slash */
-	public PrivacyNotice(String folder) {
+	public SiteText(Kind kind, String folder) {
+		this(kind, folder, Optional.empty());
+	}
+
+	/**
+	 * @param folder the folder on the class path, with neither a leading nor a trailing slash
+	 * @param graceEnd when networks from before accounts stop opening by their link, if that is set
+	 */
+	public SiteText(Kind kind, String folder, Optional<Instant> graceEnd) {
+		this.kind = kind;
 		Properties properties = new Properties();
 		try (InputStream in = open(folder + "/notice.properties")) {
 			properties.load(in);
@@ -119,7 +158,10 @@ public final class PrivacyNotice {
 		String from = properties.getProperty("applies-from", "").strip();
 		this.appliesFrom = from.isEmpty() ? Optional.empty() : Optional.of(LocalDate.parse(from));
 		for (Language language : Language.values()) {
-			pages[language.ordinal()] = page(language, read(folder + "/" + language.code + ".html"));
+			// the day in UTC, as the setting is written; the deploy script sets midnight UTC
+			String until = graceEnd.map(end -> language.until + language.format(LocalDate.ofInstant(end, ZoneOffset.UTC)))
+					.orElse(language.untilUnknown);
+			pages[language.ordinal()] = page(language, read(folder + "/" + language.code + ".html").replace(UNTIL_GRACE_END, until));
 		}
 	}
 
@@ -129,7 +171,7 @@ public final class PrivacyNotice {
 				+ (other == Language.PT ? "Português" : "English") + "</a>";
 		String since = appliesFrom.map(day -> "<p class=\"applies\">" + language.appliesFrom + "<time datetime=\"" + day + "\">"
 				+ language.format(day) + "</time>.</p>\n").orElse("");
-		return PAGE.formatted(language.code, language.title, link, since, text.strip());
+		return PAGE.formatted(language.code, kind.title(language), link, since, text.strip());
 	}
 
 	/** True once the approved words are in, with the day from which they apply; false while the text is a placeholder. */
@@ -151,9 +193,9 @@ public final class PrivacyNotice {
 	}
 
 	private static InputStream open(String name) {
-		InputStream in = PrivacyNotice.class.getResourceAsStream("/" + name);
+		InputStream in = SiteText.class.getResourceAsStream("/" + name);
 		if (in == null) {
-			throw new IllegalStateException("the privacy notice's file " + name + " is missing");
+			throw new IllegalStateException("the page's file " + name + " is missing");
 		}
 		return in;
 	}

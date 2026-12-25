@@ -96,6 +96,9 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"fitToPageButtonLabel","Ajustar para Página"},
 		{"loading","Carregando "},
 		{"cancel","Cancelar"},
+		{"fitting","Ajustando a rede aos seus n\u00fameros\u2026 {0} s"},
+		{"fitStopping","Parando\u2026"},
+		{"fitCanceled","Cancelado. As suas evid\u00eancias est\u00e3o como antes."},
 		{"of"," de "},
 		{"numberFormatError","O valor deve ser um número real."},
 		

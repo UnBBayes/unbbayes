@@ -117,7 +117,7 @@ describe('the owner\'s Share dialog (#1349)', () => {
       `Ana (GitHub) · joined ${day(ANA.addedAt)}`,
     ]);
     expect(inside.getByText('Lost a link? Revoke it and make a new one.')).toBeTruthy();
-    expect(dialog.textContent).toContain('Anyone with a link can view or edit the network, as the link says, without signing in.');
+    expect(dialog.textContent).toContain('Anyone with a link can view or edit the network, as the link says, without signing in. They can also copy the network and pass the link on. Copies stay,');
     expect(inside.queryByRole('button', { name: 'Copy' })).toBeNull();
   });
 

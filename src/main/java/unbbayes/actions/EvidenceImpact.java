@@ -99,6 +99,7 @@ final class EvidenceImpact extends AbstractAction {
 		};
 		double with = session.withFindings(all, read);
 		final AnswerPrecision withPrecision = precision[0];
+		String onlyJustFit = session.onlyJustFitNote(); // of the evidence, all of it (#3494)
 		double prior = session.withFindings(Collections.<String, Finding>emptyMap(), read);
 		final AnswerPrecision both = precision[0];
 
@@ -175,7 +176,8 @@ final class EvidenceImpact extends AbstractAction {
 		if (both != null) {
 			InferenceActions.putPrecision(data, both);
 		}
-		return ok(summary(target.getName() + " = " + target.getStateAt(state), all, with, prior, biggest), data, false);
+		return ok(summary(target.getName() + " = " + target.getStateAt(state), all, with, prior, biggest)
+				+ (onlyJustFit == null ? "" : " " + onlyJustFit), data, false);
 	}
 
 	/** "P(L = yes | S = yes, X = yes) = 0.6 (prior 0.055). Biggest mover: X = yes (without it ...), via X <- E <- L." */

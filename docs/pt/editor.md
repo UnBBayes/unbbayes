@@ -204,7 +204,11 @@ Na árvore de evidências:
   descrição e o nome do nó pede um valor para cada estado. Em **Condições:** você pode fazer a verossimilhança depender
   de outros nós do mesmo clique da árvore de junção (um grupo de nós ligados entre si). **Confirmar** a aplica. Com a
   opção **Use soft evidence instead of likelihood
-  evidence** das [Opções Globais](#opções-globais), esses valores viram evidência suave (*soft*).
+  evidence** das [Opções Globais](#opções-globais), esses valores viram evidência suave (*soft*): as probabilidades que o
+  nó deve ter no fim (regra de Jeffrey). Com vários nós assim, cada um fica com os seus números, e o resto da rede muda o
+  mínimo possível. As outras evidências são usadas primeiro. Probabilidades que dependem de outro nó só funcionam quando
+  nenhum outro nó tem novas probabilidades. Desde o UnBBayes 4.53.0, os seus números também valem quando você inclui, muda ou
+  remove outra evidência depois.
 - **Clique no nome de um nó** para selecioná-lo no desenho.
 
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
