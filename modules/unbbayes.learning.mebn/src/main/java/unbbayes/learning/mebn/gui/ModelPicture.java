@@ -1,6 +1,7 @@
 package unbbayes.learning.mebn.gui;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -25,6 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import unbbayes.draw.CanvasPalette;
@@ -46,21 +50,46 @@ final class ModelPicture extends JPanel {
 		void arc(int number);
 	}
 
+	/** What happens when the user clicks a column. */
+	interface CardPicked {
+		void card(String column);
+	}
+
+	/** How an arc is drawn. The first two are those of a run on own data, the others what became of an arc in a check of the learner. */
+	enum Look {
+		PLAIN, DASHED, OTHER_PATH, MISSED, ADDED, NOT_LEARNABLE;
+
+		Color color() {
+			CanvasPalette p = Ui.palette();
+			return this == MISSED ? p.warning() : this == ADDED ? p.accent() : this == OTHER_PATH || this == NOT_LEARNABLE ? p.mutedText() : p.arc();
+		}
+
+		BasicStroke stroke(boolean chosen) {
+			float width = chosen ? 2.8f : this == ADDED ? 3f : 1.7f;
+			float[] parts = this == DASHED || this == MISSED ? new float[] { 7, 5 } : this == NOT_LEARNABLE ? new float[] { 2, 4 } : null;
+			return parts == null ? new BasicStroke(width) : new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, parts, 0);
+		}
+	}
+
 	/** An arc to draw. */
 	static final class Arc {
 		final String parent, child, label;
-		final boolean dashed;
+		final Look look;
 		private final Path2D way = new Path2D.Double();
 		/** The middle of the last channel it goes through: where its sign goes, if there is room. */
 		private double signAt;
 		private Rectangle2D sign;
 
-		/** @param parent and child: {@code Table.Column} */
 		Arc(String parent, String child, String label, boolean dashed) {
+			this(parent, child, label, dashed ? Look.DASHED : Look.PLAIN);
+		}
+
+		/** @param parent and child: {@code Table.Column}; @param label its sign, or an empty text for an arc without one */
+		Arc(String parent, String child, String label, Look look) {
 			this.parent = parent;
 			this.child = child;
 			this.label = label;
-			this.dashed = dashed;
+			this.look = look;
 		}
 	}
 
@@ -91,6 +120,9 @@ final class ModelPicture extends JPanel {
 	private final List<List<Group>> layers = new ArrayList<List<Group>>();
 	private Dimension size = new Dimension();
 	private int selected = -1;
+	/** The column with the outline, or null. */
+	private String chosenCard;
+	private transient CardPicked cardPicked;
 
 	/** @param columns the learned columns as {@code Table.Column}, in their order */
 	ModelPicture(List<String> columns, List<Arc> arcs, final Picked picked) {
@@ -104,6 +136,11 @@ final class ModelPicture extends JPanel {
 		MouseAdapter mouse = new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent e) {
+				String card = cardPicked == null ? null : cardAt(e.getPoint());
+				if (card != null) {
+					cardPicked.card(card);
+					return;
+				}
 				int arc = arcAt(e.getPoint());
 				if (arc >= 0) {
 					picked.arc(arc);
@@ -112,12 +149,25 @@ final class ModelPicture extends JPanel {
 
 			@Override
 			public void mouseMoved(MouseEvent e) {
-				setCursor(java.awt.Cursor.getPredefinedCursor(arcAt(e.getPoint()) >= 0 ? java.awt.Cursor.HAND_CURSOR : java.awt.Cursor.DEFAULT_CURSOR));
+				setCursor(java.awt.Cursor.getPredefinedCursor(cardPicked != null && cardAt(e.getPoint()) != null || arcAt(e.getPoint()) >= 0 ? java.awt.Cursor.HAND_CURSOR : java.awt.Cursor.DEFAULT_CURSOR));
 			}
 		};
 		addMouseListener(mouse);
 		addMouseMotionListener(mouse);
 		setToolTipText("");
+	}
+
+	/** Lets the user click a column, too. */
+	void onCard(CardPicked picked) {
+		cardPicked = picked;
+	}
+
+	void selectCard(String column) {
+		chosenCard = column;
+		repaint();
+		Rectangle2D r = cards.get(column);
+		Point2D by = moved();
+		scrollRectToVisible(new java.awt.Rectangle((int) (r.getX() + by.getX()) - 30, (int) (r.getY() + by.getY()) - 30, (int) r.getWidth() + 60, (int) r.getHeight() + 60));
 	}
 
 	void select(int arc) {
@@ -190,15 +240,20 @@ final class ModelPicture extends JPanel {
 		return all;
 	}
 
-	@Override
-	public String getToolTipText(MouseEvent e) {
+	private String cardAt(Point p) {
 		Point2D by = moved();
 		for (Map.Entry<String, Rectangle2D> c : cards.entrySet()) {
-			if (c.getValue().contains(e.getX() - by.getX(), e.getY() - by.getY())) {
-				return Ui.escaped(c.getKey());
+			if (c.getValue().contains(p.x - by.getX(), p.y - by.getY())) {
+				return c.getKey();
 			}
 		}
 		return null;
+	}
+
+	@Override
+	public String getToolTipText(MouseEvent e) {
+		String card = cardAt(e.getPoint());
+		return card == null ? null : Ui.escaped(card);
 	}
 
 	// ---- layout
@@ -445,7 +500,8 @@ final class ModelPicture extends JPanel {
 			for (Line2D p : pieces) {
 				whole += length(p);
 			}
-			double wide = getFontMetrics(getFont()).stringWidth(a.label) + 14, least = Double.MAX_VALUE;
+			boolean none = a.label.isEmpty();
+			double wide = none ? 0 : getFontMetrics(getFont()).stringWidth(a.label) + 14, high = none ? 0 : SIGN, least = Double.MAX_VALUE;
 			List<Point2D> places = new ArrayList<Point2D>();
 			for (int k = 2; k <= 98; k++) {
 				places.add(at(pieces, whole * k / 100));
@@ -459,7 +515,7 @@ final class ModelPicture extends JPanel {
 				if (least == 0) {
 					break;
 				}
-				Rectangle2D r = new Rectangle2D.Double(p.getX() - wide / 2, p.getY() - SIGN / 2.0, wide, SIGN);
+				Rectangle2D r = new Rectangle2D.Double(p.getX() - wide / 2, p.getY() - high / 2, wide, high);
 				double covers = 0;
 				for (Rectangle2D t : taken) {
 					Rectangle2D both = r.createIntersection(t);
@@ -470,7 +526,9 @@ final class ModelPicture extends JPanel {
 					a.sign = r;
 				}
 			}
-			taken.add(a.sign);
+			if (!none) {
+				taken.add(a.sign);
+			}
 		}
 	}
 
@@ -532,7 +590,7 @@ final class ModelPicture extends JPanel {
 			line(g, arcs.get(selected), true);
 		}
 		for (Map.Entry<String, Rectangle2D> c : cards.entrySet()) {
-			card(g, c.getValue(), alone(c.getKey()));
+			card(g, c.getValue(), alone(c.getKey()), c.getKey().equals(chosenCard));
 		}
 		for (int i = 0; i < arcs.size(); i++) {
 			if (i != selected) {
@@ -546,7 +604,7 @@ final class ModelPicture extends JPanel {
 	}
 
 	/** A node card of Core's canvas, with the colour of a chance node at its left. */
-	private static void card(Graphics2D g, Rectangle2D r, String name) {
+	private static void card(Graphics2D g, Rectangle2D r, String name, boolean chosen) {
 		CanvasPalette p = Ui.palette();
 		RoundRectangle2D card = new RoundRectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14, 14);
 		g.setColor(p.nodeFill());
@@ -556,8 +614,8 @@ final class ModelPicture extends JPanel {
 		g.setColor(p.badge(NodeStyle.Kind.CHANCE));
 		g.fill(new Rectangle2D.Double(r.getX(), r.getY(), 4, r.getHeight()));
 		g.setClip(clip);
-		g.setColor(p.mutedText());
-		g.setStroke(new BasicStroke(1f));
+		g.setColor(chosen ? p.accent() : p.mutedText());
+		g.setStroke(new BasicStroke(chosen ? 2.5f : 1f));
 		g.draw(card);
 		g.setColor(p.text());
 		String said = fit(name, g.getFontMetrics(), r.getWidth() - 16);
@@ -565,10 +623,8 @@ final class ModelPicture extends JPanel {
 	}
 
 	private static void line(Graphics2D g, Arc a, boolean chosen) {
-		CanvasPalette p = Ui.palette();
-		float width = chosen ? 2.8f : 1.7f;
-		g.setColor(chosen ? p.accent() : p.arc());
-		g.setStroke(a.dashed ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 7, 5 }, 0) : new BasicStroke(width));
+		g.setColor(chosen ? Ui.palette().accent() : a.look.color());
+		g.setStroke(a.look.stroke(chosen));
 		g.draw(a.way);
 		List<Line2D> pieces = pieces(a.way);
 		Point2D tip = pieces.get(pieces.size() - 1).getP2(), before = pieces.get(pieces.size() - 1).getP1();
@@ -582,15 +638,46 @@ final class ModelPicture extends JPanel {
 	}
 
 	private static void sign(Graphics2D g, Arc a, boolean chosen) {
+		if (a.label.isEmpty()) {
+			return;
+		}
 		CanvasPalette p = Ui.palette();
 		Shape pill = new RoundRectangle2D.Double(a.sign.getX(), a.sign.getY(), a.sign.getWidth(), a.sign.getHeight(), SIGN, SIGN);
 		g.setColor(p.nodeFill());
 		g.fill(pill);
-		g.setColor(chosen ? p.accent() : p.arc());
+		g.setColor(chosen ? p.accent() : a.look.color());
 		g.setStroke(new BasicStroke(chosen ? 2f : 1.4f));
 		g.draw(pill);
 		g.setColor(p.text());
 		g.drawString(a.label, (float) a.sign.getX() + 7, (float) a.sign.getY() + 14.5f);
+	}
+
+	/** @return a short piece of such an arc with its sign and its name, for a legend */
+	static JComponent sample(final Look look, final String mark, String name) {
+		final int wide = 38;
+		JLabel l = new JLabel(name) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void paintComponent(Graphics g0) {
+				super.paintComponent(g0);
+				Graphics2D g = Ui.smooth(g0);
+				double y = getHeight() / 2.0;
+				g.setColor(look.color());
+				g.setStroke(look.stroke(false));
+				g.draw(new Line2D.Double(0, y, wide, y));
+				g.setFont(Ui.font(Font.BOLD, Ui.SMALL));
+				Arc a = new Arc("", "", mark, look);
+				double w = g.getFontMetrics().stringWidth(mark) + 14;
+				a.sign = new Rectangle2D.Double((wide - w) / 2, y - SIGN / 2.0, w, SIGN);
+				sign(g, a, false);
+				g.dispose();
+			}
+		};
+		l.setFont(Ui.font(Font.PLAIN, Ui.SMALL));
+		l.setForeground(Ui.palette().text());
+		l.setBorder(BorderFactory.createEmptyBorder(3, wide + 7, 3, 0));
+		return l;
 	}
 
 	/** Cuts a name that is too long for its place. */
