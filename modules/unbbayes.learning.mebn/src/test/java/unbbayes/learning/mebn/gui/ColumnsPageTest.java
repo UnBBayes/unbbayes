@@ -16,10 +16,13 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -642,6 +645,30 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertEquals(2, saved().getJSONArray("columns").length());
 	}
 
+	/** While the user goes on changing things, the program isn't started for each change. The other tests are without this pause. */
+	@Test
+	public void changesInQuickSuccessionStartTheProgramOnce() throws Exception {
+		assertTrue("the user is given time", TimeCheck.USUAL_PAUSE_MILLIS >= 200);
+		TimeCheck.pauseMillis = 1000; // longer than usual, so that a slow computer changes nothing
+		File asked = new File(tmp.getRoot(), "asked.txt");
+		List<String> program = new ArrayList<String>(LearnMTheoryTest.fake("tables"));
+		program.add(1, "-Dfake.asked=" + asked);
+		CountDownLatch answered = new CountDownLatch(1);
+		TimeCheck time = on(() -> new TimeCheck(new File(tmp.getRoot(), "columns"), program, answered::countDown));
+		JSONObject choices = new JSONObject("{'v': 1, 'choices': []}");
+		for (int parents : new int[] { 2, 3, 2 }) {
+			on(() -> {
+				time.ask(choices, LearnSettings.USUAL.withParents(parents));
+				return null;
+			});
+			Thread.sleep(200); // enough for a program to start
+		}
+		assertTrue("it answers", answered.await(45, TimeUnit.SECONDS));
+		List<String> lines = Files.readAllLines(asked.toPath(), StandardCharsets.UTF_8);
+		assertEquals("only the last one: " + lines, 1, lines.size());
+		assertTrue(lines.get(0), lines.get(0).contains("--max-parents 2"));
+	}
+
 	/** <i>Learning settings…</i>: test on the last weeks. */
 	private void weeks(int n) throws Exception {
 		click("learningSettings");
@@ -656,6 +683,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 	/** A program that asks for the time and quits as UnBBayes does: nobody closes the page. */
 	public static final class Quits {
 		public static void main(String[] args) throws Exception {
+			TimeCheck.pauseMillis = 0;
 			TimeCheck time = new TimeCheck(new File(args[0]), LearnMTheoryTest.fake("tables-wait"), () -> System.out.println("answered"));
 			time.ask(new JSONObject("{'v': 1, 'choices': []}"), LearnSettings.USUAL);
 			File temp = new File(System.getProperty("java.io.tmpdir"));
