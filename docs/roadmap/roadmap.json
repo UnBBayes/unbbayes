@@ -79,12 +79,6 @@
       "column": "Now"
     },
     {
-      "id": "core-netica",
-      "project": "core",
-      "name": "Core 4.54.0 · Netica files give the right answers",
-      "column": "Now"
-    },
-    {
       "id": "mebn-1.26.0",
       "project": "mebn",
       "name": "MEBN 1.26.0 · Numeric nodes",
@@ -252,6 +246,13 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "core-netica",
+      "project": "core",
+      "name": "Core 4.54.0 · Netica files give the right answers",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "docs-4.53.0.1",
