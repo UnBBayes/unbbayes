@@ -777,6 +777,7 @@ public class PNEditionPane extends JPanel {
 			if (line != null) { // it stands above the table
 				location += line.getPreferredSize().height;
 			}
+			location += tableHeader == null ? 0 : tableHeader.getPreferredSize().height;
 		}
 		// ignore configuration if height is not set
 		// (some GUI initializes height with zero until updated)
@@ -1019,7 +1020,10 @@ public class PNEditionPane extends JPanel {
 		final JTabbedPane ret = tabs;
 		final Node tableOwner = node;
 
-		if (numbers.isEditable(node)) { // a number has a distribution where the others have a table (issue #2804)
+		if (numbers.isEditable(node) && !NumericNodes.isNumber(node)) {
+			ret.addTab(resource.getString("CPFTableTitle"), iconController.getTableIcon(), numbers.buildPanel(),
+					resource.getString("limitsTabToolTip"));
+		} else if (numbers.isEditable(node)) { // a number has a distribution where the others have a table (issue #2804)
 			ret.addTab(resource.getString("distributionTab"), null, numbers.buildPanel(), resource.getString("distributionTabToolTip"));
 		} else {
 			// initializing pane with the basic discrete node's JTable
@@ -1152,6 +1156,8 @@ public class PNEditionPane extends JPanel {
 		});}
 
 	private int selectedFunction = 0;
+	/** what stands above the table of a node below a number, or null (issue #2804) */
+	private JComponent tableHeader;
 
 	public JPanel getCPTPane() {
 		final JPanel pane = new JPanel(new BorderLayout());
@@ -1221,6 +1227,10 @@ public class PNEditionPane extends JPanel {
 		JLabel line = calculatedLine(getTableOwner());
 		if (line != null) {
 			pane.add(line, BorderLayout.NORTH);
+		}
+		tableHeader = numbers.buildTableHeader(getTableOwner());
+		if (tableHeader != null) {
+			pane.add(tableHeader, BorderLayout.NORTH);
 		}
 
 		return pane;

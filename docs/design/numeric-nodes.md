@@ -133,6 +133,14 @@ Three ways, with a sentence that says what each one means:
 Each line adds up to 100 %, and typing works as in Core's table: with two states the other one fills in. **Add a limit** splits the
 last step and copies its chances, so nothing changes until a number is typed.
 
+- **The names of the states** stand above the chances. Typing there renames a state (it looks like a field under the mouse and with the focus), and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
+- **With two states,** the other one gets the rest. With more, a line that doesn't add up is marked: *This line adds up to 110%, not 100%.*
+- **A limit** must be above the one before it. One outside the scale is right, but does nothing, and a sentence says so. That happens when the number above gets another scale, for example. **Add a limit** is off when no value is left for one. For whole numbers, *between* counts both ends.
+- **Other nodes above** go under *When*, and each case has its own limits. **Add a case** is there only if such a node exists.
+- **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side, and the sentence below says it for that line. A limit outside the picture stands at that edge with an arrow: *150 →*.
+- **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you. Then no part of the switch is selected, *By limits* is off, and *My own table* asks first.
+- **When a node above goes away,** the lines that name it stay, marked, as for a number.
+
 ![By a curve, from two points](../assets/design/numeric-nodes/light/03-formula.png#only-light)
 ![By a curve, from two points](../assets/design/numeric-nodes/dark/03-formula.png#only-dark)
 
@@ -151,6 +159,10 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 
 **My own table** fixes the steps of the number above it. The title line says so: *Temperature keeps these 8 steps while this table is here.*
 
+- **From limits to a table and back** no chance changes: the table starts with the numbers of the lines, and columns with the same numbers become one line again. Only a formula asks first, because a table can't bring it back.
+- **By limits is off** when the table changes with more than one number, when a column doesn't add up to 1, or when it would need more than 40 lines. Its tooltip says which.
+- **A table that is the same for every value** keeps no steps. It opens as one line with *any value*.
+
 ## Beliefs
 
 ![Beliefs: a curve on each card, and the panel of Temperature](../assets/design/numeric-nodes/light/05-beliefs.png#only-light)
@@ -160,8 +172,8 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 ![The same in UnBBayes 4.x, with a small window](../assets/design/numeric-nodes/dark/21-today-beliefs.png#only-dark)
 
 - **The card** has the curve, a mark at the average, the average in words, and both ends of what is shown.
-- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60.
-- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. A value observed outside it stands as a green arrow at that edge, with the value in words.
+- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60. Bars of groups touch each other, so an equal chance looks like one even area.
+- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. Only if an end of the *9 of 10 cases* falls outside does it grow, so that a card never shows an empty scale. A value observed outside it stands as a green arrow at that edge, with the value in words.
 - **The panel** has the average, where 9 of 10 cases fall, and **Chance of … or more** for a value the person types. It starts with the first limit, if there is one.
 - **In 4.x** a double-click on the node, in the tree or on the canvas, opens a small window with the same content, or *Enter*. It stays open and follows the selected number. It never covers the node it belongs to. The tree has the average and the 9 of 10 cases.
 
@@ -177,22 +189,24 @@ below(v)   = Σ p[k] for the steps before v
              p[r, k]: the belief that row r and step k hold together, with the evidence
              P_r: row r's own distribution, the one the table was filled with
 
-curve      height at v = (below(v + h) − below(v − h)) / 2h     h: 1/240 of what is shown
+curve      height at v = Σ over the rows r:  w_r(v) · P_r(v − h ≤ X < v + h) / 2h     h: 1/240 of what is shown
+             w_r: the straight line through w[r, k] = p[r, k] / P_r(e[k] ≤ X < e[k+1]) at m_r[k], never below 0
 average    Σ p[r, k] · m_r[k]                                   m_r[k]: the average of row r inside step k
 9 of 10    from the v with below(v) = 0.05 to the one with 0.95
 chance ≥ v 1 − below(v)
 shown      from the v with below(v) = 0.001 to the one with 0.999, without evidence
 
 whole numbers only
-bar        at n = below(n + 1) − below(n)
+bar        at n = Σ over the rows r:  w_r(n) · P_r(n)
 9 of 10    from the smallest n with below(n + 1) ≥ 0.05 to the smallest with below(n + 1) ≥ 0.95
 ```
 
 - **The fraction uses the engine's `probability(low, high)`,** not a difference of two cumulative values. Far out, that difference is 0 and the fraction can't be calculated: for example, a machine that isn't faulty, with a load of 60 and *From 115* observed.
+- **The curve and the bars have a rule of their own,** because `below(v)` gives a row one weight in a whole step and another in the next. With evidence, a curve from it jumps where two steps meet, and can show a hill that isn't there. So the weight follows a straight line from step to step, and goes on beyond the first and the last. It stops at a limit that somebody wrote, in a formula or as a step, and at the ends of an observed range, and starts again behind it: there a jump is real. In the machine with the alarm on, the curve of Load is then at most 5 % of its height away from the right one. If one wide step holds most of the belief, the curve can be further away, as the average is too: then *one wide step* says so. Only the picture uses this rule. Without evidence it changes nothing.
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.
-- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So from some 2,000 combinations on, all this is calculated outside the window's thread, and the average comes first.
+- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So above 1,024 combinations, all this is calculated outside the window's thread, and the average comes first.
 
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/light/30-whole-numbers.png#only-light)
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/dark/30-whole-numbers.png#only-dark)
@@ -436,15 +450,45 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | When · Shape · Average · Std. dev. · Otherwise | Quando · Forma · Média · Desvio · Senão |
 | Normal · Uniform · Shares you fill in | Normal · Uniforme · Parcelas que você preenche |
 | Add a case · Show all 12 cases · Join equal cases into lines | Adicionar um caso · Mostrar os 12 casos · Juntar casos iguais em linhas |
+| Distribution of Temperature · 12 cases, all filled in · All · When Load is 60 kW | Distribuição de Temperatura · 12 casos, todos preenchidos · Todos · Quando Carga é 60 kW |
+| Select several cases to change them together. Copy and paste work with a spreadsheet. The curves show 40 to 130 °C. | Selecione vários casos para alterá-los juntos. Copiar e colar funcionam com uma planilha. As curvas mostram de 40 a 130 °C. |
+| 4 of 12 cases · Curve | 4 de 12 casos · Curva |
+| Cases 1 to 200 of 2,025 · Previous cases · Next cases | Casos 1 a 200 de 2.025 · Casos anteriores · Próximos casos |
+| A line has a condition on a number. A table can't show that. | Uma linha tem uma condição sobre um número. Uma tabela não mostra isso. |
+| A table shows up to 20,000 cases. | Uma tabela mostra até 20.000 casos. |
+| Lines can't show this distribution, and a table can't either. | As linhas não mostram esta distribuição, e uma tabela também não. |
+| Nothing was pasted · Row 3 has drill, but the table has saw there. Copy the cases in the order of the table. | Nada foi colado · A linha 3 tem furadeira, mas a tabela tem serra ali. Copie os casos na ordem da tabela. |
+| Row 3 has Gamma, which isn't a shape here. Use Normal or Uniform. | A linha 3 tem Gamma, que não é uma forma daqui. Use Normal ou Uniforme. |
+| You copied 14 rows, but there are only 12 from the selected cell on. | Você copiou 14 linhas, mas só há 12 a partir da célula selecionada. |
+| You copied more columns than there are from the selected cell on. | Você copiou mais colunas do que há a partir da célula selecionada. |
 | Used for · 1 case · 6 cases · never used | Vale para · 1 caso · 6 casos · nunca usada |
 | The first line that matches is used. Drag a line to move it. | Vale a primeira linha que combina. Arraste uma linha para movê-la. |
 | Std. dev. 10: about 2 in 3 values fall between 85 and 105. | Desvio 10: cerca de 2 em cada 3 valores ficam entre 85 e 105. |
 | These are starting numbers. They follow the lowest and the highest until you type your own. | Estes são números iniciais. Eles acompanham o mínimo e o máximo até você digitar os seus. |
 | ✓ Kept between 0 and 200 °C | ✓ Mantida entre 0 e 200 °C |
 | By limits · By a curve · My own table | Por limites · Por uma curva · Minha própria tabela |
-| The chances change at a value of Temperature. | As chances mudam em um valor da Temperatura. |
+| The chances change at a value of Temperature. | As chances mudam em um valor de Temperatura. |
 | The chance grows little by little with Temperature. | A chance cresce aos poucos com a Temperatura. |
 | below · from 90 °C up · any value · Add a limit | abaixo de · de 90 °C para cima · qualquer valor · Adicionar um limite |
+| ✓ Every line adds up to 100% | ✓ Cada linha soma 100% |
+| 80 to · Remove this limit · Remove this case | 80 a · Remover este limite · Remover este caso |
+| How the chances are given · How likely each state is · Where the chances change | Como as chances são dadas · Quão provável é cada estado · Onde as chances mudam |
+| Name of the state. Type to change it. | Nome do estado. Digite para alterá-lo. |
+| The last value that counts | O último valor que conta |
+| A chance is from 0% to 100%. · This line adds up to 110%, not 100%. | Uma chance vai de 0% a 100%. · Esta linha soma 110%, e não 100%. |
+| No value is left for another limit here. | Não sobra valor para mais um limite aqui. |
+| This limit must be above the one before it. | Este limite precisa ser maior que o anterior. |
+| Temperature goes from 0 to 200 °C, so this limit changes nothing. | Temperatura vai de 0 a 200 °C, então este limite não muda nada. |
+| This table changes with more than one number. Lines with limits would be harder to read. | Esta tabela muda com mais de um número. Linhas com limites seriam mais difíceis de ler. |
+| Each column must add up to 1 first. · This table would need more than 40 lines. | Primeiro, cada coluna precisa somar 1. · Esta tabela precisaria de mais de 40 linhas. |
+| Temperature keeps these 8 steps while this table is here. | Temperatura mantém estes 8 passos enquanto esta tabela existir. |
+| Temperature and Load keep their steps while this table is here. | Temperatura e Carga mantêm seus passos enquanto esta tabela existir. |
+| Change the table of Alarm by hand? · Keep the formula | Alterar a tabela de Alarme à mão? · Manter a fórmula |
+| Its formula goes away. The table keeps the numbers that the formula gave. Undo brings the formula back. | A fórmula dela é apagada. A tabela mantém os números que a fórmula deu. Desfazer traz a fórmula de volta. |
+| The lines are off, because they can't show a formula for the chances. | As linhas estão desligadas, porque não podem mostrar uma fórmula para as chances. |
+| Otherwise, 80 to 90 °C: warning is most likely | Senão, 80 a 90 °C: o mais provável é aviso |
+| Lines can't show a formula for the chances. | As linhas não podem mostrar uma fórmula para as chances. |
+| Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
 | The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C. | A média é 72,4 °C. Em 9 de cada 10 casos, fica entre 56 e 95 °C. |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
@@ -469,6 +513,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
 | part of 3 cases | parte de 3 casos |
 | is · is not · below · from … up · between … and | é · não é · abaixo de · de … para cima · entre … e |
+| The last value that counts | O último valor que conta |
 | Add a condition · Done · Remove this line · Remove this condition | Adicionar uma condição · Pronto · Remover esta linha · Remover esta condição |
 | Load below 50 kW · Load from 50 kW up · Load between 20 and 50 kW | Carga abaixo de 50 kW · Carga de 50 kW para cima · Carga entre 20 e 50 kW |
 | Laod isn't a node that Temperature depends on. A formula can use: Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. A compilação espera até ela estar certa. |
@@ -518,7 +563,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | 14.125 can be read in two ways. Type 14.1250 or 14125. | 14.125 pode ser lido de duas formas. Digite 14.1250 ou 14125. |
 | The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
 | The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
-| Wear isn't used yet. · Not used yet: Wear, Age. | Desgaste ainda não é usado. · Ainda não são usados: Desgaste, Idade. |
+| Wear isn't used yet. · Not used yet: Wear, Age. | Ainda sem uso: Desgaste. · Ainda sem uso: Desgaste, Idade. |
 | Load isn't a node that Temperature depends on. Compiling waits until this is right. | Temperatura não depende de um nó chamado Carga. A compilação espera até isso estar certo. |
 | Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
 | As text · As lines · The distribution as text | Como texto · Como linhas · A distribuição como texto |
@@ -581,7 +626,24 @@ classDiagram
         +isKnownInside() boolean
         +getWideStep() double[]
     }
+    class CalculatedNumbers {
+        <<engine>>
+        +of(network) CalculatedNumbers
+        +summary(node) NumericSummary
+    }
+    class WindowAnswer {
+        <<one for each window>>
+        +getNumber(node) NumberAnswer
+        +isApproximate(node) boolean
+    }
+    class NumberAnswer {
+        <<value>>
+        average, 9 of 10, picture
+    }
     class NumberCard {
+        <<view>>
+    }
+    class EvidenceTree {
         <<view>>
     }
     class KnownPanel {
@@ -597,17 +659,26 @@ classDiagram
     DistributionPanel --> EditNumericNode : on leaving a field
     EditNumericNode --> NumericPart : replaces
     NumericSummary ..> NumericPart : rows, steps and beliefs
-    NumberCard --> NumericSummary
-    KnownPanel --> NumericSummary
+    CalculatedNumbers ..> NumericSummary : makes
+    WindowAnswer --> CalculatedNumbers : nothing observed of a number
+    WindowAnswer ..> NumericEvidence : a value or a range was observed
+    NumericEvidence ..> NumericSummary : makes, from a copy
+    WindowAnswer --> NumberAnswer : one for each number
+    NumberAnswer ..> NumericSummary : reads
+    NumberCard --> WindowAnswer
+    EvidenceTree --> WindowAnswer
+    KnownPanel --> WindowAnswer
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
+- **`WindowAnswer` holds the window's present answer,** so that the card, the tree and the small window always say the same. `SENController` renews it after every calculation, also one that the assistant asked for. While nothing is observed of a number, `CalculatedNumbers` reads the beliefs from the window's own junction tree, so nothing is calculated twice. An observed value or range (A2 of #4031) is calculated on the copy of `NumericEvidence`.
+- **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
 - **`NumberEditing` is between them in the window of 4.x:** it decides what is asked and refused, and keeps a wrong text with its node. `NumberOrStates` changes states to a number and back. Text that was typed and not applied yet is applied before another node is shown, and before *Compile*, *Undo* and *Save*.
 - **A child with its own table,** when the node above changes from states to a number or back: its columns don't fit the new values, so it keeps their average, the same for all. The question names it if the columns differ.
-- **A child with states whose distribution names the node** has no lines to mark until piece 3. Until then the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it. The same holds without the start-up setting.
+- **A child with states whose distribution names the node** has marked lines too, as a number has. Without the start-up setting, the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it.
 - **1,000 or 1.000** is refused where that sign separates thousands, because it could be 1 or 1000.
 - **The old form** (`ContinuousNormalDistributionPane`) stays for old nodes and for those of Naive Bayes.
 

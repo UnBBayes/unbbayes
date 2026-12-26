@@ -131,6 +131,12 @@ public class SENController {
 		df.setMaximumFractionDigits(4);
 		
 		counterForNodeName = getMaxCounterForNodeName() + 1; 
+		answer.setListener(() -> {
+			if (screen != null && screen.getEvidenceTree() != null) {
+				screen.getEvidenceTree().updateNumbers();
+				screen.getGraphPane().repaint();
+			}
+		});
 	
 	}
 
@@ -245,6 +251,13 @@ public class SENController {
 		}
 	}
 	
+	private final WindowAnswer answer = new WindowAnswer();
+
+	/** @return what the window shows of its numbers, and which answers are close and not exact (#4031) */
+	public WindowAnswer getAnswer() {
+		return answer;
+	}
+
 	/** The text that {@link #showFindings} put in the status line, or null */
 	private String impossibleOptionsStatus;
 
@@ -260,6 +273,7 @@ public class SENController {
 	 */
 	public void showFindings(boolean shown) {
 		clearFindingsStatus();
+		answer.renew(singleEntityNetwork);
 		screen.getEvidenceTree().setFindingsShown(shown);
 		impossibleOptionsStatus = screen.getEvidenceTree().getImpossibleOptionsText();
 		if (impossibleOptionsStatus != null) {
@@ -468,14 +482,16 @@ public class SENController {
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
 		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 		this.getInferenceAlgorithm().run();
+		answer.compiled(singleEntityNetwork);
 	}
 
 	/**
 	 * Removes the nodes that a junction tree algorithm added to the network for likelihood evidence (#3938). The junction tree
 	 * algorithms do it themselves when they compile (#3967), but another algorithm may be next, and it would take them for nodes
-	 * of the user. The network knows them, so it doesn't matter which algorithm object added them.
+	 * of the user. The network knows them, so it doesn't matter which algorithm object added them. The window also calls it on
+	 * the way back to edit mode, so that they are neither drawn nor saved there (#3972).
 	 */
-	private void clearEvidenceNodes() {
+	public void clearEvidenceNodes() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).getNet() == singleEntityNetwork) {
 			((JunctionTreeAlgorithm) algorithm).clearVirtualNodes(); // a plug-in's may have more to tidy up
@@ -552,7 +568,8 @@ public class SENController {
 
 		screen.setStatus(resource.getString("statusTotalTime")
 				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
-				+ resource.getString("statusSeconds"));
+				+ resource.getString("statusSeconds")
+				+ (answer.isAnyApproximate() ? " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact") : ""));
 	}
 	
 	/**
