@@ -78,7 +78,7 @@ avisos*; em Java, chame `getLoadWarnings()` depois de `load`. Por exemplo,
 |---|---|
 | `.net` | declarações próprias do Hugin (`HR_...`) ficaram de fora; uma tabela está vazia; uma hierarquia ou aspas gravadas por uma versão antiga foram consertadas ou cortadas |
 | `.xml` | o arquivo foi lido como uma versão diferente da que ele declara |
-| `.dne` | um bloco `user` ou a política de uma decisão já resolvida ficou de fora; um nó não tem tabela, então os seus estados são igualmente prováveis; os títulos dos estados não combinam com os estados; um nó tem um `kind` que o UnBBayes não conhece; um nó tem nomes para os estados e também faixas de números (`levels`), e as faixas ficaram de fora; um nó tem `evidence`, que não é lida |
+| `.dne` | um bloco `user` ou a política de uma decisão já resolvida ficou de fora; um nó não tem tabela, ou só tem uma `equation`, e o UnBBayes torna os seus estados igualmente prováveis; os títulos dos estados não combinam com os estados; um nó tem um `kind` que o UnBBayes não conhece; um nó tem nomes para os estados e também faixas de números (`levels`), e as faixas ficaram de fora; um nó tem `evidence`, que não é lida |
 
 Preencha a tabela que o aviso diz estar vazia antes de compilar a rede.
 
@@ -149,7 +149,8 @@ resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
   exemplo `0To2`. Se o nó tem nomes, eles são usados e as faixas ficam de fora, com uma mensagem.
 - **Um nó sem `probs` e sem `functable`** recebe a mesma probabilidade em todos os estados, como no Netica, e uma mensagem
   diz qual é. O seu `belief` não é usado: é o resultado que o Netica mostrou por último, com a evidência daquele momento.
-  Uma `equation` também não é lida, então preencha a tabela desse nó.
+  Se um nó assim tem uma `equation`, o Netica calcula a tabela a partir dela. O UnBBayes não lê equações, então preencha você
+  mesmo essa tabela.
 - **A evidência não é lida.** Uma mensagem diz quais nós têm alguma.
 - **Ao salvar, os nomes têm de ser identificadores do Netica**: letras, dígitos e `_`. Os outros caracteres são
   trocados, e `Chest-clinic` vira `Chest_clinic`.

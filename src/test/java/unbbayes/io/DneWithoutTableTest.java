@@ -67,6 +67,19 @@ public class DneWithoutTableTest {
 		assertAnswer(network, "Plan", 200 / 3f, 100 / 3f);
 	}
 
+	/** An example of UnBBayes against the answers that Netica saved in it, with the evidence Fpp = p1. <i>D</i> has no table. */
+	@Test
+	public void theAnswersOfNetica() throws Exception {
+		ProbabilisticNetwork network = (ProbabilisticNetwork) io.load(new File("examples/bn/dne/testModel_DEF_FgivenE.dne"));
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(network);
+		algorithm.run();
+		((ProbabilisticNode) network.getNode("Fpp")).addFinding(0);
+		algorithm.propagate();
+		assertAnswer(network, "D", 0.5208104f, 0.4791896f);
+		assertAnswer(network, "E", 0.6502231f, 0.3497768f);
+		assertAnswer(network, "F", 0.294671f, 0.705329f);
+	}
+
 	@Test
 	public void theMessageNamesTheNode() throws Exception {
 		load(MONTY_HALL);
@@ -130,16 +143,30 @@ public class DneWithoutTableTest {
 		assertEquals(0, io.getLoadWarnings().size());
 	}
 
-	/** An equation isn't read, so equal probabilities aren't what the file says: the message asks for a table. */
+	/** For Netica, an equation gives the table. It isn't read here, so a message of its own asks for the table. */
 	@Test
 	public void anEquation() throws Exception {
 		String equation = "equation = \"p (A | ) = (A == Door_1) ? 1 : 0\";\n";
 		assertTable(load(network(node("A", CHANCE + DOORS + NO_PARENTS + equation), node("B", CHANCE + DOORS + NO_PARENTS))), "A",
 				1 / 3f, 1 / 3f, 1 / 3f);
-		assertMessage("The file has no probability table for 2 nodes: A, B. As in Netica, all states of such a node are equally likely."
-				+ " UnBBayes does not read equations, so fill in the table of A before you use the answers.",
-				"O arquivo não tem tabela de probabilidades para 2 nós: A, B. Como no Netica, todos os estados de um nó assim são"
-				+ " igualmente prováveis. O UnBBayes não lê equações, então preencha a tabela de A antes de usar as respostas.");
+		assertEquals(2, io.getLoadWarnings().size());
+		assertMessage(0, LoadWarning.DNE_PROBS_MISSING,
+				"The file has no probability table for node B. As in Netica, all states of such a node are equally likely.",
+				"O arquivo não tem tabela de probabilidades para o nó B. Como no Netica, todos os estados de um nó assim são"
+				+ " igualmente prováveis.");
+		assertMessage(1, LoadWarning.DNE_EQUATION_ONLY, "Node A has an equation and no table. UnBBayes does not read equations and gave"
+				+ " all states the same probability, which is not what Netica calculates. Fill in its table before you use the answers.",
+				"O nó A tem uma equação e não tem tabela. O UnBBayes não lê equações e deu a todos os estados a mesma probabilidade, que"
+				+ " não é o que o Netica calcula. Preencha a tabela dele antes de usar as respostas.");
+		assertEquals("A", io.getLoadWarnings().get(1).getNodeName());
+		assertEquals(3, io.getLoadWarnings().get(1).getLine());
+		load(network(node("A", CHANCE + DOORS + NO_PARENTS + equation), node("B", CHANCE + DOORS + NO_PARENTS + equation)));
+		assertEquals(1, io.getLoadWarnings().size());
+		assertMessage(0, LoadWarning.DNE_EQUATION_ONLY, "2 nodes have an equation and no table: A, B. UnBBayes does not read equations"
+				+ " and gave all states the same probability, which is not what Netica calculates. Fill in their tables before you use"
+				+ " the answers.",
+				"2 nós têm uma equação e não têm tabela: A, B. O UnBBayes não lê equações e deu a todos os estados a mesma"
+				+ " probabilidade, que não é o que o Netica calcula. Preencha as tabelas deles antes de usar as respostas.");
 		load(network(node("A", CHANCE + DOORS + NO_PARENTS + "probs = (0.2, 0.3, 0.5);\n" + equation)));
 		assertEquals("the table was calculated by Netica", 0, io.getLoadWarnings().size());
 	}
@@ -178,9 +205,14 @@ public class DneWithoutTableTest {
 	private void assertMessage(String english, String portuguese) {
 		List<LoadWarning> warnings = io.getLoadWarnings();
 		assertEquals(warnings.toString(), 1, warnings.size());
-		assertEquals(LoadWarning.DNE_PROBS_MISSING, warnings.get(0).getCode());
-		assertEquals(english, warnings.get(0).getMessage(Locale.ENGLISH));
-		assertEquals(portuguese, warnings.get(0).getMessage(new Locale("pt", "BR")));
+		assertMessage(0, LoadWarning.DNE_PROBS_MISSING, english, portuguese);
+	}
+
+	private void assertMessage(int index, String code, String english, String portuguese) {
+		LoadWarning warning = io.getLoadWarnings().get(index);
+		assertEquals(code, warning.getCode());
+		assertEquals(english, warning.getMessage(Locale.ENGLISH));
+		assertEquals(portuguese, warning.getMessage(new Locale("pt", "BR")));
 	}
 
 	private static void assertTable(ProbabilisticNetwork network, String name, float... expected) {
@@ -199,7 +231,7 @@ public class DneWithoutTableTest {
 		for (int i = 0; i < is.length; i++) {
 			is[i] = ((TreeVariable) node).getMarginalAt(i);
 		}
-		assertArrayEquals(name, expected, is, 1e-3f);
+		assertArrayEquals(name, expected, is, 1e-5f * Math.max(1, expected[0]));
 	}
 
 	private ProbabilisticNetwork load(String text) throws Exception {

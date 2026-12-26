@@ -39,8 +39,10 @@ public class LoadWarningResources extends ListResourceBundle {
 				+ " Netica write ASSUME): it was loaded as a chance node, and saving the file writes it as one"
 				+ " (kind = NATURE)."},
 		{"dne.probs.missing", "The file has no probability table for {0,choice,1#node {1}|1<{0} nodes: {1}}. As in Netica, all"
-				+ " states of such a node are equally likely.{2,choice,0#|0< UnBBayes does not read equations, so fill in the table"
-				+ " of {3} before you use the answers.}"},
+				+ " states of such a node are equally likely."},
+		{"dne.equation.only", "{0,choice,1#Node {1} has an equation and no table|1<{0} nodes have an equation and no table: {1}}."
+				+ " UnBBayes does not read equations and gave all states the same probability, which is not what Netica calculates."
+				+ " Fill in {0,choice,1#its table|1<their tables} before you use the answers."},
 		{"dne.ranges.leftOut", "{0,choice,1#Node {1} has names for its states and also number ranges.|1<{0} nodes have names for"
 				+ " their states and also number ranges: {1}.} UnBBayes uses the names and leaves the ranges out. Saving the file does"
 				+ " not write them.{2,choice,0#|0< The number of names and the number of ranges differ in: {3}.}"},
