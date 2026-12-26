@@ -30,6 +30,9 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 
+import unbbayes.actions.NumericNodes;
+import unbbayes.controller.NetworkController;
+import unbbayes.controller.WindowAnswer;
 import unbbayes.controller.IconController;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -541,6 +544,13 @@ public class EvidenceTree extends JTree {
 
 			Debug.println("new tree node " + treeNode.toString());
 
+			if (NumericNodes.isNumber(node)) { // not its calculation steps (#4031)
+				for (String row : NumberTexts.rows(answer().getNumber(node))) {
+					treeNode.add(new DefaultMutableTreeNode(row));
+				}
+				continue;
+			}
+
 			for (int j = 0; j < statesSize; j++) {
 				String stateLabel;
 				if (withoutNumber(node, j) != null) {
@@ -582,6 +592,38 @@ public class EvidenceTree extends JTree {
 		netWindow.getGraphPane().compiled(reset, null);
 
 		fireUpdateListeners();
+	}
+
+	/** @return the window's present answer; an empty one in a window of a plug-in that has no such controller */
+	private WindowAnswer answer() {
+		NetworkController controller = netWindow == null ? null : netWindow.getController();
+		return controller == null || controller.getSENController() == null ? new WindowAnswer() : controller.getSENController().getAnswer();
+	}
+
+	/** Shows the numbers that took longer to calculate; the rest of the tree stays as it is (#4031). */
+	public void updateNumbers() {
+		DefaultTreeModel model = (DefaultTreeModel) getModel();
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) model.getRoot();
+		for (int i = 0; i < root.getChildCount(); i++) {
+			DefaultMutableTreeNode row = (DefaultMutableTreeNode) root.getChildAt(i);
+			Node node = getNodeMap(row);
+			if (node != null && NumericNodes.isNumber(node)) {
+				String[] rows = NumberTexts.rows(answer().getNumber(node));
+				for (int j = 0; j < rows.length && j < row.getChildCount(); j++) {
+					((DefaultMutableTreeNode) row.getChildAt(j)).setUserObject(rows[j]);
+					model.nodeChanged(row.getChildAt(j));
+				}
+			}
+		}
+	}
+
+	boolean isAnyApproximate() {
+		return answer().isAnyApproximate();
+	}
+
+	/** @return whether what a row says about its node is close and not exact */
+	boolean isApproximate(Node node) {
+		return answer().isApproximate(node);
 	}
 
 	/**
@@ -707,6 +749,9 @@ public class EvidenceTree extends JTree {
 					"Unable to find an entry in this tree associated with the node "
 							+ node);
 		}
+		if (NumericNodes.isNumber(node)) {
+			return; // its rows aren't its states (#4031)
+		}
 		for (int i = 0; i < parent.getChildCount(); i++) {
 			DefaultMutableTreeNode auxNode = (DefaultMutableTreeNode) parent
 					.getChildAt(i);
@@ -793,7 +838,7 @@ public class EvidenceTree extends JTree {
 		DefaultMutableTreeNode parent =
 			(DefaultMutableTreeNode) ((treeNode).getParent());
 		Object obj = objectsMap.get((DefaultMutableTreeNode) parent);
-		if (obj != null) {
+		if (obj != null && !NumericNodes.isNumber((Node) obj)) { // the rows of a number aren't states
 			TreeVariable node = (TreeVariable) obj;
 
 			if ((node.getInformationType() == Node.DESCRIPTION_TYPE) || (node.getInformationType() == Node.EXPLANATION_TYPE)) {
@@ -828,10 +873,10 @@ public class EvidenceTree extends JTree {
 	 * utility node of an influence diagram.
 	 *
 	 * @param mapped the node a tree row stands for, or null when the row has none
-	 * @return true when {@code mapped} is a chance node
+	 * @return true when {@code mapped} is a chance node and not a number, for which the engine has no uncertain evidence
 	 */
 	static boolean takesLikelihood(Object mapped) {
-		return mapped instanceof ProbabilisticNode;
+		return mapped instanceof ProbabilisticNode && !NumericNodes.isNumber((Node) mapped);
 	}
 
 	/**

@@ -131,6 +131,12 @@ public class SENController {
 		df.setMaximumFractionDigits(4);
 		
 		counterForNodeName = getMaxCounterForNodeName() + 1; 
+		answer.setListener(() -> {
+			if (screen != null && screen.getEvidenceTree() != null) {
+				screen.getEvidenceTree().updateNumbers();
+				screen.getGraphPane().repaint();
+			}
+		});
 	
 	}
 
@@ -245,6 +251,13 @@ public class SENController {
 		}
 	}
 	
+	private final WindowAnswer answer = new WindowAnswer();
+
+	/** @return what the window shows of its numbers, and which answers are close and not exact (#4031) */
+	public WindowAnswer getAnswer() {
+		return answer;
+	}
+
 	/** The text that {@link #showFindings} put in the status line, or null */
 	private String impossibleOptionsStatus;
 
@@ -260,6 +273,7 @@ public class SENController {
 	 */
 	public void showFindings(boolean shown) {
 		clearFindingsStatus();
+		answer.renew(singleEntityNetwork);
 		screen.getEvidenceTree().setFindingsShown(shown);
 		impossibleOptionsStatus = screen.getEvidenceTree().getImpossibleOptionsText();
 		if (impossibleOptionsStatus != null) {
@@ -468,6 +482,7 @@ public class SENController {
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
 		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 		this.getInferenceAlgorithm().run();
+		answer.compiled(singleEntityNetwork);
 	}
 
 	/**
@@ -553,7 +568,8 @@ public class SENController {
 
 		screen.setStatus(resource.getString("statusTotalTime")
 				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
-				+ resource.getString("statusSeconds"));
+				+ resource.getString("statusSeconds")
+				+ (answer.isAnyApproximate() ? " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact") : ""));
 	}
 	
 	/**

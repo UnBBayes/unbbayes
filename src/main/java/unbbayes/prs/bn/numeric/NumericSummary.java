@@ -1,6 +1,8 @@
 package unbbayes.prs.bn.numeric;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import org.apache.commons.math3.analysis.solvers.BrentSolver;
 
@@ -25,6 +27,9 @@ import org.apache.commons.math3.analysis.solvers.BrentSolver;
  */
 public final class NumericSummary {
 
+	/** with less than this, a table of floats can say 0 for a step that is possible */
+	private static final double LEAST_IN_TABLE = 1e-30;
+
 	/** from here on, a quotient of two probabilities loses digits, and their logarithms are used */
 	private static final double LEAST_SAFE = 1e-290;
 
@@ -43,6 +48,10 @@ public final class NumericSummary {
 	private final double[] below;
 	private final boolean knownInside;
 	private final double[] wideStep;
+	/** for {@link #drawnBetween}: every row, the belief in row r and bin k together, and the edges at which a jump is real */
+	private final NumericDistribution[] allRows;
+	private final double[] joint;
+	private final boolean[] written;
 	private final AnswerPrecision precision;
 
 	/** @param value the observed value */
@@ -55,6 +64,9 @@ public final class NumericSummary {
 		this.below = null;
 		this.knownInside = true;
 		this.wideStep = null;
+		this.allRows = null;
+		this.joint = null;
+		this.written = null;
 		this.precision = AnswerPrecision.EXACT;
 	}
 
@@ -106,6 +118,12 @@ public final class NumericSummary {
 		}
 		this.wideStep = wide;
 		this.precision = precision;
+		this.allRows = rows;
+		this.joint = Arrays.stream(joint).map(each -> each / total).toArray();
+		this.written = new boolean[count + 1];
+		for (int k = 0; k <= count; k++) {
+			written[k] = bins.getOrigin(k) != BinEdges.Origin.AUTOMATIC;
+		}
 	}
 
 	/**
@@ -167,6 +185,102 @@ public final class NumericSummary {
 		double all = row.probability(edges[bin], edges[bin + 1]);
 		return all > LEAST_SAFE ? row.probability(low, high) / all
 				: Math.exp(row.logProbability(low, high) - row.logProbability(edges[bin], edges[bin + 1]));
+	}
+
+	/**
+	 * For a picture only: how much is between each two neighbours of these values, drawn without the jumps that {@link #below} has at
+	 * the edges. There, evidence gives a row one weight in a whole bin and another one in the next. Here, the weight of a row follows a
+	 * straight line between the averages of the row in the bins. At an edge that somebody wrote, in a formula or for a bin, the line
+	 * stops and a new one starts, as a jump can be real there. Without evidence it is the same as with {@link #below}.
+	 * @param at rising and finite; for whole numbers, whole
+	 * @return one number less than there are values; NaN if nothing is known inside a bin, see {@link #isKnownInside()}
+	 */
+	public double[] drawnBetween(double[] at) {
+		double[] result = new double[Math.max(0, at.length - 1)];
+		if (value != null || !knownInside) {
+			for (int i = 0; i < result.length; i++) {
+				result[i] = value == null ? Double.NaN : value >= at[i] && value < at[i + 1] ? 1 : 0;
+			}
+			return result;
+		}
+		int count = edges.length - 1;
+		for (int from = 0, to; from < count; from = to) {
+			to = from + 1;
+			while (!written[to]) { // the last edge is an end of the range, which counts as written
+				to++;
+			}
+			List<double[]> pieces = pieces(at, from, to);
+			for (int r = 0; r < allRows.length && !pieces.isEmpty(); r++) {
+				drawRow(allRows[r], r * count, from, to, pieces, result);
+			}
+		}
+		return result;
+	}
+
+	/** @return low end, high end and index of each piece of the picture in these bins; no piece goes over an edge */
+	private List<double[]> pieces(double[] at, int from, int to) {
+		List<double[]> pieces = new ArrayList<double[]>();
+		int k = from;
+		for (int i = 0; i < at.length - 1; i++) {
+			double low = Math.max(at[i], edges[from]);
+			double end = Math.min(at[i + 1], edges[to]);
+			while (low < end) {
+				while (edges[k + 1] <= low) {
+					k++;
+				}
+				double high = Math.min(end, edges[k + 1]);
+				pieces.add(new double[] { low, high, i });
+				low = high;
+			}
+		}
+		return pieces;
+	}
+
+	/** Adds one row in the bins between two written edges. @param first where the row begins in {@link #joint} */
+	private void drawRow(NumericDistribution row, int first, int from, int to, List<double[]> pieces, double[] result) {
+		double[] x = new double[to - from]; // the points of the line
+		double[] log = new double[to - from]; // the logarithm of the weight there: it can be too large for a double
+		int points = 0;
+		double most = Double.NEGATIVE_INFINITY;
+		boolean any = false;
+		for (int k = from; k < to; k++) {
+			any |= joint[first + k] > 0;
+		}
+		for (int k = from; k < to && any; k++) {
+			double belief = joint[first + k];
+			double all = row.probability(edges[k], edges[k + 1]);
+			if (belief == 0 && all < LEAST_IN_TABLE) {
+				continue; // nothing is known about the weight
+			}
+			double high = whole ? edges[k + 1] - 1 : edges[k + 1];
+			x[points] = edges[k] == high ? high : row.meanBetween(edges[k], high);
+			log[points] = Math.log(belief) - (all > LEAST_SAFE ? Math.log(all) : row.logProbability(edges[k], edges[k + 1]));
+			most = Math.max(most, log[points++]);
+		}
+		if (points == 0) {
+			return;
+		}
+		double[] weight = new double[points]; // the largest is 1
+		for (int i = 0; i < points; i++) {
+			weight[i] = Math.exp(log[i] - most);
+		}
+		boolean tiny = most > 600;
+		double factor = tiny ? 0 : Math.exp(most);
+		int i = 0;
+		for (double[] piece : pieces) {
+			double middle = (piece[0] + (whole ? piece[1] - 1 : piece[1])) / 2;
+			while (i < points - 2 && x[i + 1] < middle) {
+				i++;
+			}
+			double each = weight[i];
+			if (points > 1 && x[i + 1] > x[i]) { // it goes on beyond the first and the last point
+				each = Math.max(0, each + (weight[i + 1] - each) * (middle - x[i]) / (x[i + 1] - x[i]));
+			}
+			if (each > 0) {
+				result[(int) piece[2]] += each * (tiny ? Math.exp(row.logProbability(piece[0], piece[1]) + most)
+						: factor * row.probability(piece[0], piece[1]));
+			}
+		}
 	}
 
 	/** @return the average, or NaN if it isn't known: see {@link #isKnownInside()} */
