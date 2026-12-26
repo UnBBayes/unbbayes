@@ -59,8 +59,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.1's zip from
-the release mebn-v1.23.1, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.25.0's zip from
+the release mebn-v1.25.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
