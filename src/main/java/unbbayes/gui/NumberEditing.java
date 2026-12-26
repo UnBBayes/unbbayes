@@ -284,6 +284,9 @@ class NumberEditing {
 		} else {
 			drafts.put(changed, new Draft(lines, following, refusal, before, marked));
 		}
+		if (marked) {
+			tellMarked();
+		}
 		if (panel != null && node == changed) {
 			panel.show(lines, following, refusal);
 			CaseLines used = linesOf(changed); // of wrong text there is no picture
@@ -300,6 +303,9 @@ class NumberEditing {
 					: with(edit, Collections.<Node, Draft>singletonMap(number, marks), Collections.<Node, Draft>singletonMap(number, null));
 		});
 	}
+
+	/** whether the status line speaks of marked distributions */
+	private boolean told;
 
 	/** Changes which lines are unfinished, together with an edit of the network. */
 	private final class DraftsEdit extends AbstractUndoableEdit {
@@ -337,6 +343,35 @@ class NumberEditing {
 		if (panel != null && some.containsKey(node) && isEditable(node)) {
 			window.getGraphPane().refreshTablePanel();
 		}
+		tellMarked();
+	}
+
+	/** Says in the status line which distributions an edit elsewhere has marked, because their nodes needn't be selected. */
+	private void tellMarked() {
+		List<Node> marked = new ArrayList<Node>();
+		for (Node each : network().getNodes()) {
+			if (drafts.containsKey(each) && drafts.get(each).marked) {
+				marked.add(each);
+			}
+		}
+		if (!marked.isEmpty()) {
+			window.getNetWindowEdition().setStatus(GraphPane.text(marked.size() == 1 ? "distributionMarked" : "distributionsMarked",
+					together(marked)), this::showsUnfinished);
+		} else if (told) {
+			window.getNetWindowEdition().setStatus(resource.getString("statusReadyLabel"));
+		}
+		told = !marked.isEmpty();
+	}
+
+	/** @return the first few names: A, B and C */
+	private static String together(List<Node> nodes) {
+		List<String> names = new ArrayList<String>();
+		nodes.stream().limit(NAMED_CHILDREN).forEach(each -> names.add(each.getName()));
+		if (nodes.size() > NAMED_CHILDREN) {
+			return String.join(", ", names) + " \u2026";
+		}
+		String last = names.remove(names.size() - 1);
+		return names.isEmpty() ? last : String.join(", ", names) + " " + resource.getString("conditionAnd") + " " + last;
 	}
 
 	/** The marks change before and after the edit, because the panel is built again in the middle of it. */
@@ -562,10 +597,12 @@ class NumberEditing {
 			lines.add("\u2022 " + own);
 		}
 		int children = 0;
+		List<Node> marked = new ArrayList<Node>();
 		for (Node child : changed.getChildren()) {
-			boolean marked = isEditable(child) && NumericNodes.uses(child, changed);
-			if ((marked || NumberOrStates.depends(child, changed)) && ++children <= NAMED_CHILDREN) {
-				lines.add("\u2022 " + GraphPane.text(marked ? "goesAwayLines" : "goesAwayChild", child.getName(), changed.getName()));
+			if (isEditable(child) && NumericNodes.uses(child, changed)) {
+				marked.add(child);
+			} else if (NumberOrStates.depends(child, changed) && ++children <= NAMED_CHILDREN) {
+				lines.add("\u2022 " + GraphPane.text("goesAwayChild", child.getName(), changed.getName()));
 			}
 		}
 		if (children > NAMED_CHILDREN) {
@@ -576,6 +613,9 @@ class NumberEditing {
 		}
 		lines.add(0, resource.getString("goesAway"));
 		lines.add("");
+		if (!marked.isEmpty()) {
+			lines.add(GraphPane.text("linesStayMarked", together(marked), changed.getName()));
+		}
 		lines.add(resource.getString("goesAwayUndo"));
 		return String.join("\n", lines);
 	}

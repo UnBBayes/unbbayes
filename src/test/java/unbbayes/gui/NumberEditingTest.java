@@ -29,7 +29,6 @@ import javax.swing.JList;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.text.JTextComponent;
 
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -38,6 +37,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
+import javax.swing.text.JTextComponent;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -51,6 +51,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Shape;
+import unbbayes.actions.NumericNodes;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
 import unbbayes.draw.UShapeLine;
@@ -213,7 +214,7 @@ public class NumberEditingTest {
 
 	private String text(String name) {
 		Component found = find(name);
-		return found instanceof JTextField ? ((JTextField) found).getText() : ((JLabel) found).getText();
+		return found instanceof JTextComponent ? ((JTextComponent) found).getText() : ((JLabel) found).getText();
 	}
 
 	private void assertNothingAsked() {
@@ -957,6 +958,10 @@ public class NumberEditingTest {
 		select("Load");
 		assertEquals("95 70", text("FIRST") + " " + text("FIRST1"));
 		assertEquals("! A line names Hot, but this node doesn't depend on it.", text("distributionTitle"));
+		assertEquals("The network goes on without the marked lines. Compiling waits until they are right.", text("distributionSentence"));
+		assertEquals("Removes the line \u201cHot = yes\u201d.", ((JButton) find("distributionCorrect")).getToolTipText());
+		assertEquals("Removes the line \u201cHot = yes\u201d.",
+				((JButton) find("distributionCorrect")).getAccessibleContext().getAccessibleDescription());
 		assertTrue("the line that is left has its picture", find("curves").isVisible());
 		assertTrue("Compile waits", numbers().showsUnfinished());
 		String after = inOrder(all());
@@ -993,6 +998,88 @@ public class NumberEditingTest {
 		} finally {
 			pane.setState(unbbayes.draw.UCanvas.STATE_NONE);
 		}
+	}
+
+	private boolean isOutlined(String name) {
+		return ((JComponent) find(window.getRootPane().getLayeredPane(), name)).getClientProperty("JComponent.outline") != null;
+	}
+
+	/** Nothing in the panel of Alarm shows that Load needs something, so the status line does. */
+	@Test
+	public void theStatusLineOffersTheMarkedLines() throws Exception {
+		load(THREE);
+		JButton show = (JButton) find("statusOffer");
+		assertFalse(show.isVisible());
+		select("Hot");
+		pane.deleteSelection();
+		select("Alarm");
+		assertTrue(show.isVisible());
+		assertEquals("The distribution of Load needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+		show.doClick();
+		assertEquals("Load", window.getTableOwner().getName());
+		press("distributionCorrect");
+		assertFalse("done", show.isVisible());
+		pane.undo();
+		assertFalse(show.isVisible());
+		pane.redo();
+		assertTrue(show.isVisible());
+		pane.undo();
+		assertFalse("the node is back", show.isVisible());
+	}
+
+	/** A condition whose node went away can be chosen again, or be taken out alone. */
+	@Test
+	public void theConditionThatIsWrongIsOutlined() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		add(new ProbabilisticNode(), "Cold", "yes", "no");
+		net.addEdge(new Edge(net.getNode("Cold"), load));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Load");
+		press("lineWhen");
+		pressInList("conditionAnd");
+		pressInList("conditionDone");
+		assertTrue(type(load), type(load).contains("Hot = yes and Cold = yes"));
+		select("Hot");
+		answer = true;
+		choose(1);
+		select("Load");
+		press("lineWhen");
+		assertTrue("Hot is a number now", isOutlined("conditionHigh0"));
+		assertFalse(isOutlined("conditionState1"));
+		pressInList("conditionDone");
+		assertEquals("nothing was chosen", "! The values of Hot have changed. Choose its condition again.", text("distributionTitle"));
+		pane.undo();
+		select("Hot");
+		pane.deleteSelection();
+		select("Load");
+		press("lineWhen");
+		assertTrue(isOutlined("conditionNode0"));
+		pressInList("conditionRemove0");
+		pressInList("conditionDone");
+		assertEquals("Real case { Cold = yes -> normal(mean: 95, sd: 10); else -> normal(mean: 70, sd: 5) }", type(load));
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	/** The marks and the status line say enough, and Undo is there. */
+	@Test
+	public void noQuestionWhereOnlyLinesAreMarked() throws Exception {
+		ProbabilisticNode load = load("normal(70, 5)");
+		Node added = click();
+		net.addEdge(new Edge(added, load));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Load");
+		press("addCase");
+		press("lineWhen");
+		pick("conditionNode0", added.getName());
+		pressInList("conditionDone");
+		assertTrue(type(load), type(load).contains(added.getName() + " = "));
+		select(added.getName());
+		choose(1);
+		assertNothingAsked();
+		assertTrue(NumericNodes.isNumber(added));
+		assertTrue(((JButton) find("statusOffer")).isVisible());
 	}
 
 	private Edge arcToLoad() {
@@ -1073,7 +1160,9 @@ public class NumberEditingTest {
 		select("Load");
 		assertEquals("! A line names the state no, but Hot doesn't have it.", text("distributionTitle"));
 		press("lineWhen");
+		assertTrue("this is what is wrong", isOutlined("conditionState0"));
 		pick("conditionState0", "yes");
+		assertFalse(isOutlined("conditionState0"));
 		pressInList("conditionDone");
 		assertEquals("Real case { Hot = yes -> normal(mean: 95, sd: 10); else -> normal(mean: 70, sd: 5) }", type(load));
 		assertFalse(numbers().showsUnfinished());
@@ -1090,7 +1179,7 @@ public class NumberEditingTest {
 		select("Hot");
 		answer = true;
 		choose(1);
-		assertTrue(questions.toString(), questions.toString().contains("in Load, the lines and formulas that use Hot"));
+		assertTrue(questions.toString(), questions.toString().contains("\nThe lines of Load that use Hot stay, marked, until you correct them.\n"));
 		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
 		select("Load");
 		assertEquals("! The values of Hot have changed. Choose its condition again.", text("distributionTitle"));
@@ -1121,6 +1210,7 @@ public class NumberEditingTest {
 		assertEquals("! A name in the formula isn't known.", text("distributionTitle"));
 		assertEquals("Load isn't a node that Heat depends on. Compiling waits until this is right.", text("distributionSentence"));
 		assertFalse("nothing to take away", find("distributionCorrect").isVisible());
+		assertEquals("as wide as before, for its formula", 14, ((JTextField) find("FIRST")).getColumns());
 		assertFalse("no picture of numbers that stand in for the user's", find("curves").isVisible());
 		pane.undo();
 		assertEquals(before, inOrder(all()));

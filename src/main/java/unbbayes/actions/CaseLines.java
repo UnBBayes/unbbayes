@@ -201,7 +201,8 @@ public final class CaseLines {
 			return high;
 		}
 
-		private boolean isState() {
+		/** @return whether it is about a state, and not about a number */
+		public boolean isState() {
 			return relation == Relation.IS || relation == Relation.IS_NOT;
 		}
 

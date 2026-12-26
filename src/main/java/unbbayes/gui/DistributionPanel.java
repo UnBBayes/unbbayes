@@ -130,7 +130,10 @@ class DistributionPanel extends JPanel {
 	private final JLabel title = quiet("distributionTitle");
 	private final JButton correct = new JButton();
 	private final JLabel hint = quiet("distributionHint");
-	private final JLabel sentence = quiet("distributionSentence");
+	/** goes on in a next line where it has no room */
+	private final JTextArea sentence = new JTextArea(" ");
+	/** how many columns an average has; it stays while the panel is shown, so that a formula isn't cut when its node goes away */
+	private int firstColumns;
 	private final JLabel whenHeader = new JLabel(resource.getString("distributionWhen"));
 	private final JLabel shapeHeader = new JLabel(resource.getString("distributionShape"));
 	private final JLabel firstHeader = new JLabel();
@@ -252,12 +255,30 @@ class DistributionPanel extends JPanel {
 		JPanel top = new JPanel(new GridBagLayout());
 		put(top, title, 0, 0, 1, 8);
 		put(top, correct, 1, 0, 1, 8);
-		put(top, sentence, 0, 1, 2, 8);
 		GridBagConstraints rest = new GridBagConstraints();
 		rest.gridx = 2;
 		rest.weightx = 1;
 		top.add(new JLabel(), rest);
-		add(top, BorderLayout.PAGE_START);
+		JPanel says = new JPanel(new BorderLayout());
+		says.add(top, BorderLayout.PAGE_START);
+		says.add(sentence, BorderLayout.CENTER);
+		add(says, BorderLayout.PAGE_START);
+		sentence.setName("distributionSentence");
+		sentence.setEditable(false);
+		sentence.setFocusable(false);
+		sentence.setOpaque(false);
+		sentence.setLineWrap(true);
+		sentence.setWrapStyleWord(true);
+		sentence.setFont(title.getFont());
+		sentence.setForeground(title.getForeground());
+		sentence.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(8), 0, 0));
+		sentence.setSize(width, Short.MAX_VALUE); // its height comes from its width
+		sentence.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent e) {
+				says.revalidate();
+			}
+		});
 		curves.setName("curves");
 		curvesBox.setLayout(new BoxLayout(curvesBox, BoxLayout.PAGE_AXIS));
 		for (JComponent each : new JComponent[] { curves, curvesAt, curvesSome, curvesPart }) {
@@ -432,7 +453,14 @@ class DistributionPanel extends JPanel {
 			return;
 		}
 		boolean cases = !lines.getParents().isEmpty() || lines.getLineCount() > 1;
-		int columns = lines.getParents().stream().anyMatch(Parent::isNumber) ? 14 : 8;
+		if (firstColumns == 0) {
+			boolean formula = lines.getParents().stream().anyMatch(Parent::isNumber);
+			for (int i = 0; i < lines.getLineCount(); i++) {
+				formula |= lines.getText(i, Field.FIRST).chars().anyMatch(Character::isLetter); // also of a node that went away
+			}
+			firstColumns = formula ? 14 : 8;
+		}
+		int columns = firstColumns;
 		if (!rows.isEmpty() && rows.size() == lines.getLineCount() && add.isVisible() == cases
 				&& rows.get(0).fields.get(Field.FIRST).getColumns() == columns) {
 			return;
@@ -916,6 +944,7 @@ class DistributionPanel extends JPanel {
 		correct.setVisible(use != null || remove);
 		correct.setText(remove ? word("distributionRemove") : use == null ? "" : GraphPane.text("distributionUse", use));
 		boolean linesPossible = lines.asLines() != null;
+		correct.setToolTipText(remove ? GraphPane.text("distributionRemoveToolTip", words(mistakes.get(0).getLine())) : null);
 		asLines.setEnabled(linesPossible);
 		asLines.setToolTipText(linesPossible || lines.getObstacle() != null ? null : word("distributionAsNeedsRight"));
 		asText.setEnabled(mistakes.isEmpty());
@@ -968,8 +997,15 @@ class DistributionPanel extends JPanel {
 		hint.setToolTipText(unused.isEmpty() ? null : hint.getText()); // it can be longer than a narrow window
 		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
 		String[] most = unknown ? null : lines.getTwoInThree(about);
-		sentence.setText(names != null ? names : wrong ? word("distributionUnused") : most == null ? " "
+		sentence.setText(names != null ? names : goesOnWithoutMarked() ? word("distributionWithoutMarked")
+				: wrong ? word("distributionUnused") : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
+	}
+
+	/** @return whether only lines are marked that name something that went away, and the network has all others */
+	private boolean goesOnWithoutMarked() {
+		return used != null && !lines.getMistakes().isEmpty() && !lines.isText() && used.endsLike(lines)
+				&& used.equals(lines.withoutWhatIsGone());
 	}
 
 	/** @return that a node above isn't used yet, so that nobody wonders why its arc changes nothing; else an empty text */
@@ -1022,6 +1058,7 @@ class DistributionPanel extends JPanel {
 	void showCurves(LineCurves shown, CaseLines used) {
 		this.found = shown;
 		this.used = used;
+		showSentences(); // they say what the network goes on with
 		showPicture();
 		grid.arrange(room);
 	}

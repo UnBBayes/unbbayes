@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -113,6 +114,9 @@ public class PNEditionPane extends JPanel {
 	private final JLabel status;
 
 	private final JPanel bottomPanel;
+	/** what the text on the left offers to do, such as <i>Show</i>; else it isn't visible */
+	private final JButton statusOffer = DistributionPanel.link("statusOffer", "statusShow");
+	private transient Runnable offered;
 
 	private final JPanel topPanel;
 
@@ -329,6 +333,14 @@ public class PNEditionPane extends JPanel {
 		if (netWindow.getGraphPane() != null) {
 			// status on the left, zoom level on the right (#59)
 			ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+			JPanel left = new JPanel();
+			left.setLayout(new BoxLayout(left, BoxLayout.LINE_AXIS));
+			status.setMinimumSize(new Dimension(0, status.getPreferredSize().height)); // the text is cut before the offer
+			left.add(status);
+			left.add(statusOffer);
+			statusOffer.setVisible(false);
+			statusOffer.addActionListener(e -> offered.run());
+			bottomPanel.add(left, BorderLayout.CENTER);
 		} else {
 			bottomPanel.add(status);
 		}
@@ -1312,6 +1324,15 @@ public class PNEditionPane extends JPanel {
 	 */
 	public void setStatus(String status) {
 		this.status.setText(status);
+		statusOffer.setVisible(false); // it belonged to the text before
+	}
+
+	/** Shows a text with one thing to do about it: <i>… needs correcting now. &middot; Show</i>. It goes with the next text. */
+	void setStatus(String status, Runnable show) {
+		setStatus(status + " \u00b7");
+		offered = show;
+		statusOffer.getAccessibleContext().setAccessibleDescription(status);
+		statusOffer.setVisible(true);
 	}
 
 	/**

@@ -317,7 +317,9 @@ stays in the model and opens this place. In 4.x, *Compile* does the same. The va
 | A parent or a state goes away | Lines and formulas that name it keep their text and are marked, with **Remove this line**. All others stay. A formula in *Otherwise* or a text can only be corrected |
 | A new parent | Nothing changes until a line or a formula uses it. The panel says *Load isn't used yet* |
 
-**While something is marked,** the network goes on with the lines that are right. If *Otherwise* is marked, or a text, it has the starting numbers of the scale until then, and there is no picture. *Compile* waits. Undoing the change above takes the marks away, and doing it again brings them back. A saved file has what the network has, so the marked lines aren't in it.
+**While something is marked,** the network goes on with the lines that are right. If *Otherwise* is marked, or a text, it has the starting numbers of the scale until then, and there is no picture. *Compile* waits. Undoing the change above takes the marks away, and doing it again brings them back. The status line says which distributions need correcting, with **Show**.
+
+**A saved file has what the network has,** so marked lines and a text with a mistake aren't in it. *Save* and *Save as…* ask first (piece 4), and name for each node what the file gets: the lines that are left, starting numbers, or the last numbers that were right. **Correct first** is the main button; it saves nothing and opens the place. After **Save anyway** the question comes again only when the marks have changed. Closing the window asks too, if only the marks aren't in the file.
 
 ## Where every function goes
 
@@ -494,7 +496,18 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Arc not deleted · Nothing was deleted · Nothing was changed | Arco não excluído · Nada foi excluído · Nada foi alterado |
 | Make Faulty? a number? · Keep the states · Make it a number | Transformar Defeito? em número? · Manter os estados · Transformar em número |
 | This takes away: · its states, yes and no · the numbers in its table · Undo brings everything back. | Isto remove: · os estados sim e não · os números da tabela · Desfazer traz tudo de volta. |
-| in Temperature, the lines and formulas that use Faulty?: they stay, marked, until you correct them | em Temperatura, as linhas e fórmulas que usam Defeito?: elas ficam, marcadas, até você corrigir |
+| The lines of Temperature that use Faulty? stay, marked, until you correct them. | As linhas de Temperatura que usam Defeito? ficam, marcadas, até você corrigir. |
+| The distribution of Temperature needs correcting now. · Show | A distribuição de Temperatura precisa ser corrigida. · Mostrar |
+| The distributions of Temperature and Load need correcting now. · Show | As distribuições de Temperatura e Carga precisam ser corrigidas. · Mostrar |
+| The network goes on without the marked lines. Compiling waits until they are right. | A rede continua sem as linhas marcadas. A compilação espera até elas estarem certas. |
+| Removes the line “Type = press and Age = old”. | Remove a linha “Tipo = prensa e Idade = velha”. |
+| Save what the network uses now? | Salvar o que a rede usa agora? |
+| A file can't keep lines or texts that still need correcting. It gets what the network uses now: | Um arquivo não guarda linhas nem textos que ainda precisam ser corrigidos. Ele recebe o que a rede usa agora: |
+| Temperature: without 2 of its 4 lines · Temperature: starting numbers, not yours · Temperature: the last numbers that were right | Temperatura: sem 2 das suas 4 linhas · Temperatura: números iniciais, não os seus · Temperatura: os últimos números que estavam certos |
+| What you typed stays in this window until you close it. | O que você digitou fica nesta janela até você fechá-la. |
+| Correct first · Save anyway | Corrigir antes · Salvar assim mesmo |
+| The file doesn't have the lines of Temperature that need correcting. | O arquivo não tem as linhas de Temperatura que precisam ser corrigidas. |
+| Correct them · Close anyway · Cancel | Corrigir · Fechar assim mesmo · Cancelar |
 | Two states of Faulty? can't have the same name, because the distribution of Temperature names them. | Dois estados de Defeito? não podem ter o mesmo nome, porque a distribuição de Temperatura usa os nomes deles. |
 | Alarm wasn't pasted: with the calculation steps of Temperature that its table was filled in for, the table of Load couldn't be calculated. | Alarme não foi colado: com os passos de cálculo de Temperatura para os quais a tabela dele foi preenchida, não dá para calcular a tabela de Carga. |
 | in Alarm, the different numbers for each value of Faulty?: their average stays | em Alarme, os números diferentes para cada valor de Defeito?: fica a média deles |
@@ -609,7 +622,7 @@ For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses e
 | 1 | *Values*, the scale, one line without *When*, and the change from states, with their refusals: not a number, the ends, the standard deviation, a decision or a utility node under a number | A new node becomes a number and back; the question comes only when typed numbers would go away; Undo restores the network exactly |
 | 2 | Four parts. First all lines, and what is wrong in a formula. Then the picture. Then *As text*, and the names offered while a formula is typed. Then lines marked when a node above goes away, and *All cases*, in two pull requests | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
 | 3 | States that depend on a number, the three ways, with their refusals | The example gives the numbers of the pictures within 0.5 points; the curve keeps its two points through a file, also at 2000 and 3000 |
-| 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *one wide step*, *too large* with its button and the field *Steps*, *Shares you fill in*; the question before saving `.dne` | A card is ready in 0.1 s for a node with three numbers above it, or draws its curve later. Saving as `.dne` never loses a distribution without a word; `save_network` refuses it, naming the node. Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
+| 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *one wide step*, *too large* with its button and the field *Steps*, *Shares you fill in*; the question before saving `.dne`; the questions before saving or closing with something marked | A card is ready in 0.1 s for a node with three numbers above it, or draws its curve later. Saving or closing never loses marked lines or a wrong text without a question. Saving as `.dne` never loses a distribution without a word; `save_network` refuses it, naming the node. Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
 | 5 | The rest of the tab *Accuracy*: the picture and one's own ends | A limit of another node can't be removed; the size in the title line is the real one |
 | 6 | *Print table*, text mode, and what is shown when *Evaluate*, sampling, sensitivity, interval answers, *MPE* or *LPE* is refused | Each has a test with a numeric node. The refusal itself is in Core (#2803, part 4), and its test uses the LPE plug-in as published |
 | 7 | Tutorial and user guide, English and Portuguese | A new user builds the machine and observes 88 °C from the tutorial alone |
