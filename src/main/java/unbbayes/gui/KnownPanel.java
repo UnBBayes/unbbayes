@@ -17,6 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -89,6 +90,8 @@ final class KnownPanel extends JPanel {
 	private final JLabel note = new JLabel();
 	private final Text sentence = new Text("knownSentence", false);
 	private final Text why = new Text("knownWhy", true);
+	/** only for steps: what a value counts as */
+	private final Text counts = new Text("knownCounts", true);
 	private final JPanel chanceRow = row();
 	private final JLabel chance = new JLabel();
 	private final JRadioButton nothing = radio("knownNothing");
@@ -97,6 +100,9 @@ final class KnownPanel extends JPanel {
 	private final JPanel question = new JPanel();
 	private final Text refusal = new Text("knownRefusal", false);
 	private final JButton swap = DistributionPanel.link("knownSwap", "knownSwap");
+	/** the nearest range that needs no other steps */
+	private final JButton wider = DistributionPanel.link("knownWider", "knownSwap");
+	private transient NumericFinding fits;
 	private final JLabel closeTitle = new JLabel();
 	private final Text closeWhy = new Text("knownCloseWhy", true);
 
@@ -132,6 +138,7 @@ final class KnownPanel extends JPanel {
 		note.setName("knownNote");
 		chance.setName("knownChanceIs");
 		swap.addActionListener(e -> swap());
+		wider.addActionListener(e -> observe(fits, from, to));
 		closeTitle.setName("knownCloseTitle");
 		question.setLayout(new BoxLayout(question, BoxLayout.PAGE_AXIS));
 		question.setOpaque(false);
@@ -143,7 +150,7 @@ final class KnownPanel extends JPanel {
 		nothing.addActionListener(e -> commit());
 		value.addActionListener(e -> chosen(is));
 		range.addActionListener(e -> chosen(from));
-		for (JComponent each : new JComponent[] { top, picture, note, sentence, why, chanceRow, asks, question, refusal, swap, closeTitle, closeWhy }) {
+		for (JComponent each : new JComponent[] { top, picture, note, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			int above = each == asks || each == closeTitle ? 10 : each == picture || each == question || each == note ? 2 : 6;
 			if (each != top && each != picture) {
@@ -233,8 +240,6 @@ final class KnownPanel extends JPanel {
 		if (steps) { // first what fits the steps
 			question.add(rangeRow);
 			question.add(valueRow);
-			Text counts = new Text("knownCounts", true);
-			counts.say(DistributionPanel.word("knownCounts"));
 			counts.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(24), 0, 0));
 			question.add(counts);
 		} else {
@@ -249,6 +254,12 @@ final class KnownPanel extends JPanel {
 				new JLabel(unit == null ? DistributionPanel.word("knownOrMore") : GraphPane.text("knownOrMoreUnit", unit)));
 		chanceRow.add(Box.createHorizontalGlue());
 		chanceRow.add(chance);
+	}
+
+	/** @return the text with each unit on the line of its number */
+	private String withUnits(String text) {
+		String unit = getType().getUnit();
+		return unit == null ? text : text.replaceAll("(?<=\\d) (?=" + Pattern.quote(unit) + ")", "\u00a0");
 	}
 
 	private static JPanel row() {
@@ -367,11 +378,12 @@ final class KnownPanel extends JPanel {
 	 */
 	private List<String> ends(int which) {
 		BinEdges steps = node.getNumericPart().getEdges();
+		double[] shownSteps = getAnswer().getNumberBefore(node).getValues(); // without the steps outside that have no probability
 		List<String> ends = new ArrayList<String>();
-		int last = steps.getBinCount();
+		int last = shownSteps.length - 1;
 		for (int i = which == 0 ? 0 : 1; i <= (which == 1 ? last : last - 1); i++) {
-			double end = steps.getEdge(i);
-			ends.add(CaseLines.write(which == 1 && getType().isWhole() ? end - 1 : end, locale()));
+			double end = shownSteps[i];
+			ends.add(!steps.isEdge(end) ? "" : NumberTexts.typed(which == 1 && getType().isWhole() ? end - 1 : end));
 		}
 		return ends;
 	}
@@ -402,9 +414,14 @@ final class KnownPanel extends JPanel {
 		if (from instanceof JTextField) {
 			setText(from, shown == null || isValue ? "" : NumberTexts.typed(shown.getLow()));
 			setText(to, shown == null || isValue ? "" : NumberTexts.typed(shown.getHigh()));
-		} else if (shown != null && !isValue) {
-			setText(from, NumberTexts.typed(Math.max(shown.getLow(), getType().getLow())));
-			setText(to, NumberTexts.typed(Math.min(shown.getHigh(), getType().getHigh())));
+		} else {
+			JComboBox<?> ends = (JComboBox<?>) to;
+			((JComboBox<?>) from).setSelectedIndex(0);
+			ends.setSelectedIndex(ends.getItemCount() - 1);
+			if (shown != null && !isValue) {
+				setText(from, NumberTexts.typed(shown.getLow())); // an open end isn't in the list: the outer one stays
+				setText(to, NumberTexts.typed(shown.getHigh()));
+			}
 		}
 		String was = asked.get(node);
 		setText(limit, was != null ? was : firstLimit());
@@ -413,15 +430,16 @@ final class KnownPanel extends JPanel {
 		say(null);
 	}
 
-	/** @return the first limit that another node uses; for a number with steps of its own, where the last one begins; empty if there is none */
+	/** @return the first limit that another node uses; for a number that has only steps, where the last one begins; empty if there is none */
 	private String firstLimit() {
 		BinEdges steps = node.getNumericPart().getEdges();
 		for (int i = 1; i < steps.getBinCount(); i++) {
 			if (steps.getOrigin(i) == BinEdges.Origin.THRESHOLD) {
-				return CaseLines.write(steps.getEdge(i), locale());
+				return NumberTexts.typed(steps.getEdge(i));
 			}
 		}
-		return isOfSteps() && steps.getBinCount() > 1 ? CaseLines.write(steps.getEdge(steps.getBinCount() - 1), locale()) : "";
+		int ends = limit instanceof JComboBox ? ((JComboBox<?>) limit).getItemCount() : 0;
+		return ends == 0 ? "" : ((JComboBox<?>) limit).getItemAt(ends - 1).toString();
 	}
 
 	/** Typing chooses the line that the field is in. */
@@ -502,10 +520,35 @@ final class KnownPanel extends JPanel {
 		String refused = controller.observe(node, finding);
 		if (refused != null) {
 			say(refused, fields);
+			fits = controller.isRefusedAsTooLarge() ? ofWholeSteps(finding) : null;
+			if (fits != null && (fits.getLow() != finding.getLow() || fits.getHigh() != finding.getHigh())) {
+				wider.setText(GraphPane.text("knownUse", NumberTexts.observed(fits, getType())));
+				wider.setVisible(true);
+				resized.run();
+			}
 		} else {
 			fill();
 			showAnswer();
 		}
+	}
+
+	/** @return the smallest range that has this one and ends where steps do; null for a value, and if that is every number */
+	private NumericFinding ofWholeSteps(NumericFinding finding) {
+		if (finding.isValue()) {
+			return null;
+		}
+		BinEdges steps = node.getNumericPart().getEdges();
+		int more = getType().isWhole() ? 1 : 0;
+		int first = 0;
+		int last = steps.getBinCount();
+		while (steps.getEdge(first + 1) <= finding.getLow()) {
+			first++;
+		}
+		while (steps.getEdge(last - 1) >= finding.getHigh() + more) {
+			last--;
+		}
+		return first == 0 && last == steps.getBinCount() ? null : NumericFinding.range(first == 0 ? Double.NEGATIVE_INFINITY : steps.getEdge(first),
+				last == steps.getBinCount() ? Double.POSITIVE_INFINITY : steps.getEdge(last) - more);
 	}
 
 	private void swap() {
@@ -526,8 +569,9 @@ final class KnownPanel extends JPanel {
 		}
 		refusal.setVisible(refused != null);
 		refusal.setForeground(CanvasPalette.current().warning());
-		refusal.say(refused == null ? "" : "! " + refused);
+		refusal.say(refused == null ? "" : "! " + withUnits(refused));
 		swap.setVisible(false);
+		wider.setVisible(false);
 		resized.run();
 	}
 
@@ -546,14 +590,14 @@ final class KnownPanel extends JPanel {
 		picture.set(now, before, isValue ? shown : null);
 		showNote(isValue ? null : now, before);
 		String says = NumberTexts.sentence(now, before, shown, getType());
-		sentence.say(says);
+		sentence.say(withUnits(says));
 		picture.getAccessibleContext().setAccessibleName(node.getLabel());
 		picture.getAccessibleContext().setAccessibleDescription(sentence.getText());
 		boolean steps = isOfSteps();
-		why.setVisible(steps);
-		why.say(!steps ? "" : isValue ? GraphPane.text("knownCountsAs", stepOf(shown.getLow()))
-				: DistributionPanel.word(NumberOrStates.hasShares(node) ? "knownShares" : "knownOnlySteps"));
-		chanceRow.setVisible(!isValue && node.getNumericPart().getEdges().getBinCount() > 1);
+		why.setVisible(steps && !isValue);
+		counts.say(!isValue ? DistributionPanel.word("knownCounts") : steps ? GraphPane.text("knownCountsAs", withUnits(stepOf(shown.getLow()))) : "");
+		why.say(!steps ? "" : DistributionPanel.word(NumberOrStates.hasShares(node) ? "knownShares" : "knownOnlySteps"));
+		chanceRow.setVisible(!isValue && !(limit instanceof JComboBox && ((JComboBox<?>) limit).getItemCount() == 0));
 		showChance();
 		showClose(now);
 		revalidate();
@@ -577,13 +621,10 @@ final class KnownPanel extends JPanel {
 		note.setVisible(!note.getText().isEmpty());
 	}
 
-	/** @return the step that holds a value: <i>5 to 10</i>. An end belongs to the step that begins there, and the highest value to the last */
+	/** @return the step that holds a value: <i>5 to 10</i>. */
 	private String stepOf(double at) {
 		BinEdges steps = node.getNumericPart().getEdges();
-		int i = steps.getBinCount() - 1;
-		while (i > 0 && steps.getEdge(i) > at) {
-			i--;
-		}
+		int i = steps.binOf(at);
 		double low = steps.getEdge(i);
 		double high = steps.getEdge(i + 1) - (getType().isWhole() ? 1 : 0);
 		return low == high ? NumberTexts.typed(low) : NumberTexts.observed(NumericFinding.range(low, high), getType());

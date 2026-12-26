@@ -499,6 +499,12 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Lines can't show a formula for the chances. | As linhas não podem mostrar uma fórmula para as chances. |
 | Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
 | The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C. | A média é 72,4 °C. Em 9 de cada 10 casos, fica entre 56 e 95 °C. |
+| The average is now 75.2 kW. It was 59.8 kW. In 9 of 10 cases it is between 46 and 95 kW. | A média agora é 75,2 kW. Era 59,8 kW. Em 9 de cada 10 casos, fica entre 46 e 95 kW. |
+| Between 80 and 92 °C, the average is now 84.4 °C. It was 72.1 °C. · With 90 °C or more, the average is now … | Entre 80 e 92 °C, a média agora é 84,4 °C. Era 72,1 °C. · Com 90 °C ou mais, a média agora é … |
+| It is 88 °C. Before any evidence, the average was 72.1 °C. | É 88 °C. Antes de qualquer evidência, a média era 72,1 °C. |
+| - - - before any evidence · The curve shows only 40 to 130 °C. | - - - antes de qualquer evidência · A curva mostra só de 40 a 130 °C. |
+| Temperature uses the value of Load in a formula. UnBBayes calculates it in 32 steps. · UnBBayes calculates Load in 32 steps. | Temperatura usa o valor de Carga em uma fórmula. O UnBBayes o calcula em 32 passos. · O UnBBayes calcula Carga em 32 passos. |
+| Swap them · Use 79 to 94 °C | Trocar os dois · Usar 79 a 94 °C |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
 | ≈ Close, not exact | ≈ Próximo, não exato |
@@ -533,7 +539,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | There is no average, because you filled in the chance of each step and nothing inside it. | Não há média, porque você preencheu a chance de cada passo e nada dentro dele. |
 | ! one wide step | ! um passo largo |
 | ! This can be far off · Nearly all of the answer is in one step, 108 to 200 °C. With more steps there it gets closer. · Add steps there | ! Pode estar longe do certo · Quase toda a resposta está em um só passo, de 108 a 200 °C. Com mais passos ali, ela fica mais próxima. · Acrescentar passos ali |
-| A value counts as its whole step: 8.4 years as 5 to 10. · counts as 5 to 10 | Um valor conta como o passo inteiro: 8,4 anos como 5 a 10. · conta como 5 a 10 |
+| A value counts as its whole step. · counts as 5 to 10 years | Um valor conta como o passo inteiro. · conta como 5 a 10 anos |
 | "Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that. | "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de Junção" consegue fazer isso. |
 | This way to calculate gives only the steps. | Esta forma de calcular só dá os passos. |
 | This node is a number. This version can show it but not change it. | Este nó é um número. Esta versão pode mostrá-lo, mas não mudá-lo. |
@@ -676,6 +682,11 @@ classDiagram
     class KnownPanel {
         <<view>>
     }
+    class NumberWindow {
+        <<Core 4.x>>
+        +open(node)
+        +follow(node)
+    }
     class EditNumericNode {
         <<Command>>
         +apply()
@@ -696,11 +707,13 @@ classDiagram
     NumberCard --> WindowAnswer
     EvidenceTree --> WindowAnswer
     KnownPanel --> WindowAnswer
+    NumberWindow --> KnownPanel : over the canvas, beside the card
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
 - **`WindowAnswer` holds the window's present answer,** so that the card, the tree and the small window always say the same. `SENController` renews it after every calculation, also one that the assistant asked for. While nothing is observed of a number, `CalculatedNumbers` reads the beliefs from the window's own junction tree, so nothing is calculated twice. It also keeps what was observed of numbers, because a node can't: a value isn't a state.
 - **`ObservedNumbers` calculates an observed value or range** on the copy of `NumericEvidence`, together with all other evidence of the window: states, likelihoods and new probabilities, which are fitted again. Then it writes the beliefs into the nodes, where the window reads them. If there is no answer, the window goes on showing what it showed.
+- **`KnownPanel` is an ordinary panel** without a network window of its own, so the new window can use it as it is. In Core 4.x, `NumberWindow` holds it over the canvas, in the first corner where it doesn't cover the card of its number, and goes to the number that is selected.
 - **`EnteredEvidence` is all evidence of the window at one moment.** `SENController` keeps one for each answer, so *Undo* and *Redo* in a compiled window go from answer to answer, for states as for numbers. Compiling starts this list again. `NumberRefusals` has the words for what can't be observed.
 - **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.

@@ -507,6 +507,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"knownCounts","Um valor conta como o passo inteiro."},
         {"knownCountsAs","conta como {0}"},
         {"knownSwap","Trocar os dois"},
+        {"knownUse","Usar {0}"},
         {"knownClose","\u2248 Próximo, não exato"},
         {"knownCloseOf","{0} usa o valor de {1} em uma fórmula. O UnBBayes o calcula em {2} passos."},
         {"knownCloseItself","O UnBBayes calcula {0} em {1} passos."},
