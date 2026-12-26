@@ -7,6 +7,8 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.MessageFormat;
@@ -61,6 +63,10 @@ public class UbfIO implements MebnIO {
 
 	/** Whether {@link #saveMebn} already looked for steps without an order. */
 	private boolean askedToCheckSteps;
+
+	/** The last text about marks that the format can't keep, and its model, so that each save doesn't say the same again. */
+	private String toldMarks;
+	private Reference<MultiEntityBayesianNetwork> toldMarksOf = new WeakReference<MultiEntityBayesianNetwork>(null);
 		
 	
 	private String[][] tokens = { // tokens used for .ubf file construction
@@ -546,13 +552,15 @@ public class UbfIO implements MebnIO {
 			addInstance(name, entity, mebn);
 		}
 		if (!unplaced.isEmpty() && StepOrder.isMissing(entity)) {
-			int shown = unplaced.size() > LONGEST_LIST ? LONGEST_LIST - 1 : unplaced.size();
-			String names = String.join(", ", unplaced.subList(0, shown));
-			if (shown < unplaced.size()) {
-				names = MessageFormat.format(resource.getString("UbfNamesMore"), names, unplaced.size() - shown);
-			}
-			mebn.addOpeningNotice(MessageFormat.format(resource.getString("UbfOrderIncomplete"), entity.getName(), names));
+			mebn.addOpeningNotice(MessageFormat.format(resource.getString("UbfOrderIncomplete"), entity.getName(), listOf(unplaced)));
 		}
+	}
+
+	/** @return the names for a message, which says how many there are more if the list is long */
+	private String listOf(List<String> names) {
+		int shown = names.size() > LONGEST_LIST ? LONGEST_LIST - 1 : names.size();
+		String list = String.join(", ", names.subList(0, shown));
+		return shown == names.size() ? list : MessageFormat.format(getResource().getString("UbfNamesMore"), list, names.size() - shown);
 	}
 	
 	private static ObjectEntityInstanceOrdereable addInstance(String name, ObjectEntity entity, MultiEntityBayesianNetwork mebn) {
@@ -803,6 +811,37 @@ public class UbfIO implements MebnIO {
 		if (!askedToCheckSteps) { // the same goes for this
 			askToCheckSteps((MultiEntityBayesianNetwork) net);
 		}
+		if (!keepsGloballyExclusive()) {
+			tellLostMarks((MultiEntityBayesianNetwork) net);
+		}
+	}
+
+	/**
+	 * @return whether the files have the mark <i>Globally exclusive</i> of a state ({@link StateLink#isGloballyExclusive()}). PR-OWL 2 has no
+	 *         place for it, so its formats say no, and the user hears it when a model with such states is saved (#3837).
+	 */
+	protected boolean keepsGloballyExclusive() {
+		return true;
+	}
+
+	/** Names the states whose mark isn't in the file. Once, until other states have the mark. */
+	private void tellLostMarks(MultiEntityBayesianNetwork mebn) {
+		List<String> states = new ArrayList<String>();
+		for (MFrag mFrag : mebn.getMFragList()) {
+			for (ResidentNode node : mFrag.getResidentNodeList()) {
+				for (StateLink link : node.getPossibleValueLinkList()) {
+					if (link.isGloballyExclusive()) {
+						states.add(MessageFormat.format(getResource().getString("UbfStateOfNode"), link.getState().getName(), node.getName()));
+					}
+				}
+			}
+		}
+		String text = states.isEmpty() ? null : MessageFormat.format(getResource().getString("UbfMarksNotKept"), listOf(states));
+		if (text != null && !(text.equals(toldMarks) && toldMarksOf.get() == mebn)) {
+			mebn.giveSaveNotice(text);
+		}
+		toldMarks = text;
+		toldMarksOf = new WeakReference<MultiEntityBayesianNetwork>(mebn);
 	}
 
 	/** Says so when steps had no order: the file gives them one, so opening it won't show that it was missing (#3550). */

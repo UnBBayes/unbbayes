@@ -889,6 +889,12 @@ public class UbfIO2Simple extends UbfIO {
 		});
 	}
 
+	/** PR-OWL 2 has no place for this mark of a state (#3837). */
+	@Override
+	protected boolean keepsGloballyExclusive() {
+		return false;
+	}
+
 	/** Writes the .owl file. */
 	private void saveProwl(File prowlFile, MultiEntityBayesianNetwork mebn) throws IOException {
 		try {
