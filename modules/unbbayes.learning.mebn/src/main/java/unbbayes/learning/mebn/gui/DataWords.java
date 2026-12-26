@@ -23,6 +23,11 @@ final class DataWords {
 		this.locale = locale;
 	}
 
+	/** @return the words of <i>Compare</i> about a run */
+	CompareWords compare(CompareResults results, String source) {
+		return new CompareWords(words, locale, results, source);
+	}
+
 	String get(String key) {
 		return words.getString(key);
 	}

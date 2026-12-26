@@ -280,10 +280,19 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			throw new IllegalStateException(resource.getString("EmptyNetException"));
 		}
 		
+		// The nodes of likelihood evidence aren't nodes of the user, so they must not be compiled (#3967). The dynamic compilation would
+		// keep what their evidence did to the tables, and only the normal one can keep the evidence itself, for the listener below.
+		boolean isToKeepEvidence = getInferenceAlgorithmListeners().contains(BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN);
+		boolean isWithLikelihoodEvidence = !getVirtualNodesToCliquesAndSeparatorsMap().isEmpty();
+		if (!isToKeepEvidence) {
+			this.clearVirtualNodes();
+		}
+		
 		// if this is true, we will not attempt to use dynamic junction tree compilation.
 		// I'm using a boolean var here instead of putting it directly in the if-clause, 
 		// because if an exception if thrown, I want to set this to true and compile junction tree normally
-		boolean isToCompileNormally = this.getNet().getNodes().size() <= getDynamicJunctionTreeNetSizeThreshold()
+		boolean isToCompileNormally = isToKeepEvidence || isWithLikelihoodEvidence
+									|| this.getNet().getNodes().size() <= getDynamicJunctionTreeNetSizeThreshold()
 									|| getNetPreviousRun() == null	// if there is no way to retrieve what were the changes from previous net, then just compile normally
 									// if there is no junction tree to reuse, then do not use dynamic junction tree compilation
 									|| getJunctionTree() == null

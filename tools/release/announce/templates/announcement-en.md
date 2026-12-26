@@ -4,23 +4,24 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: examples one click away, and no more lost changes
+**Subject:** UnBBayes {{core}} released: a node can be a number
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.51.1 (December 2026).
+It follows 4.52.2 (December 2026).
 
 What is new:
 
-- File > Open Example lists the networks that come with UnBBayes and with each plug-in. An example opens as a copy.
-- UnBBayes asks before unsaved changes are lost, when you close a network and when you quit, and before saving
-  replaces another file.
-- For influence diagrams, the action layer gives the best plan: what follows if the best choice is made.
-- XMLBIF files with a picture in them open again.
+- A node can be a number, such as a temperature. You give it an average and a standard deviation, and a formula can use the
+  numbers above it. UnBBayes shows the curve, and you enter what you measured.
+- File > Open Example has a network with numbers, and a tutorial builds it step by step.
+- Influence diagrams with several decisions give right numbers while a decision is still open. Some answers change, so
+  please look at yours again.
+- New probabilities on several nodes end on the numbers you typed.
 
-Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
+On Maven Central shortly after this release: org.unbbayes:unbbayes:{{core}}.
 
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
@@ -42,14 +43,14 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: the examples are one click away, and it asks before unsaved changes are lost or a file is replaced. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: a node can now be a number, such as a temperature, with a curve instead of states you cut by hand. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] The examples are now one click away, in
-File > Open Example, and UnBBayes asks before it discards unsaved changes or replaces a file.
+[Optional personal line from Rommel.] A node can now be a number, such as a
+temperature: you describe it with an average and a spread, enter what you measured, and see the curve.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

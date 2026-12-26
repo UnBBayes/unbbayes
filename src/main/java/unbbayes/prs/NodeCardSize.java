@@ -23,6 +23,12 @@ public final class NodeCardSize {
 	/** The narrowest a card gets, in pixels, so the bars and percentages fit. */
 	public static final int MIN_WIDTH = 250;
 
+	/** The room below the title for the picture of a number and the words under it (#4031). */
+	private static final int NUMBER_BODY = 76;
+
+	/** The height of the card of a node that is a number, however many calculation steps it has (#4031). */
+	public static final int NUMBER_HEIGHT = MARGIN * 2 + HEADER_HEIGHT + NUMBER_BODY + BOTTOM_PADDING;
+
 	private NodeCardSize() {
 	}
 

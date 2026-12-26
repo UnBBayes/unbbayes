@@ -126,6 +126,32 @@ public class EditorWorkspaceTest {
 		assertFalse(impact.getData().has("windowEvidenceLeftOut"));
 	}
 
+	/**
+	 * Once it is propagated, likelihood evidence lives in a node of its own. The copy that evidence_impact reads has it, so its
+	 * posterior is the one that the window shows (#3972).
+	 */
+	@Test
+	public void propagatedLikelihoodReachesEvidenceImpact() throws Exception {
+		ActionResult shown = workspace.show(json("{'evidence': {'Dyspnoea': '" + net.getNode("Dyspnoea").getStateAt(0) + "'}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		SwingUtilities.invokeAndWait(() -> {
+			TreeVariable smoker = (TreeVariable) net.getNode("Smoker");
+			float[] weights = new float[smoker.getStatesSize()];
+			java.util.Arrays.fill(weights, .1f);
+			weights[0] = .9f;
+			smoker.addLikeliHood(weights);
+			window.getController().propagate();
+		});
+		TreeVariable target = (TreeVariable) net.getNode("LungCancer");
+		ActionResult impact = workspace.read("evidence_impact", json("{'target': 'LungCancer'}"));
+		assertTrue(impact.toString(), impact.isOk());
+		int state = 0;
+		while (!target.getStateAt(state).equals(impact.getData().getString("state"))) {
+			state++;
+		}
+		assertEquals(impact.toString(), target.getMarginalAt(state), impact.getData().getDouble("with"), 1e-4);
+	}
+
 	/** The posterior of a node's first state in a show or query result. */
 	private static double first(ActionResult result, String node) {
 		JSONArray posteriors = result.getData().getJSONArray("posteriors");

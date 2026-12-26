@@ -20,8 +20,22 @@ PLUGIN_XML = ROOT / "modules" / "unbbayes.learning.mebn" / "plugins" / "unbbayes
 
 def test_the_committed_plugin_xml_names_its_version_and_one_code_library():
     version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
-    assert version == "0.3.0"
+    assert version == "0.5.0"
     assert library.startswith("unbbayes.learning.mebn-") and library.endswith(".jar")
+
+
+def test_a_release_page_names_the_files_of_its_own_version():
+    """The line for a terminal has the address of the release's wheel, with the version in it twice (#2852)."""
+    pages = sorted((ROOT / "python" / "mebn-learning" / "docs").glob("release-*.md"))
+    named = {
+        p.stem.removeprefix("release-"): re.findall(
+            r"releases/download/mebn-learning-v([^/\s]+)/mebn_learning-(.+?)-py3", p.read_text(encoding="utf-8")
+        )
+        for p in pages
+    }
+    assert named["0.3.0"]
+    for version, files in named.items():
+        assert set(files) <= {(version, version)}, version
 
 
 def _is_release_run(env) -> bool:
@@ -60,6 +74,11 @@ def test_a_snapshot_version_fails_on_a_release_run_only():
     for env in ({"GITHUB_BASE_REF": "release/mebn-learning-0.3.0"}, {"GITHUB_REF_NAME": "mebn-learning-v0.3.0"}):
         with pytest.raises(AssertionError, match="SNAPSHOT"):
             _check_no_snapshot("0.3.0-SNAPSHOT", env)
+
+
+def test_the_plugin_adds_one_menu_item():
+    """#3024: the window took the place of the dialog of 0.2.0, whose module had a menu item of its own."""
+    assert re.findall(r'point-id="Module" id="(\w+)"', PLUGIN_XML.read_text(encoding="utf-8")) == ["MebnLearningWindow"]
 
 
 def test_the_committed_pom_and_plugin_xml_name_the_same_jar():
@@ -210,7 +229,7 @@ def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():
         PLUGIN_XML.read_text(encoding="utf-8"),
     )
     assert minimum is not None and minimum.group(1) == build_plugin_zip.MEBN_MINIMUM_VERSION
-    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.23.1"
+    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.25.0"
 
 
 def test_a_release_is_not_built_from_a_snapshot_pom(tmp_path, monkeypatch):

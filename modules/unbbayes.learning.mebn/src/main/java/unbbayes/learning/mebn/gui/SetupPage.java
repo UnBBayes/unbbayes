@@ -53,7 +53,7 @@ final class SetupPage extends JPanel {
 	}
 
 	/** The reasons that the window has words for, by their codes in python/mebn-learning/docs/e2e.md. */
-	private static final List<String> REASONS = Arrays.asList("own-instances", "parent-is-given", "no-stated-variable", "no-column", "pairs-not-given", "no-link",
+	static final List<String> REASONS = Arrays.asList("own-instances", "parent-is-given", "no-stated-variable", "no-column", "pairs-not-given", "no-link",
 			"several-chains", "chain-too-long");
 
 	private final DataWords say;
@@ -87,7 +87,8 @@ final class SetupPage extends JPanel {
 				BorderLayout.NORTH);
 		JPanel halves = Ui.panel(new GridLayout(1, 2, 14, 0));
 		halves.add(half(model(), population()));
-		halves.add(half(seedAndFolder()));
+		EarlierRuns earlier = setup.getEarlier();
+		halves.add(earlier != null && earlier.isWorthShowing() ? half(seedAndFolder(), moreData(earlier)) : half(seedAndFolder()));
 		JPanel top = Ui.panel(new BorderLayout());
 		top.add(halves, BorderLayout.NORTH);
 		sheet.add(top);
@@ -376,6 +377,52 @@ final class SetupPage extends JPanel {
 			Ui.path(folder, setup.getFolder().getPath());
 			folder.setToolTipText(Ui.escaped(setup.getFolder().getPath()));
 		}
+	}
+
+	// ---- the earlier runs
+
+	/** <i>What more data buys</i>: how close the earlier runs on this model came, the one with the least data first. */
+	private JPanel moreData(EarlierRuns earlier) {
+		Long seed = earlier.seed();
+		List<Object[]> rows = new ArrayList<Object[]>();
+		List<JLabel> cells = new ArrayList<JLabel>();
+		List<String> tips = new ArrayList<String>();
+		for (EarlierRuns.One run : earlier.runs) {
+			CompareWords compare = say.compare(run.results, setup.getName());
+			CompareWords.Card arcs = compare.cards().get(0), probabilities = compare.cards().get(1);
+			List<String> things = new ArrayList<String>();
+			for (Map.Entry<String, Integer> thing : run.things.entrySet()) {
+				things.add(thing.getKey() + " " + say.number(thing.getValue()));
+			}
+			List<Object> row = new ArrayList<Object>();
+			row.add(cell(say.number(run.many(earlier.thing)), DataWords.join(things, ", "), cells, tips));
+			if (seed == null) {
+				row.add(cell(String.valueOf(run.seed), null, cells, tips));
+			}
+			row.add(cell(arcs.value, null, cells, tips));
+			row.add(cell(probabilities.value, probabilities.text + ". " + compare.say("tip") + ".", cells, tips));
+			rows.add(row.toArray());
+		}
+		CompareWords compare = say.compare(earlier.runs.get(0).results, setup.getName());
+		String arcs = compare.say("arcs"), probabilities = compare.say("probabilities");
+		JPanel table = seed == null ? Ui.grid(new int[] { 95, 66, 130, 144 }, 32, new Object[] { earlier.thing, say.get("seed"), arcs, probabilities }, rows)
+				: Ui.grid(new int[] { 110, 140, 160 }, 32, new Object[] { earlier.thing, arcs, probabilities }, rows);
+		for (int i = 0; i < cells.size(); i++) { // the grid sets its own
+			if (tips.get(i) != null) {
+				cells.get(i).setToolTipText(Ui.escaped(tips.get(i)));
+			}
+		}
+		table.setName("moreData");
+		return Ui.card(false, head(say.get("setup.more")), Ui.gap(6),
+				flowing("moreDataLine", seed == null ? say.get("setup.more.seeds") : say.format("setup.more.seed", String.valueOf(seed)), false), Ui.gap(8), table, Ui.gap(8),
+				muted("moreDataFrom", say.get("setup.more.from")));
+	}
+
+	private static JLabel cell(String text, String tip, List<JLabel> cells, List<String> tips) {
+		JLabel l = Ui.text(text, Font.PLAIN, Ui.BODY, Ui.palette().text());
+		cells.add(l);
+		tips.add(tip);
+		return l;
 	}
 
 	/** @param spoken what a screen reader calls it when its words alone don't say what it changes, or null */

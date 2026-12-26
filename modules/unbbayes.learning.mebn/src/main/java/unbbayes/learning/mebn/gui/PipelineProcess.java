@@ -15,6 +15,9 @@ import java.util.concurrent.TimeUnit;
  * Runs {@code mebn-learning e2e} as a child process (#2582, Uber TL's condition 2): an argument list, never a shell
  * string; standard error merged into standard output and handed over line by line; {@link #cancel()} ends the whole
  * process tree. No Swing here, so tests run it headless.
+ * <p>
+ * The program's input stays open for as long as UnBBayes lives, and {@link #ENDS_WITH_INPUT} tells the program so. When UnBBayes is ended by
+ * force, the system closes the input, and the program stops as after {@link #cancel()} instead of going on unseen (#3994).
  */
 public class PipelineProcess {
 
@@ -22,6 +25,9 @@ public class PipelineProcess {
 	public interface LineSink {
 		void line(String line);
 	}
+
+	/** Set to 1, this variable tells {@code mebn-learning} to stop when its input ends. A version before 0.4.0 doesn't know it and goes on. */
+	static final String ENDS_WITH_INPUT = "MEBN_LEARNING_ENDS_WITH_INPUT";
 
 	/** The exit code {@link #run} returns when the run was cancelled. */
 	public static final int CANCELLED = -1;
@@ -36,6 +42,7 @@ public class PipelineProcess {
 
 	private final List<String> argv;
 	private final File workingDir;
+	private final boolean ours;
 	private volatile Process process;
 	private volatile boolean cancelled;
 
@@ -44,8 +51,14 @@ public class PipelineProcess {
 	 * @param workingDir the folder to run in, or null for the current one
 	 */
 	public PipelineProcess(List<String> argv, File workingDir) {
+		this(argv, workingDir, true);
+	}
+
+	/** @param ours whether it is {@code mebn-learning}. Another program, such as uv, gets an input that has ended already */
+	PipelineProcess(List<String> argv, File workingDir, boolean ours) {
 		this.argv = argv;
 		this.workingDir = workingDir;
+		this.ours = ours;
 	}
 
 	/**
@@ -61,13 +74,18 @@ public class PipelineProcess {
 		if (workingDir != null) {
 			pb.directory(workingDir);
 		}
+		if (ours) {
+			pb.environment().put(ENDS_WITH_INPUT, "1");
+		}
 		synchronized (this) {
 			if (cancelled) {
 				return CANCELLED;
 			}
 			process = pb.start();
 		}
-		process.getOutputStream().close();
+		if (!ours) {
+			process.getOutputStream().close();
+		}
 		BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
 		try {
 			String line;
@@ -88,6 +106,17 @@ public class PipelineProcess {
 			Thread.currentThread().interrupt();
 			cancel();
 			return CANCELLED;
+		} finally {
+			closeInput();
+		}
+	}
+
+	/** Not before the program has ended: it would stop. */
+	private void closeInput() {
+		try {
+			process.getOutputStream().close();
+		} catch (IOException e) {
+			// nobody reads it any more
 		}
 	}
 

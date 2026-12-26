@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -44,6 +45,8 @@ public final class NumericEvidence {
 	private final ProbabilisticNetwork network;
 	private final ProbabilisticNetwork copy;
 	private final NumericTables tables;
+	/** for {@link #summaryInNetwork}: they stay the same while only findings change */
+	private final Map<Node, NumericDistribution[]> rows = new IdentityHashMap<Node, NumericDistribution[]>();
 	/** the nodes of the copy with a soft finding that was propagated */
 	private final Set<Node> soft = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 
@@ -251,8 +254,25 @@ public final class NumericEvidence {
 		if (finding != null && finding.isValue()) {
 			return new NumericSummary(finding.getLow());
 		}
-		return new NumericSummary(tables.edgesOf(twin), tables.rowsOf(twin), jointBeliefs(twin),
-				AnswerPrecision.isValueUsedByEvidence(node, known()), precision(node));
+		return new NumericSummary(tables.edgesOf(twin), tables.rowsOf(twin), jointBeliefs(copy, twin),
+				AnswerPrecision.isValueUsedByEvidence(node, known()), AnswerPrecision.areBinsUsedByEvidence(node, known()), precision(node));
+	}
+
+	/**
+	 * For {@link CalculatedNumbers}: as {@link #summary(ProbabilisticNode)}, with the beliefs from the junction tree of the network
+	 * itself. This was made without findings, so its copy has the same states as the network.
+	 */
+	NumericSummary summaryInNetwork(ProbabilisticNode node) {
+		Node twin = copies.get(node);
+		double[] joint = jointBeliefs(network, node);
+		double total = Arrays.stream(joint).sum();
+		if (!(total > 0) || Double.isInfinite(total)) {
+			throw new NumericModelException(node.getName() + ": there is no answer.");
+		}
+		AnswerPrecision.Known known = new AnswerPrecision.Known(findings, null, Collections.<Node>emptySet());
+		return new NumericSummary(tables.edgesOf(twin), rows.computeIfAbsent(twin, tables::rowsOf), joint,
+				AnswerPrecision.isValueUsedByEvidence(node, known), AnswerPrecision.areBinsUsedByEvidence(node, known),
+				AnswerPrecision.of(network, node, known));
 	}
 
 	/**
@@ -294,6 +314,33 @@ public final class NumericEvidence {
 		return isNumber ? tables.presentBinsOf(twin).clone() : IntStream.range(0, twin.getStatesSize()).toArray();
 	}
 
+	/**
+	 * For evidence that depends on other nodes. A part of a bin that a range splits has the weights of its bin, and so has a value.
+	 * <b>Not yet public API.</b>
+	 * @param table for each state of the node, fastest, and of each given node; the node itself isn't split
+	 * @param given nodes of the network that this was made from
+	 * @return the same for the states of the copies
+	 */
+	public float[] tableForCopy(float[] table, Node node, List<? extends Node> given) {
+		int states = node.getStatesSize();
+		int[] columns = { 0 }; // for each combination of the copies' states, the column of the table
+		int stride = 1;
+		for (Node each : given) {
+			int[] present = presentStatesOf(each);
+			int[] more = new int[columns.length * present.length];
+			for (int i = 0; i < more.length; i++) {
+				more[i] = columns[i % columns.length] + stride * present[i / columns.length];
+			}
+			columns = more;
+			stride *= each.getStatesSize();
+		}
+		float[] result = new float[columns.length * states];
+		for (int i = 0; i < columns.length; i++) {
+			System.arraycopy(table, columns[i] * states, result, i * states, states);
+		}
+		return result;
+	}
+
 	private AnswerPrecision.Known known() {
 		rememberSoftFindings();
 		return new AnswerPrecision.Known(findings, copies, soft);
@@ -316,7 +363,7 @@ public final class NumericEvidence {
 	}
 
 	/** @return the belief in each cell of the node's table: the state of the node and of all its parents together */
-	private double[] jointBeliefs(Node twin) {
+	private static double[] jointBeliefs(ProbabilisticNetwork copy, Node twin) {
 		PotentialTable family = table(twin);
 		List<INode> variables = new ArrayList<INode>();
 		int[] familyStrides = new int[family.getVariablesSize()];

@@ -78,7 +78,7 @@ avisos*; em Java, chame `getLoadWarnings()` depois de `load`. Por exemplo,
 |---|---|
 | `.net` | declarações próprias do Hugin (`HR_...`) ficaram de fora; uma tabela está vazia; uma hierarquia ou aspas gravadas por uma versão antiga foram consertadas ou cortadas |
 | `.xml` | o arquivo foi lido como uma versão diferente da que ele declara |
-| `.dne` | um bloco `user` ou a política de uma decisão já resolvida ficou de fora; um nó não tem `probs`; os títulos dos estados não combinam com os estados; um nó tem um `kind` que o UnBBayes não conhece |
+| `.dne` | um bloco `user` ou a política de uma decisão já resolvida ficou de fora; um nó não tem `probs`; os títulos dos estados não combinam com os estados; um nó tem um `kind` que o UnBBayes não conhece; um nó tem nomes para os estados e também faixas de números (`levels`), e as faixas ficaram de fora; um nó tem `evidence`, que não é lida |
 
 Preencha a tabela que o aviso diz estar vazia antes de compilar a rede.
 
@@ -137,7 +137,7 @@ O XMLBIF 0.6 é o formato mais completo: só ele guarda nós contínuos e o tama
 [`DneIO`](../../src/main/java/unbbayes/io/DneIO.java). O editor abre esse formato, mas não o oferece para salvar. Em
 Java, `DneIO.save` o grava: veja [Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md).
 
-**O que é lido**: o nome da rede e, de cada `node`, o `title` (como descrição), `states`, `statetitles`, `parents`,
+**O que é lido**: o nome da rede e, de cada `node`, o `title` (como descrição), `states`, `statetitles`, `levels`, `parents`,
 `probs`, `functable`, o `center` do bloco `visual` (como posição) e o `kind`, com os nós de decisão e de utilidade. O
 resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
 
@@ -145,6 +145,9 @@ resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
 
 - **Os nós de título do Netica** (`kind = CONSTANT`, por exemplo `TITLE1` em `coma.dne`) são abertos como nós com um só
   estado, `constant`, e são salvos assim em todos os formatos.
+- **As faixas de números** (`levels`) viram os estados de um nó com `discrete = FALSE` sem nomes para os estados, por
+  exemplo `0To2`. Se o nó tem nomes, eles são usados e as faixas ficam de fora, com uma mensagem.
+- **A evidência não é lida.** Uma mensagem diz quais nós têm alguma.
 - **Ao salvar, os nomes têm de ser identificadores do Netica**: letras, dígitos e `_`. Os outros caracteres são
   trocados, e `Chest-clinic` vira `Chest_clinic`.
 - **As tabelas são normalizadas ao salvar.** Uma coluna que não soma 1 é dividida pela sua soma: os valores `4.0` de

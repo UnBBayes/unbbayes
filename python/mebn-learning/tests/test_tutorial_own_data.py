@@ -4,10 +4,13 @@ The commands and the outputs are read from the pages, so a page can't show one t
 ``check-data`` prints, the failure shows which part of the page is out of date."""
 
 import contextlib
+import csv
 import io
 import json
 import re
+import runpy
 import shutil
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -229,3 +232,51 @@ def test_the_numbers_on_the_page_of_the_window(language, learned):
     counts = [f"{n:,}".replace(",", THOUSANDS[language]) for n in (1061, 6736)]
     # 188, 56, 42 and 1,061 come from the same run in the tests above
     assert len(found) == 33 and all(re.search(rf"\b{n}\b", page) for n in (*counts, 188, 56, 42, 33))
+
+
+# --- part 7 of the window's page: the towns -------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def towns(tmp_path_factory):
+    """The towns, learned with the most common value of the houses' paint and without it: the report and the table of the style."""
+    folder, found = tmp_path_factory.mktemp("towns"), {}
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("UNBBAYES_CONFIG_DIR", str(folder / "settings"))
+        for on in (True, False):
+            run, examples = folder / f"run-{on}", PACKAGE / "examples"
+            assert (
+                learndata.run(examples / "towns", run, examples / "towns-choices.json", runner=exported, most_common=on)
+                == 0
+            )
+            theory = json.loads((run / "learned" / "theory.json").read_text(encoding="utf-8"))
+            report = json.loads((run / "report.json").read_text(encoding="utf-8"))
+            found[on] = report, theory["families"]["town.style"]["map"]
+    return found
+
+
+def test_the_towns_are_what_their_script_makes():
+    make = runpy.run_path(str(PACKAGE / "examples" / "make_towns.py"))["tables"]()
+    for name, rows in make.items():
+        with (PACKAGE / "examples" / "towns" / f"{name}.csv").open(encoding="utf-8", newline="") as f:
+            assert list(csv.DictReader(f)) == rows
+
+
+@pytest.mark.parametrize("language", WINDOW)
+def test_the_numbers_of_the_towns(language, towns):
+    page = WINDOW[language].read_text(encoding="utf-8")
+    part = page[page.index("\n## 7. ") : page.index("\n## ", page.index("\n## 7. ") + 4)]
+    (_, most), (_, some) = towns[True], towns[False]
+    assert most["features"][1]["agg"] == ["MODE"] and some["features"][1]["agg"] == ["ANY", 0]  # blue comes first
+    cold = [r["probabilities"] for r in most["rows"][:4]]
+    gains = [
+        next(c["given_all"]["mean"] for c in towns[on][0]["columns"] if c["column"] == "town.style")
+        for on in (True, False)
+    ]
+    assert (f"{cold[1][1]:.0%}", f"{cold[3][0]:.0%}", most["rows"][3]["cases"]) == ("94%", "33%", 0)
+    assert (f"{cold[0][0]:.1%}", f"{some['rows'][1]['probabilities'][0]:.0%}") == ("99.8%", "69%")
+    assert [f"{g:.2f}" for g in gains] == ["0.83", "0.44"]
+    for said in ("94%", "33%", "99.8%", "69%", "0.83", "0.44"):
+        assert (said if language == "en" else said.replace(".", ",")) in part
+    house = runpy.run_path(str(PACKAGE / "examples" / "make_towns.py"))["tables"]()["house"]
+    assert Counter(r["paint"] for r in house if r["town"] == "t12") == {"blue": 3, "white": 3, "red": 1}

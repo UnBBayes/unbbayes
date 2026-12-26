@@ -98,6 +98,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
 | `UNBBAYES_WEB_LEARNING` | unset (off) | the learning actions `load_data`, `learn_network` and `fit_cpts` (the Learning plug-in, #1088) are offered only when this is `on` (also `true` or `1`; the system property `unbbayes.web.learning` does the same). Off by default so a build that bundles Learning does not give a public copy CPU-heavy learning nobody decided on (#2188). Before turning it on for a hosted copy, give it its own limits and a privacy note: uploaded data is the visitor's |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
+| `UNBBAYES_WEB_LIMITS_NETWORKS` | `3000` | networks on the server, everybody's together; the server's default is 200. The database sets this number, not memory: at 3000, each may take 133 KB on average before `STORAGE_BYTES` is reached (#4056) |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |
 | `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, `latest` | never read, printed or changed by the scripts |
 | `PORT` | set by Cloud Run | the server listens on it (default 8080) |
@@ -125,8 +126,8 @@ workflow made the draft, Rommel published it).
    refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
-    git clone --depth 1 --branch web-v1.1.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
-    PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+    git clone --depth 1 --branch web-v1.2.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
+    PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
     **`LIVE_DATABASE=1` lets the new version start on the live database,** and its migrations change it at once, before any
@@ -140,11 +141,11 @@ workflow made the draft, Rommel published it).
       "failed to parse platform". The image is tagged with the short commit SHA, in Artifact Registry. The
       `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves,
       and Cloud Run can't pull it.
-    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v110`, and prints that
-      tag's URL (`https://v110---<service host>`). The revision copies the live one's settings, database
-      included, so no database values are typed. Three come from the release's `service.yaml` instead, because they
-      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS` and
-      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
+    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v120`, and prints that
+      tag's URL (`https://v120---<service host>`). The revision copies the live one's settings, database
+      included, so no database values are typed. Four come from the release's `service.yaml` instead, because they
+      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS`,
+      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592) and `UNBBAYES_WEB_LIMITS_NETWORKS` (#4056). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
       that, the editor's WebSocket on the preview gets 403 (#1866). An earlier preview's settings don't come along, sign-in's
       included: Cloud Run would take them, so the script writes the live revision's out each time (#3557).
 
@@ -152,7 +153,7 @@ workflow made the draft, Rommel published it).
     The others ran on the gate copy; the script warns if that still exists. At least 60 minutes after the preview, and after the go, move traffic:
 
     ```bash
-    PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
     ```
 
     It first checks that the tag serves the release you have checked out (#1874), uses the live database, and leaves sign-in
@@ -371,11 +372,12 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
-`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
+`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. Give
+noon in UTC: with midnight, the editor names the day before to people in the Americas. The script refuses
 a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. `PROMOTE` checks the 90 days again (#3859): if the preview is too old by then,
 make it again with a new date. While sign-in is on, no later release changes the date. `SIGN_IN=on` also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
 previews keep sign-in, and the API with it, as it is on the live service, so they need none of the four. #1353 lists what must be true before this.
@@ -427,7 +429,7 @@ not count.
 gcloud run services logs read unbbayes-web --region us-east4 --project unbbayes --limit 500 | grep "from before accounts"
 ```
 
-- **Right:** `Networks from before accounts open by their link until 2027-03-24T00:00:00Z`, with the date you meant, the
+- **Right:** `Networks from before accounts open by their link until 2027-04-01T12:00:00Z`, with the date you meant, the
   year too.
 - **Wrong:** `Networks from before accounts no longer open by their link`, or `with no end`, or another date. Correct
   `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` and deploy again at once.
@@ -536,7 +538,7 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
 **Before you turn it on for others:**
 
 - **Networks that are there already** belong to nobody, and open by their link as before. Set `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` to when that ends, a date
-  and time such as `2030-01-31T00:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
+  and time such as `2030-01-31T12:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
   So [check the year](#turning-sign-in-on-check-the-end-date): with a date more than 7 days in the past, the server deletes them one minute after it starts, except
   those edited or restored in the last 7 days.
 - **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address, and not to `/privacy`: that page names who runs web.unbbayes.org. The sign-in dialog and the account menu then link

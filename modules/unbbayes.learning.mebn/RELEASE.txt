@@ -1,7 +1,58 @@
+UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.5.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.50.0 or later and the MEBN plug-in 1.25.0 or later. A preview asset of the mebn-learning 0.5.0 GitHub release; not on Maven Central.
+Base: 0.4.0 (cut, release/mebn-learning-0.4.0).
+
+NOTES
+- No changes yet.
+
+
+UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.4.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.50.0 or later and the MEBN plug-in 1.25.0 or later. A preview asset of the mebn-learning 0.4.0 GitHub release; not on Maven Central.
+Base: 0.3.1 (released, mebn-learning-v0.3.1).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	3315		A column that is part of a key or a link of several columns can be learned. A flight finds its weather by airport, day and hour, and now the hour can explain the delay, too. Columns lists the hour with the weather, and it starts unticked, so nothing changes until you tick it. If two tables have the same values, a tick moves from one to the other. You no longer need a copy of the column in your files. If you made one for version 0.3.0, untick the copy, or take it out of the file, before you tick the column itself. This needs version 0.4.0 of the mebn-learning program, which the window offers to install.
+2	3684		A column can now depend on the most common value of many linked rows. For example, a town's style can follow the paint that most of its houses have; before, the learner only tried whether at least one house is red. Review shows such an arc with the sign "most" and a table with one row for each value. It is tried only on links with few enough rows for UnBBayes: up to 18 for a column with 2 values, 11 with 3, 6 with 6. Below the arcs, Review names the links where it wasn't tried, and why. A new model can differ from one that version 0.3 learned from the same tables, because there is more to choose from. To learn as before, untick "Also try the most common value of linked rows" under Learning settings. A model that you saved stays as it is. On made-up tables this finds a cause that was missed before; whether it helps on your data, the page Quality shows. The plug-in now needs the MEBN plug-in 1.25.0 or later, and version 0.4.0 of the mebn-learning program, which the window offers to install.
+
+BUG LIST
+Number	Request ID	Summary
+1	3994		When UnBBayes is ended by force, for example in the Task Manager, a learning run or a question that it started stops within seconds. It used to go on unseen until it was finished. A run keeps its finished steps, and Run again goes on from there. This needs version 0.4.0 of the mebn-learning program, which the window offers to install.
+2	3994		When UnBBayes is ended by force while a question on the page Ask is being answered, the values you gave no longer stay in the temporary folder. The question's files are now in .unbbayes/mebn-learning-questions in your home folder, and what is left there is removed when you open the learning window again. So are the folders that versions 0.2.0 and 0.3.0 left in the temporary folder, once they are a day old.
+3	4050		A saved model now answers rightly in the MEBN window about a row without a link, where it uses the row's group. Take a house without a town, in a model that asks whether any other house of the town is red: it now has no other houses. Before, the answer was an average over all towns, and nothing said so. A model that an earlier version saved keeps its old answer until you learn or export it again. This needs version 0.4.0 of the mebn-learning program, which the window offers to install.
+4	3994		In a small window, a long text beside a page's buttons no longer pushes the last button out of the window. On Review, that could hide Ask a question. A text that doesn't fit now ends in "...", and its tooltip shows it in full.
+
+UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.3.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.50.0 or later and the MEBN plug-in 1.24.0 or later. A preview asset of the mebn-learning 0.3.1 GitHub release; not on Maven Central.
+Base: 0.3.0, released in mebn-learning-v0.3.0.
+
+BUG LIST
+Number	Request ID	Summary
+1	4008		The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again.
+
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.3.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later. A preview asset of the mebn-learning 0.3.0 GitHub release; not on Maven Central.
+Needs core 4.50.0 or later and the MEBN plug-in 1.24.0 or later. A preview asset of the mebn-learning 0.3.0 GitHub release; not on Maven Central.
+With MEBN 1.24.0, a learned model that you open in UnBBayes can answer some questions that were too large before. A learned table that depends on whether any of many linked objects has some value is then built from small tables, with the same result. The mebn-learning program, which this plug-in's window also runs, has its own copy of MEBN, 1.23.1, and still lists these questions as too large.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	3013		A learned model can have the words of your data as its states, such as Tracked and not Object__ObjectType_s1.
+2	3017, 3252		The window installs the mebn-learning program with its Java part, and offers the update when yours is older. It takes only the two files of its own release, and checks them before it uses them. The program runs on the Java of UnBBayes.
+3	3017, 3024		Tools > "MEBN Learning..." opens one window for everything: learn an MTheory from your own tables, or check the learner on a model you know. Its start page lists the recent runs, and each opens again with its results. It takes the place of Tools > "Learn MTheory from data... (preview)" (#3024).
+4	3019, 3010, 3030, 3313		Data and Columns: the window shows your tables, how they link and which rows have problems, with a choice for each problem. Then you choose what to learn, how each column is treated and in which order, and see how long it will take before it starts.
+5	3020		The window follows a run step by step. Cancel keeps the finished steps, and Run again goes on at the step that stopped.
+6	3021		Quality: how well the learned model predicts rows that it has not seen, column by column, and what not to rely on. You can export the page.
+7	3022		Review: a picture of the learned model with the support of each arc. You can remove an arc, choose another path that fits as well, or leave out a column, and learn again.
+8	3023		Ask: a question about one row of your tables, with what is known near it. You can leave out or change a value to try a "what if".
+9	3024		Check the learner: before a run, the window says what there is to learn from your model and what the learner cannot express. After it, Compare, Review and Ask show which arcs came back and how close the answers are to those of the original.
 
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.2.0
 ----------------------------

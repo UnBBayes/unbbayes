@@ -279,6 +279,10 @@
   display: block;
 }
 
+.guest-terms a {
+  white-space: nowrap;
+}
+
 .editor > .guest-banner {
   grid-area: strip;
   min-height: 32px;

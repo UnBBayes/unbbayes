@@ -7,7 +7,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -88,7 +87,7 @@ public class WindowStyleTest {
 		}
 	}
 
-	/** With the setting off, only the dark theme's window title bars differ from FlatLaf's colours, as in 4.x. */
+	/** With the setting off, only the links and the dark theme's window title bars differ from FlatLaf's colours. */
 	@Test
 	public void classicKeepsTheThemesColours() throws Exception {
 		for (FlatLaf laf : themes()) {
@@ -101,10 +100,10 @@ public class WindowStyleTest {
 					changed.add(color.getKey());
 				}
 			}
-			assertEquals(laf.getName(), new TreeSet<String>(laf.isDark() ? Arrays.asList(
+			assertEquals(laf.getName(), new TreeSet<String>(laf.isDark() ? Arrays.asList("Component.linkColor",
 					"InternalFrame.activeTitleBackground", "InternalFrame.inactiveTitleBackground",
 					"InternalFrame.buttonHoverBackground", "InternalFrame.buttonPressedBackground")
-					: Collections.<String>emptyList()), changed);
+					: Arrays.asList("Component.linkColor")), changed);
 		}
 	}
 

@@ -6,8 +6,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -32,7 +34,7 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.learning.mebn.gui.resources.Resources;
 
 /**
- * The "Learn MTheory from data..." plug-in's logic, headless (#2582, Uber TL's condition 4): the form, the program
+ * A check of the learner without the window's pages, headless (#2582, Uber TL's condition 4): the form, the program
  * lookup, the report's HTML, and real child processes of a fake mebn-learning ({@link FakeMebnLearning}). No window
  * is opened.
  */
@@ -107,44 +109,19 @@ public class LearnMTheoryTest {
 		for (String key : Collections.list(en.getKeys())) {
 			assertFalse(key, pt.getString(key).isEmpty());
 		}
-		assertTrue(en.getString("menuItem").contains("preview"));
-		assertTrue(pt.getString("menuItem").contains("prévia"));
+		assertTrue(en.getString("dialogTitle").contains("preview"));
+		assertTrue(pt.getString("dialogTitle").contains("prévia"));
 	}
 
 	/**
-	 * #2712: UnBBayes adds the module to the desktop before it hands over the frame, which selects the module itself. The MTheory to fill in is
-	 * the one of the window that was selected before. On the core's own desktop pane, without a display: Swing selects only a window that shows,
-	 * so these say they do. tools/docs-screenshots/LearnMTheoryChecks.java clicks the real menu item.
+	 * #2712: UnBBayes adds the window to the desktop, which selects it, before it asks for the open MTheory. The one to propose is that of the
+	 * topmost window under it that has one (#3024). On the core's own desktop pane, without a display: Swing selects only a window that shows, so
+	 * these say they do.
 	 */
 	@Test
-	public void theMTheoryIsTheOneSelectedBeforeTheModuleWasAdded() throws Exception {
+	public void theOpenMTheoryIsProposed() throws Exception {
 		unbbayes.gui.MDIDesktopPane desktop = new unbbayes.gui.MDIDesktopPane();
-		LearnMTheoryModule first = showingModule();
-		desktop.add(first);
-		assertNull("no window open", first.leaveDesktop(desktop));
-		desktop.add(new FileWindow(tmp.newFile("other.ubf")));
-		FileWindow vehicle = new FileWindow(tmp.newFile("vehicle.ubf"));
-		desktop.add(vehicle);
-		for (int time = 1; time <= 2; time++) { // its window is selected again, so a second dialog is filled in too
-			LearnMTheoryModule module = showingModule();
-			desktop.add(module);
-			assertEquals("UnBBayes selects the module itself", module, desktop.getSelectedFrame());
-			assertEquals("time " + time, vehicle.getFile(), module.leaveDesktop(desktop));
-			assertEquals(vehicle, desktop.getSelectedFrame());
-			assertEquals("the module leaves no window behind", 2, desktop.getAllFrames().length);
-		}
-		for (File other : new File[] { tmp.newFile("asia.net"), null }) { // another kind of file, and a model that was never saved
-			FileWindow window = new FileWindow(other);
-			desktop.add(window);
-			LearnMTheoryModule module = showingModule();
-			desktop.add(module);
-			assertNull(String.valueOf(other), module.leaveDesktop(desktop));
-			assertEquals(window, desktop.getSelectedFrame());
-		}
-	}
-
-	private static LearnMTheoryModule showingModule() {
-		return new LearnMTheoryModule() {
+		LearningModule module = new LearningModule() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -152,6 +129,20 @@ public class LearnMTheoryTest {
 				return true;
 			}
 		};
+		desktop.add(module);
+		assertNull("no other window open", LearningModule.openMTheory(desktop));
+		FileWindow other = new FileWindow(tmp.newFile("other.ubf")), vehicle = new FileWindow(tmp.newFile("vehicle.UBF"));
+		desktop.add(other);
+		desktop.add(vehicle);
+		module.moveToFront();
+		assertEquals(vehicle.getFile(), LearningModule.openMTheory(desktop));
+		other.moveToFront(); // the user goes to the other model, and back to the window
+		module.moveToFront();
+		assertEquals(other.getFile(), LearningModule.openMTheory(desktop));
+		for (File not : new File[] { tmp.newFile("asia.net"), null }) { // another kind of file, and a model that was never saved
+			desktop.add(new FileWindow(not));
+			assertEquals(String.valueOf(not), other.getFile(), LearningModule.openMTheory(desktop));
+		}
 	}
 
 	/** A window with a file, as File &rarr; Open leaves one. */
@@ -199,7 +190,7 @@ public class LearnMTheoryTest {
 			for (String key : Collections.list(texts.getKeys())) {
 				String text = texts.getString(key);
 				String where = texts.getClass().getSimpleName() + " " + key;
-				boolean quality = key.startsWith("quality.") || key.startsWith("ask.") || key.startsWith("review.");
+				boolean quality = key.startsWith("quality.") || key.startsWith("ask.") || key.startsWith("review.") || key.startsWith("compare.");
 				if (!quality && !text.contains("{0")) {
 					assertFalse(where, text.contains("''"));
 					continue;
@@ -218,7 +209,7 @@ public class LearnMTheoryTest {
 					assertEquals(where, plain, shown);
 				}
 			}
-			assertEquals(texts.getClass().getSimpleName(), 180, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 185, formatted);
 		}
 	}
 
@@ -229,17 +220,18 @@ public class LearnMTheoryTest {
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<plugin id=\"unbbayes.learning.mebn\" version=\"([^\"]+)\"")
 				.matcher(xml);
 		assertTrue("plugin.xml has a version", m.find());
-		String ref = "unbbayes@mebn-learning-v" + m.group(1) + "#subdirectory=python/mebn-learning";
+		// the release's file, not the source: Git on Windows can't check out the repository's longest paths (#2852)
+		String file = ProgramFile.RELEASES + m.group(1) + "/mebn_learning-" + m.group(1) + "-py3-none-any.whl";
 		String readme = new String(Files.readAllBytes(new File("plugins/unbbayes.learning.mebn/README.txt").toPath()), "UTF-8");
 		for (String text : new String[] {
 				ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("notFoundText"),
 				ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt")).getString("notFoundText"), readme }) {
-			assertTrue(text, text.contains("uv tool install \"git+https://github.com/UnBBayes/" + ref));
-			assertTrue(text, text.contains("pipx install \"git+https://github.com/UnBBayes/" + ref));
-			assertFalse(text, text.contains("unbbayes#subdirectory"));
+			assertTrue(text, text.contains("uv tool install " + file));
+			assertTrue(text, text.contains("pipx install " + file));
+			assertFalse(text, text.contains("git+"));
 		}
 		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) { // the line to copy on the window's start page
-			assertEquals("uv tool install \"git+https://github.com/UnBBayes/" + ref + "\"", ResourceBundle.getBundle(Resources.class.getName(), l).getString("installLine"));
+			assertEquals("uv tool install " + file, ResourceBundle.getBundle(Resources.class.getName(), l).getString("installLine"));
 		}
 	}
 
@@ -507,7 +499,48 @@ public class LearnMTheoryTest {
 		assertFalse("the fake " + parent + " was ended", isAlive(parent));
 	}
 
+	/** #3994: UnBBayes keeps the program's input open while it lives. When it is ended by force, the input ends, and with that the program stops. */
+	@Test(timeout = 60000)
+	public void theProgramsInputEndsWithUnBBayes() throws Exception {
+		final File ended = new File(tmp.getRoot(), "ended");
+		List<String> argv = new ArrayList<String>(fake("starter"));
+		argv.add(ended.getPath());
+		Process starter = new ProcessBuilder(argv).redirectErrorStream(true).start();
+		try {
+			BufferedReader said = new BufferedReader(new InputStreamReader(starter.getInputStream(), "UTF-8"));
+			String line;
+			do {
+				line = said.readLine();
+				assertNotNull("the program never started", line);
+			} while (!line.startsWith("told "));
+			assertEquals("told 1", line);
+			Thread.sleep(500);
+			assertFalse("the input ended while the starter was there", ended.exists());
+		} finally {
+			starter.destroyForcibly();
+		}
+		assertEquals("ended, told 1", content(ended));
+	}
+
+	/** uv and other programs that aren't ours get an input that has ended, and don't hear of the variable. */
+	@Test(timeout = 60000)
+	public void anotherProgramGetsNoInput() throws Exception {
+		File ended = new File(tmp.getRoot(), "ended");
+		List<String> argv = new ArrayList<String>(fake("input"));
+		argv.add(ended.getPath());
+		assertEquals(0, new PipelineProcess(argv, null, false).run(sink(new ArrayList<String>())));
+		assertEquals("ended, told null", content(ended));
+	}
+
 	// ---- helpers
+
+	/** What is in a file, once it is there and written. The test's time limit ends a wait for nothing. */
+	private static String content(File file) throws Exception {
+		while (!file.isFile() || file.length() == 0) {
+			Thread.sleep(50);
+		}
+		return new String(Files.readAllBytes(file.toPath()), "UTF-8");
+	}
 
 	private static final class Result {
 		PipelineRun.Outcome outcome;

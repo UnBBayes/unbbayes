@@ -25,6 +25,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.numeric.BinEdges.Origin;
+import unbbayes.prs.bn.numeric.NumericModelException.Reason;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -83,7 +84,12 @@ public final class NumericTables {
 		}
 
 		Refusal refuse(String why) {
-			return new Refusal(node.getName() + ": " + why);
+			return new Refusal(node.getName() + ": " + why, null);
+		}
+
+		/** @param where what comes after the message, such as the row */
+		Refusal refuse(NumericModelException e, String where) {
+			return new Refusal(node.getName() + ": " + e.getMessage() + where, e.getReason(), e.getAbout().toArray());
 		}
 
 		/** Does something for this node, and puts its name in front of every message. */
@@ -93,7 +99,7 @@ public final class NumericTables {
 			} catch (Refusal | TableTooLargeException e) {
 				throw e; // it names a node already
 			} catch (NumericModelException e) {
-				throw refuse(e.getMessage());
+				throw refuse(e, "");
 			}
 		}
 	}
@@ -102,8 +108,8 @@ public final class NumericTables {
 	private static final class Refusal extends NumericModelException {
 		private static final long serialVersionUID = 1L;
 
-		Refusal(String message) {
-			super(message);
+		Refusal(String message, Reason reason, Object... about) {
+			super(message, -1, reason, about);
 		}
 	}
 
@@ -253,7 +259,7 @@ public final class NumericTables {
 		for (INode child : plan.node.getChildNodes()) {
 			if (child instanceof DecisionNode || child instanceof UtilityNode) {
 				throw new Refusal(child.getName() + ": a " + (child instanceof DecisionNode ? "decision" : "utility node")
-						+ " can't use the number " + plan.node.getName() + " yet. Put a node with states between them.");
+						+ " can't use the number " + plan.node.getName() + " yet. Put a node with states between them.", null);
 			}
 		}
 	}
@@ -274,7 +280,7 @@ public final class NumericTables {
 		plan.part.getDistribution().eachBody(body -> {
 			plan.written |= body instanceof NodeDistribution.Bins;
 			if (body instanceof NodeDistribution.Formula) {
-				throw plan.refuse(((NodeDistribution.Formula) body).refusal().getMessage());
+				throw plan.refuse(((NodeDistribution.Formula) body).refusal(plan.part.getType()), "");
 			}
 		});
 		plan.part.getDistribution().eachUse(new ParentUses() {
@@ -309,8 +315,8 @@ public final class NumericTables {
 
 	private static void checkValueIsKnown(Plan plan) {
 		if (plan.written && plan.valueUser != null) {
-			throw plan.refuse(plan.valueUser + " uses its value, but nothing is known inside a bin of bins { ... }. Compare it with"
-					+ " one of its edges instead.");
+			throw plan.refuse(new NumericModelException(plan.valueUser + " uses its value, but nothing is known inside a bin of"
+					+ " bins { ... }. Compare it with one of its edges instead.", -1, Reason.VALUE_IN_BINS, plan.valueUser), "");
 		}
 	}
 
@@ -487,7 +493,7 @@ public final class NumericTables {
 		try {
 			return plan.part.getDistribution().numeric(plan.part.getType(), row);
 		} catch (NumericModelException e) {
-			throw plan.refuse(e.getMessage() + row.explain());
+			throw plan.refuse(e, row.explain());
 		}
 	}
 
@@ -558,7 +564,8 @@ public final class NumericTables {
 			for (double threshold : new TreeSet<Double>(plan.thresholds.keySet())) {
 				if (threshold > all.first() && threshold < all.last() && !all.contains(threshold)) {
 					throw new NumericModelException(plan.thresholds.get(threshold) + " needs an edge at " + Numbers.text(threshold)
-							+ ", but nothing is known inside a bin of bins { ... }. The edges there are " + text(all) + ".");
+							+ ", but nothing is known inside a bin of bins { ... }. The edges there are " + text(all) + ".",
+							-1, Reason.LIMIT_IN_BIN, plan.thresholds.get(threshold), threshold);
 				}
 			}
 		});
@@ -725,8 +732,8 @@ public final class NumericTables {
 			wide *= size(parent);
 		}
 		if (wide > getMaxCells()) {
-			throw new Refusal(String.format(Locale.ROOT, "%s: its table would have %,.0f cells. The limit for one"
-					+ " table is %,d.", node.getName(), wide, getMaxCells()));
+			throw new TableTooLargeException(node.getName(), String.format(Locale.ROOT, "its table would have %,.0f cells. The limit"
+					+ " for one table is %,d.", wide, getMaxCells()), wide, getMaxCells());
 		}
 		Row row = new Row(node);
 		float[] result = new float[row.cellCount()];
@@ -787,7 +794,7 @@ public final class NumericTables {
 				try {
 					setRow(plan, row.start(), written.discrete(states, row), () -> written.logDiscrete(states, row));
 				} catch (NumericModelException e) {
-					throw plan.refuse(e.getMessage() + row.explain());
+					throw plan.refuse(e, row.explain());
 				}
 			}
 		} while (row.next());

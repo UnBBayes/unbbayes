@@ -211,8 +211,9 @@ def test_the_tables_of_the_design_page_get_their_keys_back(tmp_path):
 def test_the_report_says_that_a_links_columns_are_not_learned(tmp_path):
     """Only for a link of several columns that is used, or that waits to be confirmed (#3313)."""
     said = (
-        "**The columns airport, day and hour are used to find the row in Weather, so they aren't learned themselves.** If one of "
-        "them matters, add a copy of it to Flight under another name"
+        "**The columns airport, day and hour are used to find the row in Weather, so they aren't learned at first.** If one of "
+        "them matters, tick it on *Columns*, where it is listed with Weather, or name it under `columns` in `choices.json`. "
+        "A date, or a column that is a link by itself, can't be learned."
     )
     for at in ("stated", "proposed", "dropped", "one"):
         (tmp_path / at).mkdir()
@@ -228,8 +229,23 @@ def test_the_report_says_that_a_links_columns_are_not_learned(tmp_path):
     assert "aren't learned" not in owndata.render_check(check_data(bare(tmp_path / "one", tables)).report)
 
 
-def test_a_copy_of_a_links_column_is_learned(tmp_path):
-    """The way around it that the report gives: the copy is a column to learn, and the link is still used (#3313)."""
+def test_a_copy_of_the_matching_column_is_learned(tmp_path):
+    """The way around it that the report gives: the copy goes into the table that the link points at (#4008)."""
+    head, *lines = WEATHER
+    weather = [f"hour_of_day,{head}"] + [f"{x.split(',')[2]},{x}" for x in lines]
+    flight = [FLIGHT[0].replace("hour", "dep_hour"), *FLIGHT[1:]]
+    links = [link("Flight", ["airport", "day", "dep_hour"], "Weather", ref_columns=PARTS)]
+    src = folder(tmp_path, {"Weather": weather, "Flight": flight}, keys={"Weather": PARTS}, foreign_keys=links)
+    c = check_data(src)
+    learned = {(x["table"], x["column"]): x["learn"] for x in c.report["columns"]}
+    assert learned["Weather", "hour_of_day"] and not learned["Weather", "hour"] and not learned["Flight", "dep_hour"]
+    assert c.loaded.order == ["Weather.hour_of_day", "Weather.rain", "Flight.late"]
+    (k,) = c.report["links"]
+    assert k["used"] and k["ref_columns"] == PARTS and k["match"] == k["rows"] == 5
+
+
+def test_a_copy_in_the_table_that_has_the_link_is_a_column_too(tmp_path):
+    """The advice of 0.3.0 (#3313): it is learned, but over the other flights with the same weather, too (#4008)."""
     head, *lines = FLIGHT
     flight = [f"{head},hour_of_day"] + [f"{x},{x.split(',')[3]}" for x in lines]
     c = check_data(flights(tmp_path, flight=flight))

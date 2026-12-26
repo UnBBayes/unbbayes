@@ -592,6 +592,23 @@ public class NumericNodePasteTest {
 		handIsLeftOut(() -> NumericEdit.update(net, "Edit", null));
 	}
 
+	/** With the steps from the copy, Fan's standard deviation would be negative in the lowest one. */
+	@Test
+	public void leftOutWhenAnotherTableCantBeCalculatedWithTheSteps() throws Exception {
+		typedIn("Hand", 0.1, 0.2, 0.3, 0.4);
+		copy("Hand");
+		net.removeNode(net.getNode("Hand"));
+		hot(0.9);
+		number("Fan", "normal(0, Temp + 0.4)", net.getNode("Temp"));
+		NumericEdit.update(net, "Edit", null);
+		window.getGraphPane().update();
+		String before = all(net);
+		paste();
+		assertEquals(Arrays.asList("Hand wasn't pasted: with the calculation steps of Temp that its table was filled in for, "
+				+ "the table of Fan couldn't be calculated."), warnings);
+		assertEquals(before, all(net));
+	}
+
 	/** A copy isn't linked to another network's Temp, so its table is averaged: over the steps from when it was copied. */
 	@Test
 	public void anotherNetworkHasNoStepsToFit() throws Exception {

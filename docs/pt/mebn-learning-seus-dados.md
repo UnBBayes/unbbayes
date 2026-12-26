@@ -4,10 +4,6 @@
      saída e linha de tabela com a execução. Fora do teste: os 122 em "O que levar daqui", de uma execução sem a escolha para
      flights.dep_delay. -->
 
-!!! note "Chega no MEBN Learning 0.3.0"
-    Esta página descreve uma versão que ainda não foi publicada. Os números ainda podem mudar antes da
-    publicação.
-
 Você tem tabelas que apontam umas para as outras, como voos, os aviões que os fizeram e o clima na hora da partida. Este
 tutorial aprende uma **MTheory** com essas tabelas: um modelo probabilístico de todas elas juntas, que o UnBBayes abre e
 usa para responder perguntas. Você não precisa de um modelo para começar, nem precisa conhecer MEBN.
@@ -21,10 +17,10 @@ A pergunta a que queremos chegar: **um voo vai chegar com 15 minutos de atraso o
 ## O que você precisa
 
 - O [Git](https://git-scm.com/) e o [uv](https://docs.astral.sh/uv/), um instalador gratuito de programas em Python. A partir do passo 5, também o Java 8 ou mais novo.
-- O repositório do UnBBayes, que tem o programa e as tabelas do exemplo:
+- O repositório do UnBBayes na tag desta versão, que tem o programa e as tabelas do exemplo. O aviso do Git sobre "detached HEAD" é normal:
 
 ```text
-git clone --depth 1 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.4.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes/python/mebn-learning
 ```
 
@@ -146,7 +142,7 @@ usual, que a saída acima mostra.
   `sched_arr_time`, e `flight`, o número do voo.
 - **Elas são partes da data:** `month`, `day` e o `hour` do clima. O modelo será testado em meses seguintes, e não pode ter aprendido
   nada sobre um mês que nunca viu.
-- **Elas estão quase vazias:** `wind_gust` e o `speed` dos aviões.
+- **Elas estão vazias na maior parte:** `wind_gust` em 4.720 de 6.178 linhas, e o `speed` dos aviões em quase todas.
 
 **Para as suas tabelas,** copie o `choices.json` da pasta da conferência, porque ele já tem as chaves e ligações propostas. Para
 aceitar uma proposta, apague o `"by": "proposed"` dela. Depois acrescente as suas `columns`.
@@ -189,7 +185,8 @@ As tabelas estão prontas para o aprendizado. Antes de seguir, abra o `flights-c
 
 ### Quem fica de fora
 
-A escolha usual para um voo cujo avião não está em `planes.csv` é deixar o voo de fora. Isso nos custa 1.061 dos 6.736 voos, e não são
+A escolha usual para um voo cujo avião não está em `planes.csv`, ou cujo clima não está em `weather.csv`, é deixar o voo de fora. Isso nos
+custa 1.061 dos 6.736 voos: 1.034 não têm avião, e os outros 27 não têm clima. Não são
 voos quaisquer:
 
 <!-- from import-report.md -->
@@ -229,7 +226,7 @@ Algumas das suas linhas:
 | weather | precip | number | yes | 2 groups: up to 0, over 0. |
 | flights | arr_delay | leave out | no | You chose it. |
 | flights | carrier | category | yes | Keeps B6, DL, EV, UA and US. The 10 other values, in 1,024 rows, become "other". |
-| flights | origin | leave out | no | It is a link to another table, so it isn't learned. |
+| flights | origin | leave out | no | It finds the row in weather. It can be learned as weather.origin. |
 | flights | hour | number | yes | 3 groups: up to 10, 10 to 16, over 16. |
 | flights | late | category | yes | 2 different values, and each is a state. Empty in 97 rows, which is the state "missing". |
 
@@ -238,8 +235,8 @@ Algumas das suas linhas:
   valores que estão em *other*.
 - **Uma célula vazia** pode ser um valor próprio, *missing* (ausente). Os 97 voos sem valor em `late` não partiram ou não têm
   um atraso de chegada registrado.
-- **`origin` não é aprendida,** porque faz parte da ligação com o clima. Se você quer que o modelo use o aeroporto, acrescente ao
-  `flights.csv` uma cópia da coluna com outro nome, como `leaves_from`.
+- **`origin` não é aprendida no início,** porque faz parte da ligação com o clima. Se você quer que o modelo use o aeroporto, acrescente
+  `{"table": "weather", "column": "origin", "treat": "category"}` às suas `columns`. As colunas de `flights` também podem depender dela.
 
 A ordem também conta: **uma coluna só pode depender das que estão acima dela.** `late` é a última, então pode depender de todas as
 outras. É o que queremos.
@@ -260,7 +257,7 @@ uma para cada tabela que a tem. Para a nossa pergunta, vale a data do próprio v
 ## 5. Aprenda o modelo
 
 Daqui em diante você precisa do Java 8 ou mais novo, porque o UnBBayes grava o modelo e calcula as respostas. Este comando busca a parte
-do UnBBayes uma única vez, cerca de 35 MB:
+do UnBBayes uma única vez, cerca de 38 MB:
 
 ```sh
 uv run mebn-learning setup-java
@@ -283,6 +280,31 @@ Leva bem menos de um minuto num laptop recente. O programa fez duas coisas difer
 1. **Ele testou.** Aprendeu só de janeiro a agosto e previu os voos de setembro a dezembro.
 2. **Ele aprendeu de novo com o ano inteiro** e gravou esse modelo em `flights-model/learned/learned.ubf`. Os resultados do teste são a
    melhor estimativa de como ele vai se sair.
+
+**Quanto tempo vão levar as suas tabelas?** Pergunte antes de aprender. O mesmo comando, sem a pasta da execução e com `--estimate-only`, diz isso e não aprende nada:
+
+```sh
+uv run mebn-learning learn-data examples/flights --choices examples/flights-choices.json --date flights.time_hour --estimate-only
+```
+
+```text title="On one Mac"
+With 2 parents: 8,406 sets of parents to check, 4 at a time, less than a minute, about 593 MB of memory
+With 3 parents: 93,629 sets of parents to check, 4 at a time, less than a minute, about 637 MB of memory
+Nothing was learned or written.
+```
+
+São os conjuntos de pais a conferir, o tempo e a memória. Uma coluna pode depender de no máximo 2 outras, os seus *pais* (*parents*), a não ser que você
+permita 3 com `--max-parents 3`. O tempo e a memória são os do seu computador. O programa também pergunta antes de aprender quando for levar mais de 10
+minutos ou usar mais da metade da memória ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/estimate.md), em inglês).
+
+**Parou antes do fim?** Depois de um Ctrl+C, de uma queda ou de reiniciar o computador, dê o mesmo comando de novo com `--continue`:
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour --continue
+```
+
+Ele mantém os passos que já tinham terminado, e os resultados são os mesmos que sem a parada. As tabelas, as escolhas e as opções têm de ser as mesmas; se
+não forem, ele diz o que mudou e não altera nada.
 
 ## 6. Leia se ele é bom
 
@@ -350,10 +372,26 @@ O relatório lista os **arcos** do modelo: qual coluna ajuda a prever qual. Quat
 - **Found again in** (encontrado de novo em) diz em quantas de 20 metades sorteadas dos dados o mesmo arco apareceu. Um arco encontrado em 7
   de 20 pode ser acaso.
 
+Abaixo dos arcos, o relatório diz que o valor mais comum não foi tentado em todas as ligações (*the most common value wasn't tried on every link*): aqui um voo tem até 12 outros voos do mesmo avião, demais para uma tabela com um lugar para cada um.
+Para que serve esse valor, com um exemplo em que ele ajuda: [Quando importa a maioria das linhas](mebn-learning-seus-dados-na-janela.md#7-quando-importa-a-maioria-das-linhas). Com `--no-most-common`, o aprendiz nem o tenta.
+
 Os dois arcos que chegam a `late` fazem sentido: mais tarde no dia, e na chuva, mais voos atrasam. Um arco diz que uma coluna ajuda a prever outra, e
 nunca que é a causa.
 
 Você pode abrir o `learned.ubf` no UnBBayes, com o plug-in de MEBN. Deixe o `learned.owl` ao lado, porque os dois arquivos andam juntos.
+
+Se você acrescentar uma linha ali à mão, **dê a ela todas as ligações.** A janela MEBN não avisa quando falta uma. O que acontece com um voo sem avião depende
+do que o modelo usa:
+
+| O modelo usa | Um voo sem avião |
+|---|---|
+| os outros voos do avião, por exemplo se algum deles atrasou | não tem outros voos |
+| um valor do avião, como o ano | tem um valor desconhecido: a resposta é uma média de todos os aviões |
+| um valor a duas ligações de distância, como o país do fabricante do avião | recebe uma resposta fixa, que não quer dizer nada |
+
+Se você não sabe qual é o avião, pergunte uma vez para cada avião possível.
+
+A primeira linha é nova na versão 0.4.0. Um modelo salvo por uma versão anterior também responde com uma média nesse caso, até você aprender ou exportar de novo.
 
 ## 8. Deixe de fora o que não faz sentido
 
@@ -368,14 +406,16 @@ O teste não sabe dizer se um arco faz sentido. Só você sabe. Este recebeu um 
 A umidade ajuda mesmo a adivinhar a hora de um voo, porque a noite e a manhã são diferentes. Mas não é o clima que faz a tabela de horários. Se você
 prefere não ter arcos assim no seu modelo, retire-os e aprenda de novo.
 
-Copie `examples/flights-choices.json` para um arquivo novo, `my-choices.json`, e acrescente `arcs` a ele, ao lado de `choices` e `columns`:
+Copie `examples/flights-choices.json` para um arquivo novo, `my-choices.json`. A última linha dele é ` ]}`. Ponha uma vírgula entre `]` e `}`, e depois estas linhas antes do `}`:
 
 ```json title="arcs"
-{"arcs": [
+ "arcs": [
   {"child": "flights.hour", "parent": "weather.humid", "links": ["flights.origin+time_hour"], "choice": "remove"},
   {"child": "flights.hour", "parent": "weather.temp", "links": ["flights.origin+time_hour"], "choice": "remove"}
-]}
+ ]
 ```
+
+O segundo arco também está aí porque a temperatura não é um motivo melhor para a hora de um voo. O relatório o mostra como *Not tested* (não testado).
 
 `child` é a coluna a que o arco chega, e `links` diz por qual ligação. O relatório mostra os dois. Depois aprenda numa pasta nova:
 
@@ -401,7 +441,7 @@ aprendidas como antes, então as respostas do próximo passo são as mesmas com 
 
 ## 9. Pergunte sobre um voo
 
-O `ask` responde uma pergunta sobre uma linha das suas tabelas. Você diz a coluna e a chave da linha. O voo 33401 deveria sair do JFK às
+O `ask` responde uma pergunta sobre uma linha das suas tabelas. Você diz a coluna e a chave da linha: qualquer `id` do `flights.csv` que não ficou de fora no passo 4. O voo 33401 deveria sair do JFK às
 18h20 de um dia de outubro, e nenhuma chuva foi registrada nessa hora:
 
 ```sh
@@ -429,6 +469,31 @@ chuva.
 Os dois voos, na verdade, atrasaram: 170 e 119 minutos. Uma chance de 33% não quer dizer *no horário*: quer dizer um em cada três. E
 *calculated exactly* (calculado exatamente) fala da conta, não do modelo. Lembre o que o relatório disse: não confie neste modelo para `late`.
 
+**E se tivesse chovido?** Você pode mudar um valor só para uma pergunta. Primeiro liste o que o modelo sabe do voo 33401:
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --list --out known.json
+```
+
+No `known.json`, a chuva é `weather.precip`: `row` 3780 (a linha) da tabela do tempo, com o estado *up to 0* (até 0), cujo `state_number` é 0. O outro
+estado, *over 0* (acima de 0), é o número 1. Escreva isso num arquivo novo, `rain.json`, e pergunte de novo com `--known`:
+
+```json title="rain.json"
+[{"node": "weather.precip", "row": 3780, "state_number": 1}]
+```
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --known rain.json --out rain-answer.json
+```
+
+```text title="Answer"
+flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
+```
+
+Com chuva, a chance de atrasar passa de 33% para 66%. As suas tabelas não mudam. Isto é o que o modelo espera de um voo com chuva, não uma prova de que a
+chuva causa o atraso. Com `null` no `state_number`, o modelo responde como se o valor fosse desconhecido
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask.md#what-if), em inglês).
+
 ??? info "O aviso sobre o Ask no import-report.md"
     O relatório do passo 4 diz que o Ask talvez não consiga responder perguntas que usam `carrier`, porque um avião tem 13 voos.
     Isso pode acontecer quando não se sabe a companhia de muitos voos do mesmo avião. A nossa pergunta não usa a companhia.
@@ -445,6 +510,6 @@ Os dois voos, na verdade, atrasaram: 170 e 119 minutos. Uma chance de 33% não q
    tentativa com as mesmas.
 
 Mais sobre cada passo, em inglês:
-[as suas tabelas](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/own-data.md),
-[o aprendizado e o relatório](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/learn-data.md) e
-[as perguntas](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/ask.md).
+[as suas tabelas](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/own-data.md),
+[o aprendizado e o relatório](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/learn-data.md) e
+[as perguntas](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask.md).

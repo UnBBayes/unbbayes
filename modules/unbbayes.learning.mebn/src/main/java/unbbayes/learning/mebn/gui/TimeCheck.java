@@ -57,6 +57,11 @@ final class TimeCheck {
 			return isOver(parents, "memory");
 		}
 
+		/** @return whether the most common value fits on some link; true while the program hasn't said */
+		boolean isMostCommonPossible() {
+			return detail.optInt("most_common_links", 1) > 0;
+		}
+
 		private JSONObject of(int parents) {
 			JSONObject all = detail.optJSONObject("parents"), one = all == null ? null : all.optJSONObject(Integer.toString(parents));
 			return one == null ? new JSONObject() : one;
@@ -82,7 +87,9 @@ final class TimeCheck {
 	}
 
 	/** How long the choices must stay as they are before the program is asked. */
-	private static final int PAUSE_MILLIS = 300;
+	static final int USUAL_PAUSE_MILLIS = 300;
+	/** The tests don't wait. */
+	static volatile int pauseMillis = USUAL_PAUSE_MILLIS;
 	private static final int LEAVE_SECONDS = 10;
 	/** When UnBBayes ends, nobody closes their pages. */
 	private static final Set<TimeCheck> OPEN = Collections.synchronizedSet(new LinkedHashSet<TimeCheck>());
@@ -186,7 +193,7 @@ final class TimeCheck {
 				Estimate found = null;
 				File file = null;
 				try {
-					Thread.sleep(PAUSE_MILLIS);
+					Thread.sleep(pauseMillis);
 					if (now == turn && program != null) {
 						file = File.createTempFile("mebn-learning-choices", ".json"); // only this user can read it
 						Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));

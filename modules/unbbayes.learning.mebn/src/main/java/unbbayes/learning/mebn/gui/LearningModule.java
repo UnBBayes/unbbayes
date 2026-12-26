@@ -20,7 +20,9 @@ import javax.swing.event.InternalFrameEvent;
 
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
+import unbbayes.learning.mebn.gui.resources.Resources;
 import unbbayes.prs.Graph;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.UnBBayesModuleBuilder;
 
@@ -35,7 +37,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 	/** The design's size; smaller when UnBBayes' window is. */
 	private static final Dimension SIZE = new Dimension(1200, 760);
 
-	private final ResourceBundle words = LearnMTheoryModule.bundle();
+	private final ResourceBundle words = bundle();
 	private LearningWindow window;
 
 	public LearningModule() {
@@ -45,6 +47,11 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 		setClosable(true);
 		setMaximizable(true);
 		setIconifiable(true);
+	}
+
+	/** @return the plug-in's strings in the user's language, loaded through the plug-in's class loader */
+	static ResourceBundle bundle() {
+		return ResourceController.newInstance().getBundle(Resources.class.getName(), Locale.getDefault(), LearningModule.class.getClassLoader());
 	}
 
 	@Override
@@ -91,6 +98,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 			}
 		}
 		window = new LearningWindow(words, this, new ProgramLocator(), new RunFolders());
+		AskCommand.sweep();
 		window.addPropertyChangeListener(LearningWindow.TITLE, new PropertyChangeListener() {
 			public void propertyChange(PropertyChangeEvent e) {
 				setTitle(window.getTitle());
@@ -135,7 +143,12 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 
 	@Override
 	public File openMTheory() {
-		for (JInternalFrame f : getUnbbayesFrame().getDesktop().getAllFrames()) { // the topmost first
+		return openMTheory(getUnbbayesFrame().getDesktop());
+	}
+
+	/** @return the .ubf file of the topmost window that has one, or null */
+	static File openMTheory(JDesktopPane desktop) {
+		for (JInternalFrame f : desktop.getAllFrames()) { // the topmost first
 			File file = f instanceof UnBBayesModule ? ((UnBBayesModule) f).getFile() : null;
 			if (file != null && file.getName().toLowerCase(Locale.ROOT).endsWith(".ubf")) {
 				return file;
@@ -144,7 +157,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 		return null;
 	}
 
-	/** For a program older than this window: the dialog of 0.2.0 asks nothing of it that it can't do. */
+	/** For a program older than this window, which can't describe a model: the dialog of 0.2.0 asks nothing of it that it can't do. */
 	@Override
 	public void checkLearner(File mtheory) {
 		new LearnMTheoryDialog(getUnbbayesFrame(), words, new ProgramLocator(), mtheory).setVisible(true);
@@ -152,7 +165,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 
 	@Override
 	public void showCheck(RunFolder folder) {
-		new ResultsView(getUnbbayesFrame(), words).show(folder);
+		new ResultsView(getUnbbayesFrame(), words).showModels(folder);
 	}
 
 	@Override

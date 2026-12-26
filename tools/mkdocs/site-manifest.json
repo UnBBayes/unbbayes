@@ -13,7 +13,7 @@
     "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
-    "tag": "v4.52.1",
+    "tag": "docs-v4.53.0.1",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
@@ -29,7 +29,7 @@
     },
     {
       "name": "plugins",
-      "tag": "plugins-v4.50.0-p4",
+      "tag": "plugins-v4.50.0-p5",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
@@ -40,6 +40,8 @@
         "docs/tutorials/data-mining*.md",
         "docs/tutorials/medg*.md",
         "docs/tutorials/most-probable-explanation*.md",
+        "docs/tutorials/prowl2.md",
+        "docs/tutorials/prowl2-api.md",
         "docs/pt/prm*.md",
         "docs/pt/mln*.md",
         "docs/pt/sbn*.md",
@@ -48,6 +50,8 @@
         "docs/pt/mineracao-de-dados*.md",
         "docs/pt/medg*.md",
         "docs/pt/explicacao-mais-provavel*.md",
+        "docs/pt/prowl2.md",
+        "docs/pt/prowl2-api.md",
         "docs/pt/primeiro-plugin.md"
       ]
     },
@@ -65,14 +69,25 @@
       ]
     },
     {
+      "name": "mcp-1.4.0",
+      "_comment": "Core 4.53.0's docs have this tutorial, which needs MCP 1.4.0. Delete this entry in the pull request that sets mcp to mcp-v1.4.0.",
+      "tag": "mcp-v1.3.0",
+      "tag_prefix": "mcp-v1.4.0",
+      "unreleased": true,
+      "pages": [
+        "docs/tutorials/mcp-expert-data.md",
+        "docs/pt/tutorial-mcp-especialista-dados.md"
+      ]
+    },
+    {
       "name": "web",
-      "_comment": "The Web 1.1.0 pages (#2432, forward-ported to main in #2550) go live with docs-v4.50.0.1, which carries them (#1688).",
-      "tag": "docs-v4.50.0.1",
+      "tag": "docs-v4.52.2.2",
       "tag_prefix": "web-v",
       "pages": [
         "docs/tutorials/web*.md",
         "docs/user-guide/web-editor.md",
         "docs/developer/web-hosting.md",
+        "docs/developer/web-limits.md",
         "docs/pt/tutorial-web*.md",
         "docs/pt/editor-web.md",
         "docs/pt/web-hosting.md"
@@ -87,22 +102,17 @@
         "docs/get-started/mebn-quick-start.md",
         "docs/tutorials/mebn.md",
         "docs/tutorials/mebn-api.md",
-        "docs/tutorials/prowl2.md",
-        "docs/tutorials/prowl2-api.md",
         "docs/user-guide/lpd2.md",
         "docs/wiki/unbbayes-mebn-lpd-script.md",
         "docs/pt/mebn-inicio-rapido.md",
         "docs/pt/mebn.md",
         "docs/pt/mebn-api.md",
-        "docs/pt/lpd2.md",
-        "docs/pt/prowl2.md",
-        "docs/pt/prowl2-api.md"
+        "docs/pt/lpd2.md"
       ]
     },
     {
       "name": "mebn-learning",
-      "_comment": "The mebn-learning 0.2.0 tutorials, headless and GUI, EN and PT (#2583). Their wording that says to clone the release's tag, and their row in docs/tutorials/index.md, came after the tag: docs-v4.51.0.1 carries them (#3097).",
-      "tag": "docs-v4.51.0.1",
+      "tag": "mebn-learning-v0.4.0",
       "tag_prefix": "mebn-learning-v",
       "pages": [
         "docs/tutorials/mebn-learning-*.md",

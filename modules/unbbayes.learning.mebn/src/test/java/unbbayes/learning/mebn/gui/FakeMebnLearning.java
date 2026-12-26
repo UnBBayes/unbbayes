@@ -37,7 +37,8 @@ import org.json.JSONTokener;
  * <li>{@code tables}: {@code check-data}, with the answers that the real program gave (check-data.json, #3019; python/mebn-learning's
  * test_window_answers.py records them). The name of the tables' folder says which, or the file now.txt in
  * it, for tables that the user changed; choices without an answer are an error.</li>
- * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit.
+ * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit;
+ * half of that without the most common value, which no link can use in {@code tables-no-links}.
  * {@code tables-long} is over it with 2 too, {@code tables-large} needs too much memory with 3 and never says a time,
  * {@code tables-larger} says none only when it is asked with 3, as the real program does ({@code tables-larger-long}: and 2 take long), {@code tables-slow} takes a while to say it, and
  * {@code tables-untimed} can't. Without that option, it is a run that ends well; {@code tables-over} can't say it either, and refuses a run over
@@ -47,6 +48,8 @@ import org.json.JSONTokener;
  * records it), by the names of the two files. {@code describe-wait} waits, and a file {@code describe-fails} beside the model makes it
  * fail without a reason.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
+ * <li>{@code input}: says which variable it got, waits until its input ends, and then writes that to the file it is given.</li>
+ * <li>{@code starter}: starts the fake itself through {@link PipelineProcess}, as the window does, in mode {@code input}.</li>
  * </ul>
  */
 public final class FakeMebnLearning {
@@ -58,11 +61,34 @@ public final class FakeMebnLearning {
 		String mode = args[0];
 		String[] rest = Arrays.copyOfRange(args, 1, args.length);
 		System.out.println("fake mebn-learning " + String.join(" ", rest));
+		if (System.getProperty("fake.asked") != null) { // each start leaves a line
+			Files.write(new File(System.getProperty("fake.asked")).toPath(), (String.join(" ", rest) + "\n").getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		}
 		System.out.flush();
 		if ("sleep".equals(mode)) {
 			System.out.println("pid " + pid());
 			System.out.flush();
 			Thread.sleep(600000L);
+			return;
+		}
+		if ("input".equals(mode)) {
+			String told = System.getenv(PipelineProcess.ENDS_WITH_INPUT);
+			System.out.println("told " + told);
+			System.out.flush();
+			while (System.in.read() >= 0) {
+				// nothing is sent
+			}
+			Files.write(new File(rest[0]).toPath(), ("ended, told " + told).getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		if ("starter".equals(mode)) {
+			new PipelineProcess(Arrays.asList(java(), "-cp", System.getProperty("java.class.path"), FakeMebnLearning.class.getName(), "input", rest[0]), null)
+					.run(new PipelineProcess.LineSink() {
+						public void line(String line) {
+							System.out.println(line);
+							System.out.flush();
+						}
+					});
 			return;
 		}
 		if ("tree".equals(mode)) {
@@ -119,7 +145,7 @@ public final class FakeMebnLearning {
 		}
 		out.mkdirs();
 		if ("events".equals(mode) || "hang".equals(mode) || "polite".equals(mode)) {
-			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
+			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"learner\": {\"max_parents\": 2}, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"running\"}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"done\", \"seconds\": 0.5, \"detail\": {\"tables\": 6, \"rows\": 2462, \"columns\": 7}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"running\"}");
@@ -143,11 +169,24 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 		}
 		if ("events".equals(mode)) {
+			hold(new File(out.getPath() + ".held"));
+			keepModel(new File(arg(rest, "--mtheory")), out);
+			try (java.io.InputStream report = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400.json")) {
+				Files.copy(report, new File(out, "report.json").toPath());
+			}
+			try (java.io.InputStream mapping = FakeMebnLearning.class.getResourceAsStream("/compare/vehicle-400-mapping.json")) {
+				org.json.JSONObject all = new org.json.JSONObject(new org.json.JSONTokener(mapping));
+				all.getJSONObject("entities").put("o1", new org.json.JSONArray().put("Object").put(0)).put("r1", new org.json.JSONArray().put("Region").put(0));
+				Files.write(new File(out, "mapping.json").toPath(), all.toString().getBytes(StandardCharsets.UTF_8));
+				Files.write(new File(out, "queries.json").toPath(), "{\"links\": [], \"queries\": []}".getBytes(StandardCharsets.UTF_8));
+			}
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
 			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");
 			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 		}
-		write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
+		if (!new File(out, "original.ubf").exists()) {
+			write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
+		}
 		if ("partial".equals(mode)) {
 			System.exit(0);
 		}
@@ -158,6 +197,16 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	/** The run keeps the model as original.ubf and original.owl, as the real program does. A test's model may also be an empty file, or none. */
+	private static void keepModel(File ubf, File out) throws IOException {
+		String text = ubf.isFile() ? new String(Files.readAllBytes(ubf.toPath()), StandardCharsets.UTF_8) : "";
+		java.util.regex.Matcher owl = java.util.regex.Pattern.compile("PrOwl=\"([^\"]*)\"").matcher(text);
+		if (owl.find()) {
+			Files.write(new File(out, "original.ubf").toPath(), text.replace(owl.group(), "PrOwl=\"original.owl\"").getBytes(StandardCharsets.UTF_8));
+			Files.copy(new File(ubf.getAbsoluteFile().getParentFile(), owl.group(1)).toPath(), new File(out, "original.owl").toPath());
+		}
 	}
 
 	private static void hold(File held) {
@@ -209,17 +258,18 @@ public final class FakeMebnLearning {
 			System.exit(1);
 		}
 		if ("tables-slow".equals(mode)) {
-			Thread.sleep(1500);
+			Thread.sleep(300);
 		}
 		if ("tables-wait".equals(mode)) {
 			Thread.sleep(600000L);
 		}
 		boolean large = "tables-large".equals(mode) || mode.startsWith("tables-larger") && "3".equals(arg(args, "--max-parents")), all = "tables-long".equals(mode) || "tables-larger-long".equals(mode);
-		JSONObject three = new JSONObject().put("sets", 900).put("seconds", large ? JSONObject.NULL : 4999).put("bytes", large ? 12.2e9 : 2e8);
-		JSONObject two = new JSONObject().put("sets", 90).put("seconds", large ? JSONObject.NULL : all ? 1500 : 250).put("bytes", 1e8);
+		boolean most = Arrays.asList(args).contains("--most-common");
+		JSONObject three = new JSONObject().put("sets", 900).put("seconds", large ? JSONObject.NULL : most ? 4999 : 2500).put("bytes", large ? 12.2e9 : 2e8);
+		JSONObject two = new JSONObject().put("sets", 90).put("seconds", large ? JSONObject.NULL : all ? 1500 : most ? 250 : 125).put("bytes", 1e8);
 		JSONObject over = new JSONObject().put("2", new JSONArray(all ? Arrays.asList("time") : Arrays.asList())).put("3", new JSONArray(large ? Arrays.asList("memory") : mode.startsWith("tables-larger") ? Arrays.asList("time", "memory") : Arrays.asList("time")));
 		JSONObject detail = new JSONObject().put("max_parents", Integer.parseInt(arg(args, "--max-parents"))).put("parents", new JSONObject().put("2", two).put("3", three)).put("over_with", over)
-				.put("computer_memory", 16e9);
+				.put("computer_memory", 16e9).put("most_common_links", "tables-no-links".equals(mode) ? 0 : 3);
 		System.err.println(new JSONObject().put("v", 1).put("event", "step").put("step", "estimate").put("state", "done").put("seconds", 0.1).put("detail", detail));
 		System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 	}

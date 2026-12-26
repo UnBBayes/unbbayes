@@ -349,9 +349,8 @@ public final class RoundTrip {
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
-			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
-			// MEBN plug-in, and the plug-in zip against the oldest one it accepts, 1.22.0, which has no UnknownContextNodeException and throws the
-			// NullPointerException
+			// relation finding is missing instead. The class is matched by name: MEBN 1.22.0, which --classpath can still give,
+			// has no UnknownContextNodeException and throws the NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
@@ -396,13 +395,14 @@ public final class RoundTrip {
 			}
 		}
 		// a node built with the default distribution because the context of its MFrag could not be proved (UnBBayes says nothing about it for
-		// a parent node): for an ANY helper of an entity with no related instance this is expected, the default is false, which is the
-		// learner's ANY with none; for any other node it is a wrong answer in waiting
+		// a parent node): for a helper of an entity with no related instance this is expected, the default is false, which is the
+		// learner's ANY with none, or the state that stands for none (MODE); for any other node it is a wrong answer in waiting
 		if (ssbn.getSsbnNodeList() != null) {
 			for (unbbayes.prs.mebn.ssbn.SSBNNode n : ssbn.getSsbnNodeList()) {
 				if (n.isUsingDefaultCPT()) {
 					failures.add(n.getName() + ": the path or context nodes of its MFrag failed, so UnBBayes used its default distribution"
-							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)" : ""));
+							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)"
+									: n.getResident().getName().matches(".*_mode\\d+") ? " (a MODE helper with no related instance: its last state, as the learner reads it)" : ""));
 				}
 			}
 		}
@@ -604,7 +604,7 @@ public final class RoundTrip {
 
 	/**
 	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. UnBBayes reads such
-	 * a relation as UNKNOWN and sums over the entities it could point to; the learner has no such case (a key is never null in its data, #2118),
+	 * a relation as UNKNOWN and sums over the entities it could point to, except in an ANY or MODE over a hub's rows (#4050); the learner has no such case (a key is never null in its data, #2118),
 	 * so the answer is the open-world one, not the learner's. The query still runs.
 	 */
 	static final int MAX_RELATION_WARNINGS = 10;
@@ -632,9 +632,9 @@ public final class RoundTrip {
 					}
 				}
 				if (!seen && ++missing <= MAX_RELATION_WARNINGS) {
-					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: UnBBayes reads it as unknown "
-							+ "(it sums over every entity it could point to), not as 'none'; the learner's data has no null keys, so this answer is not "
-							+ "the learner's (#2118)");
+					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: 'any' and the most common value of "
+							+ "related rows count as no related row in a file exported since 0.4.0 (#4050), and UnBBayes reads anything else over it as unknown "
+							+ "(it sums over every entity it could point to); the learner's data has no null keys, so this answer is not the learner's (#2118)");
 				}
 			}
 		}

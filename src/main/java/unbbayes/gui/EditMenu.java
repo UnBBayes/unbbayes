@@ -20,6 +20,8 @@ import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import javax.swing.text.JTextComponent;
 
+import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.gui.util.Shortcuts;
 
 /**
@@ -69,6 +71,8 @@ public class EditMenu extends JMenu {
 		FOCUSED_COMPONENT,
 		/** The selected window's canvas handles it. */
 		CANVAS,
+		/** The selected window is compiled: undo and redo act on its evidence (#4031). */
+		EVIDENCE,
 		/** Nothing can handle it right now. */
 		NONE
 	}
@@ -153,7 +157,8 @@ public class EditMenu extends JMenu {
 			performOnFocusedComponent(command, (JComponent) focus);
 			break;
 		case CANVAS:
-			GraphPane canvas = editableCanvasOf(window);
+		case EVIDENCE:
+			GraphPane canvas = editableCanvasOf(window) != null ? editableCanvasOf(window) : evidenceOf(command, window);
 			if (isDuplicateOfKeyboardShortcut(command, canvas, System.nanoTime())) {
 				break; // the canvas already ran this key press itself
 			}
@@ -179,12 +184,24 @@ public class EditMenu extends JMenu {
 		}
 		GraphPane canvas = editableCanvasOf(selectedWindow);
 		if (canvas == null) {
-			return Target.NONE;
+			return evidenceOf(command, selectedWindow) != null ? Target.EVIDENCE : Target.NONE;
 		}
 		if ((command == Command.UNDO && !canvas.canUndo()) || (command == Command.REDO && !canvas.canRedo())) {
 			return Target.NONE; // nothing to undo or redo
 		}
 		return Target.CANVAS;
+	}
+
+	/** The canvas of a compiled window whose evidence {@code command} can change now, else null. */
+	private static GraphPane evidenceOf(Command command, JInternalFrame window) {
+		if (!(window instanceof NetworkWindow) || !((NetworkWindow) window).isCompiled()) {
+			return null;
+		}
+		NetworkController controller = ((NetworkWindow) window).getController();
+		SENController evidence = controller == null ? null : controller.getSENController();
+		boolean can = evidence != null && (command == Command.UNDO ? evidence.canUndoEvidence()
+				: command == Command.REDO && evidence.canRedoEvidence());
+		return can ? ((NetworkWindow) window).getGraphPane() : null;
 	}
 
 	/** The canvas that {@code window} says can be edited now, else null. */
@@ -264,10 +281,15 @@ public class EditMenu extends JMenu {
 			entry.getValue().setEnabled(resolveTarget(entry.getKey(), focus, window) != Target.NONE);
 		}
 		GraphPane canvas = editableCanvasOf(window);
-		items.get(Command.UNDO).setText(canvas != null && canvas.canUndo()
+		items.get(Command.UNDO).setText(canvas != null && canvas.canUndo() && !isForFocus(Command.UNDO, focus, window)
 				? canvas.getUndoManager().getUndoPresentationName() : labels.get(Command.UNDO));
-		items.get(Command.REDO).setText(canvas != null && canvas.canRedo()
+		items.get(Command.REDO).setText(canvas != null && canvas.canRedo() && !isForFocus(Command.REDO, focus, window)
 				? canvas.getUndoManager().getRedoPresentationName() : labels.get(Command.REDO));
+	}
+
+	/** The edit of the network isn't named when a text takes back its own typing. */
+	private static boolean isForFocus(Command command, Component focus, JInternalFrame window) {
+		return resolveTarget(command, focus, window) == Target.FOCUSED_COMPONENT;
 	}
 
 	/**

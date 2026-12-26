@@ -154,6 +154,9 @@ public class UnBBayesFrame extends JFrame {
 	/** Client property of a module's window: the title of an example that has not been saved yet (#2905). */
 	static final String EXAMPLE_TITLE = "unbbayes.exampleTitle";
 
+	/** What is asked before a network with numeric nodes is saved or closed (#4031). */
+	private final SaveQuestions saveQuestions = new SaveQuestions(this, resource);
+
 	/** Client property of a window that asks about its unsaved changes when it closes (#2908). */
 	private static final String ASKS_BEFORE_CLOSING = "unbbayes.asksBeforeClosing";
 
@@ -1171,13 +1174,17 @@ public class UnBBayesFrame extends JFrame {
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
 	void saveSelectedWindow(boolean saveAs) {
 		JInternalFrame selected = desktop.getSelectedFrame();
+		if (selected instanceof CasesWindow) {
+			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
+			selected = desktop.getSelectedFrame();
+		}
 		if (!(selected instanceof UnBBayesModule)) {
 			Debug.println(this.getClass(), "No focused window to save.");
 			return;
 		}
 		setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
-			showSaveResult(saveModule((UnBBayesModule) selected, saveAs));
+			showSaveResult(saveModule((UnBBayesModule) selected, saveAs, false));
 		} finally {
 			setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		}
@@ -1210,9 +1217,14 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * Saves a window to its file, or to the one the user chooses. If that fails, the window keeps the file it had, so that
 	 * its title does not name a file that was never written and saving again asks again.
+	 * @param closes whether the window closes once it is saved
 	 * @return as {@link #writeModule(UnBBayesModule, File, List)}
 	 */
-	private String saveModule(UnBBayesModule module, boolean saveAs) {
+	private String saveModule(UnBBayesModule module, boolean saveAs, boolean closes) {
+		applyTypedText(module);
+		if (module instanceof NetworkWindow && !saveQuestions.savesWithMarks((NetworkWindow) module, closes)) {
+			return "";
+		}
 		File before = module.getFile();
 		List<File> own = ownFiles(module);
 		File file = fileToSave(module, saveAs);
@@ -1220,6 +1232,9 @@ public class UnBBayesFrame extends JFrame {
 			return "";
 		}
 		String problem = writeModule(module, file, own);
+		if (problem == null && module instanceof NetworkWindow) {
+			saveQuestions.saved((NetworkWindow) module);
+		}
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
 			fileChanged();
@@ -1267,6 +1282,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @return null if it was saved; empty if the user cancelled; else what went wrong
 	 */
 	private String writeModule(UnBBayesModule currentWindow, File file, List<File> own) {
+		applyTypedText(currentWindow);
 		try {
 			BaseIO io = currentWindow.getIO();
 			try {
@@ -1317,6 +1333,18 @@ public class UnBBayesFrame extends JFrame {
 			}
 		}
 		return newest;
+	}
+
+	/** Takes over what is typed, before a question about it. */
+	private static void applyTypedText(UnBBayesModule module) {
+		if (module instanceof NetworkWindow) {
+			((NetworkWindow) module).applyTypedText();
+		}
+	}
+
+	/** @return whether something is marked in a window that saving wouldn't keep either */
+	private String notInAnyFile(UnBBayesModule module) {
+		return module instanceof NetworkWindow ? saveQuestions.getWhatFileLacks((NetworkWindow) module) : null;
 	}
 
 	/** Whether to ask before this window closes. A module that cannot tell is asked about, never closed silently. */
@@ -1402,6 +1430,7 @@ public class UnBBayesFrame extends JFrame {
 		for (String part : parts) {
 			names.add(resource.getString(part.endsWith("/size") || part.equals("net/node size") ? "notKeptSize"
 					: part.endsWith("/counts") ? "notKeptCounts"
+					: part.endsWith("/" + NetworkContent.DISTRIBUTION) ? "notKeptDistribution"
 					: part.endsWith("/position") ? "notKeptPosition" // the NET reader moves nodes at 0 or less
 					: "notKeptOther"));
 		}
@@ -1429,6 +1458,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
 	private boolean confirmClose(UnBBayesModule module) {
+		applyTypedText(module);
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
 			String notKept = notKept(module);
@@ -1447,13 +1477,20 @@ public class UnBBayesFrame extends JFrame {
 			if (answer != 0) { // Cancel, Esc or the close button of the question
 				return false;
 			}
-			String problem = saveModule(module, notKept != null);
+			String problem = saveModule(module, notKept != null, true);
 			if (problem != null) {
 				showSaveResult(problem);
 				return false; // not saved, so the window stays
 			}
+			if (!hasUnsavedChanges(module)) {
+				return true; // saving has asked about what is marked, so closing doesn't
+			}
 		}
-		return true;
+		if (notInAnyFile(module) == null) {
+			return true;
+		}
+		bringToFront(module);
+		return saveQuestions.closesWithMarks((NetworkWindow) module);
 	}
 
 	/**
@@ -1469,10 +1506,20 @@ public class UnBBayesFrame extends JFrame {
 		while (true) {
 			Map<UnBBayesModule, QuitDialog.Line> lines = new java.util.LinkedHashMap<UnBBayesModule, QuitDialog.Line>();
 			for (JInternalFrame frame : desktop.getAllFrames()) {
-				if (!(frame instanceof UnBBayesModule) || !hasUnsavedChanges((UnBBayesModule) frame)) {
+				if (!(frame instanceof UnBBayesModule)) {
 					continue;
 				}
 				UnBBayesModule module = (UnBBayesModule) frame;
+				applyTypedText(module);
+				if (!hasUnsavedChanges(module)) {
+					String notInFile = notInAnyFile(module);
+					if (notInFile != null) {
+						QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), notInFile);
+						line.canSave = false;
+						lines.put(module, line);
+					}
+					continue;
+				}
 				String notKept = notKept(module);
 				QuitDialog.Line line = before.get(module);
 				if (line == null) {
@@ -1494,7 +1541,10 @@ public class UnBBayesFrame extends JFrame {
 			for (QuitDialog.Line line : lines.values()) {
 				if (line.save) {
 					bringToFront(line.module);
-					String problem = saveModule(line.module, notKept(line.module) != null);
+					String problem = saveModule(line.module, notKept(line.module) != null, true);
+					if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
+						return false; // the user sees the place to correct now
+					}
 					line.failed = problem != null && problem.length() > 0;
 					if (problem != null) {
 						line.message = (resource.getString("quitNotSaved") + " " + problem).trim();

@@ -56,7 +56,7 @@ public class LearningWindowTest {
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
-	private final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
+	private ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
 	private final List<LearningWindow> windows = new ArrayList<LearningWindow>();
 	private Preferences prefs;
 
@@ -188,7 +188,7 @@ public class LearningWindowTest {
 				}
 			}
 			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "not-ready", "date-to-pick", "over-limit", "cannot-continue", "cannot-write", "step-failed", "unexpected-error",
-					RunModel.OTHER_VERSION, RunModel.CANNOT_START, RunModel.FILES_MISSING }) {
+					RunModel.OTHER_VERSION, RunModel.CANNOT_START, RunModel.FILES_MISSING, RunModel.TOO_OLD }) {
 				for (String key : new String[] { "reason." + reason, "why." + reason, "why." + reason + ".text" }) {
 					assertFalse(b.getString(key).isEmpty());
 				}
@@ -529,7 +529,7 @@ public class LearningWindowTest {
 				runs.setRowSelectionInterval(0, 0);
 				open(runs);
 				assertEquals("check.compare", w.getStep().getId());
-				click(w, "main");
+				click(w, "openBoth");
 				assertEquals("[show done]", host.calls.toString());
 				click(w, "step.check.learn");
 				click(w, "detailsToggle");
@@ -777,12 +777,14 @@ public class LearningWindowTest {
 	public void installTakesTheFileOfTheReleaseAndTheButtonsWork() throws Exception {
 		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
 		File bin = uv(INSTALLS);
-		final LearningWindow w = missing(release(true), bin);
-		assertTrue(onSwing(new Callable<String>() {
+		ProgramFile file = release(true);
+		final LearningWindow w = missing(file, bin);
+		String line = onSwing(new Callable<String>() {
 			public String call() {
 				return ((javax.swing.JTextField) named(w, "installLine")).getText();
 			}
-		}).contains("@mebn-learning-v0.3.0#"));
+		});
+		assertTrue(line, line.endsWith(" tool install " + file.getUrl())); // the same file as Install's
 		install(w);
 		String[] asked = log().split("\n");
 		assertEquals("the program just installed, by its full path", new File(bin, "mebn-learning") + " setup-java --version 0.3.0 --sha256 " + JAR_SHA256, asked[2]);
@@ -1028,6 +1030,37 @@ public class LearningWindowTest {
 		assertEquals("asked once", "x\n", log());
 	}
 
+	/** Without the program, with an older one and after <i>go on with it</i>, all buttons stay inside a small window (#3994). */
+	@Test
+	public void theButtonsOfTheStartPageStayInsideASmallWindow() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			words = ResourceBundle.getBundle(Resources.class.getName(), language);
+			small(window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl"))), "no program");
+		}
+		olderProgram("0.2.0");
+		File bin = uv(INSTALLS);
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			words = ResourceBundle.getBundle(Resources.class.getName(), language);
+			LearningWindow w = missing(release(true), bin);
+			if (named(w, "openUpdate") != null) { // remembered from the other language
+				clickNow(w, "openUpdate");
+			}
+			small(w, "an older program");
+			clickNow(w, "goOnWith");
+			small(w, "goes on with it");
+		}
+	}
+
+	private void small(final LearningWindow w, final String page) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				SmallWindow.check(w, words.getLocale() + ", Start, " + page);
+				return null;
+			}
+		});
+	}
+
 	/** The card offers the update, the user goes on with 0.2.0, and what that can't do is off with the reason. */
 	@Test
 	public void anOlderProgramCanStillBeUsed() throws Exception {
@@ -1040,7 +1073,7 @@ public class LearningWindowTest {
 		assertEquals("Update to 0.3.0", textOf(w, "install"));
 		assertTrue(on(w, "chooseMTheory"));
 		assertFalse(on(w, "chooseTables") || on(w, "chooseSqlite"));
-		assertTrue(page, page.contains("Needs mebn-learning 0.3.0 or later"));
+		assertTrue(page, page.contains("Needs mebn-learning 0.4.0 or later"));
 		assertNull(named(w, "tryExample"));
 
 		clickNow(w, "goOnWith");
@@ -1075,16 +1108,76 @@ public class LearningWindowTest {
 		assertTrue("the old one is still there", old.isFile());
 	}
 
+	/** This window sends options that 0.3.1 doesn't know when it learns from tables (#3684). */
 	@Test
 	public void aProgramThatCanLearnFromTablesStillDoes() throws Exception {
 		Assume.assumeFalse("the program is a shell script", WINDOWS);
-		olderProgram("0.3.0");
-		LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+		for (String version : new String[] { "0.3.1", "0.4.0" }) {
+			boolean can = version.equals("0.4.0");
+			olderProgram(version);
+			LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+					new ProgramInstaller(new ProgramFile("0.5.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
+			assertEquals("Update to 0.5.0", textOf(w, "install"));
+			assertFalse("uv is needed", on(w, "install"));
+			assertTrue(on(w, "goOnWith") && on(w, "chooseMTheory"));
+			assertEquals(version, can, on(w, "chooseTables"));
+			assertEquals(version, can, on(w, "chooseSqlite"));
+			String page = page(w);
+			assertEquals(page, !can, page.contains("With 0.3.1 you can check the learner, but not learn from your own data in this window."));
+			assertEquals(page, !can, page.contains("Needs mebn-learning 0.4.0 or later"));
+		}
+	}
+
+	/** Only the user's own tables need the newer program: a check of the learner still starts with 0.3.1 (reviewer on #4082). */
+	@Test
+	public void anOlderProgramStillChecksTheLearner() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		olderProgram("0.3.1");
+		RunModel m = new RunModel(LearningPaths.CHECK, "vehicle");
+		LearnRun run = new LearnRun(m, request("checked"), new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false),
 				new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
-		assertEquals("Update to 0.4.0", textOf(w, "install"));
-		assertFalse("uv is needed", on(w, "install"));
-		assertTrue(on(w, "chooseTables") && on(w, "goOnWith"));
-		assertFalse(page(w).contains("but not learn from your own data"));
+		startAndWait(run);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertFalse(RunModel.TOO_OLD.equals(m.getReason()));
+				assertTrue(m.getLines().toString(), m.getLines().get(0).contains(" e2e "));
+				return null;
+			}
+		});
+	}
+
+	private static void startAndWait(final LearnRun run) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				run.start();
+				return null;
+			}
+		});
+		long deadline = System.currentTimeMillis() + 30000;
+		while (LearnRun.going(run.getDir()) != null && System.currentTimeMillis() < deadline) {
+			Thread.sleep(20);
+		}
+	}
+
+	/** A run in the list opens with any program, so <i>Run again</i> and <i>Remove this arc</i> could still start an older one. */
+	@Test
+	public void anOlderProgramIsNotStartedOnTables() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (String version : new String[] { "0.3.1", "0.4.0" }) {
+			olderProgram(version);
+			ProgramInstaller installer = new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS);
+			RunModel m = new RunModel(LearningPaths.OWN_DATA, "tables");
+			LearnRun run = new LearnRun(m, new OwnDataRequest(tmp.newFolder(), tmp.newFile(), LearnSettings.USUAL, true, new File(tmp.getRoot(), "learned-" + version)),
+					new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false), installer);
+			startAndWait(run);
+			onSwing(new Callable<Void>() {
+				public Void call() {
+					assertEquals(version, version.equals("0.3.1"), RunModel.TOO_OLD.equals(m.getReason()));
+					assertEquals(version + m.getLines(), version.equals("0.3.1"), m.getLines().isEmpty());
+					return null;
+				}
+			});
+		}
 	}
 
 	/** In the folder where uv installs, the old file is replaced: then the card doesn't say that it stays. A failed update leaves the old one usable. */
@@ -1094,9 +1187,10 @@ public class LearningWindowTest {
 		File bin = uv("[ -f \"$0.second\" ] || { touch \"$0.second\"; echo 'error: Executable already exists: mebn-learning (use `--force` to overwrite)' >&2; exit 2; }\n" + INSTALLS);
 		program(bin, "mebn-learning", "0.2.0", "");
 		locator(false).setSetting(new File(bin, "mebn-learning").getPath());
-		LearningWindow w = missing(release(true), bin);
+		ProgramFile file = release(true);
+		LearningWindow w = missing(file, bin);
 		assertFalse(page(w), page(w).contains(" stays in "));
-		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install \"git+"));
+		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install " + file.getUrl()));
 		assertTrue(uvLog().delete());
 		install(w);
 		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(Ui.escape(say("programExists", bin))));
@@ -1649,6 +1743,35 @@ public class LearningWindowTest {
 		check(folders, "This run was made with another version of mebn-learning, so it can't go on from where it stopped. Start a new one.");
 		folders.add(CHECK, dir, "vehicle", null);
 		check(folders, "UnBBayes doesn't know which files this run was started with");
+	}
+
+	/** Found on Windows (#2852): the page said that the run folder can't be written in, and not which folder that is. */
+	@Test
+	public void aRunThatCannotWriteNamesItsFolder() throws Exception {
+		final String name = "a folder with a long name that has no end in one line of the card and goes on, and on, and on, so that the card has to break it, é";
+		final LearningWindow w = learn(CHECK, request(name), "check-export-step-failed", new FakeHost(), list());
+		untilRun(w, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertNull("only when a file couldn't be written", named(w, "whyFolder"));
+				w.getModel().finished(new PipelineRun.Outcome(PipelineRun.Status.FAILED, 3, null, Collections.<File>emptyList(), null,
+						ProgressEvent.parse("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 3, \"reason\": \"cannot-write\"}")));
+				assertEquals("A file couldn't be written", text(w, "why"));
+				return null;
+			}
+		});
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				paint(w, null); // gives the card its width
+				javax.swing.JLabel folder = (javax.swing.JLabel) named(w, "whyFolder");
+				String path = new File(tmp.getRoot(), name).getPath(), shown = folder.getText();
+				assertEquals(path, folder.getAccessibleContext().getAccessibleName());
+				assertTrue(shown, shown.split("<div>").length > 2);
+				assertEquals("all of it, in lines", Ui.escape(path), shown.replaceAll("<[^>]*>", ""));
+				assertTrue("not cut", folder.getPreferredSize().width <= folder.getWidth() + 1);
+				return null;
+			}
+		});
 	}
 
 	private void check(RunFolders folders, final String why) throws Exception {

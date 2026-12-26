@@ -32,8 +32,9 @@ import unbbayes.prs.bn.numeric.ParentReference;
  * What the actions and the network window (#3483) need to know about nodes whose table is calculated from a distribution
  * (#2803): what they refuse, and how the tables follow each change. In a network without such a node, nothing here does anything.
  * <p>
- * <b>Not yet public API:</b> numeric nodes are being built. Code that changes a network without this, for example a plug-in that
- * calls the network window's controller, has to bring the tables up to date itself, with {@link NumericEdit}.
+ * <b>Not yet public API:</b> only the actions and the network window use it, and it changes with them. Code that changes a
+ * network without this, for example a plug-in that calls the network window's controller, has to bring the tables up to date
+ * itself, with {@link NumericEdit}.
  */
 public final class NumericNodes {
 
@@ -130,12 +131,21 @@ public final class NumericNodes {
 	 * @param what what can't be done, as the start of a sentence
 	 */
 	static void requireNoNumber(Network network, String what) throws ActionException {
+		Node number = findNumber(network);
+		if (number != null) {
+			throw new ActionException(ActionException.UNSUPPORTED_NODE, what + " a network with a number, and " + number.getName()
+					+ " is one", "query answers with the tables as they are.");
+		}
+	}
+
+	/** @return the first node that is a number, to be named in a refusal, or null if there is none */
+	public static Node findNumber(Network network) {
 		for (Node node : network.getNodes()) {
 			if (isNumber(node)) {
-				throw new ActionException(ActionException.UNSUPPORTED_NODE, what + " a network with a number, and " + node.getName()
-						+ " is one", "query answers with the tables as they are.");
+				return node;
 			}
 		}
+		return null;
 	}
 
 	/** Refuses to write numbers into a table that is calculated. */
@@ -190,6 +200,30 @@ public final class NumericNodes {
 		return parts;
 	}
 
+	/** Two states of a node have the same name now, so that a distribution can't tell them apart. */
+	public static final class SameStateNamesException extends NumericModelException {
+		private static final long serialVersionUID = 1L;
+
+		private final String user;
+		private final String node;
+
+		SameStateNamesException(Node user, Node node) {
+			super(user.getName() + ": " + node.getName() + " has two states with the same name.");
+			this.user = user.getName();
+			this.node = node.getName();
+		}
+
+		/** @return the node with the distribution; it can be the one with the states */
+		public String getUser() {
+			return user;
+		}
+
+		/** @return the node with the states */
+		public String getNode() {
+			return node;
+		}
+	}
+
 	/**
 	 * What follows from an edit of one node's name or states that didn't go through an action.
 	 * @param oldName the name before the edit
@@ -210,7 +244,7 @@ public final class NumericNodes {
 			users.add(0, node);
 			for (Node user : users) {
 				if (user == node ? part(node) != null : uses(user, node)) {
-					throw new NumericModelException(user.getName() + ": " + node.getName() + " has two states with the same name.");
+					throw new SameStateNamesException(user, node);
 				}
 			}
 		}
@@ -256,7 +290,7 @@ public final class NumericNodes {
 	}
 
 	/** @return the states that have another name now, matched by position; none if their number changed */
-	private static Map<String, String> newNames(List<String> before, Node node) {
+	public static Map<String, String> newNames(List<String> before, Node node) {
 		List<String> now = NetworkSession.states(node);
 		Map<String, String> names = new HashMap<String, String>();
 		for (int i = 0; now.size() == before.size() && !isNumber(node) && i < now.size(); i++) {

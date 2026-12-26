@@ -147,6 +147,7 @@ nav:
           - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Nós numéricos: pt/nos-numericos.md
           - Tabelas MEBN em LPD 2: pt/lpd2.md
+          - Montar uma rede com um número: pt/nos-numericos-na-janela.md
           - Perguntar sobre um número com a API: pt/nos-numericos-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
@@ -168,7 +169,7 @@ nav:
           - Um primeiro modelo MEBN e uma consulta com a API: pt/mebn-api.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Uma ontologia PR-OWL 2 com a API: pt/prowl2-api.md
-          - Aprender uma MTheory a partir de dados na janela do UnBBayes: pt/mebn-learning-na-janela.md
+          - Testar o aprendiz em um modelo que você conhece, na janela do UnBBayes: pt/mebn-learning-na-janela.md
           - Aprender uma MTheory a partir de dados, do começo ao fim, sem janela: pt/mebn-learning-sem-janela.md
           - Aprender uma MTheory dos seus dados na janela do UnBBayes: pt/mebn-learning-seus-dados-na-janela.md
           - Aprender uma MTheory dos seus dados, sem janela: pt/mebn-learning-seus-dados.md
@@ -218,6 +219,7 @@ nav:
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.53.0.md
               - pt/novidades/4.52.0.md
               - pt/novidades/4.51.1.md
               - pt/novidades/4.51.0.md
@@ -237,6 +239,7 @@ nav:
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
       - Make a decision with the API: tutorials/influence-diagrams-api.md
       - See how sure an answer is: tutorials/interval-answers.md
+      - Build a network with a number in it: tutorials/numeric-nodes.md
       - Ask about a number with the API: tutorials/numeric-nodes-api.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
@@ -258,7 +261,7 @@ nav:
       - A first MEBN query with the API: tutorials/mebn-api.md
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
-      - Learn an MTheory from data in the UnBBayes window: tutorials/mebn-learning-gui.md
+      - Check the learner on a model you know, in the UnBBayes window: tutorials/mebn-learning-gui.md
       - Learn an MTheory from data, end to end, without a window: tutorials/mebn-learning-headless.md
       - Learn an MTheory from your own data in the UnBBayes window: tutorials/mebn-learning-own-data-window.md
       - Learn an MTheory from your own data, without a window: tutorials/mebn-learning-own-data.md
@@ -399,6 +402,7 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.53.0.md
           - project/whats-new/4.52.0.md
           - project/whats-new/4.51.1.md
           - project/whats-new/4.51.0.md

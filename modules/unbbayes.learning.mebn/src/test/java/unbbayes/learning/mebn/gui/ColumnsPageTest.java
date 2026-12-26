@@ -16,10 +16,13 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -240,7 +243,8 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertEquals("Maker", text("canDependOn"));
 		assertEquals("own.columns", step());
 		List<String> order = TablesCheck.strings(saved().getJSONArray("order"));
-		assertEquals(Arrays.asList("Plane.Maker", "Flight.Crew", "Plane.Size"), order.subList(0, 3));
+		assertEquals("those that aren't on the page are before the first one of their table", Arrays.asList("Plane.id", "Plane.Maker", "Flight.id", "Flight.Plane", "Flight.Crew", "Plane.Size"),
+				order.subList(0, 6));
 		assertTrue("every column has a place, also one that isn't learned now", order.containsAll(Arrays.asList("Flight.Code", "Flight.Day", "Flight.Plane")));
 		tick("Maker");
 		assertEquals("what is left out keeps its place", Arrays.asList("\u2013 Maker", "1 Crew", "2 Size"), names().subList(0, 3));
@@ -304,6 +308,74 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertNull(on(() -> Ui.named(w, "settingsCard")));
 	}
 
+	/** #3684: the box is ticked, and the times beside the numbers of parents are for what it says. */
+	@Test
+	public void theMostCommonValueIsTriedUnlessTheUserTurnsItOff() throws Exception {
+		columns("columns", "tables");
+		assertFalse(page().contains("Without the most common value"));
+		click("learningSettings");
+		assertHas("Also try the most common value of linked rows", "2 \u00b7 takes at least 4 minutes");
+		assertTrue(picked("mostCommon") && canClick("mostCommon"));
+		assertEquals("For example, the most common Paint of the houses in a town. Only on links with few enough rows.", tip("mostCommon"));
+		click("mostCommon");
+		until(() -> texts(w, new StringBuilder()).toString().contains("2 \u00b7 takes at least 2 minutes"));
+		click("cancelSettings");
+		assertEquals("as before", "5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		assertFalse("Cancel keeps nothing", new File(place(), "my-settings.json").exists());
+		click("learningSettings");
+		assertTrue(picked("mostCommon"));
+		click("mostCommon");
+		click("main");
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 2 minutes.", text("status"));
+		assertHas("\u2022 Without the most common value of linked rows");
+		columns("columns", "tables"); // opened again
+		assertHas("\u2022 Without the most common value of linked rows");
+		click("learningSettings");
+		assertFalse(picked("mostCommon"));
+		click("cancelSettings");
+		click("main");
+		ended();
+		assertTrue(command(), command().contains("--max-parents 2 --no-most-common --"));
+	}
+
+	@Test
+	public void withoutALinkForTheMostCommonValueTheBoxSaysSo() throws Exception {
+		columns("columns", "tables-no-links");
+		click("learningSettings");
+		assertFalse(picked("mostCommon") || canClick("mostCommon"));
+		assertEquals("No link in your data can use it.", tip("mostCommon"));
+		click("parents3");
+		click("main");
+		assertTrue("what the user wants stays, for tables that have such a link", settings().isMostCommon());
+		assertFalse(page().contains("Without the most common value"));
+	}
+
+	/** Settings that were saved before there was the choice (#3684) are for the next run, which has it. A finished run's own settings say how it was learned. */
+	@Test
+	public void settingsFromBeforeTheChoice() throws Exception {
+		columns("columns", "tables");
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		File file = new File(place(), "my-settings.json");
+		JSONObject saved = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+		assertTrue(saved.getBoolean("most_common"));
+		saved.remove("most_common");
+		Files.write(file.toPath(), saved.toString().getBytes(StandardCharsets.UTF_8));
+		assertFalse(LearnSettings.fromJson(saved).isMostCommon());
+		columns("columns", "tables");
+		click("learningSettings");
+		assertTrue(picked("mostCommon") && picked("parents3"));
+	}
+
+	private LearnSettings settings() throws Exception {
+		return LearnSettings.fromJson(new JSONObject(new String(Files.readAllBytes(new File(place(), "my-settings.json").toPath()), StandardCharsets.UTF_8)));
+	}
+
+	private String tip(final String name) throws Exception {
+		return on(() -> ((JComponent) Ui.named(w, name)).getToolTipText());
+	}
+
 	@Test
 	public void withSeveralDatesTheUserPicksOne() throws Exception {
 		columns("dates", "tables");
@@ -323,12 +395,12 @@ public class ColumnsPageTest extends OwnTablesCase {
 		click("main");
 		click("main"); // Learn
 		ended();
-		assertTrue(command(), command().contains("--max-parents 2 --date Sale.Day --period week --test-periods 3 --seed 0 --min-support 20 --go-ahead"));
+		assertTrue(command(), command().contains("--max-parents 2 --most-common --date Sale.Day --period week --test-periods 3 --seed 0 --min-support 20 --go-ahead"));
 		columns("dates", "tables");
 		assertHas("The latest dates are the test, and learning sees none of their rows.");
 		pick("date", "None: test on random rows");
 		assertHas("The test rows are picked at random. The dates aren't used.");
-		assertEquals("random rows have no periods", Arrays.asList("--max-parents", "2", "--date", "none"),
+		assertEquals("random rows have no periods", Arrays.asList("--max-parents", "2", "--most-common", "--date", "none"),
 				LearnSettings.fromJson(new JSONObject(new String(Files.readAllBytes(new File(place(), "my-settings.json").toPath()), StandardCharsets.UTF_8))).plan());
 	}
 
@@ -611,6 +683,17 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertFalse("nor those of no date: " + command(), command().contains("--period"));
 	}
 
+	/** An unticked box stays unticked whatever else changes (#3684). */
+	@Test
+	public void theOtherSettingsKeepTheMostCommonValue() {
+		for (boolean tried : new boolean[] { true, false }) {
+			LearnSettings s = LearnSettings.USUAL.withMostCommon(tried), day = s.withDate("Sale.Day");
+			for (LearnSettings changed : new LearnSettings[] { day, day.withDate("Shop.Opened"), day.withDate(null), day.withPeriods("week", 3), s.withParents(3), s.withCasesAndSeed(5, 7) }) {
+				assertEquals(changed.toJson().toString(), tried, changed.isMostCommon());
+			}
+		}
+	}
+
 	@Test
 	public void anotherDateHasOtherPeriods() throws Exception {
 		columns("dates", "tables");
@@ -642,6 +725,30 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertEquals(2, saved().getJSONArray("columns").length());
 	}
 
+	/** While the user goes on changing things, the program isn't started for each change. The other tests are without this pause. */
+	@Test
+	public void changesInQuickSuccessionStartTheProgramOnce() throws Exception {
+		assertTrue("the user is given time", TimeCheck.USUAL_PAUSE_MILLIS >= 200);
+		TimeCheck.pauseMillis = 1000; // longer than usual, so that a slow computer changes nothing
+		File asked = new File(tmp.getRoot(), "asked.txt");
+		List<String> program = new ArrayList<String>(LearnMTheoryTest.fake("tables"));
+		program.add(1, "-Dfake.asked=" + asked);
+		CountDownLatch answered = new CountDownLatch(1);
+		TimeCheck time = on(() -> new TimeCheck(new File(tmp.getRoot(), "columns"), program, answered::countDown));
+		JSONObject choices = new JSONObject("{'v': 1, 'choices': []}");
+		for (int parents : new int[] { 2, 3, 2 }) {
+			on(() -> {
+				time.ask(choices, LearnSettings.USUAL.withParents(parents));
+				return null;
+			});
+			Thread.sleep(200); // enough for a program to start
+		}
+		assertTrue("it answers", answered.await(45, TimeUnit.SECONDS));
+		List<String> lines = Files.readAllLines(asked.toPath(), StandardCharsets.UTF_8);
+		assertEquals("only the last one: " + lines, 1, lines.size());
+		assertTrue(lines.get(0), lines.get(0).contains("--max-parents 2"));
+	}
+
 	/** <i>Learning settings…</i>: test on the last weeks. */
 	private void weeks(int n) throws Exception {
 		click("learningSettings");
@@ -656,6 +763,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 	/** A program that asks for the time and quits as UnBBayes does: nobody closes the page. */
 	public static final class Quits {
 		public static void main(String[] args) throws Exception {
+			TimeCheck.pauseMillis = 0;
 			TimeCheck time = new TimeCheck(new File(args[0]), LearnMTheoryTest.fake("tables-wait"), () -> System.out.println("answered"));
 			time.ask(new JSONObject("{'v': 1, 'choices': []}"), LearnSettings.USUAL);
 			File temp = new File(System.getProperty("java.io.tmpdir"));

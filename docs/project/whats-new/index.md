@@ -3,9 +3,9 @@
 
 Every release has its own page, which is never rewritten when a later release comes out. This page lists them.
 
-## Latest: 4.52.0
+## Latest: 4.53.0
 
-File > Open Example, a question before unsaved changes are lost or a file is replaced, and the best plan of an influence diagram. [What's new in 4.52.0](4.52.0.md).
+A node can be a number, such as a temperature, and influence diagrams with open decisions give right numbers. [What's new in 4.53.0](4.53.0.md).
 
 ## Other components
 
@@ -13,6 +13,7 @@ The **MCP server** (use UnBBayes from an AI assistant) is released on its own, w
 
 ## Previous releases
 
+- [4.52.0](4.52.0.md), December 2026: File > Open Example, a question before unsaved changes are lost or a file is replaced, and the best plan of an influence diagram.
 - [4.51.1](4.51.1.md), December 2026: Right answers from findings that contradict each other, and a message when findings can't all be true.
 - [4.51.0](4.51.0.md), December 2026: Interval answers: the lowest and highest probability when a table's numbers are ranges; plug-ins from a folder of your own; and faster large networks.
 - [4.50.0](4.50.0.md), December 2026: A gallery of bnlearn networks, learning from data in the action layer, faster compiling of large MEBN ground networks, and log4j 1.2 removed.

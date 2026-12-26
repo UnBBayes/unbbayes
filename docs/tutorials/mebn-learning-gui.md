@@ -1,140 +1,157 @@
-# Learn an MTheory from data in the UnBBayes window
+# Check the learner on a model you know, in the UnBBayes window
 
-<!-- #2583 (E4, GUI half). Pictures and numbers: a run with the released UnBBayes 4.50.0 and MEBN plug-in 1.22.0,
-     this plug-in built from main at 41479b95 (E3 #2582 merged), mebn-learning installed with uv tool from the same
-     tree, Java 21, painted with printAll (tools/docs-screenshots/LearnMTheoryTutorial.java, seed 7).
-     The install commands and the plug-in's download were run against the release on 2026-12-23. -->
+<!-- #3024 (first #2583). Pictures and numbers: tools/docs-screenshots/MebnLearningCheck.java, which presses the window's own buttons, with seed 7. -->
 
-This tutorial runs the MEBN learning cycle from the UnBBayes window. You choose an MTheory whose answers you know.
-UnBBayes then draws data from it, learns a new MTheory from that data alone, and opens the two MTheories side by side
-with a report that compares them. The learned MTheory is an ordinary MEBN model: you can edit it and ask it
-questions like any other.
+*Do you still have 0.2.0, with the menu item "Learn MTheory from data... (preview)"? Read [this page as it was in 0.2.0](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/docs/tutorials/mebn-learning-gui.md).*
 
-*Em português: [Aprender uma MTheory a partir de dados na janela do UnBBayes](../pt/mebn-learning-na-janela.md).*
+How far can you trust a model that was learned from data? One way to find out is to use a model whose answers you know. UnBBayes draws data from
+it, puts the model aside, and learns a new one from that data alone. Then you compare the two.
 
-The menu item is a **preview**: it runs the `mebn-learning` program, a Python package of the UnBBayes project, and
-shows what it does. The same cycle runs without a window in
-[Learn an MTheory from data, end to end, without a window](mebn-learning-headless.md), which also explains every
-part of the report.
+This tutorial does that with an **MTheory** about identifying vehicles. The learned MTheory is an ordinary MEBN model: you can edit it and
+ask it questions like any other.
+
+*Em português: [Testar o aprendiz em um modelo que você conhece, na janela do UnBBayes](../pt/mebn-learning-na-janela.md).*
+
+You can do the same with commands: [Learn an MTheory from data, end to end, without a window](mebn-learning-headless.md). To learn from data that
+you already have, read [Learn an MTheory from your own data in the UnBBayes window](mebn-learning-own-data-window.md).
 
 ## What you need
 
-- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later; 1.23.1 is recommended ([Install](../get-started/install.md)).
-- Java 21 on the PATH, for the UnBBayes side: the version UnBBayes is built and tested with ([Install](../get-started/install.md#1-install-java)).
-- [uv](https://docs.astral.sh/uv/) (or pipx), to install the `mebn-learning` program, and the network once.
+1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
+   has an older one, such as `unbbayes.prs.mebn-1.24.0`, unzip the new one there and delete the older folder.
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.4.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
+   Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
+3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
+   program, which UnBBayes installs with it.
+4. **The example.** Make a folder and save these four files in it. If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
+    - The model: [VehicleIdentification.ubf](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/examples/mebn/VehicleIdentification/VehicleIdentification.ubf) and
+      [VehicleIdentification.owl](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/examples/mebn/VehicleIdentification/VehicleIdentification.owl). An MTheory is always these two files together.
+    - Two **populations**, which name the things to draw data for:
+      [one with 400 objects](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/modules/unbbayes.learning.mebn/samples/vehicle-identification-400.population.json) and
+      [one with 60](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json).
 
-**1. Install the program.** It goes on your PATH, where the menu item looks for it:
+In this model, each object is in a region and has reports about it. The region's terrain says something about the type of the object: a
+tracked vehicle, a wheeled one, or no vehicle at all.
 
-```sh
-uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning"
-mebn-learning setup-java
-```
+## Open the window
 
-`setup-java` downloads, once, one jar with the released UnBBayes core and MEBN plug-in, checks its SHA-256 and keeps
-it in your user cache. The program uses it to draw data, save MTheories and answer questions.
+Choose **Tools > MEBN Learning...**.
 
-**2. Install the plug-in.** Download `unbbayes.learning.mebn-0.2.0-dist.zip` from the
-[mebn-learning release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.2.0), unzip it into the
-`plugins` folder of your UnBBayes folder, and start UnBBayes.
+![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/light/01-start.png#only-light)
+![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
 
-**3. Get the example.** Put the Vehicle Identification MTheory and a population for it in one folder. The
-population names the regions, objects and reports to draw data for: 10 regions, 60 objects and 60 reports. Name it
-after the MTheory, `VehicleIdentification.population.json`, and the dialog fills it in for you:
+The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
+If you have an older program, such as 0.3.1, the card says *mebn-learning can be updated*, and the button is **Update to 0.4.0**.
 
-```sh
-mkdir mebn-learning-demo && cd mebn-learning-demo
-base=https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.2.0
-curl -fLO $base/examples/mebn/VehicleIdentification/VehicleIdentification.ubf
-curl -fLO $base/examples/mebn/VehicleIdentification/VehicleIdentification.owl
-curl -fL -o VehicleIdentification.population.json $base/modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json
-```
+Then click **Choose an MTheory…** and choose `VehicleIdentification.ubf`. If you have an MTheory open in UnBBayes, the window proposes that one. Five steps appear
+on the left.
 
-## 1. Open the dialog
+## 1. Set up: how much data
 
-Choose **Tools > Learn MTheory from data... (preview)**.
+Click **Choose a population file…** and choose the one with 400 objects. Then type `7` as the **Seed**. The same seed gives the same data, so your numbers will be
+those of this page.
 
-![The Tools menu open, with the item Learn MTheory from data... (preview)](../assets/tutorials/mebn-learning-gui/light/01-tools-menu.png#only-light)
-![The Tools menu open, with the item Learn MTheory from data... (preview)](../assets/tutorials/mebn-learning-gui/dark/01-tools-menu.png#only-dark)
+![Set up: the model with 7 attributes and 8 arcs, 400 objects, seed 7](../assets/tutorials/mebn-learning-gui/light/02-setup.png#only-light)
+![Set up: the model with 7 attributes and 8 arcs, 400 objects, seed 7](../assets/tutorials/mebn-learning-gui/dark/02-setup.png#only-dark)
 
-If a MEBN window is selected, its MTheory is filled in. Otherwise click **Browse...** next to **Original MTheory (.ubf)**
-and choose `VehicleIdentification.ubf`. The population next to it is filled in too.
+The page already says what to expect: the model has 8 arcs, and the learner can express 6 of them. **Which 2 can't it express, and why?** names the others. For
+example, the speed of an object depends on its own speed a moment before, and the learner has no arc from an attribute to itself.
 
-## 2. Fill in the run
+The run gets a new folder next to the model. It never writes over another run.
 
-![The dialog: the MTheory, the population, seed 7, the run folder, and mebn-learning found on the PATH](../assets/tutorials/mebn-learning-gui/light/02-dialog.png#only-light)
-![The dialog: the MTheory, the population, seed 7, the run folder, and mebn-learning found on the PATH](../assets/tutorials/mebn-learning-gui/dark/02-dialog.png#only-dark)
+Click **Draw data and learn**.
 
-- **Seed:** type `7`. The same MTheory, population and seed give the same data, the same learned MTheory and the
-  same report, so you can check your run against this page.
-- **Run folder:** the default is `VehicleIdentification-learned-seed7` next to the MTheory. It must not exist or must
-  be empty: a run never writes over another.
-- **mebn-learning program:** leave it empty. The line under it says where the program was found on the PATH. If it
-  isn't found, a message gives the install command; you can also choose the program with **Browse...**.
+## 2. Learn: wait a little
 
-## 3. Run it
+The page shows four steps: draw the data, learn, write the MTheory, and compare it with the original. This took a little more than a minute, most of it for the
+comparison. You can stop with **Cancel**, and go on with the same run later.
 
-Click **Run**. The program's output appears in the dialog while it draws the data, learns, saves the learned
-MTheory and writes the report. **Cancel** stops the program and everything it started. On this example the run
-took under a minute; most of it is the five questions, each asked of both MTheories.
+![Learn: the check finished, 4 of 6 arcs recovered, with the time of each step](../assets/tutorials/mebn-learning-gui/light/03-learn.png#only-light)
+![Learn: the check finished, 4 of 6 arcs recovered, with the time of each step](../assets/tutorials/mebn-learning-gui/dark/03-learn.png#only-dark)
 
-![The dialog after the run: the command, the line wrote .../report.md: 6 arcs compared, and Done](../assets/tutorials/mebn-learning-gui/light/03-run.png#only-light)
-![The dialog after the run: the command, the line wrote .../report.md: 6 arcs compared, and Done](../assets/tutorials/mebn-learning-gui/dark/03-run.png#only-dark)
+When it ends, the last step opens by itself, because it has the result. We'll read it first and then go back.
 
-The last line of the output is the program's summary:
+## 5. Compare: how close it got
 
-```text
-wrote .../VehicleIdentification-learned-seed7/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
-```
+![Compare: 4 of 6 arcs recovered, 3 differences](../assets/tutorials/mebn-learning-gui/light/04-compare.png#only-light)
+![Compare: 4 of 6 arcs recovered, 3 differences](../assets/tutorials/mebn-learning-gui/dark/04-compare.png#only-dark)
 
-!!! tip "It says 3 failed instead of 1 failed?"
-    That happens on a computer with less than 16 GB of memory. By default Java takes a quarter of the memory, and
-    UnBBayes refuses a question whose tables might not fit in that. The learned MTheory is the same; only the report's
-    questions are affected. To let Java use 4 GB:
+**4 of 6 arcs recovered, 3 differences.** The table says what became of each arc:
+
+- **Recovered:** four arcs are as in the original.
+- **By another path:** the learner found that the terrain counts for the type of the object, but it goes from one to the other through 2 links instead of 1.
+- **Missed:** `Weather → ImageTypeReport`. In 400 reports, the learner didn't find that the weather counts.
+- **Added:** `ObjectType → MTI`. In the original, `MTI` depends on the speed. That is one of the two arcs that the learner can't express, so it used the type of the
+  object, which the speed depends on.
+
+The cards sum up the rest. On average, the learned probabilities are 5% away from the original's, and the answers to five questions are 7% apart. Hold the mouse over such a
+number to see what it means.
+
+**Open both MTheories** shows the original and the learned one in the MEBN editor. **Export report…** saves this page as a web page or as Markdown.
+
+## 3. Review: see what came back
+
+Click **Review** on the left. The picture has the learned model, with a mark on each difference.
+
+![Review: the learned model as a picture, with the marks of the differences](../assets/tutorials/mebn-learning-gui/light/05-review.png#only-light)
+![Review: the learned model as a picture, with the marks of the differences](../assets/tutorials/mebn-learning-gui/dark/05-review.png#only-dark)
+
+Click an attribute to read about it on the right. **List** has the same in rows.
+
+Stay with **ObjectType** and click **Ask about it**.
+
+## 4. Ask: the same question to both
+
+A missing arc sounds bad, but what matters is what the model answers. Here both models answer the same question: *what is object `o1`?*
+
+![Ask: the answers of both models about ObjectType of o1, first without evidence and then with it](../assets/tutorials/mebn-learning-gui/light/06-ask.png#only-light)
+![Ask: the answers of both models about ObjectType of o1, first without evidence and then with it](../assets/tutorials/mebn-learning-gui/dark/06-ask.png#only-dark)
+
+1. **With nothing observed,** the original gives a tracked and a wheeled vehicle the same chance, 45%. The learned model leans to the wheeled one, with 51.9%. The answers are 7% apart.
+2. Click **Ask both models** and wait 10 to 15 seconds. The question is asked again **with evidence**: the values that this run drew near the object. The terrain is very rough
+   and the image shows a tracked vehicle. Now both models are almost sure that it's tracked: 97.7% and 96.2%. The answers are only 2% apart.
+
+So this learned model is weaker when it knows little, and close to the original when it has evidence.
+
+**New question…** asks about another attribute or another thing.
+
+!!! tip "A model gave no answer?"
+    The page says why. If the question is too large, more memory for Java can help. By default Java takes a quarter of your computer's memory. To let it use 4 GB:
 
     1. Close UnBBayes and open a terminal in your UnBBayes folder.
     2. On macOS and Linux, type `export JAVA_TOOL_OPTIONS=-Xmx4g` and then `./unbbayes.sh`. On Windows, in PowerShell,
        type `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"` and then `.\unbbayes.bat`.
-    3. Run the example again, with another run folder.
 
-    The setting counts only for an UnBBayes started from that terminal window, not from its icon. `JAVA_OPTS`, which
-    gives the UnBBayes window itself more memory, doesn't reach the questions. This was tried on a Linux computer with
-    8 GB.
+    The setting counts only for an UnBBayes started from that terminal window, not from its icon.
 
-When the run fails, the dialog says why: the input it couldn't read, a run folder it couldn't write, or the step
-that failed, with that step's log file in the output.
+## Try it with less data
 
-## 4. Compare the two MTheories
+How much did the 400 objects help? Click **Set up**, choose the population with 60 objects, keep the seed, and click **Draw data and learn** again. This time there are 5
+differences. Now go back to **Set up**:
 
-When the run is done, UnBBayes opens three windows: the original MTheory (`original.ubf`, a copy of yours), the
-learned one (`learned/learned.ubf`), and the comparison report below them. Click **Close** to put the dialog away.
+![Set up: What more data buys, with 60 objects and with 400](../assets/tutorials/mebn-learning-gui/light/07-more-data.png#only-light)
+![Set up: What more data buys, with 60 objects and with 400](../assets/tutorials/mebn-learning-gui/dark/07-more-data.png#only-dark)
 
-![The original and the learned MTheory side by side, and the comparison report below them](../assets/tutorials/mebn-learning-gui/light/04-results.png#only-light)
-![The original and the learned MTheory side by side, and the comparison report below them](../assets/tutorials/mebn-learning-gui/dark/04-results.png#only-dark)
+**What more data buys** lists your runs on this model:
 
-The learned MTheory has one MFrag per learned attribute, named after the entity and the attribute
-(`Object__Location_MFrag`, for example). Its first table in the report compares the arcs:
+| Objects | Arcs recovered | Probabilities |
+|---|---|---|
+| 60 | 3 of 6 | 13% away |
+| 400 | 4 of 6 | 5% away |
 
-| in both | missing | added | reversed | other path |
-|---|---|---|---|---|
-| 3 | 2 | 2 | 0 | 1 |
+With more data, the learned probabilities come much closer, and one more arc comes back. One run per size is a hint and not a proof: click **New seed** and
+run each size a few times.
 
-Three arcs of the original were learned as they are. `ObjectType ← TerrainType` was learned through another path,
-two were missed, and two were added that the original doesn't have. Scroll down for the tables (how far each learned
-table is from the original's) and the five questions asked of both MTheories. Your report should have these same
-numbers; [Read the report](mebn-learning-headless.md#3-read-the-report) explains each part.
+## What to take with you
 
-The learned MTheory is a model like any other: select its window and ask it a question, as in
-[A first MEBN model and query](mebn.md). Every file of the run is in the run folder: the drawn data, the learned
-theory, the report as Markdown (`report.md`) and as data (`report.json`).
+1. **Look at the answers, not only at the arcs.** A model with another structure can give nearly the same answers.
+2. **Know what the learner can't express.** No amount of data brings those arcs back.
+3. **Check before you trust.** A check with a population as large as your own tables shows what to expect from that much data.
 
-**Known limit.** In the MEBN window, many strong findings that contradict each other can give a wrong answer with no
-error, and very many findings that agree can show NaN or zeros instead of an answer ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The report's questions have no findings.
+**With a model of your own,** choose its `.ubf` and a population for it.
+[sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/sampling.md) says how to write one. Keep it small at first.
 
-## Next steps
+**Known limit, only with an UnBBayes before 4.51.1.** In the MEBN window, many strong findings that contradict each other can give a wrong
+answer with no error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). A newer UnBBayes doesn't have this problem.
 
-- [Learn an MTheory from data, end to end, without a window](mebn-learning-headless.md): the same run from a
-  terminal, and questions of your own with findings.
-- Your own MTheory: give the dialog another `.ubf` and a population for it. The population names each entity type's
-  instances and gives the relations the contexts read;
-  [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/sampling.md)
-  has the rules. Keep it small at first.
+More about the numbers: [the same with commands](mebn-learning-headless.md#3-read-the-report) explains each part of the report.

@@ -14,7 +14,7 @@ def _feature_text(schema, child: str, f: dict) -> str:
     agg = f["agg"]
     name = {
         "VALUE": "value",
-        "MODE": "most frequent value",
+        "MODE": "most common value",
         "ANY": f"any instance in state {agg[1] if len(agg) > 1 else ''}",
     }[agg[0]]
     return f"{name} of {f['attr']} via {describe_path(schema, etype, path)}"

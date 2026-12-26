@@ -1,11 +1,8 @@
 # Learn an MTheory from your own data in the UnBBayes window
 
 <!-- #3025. Pictures and numbers: tools/docs-screenshots/MebnLearningOwnData.java, which presses the window's own buttons on python/mebn-learning/examples/flights.
-     python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program. -->
-
-!!! note "Coming in MEBN Learning 0.3.0"
-    This page describes a version that isn't released yet. The numbers may still
-    change before the release.
+     python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program.
+     Part 7: tools/docs-screenshots/MebnLearningMostCommon.java, on python/mebn-learning/examples/towns. -->
 
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
@@ -18,17 +15,20 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 You can do the same with commands: [Learn an MTheory from your own data, without a window](mebn-learning-own-data.md). Both give the
 same model and the same numbers.
 
+Did **Help** bring you here from *Check the learner*? That part has a page of its own: [Check the learner on a model you know](mebn-learning-gui.md).
+
 ## What you need
 
-1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in 1.22.0 or later ([Install](../get-started/install.md)).
-2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.0-dist.zip` from the release *mebn-learning 0.3.0* on
-   [UnBBayes' releases page](https://github.com/UnBBayes/unbbayes/releases). Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes.
+1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
+   has an older one, such as `unbbayes.prs.mebn-1.24.0`, unzip the new one there and delete the older folder.
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.4.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
+   Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
 3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
    program, which UnBBayes installs with it.
 4. **The example's tables.** Make a folder named `flights` and save these three files in it:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/planes.csv) and
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/planes.csv) and
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/weather.csv).
    If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
 
 The tables are real: flights that left New York's three airports in 2013.
@@ -56,6 +56,11 @@ Choose **Tools > MEBN Learning...**.
 ![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
 
 The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
+If you have an older program, such as 0.3.1, the card says *mebn-learning can be updated*, and the button is **Update to 0.4.0**.
+
+**Do you only want to look around?** Click **Try example tables**. It copies a small set of tables to the folder `.unbbayes/mebn-learning-examples/vehicles` in
+your home folder, and opens them: 400 objects, with the regions they are in and the reports about them. A program made them up from the *Vehicle
+Identification* model. They aren't the flights of this tutorial, so your numbers will differ from the ones below.
 
 Then click **Choose a folder of tables…** and choose your `flights` folder. Six steps appear on the left. We'll go through them in order.
 
@@ -87,8 +92,8 @@ If a proposed link were wrong, you would click **Remove** beside it first.
 Real tables have gaps, and each card is about one of them. The usual choice is already picked, and we keep them all. An empty value, for
 instance, becomes a value of its own, *missing*.
 
-Do read the card on the right, **Who is left out of flights**. A flight whose plane isn't in `planes.csv` is left out, and that costs us 1,061 of
-the 6,736 flights. They aren't just any flights: 91% of them have the airline *other*, which stands for the smaller airlines of our tables. Most are
+Do read the card on the right, **Who is left out of flights**. A flight is left out when its plane isn't in `planes.csv` or its weather isn't in
+`weather.csv`. That costs us 1,061 of the 6,736 flights: 1,034 have no plane, and the other 27 have no weather. They aren't just any flights: 91% of them have the airline *other*, which stands for the smaller airlines of our tables. Most are
 flights of Envoy (`MQ`) and American (`AA`). So **this model can't say much about Envoy**. We accept that here and remember it.
 
 Click **Continue to Columns**.
@@ -107,7 +112,7 @@ these 16 columns:
 | flights | `sched_dep_time`, `minute`, `sched_arr_time`, `flight` | They say the same as another column (we keep `hour`), or only number something |
 | flights | `month`, `day` | Parts of the date. The model can't have learned anything about a month it has never seen |
 | weather | `month`, `day`, `hour` | The same |
-| weather | `wind_gust` | Almost empty |
+| weather | `wind_gust` | Mostly empty: 4,720 of 6,178 rows |
 | planes | `speed` | Almost empty |
 
 With the first five, the model would look excellent and be useless, because you want the answer before the plane leaves.
@@ -121,6 +126,8 @@ At the bottom it now says *20 columns to learn, from 3 tables*. If your number d
   In your own tables, drag a row to move it.
 - **The model works with a few values for each column,** not with every number. The line under each column says which. A number is cut into up to three
   groups, and a category with many values keeps the five most frequent. The rest become *other*.
+- **A column of a key starts unticked.** Scroll to the first rows of `weather`. Under `origin`, the airport, it says *Part of the key. flights.origin points here.*
+  A tick there would also let the flights depend on the airport. We leave it unticked here, so that your numbers match this page.
 
 Click **Learn**.
 
@@ -196,6 +203,12 @@ Select an arc to see what supports it. Three to look at:
 The table on the right shows what the model learned. When there was no rain, 13% of the flights up to 10 o'clock were late, and 33% of those after 16 o'clock. That makes
 sense, and so does the arc from the rain. But the page says that **high support alone isn't enough**, and it's right: the test didn't confirm it.
 
+Below the arcs it says *The most common value wasn't tried on every link. Show where* Click it to see the reason: a flight has up to 12 other flights of its plane here, too many for a
+table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows what this value is for.
+
+![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
+![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/dark/07-review-not-tried.png#only-dark)
+
 **Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
 
 ??? tip "Remove an arc that makes no sense"
@@ -232,12 +245,53 @@ Now ask the same about flight `287351`. It was due to leave JFK at 18:00 on a da
 Both flights were in fact late. A 33.5% chance doesn't mean *on time*: it means one in three. And *Calculated exactly* is about the arithmetic, not about the model. The
 card at the top repeats what Quality said about `late`.
 
+## 7. When most of the rows matter
+
+*New in version 0.4.0.*
+
+One plane has one maker. But one town has many houses, and then "the paint of its houses" isn't one value. The learner has two ways to look at them: whether **at least one**
+house is blue, and what the **most common** paint is. A small example shows the difference. Make a folder named `towns` and save these two files in it:
+[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/town.csv) and
+[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/house.csv). They are made up, so we know the rule: in a cold climate, a town has the style
+of the paint that most of its houses have. In a hot one, it is white.
+
+1. Click **Start page**, and open the folder `towns` under **Learn from your data**. Two tables need a key. Click **Use this key** for both: `id` is right, and so is the link from `house` to `town`.
+2. On **Columns**, drag `paint` to the top. A column can only depend on those above it, and here the paint of the houses comes before the style of the town.
+3. Click **Learning settings…**. *Also try the most common value of linked rows* is ticked already. Click **Cancel**, and then **Learn**.
+
+![Learning settings, with the most common value of linked rows ticked](../assets/tutorials/mebn-learning-own-data/light/09-settings.png#only-light)
+![Learning settings, with the most common value of linked rows ticked](../assets/tutorials/mebn-learning-own-data/dark/09-settings.png#only-dark)
+
+On **Review**, select the arc from `paint` to `style`:
+
+![Review: the style of a town for each most common paint of its houses](../assets/tutorials/mebn-learning-own-data/light/10-most-common.png#only-light)
+![Review: the style of a town for each most common paint of its houses](../assets/tutorials/mebn-learning-own-data/dark/10-most-common.png#only-dark)
+
+- **The sign *most*** says that this arc takes the most common value of many rows. An arc that asks for *at least one* has the sign *≥1*.
+- **The table has a row for each most common paint.** In a cold town where most houses are red, the style is red with 94%.
+- **The last row is for a town without houses.** This data has none, so the model knows nothing about them: 0 cases, and 33% for each style.
+- **If two paints are equally common, the first in the table counts.** On **Ask**, choose `style` and type `t12`: it has three blue houses, three white ones and a red one. The model takes blue, and says *blue, 99.8%*.
+
+**Would *at least one* have done?** Go back to **Columns**, untick the box under **Learning settings…** and learn again. The model now asks whether at least one house is blue. When one is, a cold town is blue with only 69%. On **Quality**, the gain of
+`style` falls from 0.83 to 0.44.
+
+Your own tables rarely come with a known rule. So compare on **Quality**, and expect no difference when the most common value doesn't matter, as with our flights.
+
+!!! note "Learned with an earlier version?"
+    A new model from the same tables can differ from one that version 0.3 learned, because the learner now has more to choose from. A model that you saved stays as it is. To learn as before, untick
+    *Also try the most common value of linked rows*.
+
+!!! note "When you open such a model in the MEBN editor"
+    - **It needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with *'if' or '[' expected, but found 'l'*. Update the plug-in then. If you give the file to somebody else, tell them, too: *Review* says it beside **Save as…**, and so does `report.md`.
+    - **You can add houses to a town, up to a limit.** With 3 paints, the learner uses the most common value for up to 11 houses in a town. With a few more, UnBBayes may still answer, and rightly. With many
+      more, it says at once that the table *would have* too many *cells*, and gives no answer.
+
 ## What to take with you
 
 1. **Leave out what you wouldn't know in time.** With the departure delay left in, the model would look good at finding late flights, and be useless.
 2. **Look at who is left out.** Ours knows almost nothing about Envoy.
 3. **Read Quality before Review,** and look for the column that you care about, not at the title.
 4. **A weak result is a result.** Better columns, such as the airport or the delay of the plane's flight before, may do more than another try with
-   the same ones.
+   the same ones. For the airport, go back to **Columns**, tick `origin` of `weather` and learn again.
 
 More about each step: [the same tutorial with commands](mebn-learning-own-data.md) explains the files of a run and its report.

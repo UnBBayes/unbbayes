@@ -25,7 +25,17 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, UNEXPECTED, Cancelled, Progress, cancellable
+from .progress import (
+    BAD_INPUT,
+    CANNOT_WRITE,
+    OVER_LIMIT,
+    STEP_FAILED,
+    UNEXPECTED,
+    Cancelled,
+    Progress,
+    cancellable,
+    end_with_starter,
+)
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -272,6 +282,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--test-periods", type=int, metavar="N", help="how many of them, the last ones, are the test (default: a third)"
     )
     ld.add_argument("--max-parents", type=int, choices=(2, 3), default=2, help="most parents of a column (default 2)")
+    ld.add_argument(
+        "--most-common",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="also try the most common value of the related rows, where UnBBayes can hold it (default: yes)",
+    )
     ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
     ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
     ld.add_argument(
@@ -479,6 +495,18 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     a.add_argument("--out", type=Path, required=True, help="the answer, or with --list the list, JSON (docs/ask.md)")
     _java_options(a)
+
+    b = sub.add_parser(
+        "ask-both",
+        help="ask the original and the learned model of an e2e run the same question (needs Java; docs/ask-both.md)",
+    )
+    b.add_argument("run_dir", type=Path, help="the folder of a finished e2e run")
+    b.add_argument("--node", required=True, help="what to ask about: an attribute by its name in the original model")
+    b.add_argument("--entity", required=True, help="which one, by its name in the population")
+    b.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each question")
+    b.add_argument("--timeout-ms", type=int, default=None, help="time limit of each question")
+    b.add_argument("--out", type=Path, required=True, help="the answers, JSON")
+    _java_options(b)
 
     j = sub.add_parser(
         "setup-java",
@@ -839,6 +867,7 @@ def import_warnings(folder: Path) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code."""
+    end_with_starter()
     args = _build_parser().parse_args(argv)
     if args.command not in STOP_THEIR_JAVA:
         return _run_command(args)
@@ -851,7 +880,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 # Asked to stop, these stop their Java too (#3463). e2e, learn and learn-data have progress events, and do it themselves
-STOP_THEIR_JAVA = ("ask", "compare", "export", "query")
+STOP_THEIR_JAVA = ("ask", "ask-both", "compare", "export", "query")
 
 
 def _run_command(args) -> int:
@@ -932,6 +961,23 @@ def _run_command(args) -> int:
                 *question, args.max_rows, args.classpath, args.java, changed=args.known, before=args.before
             )
             print(ask.line(answer))
+        elif args.command == "ask-both":
+            from mebn_learning import askboth
+
+            print(
+                askboth.line(
+                    askboth.ask_file(
+                        args.run_dir,
+                        args.node,
+                        args.entity,
+                        args.out,
+                        args.classpath,
+                        args.java,
+                        args.max_cells,
+                        args.timeout_ms,
+                    )
+                )
+            )
         elif args.command == "setup-java":
             from mebn_learning import bridge
 
@@ -1001,6 +1047,7 @@ def _run_command(args) -> int:
                 dates=learndata.Dates(args.date, args.period, args.test_periods),
                 go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,
+                most_common=args.most_common,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

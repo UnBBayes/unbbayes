@@ -36,7 +36,7 @@
 #   Turn it on: a preview like any other, whose promotion turns sign-in on for everybody. GRACE_END is when networks from
 #   before accounts stop opening by their link. PRIVACY_NOTICE=/privacy is the notice in the program (#3830); without
 #   it the site would set cookies and have no cookie bar. Later previews keep sign-in as it is on the live service:
-#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy \
+#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy \
 #       ACCOUNT_PURGE=delete deploy/cloudrun/deploy.sh
 #   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or to show /privacy before sign-in goes on.
 #   It can also be the whole https address of a notice somewhere else.
@@ -99,7 +99,7 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
     exit 1
   fi
   if ! [[ "$GRACE_END" =~ ^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$ ]]; then
-    echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T00:00:00Z, not \"$GRACE_END\"." >&2
+    echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T12:00:00Z, not \"$GRACE_END\"." >&2
     exit 1
   fi
   if [ -z "$PRIVACY_NOTICE" ]; then
@@ -501,9 +501,10 @@ in_file() {
   echo "$value"
 }
 if [ -n "$PREVIEW" ]; then
-  # How many people fit belongs to the release, not to the revision that is live now (#3592): from service.yaml each time.
+  # How many people (#3592) and networks (#4056) fit belongs to the release, not to the revision that is live now: from
+  # service.yaml each time.
   concurrency="$(awk '$1 == "containerConcurrency:" { print $2; exit }' deploy/cloudrun/service.yaml)"
-  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT; do
+  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT UNBBAYES_WEB_LIMITS_NETWORKS; do
     value="$(in_file "$name")"
     set_to "$name" "$value"
   done
@@ -668,6 +669,8 @@ if [ -n "$GATE" ]; then
   password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
   IMAGE="$IMAGE" GATE_URL="$gate_url" GATE_ACCOUNT="$GATE_ACCOUNT" GATE_PASSWORD="$password" \
     envsubst '${IMAGE} ${GATE_URL} ${GATE_ACCOUNT} ${GATE_PASSWORD}' < deploy/cloudrun/service-gate.yaml > "$rendered"
+  # Cloud Run checks the setup first and changes nothing: only it knows all of its rules (#4035).
+  cloud run services replace "$rendered" --project "$PROJECT" --region "$REGION" --dry-run
   cloud run services replace "$rendered" --project "$PROJECT" --region "$REGION"
   cloud run services add-iam-policy-binding "$GATE_SERVICE" --project "$PROJECT" --region "$REGION" \
     --member=allUsers --role=roles/run.invoker >/dev/null

@@ -61,6 +61,14 @@ public class LoadWarning implements Serializable {
 	 * Arguments: node. */
 	public static final String DNE_PROBS_MISSING = "dne.probs.missing";
 
+	/** {@link #getCode()}: nodes of a .dne file have names for their states and also number ranges ("levels"): the names are used (#4118).
+	 * Arguments: number of nodes, the nodes (joined), how many of them have another number of names than ranges, those nodes (joined). */
+	public static final String DNE_RANGES_LEFT_OUT = "dne.ranges.leftOut";
+
+	/** {@link #getCode()}: nodes of a .dne file have evidence, which isn't set (#4118).
+	 * Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EVIDENCE_LEFT_OUT = "dne.evidence.leftOut";
+
 	/** {@link #getCode()}: HUGIN-specific declarations (HR_...) of .net nodes were ignored (#120).
 	 * Arguments: number of nodes, the nodes (joined), the names of the declarations (joined). */
 	public static final String NET_HUGIN_DECLARATIONS_IGNORED = "net.huginDeclarations.ignored";

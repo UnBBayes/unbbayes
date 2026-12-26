@@ -23,12 +23,12 @@ import unbbayes.draw.CanvasPalette;
 
 /**
  * Chooses one of a few views of the same document, such as <i>Model</i> and <i>Beliefs</i> (Core 5.0, #2981). One
- * view is always chosen. A view can be off for now, with a tooltip that says why.
+ * view is chosen, or none if what is shown is none of them. A view can be off for now, with a tooltip that says why.
  * <p>
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
  * thread, like every Swing component.
  * <p>
- * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
+ * <b>Not yet public API:</b> in Core 4.x only the choice <i>Values</i> of a node uses it (#2804), and it may change until MEBN 2.0 ships.
  */
 public class ViewSwitch extends PartRow {
 
@@ -38,6 +38,7 @@ public class ViewSwitch extends PartRow {
 	private static final int INSIDE = 3;
 
 	private final List<View> views = new ArrayList<View>();
+	private final ButtonGroup group = new ButtonGroup();
 	private int selected;
 
 	/**
@@ -53,7 +54,6 @@ public class ViewSwitch extends PartRow {
 		}
 		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
 		setOpaque(false);
-		ButtonGroup group = new ButtonGroup();
 		for (String name : names) {
 			final int index = views.size();
 			View view = new View(name);
@@ -67,7 +67,7 @@ public class ViewSwitch extends PartRow {
 		applyTheme();
 	}
 
-	/** @return the index of the view that is chosen */
+	/** @return the index of the view that is chosen, or -1 for none */
 	public int getSelectedIndex() {
 		return selected;
 	}
@@ -85,6 +85,12 @@ public class ViewSwitch extends PartRow {
 				listener.stateChanged(event);
 			}
 		}
+	}
+
+	/** Chooses no view, because what is shown is none of them. The listeners aren't told, as nothing else changes. */
+	void selectNone() {
+		group.clearSelection();
+		selected = -1;
 	}
 
 	/**

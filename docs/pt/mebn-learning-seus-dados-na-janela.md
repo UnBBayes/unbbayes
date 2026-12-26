@@ -1,11 +1,8 @@
 # Aprender uma MTheory dos seus dados na janela do UnBBayes
 
 <!-- #3025. Figuras e números: tools/docs-screenshots/MebnLearningOwnData.java, que aperta os botões da própria janela com os dados de
-     python/mebn-learning/examples/flights. O python/mebn-learning/tests/test_tutorial_own_data.py compara os números desta página, e os da inglesa, com uma execução do programa. -->
-
-!!! note "Chega no MEBN Learning 0.3.0"
-    Esta página descreve uma versão que ainda não foi publicada. Os números ainda podem mudar antes da
-    publicação.
+     python/mebn-learning/examples/flights. O python/mebn-learning/tests/test_tutorial_own_data.py compara os números desta página, e os da inglesa, com uma execução do programa.
+     Parte 7: tools/docs-screenshots/MebnLearningMostCommon.java, com python/mebn-learning/examples/towns. -->
 
 Você tem tabelas que apontam umas para as outras, como voos, os aviões que os fizeram e o clima na hora da partida. Este
 tutorial aprende uma **MTheory** com essas tabelas: um modelo probabilístico de todas elas juntas, que o UnBBayes abre e
@@ -18,17 +15,20 @@ A pergunta a que queremos chegar: **um voo vai chegar com 15 minutos de atraso o
 Você pode fazer o mesmo com comandos: [Aprender uma MTheory dos seus dados, sem janela](mebn-learning-seus-dados.md). Os dois caminhos dão o mesmo
 modelo e os mesmos números.
 
+O botão **Ajuda** trouxe você aqui a partir de *Testar o aprendiz*? Essa parte tem uma página própria: [Testar o aprendiz em um modelo que você conhece](mebn-learning-na-janela.md).
+
 ## O que você precisa
 
-1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN 1.22.0 ou mais novo ([Instalar](instalar.md)).
-2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.3.0-dist.zip` da versão *mebn-learning 0.3.0*, na
-   [página de versões do UnBBayes](https://github.com/UnBBayes/unbbayes/releases). Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes.
+1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
+   `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.24.0`, descompacte o novo nela e apague a pasta do antigo.
+2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.4.0-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
+   Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se você tem a 0.2.0, apague antes a pasta `unbbayes.learning.mebn-0.2.0` que está nela.
 3. **O [uv](https://docs.astral.sh/uv/getting-started/installation/),** um instalador gratuito de programas em Python. Quem aprende é um pequeno
    programa separado, que o UnBBayes instala com ele.
 4. **As tabelas do exemplo.** Crie uma pasta chamada `flights` e salve nela estes três arquivos:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/planes.csv) e
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/planes.csv) e
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/weather.csv).
    Se o navegador mostrar o texto em vez de salvar, use *Salvar página como* e mantenha o nome.
 
 Os dados são reais: voos que saíram dos três aeroportos de Nova York em 2013.
@@ -56,6 +56,11 @@ Escolha **Ferramentas > Aprendizado MEBN...**.
 ![A página inicial: Aprender dos seus dados e Testar o aprendiz](../assets/tutorials/mebn-learning-own-data-pt/dark/01-start.png#only-dark)
 
 Na primeira vez, um cartão diz que falta o programa que aprende. Clique em **Instalar** e espere o cartão sumir.
+Se você tem um programa mais antigo, como o 0.3.1, o cartão diz *O mebn-learning pode ser atualizado*, e o botão é **Atualizar para o 0.4.0**.
+
+**Só quer dar uma olhada?** Clique em **Experimentar tabelas de exemplo**. Ele copia um conjunto pequeno de tabelas para a pasta
+`.unbbayes/mebn-learning-examples/vehicles`, na sua pasta pessoal, e as abre: 400 objetos, com as regiões onde estão e os laudos sobre eles. Um programa as
+gerou a partir do modelo *Vehicle Identification*. Elas não são os voos deste tutorial, então os seus números vão ser diferentes dos que aparecem abaixo.
 
 Depois clique em **Escolher uma pasta de tabelas…** e escolha a sua pasta `flights`. Seis passos aparecem à esquerda. Vamos segui-los em ordem.
 
@@ -88,8 +93,8 @@ Se uma ligação proposta estivesse errada, você clicaria antes em **Remover**,
 Tabelas reais têm falhas, e cada cartão trata de uma delas. A escolha usual já está marcada, e ficamos com todas. Um valor vazio, por exemplo, vira um
 valor próprio, *missing* (ausente).
 
-Leia, sim, o cartão da direita, **Quem fica de fora de flights**. Um voo cujo avião não está em `planes.csv` fica de fora, e isso nos custa 1.061 dos 6.736
-voos. Não são voos quaisquer: 91% deles têm a companhia *other* (outras), que reúne as companhias menores das nossas tabelas. A maioria são voos da Envoy (`MQ`) e
+Leia, sim, o cartão da direita, **Quem fica de fora de flights**. Um voo fica de fora quando o seu avião não está em `planes.csv` ou o seu clima não
+está em `weather.csv`. Isso nos custa 1.061 dos 6.736 voos: 1.034 não têm avião, e os outros 27 não têm clima. Não são voos quaisquer: 91% deles têm a companhia *other* (outras), que reúne as companhias menores das nossas tabelas. A maioria são voos da Envoy (`MQ`) e
 da American (`AA`). Então **este modelo não pode dizer muito sobre a Envoy**. Aqui aceitamos isso e não esquecemos.
 
 Clique em **Continuar para Colunas**.
@@ -108,7 +113,7 @@ meses **seguintes**, como no uso real. Duas tabelas têm datas, e para a nossa p
 | flights | `sched_dep_time`, `minute`, `sched_arr_time`, `flight` | Dizem o mesmo que outra coluna (ficamos com `hour`), ou só numeram algo |
 | flights | `month`, `day` | Partes da data. O modelo não pode ter aprendido nada sobre um mês que nunca viu |
 | weather | `month`, `day`, `hour` | O mesmo |
-| weather | `wind_gust` | Quase vazia |
+| weather | `wind_gust` | Vazia na maior parte: 4.720 de 6.178 linhas |
 | planes | `speed` | Quase vazia |
 
 Com as cinco primeiras, o modelo pareceria excelente e seria inútil, porque você quer a resposta antes de o avião sair.
@@ -122,6 +127,9 @@ Embaixo agora aparece *20 colunas a aprender, de 3 tabelas*. Se o seu número fo
   queremos. Nas suas tabelas, arraste uma linha para mudá-la de lugar.
 - **O modelo trabalha com poucos valores para cada coluna,** não com cada número. A linha embaixo de cada coluna diz quais. Um número é cortado em até três
   grupos, e uma categoria com muitos valores mantém os cinco mais frequentes. Os demais viram *other* (outros).
+- **Uma coluna de uma chave começa desmarcada.** Role até as primeiras linhas de `weather`. Embaixo de `origin`, o aeroporto, aparece *Faz parte da chave.
+  flights.origin aponta para cá.* Com uma marca ali, os voos também poderiam depender do aeroporto. Aqui a deixamos desmarcada, para que os seus números batam com
+  os desta página.
 
 Clique em **Aprender**.
 
@@ -197,6 +205,12 @@ Selecione um arco para ver o que o apoia. Três que vale a pena olhar:
 A tabela da direita mostra o que o modelo aprendeu. Sem chuva, 13% dos voos até as 10 horas atrasaram, e 33% dos voos depois das 16 horas. Isso faz sentido, e
 o arco da chuva também. Mas a página diz que **só o apoio alto não basta**, e tem razão: o teste não confirmou.
 
+Abaixo dos arcos, a página diz *O valor mais comum não foi tentado em todas as ligações. Mostrar onde* Clique ali para ver o motivo: aqui um voo tem até 12 outros voos do mesmo avião, demais para uma
+tabela com um lugar para cada um. A [parte 7](#7-quando-importa-a-maioria-das-linhas) mostra para que serve esse valor.
+
+![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/light/07-review-not-tried.png#only-light)
+![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/dark/07-review-not-tried.png#only-dark)
+
 **Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes.
 
 ??? tip "Remover um arco que não faz sentido"
@@ -233,12 +247,53 @@ Agora pergunte o mesmo sobre o voo `287351`. Ele deveria sair do JFK às 18h de 
 Os dois voos de fato atrasaram. Uma chance de 33,5% não quer dizer *no horário*: quer dizer um em cada três. E *Calculada exatamente* fala da conta, não do
 modelo. O cartão do alto repete o que a Qualidade disse sobre `late`.
 
+## 7. Quando importa a maioria das linhas
+
+*Novo na versão 0.4.0.*
+
+Um avião tem um fabricante só. Mas uma cidade tem muitas casas, e então "a cor das casas" não é um valor só. O aprendiz tem dois modos de olhar para elas: se **ao menos uma**
+casa é azul, e qual é a cor **mais comum**. Um exemplo pequeno mostra a diferença. Crie uma pasta chamada `towns` e salve nela estes dois arquivos:
+[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/town.csv) (as cidades) e
+[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/house.csv) (as casas). Eles foram inventados, por isso conhecemos a regra: no clima frio (`cold`), o estilo da cidade
+(`style`) é a cor (`paint`) que a maioria das casas tem. No quente (`hot`), é branco (`white`).
+
+1. Clique em **Página inicial** e abra a pasta `towns` em **Aprender dos seus dados**. Duas tabelas precisam de uma chave. Clique em **Usar esta chave** nas duas: `id` está certo, e a ligação de `house` para `town` também.
+2. Em **Colunas**, arraste `paint` para o alto. Uma coluna só pode depender das que estão acima dela, e aqui a cor das casas vem antes do estilo da cidade.
+3. Clique em **Configurações do aprendizado…**. *Tentar também o valor mais comum das linhas ligadas* já está marcado. Clique em **Cancelar** e depois em **Aprender**.
+
+![As configurações, com o valor mais comum das linhas ligadas marcado](../assets/tutorials/mebn-learning-own-data-pt/light/09-settings.png#only-light)
+![As configurações, com o valor mais comum das linhas ligadas marcado](../assets/tutorials/mebn-learning-own-data-pt/dark/09-settings.png#only-dark)
+
+Em **Revisar**, selecione o arco de `paint` para `style`:
+
+![Revisar: o estilo de uma cidade para cada cor mais comum das suas casas](../assets/tutorials/mebn-learning-own-data-pt/light/10-most-common.png#only-light)
+![Revisar: o estilo de uma cidade para cada cor mais comum das suas casas](../assets/tutorials/mebn-learning-own-data-pt/dark/10-most-common.png#only-dark)
+
+- **O sinal *+ comum*** diz que este arco usa o valor mais comum de muitas linhas. Um arco que pergunta por *ao menos uma* tem o sinal *≥1*.
+- **A tabela tem uma linha para cada cor mais comum.** Numa cidade fria em que a maioria das casas é vermelha (`red`), o estilo é `red` com 94%.
+- **A última linha é para uma cidade sem casas.** Estes dados não têm nenhuma, então o modelo não sabe nada sobre elas: 0 casos, e 33% para cada estilo.
+- **Se duas cores são igualmente comuns, vale a primeira da tabela.** Em **Perguntar**, escolha `style` e digite `t12`: a cidade tem três casas azuis (`blue`), três brancas e uma vermelha. O modelo usa o azul e diz *blue, 99,8%*.
+
+**Bastaria *ao menos uma*?** Volte a **Colunas**, desmarque a caixa em **Configurações do aprendizado…** e aprenda de novo. O modelo agora pergunta se ao menos uma casa é azul. Quando uma é, uma cidade fria é `blue` com só 69%. Em **Qualidade**, o ganho de
+`style` cai de 0,83 para 0,44.
+
+As suas próprias tabelas raramente vêm com uma regra conhecida. Então compare em **Qualidade**, e não espere diferença quando o valor mais comum não importa, como nos nossos voos.
+
+!!! note "Você aprendeu com uma versão anterior?"
+    Um modelo novo das mesmas tabelas pode ser diferente do que a versão 0.3 aprendeu, porque o aprendiz agora tem mais opções. Um modelo que você salvou fica como está. Para aprender como antes, desmarque
+    *Tentar também o valor mais comum das linhas ligadas*.
+
+!!! note "Quando você abre um modelo assim no editor MEBN"
+    - **Ele precisa do plug-in MEBN 1.25.0 ou mais novo.** A versão 1.24.0 abre o arquivo, mas uma pergunta termina com *'if' or '[' expected, but found 'l'*. Nesse caso, atualize o plug-in. Se você der o arquivo a outra pessoa, avise também: *Revisar* diz isso ao lado de **Salvar como…**, e o `report.md` também.
+    - **Você pode acrescentar casas a uma cidade, até um limite.** Com 3 cores, o aprendiz usa o valor mais comum para até 11 casas numa cidade. Com algumas a mais, o UnBBayes talvez ainda responda, e certo. Com muitas
+      a mais, ele diz logo que a tabela teria células demais (*would have … cells*), e não dá resposta.
+
 ## O que levar daqui
 
 1. **Deixe de fora o que você não saberia a tempo.** Com o atraso da partida, o modelo pareceria bom em achar voos atrasados, e seria inútil.
 2. **Olhe quem fica de fora.** O nosso não sabe quase nada sobre a Envoy.
 3. **Leia Qualidade antes de Revisar,** e procure a coluna que importa para você, não o título.
 4. **Um resultado fraco é um resultado.** Colunas melhores, como o aeroporto ou o atraso do voo anterior do avião, podem ajudar mais do que outra tentativa com
-   as mesmas.
+   as mesmas. Para o aeroporto, volte a **Colunas**, marque `origin` de `weather` e aprenda de novo.
 
 Mais sobre cada passo: [o mesmo tutorial com comandos](mebn-learning-seus-dados.md) explica os arquivos de uma execução e o relatório dela.

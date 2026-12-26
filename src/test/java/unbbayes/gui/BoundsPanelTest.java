@@ -272,6 +272,33 @@ public class BoundsPanelTest {
 		assertTrue(when + ": " + belief + " in [" + lower + ", " + upper + "]", belief >= lower && belief <= upper);
 	}
 
+	/**
+	 * Likelihood evidence that is propagated is in the ranges as it is in the beliefs. It lives in an evidence node, which the
+	 * copy behind the display needs, and which isn't offered as a node to choose (#3972).
+	 */
+	@Test
+	public void likelihoodEvidenceIsInTheBounds() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		String before = call(() -> panel().getShown()).getData().getJSONArray("upper").toString();
+		onEdt(() -> {
+			((TreeVariable) window.getNet().getNode("Test")).addLikeliHood(new float[] { .9f, .01f });
+			window.getController().propagate();
+		});
+		long deadline = System.currentTimeMillis() + WAIT_MS;
+		String now = before;
+		while (now.equals(before) && System.currentTimeMillis() < deadline) { // another thread calculates the ranges
+			Thread.sleep(20);
+			EdtTestSupport.settle();
+			ActionResult shown = call(() -> panel().getShown());
+			now = shown != null && shown.isOk() ? shown.getData().getJSONArray("upper").toString() : before;
+		}
+		assertBeliefInsideItsBounds("after the likelihood evidence");
+		double belief = call(() -> (double) ((TreeVariable) window.getNet().getNode("Disease")).getMarginalAt(0));
+		assertTrue("the belief is above the range without evidence: " + belief, belief > .021);
+		assertEquals("Disease and Test", 2, (int) call(() -> panel().getNodeBox().getItemCount()));
+	}
+
 	/** A "not" finding (Ctrl + double-click) is refused with the reason, never read as a hard finding. */
 	@Test
 	public void aNotFindingIsRefusedByName() throws Exception {
@@ -281,7 +308,7 @@ public class BoundsPanelTest {
 		propagate();
 		ActionResult refused = waitForAnswer(null);
 		assertEquals("bounds_finding_not_hard", refused.getError().getCode());
-		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		assertEquals(BoundsPanel.refusalText(refused, null), call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 
@@ -303,7 +330,12 @@ public class BoundsPanelTest {
 		openAndCompile(file);
 		ActionResult refused = waitForAnswer(null);
 		assertTrue(refused.toString(), refused.getError().getMessage().contains("Size"));
-		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		java.util.ResourceBundle texts = unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		// the window's own words, in its language: the action's sentence is only in English (#4031)
+		String reason = java.text.MessageFormat.format(texts.getString("boundsRefused.number"), "Size");
+		assertEquals(java.text.MessageFormat.format(texts.getString("boundsRefused"), reason),
+				call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 

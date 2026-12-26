@@ -76,7 +76,7 @@ opens with this one:
 |---|---|
 | `.net` | Hugin's own declarations (`HR_...`) were left out; a table is empty; a hierarchy or a quote written by an older version was repaired or cut |
 | `.xml` | the file was read as another version than the one it declares |
-| `.dne` | a `user` block or a solved decision's policy was left out; a node has no `probs`; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know |
+| `.dne` | a `user` block or a solved decision's policy was left out; a node has no `probs`; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know; a node has names for its states and also number ranges (`levels`), and the ranges were left out; a node has `evidence`, which isn't read |
 
 A table reported as empty has to be filled in before you compile the network.
 
@@ -142,13 +142,16 @@ Java, `DneIO.save` writes it: see
 [Open and save other formats with the API](../tutorials/file-formats-tutorial-api.md).
 
 **What is read**: the name of the network, and for each `node` its `title` (as the description), `states`,
-`statetitles`, `parents`, `probs`, `functable`, the `center` of its `visual` block (as the position) and its `kind`,
+`statetitles`, `levels`, `parents`, `probs`, `functable`, the `center` of its `visual` block (as the position) and its `kind`,
 with decision and utility nodes. The rest is ignored, for example comments, fonts and node sets.
 
 **Limits**
 
 - **Netica title nodes** (`kind = CONSTANT`, for example `TITLE1` in `coma.dne`) are loaded as nodes with one state,
   `constant`, and are saved that way in every format.
+- **Number ranges** (`levels`) become the states of a node with `discrete = FALSE` that has no names for its states, for
+  example `0To2`. If the node has names, they are used and the ranges are left out, with a message.
+- **Evidence isn't read.** A message names the nodes that have some.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.
 - **Tables are normalized when saving.** A column that doesn't add up to 1 is written divided by its sum: the

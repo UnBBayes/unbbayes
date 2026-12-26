@@ -56,6 +56,83 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     public void initMarginalList() {
     	marginalList = new float[getStatesSize()];
     }
+
+    /**
+     * Adds a state or option at the end, or removes the last one, and brings the tables of the children along (#4015):
+     * <ul>
+     * <li>a column that still exists keeps its numbers exactly, wherever this node stands among the parents;</li>
+     * <li>a column of a new state gets the average of the other states, for the same states of the other parents.</li>
+     * </ul>
+     * Children without a table, such as decisions and continuous nodes, are left alone.
+     *
+     * @param newSize how many states this node has afterwards
+     * @param change adds or removes the states of this node, and changes nothing in the children
+     * @throws TableTooLargeException if a table would get too large. Nothing has changed then.
+     */
+    protected void changeStates(int newSize, Runnable change) {
+    	int oldSize = getStatesSize();
+    	List<PotentialTable> tables = new ArrayList<PotentialTable>();
+    	List<float[]> numbers = new ArrayList<float[]>();
+    	for (Node child : getChildren()) {
+    		Object function = child instanceof IRandomVariable ? ((IRandomVariable) child).getProbabilityFunction() : null;
+    		if (function instanceof PotentialTable && ((PotentialTable) function).indexOfVariable(this) >= 0) {
+    			PotentialTable table = (PotentialTable) function;
+    			if (newSize > oldSize && oldSize > 0) {
+    				PotentialTable.checkedTableSize((long) table.tableSize() / oldSize * newSize);
+    			}
+    			float[] old = new float[table.tableSize()];
+    			for (int cell = 0; cell < old.length; cell++) {
+    				old[cell] = table.getValue(cell);
+    			}
+    			tables.add(table);
+    			numbers.add(old);
+    		}
+    	}
+
+    	// this node and the parents after it leave each table and come back in the same order, which gives the table its new size
+    	List<List<Node>> removed = new ArrayList<List<Node>>();
+    	for (PotentialTable table : tables) {
+    		List<Node> variables = table.cloneVariables();
+    		List<Node> after = variables.subList(table.indexOfVariable(this), variables.size());
+    		for (int i = after.size() - 1; i >= 0; i--) {
+    			table.removeVariable(after.get(i), true);
+    		}
+    		removed.add(after);
+    	}
+    	change.run();
+    	for (int i = 0; i < tables.size(); i++) {
+    		for (Node variable : removed.get(i)) {
+    			tables.get(i).addVariable(variable);
+    		}
+    		writeBack(tables.get(i), numbers.get(i), oldSize);
+    	}
+    }
+
+    /** Writes the numbers that the table had when this node had that many states. See {@link #changeStates(int, Runnable)}. */
+    private void writeBack(PotentialTable table, float[] old, int oldSize) {
+    	int step = 1; // so many cells lie between a state of this node and the next one
+    	for (int i = 0; i < table.indexOfVariable(this); i++) {
+    		step *= table.getVariableAt(i).getStatesSize();
+    	}
+    	int size = getStatesSize();
+    	boolean payoffs = table.getVariableAt(0).getType() == Node.UTILITY_NODE_TYPE;
+    	for (int cell = 0; cell < table.tableSize(); cell++) {
+    		int state = cell / step % size;
+    		int first = cell / step / size * oldSize * step + cell % step; // the same place, in the first state of this node
+    		double value = 0;
+    		if (state < oldSize) {
+    			value = old[first + state * step];
+    		} else if (oldSize > 0) {
+    			for (int other = 0; other < oldSize; other++) {
+    				value += old[first + other * step];
+    			}
+    			value /= oldSize;
+    		} else if (!payoffs) { // the first state: there is nothing to take an average of
+    			value = 1d / table.getVariableAt(0).getStatesSize();
+    		}
+    		table.setValue(cell, (float) value);
+    	}
+    }
     
     //by young
 	public boolean isMarginalList() 

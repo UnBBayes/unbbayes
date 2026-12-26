@@ -57,10 +57,10 @@ public class LibDAIFactorGraphIO implements BaseIO {
 		SingleEntityNetwork net = (SingleEntityNetwork) graph;
 		
 		// assume quantity of factors is the quantity of cpts (i.e. quantity of nodes)
-		stream.println(net.getNodeCount());
+		stream.println(net.getOwnNodes().size()); // without the nodes of likelihood evidence (#3972)
 		
 		// start filling factors (each factor is supposedly a cpt)
-		for (Node node : net.getNodes()) {
+		for (Node node : net.getOwnNodes()) {
 			if (node == null || !(node instanceof ProbabilisticNode)) {
 				Debug.println(getClass(), node + " is not a probabilistic node. Ignoring...");
 				continue;

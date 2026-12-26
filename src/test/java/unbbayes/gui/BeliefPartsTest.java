@@ -50,6 +50,7 @@ import javax.swing.UIManager;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
@@ -67,7 +68,11 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.PercentText;
 
-/** The parts that show beliefs (#2881, #2989). Nothing here needs a display. */
+/**
+ * The parts that show beliefs (#2881, #2989). Nothing here needs a display. Everything runs on the event thread, as in the program: a scroll
+ * pane also gets events there, and beside a test on another thread they can put the view back where it was (#3936).
+ */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class BeliefPartsTest {
 
 	private LookAndFeel before;
@@ -126,18 +131,20 @@ public class BeliefPartsTest {
 	}
 
 	@Before
-	public void openAsia() throws Exception {
-		before = UIManager.getLookAndFeel();
-		UIManager.setLookAndFeel(new FlatLightLaf());
-		net = (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/asia.net"));
-		net.compile();
-		shown = new Shown();
-		canvas = canvas();
+	public void openAsia() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			before = UIManager.getLookAndFeel();
+			UIManager.setLookAndFeel(new FlatLightLaf());
+			net = (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/asia.net"));
+			net.compile();
+			shown = new Shown();
+			canvas = canvas();
+		});
 	}
 
 	@After
-	public void restoreTheTheme() throws Exception {
-		UIManager.setLookAndFeel(before);
+	public void restoreTheTheme() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> UIManager.setLookAndFeel(before));
 	}
 
 	private BeliefCanvas canvas() {
@@ -562,6 +569,29 @@ public class BeliefPartsTest {
 		assertFalse(viewport.getViewRect().contains(canvas.boxOf(last)));
 		canvas.showNode(last);
 		assertTrue(viewport.getViewRect() + " " + canvas.boxOf(last), viewport.getViewRect().contains(canvas.boxOf(last)));
+	}
+
+	/** The scroll pane isn't laid out again between the two calls, as when a node that was hidden is chosen in a list (#3936). */
+	@Test
+	public void aNodeThatHasJustComeIsBroughtIntoView() {
+		ProbabilisticNetwork wide = wide(23);
+		Node last = wide.getNode("last");
+		canvas.setNodes(Collections.singletonList(wide.getNode("first")), Node::getParentNodes);
+		JScrollPane pane = new JScrollPane(canvas);
+		JViewport viewport = pane.getViewport();
+		pane.setSize(300, 200);
+		layOut(pane);
+		canvas.setNodes(wide.getNodes(), Node::getParentNodes);
+		canvas.showNode(last);
+		layOut(pane);
+		assertTrue(viewport.getViewRect() + " " + canvas.boxOf(last), viewport.getViewRect().contains(canvas.boxOf(last)));
+
+		// and back: a canvas that is smaller again doesn't leave the view behind its end
+		canvas.setNodes(Collections.singletonList(wide.getNode("first")), Node::getParentNodes);
+		canvas.showNode(wide.getNode("first"));
+		layOut(pane);
+		assertEquals(new Point(), viewport.getViewPosition());
+		assertTrue(viewport.getViewRect().contains(canvas.boxOf(wide.getNode("first"))));
 	}
 
 	@Test
