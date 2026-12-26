@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -105,6 +106,10 @@ class NumberEditing {
 	private final Set<Node> asText = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** nodes with states whose table the user fills in, although lines could show it */
 	private final Set<Node> ownTable = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** how many steps the node of {@link #panel} has, or null */
+	private AccuracyPanel accuracy;
+	/** the number whose <i>Accuracy</i> is open and not its distribution, or null */
+	private Node accuracyOf;
 	/** the open tables with all cases */
 	private final Map<Node, CasesWindow> tables = new IdentityHashMap<Node, CasesWindow>();
 	private Question question = this::ask;
@@ -221,6 +226,9 @@ class NumberEditing {
 		if (panel != null) {
 			panel.commit();
 		}
+		if (accuracy != null) {
+			accuracy.commit();
+		}
 		new ArrayList<CasesWindow>(tables.values()).forEach(CasesWindow::commit);
 	}
 
@@ -230,6 +238,14 @@ class NumberEditing {
 			DistributionPanel old = panel;
 			panel = null;
 			old.close();
+		}
+		if (accuracy != null) {
+			AccuracyPanel old = accuracy;
+			accuracy = null;
+			old.commit();
+		}
+		if (next != null && next != accuracyOf) {
+			accuracyOf = null; // another node opens with its distribution; an undo shows no node for a moment
 		}
 		node = next;
 		values.setVisible(isFor(next));
@@ -275,6 +291,34 @@ class NumberEditing {
 		}
 		showLines(shown);
 		return panel;
+	}
+
+	/** @return the tab <i>Accuracy</i> for the node of {@link #setNode}, which must be {@link #isEditableNumber} */
+	JComponent buildAccuracy() {
+		final ProbabilisticNode shown = (ProbabilisticNode) node;
+		accuracy = new AccuracyPanel(shown, steps -> changeSteps(shown, steps));
+		return accuracy;
+	}
+
+	/** The panels are built again for each tab, so this remembers which one the user looks at. */
+	void setAccuracyOpen(Node shown, boolean open) {
+		accuracyOf = open ? shown : null;
+	}
+
+	boolean isAccuracyOpen(Node shown) {
+		return shown != null && shown == accuracyOf && isEditableNumber(shown);
+	}
+
+	/** @return null, or why the steps are as they were */
+	private String changeSteps(ProbabilisticNode number, int steps) {
+		Network network = network();
+		if (network == null || !isEditableNumber(number) || network.getNodes().stream().noneMatch(each -> each == number)) {
+			return null; // it went away with what was typed
+		}
+		NumericPart part = number.getNumericPart();
+		return part.getWantedBins() == steps ? null : window.getGraphPane().recordNumberChange(refresh -> NumericEdit.change(network,
+				Collections.singletonMap(number, NumericPart.numeric(part.getType(), part.getDistribution(), part.getUserEdges(), steps)),
+				resource.getString("accuracyEdit"), refresh));
 	}
 
 	/** Shows what the node has now in the panel, or what is typed and couldn't be applied. Fields that stay keep the focus. */
@@ -568,17 +612,21 @@ class NumberEditing {
 		}
 		if (!marked.isEmpty()) {
 			window.getNetWindowEdition().setStatus(GraphPane.text(marked.size() == 1 ? "distributionMarked" : "distributionsMarked",
-					together(marked)), this::showsUnfinished);
+					namesOf(marked)), this::showsUnfinished);
 		} else if (window.getNetWindowEdition().isOffering()) {
 			window.getNetWindowEdition().setStatus(resource.getString("statusReadyLabel"));
 		}
 	}
 
 	/** @return the first few names: A, B and C */
-	private static String together(List<Node> nodes) {
-		List<String> names = new ArrayList<String>();
-		nodes.stream().limit(NAMED_CHILDREN).forEach(each -> names.add(each.getName()));
-		if (nodes.size() > NAMED_CHILDREN) {
+	private static String namesOf(List<Node> nodes) {
+		return together(nodes.stream().map(Node::getName).collect(Collectors.toList()));
+	}
+
+	/** @return the first few of these names: A, B and C */
+	static String together(List<String> all) {
+		List<String> names = new ArrayList<String>(all.subList(0, Math.min(all.size(), NAMED_CHILDREN)));
+		if (all.size() > NAMED_CHILDREN) {
 			return String.join(", ", names) + " \u2026";
 		}
 		String last = names.remove(names.size() - 1);
@@ -752,7 +800,7 @@ class NumberEditing {
 		ownTable.add(node); // it stays a table, also when all its columns are the same for a while
 		JPanel header = new JPanel(new BorderLayout());
 		List<Node> numbers = TableLines.numbersIn(node);
-		JLabel kept = new JLabel(numbers.isEmpty() ? " " : numbers.size() > 1 ? GraphPane.text("ownTableSeveral", together(numbers))
+		JLabel kept = new JLabel(numbers.isEmpty() ? " " : numbers.size() > 1 ? GraphPane.text("ownTableSeveral", namesOf(numbers))
 				: GraphPane.text("ownTableKeeps", numbers.get(0).getName(), numbers.get(0).getStatesSize()));
 		kept.setName("ownTableKeeps");
 		kept.setBorder(BorderFactory.createEmptyBorder(3, 8, 0, 8));
@@ -817,6 +865,7 @@ class NumberEditing {
 		}
 		for (Node each : new ArrayList<Node>(network.getNodes())) {
 			if (unfinished(each) != null) {
+				accuracyOf = null; // what is wrong stands in the other tab
 				window.getGraphPane().selectAndShow(each);
 				if (panel != null) {
 					panel.getWrongField().requestFocusInWindow();
@@ -950,7 +999,7 @@ class NumberEditing {
 		lines.add(0, resource.getString("goesAway"));
 		lines.add("");
 		if (!marked.isEmpty()) {
-			lines.add(GraphPane.text("linesStayMarked", together(marked), changed.getName()));
+			lines.add(GraphPane.text("linesStayMarked", namesOf(marked), changed.getName()));
 		}
 		lines.add(resource.getString("goesAwayUndo"));
 		return String.join("\n", lines);

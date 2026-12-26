@@ -157,6 +157,8 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 - **Both values equal** is refused: *The two values must be different.*
 - **From text back to points:** the two forms above, and `bernoulli(logistic(…))` for states called *true* and *false*, with one number and a slope that isn't 0. Any other text stays a text.
 
+**The headings** of one's own table have short ends, *54 to 56.2*: less than a tenth of a step from the real end. A limit such as 62.5 stays as it is.
+
 **My own table** fixes the steps of the number above it. The title line says so: *Temperature keeps these 8 steps while this table is here.*
 
 - **From limits to a table and back** no chance changes: the table starts with the numbers of the lines, and columns with the same numbers become one line again. Only a formula asks first, because a table can't bring it back.
@@ -294,6 +296,9 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 ![The same in UnBBayes 4.x, in a tab](../assets/design/numeric-nodes/dark/26-today-accuracy.png#only-dark)
 
 - **Nobody has to open it.** The panel has only one line, *32 calculation steps*.
+- **In 4.53.0** the tab has the size, **Steps** and one sentence. The picture and one's own ends come with piece 5 of the [plan](#plan).
+- **Steps** goes from 1 to 1,000. A number that doesn't fit stays in the field, marked, and the network keeps the steps it had. The tab stays open after *Undo*, and another node opens with its distribution.
+- **Steps is off** when another node has its own table for them, or when the person filled in shares. The sentence says which.
 - **Steps** is the number to fill up to. **A step always ends at** lists the values: the person's own with ×, and those that another node needs without it, with the name of that node.
 - **The title line has the size of the table,** so the price of more steps is visible before it is paid.
 
@@ -303,7 +308,9 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 ![The same in UnBBayes 4.x](../assets/design/numeric-nodes/light/27-today-too-large.png#only-light)
 ![The same in UnBBayes 4.x](../assets/design/numeric-nodes/dark/27-today-too-large.png#only-dark)
 
-**Too large.** The line above the network names the node, its size and the limit. The panel has two ways out, and the button does the first for all nodes involved. It offers the largest of 24, 16, 12 or 8 steps that fits. UnBBayes never takes fewer steps by itself. The network can be saved like this. A network whose tables all fit can still be too large together: then Core's own message for that comes.
+**Too large, in 4.53.0.** A change that makes a table too large isn't done: another number of steps, or a new arc. The message names the node, its size and the limit. For an arc it also says where the steps are. The button that gives all nodes involved fewer steps can come later.
+
+**Too large, in the new window.** The line above the network names the node, its size and the limit. The panel has two ways out, and the button does the first for all nodes involved. It offers the largest of 24, 16, 12 or 8 steps that fits. UnBBayes never takes fewer steps by itself. The network can be saved like this. A network whose tables all fit can still be too large together: then Core's own message for that comes.
 
 ## When something is wrong
 
@@ -476,7 +483,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | A chance is from 0% to 100%. · This line adds up to 110%, not 100%. | Uma chance vai de 0% a 100%. · Esta linha soma 110%, e não 100%. |
 | No value is left for another limit here. | Não sobra valor para mais um limite aqui. |
 | This limit must be above the one before it. | Este limite precisa ser maior que o anterior. |
-| Temperature goes from 0 to 200 °C, so this limit changes nothing. | Temperatura vai de 0 a 200 °C, então este limite não muda nada. |
+| Temperature goes from 0 to 200 °C, so the limit 300 changes nothing. | Temperatura vai de 0 a 200 °C, então o limite 300 não muda nada. |
 | This table changes with more than one number. Lines with limits would be harder to read. | Esta tabela muda com mais de um número. Linhas com limites seriam mais difíceis de ler. |
 | Each column must add up to 1 first. · This table would need more than 40 lines. | Primeiro, cada coluna precisa somar 1. · Esta tabela precisaria de mais de 40 linhas. |
 | Temperature keeps these 8 steps while this table is here. | Temperatura mantém estes 8 passos enquanto esta tabela existir. |
@@ -484,6 +491,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Change the table of Alarm by hand? · Keep the formula | Alterar a tabela de Alarme à mão? · Manter a fórmula |
 | Its formula goes away. The table keeps the numbers that the formula gave. Undo brings the formula back. | A fórmula dela é apagada. A tabela mantém os números que a fórmula deu. Desfazer traz a fórmula de volta. |
 | The lines are off, because they can't show a formula for the chances. | As linhas estão desligadas, porque não podem mostrar uma fórmula para as chances. |
+| from 300 °C up: Temperature never gets there | de 300 °C para cima: Temperatura nunca chega lá |
 | Otherwise, 80 to 90 °C: warning is most likely | Senão, 80 a 90 °C: o mais provável é aviso |
 | Lines can't show a formula for the chances. | As linhas não podem mostrar uma fórmula para as chances. |
 | Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
@@ -496,6 +504,14 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | This end could be 3 or 4: a tiny change in a probability decides which. 9 of 10 cases fall between the two ends either way. | Este extremo pode ser 3 ou 4: uma mudança mínima em uma probabilidade decide qual. De qualquer forma, 9 de cada 10 casos ficam entre os dois extremos. |
 | The average is 63.5 °C. In 9 of 10 cases it is between 52 and ≈ 96 °C. | A média é 63,5 °C. Em 9 de cada 10 casos, fica entre 52 e ≈ 96 °C. |
 | For this answer, a calculation step also ends at 80 and at 92. Your network didn't change. | Para esta resposta, um passo de cálculo também termina em 80 e em 92. Sua rede não mudou. |
+| 32,768 numbers to calculate | 32.768 números para calcular |
+| UnBBayes calculates with numbers in steps, like a ruler. More steps are closer and take longer. | O UnBBayes calcula números em passos, como em uma régua. Com mais passos, o resultado fica mais próximo e demora mais. |
+| Temperature has 34 steps now, because a step must also end at each limit that is used. | Temperatura tem 34 passos agora, porque um passo também precisa terminar em cada limite usado. |
+| Age has 11 steps now. There are no more to make. | Idade tem 11 passos agora. Não há como fazer mais. |
+| Alarm has its own table with a column for each step, so the steps can't change. Edit the table of Alarm first. | Alarme tem uma tabela própria com uma coluna para cada passo, então os passos não podem mudar. Edite primeiro a tabela de Alarme. |
+| Age has steps of its own, each with its chance, so their number can't change here. | Idade tem passos próprios, cada um com sua chance, então o número deles não pode mudar aqui. |
+| Type a whole number from 1 to 1,000. · Temperature still has 32 steps. | Digite um número inteiro de 1 a 1.000. · Temperatura ainda tem 32 passos. |
+| Fewer steps make it smaller. Select Temperature or a number above it, and change Steps under Accuracy. | Com menos passos, o tamanho diminui. Selecione Temperatura ou um número acima dele e mude Passos em Precisão. |
 | Accuracy · 32 calculation steps · A step always ends at | Precisão · 32 passos de cálculo · Um passo sempre termina em |
 | Temperature is too large to calculate: 33.6 million numbers. The limit is 4.2 million. | Temperatura é grande demais para calcular: 33,6 milhões de números. O limite é 4,2 milhões. |
 | ! A name in the formula isn't known · Use Load | ! Um nome na fórmula é desconhecido · Usar Carga |

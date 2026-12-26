@@ -629,6 +629,20 @@ public class NumericNodeEditsTest {
 		draw("Spare", "Temp");
 		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
 		assertEquals(components, pane.getComponentCount());
+		messages.clear();
+		String enabled = System.getProperty(NumberEditing.ENABLED_PROPERTY);
+		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
+		try {
+			draw("Spare", "Temp");
+			assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.\nFewer steps make it"
+					+ " smaller. Select Temp or a number above it, and change Steps under Accuracy.");
+		} finally {
+			if (enabled == null) {
+				System.clearProperty(NumberEditing.ENABLED_PROPERTY);
+			} else {
+				System.setProperty(NumberEditing.ENABLED_PROPERTY, enabled);
+			}
+		}
 	}
 
 	/** Without a node whose table is calculated, the history has the same edits as before, and cells join as before. */

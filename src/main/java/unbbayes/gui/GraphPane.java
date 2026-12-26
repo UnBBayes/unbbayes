@@ -2200,7 +2200,9 @@ public class GraphPane extends UCanvas {
 			undoManager.addEdit(burstKey == null ? step : new CellEdits(step, burstKey));
 			return true;
 		} catch (NumericModelException e) {
-			tellRefused("nothingChangedTitle", notCalculated(e, nodes));
+			String why = notCalculated(e, nodes);
+			tellRefused("nothingChangedTitle", e instanceof TableTooLargeException && NumberEditing.isEnabled()
+					? why + "\n" + text("tableTooLargeWay", failed(e, nodes)) : why);
 			return false;
 		}
 	}

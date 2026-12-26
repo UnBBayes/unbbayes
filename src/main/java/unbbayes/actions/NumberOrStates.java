@@ -14,6 +14,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.DistributionText;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
@@ -41,6 +42,11 @@ public final class NumberOrStates {
 			}
 		}
 		return users;
+	}
+
+	/** @return whether the node is a number whose steps are written with a chance for each, so that their number can't be chosen */
+	public static boolean hasShares(Node node) {
+		return NumericNodes.isNumber(node) && DistributionText.hasBins(NumericNodes.part(node).getDistribution());
 	}
 
 	/** @return whether the child's table has numbers that differ from one state of this parent to another */
