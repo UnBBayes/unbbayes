@@ -194,7 +194,7 @@ public class CasesWindowTest {
 		assertEquals("[Type, Age, Shape, Average, Std. dev.]", Arrays.toString(IntStream.range(0, 5)
 				.mapToObj(table::getColumnName).toArray()));
 		assertTrue(table.getColumnName(5), table.getColumnName(5).startsWith("When Load is "));
-		assertTrue(text("casesHint"), text("casesHint").matches(".* The curves show \\d+ to \\d+ \u00b0C\\."));
+		assertTrue(text("casesHint"), text("casesHint").matches(".* The curves show \\d+ to \\d+\u00a0\u00b0C\\."));
 		CasesWindow first = cases();
 		link().doClick();
 		assertEquals("no second window", first, cases());

@@ -265,7 +265,7 @@ class CasesWindow extends JInternalFrame {
 			model.fireTableStructureChanged();
 			return;
 		}
-		String unit = lines.getText(Field.UNIT).isEmpty() ? "" : " " + lines.getText(Field.UNIT);
+		String unit = lines.getText(Field.UNIT).isEmpty() ? "" : "\u00a0" + lines.getText(Field.UNIT); // on one line with its number
 		hint.setText(DistributionPanel.word("casesHint") + (curves == null ? "" : " "
 				+ GraphPane.text("casesCurves", lines.write(curves.getLow()), lines.write(curves.getHigh()) + unit)));
 		if (old == null || !signature(old).equals(signature(cases))) {
