@@ -96,8 +96,10 @@ NumericFinding: static unbbayes.prs.bn.numeric.NumericFinding range(double, doub
 NumericFinding: static unbbayes.prs.bn.numeric.NumericFinding value(double)
 NumericModelException: extends java.lang.IllegalArgumentException
 NumericModelException: int getPosition()
+NumericModelException: java.util.List<java.lang.Object> getAbout()
 NumericModelException: new(java.lang.String)
 NumericModelException: new(java.lang.String, int)
+NumericModelException: unbbayes.prs.bn.numeric.NumericModelException$Reason getReason()
 NumericParser: static unbbayes.prs.bn.numeric.Condition condition(java.lang.String, unbbayes.prs.bn.numeric.ParentTypes)
 NumericParser: static unbbayes.prs.bn.numeric.Expression expression(java.lang.String, unbbayes.prs.bn.numeric.ParentTypes)
 NumericParser: static unbbayes.prs.bn.numeric.NodeDistribution discrete(java.lang.String, java.util.List<java.lang.String>, unbbayes.prs.bn.numeric.ParentTypes)
@@ -163,6 +165,16 @@ ParentValues: abstract double number(unbbayes.prs.bn.numeric.ParentReference)
 ParentValues: abstract java.lang.String state(unbbayes.prs.bn.numeric.ParentReference)
 ProbabilisticNode: unbbayes.prs.bn.numeric.NumericPart getNumericPart()
 ProbabilisticNode: void setNumericPart(unbbayes.prs.bn.numeric.NumericPart)
+Reason: extends java.lang.Enum<unbbayes.prs.bn.numeric.NumericModelException$Reason>
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason BINS_OUTSIDE
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason BINS_SUM
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason DEVIATION
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason FAR_AWAY
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason LIMIT_IN_BIN
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason ONE_VALUE
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason VALUE_IN_BINS
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason valueOf(java.lang.String)
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason[] values()
 TableTooLargeException: double getCells()
 TableTooLargeException: extends unbbayes.prs.bn.numeric.NumericModelException
 TableTooLargeException: int getLimit()
