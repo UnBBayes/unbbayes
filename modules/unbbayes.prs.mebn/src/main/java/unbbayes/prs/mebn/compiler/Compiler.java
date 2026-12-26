@@ -1223,7 +1223,7 @@ public class Compiler implements ICompiler {
 			// compile, so they still do.
 			int entriesEnd = let.entries.get(let.entries.size() - 1).end;
 			if (!clause.getCellList().isEmpty() && this.script.substring(entriesEnd, let.body.start).indexOf(',') >= 0) {
-				throw new SomeStateUndeclaredException(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause"));
+				throw new SomeStateUndeclaredException(inNode(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause")));
 			}
 			buildCase(let.body, clause);
 		} else {
@@ -1299,7 +1299,7 @@ public class Compiler implements ICompiler {
 		
 		IExpressionValue value = buildExpression(entry.value, clause);
 		if (value == null) {
-			throw new TableFunctionMalformedException(getResource().getString("NonDeclaredVarStateAssignment"));
+			throw new TableFunctionMalformedException(inNode(getResource().getString("NonDeclaredVarStateAssignment")));
 		}
 		if (isVariable) {
 			// visible in this clause and in the clauses nested in it
@@ -1308,7 +1308,7 @@ public class Compiler implements ICompiler {
 		}
 		if (!value.isNumeric()) {
 			// state of nodes must be probabilities (numbers)
-			throw new TableFunctionMalformedException(getResource().getString("NonNumericProbAssignment"));
+			throw new TableFunctionMalformedException(inNode(getResource().getString("NonNumericProbAssignment")));
 		}
 		if (state != null) {
 			TempTableProbabilityCell cell = new TempTableProbabilityCell(null, null);
@@ -1446,7 +1446,7 @@ public class Compiler implements ICompiler {
 			throw new InvalidConditionantException(getNode().toString(), expected("'" + IDENTIFIER_LABEL + "'", name.start));
 		}
 		if (ov.getValueType() == null) {
-			throw new InvalidConditionantException("OV '" + ov + "' has no associated value.");
+			throw new InvalidConditionantException(inNode("OV '" + ov + "' has no associated value."));
 		}
 		Entity entity = null;
 		if (value != null) {
@@ -1758,6 +1758,14 @@ public class Compiler implements ICompiler {
 		String found = offset >= this.script.length() ? getResource().getString("EndOfScript") : "'" + this.script.charAt(offset) + "'";
 		return new TableFunctionMalformedException(getNode() + " : "
 				+ MessageFormat.format(getResource().getString("ExpectedButFound"), what, found, positionOf(offset)));
+	}
+
+	/**
+	 * A question can stop at a node that nobody asked about, so its error says whose table it is (#3819).
+	 * @return the message with the name of the node before it, or the message alone if this compiler has no node
+	 */
+	private String inNode(String message) {
+		return getNode() == null ? message : getNode() + " : " + message;
 	}
 
 	/**

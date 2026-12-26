@@ -1226,6 +1226,28 @@ public class CompilerTest extends TestCase {
 		
 	}
 	
+	/** Every error says whose table it is, because a question can stop at a node that nobody asked about (#3819). */
+	public void testErrorsNameTheNode() throws Exception {
+		MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(new File("./src/test/resources/twoNodeExample.ubf"));
+		ResidentNode node = mebn.getDomainResidentNode("RX1");
+		for (String script : new String[] {"[ true = nothing ]", "[ true = \"text\" ]", "[ true = 1, if any x have ( A = b ) [ true = 1 ] else [ true = 1 ] ]"}) {
+			node.setTableFunction(script);
+			try {
+				node.getCompiler().parse();
+				fail(script);
+			} catch (MEBNException e) {
+				assertTrue(e.getMessage(), e.getMessage().startsWith(node + " : "));
+			}
+		}
+		// a compiler can also be made without a node
+		try {
+			new Compiler().parse("[ true = nothing ]");
+			fail("nothing has no value");
+		} catch (MEBNException e) {
+			assertFalse(e.getMessage(), e.getMessage().contains("null"));
+		}
+	}
+
 	/**
 	 * This method tests support for user-defined variables with string values
 	 * @throws MEBNException

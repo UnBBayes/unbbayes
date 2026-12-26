@@ -61,6 +61,7 @@ import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.TypeContainer;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
@@ -1228,6 +1229,67 @@ public class AskTest {
 		});
 		slow.go.countDown();
 		waitForTheEnd();
+	}
+
+	/** @return the node that the <i>Beliefs</i> view has the answer of */
+	private String asked() {
+		return editor.getBeliefs().getAnswer().nameOf(editor.getBeliefs().getAnswer().getAsked());
+	}
+
+	private void askAndWait(String node, String... names) throws Exception {
+		openAbout(node, names);
+		on(() -> {
+			press("askNow");
+			return null;
+		});
+		waitForTheEnd();
+	}
+
+	/** Somebody who is still writing one table can ask about the others (#3819). */
+	@Test
+	public void aTableWithAProblemStopsOnlyTheQuestionsThatNeedIt() throws Exception {
+		loadSituation();
+		on(() -> {
+			node("DangerToSelf").setTableFunction("if any");
+			return null;
+		});
+		askAndWait("HarmPotential", "ST4", "T0");
+		on(() -> {
+			assertNull(shown("queryMessageTitle"));
+			assertTrue(asked(), asked().equalsIgnoreCase("HarmPotential(ST4, T0)"));
+			return null;
+		});
+		askAndWait("DangerToSelf", "ST0", "T0");
+		on(() -> {
+			assertEquals("The network could not be built. The problem is in " + node("DangerToSelf").getMFrag().getName() + ".", shown("queryMessageTitle"));
+			assertEquals("The table of DangerToSelf has a problem. Correct it and ask again.", shown("queryMessageText"));
+			assertTrue("the engine's own message is there too", isShown(button("queryDetails")));
+			return null;
+		});
+	}
+
+	/** The table of WineSugar in this example can't be read. */
+	@Test
+	public void anExampleWithSuchATableAnswersToo() throws Exception {
+		open(new File("../../examples/mebn/WineAndPizza/WineAndPizza.ubf"));
+		assertTrue(TableCheck.isRefused(node("WineSugar"), new Words(Locale.ENGLISH)));
+		on(() -> {
+			ObjectEntityContainer all = editor.getModel().getObjectEntityContainer();
+			all.addEntityInstance(all.getObjectEntityByName("Wine").addInstance("wine1"));
+			editor.getController().editedElsewhere();
+			return null;
+		});
+		askAndWait("WineBody", "wine1");
+		on(() -> {
+			assertNull(shown("queryMessageTitle"));
+			assertTrue(asked(), asked().equalsIgnoreCase("WineBody(wine1)"));
+			return null;
+		});
+		askAndWait("WineType", "wine1"); // it depends on WineSugar
+		on(() -> {
+			assertEquals("The table of WineSugar has a problem. Correct it and ask again.", shown("queryMessageText"));
+			return null;
+		});
 	}
 
 	private ScriptText text() {
