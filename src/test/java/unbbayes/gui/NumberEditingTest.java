@@ -29,7 +29,6 @@ import javax.swing.JList;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.text.JTextComponent;
 
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -38,6 +37,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
+import javax.swing.text.JTextComponent;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -51,8 +51,10 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Shape;
+import unbbayes.actions.NumericNodes;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
+import unbbayes.draw.UShapeLine;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -212,7 +214,7 @@ public class NumberEditingTest {
 
 	private String text(String name) {
 		Component found = find(name);
-		return found instanceof JTextField ? ((JTextField) found).getText() : ((JLabel) found).getText();
+		return found instanceof JTextComponent ? ((JTextComponent) found).getText() : ((JLabel) found).getText();
 	}
 
 	private void assertNothingAsked() {
@@ -934,6 +936,404 @@ public class NumberEditingTest {
 		heat.setName("Warmth");
 		numbers().nameChanged();
 		assertTrue(text("distributionSentence"), text("distributionSentence").contains("Warmth depends on"));
+	}
+
+	private static final String THREE = "case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }";
+
+	/** A node that comes back with Undo is the last one of the network. */
+	private static String inOrder(String all) {
+		return Arrays.stream(all.split("\n")).sorted().collect(java.util.stream.Collectors.joining("\n"));
+	}
+
+	/** Hot goes away: its line stays for the user, and the network goes on with the other one. */
+	@Test
+	public void linesStayMarkedWhenANodeAboveIsDeleted() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		String before = inOrder(all());
+		select("Hot");
+		pane.deleteSelection();
+		assertNothingAsked();
+		assertNull(net.getNode("Hot"));
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		select("Load");
+		assertEquals("95 70", text("FIRST") + " " + text("FIRST1"));
+		assertEquals("! A line names Hot, but this node doesn't depend on it.", text("distributionTitle"));
+		assertEquals("The network goes on without the marked lines. Compiling waits until they are right.", text("distributionSentence"));
+		assertEquals("Removes the line \u201cHot = yes\u201d.", ((JButton) find("distributionCorrect")).getToolTipText());
+		assertEquals("Removes the line \u201cHot = yes\u201d.",
+				((JButton) find("distributionCorrect")).getAccessibleContext().getAccessibleDescription());
+		assertTrue("the line that is left has its picture", find("curves").isVisible());
+		assertTrue("Compile waits", numbers().showsUnfinished());
+		String after = inOrder(all());
+
+		pane.undo();
+		assertEquals(before, inOrder(all()));
+		select("Load");
+		assertFalse(numbers().showsUnfinished());
+		assertFalse(text("distributionTitle"), text("distributionTitle").startsWith("!"));
+		pane.redo();
+		assertEquals(after, inOrder(all()));
+		select("Load");
+		assertTrue("the marks come back", numbers().showsUnfinished());
+
+		assertEquals("Remove this line", ((JButton) find("distributionCorrect")).getText());
+		press("distributionCorrect");
+		assertFalse(numbers().showsUnfinished());
+		assertNull(find("FIRST1"));
+		assertEquals("70", text("FIRST"));
+		pane.undo();
+		assertEquals("undo brings the node and the line back", before, inOrder(all()));
+		select("Load");
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	/** Draws an arc with the tool, as a drag on the canvas does. */
+	private void draw(String from, String to) {
+		pane.setShapeStateAll(UShape.STATE_NONE, null);
+		pane.getNodeUShape(net.getNode(from)).setState(UShape.STATE_SELECTED, null);
+		UShape target = pane.getNodeUShape(net.getNode(to));
+		pane.setState(unbbayes.draw.UCanvas.STATE_CONNECT_COMP);
+		try {
+			pane.onDrawConnectLineReleased(null, target.getX() + target.getWidth() / 2, target.getY() + target.getHeight() / 2);
+		} finally {
+			pane.setState(unbbayes.draw.UCanvas.STATE_NONE);
+		}
+	}
+
+	private boolean isOutlined(String name) {
+		return ((JComponent) find(window.getRootPane().getLayeredPane(), name)).getClientProperty("JComponent.outline") != null;
+	}
+
+	/** Nothing in the panel of Alarm shows that Load needs something, so the status line does. */
+	@Test
+	public void theStatusLineOffersTheMarkedLines() throws Exception {
+		load(THREE);
+		JButton show = (JButton) find("statusOffer");
+		assertFalse(show.isVisible());
+		select("Hot");
+		pane.deleteSelection();
+		select("Alarm");
+		assertTrue(show.isVisible());
+		assertEquals("The distribution of Load needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+		show.doClick();
+		assertEquals("Load", window.getTableOwner().getName());
+		press("distributionCorrect");
+		assertFalse("done", show.isVisible());
+		pane.undo();
+		assertFalse(show.isVisible());
+		pane.redo();
+		assertTrue(show.isVisible());
+		pane.undo();
+		assertFalse("the node is back", show.isVisible());
+	}
+
+	/** The step that makes states of a number takes its marked lines along, so Undo has to bring them back. */
+	@Test
+	public void undoOfStatesBringsTheMarkedLinesBack() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		select("Hot");
+		pane.deleteSelection();
+		select("Load");
+		String marked = text("distributionTitle");
+		assertTrue(marked, marked.startsWith("! "));
+		answer = true;
+		choose(0);
+		assertFalse(NumericNodes.isNumber(load));
+		assertFalse("states have no lines", ((JButton) find("statusOffer")).isVisible());
+		pane.undo();
+		assertTrue(NumericNodes.isNumber(load));
+		select("Load");
+		assertEquals(marked, text("distributionTitle"));
+		assertTrue(((JButton) find("statusOffer")).isVisible());
+		assertTrue("Compile waits", numbers().showsUnfinished());
+		pane.redo();
+		assertFalse(numbers().showsUnfinished());
+		assertFalse(((JButton) find("statusOffer")).isVisible());
+		pane.undo();
+		pane.undo();
+		assertFalse("Hot is back", numbers().showsUnfinished());
+	}
+
+	/** The status line never names a node that is gone, or a name from before. */
+	@Test
+	public void theStatusLineFollowsTheMarkedNode() throws Exception {
+		load(THREE);
+		JButton show = (JButton) find("statusOffer");
+		select("Hot");
+		pane.deleteSelection();
+		assertTrue(show.isVisible());
+		select("Load");
+		pane.deleteSelection();
+		assertFalse("the marked node is gone", show.isVisible());
+		pane.undo();
+		assertTrue(show.isVisible());
+		select("Load");
+		pane.recordingNodeEdit(net.getNode("Load"), "renameEdit", () -> net.getNode("Load").setName("Weight"));
+		assertEquals("The distribution of Weight needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+		pane.undo();
+		assertEquals("The distribution of Load needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+		pane.redo();
+		assertEquals("The distribution of Weight needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+	}
+
+	/** A condition whose node went away can be chosen again, or be taken out alone. */
+	@Test
+	public void theConditionThatIsWrongIsOutlined() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		add(new ProbabilisticNode(), "Cold", "yes", "no");
+		net.addEdge(new Edge(net.getNode("Cold"), load));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Load");
+		press("lineWhen");
+		pressInList("conditionAnd");
+		pressInList("conditionDone");
+		assertTrue(type(load), type(load).contains("Hot = yes and Cold = yes"));
+		select("Hot");
+		answer = true;
+		choose(1);
+		select("Load");
+		press("lineWhen");
+		assertTrue("Hot is a number now", isOutlined("conditionHigh0"));
+		assertFalse(isOutlined("conditionState1"));
+		pressInList("conditionDone");
+		assertEquals("nothing was chosen", "! The values of Hot have changed. Choose its condition again.", text("distributionTitle"));
+		pane.undo();
+		select("Hot");
+		pane.deleteSelection();
+		select("Load");
+		press("lineWhen");
+		assertTrue(isOutlined("conditionNode0"));
+		pressInList("conditionRemove0");
+		pressInList("conditionDone");
+		assertEquals("Real case { Cold = yes -> normal(mean: 95, sd: 10); else -> normal(mean: 70, sd: 5) }", type(load));
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	/** The marks and the status line say enough, and Undo is there. */
+	@Test
+	public void noQuestionWhereOnlyLinesAreMarked() throws Exception {
+		ProbabilisticNode load = load("normal(70, 5)");
+		Node added = click();
+		net.addEdge(new Edge(added, load));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Load");
+		press("addCase");
+		press("lineWhen");
+		pick("conditionNode0", added.getName());
+		pressInList("conditionDone");
+		assertTrue(type(load), type(load).contains(added.getName() + " = "));
+		select(added.getName());
+		choose(1);
+		assertNothingAsked();
+		assertTrue(NumericNodes.isNumber(added));
+		assertTrue(((JButton) find("statusOffer")).isVisible());
+	}
+
+	private Edge arcToLoad() {
+		return net.getEdges().stream().filter(each -> each.getDestinationNode().getName().equals("Load")).findFirst().get();
+	}
+
+	/** Without the arc the line is marked, and with it again it is right and used, without a click in the panel. */
+	@Test
+	public void theLinesOfAnArcThatIsDeletedAndDrawnAgain() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		String lines = type(load);
+		String before = all();
+		pane.setShapeStateAll(UShape.STATE_NONE, null);
+		Edge arc = arcToLoad();
+		for (Component each : pane.getComponents()) {
+			if (each instanceof UShapeLine && ((UShapeLine) each).getEdge() == arc) {
+				((UShapeLine) each).setState(UShape.STATE_SELECTED, null);
+			}
+		}
+		pane.deleteSelection();
+		assertEquals(Collections.emptyList(), messages);
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		assertTrue(numbers().showsUnfinished());
+		String without = all();
+		draw("Hot", "Load");
+		assertEquals(lines, type(load));
+		assertFalse(numbers().showsUnfinished());
+		assertEquals(before, all());
+		pane.undo();
+		assertEquals(without, all());
+		assertTrue(numbers().showsUnfinished());
+		pane.undo();
+		assertEquals(before, all());
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	@Test
+	public void theLinesOfAnArcThatIsTurned() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		String before = all();
+		pane.turnArc(arcToLoad());
+		assertEquals(Collections.emptyList(), messages);
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		assertTrue(numbers().showsUnfinished());
+		pane.undo();
+		assertEquals(before, all());
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	@Test
+	public void theLinesOfANodeThatIsCut() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		String before = inOrder(all());
+		select("Hot");
+		pane.cutSelection();
+		assertEquals(Collections.emptyList(), messages);
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		assertTrue(numbers().showsUnfinished());
+		assertEquals("Load", window.getTableOwner().getName());
+		pane.undo();
+		assertEquals(before, inOrder(all()));
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	/** A correction that changes the network is a step of its own, and undoing it brings the marks back. */
+	@Test
+	public void undoOfACorrectionBringsTheMarksBack() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		pane.recordingNodeEdit(net.getNode("Hot"), "removeStateEdit", () -> net.getNode("Hot").removeLastState());
+		assertEquals("yes is still there", "Real case { Hot = yes -> normal(mean: 95, sd: 10); else -> normal(mean: 70, sd: 5) }", type(load));
+		pane.undo();
+		load.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("case { Hot = no -> normal(95, 10); else -> normal(70, 5) }",
+				NumericType.REAL, ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.singletonMap("Hot", Arrays.asList("yes", "no")))),
+				Collections.<Double>emptyList(), 4));
+		NumericEdit.update(net, "Build", null);
+		pane.recordingNodeEdit(net.getNode("Hot"), "removeStateEdit", () -> net.getNode("Hot").removeLastState());
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		select("Load");
+		assertEquals("! A line names the state no, but Hot doesn't have it.", text("distributionTitle"));
+		press("lineWhen");
+		assertTrue("this is what is wrong", isOutlined("conditionState0"));
+		pick("conditionState0", "yes");
+		assertFalse(isOutlined("conditionState0"));
+		pressInList("conditionDone");
+		assertEquals("Real case { Hot = yes -> normal(mean: 95, sd: 10); else -> normal(mean: 70, sd: 5) }", type(load));
+		assertFalse(numbers().showsUnfinished());
+		pane.undo();
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		assertTrue(numbers().showsUnfinished());
+		assertEquals("! A line names the state no, but Hot doesn't have it.", text("distributionTitle"));
+	}
+
+	@Test
+	public void linesStayMarkedWhenStatesBecomeANumber() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		String before = all();
+		select("Hot");
+		answer = true;
+		choose(1);
+		assertTrue(questions.toString(), questions.toString().contains("\nThe lines of Load that use Hot stay, marked, until you correct them.\n"));
+		assertEquals("Real normal(mean: 70, sd: 5)", type(load));
+		select("Load");
+		assertEquals("! The values of Hot have changed. Choose its condition again.", text("distributionTitle"));
+		pane.undo();
+		assertEquals(before, all());
+		select("Load");
+		assertFalse(numbers().showsUnfinished());
+	}
+
+	/** The last line can't go away, so its formula is the user's to correct. A text has no lines to take away. */
+	@Test
+	public void theLastLineAndATextGetStartingNumbers() throws Exception {
+		ProbabilisticNode load = load("normal(70, 5)");
+		ProbabilisticNode heat = (ProbabilisticNode) add(new ProbabilisticNode(), "Heat", "on", "off");
+		Edge arc = new Edge(load, heat);
+		net.addEdge(arc);
+		pane.update();
+		select("Heat");
+		choose(1);
+		type("FIRST", "2 * Load");
+		String before = inOrder(all());
+		select("Load");
+		pane.deleteSelection();
+		assertEquals(Collections.emptyList(), messages);
+		assertEquals("Real[0..100] truncate(normal(mean: 50, sd: 20), 0, 100)", type(heat));
+		select("Heat");
+		assertEquals("2 * Load", text("FIRST"));
+		assertEquals("! A name in the formula isn't known.", text("distributionTitle"));
+		assertEquals("Load isn't a node that Heat depends on. Compiling waits until this is right.", text("distributionSentence"));
+		assertFalse("nothing to take away", find("distributionCorrect").isVisible());
+		assertEquals("as wide as before, for its formula", 14, ((JTextField) find("FIRST")).getColumns());
+		assertFalse("no picture of numbers that stand in for the user's", find("curves").isVisible());
+		pane.undo();
+		assertEquals(before, inOrder(all()));
+		select("Heat");
+		press("asText");
+		select("Load");
+		pane.deleteSelection();
+		select("Heat");
+		assertTrue(area().getText(), area().getText().contains("2 * Load"));
+		assertTrue(numbers().showsUnfinished());
+	}
+
+	/** An arc to a number changes nothing by itself; the panel says so until a line or a formula uses the node. */
+	@Test
+	public void aNewNodeAboveIsNotUsedYet() throws Exception {
+		ProbabilisticNode load = load("normal(70, 5)");
+		assertEquals("Hot isn't used yet.", text("distributionHint"));
+		add(new ProbabilisticNode(), "Cold", "yes", "no");
+		net.addEdge(new Edge(net.getNode("Cold"), load));
+		pane.update();
+		select("Load");
+		assertEquals("Not used yet: Hot, Cold.", text("distributionHint"));
+		press("asText");
+		assertTrue(text("distributionHint"), text("distributionHint").startsWith("Not used yet: Hot, Cold."));
+		press("asLines");
+		press("addCase");
+		assertEquals("Cold isn't used yet. The first line that matches is used. Drag a line to move it.", text("distributionHint"));
+	}
+
+	/** Undo of an edit elsewhere has nothing to do with a text that was corrected since. */
+	@Test
+	public void aCorrectedTextDoesNotComeBackWithAnotherEdit() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		String before = all();
+		type("FIRST1", "x");
+		pane.recordingNodeEdit(net.getNode("Alarm"), "renameEdit", () -> net.getNode("Alarm").setName("Bell"));
+		assertTrue(numbers().showsUnfinished());
+		assertEquals("x", text("FIRST1"));
+		type("FIRST1", "60");
+		assertTrue(type(load).contains("mean: 60"));
+		pane.undo();
+		pane.undo();
+		assertEquals(before, all());
+		assertFalse(numbers().showsUnfinished());
+		select("Load");
+		assertEquals("70", text("FIRST1"));
+	}
+
+	/** A name changes in an unfinished text too, and the text doesn't get lost. */
+	@Test
+	public void unfinishedTextFollowsANewName() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		type("FIRST1", "x");
+		pane.recordingNodeEdit(net.getNode("Hot"), "renameEdit", () -> net.getNode("Hot").setName("Warm"));
+		select("Load");
+		assertEquals("x", text("FIRST1"));
+		assertEquals("Warm = yes", ((JButton) find("lineWhen")).getText());
+		assertTrue(numbers().showsUnfinished());
+		assertTrue(type(load).contains("Warm = yes"));
+		pane.undo();
+		select("Load");
+		assertEquals("x Hot = yes", text("FIRST1") + " " + ((JButton) find("lineWhen")).getText());
+		assertTrue(numbers().showsUnfinished());
+		pane.redo();
+		select("Load");
+		assertEquals("x Warm = yes", text("FIRST1") + " " + ((JButton) find("lineWhen")).getText());
+		type("FIRST1", "60");
+		assertFalse(numbers().showsUnfinished());
+		press("asText");
+		typeText("case { Warm = yes -> normal(1, 1; else -> normal(0, 1) }");
+		pane.recordingNodeEdit(net.getNode("Warm"), "renameStateEdit", () -> net.getNode("Warm").setStateAt("very much", 0));
+		select("Load");
+		assertEquals("case { Warm = `very much` -> normal(1, 1; else -> normal(0, 1) }", area().getText());
+		assertTrue(numbers().showsUnfinished());
 	}
 
 	/** A label doesn't take the focus, and the list doesn't move along with the lines. */

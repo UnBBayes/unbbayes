@@ -24,6 +24,7 @@ import java.io.PrintStream;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.Arrays;
 import java.text.NumberFormat;
 import javax.swing.undo.CannotRedoException;
@@ -67,6 +68,7 @@ import javax.swing.undo.UndoableEdit;
 import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
 import unbbayes.actions.BinsFromCopy;
+import unbbayes.actions.CaseLines;
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
@@ -2021,6 +2023,7 @@ public class GraphPane extends UCanvas {
 				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
+			tellMarked();
 		}
 	}
 
@@ -2041,6 +2044,7 @@ public class GraphPane extends UCanvas {
 				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
+			tellMarked();
 		}
 	}
 
@@ -2093,7 +2097,7 @@ public class GraphPane extends UCanvas {
 		for (Node node : nodes) {
 			List<String> users = new ArrayList<String>();
 			for (Node child : node.getChildren()) {
-				if (!containsSameNode(nodes, child) && NumericNodes.uses(child, node)) {
+				if (!containsSameNode(nodes, child) && NumericNodes.uses(child, node) && !marksLines(child)) {
 					users.add(child.getName());
 				}
 			}
@@ -2105,7 +2109,8 @@ public class GraphPane extends UCanvas {
 		for (Edge arc : arcs) {
 			Node parent = arc.getOriginNode();
 			Node child = arc.getDestinationNode();
-			if (!containsSameNode(nodes, parent) && !containsSameNode(nodes, child) && NumericNodes.uses(child, parent)) {
+			if (!containsSameNode(nodes, parent) && !containsSameNode(nodes, child) && NumericNodes.uses(child, parent)
+					&& !marksLines(child)) {
 				lines.add(text("arcUsedDelete", parent.getName(), child.getName()));
 			}
 		}
@@ -2121,6 +2126,17 @@ public class GraphPane extends UCanvas {
 		return true;
 	}
 
+	/** The numbers of this window, or null; they mark lines that name something that goes away (issue #2804). */
+	private transient NumberEditing numbers;
+
+	void setNumbers(NumberEditing numbers) {
+		this.numbers = numbers;
+	}
+
+	private boolean marksLines(Node child) {
+		return numbers != null && numbers.isEditable(child);
+	}
+
 	static String text(String key, Object... arguments) {
 		return java.text.MessageFormat.format(resource.getString(key), arguments);
 	}
@@ -2131,22 +2147,40 @@ public class GraphPane extends UCanvas {
 	 * @return whether the edit stays
 	 */
 	private boolean record(UndoableEdit edit) {
-		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap);
+		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap, UnaryOperator.identity());
 	}
 
 	/**
 	 * @param burstKey see {@link #recordNodeEdit}
 	 * @param parts gives the nodes that get another distribution with the edit
+	 * @param renaming what the edit does to the names in lines that aren't finished
 	 */
-	private boolean record(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts) {
+	private boolean record(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
+			UnaryOperator<CaseLines> renaming) {
+		boolean stays = addToHistory(edit, burstKey, parts, renaming);
+		tellMarked(); // a marked node may have gone away, or have another name
+		return stays;
+	}
+
+	private void tellMarked() {
+		if (numbers != null) {
+			numbers.tellMarked();
+		}
+	}
+
+	private boolean addToHistory(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
+			UnaryOperator<CaseLines> renaming) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (!(graph instanceof Network) || !NumericNodes.anyIn((Network) graph)) {
 			undoManager.addEdit(edit);
 			return true;
 		}
 		Map<ProbabilisticNode, NumericPart> changed;
+		NumberEditing.Below below;
 		try {
 			changed = parts.get();
+			below = numbers == null ? null : numbers.below(changed, null, renaming);
+			changed = below == null ? changed : below.getParts();
 		} catch (NumericModelException e) {
 			String why = notCalculated(e, graph.getNodes());
 			edit.undo();
@@ -2156,6 +2190,7 @@ public class GraphPane extends UCanvas {
 		List<Node> nodes = new ArrayList<Node>(graph.getNodes());
 		try {
 			UndoableEdit step = NumericNodes.follow((Network) graph, edit, changed, afterUndoOrRedo);
+			step = below == null ? step : below.mark(step, afterUndoOrRedo);
 			undoManager.addEdit(burstKey == null ? step : new CellEdits(step, burstKey));
 			return true;
 		} catch (NumericModelException e) {
@@ -2174,6 +2209,7 @@ public class GraphPane extends UCanvas {
 			UndoableEdit edit = change.apply(afterUndoOrRedo);
 			if (edit != null) {
 				undoManager.addEdit(edit);
+				tellMarked();
 			}
 			return null;
 		} catch (NumericModelException e) {
@@ -2195,13 +2231,25 @@ public class GraphPane extends UCanvas {
 					? text("tableTooLarge", size.getNodeName(), format.format(size.getCells()), format.format(size.getLimit()))
 					: text("tableTooLargeMillions", size.getNodeName(), cells, limit);
 		}
+		if (e instanceof NumericNodes.SameStateNamesException) {
+			NumericNodes.SameStateNamesException same = (NumericNodes.SameStateNamesException) e;
+			return text("statesWithOneName", same.getNode(), same.getUser());
+		}
+		return text("tableNotCalculated", failed(e, nodes));
+	}
+
+	/** @return the node whose table couldn't be calculated */
+	private static String failed(NumericModelException e, List<Node> nodes) {
+		if (e instanceof TableTooLargeException) {
+			return ((TableTooLargeException) e).getNodeName();
+		}
 		String name = "";
 		for (Node node : nodes) { // the engine's message begins with the node's name
 			if (e.getMessage() != null && e.getMessage().startsWith(node.getName() + ":")) {
 				name = node.getName();
 			}
 		}
-		return text("tableNotCalculated", name);
+		return name;
 	}
 
 	/**
@@ -2407,7 +2455,7 @@ public class GraphPane extends UCanvas {
 		}
 		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusal((Network) graph, edge);
 		String message = refusal == null ? numberRefusedBy(edge.getDestinationNode(), edge.getOriginNode()) : messageKey(refusal);
-		if (message == null && NumericNodes.uses(edge.getDestinationNode(), edge.getOriginNode())) {
+		if (message == null && NumericNodes.uses(edge.getDestinationNode(), edge.getOriginNode()) && !marksLines(edge.getDestinationNode())) {
 			message = "arcUsedInvert";
 		}
 		ArcTurnEdit edit = null;
@@ -2494,6 +2542,7 @@ public class GraphPane extends UCanvas {
 			}
 			update();
 			refreshTablePanel();
+			tellMarked(); // the assistant undoes steps without this canvas
 			repaint();
 		}
 	};
@@ -2591,7 +2640,8 @@ public class GraphPane extends UCanvas {
 			tellRefused("nothingChangedTitle", refusal);
 			return;
 		}
-		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()));
+		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
+				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)));
 	}
 
 	/** The edits that change numbers in a node's table, by the key of their name. */
@@ -2893,8 +2943,10 @@ public class GraphPane extends UCanvas {
 						Node number = bins.giveBack(entry, staying);
 						if (number != null) {
 							it.remove();
-							leftOut.put(entry.getNode(), java.text.MessageFormat.format(resource.getString("pasteOtherSteps"),
-									entry.getNode().getName(), number.getName()));
+							String failed = bins.getTrouble() == null ? number.getName() : failed(bins.getTrouble(), networkNodes);
+							leftOut.put(entry.getNode(), failed.equals(number.getName()) // it needs other steps for itself
+									? text("pasteOtherSteps", entry.getNode().getName(), number.getName())
+									: text("pasteStepsNotCalculated", entry.getNode().getName(), number.getName(), failed));
 						}
 						continue;
 					}

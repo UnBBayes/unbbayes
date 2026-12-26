@@ -35,10 +35,13 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Condition;
 import unbbayes.actions.CaseLines.Parent;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.bn.numeric.DistributionLine.Relation;
 
 /**
@@ -82,7 +85,10 @@ class ConditionEditor extends JPanel {
 		this.lines = lines;
 		this.result = result;
 		this.unchanged = unchanged;
-		this.before = lines.getWhen(line);
+		this.before = new ArrayList<Condition>(lines.getWhen(line));
+		for (int i = 0; i < before.size(); i++) {
+			before.set(i, withValuesOfNow(before.get(i)));
+		}
 		this.conditions = new ArrayList<Condition>(before);
 		setName("conditions");
 		setFocusCycleRoot(true); // when a row with the focus is built again, the focus stays in here
@@ -211,6 +217,22 @@ class ConditionEditor extends JPanel {
 		}
 	}
 
+	/** A node that had states may be a number now, or the other way round; then its value is empty here. */
+	private Condition withValuesOfNow(Condition old) {
+		for (Parent parent : lines.getParents()) {
+			if (parent.getName().equals(old.getParent()) && parent.isNumber() == old.isState()) {
+				return parent.isNumber() ? Condition.number(old.getParent(), Relation.BELOW, "", "")
+						: Condition.state(old.getParent(), Relation.IS, "");
+			}
+		}
+		return old;
+	}
+
+	/** The outline of what the user has to choose or type again; it goes when they do. */
+	private static void outline(JComponent part, boolean wrong) {
+		part.putClientProperty("JComponent.outline", wrong ? CanvasPalette.current().warning() : null);
+	}
+
 	private Parent unusedParent() {
 		for (Parent parent : lines.getParents()) {
 			if (conditions.stream().noneMatch(each -> each.getParent().equals(parent.getName()))) {
@@ -282,15 +304,18 @@ class ConditionEditor extends JPanel {
 		Parent parent = lines.getParents().stream().filter(each -> each.getName().equals(condition.getParent())).findFirst().orElse(null);
 		JComboBox<String> node = list("conditionNode" + i, "conditionNodeName", names, condition.getParent());
 		node.addActionListener(e -> {
-			read();
-			Parent chosen = lines.getParents().get(names.indexOf(node.getSelectedItem()));
-			if (chosen != parent) {
-				set(i, lines.firstCondition(chosen), "conditionNode");
+			int at = node.getSelectedIndex();
+			if (at < 0 || lines.getParents().get(at) == parent) {
+				return; // nothing is chosen yet
 			}
+			read();
+			set(i, lines.firstCondition(lines.getParents().get(at)), "conditionNode");
 		});
 		row.add(node);
 		if (parent == null) { // it went away: the user chooses another one
 			node.setSelectedIndex(-1);
+			outline(node, true);
+			addRemove(row, i);
 			return row;
 		}
 
@@ -326,8 +351,10 @@ class ConditionEditor extends JPanel {
 
 		if (!parent.isNumber()) {
 			JComboBox<String> state = list("conditionState" + i, "conditionStateName", parent.getStates(), condition.getState());
+			outline(state, state.getSelectedItem() == null);
 			state.addActionListener(e -> {
 				if (state.getSelectedItem() != null) {
+					outline(state, false);
 					conditions.set(i, Condition.state(condition.getParent(), condition.getRelation(), (String) state.getSelectedItem()));
 				}
 			});
@@ -349,6 +376,11 @@ class ConditionEditor extends JPanel {
 				row.add(new JLabel(after));
 			}
 		}
+		addRemove(row, i);
+		return row;
+	}
+
+	private void addRemove(JPanel row, int i) {
 		if (conditions.size() > 1) {
 			JButton remove = DistributionPanel.cross("conditionRemove" + i, "conditionRemove");
 			remove.addActionListener(e -> {
@@ -358,7 +390,6 @@ class ConditionEditor extends JPanel {
 			});
 			row.add(remove);
 		}
-		return row;
 	}
 
 	private static JComboBox<String> list(String name, String accessible, List<String> values, String chosen) {
@@ -374,6 +405,23 @@ class ConditionEditor extends JPanel {
 		field.setName(name);
 		field.getAccessibleContext().setAccessibleName(DistributionPanel.word(accessible));
 		field.addActionListener(e -> close(true));
+		outline(field, text.isEmpty());
+		field.getDocument().addDocumentListener(new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				outline(field, false);
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				outline(field, field.getText().isEmpty());
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				// its style, which it hasn't
+			}
+		});
 		return field;
 	}
 }

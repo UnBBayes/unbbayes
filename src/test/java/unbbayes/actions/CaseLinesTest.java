@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Random;
 
@@ -397,6 +398,63 @@ public class CaseLinesTest {
 			assertEquals("another end moves both", lines.with(Field.LOWEST, "-7").toPart(null), text.with(Field.LOWEST, "-7").toPart(null));
 			assertEquals(lines.with(Field.HIGHEST, "").toPart(null), text.with(Field.HIGHEST, "").toPart(null));
 			assertEquals(part.getDistribution().toString(), chosen(lines), lines.getUses().toString());
+			if (round % 10 < 2) { // in both languages
+				assertRenamed(part, lines);
+			}
+		}
+	}
+
+	/** New names give what the engine's own renaming gives. */
+	private static void assertRenamed(NumericPart part, CaseLines lines) {
+		Map<String, String> none = Collections.<String, String>emptyMap();
+		CaseLines load = lines.renamed("Load", "My load", none)
+				.withParents(Arrays.asList(TYPE, AGE, Parent.number("My load", null, NumericType.real(0, 100).withUnit("kW"))));
+		assertEquals(part.withDistribution(part.getDistribution().renamed("Load", "My load", none)), load.toPart(null));
+		Map<String, String> states = new HashMap<String, String>();
+		states.put("press", "saw"); // they swap
+		states.put("saw", "press");
+		CaseLines type = lines.renamed("Type", "Kind", states)
+				.withParents(Arrays.asList(Parent.withStates("Kind", null, Arrays.asList("saw", "drill", "press", "lathe")), AGE, LOAD));
+		assertEquals(part.withDistribution(part.getDistribution().renamed("Type", "Kind", states)), type.toPart(null));
+	}
+
+	/** A node may be called mean or case; what isn't the node keeps its word, also in a text that isn't right yet. */
+	@Test
+	public void newNameLeavesTheWordsOfTheLanguage() {
+		Map<String, String> none = Collections.emptyMap();
+		CaseLines text = start.withParents(WORKSHOP).asText().with(Field.TEXT,
+				"case { `case` = a -> normal(mean : mean + 1, sd: 2); else -> normal(mean: `case` + inf, sd: `mean`) oops");
+		assertEquals("case { `case` = a -> normal(mean : Back + 1, sd: 2); else -> normal(mean: `case` + inf, sd: Back) oops",
+				text.renamed("mean", "Back", none).getText(0, Field.TEXT));
+		assertEquals("case { Kind = a -> normal(mean : mean + 1, sd: 2); else -> normal(mean: Kind + inf, sd: `mean`) oops",
+				text.renamed("case", "Kind", none).getText(0, Field.TEXT));
+		assertEquals(text.getText(0, Field.TEXT), text.renamed("inf", "Back", none).getText(0, Field.TEXT));
+	}
+
+	/** The network goes on with the lines that are left. */
+	@Test
+	public void withoutWhatIsGone() {
+		CaseLines lines = start.withParents(WORKSHOP).withNewLine().withNewLine()
+				.withWhen(0, Arrays.asList(is(TYPE, "press"), is(AGE, "new"))).with(0, Field.FIRST, "10")
+				.withWhen(1, Arrays.asList(is(AGE, "old"))).with(1, Field.FIRST, "20").with(2, Field.FIRST, "Load / 2");
+		lines = CaseLines.from(lines.toPart(null), WORKSHOP, Locale.ENGLISH); // as the network has them
+		assertSame("nothing is gone", lines, lines.withoutWhatIsGone());
+		CaseLines noType = lines.withParents(Arrays.asList(AGE, LOAD)).withoutWhatIsGone();
+		assertEquals("20 Load / 2", noType.getText(0, Field.FIRST) + " " + noType.getText(1, Field.FIRST));
+		CaseLines noLoad = lines.withParents(Arrays.asList(TYPE, AGE)).withoutWhatIsGone();
+		assertEquals("10 20 50 20", noLoad.getText(0, Field.FIRST) + " " + noLoad.getText(1, Field.FIRST) + " "
+				+ noLoad.getText(2, Field.FIRST) + " " + noLoad.getText(2, Field.SECOND));
+		CaseLines text = lines.asText().withParents(Arrays.asList(TYPE, AGE)).withoutWhatIsGone();
+		assertFalse(text.isText());
+		assertEquals(CaseLines.starting(Locale.ENGLISH).toPart(null), text.toPart(null));
+		for (String[] ends : new String[][] { { "", "" }, { "5", "" }, { "", "5" }, { "0", "100" } }) {
+			for (boolean whole : new boolean[] { false, true }) {
+				CaseLines open = start.withParents(WORKSHOP).with(Field.LOWEST, ends[0]).with(Field.HIGHEST, ends[1])
+						.withShape(Shape.UNIFORM).with(Field.FIRST, "5").with(Field.SECOND, "Load + 5").withWhole(whole);
+				open = CaseLines.from(open.toPart(null), WORKSHOP, Locale.ENGLISH).withParents(NONE).withoutWhatIsGone();
+				assertEquals(ends[0] + ".." + ends[1] + " " + whole, Collections.emptyList(), open.getMistakes());
+				assertFalse(open.toPart(null).getDistribution().toString().contains("Load"));
+			}
 		}
 	}
 
@@ -500,6 +558,9 @@ public class CaseLinesTest {
 			assertEquals(typed, typed, again.asText().getText(Field.TEXT));
 			assertEquals(typed, again.isText(), text.asLines() == null);
 			assertEquals(typed, again.isText(), text.getObstacle() != null);
+			if (round % 10 < 2) {
+				assertRenamed(text.toPart(null), text);
+			}
 			int at = random.nextInt(typed.length());
 			String put = new String[] { "", "`", "x", ",", ".", "(", "}", " or ", "5", "\n" }[random.nextInt(10)];
 			CaseLines changed = text.with(Field.TEXT, typed.substring(0, at) + put + typed.substring(at + random.nextInt(2)));
