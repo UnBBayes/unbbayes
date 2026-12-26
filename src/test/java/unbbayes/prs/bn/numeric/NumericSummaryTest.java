@@ -250,6 +250,33 @@ public class NumericSummaryTest {
 		assertTrue("largest error: " + worst(drawn, right), worst(drawn, right) < 0.12);
 	}
 
+	/** Where the line stops changes the picture only: the average, the chances and 9 of 10 are the same to the last digit. */
+	@Test
+	public void whereTheLineStopsChangesNoNumber() {
+		List<Double> ends = Arrays.asList(4.0, 5.0, 6.0);
+		List<Double> none = Collections.emptyList();
+		NumericDistribution[] rows = { new UniformDistribution(0, 10, false) };
+		double[] joint = { 0.1, 0.1, 0.5, 0.3 };
+		NumericSummary own = new NumericSummary(BinEdges.of(NumericType.real(0, 10), none, ends, none), rows, joint, true, false,
+				AnswerPrecision.EXACT);
+		NumericSummary limits = new NumericSummary(BinEdges.of(NumericType.real(0, 10), ends, none, none), rows, joint, true, false,
+				AnswerPrecision.EXACT);
+		NumericSummary both = new NumericSummary(BinEdges.of(NumericType.real(0, 10), ends, ends, none), rows, joint, true, false,
+				AnswerPrecision.EXACT);
+		double[] at = IntStream.rangeClosed(0, 100).mapToDouble(i -> i / 10.0).toArray();
+		assertEquals(limits.average(), own.average(), 0);
+		for (double each : at) {
+			assertEquals("below " + each, limits.below(each), own.below(each), 0);
+			assertEquals("from " + each, limits.chanceFrom(each), own.chanceFrom(each), 0);
+		}
+		for (double share : new double[] { 0.5, 0.9 }) {
+			assertArrayEquals(values(limits.between(share)), values(own.between(share)), 0);
+		}
+		assertArrayEquals("a limit that is an own end too is still a limit", limits.drawnBetween(at), both.drawnBetween(at), 0);
+		assertEquals("at a limit the picture jumps", 5, limits.drawnBetween(at)[50] / limits.drawnBetween(at)[49], 1e-6);
+		assertEquals("at an own end it doesn't", 1, own.drawnBetween(at)[50] / own.drawnBetween(at)[49], 0.15);
+	}
+
 	/** A table with a column for each step says something else for each, so the belief jumps at every end. */
 	@Test
 	public void thePictureJumpsWhereATableHasAColumnForEachStep() throws Exception {
