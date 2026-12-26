@@ -1,7 +1,8 @@
 # Learn an MTheory from your own data in the UnBBayes window
 
 <!-- #3025. Pictures and numbers: tools/docs-screenshots/MebnLearningOwnData.java, which presses the window's own buttons on python/mebn-learning/examples/flights.
-     python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program. -->
+     python/mebn-learning/tests/test_tutorial_own_data.py compares this page's numbers, and the Portuguese one's, with a run of the program.
+     Part 7: tools/docs-screenshots/MebnLearningMostCommon.java, on python/mebn-learning/examples/towns. -->
 
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
 tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
@@ -18,7 +19,7 @@ Did **Help** bring you here from *Check the learner*? That part has a page of it
 
 ## What you need
 
-1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0) or later ([Install](../get-started/install.md)). If `plugins`
+1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
    has an older one, such as `unbbayes.prs.mebn-1.23.3`, unzip the new one there and delete the older folder.
 2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.1-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.1).
    Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
@@ -202,6 +203,9 @@ Select an arc to see what supports it. Three to look at:
 The table on the right shows what the model learned. When there was no rain, 13% of the flights up to 10 o'clock were late, and 33% of those after 16 o'clock. That makes
 sense, and so does the arc from the rain. But the page says that **high support alone isn't enough**, and it's right: the test didn't confirm it.
 
+Below the arcs it says *The most common value wasn't tried on @N@. @W@* Click it to see the reason: one plane has up to 12 flights here, too many for a
+table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows what this value is for.
+
 **Save as…** writes the model to a `.ubf` file, and **Open in the MEBN editor** opens it in UnBBayes' editor.
 
 ??? tip "Remove an arc that makes no sense"
@@ -237,6 +241,47 @@ Now ask the same about flight `287351`. It was due to leave JFK at 18:00 on a da
 
 Both flights were in fact late. A 33.5% chance doesn't mean *on time*: it means one in three. And *Calculated exactly* is about the arithmetic, not about the model. The
 card at the top repeats what Quality said about `late`.
+
+## 7. When most of the rows matter
+
+*New in version 0.4.0.*
+
+One plane has one maker. But one town has many houses, and then "the paint of its houses" isn't one value. The learner has two ways to look at them: whether **at least one**
+house is blue, and what the **most common** paint is. A small example shows the difference. Make a folder named `towns` and save these two files in it:
+[town.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/town.csv) and
+[house.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/towns/house.csv). They are made up, so we know the rule: in a cold climate, a town has the style
+of the paint that most of its houses have. In a hot one, it is white.
+
+1. Click **Start page**, and open the folder `towns` under **Learn from your data**. Two tables need a key. Click **Use this key** for both: `id` is right, and so is the link from `house` to `town`.
+2. On **Columns**, drag `paint` to the top. A column can only depend on those above it, and here the paint of the houses comes before the style of the town.
+3. Click **Learning settings…**. *Also try the most common value of linked rows* is ticked already. Click **Cancel**, and then **Learn**.
+
+![Learning settings, with the most common value of linked rows ticked](../assets/tutorials/mebn-learning-own-data/light/09-settings.png#only-light)
+![Learning settings, with the most common value of linked rows ticked](../assets/tutorials/mebn-learning-own-data/dark/09-settings.png#only-dark)
+
+On **Review**, select the arc from `paint` to `style`:
+
+![Review: the style of a town for each most common paint of its houses](../assets/tutorials/mebn-learning-own-data/light/10-most-common.png#only-light)
+![Review: the style of a town for each most common paint of its houses](../assets/tutorials/mebn-learning-own-data/dark/10-most-common.png#only-dark)
+
+- **The sign *most*** says that this arc takes the most common value of many rows. An arc that asks for *at least one* has the sign *≥1*.
+- **The table has a row for each most common paint.** In a cold town where most houses are red, the style is red with 94%.
+- **The last row is for a town without houses.** This data has none, so the model knows nothing about them: 0 cases, and 33% for each style.
+- **If two paints are equally common, the first in the table counts.** On **Ask**, choose `style` and type `t12`: it has three blue houses, three white ones and a red one. The model takes blue, and says *blue, 99.8%*.
+
+**Would *at least one* have done?** Go back to **Columns**, untick the box under **Learning settings…** and learn again. The model now asks whether at least one house is blue. When one is, a cold town is blue with only 69%. On **Quality**, the gain of
+`style` falls from 0.83 to 0.44.
+
+Your own tables rarely come with a known rule. So compare on **Quality**, and expect no difference when the most common value doesn't matter, as with our flights.
+
+!!! note "Learned with an earlier version?"
+    A new model from the same tables can differ from one that version 0.3 learned, because the learner now has more to choose from. A model that you saved stays as it is. To learn as before, untick
+    *Also try the most common value of linked rows*.
+
+!!! note "When you open such a model in the MEBN editor"
+    - **It needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with *'if' or '[' expected, but found 'l'*. Update the plug-in then.
+    - **You can add houses to a town, up to a limit.** With 3 paints, the learner uses the most common value for up to 11 houses in a town. With a few more, UnBBayes may still answer, and rightly. With many
+      more, it says at once that the table *would have* too many *cells*, and gives no answer.
 
 ## What to take with you
 

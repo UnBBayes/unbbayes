@@ -55,8 +55,11 @@ on the paint that *most* of the houses have:
 
 **A new model of the same tables can differ from one that 0.3.0 or 0.3.1 learned.** With `--no-most-common`, it is the same as before. In the window, untick
 *Also try the most common value of linked rows* under **Learning settings…** on *Columns*. A model that you saved before stays as it is, also
-when you ask it. On made-up tables, the choice finds a cause that the learner missed before; on the tutorials' tables it changes nothing
-([how that was measured](evidence/most-common-3684/README.md)). A model with such a parent needs the MEBN plug-in 1.25.0 or later to be opened.
+when you ask it. On made-up tables, the choice finds a cause that the learner missed before; on the flights of the tutorial it changes nothing
+([how that was measured](evidence/most-common-3684/README.md)).
+
+**A model with such a parent needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with `'if' or '[' expected, but found 'l'`. If somebody opens the model in
+UnBBayes and adds linked rows, the answer stays right while the table fits in memory. With more rows, UnBBayes refuses the question at once and says how large the table would be.
 
 ## Going on after a stop
 

@@ -17,7 +17,7 @@ aprender com dados que você já tem, leia [Aprender uma MTheory dos seus dados 
 
 ## O que você precisa
 
-1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
+1. **O UnBBayes** 4.50.0 ou mais novo, com o plug-in MEBN [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) ou mais novo ([Instalar](instalar.md)). Se a pasta
    `plugins` tiver um mais antigo, como `unbbayes.prs.mebn-1.23.3`, descompacte o novo nela e apague a pasta do antigo.
 2. **O plug-in MEBN Learning.** Baixe o `unbbayes.learning.mebn-0.3.1-dist.zip` da [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.1).
    Descompacte-o na pasta `plugins` da sua pasta do UnBBayes e abra o UnBBayes. Se você tem a 0.2.0, apague antes a pasta `unbbayes.learning.mebn-0.2.0` que está nela.

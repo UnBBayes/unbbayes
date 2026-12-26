@@ -17,7 +17,7 @@ you already have, read [Learn an MTheory from your own data in the UnBBayes wind
 
 ## What you need
 
-1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0) or later ([Install](../get-started/install.md)). If `plugins`
+1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
    has an older one, such as `unbbayes.prs.mebn-1.23.3`, unzip the new one there and delete the older folder.
 2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.1-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.1).
    Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
