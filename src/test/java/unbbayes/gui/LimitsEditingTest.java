@@ -219,7 +219,8 @@ public class LimitsEditingTest {
 		assertTrue(numbers().showsUnfinished());
 		type("chance0.0", "5");
 		type("limit0", "300");
-		assertEquals("Temperature goes from 0 to 200 \u00b0C, so this limit changes nothing.", text("distributionSentence"));
+		assertEquals("Temperature goes from 0 to 200 \u00b0C, so the limit 300 changes nothing.", text("distributionSentence"));
+		assertEquals("nobody is in a line, so the last one that can happen", "below 300 \u00b0C: off is most likely", text("curvesAt"));
 		assertFalse("only a remark", numbers().showsUnfinished());
 		assertTrue(distribution(), distribution().contains("Temperature < 300"));
 		type("limit0", "0,5,5");
@@ -534,7 +535,7 @@ public class LimitsEditingTest {
 		assertFalse(numbers().showsUnfinished());
 		select(alarm);
 		assertEquals("\u2713 Every line adds up to 100%", text("distributionTitle"));
-		assertEquals("Temperature goes from 95 to 200 \u00b0C, so this limit changes nothing.", text("distributionSentence"));
+		assertEquals("Temperature goes from 95 to 200 \u00b0C, so the limit 90 changes nothing.", text("distributionSentence"));
 		assertTrue(find("asText").isEnabled());
 		type("chance1.0", "60");
 		assertTrue(distribution(), distribution().contains("[0.6, 0.4]"));

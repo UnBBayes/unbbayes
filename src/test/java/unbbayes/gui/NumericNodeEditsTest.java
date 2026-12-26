@@ -629,6 +629,57 @@ public class NumericNodeEditsTest {
 		draw("Spare", "Temp");
 		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
 		assertEquals(components, pane.getComponentCount());
+		withTheSetting(() -> {
+			draw("Spare", "Temp");
+			assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.\nFewer steps make it"
+					+ " smaller. Change Steps under Accuracy, in Temp, and try again.");
+		});
+	}
+
+	/** Alarm has states, and the arc that is refused comes from one of the numbers that count. */
+	@Test
+	public void theNumbersThatMakeATableTooLargeAreNamed() throws Exception {
+		number("Load", "normal(0, 1)");
+		NumericEdit.update(net, "Load", null);
+		pane.update();
+		String before = all(net);
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "16"); // Alarm: 2 states x 4 steps of Temp, and x 4 of Load
+		withTheSetting(() -> {
+			draw("Load", "Alarm");
+			assertRefused(before, "Nothing was changed: Alarm is too large to calculate: 32 numbers. The limit is 16.\nFewer steps make it"
+					+ " smaller. Change Steps under Accuracy, in Temp or Load, and try again.");
+		});
+	}
+
+	/** Alarm's own table holds the steps of Temp, so there is no way to name. */
+	@Test
+	public void noNumberIsNamedIfItsStepsAreHeld() {
+		ProbabilisticNode alarm = (ProbabilisticNode) net.getNode("Alarm");
+		alarm.setNumericPart(null);
+		for (int step = 0; step < 4; step++) {
+			table(alarm).setValue(2 * step, step / 4f);
+			table(alarm).setValue(2 * step + 1, 1 - step / 4f);
+		}
+		String before = all(net);
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "8");
+		withTheSetting(() -> {
+			draw("Spare", "Temp");
+			assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
+		});
+	}
+
+	private static void withTheSetting(Runnable work) {
+		String enabled = System.getProperty(NumberEditing.ENABLED_PROPERTY);
+		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
+		try {
+			work.run();
+		} finally {
+			if (enabled == null) {
+				System.clearProperty(NumberEditing.ENABLED_PROPERTY);
+			} else {
+				System.setProperty(NumberEditing.ENABLED_PROPERTY, enabled);
+			}
+		}
 	}
 
 	/** Without a node whose table is calculated, the history has the same edits as before, and cells join as before. */
