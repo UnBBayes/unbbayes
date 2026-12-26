@@ -10,6 +10,14 @@ Antes de começar, [instale e execute o UnBBayes](instalar.md), versão 4.53.0 o
 [Sua primeira rede bayesiana](primeira-rede.md): esta página usa os mesmos botões. Não há plug-in para instalar.
 [Nós numéricos](nos-numericos.md) é o guia de tudo o que eles fazem. Os nomes de menus e botões abaixo são os da interface em português.
 
+<!-- tutorial-test: unbbayes.docs.NumericTutorialPageTest -->
+!!! success "Verificado por um teste"
+    [`NumericTutorialPageTest`](../../src/test/java/unbbayes/docs/NumericTutorialPageTest.java) monta esta rede a cada build e calcula de
+    novo os números da seção 8. Ele também calcula os valores exatos dali sem o UnBBayes.
+
+!!! failure "Lacuna: espera a última parte de #2804"
+    **Valores** ainda só aparece quando o UnBBayes é iniciado com `-Dunbbayes.numeric.edit=true`. Esta caixa some junto com essa opção.
+
 ## A história
 
 Uma máquina trabalha com uma **carga**, em geral perto de 60 kW. Quanto mais carga, mais ela esquenta. Uma em cada dez máquinas tem um
@@ -31,15 +39,17 @@ Uma máquina trabalha com uma **carga**, em geral perto de 60 kW. Quanto mais ca
    ele vai de 0 a 100, com uma distribuição normal de média 50 e desvio padrão 20. Uma frase diz que estes são números iniciais.
 5. Digite `kW` em **Unidade**, `60` em **Média** e `15` em **Desvio**.
 
-Cada campo passa a valer quando você sai dele ou tecla **Enter**. Não há nada para confirmar, e **Desfazer** volta uma mudança. Abaixo dos
-campos você lê o que o desvio padrão significa aqui:
+Cada campo passa a valer quando você sai dele ou tecla **Enter**. Não há nada para confirmar, e **Desfazer** volta uma mudança. Acima dos
+campos você lê duas coisas: que nenhum valor fica fora do mínimo e do máximo, e o que o desvio padrão significa aqui.
 
+> ✓ Mantida entre 0 e 100 kW<br>
 > Desvio 15: cerca de 2 em cada 3 valores ficam entre 45 e 75.
 
-A linha de cima diz *✓ Mantida entre 0 e 100 kW*: nenhum valor fica fora do mínimo e do máximo.
+![Carga é um número de 0 a 100 kW com média 60 e desvio 15, e a curva fica ao lado dos campos](../assets/tutorials/numeric-nodes-pt/light/01-load.png#only-light)
+![Carga é um número de 0 a 100 kW com média 60 e desvio 15, e a curva fica ao lado dos campos](../assets/tutorials/numeric-nodes-pt/dark/01-load.png#only-dark)
 
-!!! failure "Lacuna: figura 1"
-    Carga com a distribuição e a curva.
+A figura marca a média em 59,8, e não em 60. A escala corta um pouco mais acima de 100 do que abaixo de 0, por isso a média desce um
+pouco.
 
 ## 2. Acrescente Defeito
 
@@ -54,7 +64,7 @@ Defeito é um nó comum, com estados.
 1. Insira um terceiro nó, dê a ele o nome `Temperatura` e escolha **Um número**.
 2. Digite `200` em **Máximo** e `°C` em **Unidade**. A média passa a 100 e o desvio a 40, porque ainda são os números iniciais.
 3. Clique em **Inserir Arco** e arraste de `Defeito` até `Temperatura`, e depois de `Carga` até `Temperatura`.
-4. Selecione `Temperatura`. Abaixo da distribuição está escrito *Ainda não são usados: Defeito, Carga.* Os arcos existem, mas a
+4. Selecione `Temperatura`. Abaixo da distribuição está escrito *Ainda sem uso: Defeito, Carga.* Os arcos existem, mas a
    distribuição ainda não menciona esses nós.
 
 ## 4. Dê à máquina com defeito uma linha só dela
@@ -64,7 +74,8 @@ Defeito é um nó comum, com estados.
 2. Nessa linha nova, digite `95` em **Média** e `10` em **Desvio**.
 
 **Vale a primeira linha que combina,** e **Senão** é para todo o resto. **Vale para** diz quantas vezes isso acontece: há dois casos, com
-ou sem defeito, e cada linha vale para *1 caso*.
+ou sem defeito, e cada linha vale para *1 caso*. Se os links abaixo das linhas aparecerem cortados, arraste para baixo os três pontos
+acima da área de desenho.
 
 Para mudar a condição de uma linha, clique nela em **Quando**. Abre-se uma pequena lista com o nó, *é* ou *não é*, e o estado. Para um
 número como Carga, ela oferece *abaixo de*, *de … para cima* e *entre*. **Pronto** fecha a lista.
@@ -75,14 +86,17 @@ número como Carga, ela oferece *abaixo de*, *de … para cima* e *entre*. **Pro
    lista oferece `Carga`: tecle **Enter** para aceitar, ou continue digitando.
 2. Digite `5` em **Desvio**.
 
-A frase *Ainda não são usados* sumiu. A figura ao lado das linhas tem uma curva para cada uma: **Senão** em 70 e **Defeito = sim** em 95.
+A frase *Ainda sem uso* sumiu. A figura ao lado das linhas tem uma curva para cada uma: **Senão** em 70 e **Defeito = sim** em 95.
 Uma fórmula não tem uma curva só, por isso a figura usa a carga média e diz isso: *quando Carga é 60 kW*.
 
-!!! failure "Lacuna: figura 2"
-    As duas linhas e as duas curvas.
+![Temperatura tem uma linha para Defeito = sim e a linha Senão com a fórmula 40 + 0.5 * Carga, e uma curva para cada linha](../assets/tutorials/numeric-nodes-pt/light/02-temperature.png#only-light)
+![Temperatura tem uma linha para Defeito = sim e a linha Senão com a fórmula 40 + 0.5 * Carga, e uma curva para cada linha](../assets/tutorials/numeric-nodes-pt/dark/02-temperature.png#only-dark)
 
 **Experimente um erro.** Troque `Carga` por `Crga` e saia do campo. O seu texto fica, com um contorno, e a linha de cima diz *Um nome na
 fórmula é desconhecido.* A rede continua com a última fórmula que estava certa. Clique em **Usar Carga**, e tudo volta ao normal.
+
+![A fórmula 40 + 0.5 * Crga tem um contorno, e a linha de cima oferece o botão Usar Carga](../assets/tutorials/numeric-nodes-pt/light/03-mistake.png#only-light)
+![A fórmula 40 + 0.5 * Crga tem um contorno, e a linha de cima oferece o botão Usar Carga](../assets/tutorials/numeric-nodes-pt/dark/03-mistake.png#only-dark)
 
 ## 6. Veja como texto
 
@@ -102,21 +116,62 @@ case {
 
 ## 7. Acrescente o alarme
 
-!!! failure "Lacuna: espera a parte E2 de #2804"
-    Inserir `Alarme` com os estados `ligado` e `desligado`, traçar o arco a partir de Temperatura, escolher **Por limites** e pôr o limite
-    em 90: abaixo dele *desligado*, de 90 °C para cima *ligado*. Com uma figura.
+Alarme tem estados, e as chances dele mudam em 90 °C.
+
+1. Insira outro nó à direita de `Temperatura` e dê a ele o nome `Alarme`.
+2. Clique em **Inserir Arco** e arraste de `Temperatura` até `Alarme`. Depois selecione `Alarme`. Em vez de uma tabela com uma coluna para
+   cada passo de cálculo, você vê **Por limites**: as chances de cada estado, abaixo e acima de um valor de Temperatura.
+3. Os nomes dos estados ficam acima das chances. Clique em `false`, digite `ligado` e tecle **Enter**. Do mesmo modo, troque `true` por
+   `desligado`.
+4. Clique em **Adicionar um limite**. A linha vira duas, com as mesmas chances: *abaixo de 100 °C* e *de 100 °C para cima*. Digite `90` no
+   lugar de `100`.
+5. Na linha *abaixo de 90 °C*, digite `0` em **ligado**. O outro estado fica com o resto: **desligado** é 100 %. Na linha *de 90 °C para
+   cima*, **ligado** já é 100 %.
+
+![Alarme por limites: abaixo de 90 °C está desligado, de 90 °C para cima está ligado, e a figura mostra o limite nas curvas de Temperatura](../assets/tutorials/numeric-nodes-pt/light/04-alarm.png#only-light)
+![Alarme por limites: abaixo de 90 °C está desligado, de 90 °C para cima está ligado, e a figura mostra o limite nas curvas de Temperatura](../assets/tutorials/numeric-nodes-pt/dark/04-alarm.png#only-dark)
+
+A figura mostra a temperatura antes de qualquer observação, com uma linha no limite e o estado mais provável de cada lado.
 
 ## 8. Pergunte
 
-!!! failure "Lacuna: espera as partes A1 e A2 de #4031"
-    Compilar e ler a média e *9 de cada 10 casos* de Temperatura. Depois, duas perguntas: a temperatura é 88 °C; e ela é 88 °C com uma
-    carga de 60 kW. A segunda resposta é exata, e a conta é conferida aqui à mão. A página também diz o que ≈ significa na primeira. Com
-    figuras.
+Clique em **Compilar rede bayesiana** na barra de ferramentas. O cartão de um número mostra a curva, com uma marca na média. A lista à
+esquerda tem a média e **9 de 10 casos**: a faixa em que o valor fica em nove de cada dez casos.
+
+![A rede compilada: Carga e Temperatura têm curvas com uma média, e o alarme está ligado com 7,84 %](../assets/tutorials/numeric-nodes-pt/light/06-compiled.png#only-light)
+![A rede compilada: Carga e Temperatura têm curvas com uma média, e o alarme está ligado com 7,84 %](../assets/tutorials/numeric-nodes-pt/dark/06-compiled.png#only-dark)
+
+**O que significa um alarme?** Na lista, dê um duplo clique em **ligado**, em `Alarme`, e depois clique em **Propagar as evidências**.
+
+| | Nada observado | O alarme está ligado |
+|---|---|---|
+| Defeito é sim | 10 % | ≈ 88,18 % |
+| Carga, média | 59,8 kW | ≈ 63,1 kW |
+| Temperatura, média | ≈ 72,4 °C | ≈ 99,2 °C |
+| Temperatura, 9 de 10 casos | ≈ 56 a 95 °C | ≈ 91 a 113 °C |
+| Alarme está ligado | ≈ 7,84 % | 100 % |
+
+![Com o alarme ligado, Defeito é sim com 88,18 %, e a curva de Temperatura começa em 90 °C](../assets/tutorials/numeric-nodes-pt/light/07-alarm-on.png#only-light)
+![Com o alarme ligado, Defeito é sim com 88,18 %, e a curva de Temperatura começa em 90 °C](../assets/tutorials/numeric-nodes-pt/dark/07-alarm-on.png#only-dark)
+
+O defeito explica a maior parte dos alarmes, e a carga, só alguns: a média dela quase não muda. A curva de Temperatura agora começa em
+90 °C.
+
+**≈ quer dizer próximo, não exato.** O UnBBayes calcula um número em passos, 32 deles aqui. A fórmula de Temperatura usa o valor de Carga,
+que ninguém observou; por isso, dentro de um passo, ele usa uma carga só para o passo inteiro. Os valores exatos são 7,88 % para o alarme e
+87,72 % para um defeito quando ele está ligado. Com mais passos, a resposta em geral fica mais próxima: é o campo **Passos**, na aba **Precisão** de
+um número. [O guia](nos-numericos.md#precisão) diz mais.
+
+!!! failure "Lacuna: espera #4063"
+    **O que significam 88 °C?** A pequena janela sobre um número: *É* 88 °C. Uma máquina com defeito tem então 36,90 %, aproximadamente. Com
+    uma carga de 60 kW também, tem 96,59 %, exatamente, e essa resposta é conferida aqui à mão. Com figuras.
 
 ## 9. Salve
 
 Escolha **Arquivo > Salvar como...** e digite `maquina.net`. `.net` e `.xml` guardam os números e as distribuições.
 [Arquivos](nos-numericos.md#arquivos) diz o que um UnBBayes mais antigo faz com um arquivo assim.
+
+Se algo ainda precisa ser corrigido, como o nome da seção 5, o UnBBayes pergunta antes de salvar e diz o que o arquivo recebe.
 
 ## Próximos passos
 

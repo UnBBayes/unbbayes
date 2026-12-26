@@ -49,6 +49,9 @@ ponto decimal.
 [Montar uma rede com um número](nos-numericos-na-janela.md) mostra estes passos num exemplo, uma máquina com a sua carga e a sua
 temperatura.
 
+!!! failure "Lacuna: espera a última parte de #2804"
+    **Valores** ainda só aparece quando o UnBBayes é iniciado com `-Dunbbayes.numeric.edit=true`. Esta caixa some junto com essa opção.
+
 ### Fazer de um nó um número
 
 Selecione um nó de probabilidade e escolha **Valores: Um número**, ao lado do nome. A aba **Distribuição** toma o lugar de **Tabela**. O
@@ -73,14 +76,20 @@ Quando um número depende de outros nós, **Adicionar um caso** dá a ele mais u
 - **Vale a primeira linha que combina.** **Senão** é sempre a última. Arraste uma linha para movê-la, ou aperte **Alt** com uma seta.
 - **Quando** guarda a condição. Para um nó com estados: *é* ou *não é*. Para um número: *abaixo de*, *de … para cima* ou *entre*.
   **Adicionar uma condição** junta mais uma com *e*.
-- ***Entre 20 e 50* inclui o 20 e deixa o 50 de fora.** Por isso, para os números inteiros 3, 4 e 5, escreva *entre 3 e 6*.
+- ***Entre 20 e 50* inclui o 20 e deixa o 50 de fora.** Com *Só números inteiros*, os dois extremos contam: *entre 3 e 5* é 3, 4 e 5.
 - **Vale para** conta os casos, que são as combinações dos estados acima. *Parte de 3 casos* quer dizer que uma condição sobre um número
   decide dentro deles. *Nunca usada* quer dizer que as linhas de cima ficam com tudo.
 
 A figura tem uma curva para cada linha, até quatro.
 
-!!! failure "Lacuna: espera a parte E1 de #2804"
-    *Mostrar os … casos*: todas as combinações numa tabela.
+**Mostrar os 12 casos** abre uma tabela com uma linha para cada combinação dos estados acima.
+
+- **Selecione várias linhas para mudá-las juntas.** Copiar e colar funcionam com uma planilha. Se o que você cola não couber, nada é
+  colado, e uma mensagem diz por quê.
+- **As listas acima da tabela** escolhem os casos que você vê. Mais de 200 vêm em páginas.
+- **Juntar casos iguais em linhas** volta às linhas, com o menor número que o UnBBayes encontra.
+- **O link fica cinza** enquanto algo precisa ser corrigido, com mais de 20.000 casos, ou se uma linha tem uma condição sobre um número,
+  porque uma tabela não mostra isso. A dica do link diz qual é o motivo.
 
 ### Uma fórmula
 
@@ -111,18 +120,85 @@ sai dele, ou com **Ctrl+Enter** (**⌘+Enter** no Mac).
 - **Se um nó ou um estado acima some,** as linhas que o usam ficam, marcadas, com **Remover esta linha**. A rede continua sem elas. Se
   *Senão* ou um texto o usa, o nó fica com os números iniciais da escala até você corrigir.
 
-!!! failure "Lacuna: espera a parte A4 de #4031"
-    O que o UnBBayes pergunta quando você salva ou fecha com algo marcado. A linha sobre `.dne` em [Arquivos](#arquivos) muda junto.
+**Um arquivo recebe o que a rede usa,** então o que ainda precisa ser corrigido não está nele. Por isso o UnBBayes pergunta:
+
+- **Antes de salvar:** a pergunta diz o que o arquivo recebe para cada nó, como *Temperatura: sem 2 das suas 4 linhas*. **Corrigir antes**
+  não salva nada e leva você ao lugar. **Salvar mesmo assim** salva, e o que você digitou fica na janela até você fechá-la.
+- **Antes de fechar a janela,** se só o que precisa ser corrigido não está no arquivo. **Fechar mesmo assim** perde isso.
+- **Antes de sair do UnBBayes,** a pergunta sobre redes não salvas também diz isso.
+
+![A pergunta antes de salvar: o arquivo recebe os últimos números que a rede pôde usar para Temperatura](../assets/tutorials/numeric-nodes-pt/light/08-save-question.png#only-light)
+![A pergunta antes de salvar: o arquivo recebe os últimos números que a rede pôde usar para Temperatura](../assets/tutorials/numeric-nodes-pt/dark/08-save-question.png#only-dark)
 
 ### Estados que dependem de um número
 
-!!! failure "Lacuna: espera a parte E2 de #2804"
-    *Por limites* e *Minha própria tabela*.
+Trace um arco do número até um nó com estados, como de Temperatura até Alarme, e selecione esse nó. Um seletor acima das chances tem dois
+modos.
+
+**Por limites:** as chances mudam em um valor do número.
+
+- **Adicionar um limite** divide a última linha e copia as chances dela, então nada muda até você digitar. Digite o valor, e depois as
+  chances.
+- **Cada linha soma 100 %.** Com dois estados, o outro fica com o resto. Com mais, uma linha que não soma 100 % fica marcada.
+- **Os nomes dos estados** ficam acima das chances: clique em um para mudá-lo. **+** e **−**, ao lado de **Valores**, acrescentam e retiram
+  um estado.
+- **Outros nós acima** ficam em **Quando**. **Adicionar um caso** dá a um caso os seus próprios limites.
+- **O valor do limite conta como acima dele:** as linhas dizem *abaixo de 90 °C* e *de 90 °C para cima*.
+- **Um limite fora da escala** não muda nada, e uma frase diz isso.
+
+![Alarme por limites: abaixo de 90 °C está desligado, de 90 °C para cima está ligado](../assets/tutorials/numeric-nodes-pt/light/04-alarm.png#only-light)
+![Alarme por limites: abaixo de 90 °C está desligado, de 90 °C para cima está ligado](../assets/tutorials/numeric-nodes-pt/dark/04-alarm.png#only-dark)
+
+**Minha própria tabela:** uma coluna para cada passo de cálculo, para quando você já tem uma tabela. Passar para ela e voltar não muda
+nenhuma chance.
+
+- **O número acima mantém os seus passos** enquanto a tabela existir, e a linha do título diz isso.
+- **Por limites fica desligado** quando a tabela muda com mais de um número, quando uma coluna não soma 1, ou quando ela precisaria de mais
+  de 40 linhas. A dica diz qual é o motivo.
+
+**Como texto** também pode dar as chances por uma fórmula, como `bernoulli(logistic(0.2 * Temperatura - 18))` para estados chamados *true*
+e *false*. *Por limites* fica então desligado, porque linhas não mostram uma fórmula. *Minha própria tabela* pergunta antes, porque a
+fórmula é apagada.
 
 ### Crenças e evidências
 
-!!! failure "Lacuna: espera a parte E3 de #2804 e as partes A1 a A3 de #4031"
-    A curva e a média no cartão, ≈, *Chance de … ou mais*, *É* e *De … a*, o aviso sobre um passo largo, e o campo dos passos.
+Depois de *Compilar*, um número mostra o que se acredita sobre ele, e não os seus passos de cálculo.
+
+- **O cartão** tem a curva, com uma marca na média, e os dois extremos do que é mostrado. Com *Só números inteiros*, tem barras.
+- **A lista à esquerda** tem a média e **9 de 10 casos**: a faixa em que o valor fica em nove de cada dez casos.
+- **Um número com `bins { … }`** tem degraus planos e não tem média, porque nada se sabe dentro de um intervalo. A lista diz qual deles é o
+  mais provável.
+- **≈** aparece sempre que uma resposta é [próxima e não exata](#respostas-exatas-e-aproximadas), também em nós com estados.
+
+![A rede compilada: Carga e Temperatura têm curvas com uma média](../assets/tutorials/numeric-nodes-pt/light/06-compiled.png#only-light)
+![A rede compilada: Carga e Temperatura têm curvas com uma média](../assets/tutorials/numeric-nodes-pt/dark/06-compiled.png#only-dark)
+
+**Quando um valor ou uma faixa de um número foi observado,** a curva de antes fica como uma linha tracejada. Uma linha verde fica no valor,
+ou uma faixa verde sobre os valores possíveis. A lista tem o que foi observado, como foi digitado.
+
+- **Se não puder ser usado, nada muda,** e uma frase diz por quê: está fora da escala, por exemplo, ou não pode ser verdade junto com o
+  resto.
+- **Desfazer** e **Refazer**, no menu **Editar**, voltam e repetem evidências, para todos os tipos de nó.
+- **A probabilidade da evidência** não aparece quando um número com decimais foi observado em um só valor, porque um valor exato não tem
+  probabilidade.
+
+!!! failure "Lacuna: espera #4063 e a parte A3 de #4031"
+    Como digitar: um duplo clique no número abre uma pequena janela com *É*, *De … a* e a *Chance de … ou mais*. E o aviso sobre um passo
+    largo. Até lá, só o assistente consegue observar um número.
+
+### Precisão
+
+**Você nunca precisa abri-la.** A aba **Precisão**, ao lado de **Distribuição**, diz quantos números o UnBBayes calcula para este nó, e tem o
+campo **Passos**, de 1 a 1.000. Ele começa em 32. Com mais passos, as respostas ficam mais próximas e demoram mais.
+
+![A aba Precisão de Temperatura: 2.048 números para calcular, e 32 no campo Passos](../assets/tutorials/numeric-nodes-pt/light/05-accuracy.png#only-light)
+![A aba Precisão de Temperatura: 2.048 números para calcular, e 32 no campo Passos](../assets/tutorials/numeric-nodes-pt/dark/05-accuracy.png#only-dark)
+
+- **Se a tabela ficasse grande demais,** nada muda. A linha de cima dá o tamanho e o limite, e uma frase diz quantos passos cabem.
+- **Um arco que deixa uma tabela grande demais** é recusado. A mensagem diz quais números acima podem ter menos passos.
+- **Pode haver mais passos do que você pediu,** porque um passo também termina em cada limite usado. Para números inteiros pode haver menos:
+  de 0 a 10 há só 11 valores. Uma frase diz isso.
+- **Passos fica cinza** enquanto outro nó tem uma tabela própria para eles, ou quando o número tem `bins { … }`.
 
 ## Como os passos são escolhidos
 
@@ -168,7 +244,7 @@ UnBBayes, por integração numérica. **Em outro modelo pode ser muito mais,** s
 probabilidade depois do que foi observado. Numa cadeia longa de números, isso acontece facilmente quando as observações ficam longe do
 esperado. Para ver quanto os passos importam, pergunte de novo com mais deles.
 
-**Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
+**Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de 10 casos*** também pode ser aproximado porque quase
 nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.
 
 ## Com o assistente ou um cliente MCP
@@ -196,7 +272,7 @@ em linhas extras.
 |---|---|
 | Abrir o arquivo numa versão anterior à 4.53.0 | Ele abre, como uma rede com estados, e dá as mesmas probabilidades para eles |
 | **Salvar ali** | **Os números se perdem:** o arquivo passa a ter só estados e tabelas. Guarde uma cópia do seu arquivo |
-| Salvar como `.dne` (Netica) | É recusado, porque o formato não tem lugar para uma distribuição. Salve como `.net` ou `.xml` |
+| Salvar como `.dne` (Netica) | A janela não oferece este formato. O assistente, um cliente MCP ou um programa recebe uma recusa, porque o formato não tem lugar para uma distribuição. Salve como `.net` ou `.xml` |
 | Mudar uma distribuição no arquivo com um editor de texto | As tabelas são calculadas de novo ao abrir, e um aviso diz de quais nós |
 
 Se o UnBBayes não conseguir ler uma distribuição, por exemplo a de uma versão mais nova, o arquivo abre assim mesmo. O nó fica com os

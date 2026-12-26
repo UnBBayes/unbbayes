@@ -10,6 +10,14 @@ Before you start, [install and run UnBBayes](../get-started/install.md), version
 [Your first Bayesian network](../get-started/first-network.md): this page uses the same buttons. There is no plug-in to install.
 [Numeric nodes](../user-guide/numeric-nodes.md) is the guide to everything they can do.
 
+<!-- tutorial-test: unbbayes.docs.NumericTutorialPageTest -->
+!!! success "Checked by a test"
+    [`NumericTutorialPageTest`](../../src/test/java/unbbayes/docs/NumericTutorialPageTest.java) builds this network on each build and
+    calculates the numbers of section 8 again. It also calculates the exact values there without UnBBayes.
+
+!!! failure "Gap: waits for the last part of #2804"
+    **Values** still shows only when UnBBayes is started with `-Dunbbayes.numeric.edit=true`. This box goes away with that setting.
+
 ## The story
 
 A machine runs under a **load**, usually around 60 kW. The more load, the hotter it gets. One machine in ten has a **fault**, and then
@@ -32,15 +40,17 @@ it is hot whatever the load is. An **alarm** starts at 90 °C.
    starting numbers.
 5. Type `kW` in **Unit**, `60` in **Average** and `15` in **Std. dev.**
 
-Each field counts when you leave it or press **Enter**. There is nothing to confirm, and **Undo** takes a change back. Under the fields
-you read what the standard deviation means here:
+Each field counts when you leave it or press **Enter**. There is nothing to confirm, and **Undo** takes a change back. Above the fields
+you read two things: that no value falls outside the lowest and the highest, and what the standard deviation means here.
 
+> ✓ Kept between 0 and 100 kW<br>
 > Std. dev. 15: about 2 in 3 values fall between 45 and 75.
 
-The line at the top says *✓ Kept between 0 and 100 kW*: no value falls outside the lowest and the highest.
+![Load is a number from 0 to 100 kW with average 60 and standard deviation 15, and its curve stands beside the fields](../assets/tutorials/numeric-nodes/light/01-load.png#only-light)
+![Load is a number from 0 to 100 kW with average 60 and standard deviation 15, and its curve stands beside the fields](../assets/tutorials/numeric-nodes/dark/01-load.png#only-dark)
 
-!!! failure "Gap: picture 1"
-    Load with its distribution and its curve.
+The picture marks the average at 59.8, not at 60. The scale cuts off a little more above 100 than below 0, so the average moves down a
+little.
 
 ## 2. Add Faulty
 
@@ -66,7 +76,8 @@ Faulty is an ordinary node with states.
 2. In this new line, type `95` in **Average** and `10` in **Std. dev.**
 
 **The first line that matches is used,** and **Otherwise** is for all the rest. **Used for** says how often that is: there are two cases,
-faulty or not, and each line is used for *1 case*.
+faulty or not, and each line is used for *1 case*. If the links below the lines are cut off, drag the three dots above the drawing area
+down.
 
 To change the condition of a line, click it under **When**. A small list opens with the node, *is* or *is not*, and the state. For a
 number such as Load it offers *below*, *from … up* and *between*. **Done** closes it.
@@ -80,11 +91,14 @@ number such as Load it offers *below*, *from … up* and *between*. **Done** clo
 The sentence *Not used yet* is gone. The picture beside the lines has a curve for each of them: **Otherwise** at 70 and **Faulty = yes**
 at 95. A formula has no single curve, so the picture takes the average load and says so: *when Load is 60 kW*.
 
-!!! failure "Gap: picture 2"
-    The two lines and the two curves.
+![Temperature has a line for Faulty = yes and the line Otherwise with the formula 40 + 0.5 * Load, and a curve for each line](../assets/tutorials/numeric-nodes/light/02-temperature.png#only-light)
+![Temperature has a line for Faulty = yes and the line Otherwise with the formula 40 + 0.5 * Load, and a curve for each line](../assets/tutorials/numeric-nodes/dark/02-temperature.png#only-dark)
 
 **Try a mistake.** Change `Load` to `Laod` and leave the field. Your text stays, with an outline around it, and the line at the top says
 *A name in the formula isn't known.* The network goes on with the last formula that was right. Press **Use Load**, and all is well again.
+
+![The formula 40 + 0.5 * Laod has an outline, and the line at the top offers the button Use Load](../assets/tutorials/numeric-nodes/light/03-mistake.png#only-light)
+![The formula 40 + 0.5 * Laod has an outline, and the line at the top offers the button Use Load](../assets/tutorials/numeric-nodes/dark/03-mistake.png#only-dark)
 
 ## 6. See it as text
 
@@ -103,21 +117,60 @@ case {
 
 ## 7. Add the alarm
 
-!!! failure "Gap: waits for part E2 of #2804"
-    Insert `Alarm` with the states `on` and `off`, draw the arc from Temperature, choose **By limits**, and set the limit at 90: below it
-    *off*, from 90 °C up *on*. With a picture.
+Alarm has states, and its chances change at 90 °C.
+
+1. Insert another node to the right of `Temperature` and name it `Alarm`.
+2. Click **Insert edge** and drag from `Temperature` to `Alarm`. Then select `Alarm`. Instead of a table with a column for each
+   calculation step, you see **By limits**: the chances of each state, below and above a value of Temperature.
+3. The names of the states stand above the chances. Click `false`, type `on` and press **Enter**. Change `true` to `off` in the same way.
+4. Click **Add a limit**. The line becomes two lines with the same chances, *below 100 °C* and *from 100 °C up*. Type `90` in place of
+   `100`.
+5. In the line *below 90 °C*, type `0` under **on**. The other state gets the rest: **off** is 100 %. In the line *from 90 °C up*, **on**
+   is already 100 %.
+
+![Alarm by limits: below 90 °C it is off, from 90 °C up it is on, and the picture shows the limit on the curves of Temperature](../assets/tutorials/numeric-nodes/light/04-alarm.png#only-light)
+![Alarm by limits: below 90 °C it is off, from 90 °C up it is on, and the picture shows the limit on the curves of Temperature](../assets/tutorials/numeric-nodes/dark/04-alarm.png#only-dark)
+
+The picture shows the temperature before anything is observed, with a line at the limit and the most likely state on each side.
 
 ## 8. Ask
 
-!!! failure "Gap: waits for parts A1 and A2 of #4031"
-    Compile, and read the average and *9 of 10 cases* of Temperature. Then two questions: the temperature is 88 °C; and it is 88 °C under
-    a load of 60 kW. The second answer is exact, and is checked by hand here. The page also says what ≈ means on the first one. With
-    pictures.
+Click **Compile Bayesian Network** in the toolbar. The card of a number shows its curve, with a mark at the average. The list on the left
+has the average and **9 of 10 cases**: the range that holds the value in nine of ten cases.
+
+![The compiled network: Load and Temperature have curves with an average, and the alarm is on with 7.84 %](../assets/tutorials/numeric-nodes/light/06-compiled.png#only-light)
+![The compiled network: Load and Temperature have curves with an average, and the alarm is on with 7.84 %](../assets/tutorials/numeric-nodes/dark/06-compiled.png#only-dark)
+
+**What does an alarm mean?** In the list, double-click **on** under `Alarm`, then click **Propagate evidence**.
+
+| | Nothing observed | The alarm is on |
+|---|---|---|
+| Faulty is yes | 10 % | ≈ 88.18 % |
+| Load, average | 59.8 kW | ≈ 63.1 kW |
+| Temperature, average | ≈ 72.4 °C | ≈ 99.2 °C |
+| Temperature, 9 of 10 cases | ≈ 56 to 95 °C | ≈ 91 to 113 °C |
+| Alarm is on | ≈ 7.84 % | 100 % |
+
+![With the alarm on, Faulty is yes with 88.18 %, and the curve of Temperature starts at 90 °C](../assets/tutorials/numeric-nodes/light/07-alarm-on.png#only-light)
+![With the alarm on, Faulty is yes with 88.18 %, and the curve of Temperature starts at 90 °C](../assets/tutorials/numeric-nodes/dark/07-alarm-on.png#only-dark)
+
+The fault explains most alarms, and the load only a few: its average hardly moves. The curve of Temperature now starts at 90 °C.
+
+**≈ means close, not exact.** UnBBayes calculates a number in steps, 32 of them here. The formula of Temperature uses the value of Load,
+which nobody observed, so within a step it takes one load for the whole step. The exact values are 7.88 % for the alarm and 87.72 % for a
+fault when it is on. More steps usually bring the answer closer: that is the field **Steps**, in the tab **Accuracy** of a number.
+[The guide](../user-guide/numeric-nodes.md#accuracy) says more.
+
+!!! failure "Gap: waits for #4063"
+    **What does 88 °C mean?** The small window about a number: *It is* 88 °C. A faulty machine has 36.90 % then, approximately. With a load
+    of 60 kW as well it has 96.59 %, exactly, and that answer is checked by hand here. With pictures.
 
 ## 9. Save it
 
 Choose **File > Save as...** and type `machine.net`. `.net` and `.xml` keep the numbers and the distributions.
 [Files](../user-guide/numeric-nodes.md#files) says what an older UnBBayes does with such a file.
+
+If something still needs correcting, such as the name in section 5, UnBBayes asks before it saves, and says what the file gets.
 
 ## Next steps
 

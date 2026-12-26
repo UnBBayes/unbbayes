@@ -47,6 +47,9 @@ one off at two limits, and `bins { … }`, where you write a probability for eac
 [Build a network with a number in it](../tutorials/numeric-nodes.md) shows these steps on one example, a machine with its load and its
 temperature.
 
+!!! failure "Gap: waits for the last part of #2804"
+    **Values** still shows only when UnBBayes is started with `-Dunbbayes.numeric.edit=true`. This box goes away with that setting.
+
 ### Make a node a number
 
 Select a chance node and choose **Values: A number**, beside its name. The tab **Distribution** takes the place of **Table**. The node
@@ -71,14 +74,20 @@ When a number depends on other nodes, **Add a case** gives it one more line.
 - **The first line that matches is used.** **Otherwise** is always last. Drag a line to move it, or press **Alt** with an arrow key.
 - **When** holds the condition. For a node with states: *is* or *is not*. For a number: *below*, *from … up* or *between*. **Add a
   condition** joins one more with *and*.
-- ***Between 20 and 50* includes 20 and leaves out 50.** So for the whole numbers 3, 4 and 5, write *between 3 and 6*.
+- ***Between 20 and 50* includes 20 and leaves out 50.** With *Whole numbers only* both ends count: *between 3 and 5* is 3, 4 and 5.
 - **Used for** counts the cases, which are the combinations of the states above. *Part of 3 cases* means that a condition on a number
   decides within them. *Never used* means that the lines above take everything.
 
 The picture has a curve for each line, up to four.
 
-!!! failure "Gap: waits for part E1 of #2804"
-    *Show all … cases*: every combination in a table.
+**Show all 12 cases** opens a table with a row for each combination of the states above.
+
+- **Select several rows to change them together.** Copy and paste work with a spreadsheet. If what you paste doesn't fit, nothing is
+  pasted, and a message says why.
+- **The lists above the table** choose which cases you see. More than 200 come in pages.
+- **Join equal cases into lines** goes back to the lines, with as few as UnBBayes finds.
+- **The link is grey** while something needs correcting, with more than 20,000 cases, or if a line has a condition on a number, because a
+  table can't show that. Its tooltip says which.
 
 ### A formula
 
@@ -110,19 +119,81 @@ it, or with **Ctrl+Enter** (**⌘+Enter** on a Mac).
 - **If a node or a state above goes away,** the lines that name it stay, marked, with **Remove this line**. The network goes on without
   them. If *Otherwise* or a text names it, the node has the starting numbers of its scale until you correct it.
 
-!!! failure "Gap: waits for part A4 of #4031"
-    What UnBBayes asks when you save or close while something is marked. The row on `.dne` under [Files](#files) changes with it.
+**A file gets what the network uses,** so what still needs correcting isn't in it. That is why UnBBayes asks:
+
+- **Before it saves:** the question names what the file gets for each node, such as *Temperature: without 2 of its 4 lines*. **Correct
+  first** saves nothing and takes you to the place. **Save anyway** saves, and what you typed stays in the window until you close it.
+- **Before the window closes,** if only what needs correcting isn't in the file. **Close anyway** loses it.
+- **Before UnBBayes quits,** the question about unsaved networks says it too.
+
+![The question before saving: the file gets the last numbers that the network could use for Temperature](../assets/tutorials/numeric-nodes/light/08-save-question.png#only-light)
+![The question before saving: the file gets the last numbers that the network could use for Temperature](../assets/tutorials/numeric-nodes/dark/08-save-question.png#only-dark)
 
 ### States that depend on a number
 
-!!! failure "Gap: waits for part E2 of #2804"
-    *By limits* and *My own table*.
+Draw an arc from the number to a node with states, such as from Temperature to Alarm, and select that node. A switch above its chances has
+two ways.
+
+**By limits:** the chances change at a value of the number.
+
+- **Add a limit** splits the last line and copies its chances, so nothing changes until you type. Type the value, then the chances.
+- **Each line adds up to 100 %.** With two states, the other one gets the rest. With more, a line that doesn't add up is marked.
+- **The names of the states** stand above the chances: click one to change it. **+** and **−** beside **Values** add and remove a state.
+- **Other nodes above** go under **When**. **Add a case** gives a case its own limits.
+- **The value at the limit counts as above it:** the lines say *below 90 °C* and *from 90 °C up*.
+- **A limit outside the scale** changes nothing, and a sentence says so.
+
+![Alarm by limits: below 90 °C it is off, from 90 °C up it is on](../assets/tutorials/numeric-nodes/light/04-alarm.png#only-light)
+![Alarm by limits: below 90 °C it is off, from 90 °C up it is on](../assets/tutorials/numeric-nodes/dark/04-alarm.png#only-dark)
+
+**My own table:** one column for each calculation step, for when you have a table already. Changing to it and back changes no chance.
+
+- **The number above keeps its steps** while the table is there, and the title line says so.
+- **By limits is off** when the table changes with more than one number, when a column doesn't add up to 1, or when it would need more than
+  40 lines. Its tooltip says which.
+
+**As text** can also give the chances by a formula, such as `bernoulli(logistic(0.2 * Temperature - 18))` for states called *true* and
+*false*. *By limits* is off then, because lines can't show a formula. *My own table* asks first, because the formula goes away.
 
 ### Beliefs and evidence
 
-!!! failure "Gap: waits for part E3 of #2804, and for A1 to A3 of #4031"
-    The curve and the average on the card, ≈, *Chance of … or more*, *It is* and *From … to*, the warning about one wide step, and the
-    field *Steps*.
+After *Compile*, a number shows what is believed about it, not its calculation steps.
+
+- **The card** has the curve, with a mark at the average, and both ends of what is shown. With *Whole numbers only* it has bars.
+- **The list on the left** has the average and **9 of 10 cases**: the range that holds the value in nine of ten cases.
+- **A number with `bins { … }`** has flat steps and no average, because nothing is known inside an interval. The list says which one is most
+  likely.
+- **≈** stands wherever an answer is [close and not exact](#exact-and-approximate-answers), also at nodes with states.
+
+![The compiled network: Load and Temperature have curves with an average](../assets/tutorials/numeric-nodes/light/06-compiled.png#only-light)
+![The compiled network: Load and Temperature have curves with an average](../assets/tutorials/numeric-nodes/dark/06-compiled.png#only-dark)
+
+**When a value or a range of a number was observed,** the curve from before stays as a dashed line. A green line stands at the value, or a
+green band over the range. The list has what was observed, as it was typed.
+
+- **If it can't be used, nothing changes,** and a sentence says why: it is outside the scale, for example, or can't be true together with
+  the rest.
+- **Undo** and **Redo** in the menu **Edit** take evidence back and repeat it, for all kinds of nodes.
+- **The probability of the evidence** isn't shown when a number with decimals was observed at one value, because one exact value has none.
+
+!!! failure "Gap: waits for #4063 and for part A3 of #4031"
+    How to type it: a double-click on the number opens a small window with *It is*, *From … to* and the *Chance of … or more*. And the
+    warning about one wide step. Until then, only the assistant can observe a number.
+
+### Accuracy
+
+**You never have to open it.** The tab **Accuracy** beside **Distribution** says how many numbers UnBBayes calculates for this node, and
+has the field **Steps**, from 1 to 1,000. It starts at 32. More steps bring the answers closer and take longer.
+
+![The tab Accuracy of Temperature: 2,048 numbers to calculate, and 32 in the field Steps](../assets/tutorials/numeric-nodes/light/05-accuracy.png#only-light)
+![The tab Accuracy of Temperature: 2,048 numbers to calculate, and 32 in the field Steps](../assets/tutorials/numeric-nodes/dark/05-accuracy.png#only-dark)
+
+- **If the table would get too large,** nothing changes. The line at the top gives the size and the limit, and a sentence says how many
+  steps fit.
+- **An arc that makes a table too large** is refused. The message names the numbers above that can get fewer steps.
+- **There can be more steps than you asked for,** because a step also ends at each limit that is used. For whole numbers there can be
+  fewer: from 0 to 10 there are only 11 values. A sentence says so.
+- **Steps is grey** while another node has its own table for them, or when the number has `bins { … }`.
 
 ## How the steps are chosen
 
@@ -194,7 +265,7 @@ the rest goes into extra lines.
 |---|---|
 | Open the file in a version before 4.53.0 | It opens, as a network with states, and gives the same probabilities for them |
 | **Save it there** | **The numbers are lost:** the file then has only states and tables. Keep a copy of your own file |
-| Save as `.dne` (Netica) | It is refused, because the format has no place for a distribution. Save as `.net` or `.xml` |
+| Save as `.dne` (Netica) | The window doesn't offer this format. The assistant, an MCP client or a program gets a refusal, because the format has no place for a distribution. Save as `.net` or `.xml` |
 | Change a distribution in the file with a text editor | The tables are calculated again when the file is opened, and a warning names the nodes |
 
 If UnBBayes can't read a distribution, for example one from a later version, the file still opens. The node then has the states and the
