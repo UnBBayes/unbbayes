@@ -5,8 +5,10 @@
 
 **Context.** Core 4.53.0 has numeric nodes: a temperature, an age or an amount is a number, and Core splits it into steps to calculate
 with it ([LPD 2 and numeric nodes](../../design/lpd2.md), Part A). A MEBN model can only have states. This note says how a MEBN
-model gets numbers, in MEBN 1.26.0. (MEBN: multi-entity Bayesian networks. A model is made of *MFrags*, small groups of nodes. Each node has
-a table in the language *LPD 2*, local probability distributions. For a question, MEBN builds one network from them, the *SSBN*.) MEBN Learning 0.5.0 ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398)) needs them.
+model gets numbers, in MEBN 1.26.0. MEBN Learning 0.5.0 ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398)) needs them.
+
+**The words.** *MEBN* is short for multi-entity Bayesian network. Its model is made of *MFrags* (fragments), small groups of nodes. Each node has a *local probability
+distribution* (LPD), its table, written in the language LPD 2. For a question, MEBN builds one network from them, the *situation-specific Bayesian network* (SSBN).
 
 **In short**
 
@@ -15,8 +17,8 @@ a table in the language *LPD 2*, local probability distributions. For a question
 - **An observed number goes into the formulas as a number.** So 40 sensors with readings are no problem.
 - **A number that is only compared, as in `Temperature(s) > 30`,** reaches the child through a small helper node. The answer is exact, and
   16 sensors without readings take milliseconds.
-- **Two cases stay small,** both only for numbers that nobody observed: a formula with the values of several numbers, and a link that could point to
-  several. Three fit. With more, the question usually stops, and the message says why.
+- **Three cases stay small,** all only for numbers that nobody observed: a formula with the values of several numbers, a link that could point to
+  several, and a node that compares about 20. In the first two, three numbers fit. With more, the question usually stops, and the message says why.
 - **A file with a number has a new version,** so an older MEBN refuses it and never reads it wrongly.
 
 The example, used in the whole note:
