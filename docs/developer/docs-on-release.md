@@ -129,6 +129,12 @@ pages use stay in the site's files, but no page shows them. In the pull request 
 remove `"unreleased"`; the compose fails while both are there. Without the mark, a product whose tag has none of its
 pages fails too, so a typo in a tag or a glob can't take live pages off the site.
 
+**A product whose pages the core's tag has too** (#1063): the Assistant ships inside the core, so its pages are in every
+core tag. Its entry was added for Assistant beta 1, whose tag has a step that 4.52.0's pages don't. While the
+entry stands, a core release no longer updates these pages by itself. So it has `"decide_by": "4.53.0"`: once `site.tag`
+is at that version or later, the tests and the compose fail until someone sets the product's new `tag` and `decide_by`, or
+removes the entry.
+
 **Rolling back:** change the line back through a pull request, then run **Docs site** by hand.
 
 **Renamed or deleted pages:** a product's pages are laid over the site tag's tree; nothing is removed. A page that a

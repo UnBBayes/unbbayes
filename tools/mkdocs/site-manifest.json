@@ -10,7 +10,9 @@
     "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
     "written after its own tag was cut. See docs/developer/docs-on-release.md.",
     "A product whose tag has none of its pages yet needs \"unreleased\": true: its pages, their nav entries and the table",
-    "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
+    "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag.",
+    "`decide_by` is for a product whose pages the core's tag has too: from that core version on, the tests and the compose",
+    "fail until someone sets the product's new `tag` and `decide_by`, or removes the entry (#1063)."
   ],
   "site": {
     "tag": "docs-v4.53.0.1",
@@ -117,6 +119,21 @@
       "pages": [
         "docs/tutorials/mebn-learning-*.md",
         "docs/pt/mebn-learning-*.md"
+      ]
+    },
+    {
+      "name": "assistant",
+      "_comment": "The Assistant's own pages come from its beta 1 (#1063), because the step to look at a table after a build (#3613) isn't in v4.52.0. While this entry stands, a core release doesn't update these pages. Assistant beta 2, or Core 4.53.0 if it comes first, sets a new tag here or removes the entry; decide_by fails the tests and the compose until then (Uber TL, #1063).",
+      "tag": "assistant-v4.52.0-beta1",
+      "tag_prefix": "assistant-v",
+      "decide_by": "4.53.0",
+      "pages": [
+        "docs/tutorials/assistant.md",
+        "docs/user-guide/assistant.md",
+        "docs/user-guide/assistant-hosted.md",
+        "docs/pt/tutorial-assistente.md",
+        "docs/pt/assistente.md",
+        "docs/pt/assistente-modelo-hospedado.md"
       ]
     }
   ]

@@ -26,7 +26,7 @@ Then ``mkdocs build --strict`` in the output folder builds the site. Usage (in a
 
 ``--expect-tag <tag>`` fails (exit 3) when a published final release of a product is newer than the tag the manifest
 names for it: the release forgot its manifest line. Without ``--out`` it only does that check. Pure logic (``product_of``,
-``linked_docs_files``, ``stale_product``, ``merge_nav``, ``nav_pages``, ``drop_nav_pages``, ``unlink_hidden``) is tested in test_compose_site.py.
+``linked_docs_files``, ``stale_product``, ``undecided``, ``merge_nav``, ``nav_pages``, ``drop_nav_pages``, ``unlink_hidden``) is tested in test_compose_site.py.
 """
 import argparse
 import fnmatch
@@ -114,6 +114,27 @@ def stale_product(tag, manifest, commit_time):
     return ("%s was published, but tools/mkdocs/site-manifest.json still names %s for %s: the live %s docs stay on "
             "the older release. Update that line in a pull request to main, then run Actions -> Docs site." %
             (tag, named, name, name))
+
+
+def core_version(text):
+    """The version in a core or docs tag, or in a ``decide_by``, as three numbers: ``docs-v4.52.0.1`` gives (4, 52, 0)."""
+    found = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    if not found:
+        raise ComposeError("%r in site-manifest.json has no version such as 4.53.0" % text)
+    return tuple(int(n) for n in found.groups())
+
+
+def undecided(manifest):
+    """One message for each product whose ``decide_by`` core version the site's tag has reached (#1063).
+
+    Such a product takes over pages that the core's tag has too, so a later core release would no longer update them
+    and nobody would notice. Naming a version, not a date, makes the core release's own manifest change ask the question.
+    """
+    site = manifest["site"]["tag"]
+    return ["%s: its pages still come from %s, and the site is now at %s. Set its new tag and decide_by in "
+            "tools/mkdocs/site-manifest.json, or remove the entry, so that the core's tag gives these pages again."
+            % (p["name"], p["tag"], site)
+            for p in manifest["products"] if "decide_by" in p and core_version(site) >= core_version(p["decide_by"])]
 
 
 class ComposeError(SystemExit):
@@ -327,6 +348,8 @@ def tag_files(tag, root="docs"):
 
 def compose(manifest, out, git_dir):
     """Build the composed source tree in ``out``; return the sources map written to ``compose-sources.json``."""
+    for message in undecided(manifest):
+        raise ComposeError(message)
     site = manifest["site"]["tag"]
     if out.exists():
         shutil.rmtree(out)
