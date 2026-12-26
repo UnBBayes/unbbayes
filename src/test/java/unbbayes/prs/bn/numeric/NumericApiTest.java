@@ -36,6 +36,9 @@ public class NumericApiTest {
 	/** Public only because another package of UnBBayes calls them; their comments say that they aren't public API yet. */
 	private static final List<Class<?>> INTERNAL = Arrays.<Class<?>>asList(NumericPartText.class, OptionWeights.class, DistributionLine.class,
 			DistributionText.class);
+	/** The same for single members of public classes. */
+	private static final List<String> INTERNAL_MEMBERS = Arrays.asList(
+			"NumericEvidence: float[] tableForCopy(float[], unbbayes.prs.Node, java.util.List<? extends unbbayes.prs.Node>)");
 
 	/** The public classes of the package, without the internal ones; nested classes too. */
 	private static List<Class<?>> classes() throws ClassNotFoundException {
@@ -96,6 +99,7 @@ public class NumericApiTest {
 		lines.add(line(OptionWeights.class.getMethod("impossible", Network.class)));
 		lines.add(line(ProbabilisticNode.class.getMethod("getNumericPart")));
 		lines.add(line(ProbabilisticNode.class.getMethod("setNumericPart", NumericPart.class)));
+		assertTrue("an internal member is gone, or not as listed here", lines.removeAll(INTERNAL_MEMBERS));
 		return lines;
 	}
 
@@ -139,11 +143,18 @@ public class NumericApiTest {
 	@Test
 	public void onlyTheInternalClassesSayThatTheyAreNotPublic() throws Exception {
 		Set<String> marked = new TreeSet<String>();
+		Set<String> withMembers = new TreeSet<String>();
 		for (File file : SOURCES.listFiles()) {
-			if (new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).contains("Not yet public API")) {
+			String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+			int body = text.indexOf("{\n"); // what stands before it is about the whole class
+			if (text.substring(0, Math.max(0, body)).contains("Not yet public API")) {
 				marked.add(file.getName());
+			} else if (text.contains("Not yet public API")) {
+				withMembers.add(file.getName());
 			}
 		}
+		assertEquals(INTERNAL_MEMBERS.stream().map(member -> member.substring(0, member.indexOf(':')) + ".java")
+				.collect(Collectors.toCollection(TreeSet::new)), withMembers);
 		assertEquals(INTERNAL.stream().map(type -> type.getSimpleName() + ".java").collect(Collectors.toCollection(TreeSet::new)), marked);
 	}
 }
