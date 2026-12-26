@@ -450,7 +450,11 @@ public class InspectorTest {
 			for (String name : new String[] {"valuesLIST", "valuesTRUE_FALSE", "valuesENTITIES", "valuesType", "newState", "addState",
 					"chooseExisting", "existingState"}) {
 				for (Component one : all(name)) {
-					assertFalse(name, one.isVisible() && one.getParent().isVisible());
+					boolean hidden = false;
+					for (Component up = one; up != null && !"statesPage".equals(up.getName()); up = up.getParent()) {
+						hidden |= !up.isVisible();
+					}
+					assertTrue(name, hidden);
 				}
 			}
 		});

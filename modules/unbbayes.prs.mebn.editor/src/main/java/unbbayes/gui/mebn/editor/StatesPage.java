@@ -115,6 +115,8 @@ class StatesPage extends PartPanel {
 			list.removeAll();
 			addTo(list, 0, note("statesNumber", NodeEdits.numberOf(node, words)));
 			addTo(list, 4, note("numberLine", words.get("numberLine")));
+			list.revalidate();
+			list.repaint();
 			return;
 		}
 		Values kind = NodeEdits.valuesOf(node);
