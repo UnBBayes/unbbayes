@@ -726,9 +726,9 @@ public class ReviewPageTest {
 		has(panelOf(say, arc(say, "Town.Climate", "Town.Style")), "Style also depends on most common Paint, so choose one:", "When the most common Paint is");
 	}
 
-	/** A cut text has a tooltip, so a name without one is whole. */
+	/** Before, a name had 92 pixels at most, also with room left beside it. One that is still cut has a tooltip. */
 	@Test
-	public void aNameInTheTableIsWholeWhileThereIsRoom() throws Exception {
+	public void aLongNameInTheTableTakesTheRoomThatIsLeft() throws Exception {
 		final ReviewWords say = words("town", new Locale("pt", "BR"));
 		final ReviewModel.Joined arc = arc(say, "House.Paint", "Town.Style");
 		onSwing(new Callable<Void>() {
@@ -737,7 +737,9 @@ public class ReviewPageTest {
 				open.arc = say.model.arcs.indexOf(arc);
 				JLabel none = label((Container) Ui.named(page(say, open), "arcPanel"), "nenhuma linha de House");
 				assertNotNull(none);
-				assertNull(none.getToolTipText());
+				assertTrue(none.getPreferredSize().width + " pixels", none.getPreferredSize().width > 92);
+				Container table = none.getParent().getParent();
+				assertTrue("the table fits in the panel: " + table.getPreferredSize().width, table.getPreferredSize().width <= ReviewPage.PANEL - 34);
 				return null;
 			}
 		});

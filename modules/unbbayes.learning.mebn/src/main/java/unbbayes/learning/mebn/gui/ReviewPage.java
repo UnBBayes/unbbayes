@@ -610,7 +610,7 @@ final class ReviewPage extends JPanel {
 			widths[first + i] = Math.min(whole[i], most);
 		}
 		int spare = ROOM - Arrays.stream(widths).sum();
-		widths[0] = Math.min(names, widths[0] + Math.max(0, spare)); // a name such as "no House rows" is cut only when there is no room left
+		widths[0] = Math.min(names, widths[0] + Math.max(0, spare)); // a long name is cut only when no room is left
 		head[cases] = say.say("cases");
 		List<Object[]> rows = new ArrayList<Object[]>();
 		if (w.atLeastOne) {
