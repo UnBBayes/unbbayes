@@ -609,7 +609,7 @@ final class ReviewPage extends JPanel {
 		for (int i = 0; i < whole.length; i++) {
 			widths[first + i] = Math.min(whole[i], most);
 		}
-		int spare = ROOM - Arrays.stream(widths).sum();
+		int spare = ROOM - 12 - Arrays.stream(widths).sum(); // 12: the table's left margin and its border
 		widths[0] = Math.min(names, widths[0] + Math.max(0, spare)); // a long name is cut only when no room is left
 		head[cases] = say.say("cases");
 		List<Object[]> rows = new ArrayList<Object[]>();

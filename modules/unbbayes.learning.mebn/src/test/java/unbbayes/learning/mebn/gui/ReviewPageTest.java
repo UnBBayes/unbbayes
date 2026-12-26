@@ -739,7 +739,7 @@ public class ReviewPageTest {
 				assertNotNull(none);
 				assertTrue(none.getPreferredSize().width + " pixels", none.getPreferredSize().width > 92);
 				Container table = none.getParent().getParent();
-				assertTrue("the table fits in the panel: " + table.getPreferredSize().width, table.getPreferredSize().width <= ReviewPage.PANEL - 34);
+				assertTrue("the table fits in the panel: " + table.getPreferredSize().width, table.getPreferredSize().width <= ReviewPage.PANEL - 46);
 				return null;
 			}
 		});
