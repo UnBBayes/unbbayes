@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.SecondFindingException;
 import unbbayes.prs.mebn.kb.FindingsLoad.Choice;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 
 /** A number as a finding: on the node, in the knowledge base and in a .plm file (#2595). */
@@ -251,6 +253,28 @@ public class NumberFindingsTest {
 		assertEquals("[StarshipClass(NS1)=28.4 here, 28.400000001 in the file]", load.getDifferences().toString().replace(" (Starship)", ""));
 		controller.loadFindings(load, Choice.REPLACE);
 		assertEquals(Arrays.asList("StarshipClass(NS1)=28.400000001", "StarshipClass(NS2)=5"), findings(real));
+	}
+
+	/** An ontology, or a knowledge base of an older plug-in, would make 28.4 the name of an entity. */
+	@Test
+	public void aKnowledgeBaseWithoutNumbersIsNotGivenOne() throws Exception {
+		final List<String> called = new ArrayList<String>();
+		KnowledgeBase other = (KnowledgeBase) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { KnowledgeBase.class },
+				(proxy, method, arguments) -> {
+					called.add(method.getName());
+					return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
+				});
+		add(real, "NS1", NumberEntity.of(28.4));
+		try {
+			new MEBNQueryService().fillKnowledgeBase(models.get(controller), other);
+			fail();
+		} catch (IllegalArgumentException e) {
+			assertEquals("This knowledge base can't store a number, and StarshipClass has the finding 28.4. PowerLoom can store it.", e.getMessage());
+		}
+		assertEquals("it keeps what it had", Arrays.asList("keepsNumbers"), called);
+		real.cleanRandomVariableFindingList();
+		new MEBNQueryService().fillKnowledgeBase(models.get(controller), other);
+		assertTrue(called.toString(), called.contains("createGenerativeKnowledgeBase"));
 	}
 
 	/** PowerLoom stops at this line if it reads it as it is, and the other lines would be lost too. */

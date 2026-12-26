@@ -7,6 +7,7 @@ import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.util.ResourceController;
 
 /** Which findings a node that stands for a number can have (#2595). */
@@ -49,6 +50,20 @@ public final class NumberFindings {
 			return say("NotANumber", node.getName(), value == null ? null : value.getName());
 		}
 		return fits(node, ((NumberEntity) value).getValue()) ? null : say("NumberNotInType", node.getName(), value.getName(), typeOf(node));
+	}
+
+	/** @throws IllegalArgumentException if the model has a number as a finding and the knowledge base can't store one; for the user */
+	public static void check(MultiEntityBayesianNetwork mebn, KnowledgeBase base) {
+		if (base.keepsNumbers()) {
+			return;
+		}
+		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				if (finding.getState() instanceof NumberEntity) {
+					throw new IllegalArgumentException(say("NumberNotKept", node.getName(), finding.getState().getName()));
+				}
+			}
+		}
 	}
 
 	private static String say(String key, Object... words) {

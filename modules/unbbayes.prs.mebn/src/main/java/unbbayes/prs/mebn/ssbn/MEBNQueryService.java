@@ -12,6 +12,7 @@ import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
@@ -51,11 +52,13 @@ public class MEBNQueryService {
 	 * Soft evidence is only inserted when {@link #isUseSimpleSoftEvidenceInKB()} is true.
 	 *
 	 * @return the same knowledge base, for chaining
+	 * @throws IllegalArgumentException if a finding is a number and the knowledge base can't store one (#2595); it isn't cleared then
 	 */
 	public KnowledgeBase fillKnowledgeBase(MultiEntityBayesianNetwork mebn, KnowledgeBase knowledgeBase) {
 		if (mebn == null || knowledgeBase == null) {
 			throw new IllegalArgumentException("The MTheory and the knowledge base must not be null");
 		}
+		NumberFindings.check(mebn, knowledgeBase);
 		// must remove unwanted findings entered previously
 		knowledgeBase.clearKnowledgeBase();
 		knowledgeBase.createGenerativeKnowledgeBase(mebn);

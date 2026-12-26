@@ -392,6 +392,11 @@ public class PowerLoomKB implements KnowledgeBase {
 		return new PowerLoomFile(file);
 	}
 
+	@Override
+	public boolean keepsNumbers() {
+		return true;
+	}
+
 	/** Asks PowerLoom, in modules of its own that are removed again. A name such as UNKNOWN is a STELLA class (#2731). */
 	@Override
 	public boolean refuses(String value) {
