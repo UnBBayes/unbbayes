@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
@@ -1251,12 +1252,34 @@ public class GraphPane extends UCanvas {
 				}
 			}
 		}
-		update();
-		for (Node node : selected) {
-			UShape shape = getNodeUShape(node);
-			if (shape != null) {
-				shape.setState(UShape.STATE_SELECTED, null);
+		Component keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		// a shape that has the keyboard, as a name being typed, is about to be removed: the canvas takes it then, as before
+		redrawing = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
+		try {
+			update();
+			for (Node node : selected) {
+				UShape shape = getNodeUShape(node);
+				if (shape != null) {
+					shape.setState(UShape.STATE_SELECTED, null);
+				}
 			}
+		} finally {
+			redrawing = false;
+		}
+	}
+
+	/** True while {@link #updateKeepingSelection()} draws the shapes again. */
+	private boolean redrawing;
+
+	/**
+	 * Every shape asks the canvas to take the keyboard when it is selected. That is right after a click, but not when the canvas
+	 * only draws itself again, because it was scrolled or the panel above it got another height: the keyboard then went away from
+	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130).
+	 */
+	@Override
+	public void requestFocus() {
+		if (!redrawing) {
+			super.requestFocus();
 		}
 	}
 
