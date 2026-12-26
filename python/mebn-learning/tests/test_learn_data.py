@@ -588,9 +588,9 @@ def test_a_parent_that_is_a_copy_of_the_other_gets_no_tick(tmp_path, monkeypatch
     """The learner would take only one of them, so both arcs are put in by hand."""
     real = heldout.learn_column
 
-    def both(data, g, column, rows, max_parents=2, among=None):
+    def both(data, g, column, rows, max_parents=2, among=None, *more):
         if column != "Object.Kind" or among is not None:
-            return real(data, g, column, rows, max_parents, among)
+            return real(data, g, column, rows, max_parents, among, *more)
         slots = heldout.candidates(data.schema, data.order, column, 2, frozenset(heldout.AGGREGATORS))
         feats = [Feature(x, ("VALUE",)) for x in slots if x.attr.startswith("Region.") and len(x.path) == 1]
         assert len(feats) == 2

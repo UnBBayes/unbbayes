@@ -185,17 +185,25 @@ def candidate_slots(schema: Schema, child: str, max_len: int, allowed: set[str] 
     return slots
 
 
-def variants(schema: Schema, slot: Slot, aggregators: frozenset[str] | None = None) -> list[Feature]:
+def variants(
+    schema: Schema,
+    slot: Slot,
+    aggregators: frozenset[str] | None = None,
+    mode_slots: frozenset[Slot] | None = None,
+) -> list[Feature]:
     """The aggregators that apply to a slot, limited to ``aggregators`` (a subset of VALUE, ANY, MODE) when given.
 
     ``None`` is the learner as registered: every aggregator that applies. A slot can be left with none (a many-valued
-    slot when only VALUE is allowed); callers drop such slots.
+    slot when only VALUE is allowed); callers drop such slots. ``mode_slots`` are the slots where MODE may be used (see
+    ``mode.py``), or None for all.
     """
     if is_single_valued(slot.path):
         out = [Feature(slot, ("VALUE",))]
     else:
         r = schema.attr(slot.attr).r
-        out = [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+        out = [Feature(slot, ("ANY", v)) for v in range(r)]
+        if mode_slots is None or slot in mode_slots:
+            out.append(Feature(slot, ("MODE",)))
     return out if aggregators is None else [f for f in out if f.agg[0] in aggregators]
 
 
@@ -518,10 +526,11 @@ def score_family(
     gates: list[Gate | None] | None = None,
     aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> FamilyScores:
     """Score every parent set of ``child`` with at most ``max_parents`` parents, without a gate and with each gate."""
     a = schema.attr(child)
-    feats = [variants(schema, s, aggregators) for s in slots]
+    feats = [variants(schema, s, aggregators, mode_slots) for s in slots]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
     # one column at a time: the scorer keeps a smaller copy
     columns = ((g.column(a.etype, f, values) for f in fs) for fs in feats) if max_parents else ()

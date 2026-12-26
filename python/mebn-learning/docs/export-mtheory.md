@@ -59,8 +59,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.1's zip from
-the release mebn-v1.23.1, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.25.0's zip from
+the release mebn-v1.25.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
@@ -170,9 +170,9 @@ and the error says why and what to do.
 
 ## Limits (read these first)
 
-* **`MODE` and noisy-or families are not exported.** The stock UnBBayes editor has no way to write "the most frequent state" as a
-  table, and the exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
-  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". An exact `MODE` might come with a function plug-in (not tried). Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
+* **`MODE` and noisy-or families are not exported by default.** `MODE` can be written exactly since MEBN 1.25.0, as a node of its own whose table grows with
+  every related instance: the Java side does it with `--mode-as helper`, and `learn-data --most-common` uses that where the table is small enough. `export` and `query` here don't have the option. The exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
+  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
 * **UnBBayes tabulates a node over all its parent instances.** A node with c related instances of an r-state parent has r^c
   columns, and the time of a query doubles with every instance at r = 2 (measured: 24 instances in 117 s; `docs/scaling-related-instances.md`).
   The export report states per family the largest number of related instances on the training data and the size of its table
@@ -215,7 +215,13 @@ and the error says why and what to do.
   UnBBayes' CPT compiler gives a wrong row when both reach the same unobserved parent instance (engine bug, filed on the MEBN team: the
   exported script is right, the compiled table has `[0.5, 0.5]` where the learner has `[0.9, 0.1]`). The copy is listed in the export
   report as "added by the exporter, deterministic, not learned" and adds one node per entity. Cost, measured on the h9-01 case with the structure (`SameParentCaseTest`): the one affected query went from 9 to 11 SSBN nodes and 4 to 6 cliques, the largest clique stayed at 729 cells. It is the default export, behind no option (the plain export gives a wrong answer without saying so). Why: UnBBayes issue [#2086](https://github.com/UnBBayes/unbbayes/issues/2086); the copy comes out once the engine is fixed and released.
-* **A missing relation is read as unknown, not as none** (#2118). The learner never has a null foreign key (a data set with one is rejected by
+* **A missing relation counts as "no related rows" only for the aggregators** (#4050, since 0.4.0). `ANY` and `MODE` over the rows of a hub then have
+  their value for no related row, in the count form as in the direct one. `MODE` has a node of its own that
+  already does this. For `ANY` in the count form, the feature's MFrag has the condition that gives the hub twice: with one alone,
+  UnBBayes averages over every hub; with two, it uses the default distribution when the relation has no finding. With a finding, both name the same hub.
+  A file exported by 0.3 or earlier averages until it is exported again. A value of the hub itself is still an average (next point), and a value two relations away
+  gives a fixed answer, the last row of its table.
+* **For a value of the linked entity, a missing relation is read as unknown, not as none** (#2118). The learner never has a null foreign key (a data set with one is rejected by
   the loader, and the relational importer skips such a relation), so every family stays `exact`. But UnBBayes reads a relation that has no
   finding for an entity as *unknown* and sums over every entity it could point to, so a query whose findings leave a relation out gets the open-world
   answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.

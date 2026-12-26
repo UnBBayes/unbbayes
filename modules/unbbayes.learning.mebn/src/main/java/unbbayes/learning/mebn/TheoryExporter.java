@@ -200,8 +200,9 @@ public class TheoryExporter {
 	 */
 	public List<String> getExportNotes() {
 		List<String> notes = new ArrayList<String>(addedByExporter);
-		notes.add("A relation (foreign key) with no finding for an entity is read by UnBBayes as unknown, not as none; the learner never has a null key, "
-				+ "so every family stays exact, but a query that leaves a relation finding out gets the open-world answer. RoundTrip warns (#2118).");
+		notes.add("Give every entity a finding for each of its relations (foreign keys). Without one, 'any' and the most common value of related rows count "
+				+ "as no related row (#4050), but UnBBayes reads a value of the linked entity itself as unknown and averages over every entity it could be, "
+				+ "and a value two relations away gets a fixed answer. The learner never has a null key. RoundTrip warns (#2118).");
 		if (gateAs.containsValue(GATE_AS_CONTEXT_NODE)) {
 			notes.add("Native gates (gate_as: context_node) need the subclass observed for every queried entity: when it is not, UnBBayes "
 					+ "cannot prove the context node and silently uses the gate-false (default) row. Gates written as input nodes "
@@ -1003,6 +1004,11 @@ public class TheoryExporter {
 			h = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.hubType), entity(mebn, shape.hubType).getType(), mfrag);
 			mfrag.addOrdinaryVariable(h);
 			addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
+			// The same condition again, on purpose (#4050). When the entity has no finding for its relation, UnBBayes averages over every hub
+			// if one condition alone gives the hub, and uses the default distribution, here false, if there are two. False is the learner's
+			// answer for an entity with no related instance. With a finding, the second condition changes nothing. It is right only while a
+			// missing finding means that there is no link: for a link that can be uncertain, the average is the right answer, with one condition
+			addEqualToContext(mebn, mfrag, name, 1, h, residentOf(mebn, shape.fkA), x);
 		}
 		addInput(mebn, mfrag, node, hubCount, h, name + "_hub");
 		if (own != null) {
