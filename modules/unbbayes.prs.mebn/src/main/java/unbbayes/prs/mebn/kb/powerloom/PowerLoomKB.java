@@ -8,18 +8,19 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.StringTokenizer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -54,6 +55,7 @@ import edu.isi.powerloom.PlIterator;
 import edu.isi.powerloom.logic.Logic;
 import edu.isi.powerloom.logic.LogicObject;
 import edu.isi.powerloom.logic.TruthValue;
+import edu.isi.stella.InputStringStream;
 import edu.isi.stella.KeyValueList;
 import edu.isi.stella.Module;
 import edu.isi.stella.Stella;
@@ -219,7 +221,56 @@ public class PowerLoomKB implements KnowledgeBase {
 		Debug.println("Saving finding module...");
 		PLI.sSaveModule(moduleFindingName, file.getAbsolutePath(), "REPLACE",
 				environment);
+		writeSpellings(mebn, file);
 		Debug.println("...File save sucefull");
+	}
+
+	/** Starts a comment line of a file of findings with the name of an instance as the user typed it (#3264). */
+	static final String SPELLING_COMMENT = "; UnBBayes name: ";
+
+	private static final Pattern SPELLING = Pattern.compile("(?m)^" + Pattern.quote(SPELLING_COMMENT) + "(\\S+)[ \\t]*\\r?$");
+
+	/** The names that a loaded file gives as they were typed, by the name in small letters. */
+	private final Map<String, String> spellings = new LinkedHashMap<String, String>();
+
+	/**
+	 * Adds the names that PowerLoom has written in capitals, such as 1ABC for 1abc, as they were typed. They are comments at the end
+	 * of the file, so that PowerLoom and older versions read the file as before.
+	 */
+	private static void writeSpellings(MultiEntityBayesianNetwork mebn, File file) {
+		StringBuilder comments = new StringBuilder();
+		if (mebn != null) {
+			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				String name = instance.getName();
+				if (PowerLoomNames.isPlainSymbol(name) && !PowerLoomNames.inCapitals(name).equals(name)) {
+					comments.append(SPELLING_COMMENT).append(name).append(System.lineSeparator());
+				}
+			}
+		}
+		if (comments.length() == 0) {
+			return;
+		}
+		try {
+			Files.write(file.toPath(), (System.lineSeparator() + comments).getBytes(Charset.defaultCharset()), StandardOpenOption.APPEND);
+		} catch (IOException e) {
+			// the findings are saved; what is missing is only how the names were typed
+			System.err.println("The names' small letters weren't saved in " + file + ": " + e);
+		}
+	}
+
+	/** @return the names that a file of findings gives as they were typed, by the name in small letters */
+	static Map<String, String> spellingsIn(String text) {
+		Map<String, String> spellings = new LinkedHashMap<String, String>();
+		Matcher comment = SPELLING.matcher(text);
+		while (comment.find()) {
+			spellings.put(comment.group(1).toLowerCase(Locale.ROOT), comment.group(1));
+		}
+		return spellings;
+	}
+
+	/** @return a name that PowerLoom gives, as the user typed it if the loaded file says so */
+	private String asTyped(String name) {
+		return spellings.getOrDefault(name.toLowerCase(Locale.ROOT), name);
 	}
 
 	/**
@@ -235,7 +286,12 @@ public class PowerLoomKB implements KnowledgeBase {
 		// one loaded the other's modules (NoSuchContextException) or the other's findings (a wrong answer)
 		File tempFile = preLoad(file, findingModule);
 		try {
-			PLI.load(tempFile.getAbsolutePath(), environment);
+			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
+			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());
+			spellings.putAll(spellingsIn(text));
+			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withCodes(text)), environment);
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
 		} finally {
 			if (!tempFile.delete()) {
 				tempFile.deleteOnExit();
@@ -259,7 +315,8 @@ public class PowerLoomKB implements KnowledgeBase {
 			List<String> order = hasOrder ? orderWithFile(entity, file) : null;
 			List<String> instanceNames = getEntityByType(entity.getType().getName());
 			
-			for (String instanceName : instanceNames) {
+			for (String printedName : instanceNames) {
+				String instanceName = asTyped(printedName);
 				ObjectEntityInstance instance = entity.getInstanceByName(instanceName);
 				try {
 					if (instance == null) {
@@ -406,6 +463,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
+		spellings.clear();
 		if (destroyed || !used) {
 			return;	// nothing left to empty, or nothing put in yet
 		}
@@ -1501,7 +1559,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public List<RandomVariableFinding> parsePLIStringAndFillBooleanFinding(ResidentNode resident , String strPLI, boolean isBool , boolean boolValue )  {
 		
-		StringTokenizer tokenizer =  new StringTokenizer(strPLI , PLI_TOKEN_SEPARATOR);
+		Iterator<String> names = PowerLoomNames.allFromPowerLoom(strPLI).iterator();
 		
 		List<ObjectEntityInstance> argumentInstances = null;
 		List<Argument> arguments = resident.getArgumentList();
@@ -1512,13 +1570,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null;
 		}
 		
-		while (tokenizer.hasMoreTokens()) {
+		while (names.hasNext()) {
 			argumentInstances = new ArrayList<ObjectEntityInstance>();
 			String token = null;
 			Debug.println("Arguments:");
 			for (int i = 0 ;  i < arguments.size() ; i++) {
 				// Extract arguments
-				token = tokenizer.nextToken();
+				token = asTyped(names.next());
 				try {
 					ObjectEntityInstance instance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(token);
 					Debug.print(" | " + token);
@@ -1539,7 +1597,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			String possibleValue = null;
 			// let's extract the possible value, if necessary
 			if (!isBool) {
-				possibleValue = tokenizer.nextToken();
+				possibleValue = asTyped(names.next());
 				Debug.println(this.getClass(), "Possible Value = " + possibleValue);
 			}
 			try {
@@ -1625,16 +1683,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			MultiEntityBayesianNetwork mebn = resident.getMFrag().getMultiEntityBayesianNetwork();
 			// extract entity
 			ObjectEntity entity = (ObjectEntity)resident.getPossibleValueLinkList().get(0).getState();
-			if (entity.isValidInstanceName(name)) {
-				ObjectEntityInstance instance = entity.addInstance(name);
-				mebn.getObjectEntityContainer().addEntityInstance(instance);
-				if (!mebn.getNamesUsed().contains(name)) {
-					mebn.getNamesUsed().add(name); 
-				}
-				return instance;
-			} else {
-				Debug.println(getClass(), name + " is not valid as a possible state of " + resident);
+			// any name, as for an argument: a file can use one that the windows don't accept, such as São Paulo (#3498)
+			ObjectEntityInstance instance = entity.addInstance(name);
+			mebn.getObjectEntityContainer().addEntityInstance(instance);
+			if (!mebn.getNamesUsed().contains(name)) {
+				mebn.getNamesUsed().add(name); 
 			}
+			return instance;
 		} catch(Exception e){
 			Debug.println(getClass(), e.getMessage(), e);
 		}

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import org.junit.Test;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.controller.SENController;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -106,14 +108,15 @@ public class DecisionOrderTest {
 			new JunctionTreeAlgorithm(net).run();
 			fail("The order matters and is missing");
 		} catch (IllegalStateException expected) {
-			assertTrue(expected.toString(), expected.getMessage().contains("decision variables")
-					|| expected.getMessage().contains("vari\u00e1veis de decis\u00e3o"));
+			// the window shows this text, so no Java name comes before it
+			assertEquals(DecisionOrder.of(net.getNodes()).getMissingText(Locale.getDefault()),
+					SENController.compilationErrorMessage(expected, net, null));
 		}
 		try {
 			BestPlan.of(net);
 			fail("The order matters and is missing");
 		} catch (IllegalStateException expected) {
-			assertTrue(expected.toString(), expected.getMessage().contains("A and B"));
+			assertEquals(DecisionOrder.of(net.getNodes()).getMissingText(Locale.getDefault()), expected.getMessage());
 		}
 		ActionResult result = expectedUtilities(net);
 		assertFalse(result.toString(), result.isOk());
@@ -328,6 +331,44 @@ public class DecisionOrderTest {
 		}
 	}
 
+	/** The refusal names both decisions and says what an arc means, in both languages. */
+	@Test
+	public void theRefusalSaysWhatToDo() throws Exception {
+		DecisionOrder order = DecisionOrder.of(new Diagram("X", "A:X", "B").utility("X B", 10, 0, 0, 10).build().getNodes());
+		String english = order.getMissingText(Locale.ROOT);
+		assertTrue(english, english.contains("decisions A and B") && english.contains("from A to B: then B knows what A knew"));
+		String portuguese = order.getMissingText(new Locale("pt"));
+		assertTrue(portuguese, portuguese.contains("decis\u00f5es A e B") && portuguese.contains("de A para B"));
+		for (String text : Arrays.asList(english, portuguese)) {
+			assertFalse(text, text.contains("{") || text.contains("ordena"));
+		}
+	}
+
+	/** The plan says so only where the arcs leave the order of open decisions to UnBBayes. */
+	@Test
+	public void thePlanSaysThatTheOrderIsFree() throws Exception {
+		assertEquals("These decisions can be made in any order; the plan starts with A.", chosenText(new Diagram("B", "A"), none()));
+		assertEquals("Some of these decisions can be made in any order; the plan starts with A.",
+				chosenText(new Diagram("A", "B:A", "C"), none()));
+		assertEquals("", chosenText(new Diagram("A", "B:A", "C:B"), none()));
+		// once A is made, only B and C are left
+		assertEquals("These decisions can be made in any order; the plan starts with B.",
+				chosenText(new Diagram("A", "B", "C"), Collections.singletonMap("A", 0)));
+		assertEquals("", chosenText(new Diagram("A", "B"), Collections.singletonMap("A", 0)));
+	}
+
+	private static String chosenText(Diagram diagram, Map<String, Integer> made) throws Exception {
+		for (String name : new ArrayList<String>(diagram.parents.keySet())) {
+			diagram.utility(name, 1, 2);
+		}
+		ProbabilisticNetwork net = diagram.build();
+		if (!made.isEmpty()) {
+			new JunctionTreeAlgorithm(net).run();
+			made.forEach((name, state) -> ((TreeVariable) net.getNode(name)).addFinding(state));
+		}
+		return DecisionOrder.of(net.getNodes()).getChosenText();
+	}
+
 	/** B gets its answer although A, which knows X, has none yet. */
 	@Test
 	public void theActionAnswers() throws Exception {
@@ -337,6 +378,8 @@ public class DecisionOrderTest {
 		assertTrue(result.toString(), result.isOk());
 		JSONObject data = result.getData();
 		assertEquals("B", data.getJSONObject("bestPlan").getString("firstOpenDecision"));
+		assertEquals("These decisions can be made in any order; the plan starts with B.", data.getJSONObject("bestPlan").getString("order"));
+		assertTrue(result.getSummary(), result.getSummary().endsWith(" These decisions can be made in any order; the plan starts with B."));
 		for (int i = 0; i < 2; i++) {
 			JSONObject decision = data.getJSONArray("decisions").getJSONObject(i);
 			boolean isA = decision.getString("node").equals("A");
@@ -345,6 +388,14 @@ public class DecisionOrderTest {
 			assertEquals(isA ? 16 : 21, decision.getJSONArray("expectedUtilities").getDouble(1), 1e-4);
 			assertEquals("s1", decision.getString("best"));
 		}
+	}
+
+	/** Three decisions: the plan has no numbers for the third one yet, and the answer says so. */
+	@Test
+	public void theActionSaysWhichDecisionsHaveNoNumbers() throws Exception {
+		Diagram diagram = new Diagram("A", "B", "C").utility("A", 1, 2).utility("B", 3, 4).utility("C", 5, 6);
+		String summary = expectedUtilities(diagram.build()).getSummary();
+		assertTrue(summary, summary.endsWith("Until then, it has no numbers for C. These decisions can be made in any order; the plan starts with A."));
 	}
 
 	/** Who asks for an order given by arcs still gets the refusal: the generators of multi-entity decision graphs do. */

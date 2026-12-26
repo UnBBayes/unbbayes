@@ -192,16 +192,30 @@ public class UbfIO implements MebnIO {
 	}
 	
 	/**
-	 * Reads the names up to the end of the line. As in {@link #readName(StreamTokenizer)}, one can start with a digit.
+	 * Reads the names up to the end of the line. As in {@link #readName(StreamTokenizer)}, one can start with a digit. A name in
+	 * quotation marks can have any character; {@link #quoted(String)} writes them.
 	 *
 	 * @param st right after the declarator
 	 */
 	private static List<String> readNames(StreamTokenizer st) throws IOException {
 		List<String> names = new ArrayList<String>();
-		for (String name = readName(st); name != null; name = readName(st)) {
-			names.add(name);
+		st.ordinaryChars('0', '9'); // as in readName
+		st.wordChars('0', '9');
+		try {
+			while (nextInLine(st)) {
+				if (st.ttype == StreamTokenizer.TT_WORD || st.ttype == '"' && !st.sval.isEmpty()) {
+					names.add(st.sval);
+				}
+			}
+			return names;
+		} finally {
+			st.parseNumbers();
 		}
-		return names;
+	}
+	
+	/** @return the name as {@link #readNames(StreamTokenizer)} reads it; the versions before 1.26.0 skip one in quotation marks */
+	private static String quoted(String name) {
+		return name.matches("[\\p{L}0-9_]+") ? name : '"' + name.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
 	}
 	
 	/**
@@ -1185,7 +1199,7 @@ public class UbfIO implements MebnIO {
 				
 				String instances = ""; 
 				for(ObjectEntityInstance instance: ObjectEntityInstanceOrdereable.ordererList(list)){
-					instances+= instance.getName() + this.getToken("ArgumentSeparator");
+					instances+= quoted(instance.getName()) + this.getToken("ArgumentSeparator");
 				}
 				//delete argumetn separator. 
 				if(list.size() > 0 ){

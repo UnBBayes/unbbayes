@@ -20,6 +20,7 @@ import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.BestOptions;
 import unbbayes.prs.id.BestPlan;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 
@@ -138,7 +139,7 @@ public final class AnalysisActions {
 							+ "answer a what-if and are no advice. While a decision "
 							+ "is open, read what comes after it in bestPlan: the best choice of the next decision "
 							+ "for each result, the probabilities if those choices are made, or that a decision "
-							+ "comes first.",
+							+ "comes first. If decisions can be made in any order, bestPlan's order says so and names the one the plan starts with.",
 					Schema.object().optional("evidence",
 							Schema.anyObject("Extra findings for this call only, as in set_evidence")),
 					true);
@@ -164,6 +165,7 @@ public final class AnalysisActions {
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			final JSONObject bestPlan = new JSONObject();
+			final String[] chosenOrder = { "" };
 			final JSONObject precision = new JSONObject(); // stays empty in a network without a number
 			final String[] onlyJustFit = new String[1];
 			JSONArray result = session.withEvidence(extra, new NetworkSession.Work<JSONArray>() {
@@ -229,6 +231,7 @@ public final class AnalysisActions {
 								.put("fixedByEvidence", fixed));
 					}
 					describe(session, BestPlan.of(answered), bestPlan);
+					chosenOrder[0] = DecisionOrder.of(answered.getNodes()).getChosenText();
 					return ret;
 				}
 			});
@@ -262,6 +265,23 @@ public final class AnalysisActions {
 				summary.append(" In decisions, the numbers of a decision after ").append(first)
 						.append(" say what can still be reached if its option is settled on now; bestPlan has what to choose once ")
 						.append(first).append(" is made.");
+				List<String> later = new ArrayList<String>();
+				for (Object node : bestPlan.getJSONArray("nodes")) {
+					String name = ((JSONObject) node).getString("node");
+					if ("decide_first".equals(((JSONObject) node).getString("status")) && decisions.stream().anyMatch(own -> own.getName().equals(name))
+							&& !name.equals(first)) {
+						later.add(name);
+					}
+				}
+				if (!later.isEmpty()) {
+					summary.append(" Until then, it has no numbers for ").append(String.join(", ", later)).append('.');
+				}
+				if (!chosenOrder[0].isEmpty()) {
+					summary.append(' ').append(chosenOrder[0]);
+				}
+			}
+			if (bestPlan.length() > 0 && !chosenOrder[0].isEmpty()) {
+				bestPlan.put("order", chosenOrder[0]);
 			}
 			JSONObject data = new JSONObject().put("decisions", result)
 					.put("bestPlan", bestPlan.length() == 0 ? JSONObject.NULL : bestPlan)

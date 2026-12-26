@@ -148,7 +148,7 @@
 		<!-- The released core this MEBN release is pinned to (versioning.md section 8, #1504), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.53.0</unbbayes.core.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- The time of every entry of the jar and of the plug-in ZIP, so that the same commit always gives the same ZIP
 		     (#3058). It is not the release's date and never needs to change. -->
@@ -329,8 +329,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
-			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
+			<!-- test scope only, from the reactor's core, because the pages that it checks are this checkout's. The release profile excludes exactly this artifact. -->
 			<version>4.54.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
@@ -410,7 +409,7 @@
 	<!--
 		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
 		MEBN release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
-		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
+		core (unbbayes.core.release above, from Maven Central). Run: mvn -Prelease verify.
 	-->
 	<profiles>
 		<profile>

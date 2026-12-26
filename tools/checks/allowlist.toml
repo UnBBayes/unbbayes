@@ -75,7 +75,8 @@ files = [
 # list, with its next version. Don't add one: a new plug-in follows the rule. Empty before Core 5.0's cut (#1438).
 # Modules whose plug-ins ask for exactly the released core in their pom.xml (unbbayes.core.release), because their releases
 # are tested on that one (#3072).
-same_core_as_release = ["modules/unbbayes.learning", "modules/unbbayes.learning.incrementalLearning"]
+same_core_as_release = ["modules/unbbayes.learning", "modules/unbbayes.learning.incrementalLearning",
+                        "modules/unbbayes.prs.mebn"]
 files = [
   # Imports the core without a version. JPF accepts any core for these, 5.0 included.
   "modules/unbbayes.oobn.resources.ja/plugins/unbbayes.oobn.resources.ja/plugin.xml",
