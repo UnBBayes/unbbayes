@@ -447,6 +447,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4118">
 				A Netica file whose node has state names and number ranges opens with the right states and answers; a message names the ranges and the evidence that are left out. (4118)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4130">
+				In a network window, the keyboard stays where you type when the drawing area scrolls. Before, the next Backspace or Delete could delete the selected node. (4130)
+			</action>
 		</release>
 		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3938">
