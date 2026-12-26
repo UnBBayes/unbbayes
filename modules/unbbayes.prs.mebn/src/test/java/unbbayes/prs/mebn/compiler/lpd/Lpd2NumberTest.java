@@ -305,16 +305,7 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		}
 	}
 
-	// ---- until numbers are calculated
-
-	@Test
-	public void aQuestionStillStops() {
-		for (String[] each : new String[][] { { "Alarm", "case { any { st : Heat(st) > 30 } -> true; else -> false }", "Heat" }, { "Out", "normal(0, 1)", "normal" },
-				{ "Out", "bins { 0..1: 1 }", "bins" } }) {
-			List<LpdDiagnostic> errors = Lpd2Compiler.check("lpd2 " + each[1], mebn.getDomainResidentNode(each[0])).getErrors();
-			assertEquals(each[1], "'" + each[2] + "' doesn't work in this version yet.", errors.get(0).getMessage().replaceFirst("^.*?: ", ""));
-		}
-	}
+	// ---- the old language
 
 	@Test
 	public void theOldLanguageHasNoNumbers() throws Exception {

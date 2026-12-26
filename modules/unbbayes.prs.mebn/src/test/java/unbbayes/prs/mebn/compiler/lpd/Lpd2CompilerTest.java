@@ -385,14 +385,22 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 		assertEquals(1, warnings.size());
 	}
 
+	/** They came with the numbers (#2595), but a node with states can have them too. */
+	@Test
+	public void otherDistributionsOfANodeWithStates() throws Exception {
+		double all = 1 + Math.E + Math.E * Math.E;
+		// a list has the order of the model, which is High, Low, Medium
+		assertArrayEquals(new double[] { .3, .5, .2 }, table("categorical([.2, .3, .5])"), 1e-7);
+		assertArrayEquals(new double[] { Math.E / all, Math.E * Math.E / all, 1 / all }, table("categorical(softmax([0, 1, 2]))"), 1e-7);
+		assertEquals(.2, table("{ Low: sum { st where A(st) or not A(st) : 1 } / 10, rest }", "A(ST1)", "A(ST2)")[0], 1e-7);
+		assertEquals(.5, table("{ Low: mean { st where A(st) or not A(st) : .5 }, rest }", "A(ST1)")[0], 1e-7);
+	}
+
 	// ---- the rest of the engine
 
 	@Test
 	public void whatIsNotBuiltIsRefused() throws Exception {
 		Map<String, String> bodies = new LinkedHashMap<String, String>();
-		bodies.put("categorical", "categorical([.2, .3, .5])");
-		bodies.put("sum", "{ Low: sum { st : 1 } / 10, rest }");
-		bodies.put("mean", "{ Low: mean { st where A(st) : .5 }, rest }");
 		bodies.put("noisy_max", "noisy_max { leak: { Low: 1 }, Alert(s) -> { High: 1 } }");
 		for (Map.Entry<String, String> each : bodies.entrySet()) {
 			assertTrue(stops(each.getValue(), "A(ST1)").endsWith(": '" + each.getKey() + "' doesn't work in this version yet."));

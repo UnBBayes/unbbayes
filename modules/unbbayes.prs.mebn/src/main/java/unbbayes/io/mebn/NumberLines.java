@@ -45,7 +45,14 @@ final class NumberLines {
 		return TYPE.equals(word) || UNIT.equals(word) || BINS.equals(word) || OWN_EDGES.equals(word);
 	}
 
+	/** @param value null if the line has none; that is only a mistake where a number of steps should be */
 	void add(ResidentNode node, String declarator, String value) {
+		if (value == null) {
+			if (!BINS.equals(declarator)) {
+				return;
+			}
+			value = "";
+		}
 		found.computeIfAbsent(node, key -> new LinkedHashMap<String, String>()).put(declarator, value);
 	}
 
@@ -78,7 +85,7 @@ final class NumberLines {
 		try {
 			return text == null ? NumericPart.DEFAULT_BINS : Integer.parseInt(text.trim());
 		} catch (NumberFormatException e) {
-			throw new NumericModelException(BINS + ": " + text + " isn't a number of steps.");
+			throw new NumericModelException(text.isEmpty() ? BINS + " has no value." : BINS + ": " + text + " isn't a number of steps.");
 		}
 	}
 

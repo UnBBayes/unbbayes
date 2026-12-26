@@ -21,6 +21,7 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
@@ -40,6 +41,9 @@ public class CPTForSSBNNodeGenerator {
 
 	/** The stop signal of the query whose tables are built now; null for none (#2960). */
 	private BooleanSupplier cancelled;
+
+	/** makes the nodes that have to do with numbers; null if there are none (#2595) */
+	private NumberNetwork numbers;
 	
 	IdentationLevel level1 = new IdentationLevel(null); 
 	IdentationLevel level2 = new IdentationLevel(level1); 
@@ -163,6 +167,17 @@ public class CPTForSSBNNodeGenerator {
 			}
 		}
 //		logManager.appendln("Init"); 
+		
+		if (ssbnNode.isWithoutInfluence() && ssbnNode.getResident().getNumber() == null) {
+			PotentialTable table = ssbnNode.getProbNode().getProbabilityFunction();
+			for (int i = 0; i < table.tableSize(); i++) {
+				table.setValue(i, 1f / ssbnNode.getProbNode().getStatesSize());
+			}
+			return;
+		}
+		if (numbers != null && numbers.make(ssbnNode)) {
+			return;
+		}
 		
 		if(ssbnNode.isPermanent()){
 			//Generate the cpt of the context father ssbnnode
@@ -872,6 +887,7 @@ public class CPTForSSBNNodeGenerator {
 			return;
 		}
 		this.cancelled = ssbn.getCancelled();
+		this.numbers = ssbn.getNumbers();
 		try {
 			for (SSBNNode node : ssbn.getSsbnNodeList()) {
 				if(node.isCptAlreadyGenerated()){
@@ -884,6 +900,7 @@ public class CPTForSSBNNodeGenerator {
 			}
 		} finally {
 			this.cancelled = null;
+			this.numbers = null;
 		}
 	}
 	

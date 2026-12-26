@@ -1,0 +1,563 @@
+package unbbayes.prs.mebn.ssbn;
+
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
+
+import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
+import unbbayes.prs.bn.numeric.BinEdges;
+import unbbayes.prs.bn.numeric.NumericEvidence;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericSummary;
+import unbbayes.prs.bn.numeric.NumericTables;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
+import unbbayes.prs.bn.numeric.TableTooLargeException;
+import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Numbers;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
+import unbbayes.prs.mebn.entity.NumberEntity;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.exception.ScriptException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
+import unbbayes.util.ResourceController;
+
+/**
+ * The numbers in the network of a question (#2595), as {@code docs/research/design/mebn-numeric-nodes.md} describes them. While the tables are made,
+ * {@link #make} gives each node that stands for a number, or uses one, its parents in the network and its distribution. Then {@link #calculate} has the
+ * core choose the steps, calculate the tables and take in the observed numbers. The core does that on a network of its own, which becomes the network
+ * of the question.
+ */
+public final class NumberNetwork {
+
+	/** between the name of a number and the number of a helper node; no node of a model can have it in its name */
+	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
+	private static final String HELPER = "#";
+
+	private final SSBN ssbn;
+	/** the largest table that MEBN fills; 0 or less for no limit */
+	private final long maxTableCells;
+	private final BooleanSupplier cancelled;
+	/** by the node in the network */
+	private final Map<Node, SSBNNode> nodes = new IdentityHashMap<Node, SSBNNode>();
+	private final Map<Node, Lpd2Numbers> scripts = new IdentityHashMap<Node, Lpd2Numbers>();
+	/** a helper node says in which range a number is; by the number and the ranges, so that several nodes can use it */
+	private final Map<String, ProbabilisticNode> helpers = new LinkedHashMap<String, ProbabilisticNode>();
+	/** the number that each helper is about */
+	private final Map<Node, SSBNNode> numberOfHelper = new IdentityHashMap<Node, SSBNNode>();
+
+	private NumericEvidence evidence;
+	private final Set<Node> observed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** the node that the tables were made for, by the node of the question's network */
+	private final Map<Node, ProbabilisticNode> originals = new IdentityHashMap<Node, ProbabilisticNode>();
+
+	/** @param maxTableCells the largest table that MEBN fills; 0 or less for no limit */
+	public NumberNetwork(SSBN ssbn, long maxTableCells) {
+		this.ssbn = ssbn;
+		this.maxTableCells = maxTableCells;
+		this.cancelled = ssbn.getCancelled();
+	}
+
+	/** @return whether a node of the network stands for a number */
+	public static boolean isNeededBy(SSBN ssbn) {
+		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			if (node.getResidentNode().getNumber() != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether the node or a parent stands for a number */
+	static boolean usesNumbers(SimpleSSBNNode node) {
+		if (node.getResidentNode().getNumber() != null) {
+			return true;
+		}
+		for (SimpleSSBNNode parent : node.getParents()) {
+			if (parent.getResidentNode().getNumber() != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String text(String key, Object... arguments) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName())
+				.getString(key), arguments);
+	}
+
+	private static boolean isNumber(SSBNNode node) {
+		return node.getResident().getNumber() != null;
+	}
+
+	// ---- the nodes
+
+	/**
+	 * Makes one node, if it stands for a number or has a parent that does. Its parents must have their names in its MFrag.
+	 * @return false if the node is an ordinary one, whose table is made in the usual way
+	 */
+	public boolean make(SSBNNode node) throws MEBNException, SSBNNodeGeneralException {
+		nodes.put(node.getProbNode(), node);
+		List<SSBNNode> numbers = new ArrayList<SSBNNode>();
+		for (SSBNNode parent : node.getParents()) {
+			nodes.put(parent.getProbNode(), parent);
+			if (isNumber(parent)) {
+				numbers.add(parent);
+			}
+		}
+		if (!isNumber(node) && numbers.isEmpty()) {
+			return false;
+		}
+		if (node.isWithoutInfluence()) {
+			setPart(node, around(((NumberEntity) node.getValue()).getValue(), node.getResident().getNumber().getType()));
+			return true;
+		}
+		ContextFatherSSBNNode link = node.getContextFatherSSBNNode();
+		if (link != null && !link.isCptGenerated()) {
+			try {
+				link.generateCPT();
+			} catch (unbbayes.prs.mebn.ssbn.exception.InvalidOperationException e) {
+				throw new SSBNNodeGeneralException(e.getMessage(), e);
+			}
+		}
+		String script = node.getTableFunction();
+		boolean empty = script == null || script.trim().isEmpty();
+		if (!isNumber(node) && (empty || !Lpd2Parser.isLpd2(script))) {
+			node.getParents().removeAll(numbers); // a table in the old language can't read a number, and the checker refuses one that tries
+			return false;
+		}
+		if (empty) {
+			NumericType type = node.getResident().getNumber().getType();
+			if (Double.isInfinite(type.getLow()) || Double.isInfinite(type.getHigh())) {
+				throw new ScriptException(text("NumberWithoutTable", Lpd2Numbers.label(node)));
+			}
+			setPart(node, "uniform(" + type.getLow() + ", " + type.getHigh() + ")");
+			return true;
+		}
+		for (SSBNNode parent : node.getParents()) {
+			if (parent.getResident() == node.getResident() && parent.getResident().isToLimitQuantityOfParentsInstances()) {
+				throw new ScriptException(MessageFormat.format(ResourceController.newInstance().getBundle(
+						unbbayes.prs.mebn.compiler.resources.Resources.class.getName()).getString("NotWithLimitedParents"), node.getResident().getName()));
+			}
+		}
+		make(node, Lpd2Numbers.of(node));
+		return true;
+	}
+
+	/** @return a distribution of this type in which the value is possible */
+	private static String around(double value, NumericType type) {
+		return type.isWhole() ? "uniform(" + value + ", " + (value < type.getHigh() ? value + 1 : value) + ")"
+				: "truncate(normal(" + value + ", 1), " + end(type.getLow()) + ", " + end(type.getHigh()) + ")";
+	}
+
+	private static String end(double limit) {
+		return Double.isInfinite(limit) ? limit < 0 ? "-inf" : "inf" : String.valueOf(limit);
+	}
+
+	private void make(SSBNNode node, Lpd2Numbers script) throws MEBNException {
+		scripts.put(node.getProbNode(), script);
+		checkSize(node, script);
+		for (SSBNNode number : script.getValued()) {
+			connect(number.getProbNode(), node.getProbNode());
+		}
+		for (Map.Entry<SSBNNode, BinEdges> each : script.getRanges().entrySet()) {
+			ProbabilisticNode helper = helper(each.getKey(), each.getValue());
+			connect(helper, node.getProbNode());
+			script.setHelper(each.getKey(), helper);
+		}
+		if (script.isForCore()) {
+			setPart(node, script.write());
+		} else {
+			script.fill(node.getProbNode().getProbabilityFunction(), cancelled);
+		}
+		node.setTableWarnings(script.getWarnings());
+	}
+
+	private void connect(ProbabilisticNode parent, ProbabilisticNode child) {
+		try {
+			ssbn.getProbabilisticNetwork().addEdge(new Edge(parent, child));
+		} catch (InvalidParentException e) {
+			throw new IllegalStateException(e); // both are chance nodes
+		}
+	}
+
+	private ProbabilisticNode helper(SSBNNode number, BinEdges ranges) throws MEBNException {
+		StringBuilder script = new StringBuilder("case { ");
+		String name = number.getProbNode().getName();
+		int last = ranges.getBinCount() - 1;
+		for (int i = 0; i < last; i++) {
+			script.append('`').append(name).append("` < ").append(ranges.getEdge(i + 1)).append(" -> r").append(i).append("; ");
+		}
+		script.append("else -> r").append(last).append(" }");
+		String key = script.toString();
+		ProbabilisticNode helper = helpers.get(key);
+		if (helper == null) {
+			helper = new ProbabilisticNode();
+			helper.setName(name + HELPER + (helpers.size() + 1));
+			for (int i = 0; i <= last; i++) {
+				helper.appendState("r" + i);
+			}
+			helper.getProbabilityFunction().addVariable(helper);
+			ssbn.getProbabilisticNetwork().addNode(helper);
+			connect(number.getProbNode(), helper);
+			setPart(helper, null, key, name);
+			helpers.put(key, helper);
+			numberOfHelper.put(helper, number);
+		}
+		return helper;
+	}
+
+	private void setPart(SSBNNode node, String distribution) throws MEBNException {
+		setPart(node.getProbNode(), node.getResident().getNumber(), distribution, Lpd2Numbers.label(node));
+	}
+
+	private void setPart(ProbabilisticNode node, NodeNumber number, String distribution, String label) throws MEBNException {
+		Map<String, NumericType> types = new HashMap<String, NumericType>();
+		Map<String, List<String>> states = new HashMap<String, List<String>>();
+		for (INode parent : node.getParentNodes()) {
+			SSBNNode ofModel = nodes.get(parent);
+			if (ofModel != null && isNumber(ofModel)) {
+				types.put(parent.getName(), ofModel.getResident().getNumber().getType());
+			} else {
+				states.put(parent.getName(), statesOf(parent));
+			}
+		}
+		ParentTypes parents = ParentTypes.of(types, states);
+		try {
+			node.setNumericPart(number == null ? NumericPart.discrete(NumericParser.discrete(distribution, statesOf(node), parents))
+					: NumericPart.numeric(number.getType(), NumericParser.numeric(distribution, number.getType(), parents), edges(number, distribution),
+							number.getWantedBins()));
+		} catch (NumericModelException e) {
+			throw refused(node, label, e);
+		}
+	}
+
+	/**
+	 * A whole number with few values gets a step for each. The core's automatic steps join values that are improbable (#4175), and then a formula
+	 * such as {@code uniform(0, X(e) + 1)} would be refused for a step that no single value stands for. A distribution with {@code bins} says itself
+	 * where a step may start.
+	 */
+	private static List<Double> edges(NodeNumber number, String distribution) {
+		NumericType type = number.getType();
+		if (!type.isWhole() || !(type.getHigh() - type.getLow() + 1 <= number.getWantedBins()) || BINS.matcher(distribution.replaceAll("`[^`]*`", "")).find()) {
+			return number.getOwnEdges();
+		}
+		List<Double> edges = new ArrayList<Double>();
+		for (double value = type.getLow() + 1; value <= type.getHigh(); value++) {
+			edges.add(value);
+		}
+		return edges;
+	}
+
+	private static List<String> statesOf(INode node) {
+		List<String> out = new ArrayList<String>();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			out.add(node.getStateAt(i));
+		}
+		return out;
+	}
+
+	// ---- the size of the tables
+
+	/** Counts the cells before the network gets the arcs, because each arc makes the table. The core counts again when it knows the steps. */
+	private void checkSize(SSBNNode node, Lpd2Numbers script) throws SSBNTableTooLargeException {
+		double cells = node.getProbNode().getProbabilityFunction().tableSize(); // with the parents that aren't numbers, and an unknown link
+		if (isNumber(node)) {
+			cells *= steps(node.getResident().getNumber());
+		}
+		for (SSBNNode number : script.getValued()) {
+			cells *= steps(number.getResident().getNumber());
+		}
+		for (BinEdges ranges : script.getRanges().values()) {
+			cells *= ranges.getBinCount();
+		}
+		double limit = script.isForCore() ? NumericTables.getMaxCells() : maxTableCells;
+		if (limit > 0 && cells > limit) {
+			throw tooLarge(node, script, cells, (long) limit);
+		}
+	}
+
+	private static double steps(NodeNumber number) {
+		NumericType type = number.getType();
+		return type.isWhole() ? Math.min(number.getWantedBins(), type.getHigh() - type.getLow() + 1) : number.getWantedBins();
+	}
+
+	/**
+	 * Refuses a node whose table would be too large with only its parents that aren't numbers, because their arcs make it before {@link #make} counts.
+	 * @param budget the largest table that MEBN fills; 0 or less for no limit
+	 */
+	static void checkSize(SimpleSSBNNode node, long budget) throws SSBNTableTooLargeException {
+		boolean number = node.getResidentNode().getNumber() != null;
+		long core = NumericTables.getMaxCells();
+		// which program calculates a node with states isn't known yet, so it may have the larger limit here
+		long limit = number ? core : budget <= 0 ? Long.MAX_VALUE : Math.max(core, budget);
+		double steps = number ? steps(node.getResidentNode().getNumber()) : 1;
+		long cells = (long) (SSBNTableBudget.cells(node) * steps); // stops at the largest long
+		if (cells > limit) {
+			String name = node.getShortName();
+			String property = limit == core ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY;
+			String message = steps > limit ? text("TooManySteps", name, whole(steps), whole(limit), property, node.getResidentNode().getName())
+					: text("NumberTableTooLarge", name, whole(cells), whole(limit), property)
+							+ (steps > 32 ? " " + text("GiveFewerSteps", node.getResidentNode().getName(), "32") : "");
+			throw new SSBNTableTooLargeException(message, name, node.getParents().size(), cells, limit);
+		}
+	}
+
+	private static String whole(double number) {
+		return String.format(Locale.getDefault(), "%,.0f", number);
+	}
+
+	private SSBNTableTooLargeException tooLarge(SSBNNode node, Lpd2Numbers script, double cells, long limit) {
+		String label = Lpd2Numbers.label(node);
+		String property = script.isForCore() ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY;
+		List<SSBNNode> numbers = script.getValued();
+		String message;
+		if (node.getContextFatherSSBNNode() != null) {
+			message = text("LinkTableTooLarge", label, String.valueOf(node.getContextFatherSSBNNode().getProbNode().getStatesSize()),
+					node.getContextFatherSSBNNode().getOvProblematic().getName(), whole(cells), whole(limit), property,
+					String.valueOf(node.getContextFatherSSBNNode().getContextNode()));
+		} else if (!numbers.isEmpty()) {
+			message = text("ValuesTableTooLarge", label, String.valueOf(numbers.size()), labels(numbers), whole(cells), whole(limit), property)
+					+ fewerSteps(node, numbers, cells, limit);
+		} else if (!script.getRanges().isEmpty()) {
+			double others = node.getProbNode().getProbabilityFunction().tableSize(); // the arcs of the numbers aren't there yet
+			message = text("RangesTableTooLarge", label, String.valueOf(script.getRanges().size()), whole(cells), whole(limit), property) + " "
+					+ text(others > cells / others ? "ObserveOtherParents" : "ObserveSomeNumbers");
+		} else {
+			message = text("NumberTableTooLarge", label, whole(cells), whole(limit), property) + fewerSteps(node, numbers, cells, limit);
+		}
+		return new SSBNTableTooLargeException(message, label, node.getProbNode().getParentNodes().size(),
+				cells >= Long.MAX_VALUE ? Long.MAX_VALUE : (long) cells, limit);
+	}
+
+	private static String labels(List<SSBNNode> nodes) {
+		List<String> out = new ArrayList<String>();
+		for (SSBNNode each : nodes) {
+			out.add(Lpd2Numbers.label(each));
+		}
+		return String.join(", ", out);
+	}
+
+	/** @return a sentence with a number of steps that is enough; empty if none is, or if the numbers are of different nodes of the model */
+	private static String fewerSteps(SSBNNode node, List<SSBNNode> numbers, double cells, long limit) {
+		if (numbers.isEmpty() && !isNumber(node)) {
+			return "";
+		}
+		ResidentNode resident = (numbers.isEmpty() ? node : numbers.get(0)).getResident();
+		for (SSBNNode each : numbers) {
+			if (each.getResident() != resident) {
+				return "";
+			}
+		}
+		int own = node.getResident() == resident ? 1 : 0;
+		double now = steps(resident.getNumber());
+		for (int steps = 16; steps >= 4; steps /= 2) {
+			// the edges that the comparisons need can add a few steps, so this leaves some room
+			if (steps < now && cells * Math.pow(steps / now, numbers.size() + own) <= limit / 2.0) {
+				return " " + text("GiveFewerSteps", resident.getName(), String.valueOf(steps));
+			}
+		}
+		return "";
+	}
+
+	// ---- the calculation
+
+	/**
+	 * Has the core calculate the tables, with the numbers that were observed, and gives the question the network that it calculates on. Call it when all
+	 * nodes are made.
+	 */
+	public void calculate() throws MEBNException {
+		ProbabilisticNetwork network = ssbn.getProbabilisticNetwork();
+		Map<ProbabilisticNode, NumericFinding> findings = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+		for (SimpleSSBNNode finding : ssbn.getFindingList()) {
+			if (finding.getProbNode() == null) {
+				continue; // not in this network
+			}
+			if (finding.getState() instanceof SoftEvidenceEntity) {
+				throw new ScriptException(text("UncertainFindingWithNumbers", finding.getResidentNode().getName()));
+			}
+			if (finding.getResidentNode().getNumber() != null) {
+				findings.put(finding.getProbNode(), NumericFinding.value(((NumberEntity) finding.getState()).getValue()));
+			}
+		}
+		try {
+			NumericTables.compute(network);
+			evidence = NumericEvidence.of(network, findings);
+			observed.addAll(findings.keySet());
+		} catch (TableTooLargeException e) {
+			Node node = network.getNode(e.getNodeName());
+			if (scripts.get(node) == null) {
+				throw new SSBNTableTooLargeException(inWordsOfModel(e.getMessage()), e.getNodeName(), node.getParents().size(), (long) Math.min(e.getCells(), Long.MAX_VALUE),
+						e.getLimit());
+			}
+			throw tooLarge(nodes.get(node), scripts.get(node), e.getCells(), e.getLimit());
+		} catch (NumericModelException e) {
+			for (Node node : nodes.keySet()) {
+				if (e.getMessage().startsWith(node.getName() + ": ")) {
+					throw refused(node, Lpd2Numbers.label(nodes.get(node)), e);
+				}
+			}
+			throw new ScriptException(inWordsOfModel(e.getMessage()));
+		} catch (ImpossibleEvidenceException e) {
+			throw new ImpossibleEvidenceException(inWordsOfModel(e.getMessage()), e.isTooImprobable());
+		}
+		useCopy(network);
+	}
+
+	private ScriptException refused(Node node, String label, NumericModelException e) {
+		String reason = e.getMessage();
+		if (reason.startsWith(node.getName() + ": ")) {
+			reason = reason.substring(node.getName().length() + 2);
+		}
+		String message = text("NumberRefused", label, inWordsOfModel(reason));
+		return new ScriptException(scripts.get(node) == null ? message : scripts.get(node).withFindings(message));
+	}
+
+	/** @return the message with the names of the nodes in the network, such as {@code Room__R1}, as the model has them: {@code Room(R1)} */
+	private String inWordsOfModel(String message) {
+		Map<String, String> labels = new TreeMap<String, String>(Comparator.comparing(String::length).reversed().thenComparing(Comparator.naturalOrder()));
+		nodes.forEach((node, ofModel) -> labels.put(node.getName(), Lpd2Numbers.label(ofModel)));
+		numberOfHelper.forEach((node, number) -> labels.put(node.getName(), Lpd2Numbers.label(number)));
+		for (Map.Entry<String, String> each : labels.entrySet()) { // the longest first, because a name can begin with another one
+			message = message.replace(each.getKey(), each.getValue());
+		}
+		return message;
+	}
+
+	/** From now on, the network of the question is the one that the core calculates on. */
+	private void useCopy(ProbabilisticNetwork network) {
+		ProbabilisticNetwork copy = evidence.getNetwork();
+		for (Node node : network.getNodes()) {
+			Node twin = evidence.copyOf(node);
+			twin.setDescription(node.getDescription());
+			twin.setPosition(node.getPosition().getX(), node.getPosition().getY());
+			if (node instanceof ProbabilisticNode) {
+				originals.put(twin, (ProbabilisticNode) node);
+			}
+		}
+		for (SSBNNode node : ssbn.getSsbnNodeList()) {
+			node.setNodeInNetwork((ProbabilisticNode) evidence.copyOf(node.getProbNode()), copy);
+		}
+		Set<SimpleSSBNNode> simple = Collections.newSetFromMap(new IdentityHashMap<SimpleSSBNNode, Boolean>());
+		simple.addAll(ssbn.getSimpleSsbnNodeList());
+		simple.addAll(ssbn.getFindingList());
+		for (Query query : ssbn.getQueryList()) {
+			simple.add(query.getSSBNNode());
+		}
+		for (SimpleSSBNNode node : simple) {
+			if (node.getProbNode() != null && evidence.copyOf(node.getProbNode()) != null) {
+				node.setProbNode((ProbabilisticNode) evidence.copyOf(node.getProbNode()));
+			}
+		}
+		Set<Node> hidden = new LinkedHashSet<Node>();
+		for (Node helper : ssbn.getHelperNodes()) {
+			hidden.add(evidence.copyOf(helper));
+		}
+		for (Node helper : helpers.values()) {
+			hidden.add(evidence.copyOf(helper));
+		}
+		ssbn.setHelperNodes(hidden);
+		ssbn.setNetwork(copy);
+	}
+
+	/** Enters the observed numbers in the compiled network. */
+	void enter() {
+		evidence.enter();
+	}
+
+	/** To call after the propagation. @throws unbbayes.prs.bn.ImpossibleEvidenceException if there is no answer with these findings */
+	void check(JunctionTreeAlgorithm algorithm) {
+		evidence.check(algorithm);
+	}
+
+	// ---- the answer
+
+	/** @return whether the value of a number in this network was observed */
+	public boolean hasObservedNumber() {
+		return !observed.isEmpty();
+	}
+
+	/** @return whether this node of {@link SSBN#getNetwork()} stands for a number that was observed; it has only two states then */
+	public boolean isObserved(Node node) {
+		return observed.contains(originals.get(node));
+	}
+
+	/** @return whether this node of {@link SSBN#getNetwork()} stands for a number */
+	public boolean isNumber(Node node) {
+		ProbabilisticNode original = originals.get(node);
+		return original != null && original.getNumericPart() != null && original.getNumericPart().isNumeric();
+	}
+
+	/**
+	 * @param node a node of {@link SSBN#getNetwork()}
+	 * @return the probabilities of its states; of an observed number, those of all its steps
+	 */
+	public double[] getBeliefs(Node node) {
+		return evidence.beliefs(originals.get(node));
+	}
+
+	/**
+	 * @param node a node of {@link SSBN#getNetwork()}
+	 * @return its states; of an observed number, all its steps
+	 */
+	public List<String> getStates(Node node) {
+		return statesOf(originals.get(node));
+	}
+
+	/** @return what is believed about a number, also inside its steps; only for a node for which {@link #isNumber(Node)} is true */
+	public NumericSummary getSummary(Node node) {
+		return evidence.summary(originals.get(node));
+	}
+
+	/** @return whether the probabilities of this node are exact */
+	public AnswerPrecision getPrecision(Node node) {
+		return evidence.precision(originals.get(node));
+	}
+
+	/** @return whether the number has {@code bins}, so that nothing is known inside one */
+	public boolean hasBins(Node node) {
+		return isNumber(node) && !getSummary(node).isKnownInside();
+	}
+
+	/** @return why the probabilities aren't exact, with the names of the model; null if they are */
+	public String getReason(AnswerPrecision precision) {
+		if (precision.isExact()) {
+			return null;
+		}
+		if (precision.getChild() == null || precision.getParent() == null) {
+			return precision.toString();
+		}
+		return text("UsesTheValue", nameOf(precision.getChild()), nameOf(precision.getParent()));
+	}
+
+	private String nameOf(Node node) {
+		SSBNNode ofModel = numberOfHelper.containsKey(node) ? numberOfHelper.get(node) : nodes.get(node);
+		return ofModel == null ? node.getName() : Lpd2Numbers.label(ofModel);
+	}
+}

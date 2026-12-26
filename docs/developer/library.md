@@ -127,6 +127,12 @@ although it was computed. One such warning names a table that uses a variable it
 compiles, but evidence it should read counts for nothing. Code that generates the network itself finds the same warnings in
 `SSBN.getWarningList()`.
 
+From MEBN 1.26.0 a node can stand for a number, and then its answer has more. `Answer.getStates()` and `getMarginals()` are its steps with their
+probabilities, `getAverage()` is the average, and `getNineOfTen()` gives the two ends between which 9 of 10 values are. In a network with a number, `getLabel()`
+of every answer says `exact` or `approximate`, and `getLabelReason()` names the first formula that made it approximate. The JSON has the same fields: `average`,
+`nineOfTen`, `label` and `labelReason`. They are missing in a model without numbers. The finding of a number is its text, such as `28.4`. A table that uses the
+values of too many numbers is a `CELL_CAP_EXCEEDED` error that says what helps; the core's limit, `unbbayes.numeric.maxTableCells`, applies there.
+
 ### More about the API
 
 | To... | Use |

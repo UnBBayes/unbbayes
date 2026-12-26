@@ -107,6 +107,7 @@ public class SimpleSSBNNodeUtils {
 			//Finding. 
 			if(simple.isFinding()){
 				ssbnNode.setValue(simple.getState()); 
+				ssbnNode.setWithoutInfluence(simple.isWithoutInfluence());
 			}
 
 			// check if node shall use default distribution
@@ -274,6 +275,10 @@ public class SimpleSSBNNodeUtils {
 			
 			for(SimpleSSBNNode parent: simple.getParents()){
 				SSBNNode parentSSBNNode = correspondencyMap.get(parent); 
+				if (parent.getResidentNode().getNumber() != null) {
+					ssbnNode.addNumberParent(parentSSBNNode);
+					continue;
+				}
 				ssbnNode.addParent(parentSSBNNode, false); 
 			}
 			
