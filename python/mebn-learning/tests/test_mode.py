@@ -177,7 +177,7 @@ def test_a_model_that_was_saved_before_keeps_its_aggregators(tmp_path):
     saved = json.loads(file.read_text())
     (feature,), table = (saved["families"]["Town.Style"]["map"][k] for k in ("features", "table"))
     assert feature["agg"] == ["ANY", 0]
-    assert "--mode-as" not in mtheory.export_args(file, tmp_path / "t.ubf", None, None, saved.get("mode_as"))
+    assert "--mode-as" not in mtheory.export_args(file, tmp_path / "t.ubf", None, None, mode_as=saved.get("mode_as"))
     t = ask.Tables(tmp_path / "run/check/data", file)
     houses, seen = t.near.skel.fk["House.town"], set()
     for town in range(90):
