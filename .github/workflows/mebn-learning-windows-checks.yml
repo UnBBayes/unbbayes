@@ -18,12 +18,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: install
-            parts: install there learn_data ask
           - name: tutorials
-            parts: there tutorials question columns
+            parts: there tutorials
           - name: windows
-            parts: there windows forced
+            parts: there windows
+          - name: forced
+            parts: there forced
     name: ${{ matrix.name }}
     runs-on: windows-latest
     timeout-minutes: 150

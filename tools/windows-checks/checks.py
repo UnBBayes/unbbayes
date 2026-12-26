@@ -226,6 +226,9 @@ def there() -> None:
     """The later parts need the program, also when the update failed."""
     if not PROGRAM.exists() or VERSION not in run(PROGRAM, "--version")[1]:
         row("the program had to be installed by hand", bool(PARTS) and "install" not in PARTS, run(BIN / "uv.exe", "tool", "install", "--force", next(PACKAGES.glob("*.whl")))[1][-300:])
+    if "install" not in PARTS:  # a job of its own: learn_data does it otherwise
+        code, said = run(PROGRAM, "setup-java", "--url-base", PACKAGES.parent.as_uri())
+        row("this job's setup-java", code == 0, said[-200:])
 
 
 def learn_data() -> None:
