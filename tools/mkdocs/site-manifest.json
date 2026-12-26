@@ -13,7 +13,7 @@
     "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
-    "tag": "v4.52.2",
+    "tag": "docs-v4.53.0.1",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
@@ -66,6 +66,17 @@
         "docs/pt/tutorial-mcp*.md",
         "docs/pt/servidor-mcp.md",
         "docs/pt/guia-mcp.md"
+      ]
+    },
+    {
+      "name": "mcp-1.4.0",
+      "_comment": "Core 4.53.0's docs have this tutorial, which needs MCP 1.4.0. Delete this entry in the pull request that sets mcp to mcp-v1.4.0.",
+      "tag": "mcp-v1.3.0",
+      "tag_prefix": "mcp-v1.4.0",
+      "unreleased": true,
+      "pages": [
+        "docs/tutorials/mcp-expert-data.md",
+        "docs/pt/tutorial-mcp-especialista-dados.md"
       ]
     },
     {
