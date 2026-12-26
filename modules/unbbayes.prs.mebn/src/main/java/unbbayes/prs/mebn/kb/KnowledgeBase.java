@@ -98,6 +98,7 @@ public interface KnowledgeBase {
 	 * @param file
 	 *            the file to save the concepts. If {@link #supportsLocalFile(boolean)} is false, a null
 	 *            value will be passed.
+	 * @throws java.io.UncheckedIOException as in {@link #saveFindings(MultiEntityBayesianNetwork, File)}
 	 */
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file);
 
@@ -111,6 +112,8 @@ public interface KnowledgeBase {
 	 *            the file to save the findings. 
 	 *            If {@link #supportsLocalFile()} is false, a null value
 	 *            will be passed.
+	 * @throws java.io.UncheckedIOException if the file can't be written, for example because the disk is full. Its message is for
+	 *            the user.
 	 */
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file);
 
