@@ -38,9 +38,12 @@ public final class CaseTable {
 		NO_LINES,
 		/** a line has a condition on a number, which isn't about whole cases */
 		CONDITION_ON_NUMBER,
-		/** more than {@link CaseLines#MOST_COUNTED} */
+		/** more than {@link CaseTable#MOST_CASES} */
 		TOO_MANY
 	}
+
+	/** A table has at most so many cases. */
+	public static final int MOST_CASES = CaseLines.MOST_COUNTED;
 
 	private final CaseLines lines;
 	/** the nodes above that have states */

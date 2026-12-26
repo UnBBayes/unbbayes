@@ -66,6 +66,7 @@ import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Field;
 import unbbayes.actions.CaseLines.Mistake;
 import unbbayes.actions.CaseLines.Parent;
+import unbbayes.actions.CaseLines.Problem;
 import unbbayes.actions.CaseLines.Shape;
 import unbbayes.actions.CaseTable;
 import unbbayes.actions.LineCurves;
@@ -114,6 +115,8 @@ class CasesWindow extends JInternalFrame {
 	private final transient Listener listener;
 	private final JLabel title = new JLabel();
 	private final JLabel state = new JLabel();
+	private final JButton goThere = new JButton(DistributionPanel.word("statusShow"));
+	private final JButton correct = new JButton();
 	private final JLabel noTable = new JLabel();
 	private final JTextArea hint = new JTextArea();
 	private final JLabel page = new JLabel();
@@ -132,6 +135,10 @@ class CasesWindow extends JInternalFrame {
 	private transient LineCurves curves;
 	private transient Map<Integer, Curve> curveOf = Collections.emptyMap();
 	private transient Map<Integer, List<Mistake>> mistakes = Collections.emptyMap();
+	/** what is wrong first, or null */
+	private transient Mistake mistake;
+	/** why the network doesn't take the lines, or null */
+	private transient String refusal;
 	/** the cases that the lists let through */
 	private int[] shown = new int[0];
 	private int first;
@@ -181,13 +188,22 @@ class CasesWindow extends JInternalFrame {
 			listener.join();
 		});
 		int space = UIScale.scale(12);
-		JPanel names = new JPanel(new FlowLayout(FlowLayout.LEADING, space, 0));
+		JPanel names = new Wrapping(space);
 		names.add(title);
 		names.add(state);
+		names.add(goThere);
+		names.add(correct);
+		goThere.setName("casesGoThere");
+		goThere.addActionListener(e -> goToMistake());
+		correct.setName("casesCorrect");
+		correct.addActionListener(e -> listener.changed(
+				cases.getLines().with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField()));
 		JPanel top = new JPanel(new BorderLayout());
 		top.add(names, BorderLayout.CENTER);
-		top.add(join, BorderLayout.LINE_END);
-		top.setBorder(BorderFactory.createEmptyBorder(space / 2, 0, space / 2, space));
+		JPanel end = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, UIScale.scale(4)));
+		end.add(join);
+		top.add(end, BorderLayout.LINE_END);
+		top.setBorder(BorderFactory.createEmptyBorder(space / 6, 0, space / 6, space));
 		pages.add(before);
 		pages.add(page);
 		pages.add(after);
@@ -205,6 +221,51 @@ class CasesWindow extends JInternalFrame {
 		content.add(noTable, "none");
 		add(top, BorderLayout.PAGE_START);
 		add(content, BorderLayout.CENTER);
+	}
+
+	/** A row that goes on in the next one where the window is narrow, so that no button is cut off. */
+	private static final class Wrapping extends JPanel {
+		private static final long serialVersionUID = 1L;
+
+		private int width;
+
+		Wrapping(int space) {
+			super(new FlowLayout(FlowLayout.LEADING, space, UIScale.scale(4)));
+			addComponentListener(new ComponentAdapter() {
+				@Override
+				public void componentResized(ComponentEvent e) {
+					if (getWidth() != width) { // it may need another row now
+						width = getWidth();
+						revalidate();
+					}
+				}
+			});
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = super.getPreferredSize();
+			if (getWidth() == 0 || size.width <= getWidth()) {
+				return size;
+			}
+			FlowLayout flow = (FlowLayout) getLayout();
+			int x = flow.getHgap();
+			int row = 0;
+			int height = flow.getVgap();
+			for (Component each : getComponents()) {
+				if (each.isVisible()) {
+					Dimension one = each.getPreferredSize();
+					if (x > flow.getHgap() && x + one.width + flow.getHgap() > getWidth()) {
+						height += row + flow.getVgap();
+						x = flow.getHgap();
+						row = 0;
+					}
+					x += one.width + flow.getHgap();
+					row = Math.max(row, one.height);
+				}
+			}
+			return new Dimension(getWidth(), height + row + flow.getVgap());
+		}
 	}
 
 	private JButton pageButton(String name, String sign, String key, int by) {
@@ -252,9 +313,8 @@ class CasesWindow extends JInternalFrame {
 		setTitle(owner.get() + " [" + file + "]");
 		title.setText(GraphPane.text("casesTitle", owner.get()));
 		table.getAccessibleContext().setAccessibleName(title.getText());
-		String wrong = all.isEmpty() ? refusal : DistributionPanel.text(all.get(0));
-		state.setForeground(wrong == null ? null : CanvasPalette.current().warning());
-		state.setText(wrong != null ? "! " + wrong : cases == null ? "" : GraphPane.text("casesCount", cases.getCaseCount()));
+		mistake = all.isEmpty() ? null : all.get(0);
+		this.refusal = refusal;
 		cards.show(content, cases == null ? "none" : "table");
 		if (cases == null) {
 			noTable.setText(whyNot(lines));
@@ -263,11 +323,9 @@ class CasesWindow extends JInternalFrame {
 			first = 0;
 			filters.build();
 			model.fireTableStructureChanged();
+			showState();
 			return;
 		}
-		String unit = lines.getText(Field.UNIT).isEmpty() ? "" : "\u00a0" + lines.getText(Field.UNIT); // on one line with its number
-		hint.setText(DistributionPanel.word("casesHint") + (curves == null ? "" : " "
-				+ GraphPane.text("casesCurves", lines.write(curves.getLow()), lines.write(curves.getHigh()) + unit)));
 		if (old == null || !signature(old).equals(signature(cases))) {
 			table.cancel();
 			first = 0;
@@ -278,7 +336,61 @@ class CasesWindow extends JInternalFrame {
 		} else {
 			table.nameColumns();
 			model.fireTableRowsUpdated(0, Math.max(0, model.getRowCount() - 1)); // keeps the selection
+			showState();
 		}
+	}
+
+	/** The sentence beside the title and the one at the bottom, with the buttons that help with a mistake. */
+	private void showState() {
+		String wrong = mistake == null ? refusal : DistributionPanel.text(mistake);
+		state.setForeground(wrong == null ? null : CanvasPalette.current().warning());
+		state.setText(wrong != null ? "! " + wrong : cases == null ? "" : shown.length < cases.getCaseCount()
+				? GraphPane.text("casesPart", shown.length, cases.getCaseCount()) : GraphPane.text("casesCount", cases.getCaseCount()));
+		String use = cases == null || mistake == null ? null : mistake.getUse();
+		correct.setVisible(use != null);
+		correct.setText(use == null ? "" : GraphPane.text("distributionUse", use));
+		int there = caseOfMistake();
+		boolean onPage = false;
+		for (int row = 0; row < model.getRowCount() && there >= 0; row++) {
+			onPage |= cases.getLine(shown[first + row]) == mistake.getLine();
+		}
+		goThere.setVisible(there >= 0 && !onPage);
+		if (cases == null) {
+			return;
+		}
+		CaseLines lines = cases.getLines();
+		String names = mistake == null ? null : DistributionPanel.aboutNames(lines, owner.get(), mistake);
+		String unit = lines.getText(Field.UNIT).isEmpty() ? "" : "\u00a0" + lines.getText(Field.UNIT); // on one line with its number
+		hint.setText(names != null ? names : wrong != null ? DistributionPanel.word("distributionUnused")
+				: DistributionPanel.word("casesHint") + (curves == null ? "" : " "
+						+ GraphPane.text("casesCurves", lines.write(curves.getLow()), lines.write(curves.getHigh()) + unit)));
+	}
+
+	/** @return the first case that has the mistake; -1 if there is none, as with a mistake in the scale */
+	private int caseOfMistake() {
+		for (int i = 0; cases != null && mistake != null && i < cases.getCaseCount(); i++) {
+			if (cases.getLine(i) == mistake.getLine() && columnOf(mistake.getField()) >= 0) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** Brings the cell with the mistake into view, whatever the lists hide. */
+	private void goToMistake() {
+		commit();
+		int which = caseOfMistake();
+		if (which < 0) {
+			return; // what was typed last has corrected it
+		}
+		filters.showAll();
+		first = which / PAGE * PAGE;
+		showRows();
+		int column = columnOf(mistake.getField());
+		table.setRowSelectionInterval(which - first, which - first);
+		table.setColumnSelectionInterval(column, column);
+		table.scrollRectToVisible(table.getCellRect(which - first, column, true));
+		table.requestFocusInWindow();
 	}
 
 	/** Applies what is typed, and brings the window of the network to the front. */
@@ -297,7 +409,7 @@ class CasesWindow extends JInternalFrame {
 		case CONDITION_ON_NUMBER:
 			return DistributionPanel.word("casesOnNumber");
 		case TOO_MANY:
-			return DistributionPanel.word("casesTooMany");
+			return GraphPane.text("casesTooMany", CaseTable.MOST_CASES);
 		default:
 			return DistributionPanel.word(lines.getMistakes().isEmpty() ? "casesNoLines" : "distributionAsNeedsRight");
 		}
@@ -345,6 +457,7 @@ class CasesWindow extends JInternalFrame {
 		after.setEnabled(first + PAGE < count);
 		model.fireTableDataChanged();
 		table.scrollRectToVisible(new Rectangle());
+		showState();
 	}
 
 	private int parents() {
@@ -374,6 +487,11 @@ class CasesWindow extends JInternalFrame {
 
 	private Field fieldOf(int column) {
 		return column == parents() + 1 ? Field.FIRST : column == parents() + 2 ? Field.SECOND : null;
+	}
+
+	/** @return the column of a field, or -1 */
+	private int columnOf(Field field) {
+		return field == Field.FIRST ? parents() + 1 : field == Field.SECOND ? parents() + 2 : -1;
 	}
 
 	private boolean isInput(int column) {
@@ -410,7 +528,7 @@ class CasesWindow extends JInternalFrame {
 			}
 			return column < parents() ? cases.getParents().get(column).getName()
 					: column == parents() ? DistributionPanel.word("distributionShape")
-							: curves == null || curves.getValues().isEmpty() ? " "
+							: curves == null || curves.getValues().isEmpty() ? DistributionPanel.word("casesCurve")
 									: GraphPane.text("casesWhen", DistributionPanel.values(used.getLines(), curves.getValues()));
 		}
 
@@ -445,6 +563,7 @@ class CasesWindow extends JInternalFrame {
 			setIntercellSpacing(new Dimension(0, 0));
 			setRowHeight(UIScale.scale(ROW));
 			setSurrendersFocusOnKeystroke(true);
+			setFillsViewportHeight(true);
 			putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
 			setDefaultRenderer(Object.class, new CellRenderer());
 			typed.setName("caseText");
@@ -527,6 +646,12 @@ class CasesWindow extends JInternalFrame {
 				head.add(filters, BorderLayout.PAGE_END);
 				((JScrollPane) scroll).setColumnHeaderView(head);
 			}
+		}
+
+		/** The part below the last row looks as the rows do. */
+		@Override
+		public Color getBackground() {
+			return CptTableStyle.cellBackground(CanvasPalette.current(), false, false, false, false, false);
 		}
 
 		/** Fills a wide window, and scrolls in a narrow one. */
@@ -704,42 +829,55 @@ class CasesWindow extends JInternalFrame {
 		boolean single = lines.length == 1 && lines[0].indexOf('\t') < 0;
 		Map<Integer, Map<Field, String>> cells = new HashMap<Integer, Map<Field, String>>();
 		Map<Integer, Shape> shapes = new HashMap<Integer, Shape>();
-		boolean fits = true;
+		String refused = null;
 		if (single) {
+			boolean input = Arrays.stream(columns).anyMatch(this::isInput);
 			for (int row : rows) {
 				for (int column : columns) {
-					fits &= !isInput(column) || put(row, column, lines[0], cells, shapes);
+					if (refused == null && (!input || isInput(column))) { // selected states don't matter beside other cells
+						refused = put(row, column, 0, lines[0], cells, shapes);
+					}
 				}
 			}
-			fits &= Arrays.stream(columns).anyMatch(this::isInput);
-		}
-		for (int i = 0; i < lines.length && !single && fits; i++) {
-			String[] parts = lines[i].split("\t", -1);
-			for (int j = 0; j < parts.length && fits; j++) {
-				fits = rows[0] + i < model.getRowCount() && put(rows[0] + i, columns[0] + j, parts[j], cells, shapes);
+		} else {
+			int rest = shown.length - first - rows[0]; // it goes on over the pages
+			boolean wide = Arrays.stream(lines).anyMatch(each -> each.split("\t", -1).length > parents() + 3 - columns[0]);
+			refused = lines.length > rest ? GraphPane.text("casesPasteRows", lines.length, rest)
+					: wide ? DistributionPanel.word("casesPasteColumns") : null;
+			for (int i = 0; i < lines.length && refused == null; i++) {
+				String[] parts = lines[i].split("\t", -1);
+				for (int j = 0; j < parts.length && refused == null; j++) {
+					refused = put(rows[0] + i, columns[0] + j, i, parts[j], cells, shapes);
+				}
 			}
 		}
-		if (fits) {
+		if (refused == null) {
 			tell(cases.with(cells, shapes), null);
 		} else {
-			listener.pasteRefused(DistributionPanel.word("casesPasteRefused"));
+			listener.pasteRefused(refused);
 		}
 	}
 
-	private boolean put(int row, int column, String text, Map<Integer, Map<Field, String>> cells, Map<Integer, Shape> shapes) {
+	/** @return what doesn't fit, for the user, or null if it does */
+	private String put(int row, int column, int copied, String typed, Map<Integer, Map<Field, String>> cells, Map<Integer, Shape> shapes) {
 		int which = shown[first + row];
+		String text = typed.trim();
 		if (column < parents()) {
-			return cases.getState(which, column).equals(text.trim());
+			String state = cases.getState(which, column);
+			return state.equals(text) ? null : GraphPane.text("casesPasteState", copied + 1, text, state);
 		}
 		if (column == parents()) {
-			shapes.put(which, shape(text.trim()));
-			return shapes.get(which) != null;
+			Shape shape = shape(text);
+			shapes.put(which, shape);
+			return shape != null ? null
+					: cases.getLines().isWhole() ? GraphPane.text("casesPasteWhole", copied + 1, text, nameOf(Shape.UNIFORM))
+							: GraphPane.text("casesPasteShape", copied + 1, text, nameOf(Shape.NORMAL), nameOf(Shape.UNIFORM));
 		}
-		if (isInput(column)) {
-			cells.computeIfAbsent(which, each -> new EnumMap<Field, String>(Field.class)).put(fieldOf(column), text);
-			return true;
+		if (!isInput(column)) {
+			return DistributionPanel.word("casesPasteColumns");
 		}
-		return false;
+		cells.computeIfAbsent(which, each -> new EnumMap<Field, String>(Field.class)).put(fieldOf(column), text);
+		return null;
 	}
 
 	/** A list above the column of each node, with all its states and <i>All</i>. */
@@ -747,6 +885,7 @@ class CasesWindow extends JInternalFrame {
 		private static final long serialVersionUID = 1L;
 
 		private final transient List<JComboBox<String>> lists = new ArrayList<JComboBox<String>>();
+		private boolean quiet;
 
 		Filters() {
 			super(null);
@@ -763,6 +902,9 @@ class CasesWindow extends JInternalFrame {
 				list.setName("casesFilter" + i);
 				list.getAccessibleContext().setAccessibleName(parent.getName());
 				list.addActionListener(e -> {
+					if (quiet) {
+						return;
+					}
 					commit();
 					first = 0;
 					showRows();
@@ -771,6 +913,13 @@ class CasesWindow extends JInternalFrame {
 				add(list);
 			}
 			revalidate();
+		}
+
+		/** Lets all cases through; the caller shows them. */
+		void showAll() {
+			quiet = true;
+			lists.forEach(each -> each.setSelectedIndex(0));
+			quiet = false;
 		}
 
 		boolean lets(int which) {
@@ -832,7 +981,8 @@ class CasesWindow extends JInternalFrame {
 		private Mistake mistake() {
 			Field field = fieldOf(column);
 			return field == null ? null : mistakes.getOrDefault(cases.getLine(shown[first + row]), Collections.<Mistake>emptyList()).stream()
-					.filter(each -> each.getField() == field).findFirst().orElse(null);
+					.filter(each -> each.getField() == field || column == parents() + 1
+							&& each.getField() == Field.SECOND && each.getProblem() == Problem.UNIFORM_ORDER).findFirst().orElse(null);
 		}
 
 		private boolean isAsAbove() {
