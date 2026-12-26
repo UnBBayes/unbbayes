@@ -305,6 +305,7 @@ public class LimitsEditingTest {
 		assertEquals("case { Test = yes -> categorical([0, 1]); Temperature < 90 -> categorical([0, 1]); else -> categorical([1, 0]) }",
 				distribution());
 		assertEquals("1 case", text("caseUsed0"));
+		assertEquals("Used for", text("usedHeader"));
 		press("removeCase0");
 		assertEquals("case { Temperature < 90 -> categorical([0, 1]); else -> categorical([1, 0]) }", distribution());
 	}
@@ -322,6 +323,7 @@ public class LimitsEditingTest {
 		select(alarm);
 		assertEquals("! A line names Temperature, but this node doesn't depend on it.", text("distributionTitle"));
 		assertTrue(numbers().showsUnfinished());
+		assertEquals("nothing is counted", "  ", text("usedHeader") + text("caseUsed0"));
 		press("distributionCorrect");
 		press("distributionCorrect");
 		assertFalse(numbers().showsUnfinished());

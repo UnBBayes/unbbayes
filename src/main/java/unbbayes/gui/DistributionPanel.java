@@ -145,7 +145,7 @@ class DistributionPanel extends JPanel {
 	private final JLabel shapeHeader = new JLabel(resource.getString("distributionShape"));
 	private final JLabel firstHeader = new JLabel();
 	private final JLabel secondHeader = new JLabel();
-	private final JLabel usedHeader = new JLabel(resource.getString("distributionUsedFor"));
+	private final JLabel usedHeader = new JLabel();
 	private final JButton add = link("addCase", "distributionAdd");
 	private final JButton allCases = link("allCases", "casesShow");
 	private final JButton asText = link("asText", "distributionAsText");
@@ -1319,6 +1319,7 @@ class DistributionPanel extends JPanel {
 				row.when.getAccessibleContext().setAccessibleDescription(heard);
 				row.shape.getAccessibleContext().setAccessibleDescription(heard);
 			}
+			showUsedHeader(usedHeader, uses);
 			for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
 				JLabel header = field == Field.FIRST ? firstHeader : secondHeader;
 				header.setText(normal && uniform ? header(field, true) + " / " + header(field, false) : header(field, normal));
@@ -1357,6 +1358,11 @@ class DistributionPanel extends JPanel {
 		when.setMinimumSize(when.getPreferredSize());
 		when.setToolTipText(words);
 		when.getAccessibleContext().setAccessibleName(word("distributionWhen") + " " + words);
+	}
+
+	/** Nothing is counted while something is marked; then the heading is empty too, but keeps its place. */
+	static void showUsedHeader(JLabel header, List<Use> uses) {
+		header.setText(uses == null ? " " : word("distributionUsedFor"));
 	}
 
 	static void showUse(JLabel label, Use use) {

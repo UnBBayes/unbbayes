@@ -78,6 +78,7 @@ class ChanceLines extends JPanel {
 		}
 	}
 
+	private final JLabel usedHeader = new JLabel();
 	private final transient Owner owner;
 	private final transient List<Row> rows = new ArrayList<Row>();
 	private final transient List<JTextField> states = new ArrayList<JTextField>();
@@ -92,6 +93,7 @@ class ChanceLines extends JPanel {
 	ChanceLines(Owner owner) {
 		super(new GridBagLayout());
 		this.owner = owner;
+		usedHeader.setName("usedHeader");
 	}
 
 	/** @return the line that the user is in or was in last, or -1 */
@@ -125,7 +127,7 @@ class ChanceLines extends JPanel {
 		boolean cases = hasCases();
 		if (cases) {
 			put(new JLabel(DistributionPanel.word("distributionWhen")), 1, 0, 4);
-			put(new JLabel(DistributionPanel.word("distributionUsedFor")), 100, 0, 12);
+			put(usedHeader, 100, 0, 12);
 		}
 		if (lines.getLimited() != null) {
 			JLabel number = new JLabel();
@@ -301,6 +303,7 @@ class ChanceLines extends JPanel {
 				}
 				DistributionPanel.showUse(row.used, uses == null ? null : uses.get(i));
 			}
+			DistributionPanel.showUsedHeader(usedHeader, uses);
 		} finally {
 			filling = false;
 		}
