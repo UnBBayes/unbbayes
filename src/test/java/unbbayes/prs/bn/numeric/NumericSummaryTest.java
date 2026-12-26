@@ -16,6 +16,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.Test;
 
@@ -225,6 +227,89 @@ public class NumericSummaryTest {
 			worstBelow = Math.max(worstBelow, Math.abs(summary.below(at[i + 1]) - summary.below(at[i]) - right[i] / sum) / top);
 		}
 		assertTrue("largest error, in parts of the highest point: " + worst + ", with below: " + worstBelow, worst < 0.03 && worstBelow > 0.08);
+	}
+
+	/** Steps that somebody asked for make the calculation finer. The picture goes on smoothly across them, but not across a limit. */
+	@Test
+	public void whereThePictureCanJump() {
+		List<Double> user = IntStream.rangeClosed(106, 140).mapToObj(Double::valueOf).collect(Collectors.toList());
+		ProbabilisticNode heat = number("Heat", NumericType.REAL, "normal(80, 10)", user, 60);
+		ProbabilisticNode reading = real("Reading", "normal(Heat, 2)", 8, heat);
+		NumericTables.compute(network);
+		Map<ProbabilisticNode, NumericFinding> observed = Collections.singletonMap(reading, NumericFinding.value(130));
+		double[] right = drawn(x -> normal(x, 80, 10) * normal(130, x, 2));
+		double[] drawn = drawn(summary(heat, observed));
+		assertEquals("one hill", 1, hills(drawn));
+		assertTrue("largest error: " + worst(drawn, right), worst(drawn, right) < 0.08);
+
+		ProbabilisticNode alarm = child("Alarm", "case { Heat >= 129 -> true; else -> false }", heat);
+		NumericTables.compute(network);
+		right = drawn(x -> x < 129 ? 0 : normal(x, 80, 10) * normal(130, x, 2));
+		drawn = drawn(summary(heat, observed, alarm, 0));
+		assertEquals("nothing below the limit", 0, drawn[(129 - 110) * 4 - 1], 1e-9);
+		assertTrue("largest error: " + worst(drawn, right), worst(drawn, right) < 0.12);
+	}
+
+	/** Where the line stops changes the picture only: the average, the chances and 9 of 10 are the same to the last digit. */
+	@Test
+	public void whereTheLineStopsChangesNoNumber() {
+		List<Double> ends = Arrays.asList(4.0, 5.0, 6.0);
+		List<Double> none = Collections.emptyList();
+		NumericDistribution[] rows = { new UniformDistribution(0, 10, false) };
+		double[] joint = { 0.1, 0.1, 0.5, 0.3 };
+		NumericSummary own = new NumericSummary(BinEdges.of(NumericType.real(0, 10), none, ends, none), rows, joint, true, false,
+				AnswerPrecision.EXACT);
+		NumericSummary limits = new NumericSummary(BinEdges.of(NumericType.real(0, 10), ends, none, none), rows, joint, true, false,
+				AnswerPrecision.EXACT);
+		NumericSummary both = new NumericSummary(BinEdges.of(NumericType.real(0, 10), ends, ends, none), rows, joint, true, false,
+				AnswerPrecision.EXACT);
+		double[] at = IntStream.rangeClosed(0, 100).mapToDouble(i -> i / 10.0).toArray();
+		assertEquals(limits.average(), own.average(), 0);
+		for (double each : at) {
+			assertEquals("below " + each, limits.below(each), own.below(each), 0);
+			assertEquals("from " + each, limits.chanceFrom(each), own.chanceFrom(each), 0);
+		}
+		for (double share : new double[] { 0.5, 0.9 }) {
+			assertArrayEquals(values(limits.between(share)), values(own.between(share)), 0);
+		}
+		assertArrayEquals("a limit that is an own end too is still a limit", limits.drawnBetween(at), both.drawnBetween(at), 0);
+		assertEquals("at a limit the picture jumps", 5, limits.drawnBetween(at)[50] / limits.drawnBetween(at)[49], 1e-6);
+		assertEquals("at an own end it doesn't", 1, own.drawnBetween(at)[50] / own.drawnBetween(at)[49], 0.15);
+	}
+
+	/** A table with a column for each step says something else for each, so the belief jumps at every end. */
+	@Test
+	public void thePictureJumpsWhereATableHasAColumnForEachStep() throws Exception {
+		ProbabilisticNode x = number("X", NumericType.real(0, 40), "uniform(0, 40)", Arrays.asList(10.0, 20.0, 30.0), 4);
+		ProbabilisticNode seen = yesNo("Seen", 0.5);
+		network.addEdge(new Edge(x, seen));
+		NumericTables.compute(network);
+		float[] chances = { 0.1f, 0.9f, 0.8f, 0.2f, 0.3f, 0.7f, 0.6f, 0.4f };
+		for (int i = 0; i < chances.length; i++) {
+			seen.getProbabilityFunction().setValue(i, chances[i]);
+		}
+		drawnAsBelow("a table of its own", summary(x, NOTHING, seen, 0), 0, 1, 40);
+	}
+
+	/** @return 120 pieces from 110 to 140 */
+	private static double[] drawn(NumericSummary summary) {
+		return summary.drawnBetween(IntStream.rangeClosed(0, 120).mapToDouble(i -> 110 + i / 4.0).toArray());
+	}
+
+	private static double[] drawn(DoubleUnaryOperator density) {
+		double[] all = IntStream.range(0, 120).mapToDouble(i -> density.applyAsDouble(110.125 + i / 4.0)).toArray();
+		double sum = Arrays.stream(all).sum();
+		return Arrays.stream(all).map(each -> each / sum).toArray();
+	}
+
+	private static double worst(double[] drawn, double[] right) {
+		return IntStream.range(0, right.length).mapToDouble(i -> Math.abs(drawn[i] - right[i])).max().getAsDouble()
+				/ Arrays.stream(right).max().getAsDouble();
+	}
+
+	private static int hills(double[] drawn) {
+		double top = Arrays.stream(drawn).max().getAsDouble();
+		return (int) IntStream.range(1, drawn.length - 1).filter(i -> drawn[i] > 0.01 * top && drawn[i] > drawn[i - 1] && drawn[i] >= drawn[i + 1]).count();
 	}
 
 	/** Far from its average, the belief in a step of a narrow distribution is too small for a float to keep its digits. */
@@ -518,7 +603,7 @@ public class NumericSummaryTest {
 		NumericDistribution[] rows = { new UniformDistribution(0, 30, false) };
 		for (double between : new double[] { 4e-4, 2e-5 }) {
 			NumericSummary summary = new NumericSummary(edges, rows, new double[] { 0.95 - between / 2, between, 0.05 - between / 2 },
-					false, AnswerPrecision.EXACT);
+					false, false, AnswerPrecision.EXACT);
 			NumericSummary.End end = summary.between(0.9)[1];
 			assertEquals(15, end.getValue(), 1e-6);
 			assertEquals(2e-5 / between, end.getHighest() - end.getLowest(), 1e-6);
@@ -598,9 +683,9 @@ public class NumericSummaryTest {
 		BinEdges edges = BinEdges.of(NumericType.real(0, 10), Collections.<Double>emptyList(), Arrays.asList(4.0),
 				Collections.<Double>emptyList());
 		NumericDistribution[] rows = { new UniformDistribution(0, 10, false) };
-		assertArrayEquals(new double[] { 4, 10 }, new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, true, AnswerPrecision.EXACT).getWideStep(), 0);
-		assertNull(new NumericSummary(edges, rows, new double[] { 0.5, 0.5 }, true, AnswerPrecision.EXACT).getWideStep());
-		assertNull(new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, false, AnswerPrecision.EXACT).getWideStep());
+		assertArrayEquals(new double[] { 4, 10 }, new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, true, false, AnswerPrecision.EXACT).getWideStep(), 0);
+		assertNull(new NumericSummary(edges, rows, new double[] { 0.5, 0.5 }, true, false, AnswerPrecision.EXACT).getWideStep());
+		assertNull(new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, false, false, AnswerPrecision.EXACT).getWideStep());
 	}
 
 	/** The rows are the ones that filled the copy's tables, also if a table further up was changed without calculating again. */

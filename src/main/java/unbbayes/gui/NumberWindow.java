@@ -13,6 +13,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.geom.RoundRectangle2D;
+import java.util.concurrent.CancellationException;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLayeredPane;
@@ -59,7 +60,7 @@ final class NumberWindow {
 			return false;
 		}
 		if (panel == null) {
-			panel = new KnownPanel(window.getController().getSENController(), this::closeAndReturn, this::place);
+			panel = new KnownPanel(window.getController().getSENController(), this::addSteps, this::closeAndReturn, this::place);
 			frame = new Frame(panel);
 			window.getLayeredPane().add(frame, JLayeredPane.PALETTE_LAYER);
 			listen();
@@ -81,6 +82,16 @@ final class NumberWindow {
 		panel.leave();
 		panel.show((ProbabilisticNode) node);
 		place();
+	}
+
+	/** @return null, or why no steps were added */
+	private String addSteps(ProbabilisticNode number) {
+		try {
+			return window.getGraphPane().recordNumberChange(refresh -> window.getController().getSENController().addStepsThere(number,
+					DistributionPanel.word("knownAddSteps"), refresh));
+		} catch (CancellationException e) {
+			return e.getMessage();
+		}
 	}
 
 	/** The answer has changed. */

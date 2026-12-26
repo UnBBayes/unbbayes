@@ -465,6 +465,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"numberLikelyShort","{0}: {1}"},
         {"numberLikelyRow","{0}, {1}"},
         {"closeSpoken","aproximadamente"},
+        {"wideNotRight","! pode estar longe do certo"},
         {"closeNotExact","\u2248 é próximo, não exato"},
         // o que foi observado de um número, e por que não pode ser usado (#4031)
         {"observedNumber","observado"},
@@ -511,6 +512,10 @@ public class GuiResources_pt extends ListResourceBundle {
         {"knownOrder","Isto não é usado. O primeiro número deve ser o menor."},
         {"knownSwap","Trocar os dois"},
         {"knownUse","Usar {0}"},
+        {"numberWideStep","! um passo largo"},
+        {"knownFarOff","! Pode estar longe do certo"},
+        {"knownFarOffWhy","Quase toda a resposta está em um só passo, de {0}. Com mais passos ali, ela fica mais próxima."},
+        {"knownAddSteps","Acrescentar passos ali"},
         {"knownClose","\u2248 Próximo, não exato"},
         {"knownCloseOf","{0} usa o valor de {1} em uma fórmula. O UnBBayes o calcula em {2} passos."},
         {"knownCloseItself","O UnBBayes calcula {0} em {1} passos."},

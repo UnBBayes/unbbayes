@@ -28,7 +28,6 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericPart;
-import unbbayes.prs.bn.numeric.NumericTables;
 
 /**
  * In how many steps UnBBayes calculates a number (issue #2804, design page "Numeric nodes", <i>Accuracy</i>). Nobody has to open it.
@@ -146,21 +145,9 @@ final class AccuracyPanel extends JPanel {
 			showSteps();
 		} else {
 			String still = GraphPane.text("accuracyStill", node.getName(), String.valueOf(node.getNumericPart().getEdges().getBinCount()));
-			int fit = getMostThatFit();
+			int fit = Math.min(MOST, NumberOrStates.getMostStepsThatFit(node));
 			say("! " + wrong, true, wanted > fit && wanted <= MOST ? still + " " + GraphPane.text("accuracyFit", String.valueOf(fit)) : still);
 		}
-	}
-
-	/** @return with how many steps this node's table and those below it are within the limit; each has the same size for every step */
-	private int getMostThatFit() {
-		double now = node.getNumericPart().getEdges().getBinCount();
-		double largest = node.getProbabilityFunction().tableSize() / now;
-		for (Node child : node.getChildren()) {
-			if (child instanceof ProbabilisticNode) {
-				largest = Math.max(largest, ((ProbabilisticNode) child).getProbabilityFunction().tableSize() / now);
-			}
-		}
-		return (int) Math.min(MOST, Math.floor(NumericTables.getMaxCells() / largest));
 	}
 
 	private void say(String about, boolean wrong, String more) {

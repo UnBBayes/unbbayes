@@ -516,6 +516,14 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		numberWindow.follow(node);
 	}
 
+	/** the steps of a number were changed in the compiled window, and the panel above the canvas doesn't show it yet */
+	private boolean isTableOld;
+
+	/** Call it if the steps of a number changed while the network is compiled: edit mode then shows the new ones. */
+	public void stepsChanged() {
+		isTableOld = true;
+	}
+
 	/** Call it when the answer about the numbers has changed. */
 	public void refreshNumber() {
 		numberWindow.refresh();
@@ -595,6 +603,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			//by young
 			graphPane.update();
 			graphPane.resizeAllToFitText();
+			if (isTableOld) {
+				isTableOld = false;
+				graphPane.refreshTablePanel();
+			}
 			
 			card.show(getContentPane(), "pnEditionPane");
 		}
