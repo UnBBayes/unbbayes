@@ -102,6 +102,17 @@ public final class WindowAnswer {
 		onCopy = null;
 	}
 
+	/** @return the calculation behind what the nodes show, for {@link #goBack}; null if nothing was observed of a number */
+	ObservedNumbers getCalculation() {
+		return onCopy;
+	}
+
+	/** After a refusal: the findings and the calculation from before count again. */
+	void goBack(Map<ProbabilisticNode, NumericFinding> findings, ObservedNumbers calculation) {
+		observe(findings);
+		onCopy = calculation;
+	}
+
 	/** @return what is observed of numbers, in the order in which it was entered */
 	public Map<ProbabilisticNode, NumericFinding> getObserved() {
 		return observed;

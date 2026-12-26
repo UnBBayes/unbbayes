@@ -430,6 +430,7 @@ public class SENController {
 			return resource.getString("statusError");
 		}
 		Map<ProbabilisticNode, NumericFinding> before = answer.getObserved();
+		ObservedNumbers calculation = answer.getCalculation();
 		String status = screen.getStatus().getText();
 		Map<TreeVariable, float[]> beliefs = beliefs();
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
@@ -438,7 +439,7 @@ public class SENController {
 			calculate();
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "This wasn't observed", e);
-			answer.observe(before);
+			answer.goBack(before, calculation);
 			beliefs.forEach(SENController::setBeliefs);
 			screen.setStatus(status);
 			return e instanceof CancellationException ? resource.getString("fitCanceled") : NumberRefusals.textOf(e, number, finding);
