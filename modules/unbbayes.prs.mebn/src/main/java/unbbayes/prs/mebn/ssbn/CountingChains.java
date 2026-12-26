@@ -162,7 +162,7 @@ public final class CountingChains {
 		if (((Compiler) compiler).isExactMatchStrongOV()) {
 			return reason("ExactMatch");
 		}
-		if (node.getContextParents() != null && !node.getContextParents().isEmpty()
+		if (node.getLinkCases() != null || node.getContextParents() != null && !node.getContextParents().isEmpty()
 				|| node.getPredicateContextNodeParents() != null && !node.getPredicateContextNodeParents().isEmpty()) {
 			return reason("ContextParent");
 		}

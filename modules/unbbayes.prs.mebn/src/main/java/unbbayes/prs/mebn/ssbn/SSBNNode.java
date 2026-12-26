@@ -79,6 +79,8 @@ public class SSBNNode implements INode {
 	
 	private Entity value = null; //setted when this node is a finding
 	
+	private List<LinkCase> linkCases;
+
 	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
 	
 	private String strongOVSeparator = ".";	// When creating names for sets of strong OVs, this string/char separates the compound names. Ex. When separator is ".", ovs = {st,z} -> name= "st.z"
@@ -1550,6 +1552,25 @@ public class SSBNNode implements INode {
 		this.children = children;
 	}
 	
+	/** @return the parts of the table, one for each combination of the unknown links (#4173); null if no link is unknown */
+	public List<LinkCase> getLinkCases() {
+		return linkCases;
+	}
+
+	void setLinkCases(List<LinkCase> linkCases) {
+		this.linkCases = linkCases;
+	}
+
+	/** Replaces all namings of the arguments in this MFrag; {@link #turnArgumentsForMFrag(MFrag)} selects the last one. */
+	void setAllArgumentsForMFrag(MFrag mFrag, List<List<OVInstance>> namings) {
+		allArgumentsForMFrag.put(mFrag, new ArrayList<List<OVInstance>>(namings));
+		if (namings.isEmpty()) {
+			argumentsForMFrag.remove(mFrag);
+		} else {
+			argumentsForMFrag.put(mFrag, namings.get(namings.size() - 1));
+		}
+	}
+
 	public void setRecursiveOVInstanceList(List<OVInstance> listOVInstanceInputNode){
 		
 		isRecursive = true; 

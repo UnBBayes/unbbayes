@@ -260,8 +260,8 @@
    ],
    "node": "IsMeetingVenue",
    "marginals": [
-    0.99900144,
-    0.0010000567
+    0.9990003,
+    0.0010000557
    ],
    "ssbnNodes": 52,
    "states": [
@@ -276,8 +276,8 @@
    ],
    "node": "IsMeetingVenue",
    "marginals": [
-    0.99900144,
-    0.0010000567
+    0.9990003,
+    0.0010000557
    ],
    "ssbnNodes": 52,
    "states": [
@@ -292,8 +292,8 @@
    ],
    "node": "MissingCarReport",
    "marginals": [
-    0.9870028,
-    0.01299862
+    0.9870016,
+    0.012998605
    ],
    "ssbnNodes": 56,
    "states": [
@@ -308,8 +308,8 @@
    ],
    "node": "MissingCarReport",
    "marginals": [
-    0.9870028,
-    0.01299862
+    0.9870016,
+    0.012998605
    ],
    "ssbnNodes": 56,
    "states": [
@@ -324,8 +324,8 @@
    ],
    "node": "HUMINTLocationReport",
    "marginals": [
-    0.99159175,
-    0.008409778
+    0.99159074,
+    0.0084097665
    ],
    "ssbnNodes": 56,
    "states": [
@@ -340,8 +340,8 @@
    ],
    "node": "HUMINTLocationReport",
    "marginals": [
-    0.99159175,
-    0.008409778
+    0.99159074,
+    0.0084097665
    ],
    "ssbnNodes": 56,
    "states": [
@@ -388,8 +388,8 @@
    ],
    "node": "AgentAt",
    "marginals": [
-    0.9818327,
-    0.018168643
+    0.98183155,
+    0.01816862
    ],
    "ssbnNodes": 55,
    "states": [
@@ -404,8 +404,8 @@
    ],
    "node": "AgentAt",
    "marginals": [
-    0.9818327,
-    0.018168643
+    0.98183155,
+    0.01816862
    ],
    "ssbnNodes": 55,
    "states": [

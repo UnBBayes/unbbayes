@@ -1,0 +1,158 @@
+% UBF file header
+% This file is complete only if it has the line: % End of file
+Version=0.04
+PrOwl="learned.owl"
+
+% UBF MTheory declaration
+MTheory=learned
+NextMFrag=5
+NextResident=5
+NextInput=3
+NextContext=3
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=house__town_id_MFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=house__town_id
+Type=DomainResidentNode
+Position=60.0,170.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=town
+
+% Ordinary Variables
+
+
+Node=ohouse
+Type=OrdinalVar
+Position=60.0,60.0
+Size=80,60
+Color=-5178237
+
+% MFrag
+MFrag=town__size_MFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=town__size
+Type=DomainResidentNode
+Position=60.0,170.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=big,small
+
+% Ordinary Variables
+
+
+Node=otown
+Type=OrdinalVar
+Position=60.0,60.0
+Size=80,60
+Color=-5178237
+
+% MFrag
+MFrag=house__garden_MFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=house__garden
+Type=DomainResidentNode
+Position=60.0,390.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=no,yes
+
+% Input nodes
+
+
+Node=house__garden_in0
+Type=GenerativeInputNode
+Position=60.0,280.0
+Size=100,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=house__garden_ctx1
+Type=ContextNode
+Position=60.0,60.0
+Size=100,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=ohouse
+Type=OrdinalVar
+Position=60.0,170.0
+Size=80,60
+Color=-5178237
+
+Node=otown
+Type=OrdinalVar
+Position=260.0,170.0
+Size=80,60
+Color=-5178237
+
+% MFrag
+MFrag=house__price_MFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=house__price
+Type=DomainResidentNode
+Position=60.0,390.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=high,low
+
+% Input nodes
+
+
+Node=house__price_in0
+Type=GenerativeInputNode
+Position=60.0,280.0
+Size=100,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=house__price_ctx1
+Type=ContextNode
+Position=60.0,60.0
+Size=100,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=ohouse
+Type=OrdinalVar
+Position=60.0,170.0
+Size=80,60
+Color=-5178237
+
+Node=otown
+Type=OrdinalVar
+Position=260.0,170.0
+Size=80,60
+Color=-5178237
+
+% Object Entity Instances
+
+% End of file

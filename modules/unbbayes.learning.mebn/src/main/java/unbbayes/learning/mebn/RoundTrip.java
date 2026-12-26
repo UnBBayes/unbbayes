@@ -391,6 +391,8 @@ public final class RoundTrip {
 			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
 				if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.CONTEXT_NODE_FAILURE) {
 					failures.add(String.valueOf(w.getExplanation()));
+				} else if (w.getCode() == LINK_LEFT_OUT) { // the answer can be wrong
+					warnings.add(w.getExplanation() + " " + w.getDetalhedExplanation());
 				}
 			}
 		}
@@ -608,6 +610,9 @@ public final class RoundTrip {
 	 * so the answer is the open-world one, not the learner's. The query still runs.
 	 */
 	static final int MAX_RELATION_WARNINGS = 10;
+
+	/** SSBNWarning.LINK_LEFT_OUT of MEBN 1.26.0 (#4173). A number, because the bridge is compiled against the released MEBN 1.25.0 (build_bridge.py). */
+	static final int LINK_LEFT_OUT = 0x0009;
 
 	static List<String> missingRelations(MultiEntityBayesianNetwork mebn) {
 		List<String> warnings = new ArrayList<String>();

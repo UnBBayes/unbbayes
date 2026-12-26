@@ -69,6 +69,8 @@ public class SimpleSSBNNode implements INode {
 	private int stepsForChainNodeToReachMainNode = 0;	// values <= 0 indicate that this node does not belong to a chain
 	
 	private Collection<ResidentNodePointer> predicateContextNodeParents;
+
+	private List<LinkCases.Case> linkCases;
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
@@ -277,7 +279,7 @@ public class SimpleSSBNNode implements INode {
 	}
 	
 	/**
-	 * Whether this node was observed and lost a parent when the network was pruned, if one of the two is a number (#2595). Then the evidence separates
+	 * Whether this node was observed and lost a parent when the network was pruned (#2595, #4173). Then the evidence separates
 	 * all its parents from the question, or they were observed too, so its table only multiplies everything with the same number. The script
 	 * can't tell which, without the parent.
 	 */
@@ -303,6 +305,15 @@ public class SimpleSSBNNode implements INode {
 
 	public void setEvaluatedForHomeMFrag(boolean evaluatedForHomeMFrag) {
 		this.evaluatedForHomeMFrag = evaluatedForHomeMFrag;
+	}
+
+	/** @return what the parents are for each combination of the unknown links (#4173); null if no link is unknown */
+	List<LinkCases.Case> getLinkCases() {
+		return linkCases;
+	}
+
+	void setLinkCases(List<LinkCases.Case> linkCases) {
+		this.linkCases = linkCases;
 	}
 
 	public List<SimpleContextNodeFatherSSBNNode> getContextParents() {
@@ -530,7 +541,7 @@ public class SimpleSSBNNode implements INode {
 	 * @see unbbayes.prs.INode#removeParentNode(unbbayes.prs.INode)
 	 */
 	public void removeParentNode(INode parent) {
-		if (isFinding() && (getResidentNode().getNumber() != null || ((SimpleSSBNNode) parent).getResidentNode().getNumber() != null)) {
+		if (isFinding()) { // without the parent, the script could give the finding a probability of 0
 			withoutInfluence = true;
 		}
 		this.parents.remove(parent);

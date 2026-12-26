@@ -169,6 +169,9 @@ public class ExplosiveSSBNGenerator extends AbstractSSBNGenerator  {
 			return; 
 		}
 
+		unbbayes.prs.mebn.ssbn.LinkCase.refuse(currentNode.getUniqueName(), currentNode.getResident().getMFrag(),
+				new java.util.ArrayList<OVInstance>(currentNode.getArguments()), getKnowledgeBase()); // #4173
+
 		if(currentNode.getEvaluationState() == EvaluationSSBNNodeState.NOT_EVALUATED){
 
 			if(currentNode.getEvaluationState() != EvaluationSSBNNodeState.EVALUATING_BELOW){

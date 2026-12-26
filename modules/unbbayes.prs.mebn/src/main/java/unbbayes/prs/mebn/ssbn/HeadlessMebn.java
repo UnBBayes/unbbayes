@@ -1122,7 +1122,7 @@ public final class HeadlessMebn {
 					}
 				}
 				// these say what is wrong
-				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException) && e.getMessage() != null;
+				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException || e instanceof SSBNNodeGeneralException) && e.getMessage() != null;
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + (forTheUser ? e.getMessage() : e), e);
 			} finally {
 				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM
@@ -1474,6 +1474,12 @@ public final class HeadlessMebn {
 		List<String> warnings = new ArrayList<String>();
 		for (SSBNWarning warning : ssbn.getWarningList() == null ? new ArrayList<SSBNWarning>() : ssbn.getWarningList()) {
 			warnings.add(warning.getExplanation() + "\n" + warning.getDetalhedExplanation());
+			for (Answer answer : answers) {
+				if (warning.isLeavingOut() && "exact".equals(answer.label)) {
+					answer.label = "approximate";
+					answer.labelReason = warning.getExplanation();
+				}
+			}
 		}
 		result.warnings = Collections.unmodifiableList(warnings);
 		if (opt.nodeTables) {

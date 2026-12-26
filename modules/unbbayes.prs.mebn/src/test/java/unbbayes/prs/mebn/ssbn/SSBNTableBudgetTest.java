@@ -151,13 +151,13 @@ public class SSBNTableBudgetTest {
 	}
 
 	/**
-	 * #2705: a context parent counts. In duplicateMultiplexor2.ubf, Main(E1)'s SSBN has an undecided context
-	 * ({@code MyEntity = Reference(E1)}), so the residents under it get a multiplexor parent with one state per possible entity. The
+	 * #2705: an unknown link counts. In duplicateMultiplexor2.ubf, Main(E1)'s SSBN has an undecided context
+	 * ({@code MyEntity = Reference(E1)}), so the residents under it get Reference(E1) as a parent (#4173), with one state per possible entity. The
 	 * largest table, measured in the SSBN built without a budget, is refused at one cell less and built at its own size: the
-	 * check now counts the multiplexor's states, as the table has them.
+	 * check counts the link's states, as the table has them.
 	 */
 	@Test
-	public void aContextParentCountsInTheTable() throws Exception {
+	public void anUnknownLinkCountsInTheTable() throws Exception {
 		LaskeySSBNGenerator open = generator();
 		open.setMaxTableCells(0);
 		SSBN ssbn = queryMain(open);
@@ -175,7 +175,7 @@ public class SSBNTableBudgetTest {
 		assertNotNull(largest);
 		boolean multiplexed = false;
 		for (unbbayes.prs.INode parent : largest.getParentNodes()) {
-			multiplexed |= parent.getName().contains("_equals_");
+			multiplexed |= parent.getName().equals("Reference__E1");
 		}
 		assertTrue("the largest table has the multiplexor as a parent: " + largest + " " + largest.getParentNodes(), multiplexed);
 

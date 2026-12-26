@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.BinEdges;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 
@@ -42,6 +43,8 @@ public final class Lpd2Numbers {
 			return new Lpd2Numbers(node, Lpd2Compiler.forNumbers(source, script, node));
 		} catch (Lpd2Compiler.Stop e) {
 			throw new ScriptException(e.getMessage());
+		} catch (MEBNException e) {
+			throw new IllegalStateException(e); // each parent has its names
 		}
 	}
 

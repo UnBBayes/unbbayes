@@ -46,6 +46,7 @@ import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Parameters;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.CountingChains;
 import unbbayes.prs.mebn.ssbn.SSBNTableBudget;
@@ -211,6 +212,7 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 			}
 			
 			buildStructure(ssbn); 
+			unbbayes.prs.mebn.ssbn.LinkCase.checkCycles(ssbn); // #4173
 			
 			if (logManager != null) {
 				logManager.printText(null, false, resourceLog.getString("010_StepFinished")); 
@@ -229,6 +231,8 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		
 		ssbn.stopIfCancelled();
 		long buildStructureTime = System.currentTimeMillis(); 
+		
+		Set<?> leftOut = SSBNWarning.linksLeftOut(ssbn, knowledgeBase); // #4173
 		
 		//Step 3: 
 		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_PRUNE))){
@@ -254,6 +258,11 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 				logManager.printSectionSeparation(); 
 			}
 		}
+		
+		if (ssbn.getWarningList() == null) {
+			ssbn.setWarningList(new ArrayList<SSBNWarning>());
+		}
+		ssbn.getWarningList().addAll(SSBNWarning.unknownLinks(ssbn, leftOut)); // #4173
 		
 		long numberNodesAfterPrune = ssbn.getSimpleSsbnNodeList().size(); 
 		ssbn.stopIfCancelled();

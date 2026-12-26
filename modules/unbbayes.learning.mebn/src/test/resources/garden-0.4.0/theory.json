@@ -1,0 +1,272 @@
+{
+  "format": "mebn-learning-theory/1",
+  "min_support": 20,
+  "schema": {
+    "types": [
+      "town",
+      "house"
+    ],
+    "fks": [
+      {
+        "name": "house.town_id",
+        "src": "house",
+        "dst": "town"
+      }
+    ],
+    "attrs": [
+      {
+        "name": "town.size",
+        "etype": "town",
+        "r": 2
+      },
+      {
+        "name": "house.garden",
+        "etype": "house",
+        "r": 2
+      },
+      {
+        "name": "house.price",
+        "etype": "house",
+        "r": 2
+      }
+    ],
+    "subs": {},
+    "order": [
+      "town.size",
+      "house.garden",
+      "house.price"
+    ]
+  },
+  "subclass_shares": {},
+  "families": {
+    "town.size": {
+      "entity_type": "town",
+      "states": 2,
+      "arcs": [],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.5246913580246914,
+            0.47530864197530864
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 80,
+            "probabilities": [
+              0.5246913580246914,
+              0.47530864197530864
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": 0.0,
+      "local_distribution": "table"
+    },
+    "house.garden": {
+      "entity_type": "house",
+      "states": 2,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "house.town_id",
+              "fwd": true
+            }
+          ],
+          "attr": "town.size",
+          "description": "town.size via house.town_id",
+          "probability": 1.0,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "house.town_id",
+                "fwd": true
+              }
+            ],
+            "attr": "town.size",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.8983880253310305,
+            0.10161197466896948
+          ],
+          [
+            0.20375426621160408,
+            0.7962457337883959
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "town.size via house.town_id = 0",
+            "cases": 868,
+            "probabilities": [
+              0.8983880253310305,
+              0.10161197466896948
+            ],
+            "low": false
+          },
+          {
+            "label": "town.size via house.town_id = 1",
+            "cases": 732,
+            "probabilities": [
+              0.20375426621160408,
+              0.7962457337883959
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "town.size",
+            "path": [
+              {
+                "fk": "house.town_id",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -663.1596556483616,
+      "local_distribution": "table"
+    },
+    "house.price": {
+      "entity_type": "house",
+      "states": 2,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "house.town_id",
+              "fwd": true
+            }
+          ],
+          "attr": "town.size",
+          "description": "town.size via house.town_id",
+          "probability": 1.000000000000015,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "house.town_id",
+              "fwd": true
+            },
+            {
+              "fk": "house.town_id",
+              "fwd": false
+            }
+          ],
+          "attr": "house.garden",
+          "description": "house.garden via house.town_id . ~house.town_id",
+          "probability": 0.023308688819373063,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "house.garden",
+          "description": "house.garden via same entity",
+          "probability": 0.000386554396076903,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "house.town_id",
+                "fwd": true
+              }
+            ],
+            "attr": "town.size",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9763047567845651,
+        "table": [
+          [
+            0.7705814622913069,
+            0.22941853770869314
+          ],
+          [
+            0.21194539249146757,
+            0.7880546075085324
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "town.size via house.town_id = 0",
+            "cases": 868,
+            "probabilities": [
+              0.7705814622913069,
+              0.22941853770869314
+            ],
+            "low": false
+          },
+          {
+            "label": "town.size via house.town_id = 1",
+            "cases": 732,
+            "probabilities": [
+              0.21194539249146757,
+              0.7880546075085324
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "town.size",
+            "path": [
+              {
+                "fk": "house.town_id",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -855.1142179849938,
+      "local_distribution": "table"
+    }
+  },
+  "aggregators": [
+    "ANY",
+    "MODE",
+    "VALUE"
+  ],
+  "mode_as": "helper"
+}

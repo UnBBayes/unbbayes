@@ -23,7 +23,10 @@ import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVAnd;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVOr;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
@@ -173,12 +176,39 @@ public abstract class NumberTestModel {
 					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, argument)));
 		}
 
+		/** The same as {@code node(argument) = variable}. */
+		public void linkReversed(String variable, String node, String argument) throws Exception {
+			condition(operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, node(node, argument),
+					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable))));
+		}
+
 		/** The condition {@code node(argument)}, a Boolean node. */
 		public void holds(String node, String argument) throws Exception {
 			condition(node(node, argument));
 		}
 
-		private void condition(NodeFormulaTree formula) {
+		public NodeFormulaTree isLink(String variable, String node, String argument) throws Exception {
+			return operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO,
+					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, argument));
+		}
+
+		public NodeFormulaTree isTrue(String node, String argument) throws Exception {
+			return node(node, argument);
+		}
+
+		public NodeFormulaTree and(NodeFormulaTree a, NodeFormulaTree b) {
+			return operator(new BuiltInRVAnd(), EnumType.SIMPLE_OPERATOR, EnumSubType.AND, a, b);
+		}
+
+		public NodeFormulaTree or(NodeFormulaTree a, NodeFormulaTree b) {
+			return operator(new BuiltInRVOr(), EnumType.SIMPLE_OPERATOR, EnumSubType.OR, a, b);
+		}
+
+		public NodeFormulaTree not(NodeFormulaTree a) {
+			return operator(new BuiltInRVNot(), EnumType.SIMPLE_OPERATOR, EnumSubType.NOT, a);
+		}
+
+		public void condition(NodeFormulaTree formula) {
 			ContextNode context = new ContextNode("CX" + mfrag.getContextNodeList().size() + "_" + mfrag.getName(), mfrag);
 			mfrag.addContextNode(context);
 			context.setFormulaTree(formula);

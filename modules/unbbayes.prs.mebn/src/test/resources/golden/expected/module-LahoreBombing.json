@@ -9,8 +9,8 @@
    ],
    "node": "SuppliesWpnMtrl",
    "marginals": [
-    0.017057177,
-    0.9829428
+    0.017057175,
+    0.9829426
    ],
    "ssbnNodes": 72,
    "states": [
@@ -26,7 +26,7 @@
    "node": "SuppliesWpnMtrl",
    "marginals": [
     0.9960661,
-    0.0039338176
+    0.0039338185
    ],
    "ssbnNodes": 72,
    "states": [
@@ -51,8 +51,8 @@
    "args": ["ResC"],
    "node": "PoliticalImportance",
    "marginals": [
-    0.045281027,
-    0.954719
+    0.045281023,
+    0.95471895
    ],
    "ssbnNodes": 71,
    "states": [
@@ -67,8 +67,8 @@
    ],
    "node": "IsAgentOf",
    "marginals": [
-    0.0071284613,
-    0.99287164
+    0.007128463,
+    0.99287146
    ],
    "ssbnNodes": 71,
    "states": [
@@ -83,8 +83,8 @@
    ],
    "node": "IsAgentOf",
    "marginals": [
-    0.9693651,
-    0.03063484
+    0.96936506,
+    0.030634832
    ],
    "ssbnNodes": 71,
    "states": [
@@ -96,7 +96,7 @@
    "args": ["ConfAtk"],
    "node": "IsActivePlan",
    "marginals": [
-    2.8044255E-5,
+    2.8044253E-5,
     0.999972
    ],
    "ssbnNodes": 71,
@@ -112,8 +112,8 @@
    ],
    "node": "IsTarget",
    "marginals": [
-    0.50162816,
-    0.49837187
+    0.5016282,
+    0.49837184
    ],
    "ssbnNodes": 71,
    "states": [
@@ -128,8 +128,8 @@
    ],
    "node": "IsTarget",
    "marginals": [
-    0.98801494,
-    0.011985233
+    0.9880149,
+    0.011985235
    ],
    "ssbnNodes": 71,
    "states": [
@@ -144,8 +144,8 @@
    ],
    "node": "MissingCarReport",
    "marginals": [
-    0.9849893,
-    0.01501067
+    0.98498917,
+    0.015010668
    ],
    "ssbnNodes": 73,
    "states": [
@@ -160,8 +160,8 @@
    ],
    "node": "MissingCarReport",
    "marginals": [
-    0.9869727,
-    0.013027184
+    0.98697287,
+    0.013027186
    ],
    "ssbnNodes": 73,
    "states": [
@@ -176,8 +176,8 @@
    ],
    "node": "HUMINTLocationReport",
    "marginals": [
-    0.99422234,
-    0.0057776878
+    0.9942223,
+    0.005777686
    ],
    "ssbnNodes": 73,
    "states": [
@@ -192,8 +192,8 @@
    ],
    "node": "HUMINTLocationReport",
    "marginals": [
-    0.95666647,
-    0.043333508
+    0.9566666,
+    0.043333516
    ],
    "ssbnNodes": 73,
    "states": [
@@ -224,8 +224,8 @@
    ],
    "node": "SNRival",
    "marginals": [
-    0.9834436,
-    0.016556282
+    0.9834437,
+    0.016556278
    ],
    "ssbnNodes": 71,
    "states": [
@@ -282,8 +282,8 @@
    "args": ["C"],
    "node": "IsWeaponSupplier",
    "marginals": [
-    0.9871082,
-    0.01289182
+    0.9871081,
+    0.012891819
    ],
    "ssbnNodes": 71,
    "states": [
@@ -332,8 +332,8 @@
    ],
    "node": "ResidesAt",
    "marginals": [
-    0.9990001,
-    0.001
+    0.9989999,
+    9.999999E-4
    ],
    "ssbnNodes": 71,
    "states": [
@@ -348,8 +348,8 @@
    ],
    "node": "ResidesAt",
    "marginals": [
-    0.99899995,
-    9.999999E-4
+    0.999,
+    0.0010000002
    ],
    "ssbnNodes": 71,
    "states": [
@@ -365,7 +365,7 @@
    "node": "AgentAt",
    "marginals": [
     0.9789314,
-    0.021068456
+    0.021068452
    ],
    "ssbnNodes": 72,
    "states": [
@@ -380,8 +380,8 @@
    ],
    "node": "AgentAt",
    "marginals": [
-    0.5392443,
-    0.46075585
+    0.53924423,
+    0.46075583
    ],
    "ssbnNodes": 72,
    "states": [
@@ -396,8 +396,8 @@
    ],
    "node": "IsExpectedAt",
    "marginals": [
-    0.9896601,
-    0.010340004
+    0.98966,
+    0.010340002
    ],
    "ssbnNodes": 71,
    "states": [
@@ -413,7 +413,7 @@
    "node": "IsExpectedAt",
    "marginals": [
     0.98966,
-    0.0103400005
+    0.010340002
    ],
    "ssbnNodes": 71,
    "states": [
@@ -428,8 +428,8 @@
    ],
    "node": "IsMeetingVenue",
    "marginals": [
-    0.9713303,
-    0.02866988
+    0.97133017,
+    0.028669879
    ],
    "ssbnNodes": 71,
    "states": [
@@ -444,8 +444,8 @@
    ],
    "node": "IsMeetingVenue",
    "marginals": [
-    0.08120338,
-    0.9187967
+    0.0812034,
+    0.91879654
    ],
    "ssbnNodes": 71,
    "states": [
@@ -457,7 +457,7 @@
    "args": ["AD"],
    "node": "ExplosiveResidueReport",
    "marginals": [
-    0.9973868,
+    0.99738675,
     0.0026131505
    ],
    "ssbnNodes": 75,
@@ -470,8 +470,8 @@
    "args": ["C"],
    "node": "ExplosiveResidueReport",
    "marginals": [
-    0.9975201,
-    0.0024800093
+    0.99751997,
+    0.0024800096
    ],
    "ssbnNodes": 75,
    "states": [
@@ -486,8 +486,8 @@
    ],
    "node": "Executes",
    "marginals": [
-    0.9970956,
-    0.0029044945
+    0.99709547,
+    0.002904494
    ],
    "ssbnNodes": 72,
    "states": [
@@ -502,7 +502,7 @@
    ],
    "node": "Executes",
    "marginals": [
-    0.9972786,
+    0.99727845,
     0.0027214945
    ],
    "ssbnNodes": 72,
@@ -518,8 +518,8 @@
    ],
    "node": "PlantsExplosives",
    "marginals": [
-    0.8275774,
-    0.17242272
+    0.82757735,
+    0.17242268
    ],
    "ssbnNodes": 73,
    "states": [
@@ -535,7 +535,7 @@
    "node": "PlantsExplosives",
    "marginals": [
     0.99755055,
-    0.0024495376
+    0.0024495379
    ],
    "ssbnNodes": 73,
    "states": [

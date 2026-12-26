@@ -192,7 +192,7 @@ The Research lead agreed to all five on 26 December 2026 ([comment](https://gith
 - **D1. The mixture is what *right* means,** with the default distribution for an entity that doesn't fit.
 - **D2. The repair covers every condition with unknown links whose flight is known,** not only `a = Goal(f)`. Without it, five more rows of section 2 would need a
   warning or stay wrong. If several links turn out to be too much for 1.26.0, they stop with a message.
-- **D3. The searched flight gets a warning, not a stop,** and stays as a known limit. *Replaced on 26 December 2026:* MEBN 1.26.0 repairs it too ([#4183](https://github.com/UnBBayes/unbbayes/issues/4183)). The warning stays for what doesn't fit.
+- **D3. The searched flight gets a warning, not a stop,** and stays as a known limit. *Replaced on 26 December 2026:* MEBN 1.26.0 repairs it too ([#4183](https://github.com/UnBBayes/unbbayes/issues/4183)). The warning stays for what doesn't fit. It must also come when pruning took the node away: without the arc from the flight, an observed node can look irrelevant. So before pruning, MEBN adds the missing arcs to a copy of the graph and checks there whether the node's table can matter to the question.
 - **D4. A cycle stops,** and the message names the link. This includes links between things of the same kind.
 - **D5. The older methods stop** at an unknown link.
 
@@ -262,7 +262,7 @@ These chains come with this repair. If they take more than a day on top, they mo
 
 ### What stays a warning
 
-The answer then leaves out the flights without a destination, as today. The warning names them, comes once for each question, and no such answer is *exact*. It appears if:
+The answer then leaves out the flights without a destination, as today. The warning names them, comes once for each question, and no such answer is *exact*. It also counts observed nodes that pruning took away only because the arc is missing (D3). It appears if:
 
 - **the table is too large and can't be split:** scripts in LPD 2, and scripts that use more than *any*, *all* and *how many*;
 - **a parent is a number whose value the script uses,** such as a sum over the flights' weights: a helper has states, not values;

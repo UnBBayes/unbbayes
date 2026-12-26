@@ -423,11 +423,11 @@
    ],
    "node": "IsOwnerFront",
    "marginals": [
-    0.999,
-    0.001,
+    0.8514734,
+    0.14852668,
     0
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 5,
    "states": [
     "false",
     "true",
@@ -441,11 +441,11 @@
    ],
    "node": "IsOwnerFront",
    "marginals": [
-    0.999,
-    0.001,
+    0.8514734,
+    0.14852668,
     0
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 5,
    "states": [
     "false",
     "true",

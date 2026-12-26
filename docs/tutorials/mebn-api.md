@@ -511,7 +511,7 @@ OR(a), Gibbs warns: no
   OR__a = Yes                  Gibbs  87.62 %   exact  87.50 %
   Parent__A = Yes              Gibbs  50.00 %   exact  50.00 %
 DangerToSelf(ST0, T0), Gibbs warns: no
-  DangerToSelf__ST0_T0 = Un    Gibbs  74.62 %   exact  74.43 %
+  DangerToSelf__ST0_T0 = Un    Gibbs  74.73 %   exact  74.43 %
 ```
 
 These are the numbers of the table in [section 6](mebn.md#6-another-ssbn-algorithm-gibbs-sampling).

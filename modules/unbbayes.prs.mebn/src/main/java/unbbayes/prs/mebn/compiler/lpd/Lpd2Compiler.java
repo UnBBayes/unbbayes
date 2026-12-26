@@ -68,7 +68,8 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
-import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
+import unbbayes.prs.mebn.ssbn.LinkCase;
+import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
@@ -229,7 +230,8 @@ public final class Lpd2Compiler {
 		final ResidentNode resident;
 		final String[] states;
 		/** the ways in which the MFrag names its arguments; more than one if it is the parent through several input nodes */
-		final List<List<OVInstance>> namings;
+		/** changes with the combination of unknown links */
+		List<List<OVInstance>> namings;
 
 		GroundParent(SSBNNode node, ProbabilisticNode inNetwork, String name, ResidentNode resident, String[] states,
 				List<List<OVInstance>> namings) {
@@ -344,12 +346,14 @@ public final class Lpd2Compiler {
 
 	// ---- for Lpd2Numbers: a node that stands for a number, or has a parent that does
 
-	/** the parent that an unknown link gives, by its place, or -1 */
-	private int link = -1;
-	/** what the script says for each entity that the link can be; one if there is no link */
-	private final List<Written> forEntity = new ArrayList<Written>();
+	/** for each combination of the unknown links (#4173): the places of the links among the parents, each with its state; one without links if all are known */
+	private final List<Map<Integer, Integer>> links = new ArrayList<Map<Integer, Integer>>();
+	/** whether the script is read for a combination that doesn't fit the conditions of the MFrag */
+	private boolean defaultDistribution;
+	/** what the node's distribution is for each combination */
+	private final List<Written> forLinks = new ArrayList<Written>();
 
-	static Lpd2Compiler forNumbers(String source, Lpd2Checker.Result script, SSBNNode node) {
+	static Lpd2Compiler forNumbers(String source, Lpd2Checker.Result script, SSBNNode node) throws MEBNException {
 		Lpd2Compiler compiler = new Lpd2Compiler(source, script, node);
 		compiler.numeric = true;
 		compiler.missingEntities();
@@ -357,25 +361,38 @@ public final class Lpd2Compiler {
 		return compiler;
 	}
 
-	private void make() {
-		ContextFatherSSBNNode father = node.getContextFatherSSBNNode();
-		if (father == null) {
-			forEntity.add(distribution());
+	private void make() throws MEBNException {
+		if (node.getLinkCases() == null) {
+			links.add(Collections.<Integer, Integer>emptyMap());
+			forLinks.add(distribution());
 		} else {
-			int own = parents.size();
-			link = own;
-			String[] entities = statesOf(father.getProbNode());
-			parents.add(new GroundParent(null, father.getProbNode(), "", null, entities, Collections.<List<OVInstance>>emptyList()));
-			parents.get(link).hidden = true; // the script has no name for it
-			for (String entity : entities) {
-				for (int i = 0; i < own; i++) {
-					String has = entityOf(parents.get(i).node, father.getOvProblematic());
-					parents.get(i).hidden = has != null && !has.equalsIgnoreCase(entity);
+			MFrag mfrag = node.getResident().getMFrag();
+			for (LinkCase each : node.getLinkCases()) {
+				Map<Integer, Integer> states = new LinkedHashMap<Integer, Integer>();
+				each.enter(mfrag);
+				try {
+					for (int i = 0; i < parents.size(); i++) {
+						GroundParent parent = parents.get(i);
+						parent.hidden = !each.getParents().contains(parent.node);
+						if (!parent.hidden) {
+							parent.namings = namings(parent.node, parent.name);
+						}
+						if (each.getLinks().containsKey(parent.node)) {
+							states.put(i, Arrays.asList(statesOf(parent.inNetwork)).indexOf(each.getLinks().get(parent.node)));
+						}
+					}
+					links.add(states);
+					defaultDistribution = each.isUsingDefaultDistribution();
+					forLinks.add(distribution());
+				} catch (Stop e) {
+					throw new Stop(NumberNetwork.text("InLinkCase", each, e.getMessage()), e.calculated);
+				} finally {
+					defaultDistribution = false;
+					each.leave(mfrag);
 				}
-				forEntity.add(distribution());
 			}
-			for (int i = 0; i < own; i++) {
-				parents.get(i).hidden = false;
+			for (GroundParent parent : parents) {
+				parent.hidden = false;
 			}
 		}
 		for (int place : compared.keySet()) {
@@ -394,33 +411,47 @@ public final class Lpd2Compiler {
 		return out;
 	}
 
-	/** @return the entity that the parent has for this variable, or null if it doesn't have the variable */
-	private static String entityOf(SSBNNode parent, OrdinaryVariable variable) {
-		for (OrdinaryVariable each : parent.getOVs()) {
-			if (each.equals(variable)) {
-				return parent.getArgumentByOrdinaryVariable(each).getEntity().getInstanceName();
-			}
-		}
-		return null;
-	}
-
 	private Written wholeDistribution() {
 		return new Written() {
-			private Written chosen(Column column) {
-				if (link >= 0) {
-					stateOf(link, column); // it must be decided
+			private int chosen(Column column) {
+				for (int i = 0; i < links.size(); i++) {
+					boolean holds = true;
+					for (Map.Entry<Integer, Integer> link : links.get(i).entrySet()) {
+						if (holds) {
+							stateOf(link.getKey(), column); // it must be decided
+							holds = column.states[link.getKey()] == link.getValue();
+						}
+					}
+					if (holds) {
+						return i;
+					}
 				}
-				return forEntity.get(link < 0 ? 0 : column.states[link]);
+				throw new IllegalStateException(node + " has no distribution for " + Arrays.toString(column.states));
+			}
+
+			/** The reason holds for one combination of the links only. */
+			private Stop inCase(int chosen, Stop e) {
+				return node.getLinkCases() == null ? e : new Stop(NumberNetwork.text("InLinkCase", node.getLinkCases().get(chosen), e.getMessage()), e.calculated);
 			}
 
 			@Override
 			public void fill(Column column, double[] out) {
-				chosen(column).fill(column, out);
+				int chosen = chosen(column);
+				try {
+					forLinks.get(chosen).fill(column, out);
+				} catch (Stop e) {
+					throw inCase(chosen, e);
+				}
 			}
 
 			@Override
 			public String in(Column column) {
-				return write(chosen(column), column);
+				int chosen = chosen(column);
+				try {
+					return write(forLinks.get(chosen), column);
+				} catch (Stop e) {
+					throw inCase(chosen, e);
+				}
 			}
 		};
 	}
@@ -652,7 +683,7 @@ public final class Lpd2Compiler {
 		Block body = script.getScript().body;
 		Distribution otherwise = block(body, scope, true);
 		List<Integer> contexts = contextParents();
-		Distribution main = node.isUsingDefaultCPT() || contexts == null ? otherwise : block(body, scope, false);
+		Distribution main = defaultDistribution || node.isUsingDefaultCPT() || contexts == null ? otherwise : block(body, scope, false);
 		return new Written() {
 			private Distribution chosen(Column column) {
 				boolean holds = true;

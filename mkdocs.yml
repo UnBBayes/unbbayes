@@ -147,6 +147,7 @@ nav:
           - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Nós numéricos: pt/nos-numericos.md
           - Tabelas MEBN em LPD 2: pt/lpd2.md
+          - Quando ninguém sabe uma ligação no MEBN: pt/mebn-ligacoes-desconhecidas.md
           - Montar uma rede com um número: pt/nos-numericos-na-janela.md
           - Perguntar sobre um número com a API: pt/nos-numericos-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
@@ -295,6 +296,7 @@ nav:
       - The Bayesian network editor: user-guide/editor.md
       - Numeric nodes: user-guide/numeric-nodes.md
       - MEBN tables in LPD 2: user-guide/lpd2.md
+      - When nobody knows a link in MEBN: user-guide/mebn-unknown-links.md
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
       - Use a hosted model with the assistant: user-guide/assistant-hosted.md

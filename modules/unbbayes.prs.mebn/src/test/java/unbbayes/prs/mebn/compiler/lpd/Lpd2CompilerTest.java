@@ -10,6 +10,7 @@ import static org.junit.Assert.fail;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -487,6 +488,13 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 		return HeadlessMebn.query(model, entities, null, Collections.singletonList(question), new HeadlessMebn.Options().nodeTables(true));
 	}
 
+	/** The messages about tables, without those about zones that nobody knows (#4173). */
+	private static List<String> aboutTables(HeadlessMebn.Result result) {
+		List<String> texts = new ArrayList<String>(result.getWarnings());
+		texts.removeIf(text -> text.startsWith("Nobody knows StarshipZone") || text.startsWith("MEBN left "));
+		return texts;
+	}
+
 	private static void same(String node, String today, String lpd2, Question question) throws Exception {
 		Map<String, NodeTable> before = ask(node, today, null, question).getNodeTables();
 		HeadlessMebn.Result result = ask(node, lpd2, null, question);
@@ -499,7 +507,7 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 			seen |= each.getKey().startsWith(node + "__") && each.getValue().getVariables().size() > 1;
 		}
 		assertTrue("the network has the table", seen);
-		assertEquals(Collections.emptyList(), result.getWarnings());
+		assertEquals(Collections.emptyList(), aboutTables(result));
 	}
 
 	/** Two scripts of StarTrek, in both languages: with a count, and with a parent of the step before. */
@@ -522,11 +530,11 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 	public void warningsAndErrorsOfAQuestion() throws Exception {
 		Question question = new Question("ZoneMD", "Z0", "T1");
 		String script = "lpd2 case { any { st : st = ST99 and CloakMode(st) } -> { High: 1 }; else -> { Low: 1 } }";
-		List<String> warnings = ask("ZoneMD", script, null, question).getWarnings();
+		List<String> warnings = aboutTables(ask("ZoneMD", script, null, question));
 		assertEquals(warnings.toString(), 1, warnings.size());
 		assertTrue(warnings.get(0), warnings.get(0).contains("the model has no entity 'ST99' of the type 'Starship', so 'st' is never 'ST99' here."));
-		assertEquals(Collections.emptyList(), ask("ZoneMD", script,
-				Collections.singletonMap("Starship", Collections.singletonList("ST99")), question).getWarnings());
+		assertEquals(Collections.emptyList(), aboutTables(ask("ZoneMD", script,
+				Collections.singletonMap("Starship", Collections.singletonList("ST99")), question)));
 		try {
 			ask("ZoneMD", "lpd2 { Low: .2 * count { st : CloakMode(st) } }", null, question);
 			fail("the numbers don't add up to 1");
@@ -588,11 +596,11 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 	/** Its warnings come with the answer, once for the node and not once for each zone, and a message names the node with its entities. */
 	@Test
 	public void warningsAndErrorsWithAnUncertainReference() throws Exception {
-		List<String> found = whereNoZoneIsKnown("lpd2 case { any { z : z = Z9 and ZoneEShips(z) = C1 }" + TWO_ROWS, "ST1").getWarnings();
+		List<String> found = aboutTables(whereNoZoneIsKnown("lpd2 case { any { z : z = Z9 and ZoneEShips(z) = C1 }" + TWO_ROWS, "ST1"));
 		assertEquals(found.toString(), 1, found.size());
 		assertEquals("one line for all zones: " + found.get(0), 2, found.get(0).split("Table of 'OperatorSpecies", -1).length);
 		assertTrue(found.get(0), found.get(0).contains("the model has no entity 'Z9' of the type 'Zone'"));
-		found = whereNoZoneIsKnown("lpd2 case { all { x in Starship : x = ST1 }" + TWO_ROWS, "ST1").getWarnings();
+		found = aboutTables(whereNoZoneIsKnown("lpd2 case { all { x in Starship : x = ST1 }" + TWO_ROWS, "ST1"));
 		assertEquals(found.toString(), 1, found.size());
 		assertTrue(found.get(0), found.get(0).contains("OperatorSpecies(ST1)"));
 		try {

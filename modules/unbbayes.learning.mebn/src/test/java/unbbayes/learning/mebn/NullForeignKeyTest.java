@@ -14,8 +14,8 @@ import org.junit.Test;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
- * #2118, interim: a relation finding that is left out is read by UnBBayes as UNKNOWN (open world), while the learner never has a null key. The
- * query must say so, and a complete case must not warn. (The closed-world reading itself is the rest of #2118.)
+ * A relation finding that is left out is read by UnBBayes as unknown, and the answer is the average over the entities that it could be (#4173),
+ * while the learner never has a null key. The query must say so, and a complete case must not warn (#2118).
  */
 public class NullForeignKeyTest {
 
@@ -48,8 +48,15 @@ public class NullForeignKeyTest {
 	@Test
 	public void aMissingRelationFindingIsWarnedAboutAndChangesTheAnswer() throws Exception {
 		JSONObject theory = read("theory.json");
-		RoundTrip.Result full = run(theory, read("case.json"));
 		JSONObject fx = read("case.json");
+		// A10(T3x8) reads A0 over f4 and f3, so T0x0 and T0x1 get two values
+		JSONArray evidence = fx.getJSONArray("queries").getJSONObject(0).getJSONArray("evidence");
+		for (int e = 0; e < evidence.length(); e++) {
+			if (evidence.getJSONObject(e).getString("entity").equals("T0x1")) {
+				evidence.getJSONObject(e).put("state", 2);
+			}
+		}
+		RoundTrip.Result full = run(theory, fx);
 		// T3x8 is the queried entity of the first query: its f2 and f4 findings go away (a null key in a world the learner could not have)
 		for (String fk : new String[] { "f2", "f4" }) {
 			JSONArray kept = new JSONArray();
@@ -74,6 +81,26 @@ public class NullForeignKeyTest {
 			differs |= Math.abs(full.marginals[i] - open.marginals[i]) > 1e-6;
 		}
 		assertTrue("the open-world answer is not the learner's", differs);
+		// By hand: every f2 and f4 that T3x8 could have counts as much as it explains the finding A13(T3x8) = 0. A13 reads A0 over f2.f0 (a) and f4.f1 (b)
+		JSONArray a10 = theory.getJSONObject("families").getJSONObject("A10").getJSONObject("map").getJSONArray("table");
+		JSONArray a13 = theory.getJSONObject("families").getJSONObject("A13").getJSONObject("map").getJSONArray("table");
+		int[] a = { 1, 2, 2, 2 }; // A0 for T1x0 to T1x3
+		int[] b = { 1, 1, 2, 2, 1, 1, 2, 1 }; // A0 over f1 for T2x0 to T2x7
+		int[] row = { 1, 1, 1, 1, 2, 1, 1, 1 }; // A0 over f3, which A10 reads
+		double[] sums = new double[open.marginals.length];
+		double all = 0;
+		for (int i = 0; i < a.length; i++) {
+			for (int j = 0; j < b.length; j++) {
+				double weight = a13.getJSONArray(4 * a[i] + b[j]).getDouble(0);
+				all += weight;
+				for (int s = 0; s < sums.length; s++) {
+					sums[s] += weight * a10.getJSONArray(row[j]).getDouble(s);
+				}
+			}
+		}
+		for (int s = 0; s < sums.length; s++) {
+			assertEquals("by hand, state " + s, sums[s] / all, open.marginals[s], 1e-6);
+		}
 		assertEquals(full.marginals.length, open.marginals.length);
 	}
 
