@@ -362,7 +362,7 @@ The report lists the model's **arcs**: which column helps to predict which. Four
 - **Not tested:** only the model of the whole year has the arc. The one that was tested, from January to August, didn't have it.
 - **Found again in** says in how many of 20 random halves of the data the same arc came up. An arc that is found in 7 of 20 could be chance.
 
-Below the arcs, the report says that *the most common value wasn't tried on every link*: one plane has up to 12 flights here, too many for a table with a place for each.
+Below the arcs, the report says that *the most common value wasn't tried on every link*: a flight has up to 12 other flights of its plane here, too many for a table with a place for each.
 What this value is for, and an example where it helps: [When most of the rows matter](mebn-learning-own-data-window.md#7-when-most-of-the-rows-matter). With `--no-most-common`, the learner doesn't try it at all.
 
 The two arcs into `late` do make sense: later in the day, and in the rain, more flights are late. An arc says that one column helps to predict another, and

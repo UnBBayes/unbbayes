@@ -372,7 +372,7 @@ O relatório lista os **arcos** do modelo: qual coluna ajuda a prever qual. Quat
 - **Found again in** (encontrado de novo em) diz em quantas de 20 metades sorteadas dos dados o mesmo arco apareceu. Um arco encontrado em 7
   de 20 pode ser acaso.
 
-Abaixo dos arcos, o relatório diz que o valor mais comum não foi tentado em todas as ligações (*the most common value wasn't tried on every link*): aqui um avião tem até 12 voos, demais para uma tabela com um lugar para cada um.
+Abaixo dos arcos, o relatório diz que o valor mais comum não foi tentado em todas as ligações (*the most common value wasn't tried on every link*): aqui um voo tem até 12 outros voos do mesmo avião, demais para uma tabela com um lugar para cada um.
 Para que serve esse valor, com um exemplo em que ele ajuda: [Quando importa a maioria das linhas](mebn-learning-seus-dados-na-janela.md#7-quando-importa-a-maioria-das-linhas). Com `--no-most-common`, o aprendiz nem o tenta.
 
 Os dois arcos que chegam a `late` fazem sentido: mais tarde no dia, e na chuva, mais voos atrasam. Um arco diz que uma coluna ajuda a prever outra, e

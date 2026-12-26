@@ -203,7 +203,7 @@ Select an arc to see what supports it. Three to look at:
 The table on the right shows what the model learned. When there was no rain, 13% of the flights up to 10 o'clock were late, and 33% of those after 16 o'clock. That makes
 sense, and so does the arc from the rain. But the page says that **high support alone isn't enough**, and it's right: the test didn't confirm it.
 
-Below the arcs it says *The most common value wasn't tried on 1 link. Which one?* Click it to see the reason: one plane has up to 12 flights here, too many for a
+Below the arcs it says *The most common value wasn't tried on 1 link. Which one?* Click it to see the reason: a flight has up to 12 other flights of its plane here, too many for a
 table with a place for each. [Part 7](#7-when-most-of-the-rows-matter) shows what this value is for.
 
 ![Review: the link on which the most common value wasn't tried, and why](../assets/tutorials/mebn-learning-own-data/light/07-review-not-tried.png#only-light)
