@@ -7,6 +7,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 ## 0.4.0 (not released yet)
 
 - **A run stops when the UnBBayes that started it is ended by force** (#3994). It used to finish in the background, which could take an hour, and nobody saw it. Now the program and its Java stop within seconds, as after *Cancel*, on Windows, macOS and Linux. The run keeps its finished steps and can go on from there. Runs that you start in a terminal are not affected. Another program can ask for the same with `MEBN_LEARNING_ENDS_WITH_INPUT`: see [docs/events.md](docs/events.md#when-the-program-that-started-the-run-is-gone).
+- **A chosen path and a removed one stop no run after a row was changed and changed back** (#3878). Of two paths that lead every row to the same rows, you had chosen one. Then a row changed, you removed the other path, and the row was corrected. Every run then failed, and the window said *A file is missing or can't be read*. Now the chosen path stays, and the report says that the removal wasn't used.
 
 ## 0.3.1 (2026-12-26)
 

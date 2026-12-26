@@ -368,7 +368,7 @@ class Tables:
                 kept[arc] = i, x
                 continue
             j, y = kept[arc]
-            if x.links == y.links or USE in (x.choice, y.choice) and (x.knew(y) or y.knew(x)):
+            if x.links == y.links or USE in (x.choice, y.choice) and x.knew(y) and y.knew(x):
                 raise ValueError(f"choices: {name} is there twice")
             if x.choice == USE:  # the later of two, or the path that stays when the one that is now equal was removed
                 kept[arc] = i, x
