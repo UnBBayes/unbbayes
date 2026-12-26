@@ -39,6 +39,17 @@ case {
 - **`Low`** alone means that `Low` has probability 1.
 - **`//`** starts a comment.
 
+To write it, click **Edit Table** in the panel of the resident node:
+
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/light/01-script.png#only-light)
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/dark/01-script.png#only-dark)
+
+**Compile** checks the script. If there is a mistake, the message gives its line and column, and the mistake is selected in the script.
+Here `HarmPotential` is misspelt, so the message also lists the parents that you can use:
+
+![The message "Errors in the script: 1": line 3, column 28, 'HarmPotentail' is not a parent of 'DangerToSelf' or a function; HarmPotentail is selected in the script](../assets/tutorials/mebn-lpd2/light/02-error.png#only-light)
+![The message "Errors in the script: 1": line 3, column 28, 'HarmPotentail' is not a parent of 'DangerToSelf' or a function; HarmPotentail is selected in the script](../assets/tutorials/mebn-lpd2/dark/02-error.png#only-dark)
+
 ## Conditions
 
 | You write | It is true when |

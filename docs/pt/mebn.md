@@ -456,6 +456,9 @@ case {
 }
 ```
 
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/light/01-script.png#only-light)
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/dark/01-script.png#only-dark)
+
 A primeira palavra, `lpd2`, diz qual é a linguagem. `rest` dá o que sobra a `Medium` e `Low`, em partes iguais.
 
 Clique em **Compilar**, depois em **Salvar** e em **Fechar**. Faça de novo a pergunta do passo 3, **DangerToSelf** com **ST0** e
@@ -467,6 +470,9 @@ Clique em **Compilar**, depois em **Salvar** e em **Fechar**. Faça de novo a pe
 | Hi | 20,45 % |
 | Medium | 0,90 % |
 | Low | 0,90 % |
+
+![A SSBN da pergunta: DangerToSelf__ST0_T0 na árvore à esquerda com Hi 20,45%, Low 0,9%, Medium 0,9% e Un 77,74%](../assets/tutorials/mebn-lpd2-pt/light/03-answer.png#only-light)
+![A SSBN da pergunta: DangerToSelf__ST0_T0 na árvore à esquerda com Hi 20,45%, Low 0,9%, Medium 0,9% e Un 77,74%](../assets/tutorials/mebn-lpd2-pt/dark/03-answer.png#only-dark)
 
 ST2 pode nos causar dano com certeza, e ST4 com 90,81 % (passo 3); por isso, *duas ou mais* é muito provável. A resposta é diferente da
 do passo 3 porque esta tabela diz outra coisa, não por causa da linguagem.
