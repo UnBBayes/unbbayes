@@ -499,7 +499,7 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 
 	@Test
 	public void sameAnswersAsWithAllNumbersAsParents() throws Exception {
-		int models = Integer.getInteger("unbbayes.test.models", 300);
+		int models = Integer.getInteger("unbbayes.test.models", Boolean.getBoolean("unbbayes.test.full") ? 300 : 60); // all of them at night;
 		for (int seed = 0; seed < models; seed++) {
 			random = new Random(seed);
 			whole = random.nextBoolean();

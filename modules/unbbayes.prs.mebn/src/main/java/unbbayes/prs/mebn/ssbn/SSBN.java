@@ -96,8 +96,10 @@ public class SSBN {
 	/** The nodes with a chain, from the choice of the chains to the network; null for none (#2593). */
 	private CountingChains countingChains;
 
-	/** The nodes that the chains added to the network (#2593). */
+	/** The numbers in the network; null if it has none (#2595). */
 	private NumberNetwork numbers;
+
+	/** The nodes that the chains added to the network (#2593). */
 	private java.util.Set<unbbayes.prs.Node> helperNodes = java.util.Collections.emptySet();
 
 	
