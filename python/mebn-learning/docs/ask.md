@@ -179,7 +179,7 @@ is an error with the reason and no answer.
 
 ## Limits
 
-- A theory that `learn` made with the *most frequent value* of linked rows (`MODE`) is refused, because its tables can be too large for UnBBayes
+- A theory that `learn` made with the *most common value* of linked rows (`MODE`) is refused, because its tables can be too large for UnBBayes
   ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`. A model of `learn-data --most-common` uses it only where it fits, and can be asked.
 - `theory.json` must have been learned from the same tables, links and columns; another one is refused.
 - The states have the names in the data folder's `labels.json`, which `import` writes. Without that file, a state is its number.

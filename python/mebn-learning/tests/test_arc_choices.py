@@ -40,7 +40,9 @@ def tables(folder: Path, n: int = 40) -> Path:
 
 def run(source: Path, out: Path, *arcs: dict, **more) -> dict:
     kw = {"choices": choose(out.parent, f"{out.name}.json", arcs=list(arcs))} if arcs else {}
-    assert learndata.run(source, out, runner=exported, **kw, **more) == 0
+    # Without the most common value: that of the five objects' Kind says nearly the same as the region's terrain here, and would take a part of
+    # its support. These tests are about paths that say exactly the same
+    assert learndata.run(source, out, runner=exported, most_common=False, **kw, **more) == 0
     read = {x: json.loads((out / x).read_text()) for x in ("report.json", "learned/theory.json")}
     return {"report": read["report.json"], "families": read["learned/theory.json"]["families"], "out": out}
 

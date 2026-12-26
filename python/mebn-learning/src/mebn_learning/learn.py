@@ -246,7 +246,7 @@ def _feature_state_label(schema: Schema, etype: str, f, j: int) -> str:
         return f"{attr} = {j}"
     if kind == "ANY":
         return f"{'some' if j == 1 else 'no'} {attr} = {f.agg[1]}"
-    return f"most frequent {attr} = {j}" if j < schema.attr(f.slot.attr).r else f"no {attr} instance"
+    return f"most common {attr} = {j}" if j < schema.attr(f.slot.attr).r else f"no {attr} instance"
 
 
 def _add_support(

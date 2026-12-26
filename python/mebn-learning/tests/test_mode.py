@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The most common value of the related rows (``mode.py``, #3684): where it is offered, that every part counts it as the learner does,
-and that it stays off, and not exported, where nobody asked for it. ``test_ask_java.py`` asks UnBBayes itself."""
+and what happens without it. ``test_ask_java.py`` asks UnBBayes itself."""
 
 import json
 import sys
@@ -209,19 +209,19 @@ def test_the_choice_is_worth_it_on_hidden_rows_and_the_estimate_counts_it(tmp_pa
     assert sets[True] > sets[False]
 
 
-# --- off, unless somebody asks -----------------------------------------------------------------------------------------
+# --- on, unless somebody turns it off -----------------------------------------------------------------------------------------
 
 
 def test_without_the_choice_nothing_changes(tmp_path):
     source, choices = towns(tmp_path / "towns")
-    theory, report, (call,) = learn(source, choices, tmp_path / "off")
+    theory, report, (call,) = learn(source, choices, tmp_path / "off", ("most_common", False))
     d = tables(source, choices).whole
     assert theory == json.loads(
         json.dumps(learn_theory(d.schema, d.order, d.skeleton, d.values, aggregators=["VALUE", "ANY"]))
     )
     assert "mode_as" not in theory and "most_common" not in report and report["aggregators"] == ["VALUE", "ANY"]
     assert "--mode-as" not in call
-    theory, report, (call,) = learn(source, choices, tmp_path / "on", ("most_common", True))
+    theory, report, (call,) = learn(source, choices, tmp_path / "on")  # as usual
     assert theory["mode_as"] == "helper" and report["aggregators"] == ["VALUE", "ANY", "MODE"]
     assert call[call.index("--mode-as") + 1] == "helper"
 
@@ -256,7 +256,7 @@ def test_a_model_that_was_saved_before_keeps_its_aggregators(tmp_path):
 def test_a_run_goes_on_only_with_the_same_choice(tmp_path):
     source, choices = towns(tmp_path / "towns")
     learn(source, choices, tmp_path / "run", ("most_common", True))
-    assert learndata.run(source, tmp_path / "run", choices, runner=exported, go_on=True) == 2
+    assert learndata.run(source, tmp_path / "run", choices, runner=exported, go_on=True, most_common=False) == 2
 
 
 def test_the_registered_studies_keep_their_settings_and_such_a_column_is_not_exported(tmp_path):
