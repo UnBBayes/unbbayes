@@ -64,7 +64,7 @@ public final class NumberOrStates {
 	}
 
 	/** @return how many cells lie between a state of this variable and the next one */
-	private static int step(PotentialTable table, int variable) {
+	static int step(PotentialTable table, int variable) {
 		int step = 1;
 		for (int i = 0; i < variable; i++) {
 			step *= table.getVariableAt(i).getStatesSize();

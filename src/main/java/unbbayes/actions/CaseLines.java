@@ -565,9 +565,10 @@ public final class CaseLines {
 	 */
 	public static CaseLines from(NodeDistribution distribution, List<String> states, List<Parent> parents, Locale locale) {
 		List<String> own = Collections.unmodifiableList(new ArrayList<String>(states));
-		String text = DistributionText.write(distribution);
-		CaseLines read = ofText(own, scale(NumericType.REAL, locale), false, text, text, NumericType.REAL, copy(parents), locale);
-		return read.lines.isEmpty() ? read : read.withoutText();
+		CaseLines empty = new CaseLines(own, scale(NumericType.REAL, locale), false, Collections.<Line>emptyList(), copy(parents), locale);
+		List<Line> shown = empty.inSteps(linesOfStates(distribution, own, locale)); // also of a node that isn't above any more
+		return shown.isEmpty() ? textFrom(distribution, states, parents, locale)
+				: empty.withLines(asShown(shown, wholeOnes(empty.parents), locale));
 	}
 
 	/** As {@link #from(NodeDistribution, List, List, Locale)}, but always as a text, also if it names something that isn't above any more. */
@@ -592,10 +593,6 @@ public final class CaseLines {
 			texts.add(write(BigDecimal.valueOf(each).movePointRight(2).doubleValue(), locale)); // 0.07 is 7, not 7.000000000000001
 		}
 		return texts;
-	}
-
-	private CaseLines withoutText() {
-		return new CaseLines(own, scale, whole, lines, parents, locale);
 	}
 
 	/** @return the same as {@link #from}, but always as a text, also if it names something that isn't above the number any more */
@@ -2039,6 +2036,26 @@ public final class CaseLines {
 		return isLastValue(line) && value == Math.rint(value) ? write(value - 1, locale) : limit.high;
 	}
 
+	/** @return the value where the next step starts, or NaN if there is none or it can't be read */
+	public double getLimitValue(int line) {
+		return limitOf(line) == null ? Double.NaN : number(limitOf(line).high);
+	}
+
+	/** @return the state with the highest chance in a line, from 0, or -1 if two have it or a chance can't be read */
+	public int getMostLikely(int line) {
+		int most = -1;
+		double highest = -1;
+		for (int state = 0; state < own.size(); state++) {
+			double chance = number(getChance(line, state));
+			if (Double.isNaN(chance)) {
+				return -1;
+			}
+			most = chance > highest ? state : chance == highest ? -1 : most;
+			highest = Math.max(chance, highest);
+		}
+		return most;
+	}
+
 	private boolean isLastValue(int line) {
 		return getStepStart(line) != null && getLimited().isWhole();
 	}
@@ -2256,5 +2273,56 @@ public final class CaseLines {
 		List<Condition> when = new ArrayList<Condition>(others);
 		when.add(Condition.number(number.name, Relation.BELOW, "", write(limit, locale)));
 		return when;
+	}
+
+	/** A line for {@link #ofStates(List, List, List, Locale)}. */
+	static final class StateLine {
+		final List<Condition> when;
+		final double[] chances;
+
+		StateLine(List<Condition> when, double[] chances) {
+			this.when = when;
+			this.chances = chances;
+		}
+	}
+
+	/** @param lines the lines with their probabilities; only the last one has no condition */
+	static CaseLines ofStates(List<String> states, List<StateLine> lines, List<Parent> parents, Locale locale) {
+		List<Line> all = new ArrayList<Line>();
+		lines.forEach(each -> all.add(new Line(each.when, percents(each.chances, locale))));
+		return new CaseLines(Collections.unmodifiableList(new ArrayList<String>(states)), scale(NumericType.REAL, locale), false, all,
+				copy(parents), locale);
+	}
+
+	/**
+	 * The node has other states: new ones at the end have no chance yet, and the chances of the last ones go away with them.
+	 * @param full whether what went away is added to the last state that is left, so that each line still adds up to 100 %
+	 * @return these lines with other states; a text is read again
+	 */
+	public CaseLines withOwnStates(List<String> states, boolean full) {
+		if (own == null) {
+			return this; // a number
+		}
+		List<String> now = Collections.unmodifiableList(new ArrayList<String>(states));
+		if (isText()) {
+			return ofText(now, scale, whole, text.typed, text.read, text.scale, parents, locale);
+		}
+		List<Line> changed = new ArrayList<Line>();
+		for (Line line : lines) {
+			List<String> chances = new ArrayList<String>();
+			for (int i = 0; i < now.size(); i++) {
+				chances.add(i < line.chances.size() ? line.chances.get(i) : write(0, locale));
+			}
+			BigDecimal gone = BigDecimal.ZERO;
+			for (int i = now.size(); i < line.chances.size(); i++) {
+				gone = problemOfChance(line.chances.get(i)) == null ? gone.add(new BigDecimal(line.chances.get(i).replace(',', '.'))) : gone;
+			}
+			String last = chances.get(now.size() - 1);
+			if (full && gone.signum() > 0 && problemOfChance(last) == null) {
+				chances.set(now.size() - 1, write(new BigDecimal(last.replace(',', '.')).add(gone).doubleValue(), locale));
+			}
+			changed.add(new Line(line.when, chances));
+		}
+		return new CaseLines(now, scale, whole, changed, parents, locale);
 	}
 }

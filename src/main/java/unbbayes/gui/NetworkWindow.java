@@ -909,7 +909,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	
 	public void setAddRemoveStateButtonVisible(boolean visible) {
 		// the steps of a number that is edited here aren't states to add or remove (issue #2804)
-		boolean shown = visible && !pnEditionPane.getNumbers().isEditable(pnEditionPane.getTableOwner());
+		boolean shown = visible && !pnEditionPane.getNumbers().isEditableNumber(pnEditionPane.getTableOwner());
 		pnEditionPane.getBtnAddState().setVisible(shown);
 		pnEditionPane.getBtnRemoveState().setVisible(shown);
 	}

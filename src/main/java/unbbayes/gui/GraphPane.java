@@ -2147,17 +2147,19 @@ public class GraphPane extends UCanvas {
 	 * @return whether the edit stays
 	 */
 	private boolean record(UndoableEdit edit) {
-		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap, UnaryOperator.identity());
+		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap, UnaryOperator.identity(),
+				Collections.<Node, List<String>>emptyMap());
 	}
 
 	/**
 	 * @param burstKey see {@link #recordNodeEdit}
 	 * @param parts gives the nodes that get another distribution with the edit
 	 * @param renaming what the edit does to the names in lines that aren't finished
+	 * @param statesBefore a node whose states the edit changes, with the ones it had; or nothing
 	 */
 	private boolean record(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
-			UnaryOperator<CaseLines> renaming) {
-		boolean stays = addToHistory(edit, burstKey, parts, renaming);
+			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
+		boolean stays = addToHistory(edit, burstKey, parts, renaming, statesBefore);
 		showInNumbers(); // a marked node may have gone away, or have another name
 		return stays;
 	}
@@ -2169,7 +2171,7 @@ public class GraphPane extends UCanvas {
 	}
 
 	private boolean addToHistory(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
-			UnaryOperator<CaseLines> renaming) {
+			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (!(graph instanceof Network) || !NumericNodes.anyIn((Network) graph)) {
 			undoManager.addEdit(edit);
@@ -2179,7 +2181,7 @@ public class GraphPane extends UCanvas {
 		NumberEditing.Below below;
 		try {
 			changed = parts.get();
-			below = numbers == null ? null : numbers.below(changed, null, renaming);
+			below = numbers == null ? null : numbers.below(changed, null, renaming, statesBefore);
 			changed = below == null ? changed : below.getParts();
 		} catch (NumericModelException e) {
 			String why = notCalculated(e, graph.getNodes());
@@ -2641,7 +2643,8 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
-				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)));
+				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)),
+				Collections.singletonMap(node, before.getStates()));
 	}
 
 	/** The edits that change numbers in a node's table, by the key of their name. */
