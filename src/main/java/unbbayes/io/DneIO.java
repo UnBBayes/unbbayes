@@ -121,6 +121,12 @@ public class DneIO implements BaseIO {
 	private final Map<Node, float[]> evidenceWeights = new LinkedHashMap<Node, float[]>();
 	private int evidenceLine;
 	private FileEvidence evidence = FileEvidence.none();
+
+	/** The most states without names that "numstates" can ask for: a file of a few bytes must not take long to open (#4119). */
+	private static final int MAX_NUMBERED_STATES = 10000;
+
+	/** The largest table that a node can have. It is made as soon as the parents are read, before its values are counted. */
+	private static final long MAX_TABLE_CELLS = 10000000;
 	/** Evidence that can't be used, such as "Age = 15" if no range has this number, and the first node with it. */
 	private final List<String> evidenceNotUsed = new ArrayList<String>();
 	private String nodeNotUsed;
@@ -975,6 +981,7 @@ public class DneIO implements BaseIO {
 
 			Node parent;
 			Edge edge;
+			long cells = Math.max(1, node.getStatesSize());
 			while (getNext(st) != ';') {
 				parent = net.getNode(st.sval);
 				if (parent == null) {
@@ -984,6 +991,10 @@ public class DneIO implements BaseIO {
 						throw new LoadException(refusal(getLine(st), "dneOwnParent", node.getName()));
 					}
 					throw new LoadException(refusal(getLine(st), "dneParentNotBefore", st.sval, node.getName()));
+				}
+				cells *= Math.max(1, parent.getStatesSize());
+				if (cells > MAX_TABLE_CELLS) {
+					throw new LoadException(refusal(getLine(st), "dneTableTooLarge", node.getName(), MAX_TABLE_CELLS));
 				}
 				edge = new Edge(parent, node);
 				try {
@@ -1057,8 +1068,9 @@ public class DneIO implements BaseIO {
 		boolean isTableRead = false;	// if true, the table of the node was read ("probs" or "functable") (#120)
 		boolean hasEquation = false;	// if true, the node has an "equation", which isn't read (#4140)
 		int stateTitlesLine = 0;	// line of "statetitles", for its warnings (#120)
-		DneFinding finding = null;	// the "evidence", which needs the states (#4119)
+		DneFinding finding = null;	// the "evidence", or else the "value", which need the states (#4119)
 		int findingLine = 0;
+		boolean isEvidence = false;	// if true, the finding is the "evidence", which counts more than the "value"
 		
 		// the entries of "states" and "statetitles" (null for an empty entry), if read (issue #113)
 		this.stateIds = null;
@@ -1150,14 +1162,30 @@ public class DneIO implements BaseIO {
 				}
 			} else if (st.sval.equals("numstates") && ignoredWords.isEmpty()) {
 				getNext(st);
-				if (!st.sval.matches("0*[1-9]\\d{0,5}")) {
+				if (!st.sval.matches("0*[1-9]\\d*")) {
 					throw new LoadException(refusal(getLine(st), "dneNoStates", node.getName()));
 				}
-				numbered = Integer.parseInt(st.sval);
+				String number = st.sval.replaceFirst("^0+", "");
+				if (number.length() > 9 || Integer.parseInt(number) > MAX_NUMBERED_STATES) {
+					throw new LoadException(refusal(getLine(st), "dneTooManyStates", node.getName(), number, MAX_NUMBERED_STATES));
+				}
+				numbered = Integer.parseInt(number);
 				getNext(st);
 			} else if (st.sval.equals("evidence") && ignoredWords.isEmpty()) { // not a name in another attribute, such as "inputs"
-				findingLine = getLine(st);
-				finding = readFinding(st);
+				int line = getLine(st);
+				DneFinding found = readFinding(st, false);
+				if (found != null) {
+					finding = found;
+					findingLine = line;
+					isEvidence = true;
+				}
+			} else if (st.sval.equals("value") && ignoredWords.isEmpty()) {
+				int line = getLine(st);
+				DneFinding found = readFinding(st, true);
+				if (found != null && !isEvidence) {
+					finding = found;
+					findingLine = line;
+				}
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
 			} else if (st.sval.equals("delays")) {
@@ -1312,7 +1340,7 @@ public class DneIO implements BaseIO {
 	}
 
 	/** @return the value up to the ";", or null if there is none. All signs count: what isn't known here must not look like a state. */
-	private DneFinding readFinding(StreamTokenizer st) throws IOException {
+	private DneFinding readFinding(StreamTokenizer st, boolean isValue) throws IOException {
 		List<String> words = new ArrayList<String>();
 		while (st.nextToken() != ';') {
 			if (st.ttype == StreamTokenizer.TT_WORD) {
@@ -1328,13 +1356,13 @@ public class DneIO implements BaseIO {
 		}
 		st.pushBack();
 		getNext(st);
-		return words.isEmpty() ? null : new DneFinding(words);
+		return words.isEmpty() ? null : new DneFinding(words, isValue);
 	}
 
 	private void keepFinding(Node node, DneFinding finding, int line) {
 		boolean isDecision = node.getType() == Node.DECISION_NODE_TYPE;
 		float[] weights = isDecision || node.getType() == Node.PROBABILISTIC_NODE_TYPE
-				? finding.weights(namesInFile(node), this.levels, isDiscreteNode, isDecision) : null;
+				? finding.weights(statesInFile(node), this.hasStateNames ? namesInFile(node) : Collections.<String>emptyList(), this.levels, isDiscreteNode, isDecision) : null;
 		if (weights != null) {
 			if (this.evidenceWeights.isEmpty()) {
 				this.evidenceLine = line;
@@ -1389,12 +1417,10 @@ public class DneIO implements BaseIO {
 				names.addAll(this.levels);
 			}
 		} else if (!this.levels.isEmpty() && isDiscreteNode) {
+			Map<String, Integer> times = new HashMap<String, Integer>();
 			for (String level : this.levels) { // a number can be there twice
-				String name = level;
-				for (int again = 2; names.contains(name); again++) {
-					name = level + "_" + again;
-				}
-				names.add(name);
+				int again = times.merge(level, 1, Integer::sum);
+				names.add(again == 1 ? level : level + "_" + again);
 			}
 		} else if (!this.levels.isEmpty()) {
 			for (int i = 1; i < this.levels.size(); i++) {
@@ -1677,7 +1703,8 @@ public class DneIO implements BaseIO {
 		if (state < 0 && word.matches("#?\\d{1,9}") && (isDiscreteNode || word.startsWith("#"))) {
 			state = Integer.parseInt(word.replace("#", ""));
 		} else if (state < 0 && !isDiscreteNode) {
-			float[] weights = new DneFinding(Collections.singletonList(word)).weights(namesInFile(node), this.levels, false, true);
+			float[] weights = new DneFinding(Collections.singletonList(word), true).weights(count, Collections.<String>emptyList(),
+						this.levels, false, true);
 			for (int i = 0; weights != null && i < count; i++) {
 				state = weights[i] > 0 ? i : state;
 			}

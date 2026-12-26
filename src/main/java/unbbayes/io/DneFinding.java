@@ -3,8 +3,13 @@ package unbbayes.io;
 import java.util.List;
 
 /**
- * The value of an {@code evidence} attribute of a .dne file (#4119): a state by its name or as {@code #1}, a number on a node
- * with ranges or with a value for each state, or likelihoods such as {@code (0.5, 0.1)}. Anything else can't be used.
+ * What a node of a .dne file was observed to be (#4119).
+ * <ul>
+ * <li>{@code evidence}: a state by its name, or by its number from 0, as {@code #1} or {@code 1}; a number with a point or an
+ * exponent, such as 2.5, in one of the ranges of the node; or likelihoods such as {@code (0.5, 0.1)}.</li>
+ * <li>{@code value}: what was measured, on a node with ranges or with a value for each state.</li>
+ * </ul>
+ * Anything else can't be used. Norsys describes both under EVIDENCE and VALUE.
  */
 final class DneFinding {
 
@@ -12,10 +17,15 @@ final class DneFinding {
 	private static final String INFINITY = "(?i)[+-]?inf(inity)?";
 
 	private final List<String> words;
+	private final boolean isValue;
 
-	/** @param words the words and signs between "=" and ";" */
-	DneFinding(List<String> words) {
+	/**
+	 * @param words the words and signs between "=" and ";"
+	 * @param isValue whether it is a measured "value", not "evidence"
+	 */
+	DneFinding(List<String> words, boolean isValue) {
 		this.words = words;
+		this.isValue = isValue;
 	}
 
 	/** @return as in the file, such as "(0.5, 0.1)" */
@@ -25,30 +35,31 @@ final class DneFinding {
 	}
 
 	/**
-	 * @param names the names of the states in the file
+	 * @param states how many states the node has in the file
+	 * @param names the names of the states, or an empty list if the file has none
 	 * @param levels the "levels" of the node, or an empty list
 	 * @param isDiscrete whether each of the levels is the value of a state, not an end of a range
 	 * @param isDecision a decision takes one option, no likelihoods
 	 * @return a weight for each state, or null if this can't be used
 	 */
-	float[] weights(List<String> names, List<String> levels, boolean isDiscrete, boolean isDecision) {
-		if (words.get(0).equals("(")) {
-			return isDecision ? null : likelihoods(names.size());
+	float[] weights(int states, List<String> names, List<String> levels, boolean isDiscrete, boolean isDecision) {
+		String word = words.get(0);
+		if (word.equals("(")) {
+			return isDecision || isValue ? null : likelihoods(states);
 		}
 		int state = -1;
 		if (words.size() == 1) {
-			state = names.indexOf(words.get(0));
-			if (state < 0 && words.get(0).matches(NUMBER)) {
-				state = stateOf(Double.parseDouble(words.get(0)), names.size(), levels, isDiscrete);
-			}
-			if (words.get(0).matches("#\\d{1,9}")) {
-				state = Integer.parseInt(words.get(0).substring(1));
+			boolean isMeasured = word.matches(NUMBER) && (isValue || !isDiscrete && !word.matches("[+-]?\\d+"));
+			if (isMeasured) {
+				state = stateOf(Double.parseDouble(word), states, levels, isDiscrete);
+			} else if (!isValue) {
+				state = word.matches("#?\\d{1,9}") ? Integer.parseInt(word.replace("#", "")) : names.indexOf(word);
 			}
 		}
-		if (state < 0 || state >= names.size()) {
+		if (state < 0 || state >= states) {
 			return null;
 		}
-		float[] weights = new float[names.size()];
+		float[] weights = new float[states];
 		weights[state] = 1;
 		return weights;
 	}

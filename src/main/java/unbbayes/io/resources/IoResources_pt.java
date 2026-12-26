@@ -53,6 +53,8 @@ public class IoResources_pt extends ListResourceBundle {
 		{"dneNoTemplate","o nó {0} usa o modelo {1}, que não está definido antes dele."},
 		{"dneNoStates","o nó {0} não tem estados. Um nó precisa de nomes de estados, ou de números em ''levels''. Se no Netica ele é um número sem faixas, crie as faixas lá e salve o arquivo de novo."},
 		{"dneNotANumber","a tabela do nó {0} tem o valor {1}, que não é um número."},
+		{"dneTooManyStates","o nó {0} tem numstates = {1}. O UnBBayes lê no máximo {2} estados sem nomes."},
+		{"dneTableTooLarge","a tabela do nó {0} teria mais de {1} valores, e o UnBBayes não lê uma tabela assim. Dê menos pais ou estados ao nó."},
 		{"dneTableSize","a tabela do nó {0} tem {1} valores, mas os seus estados e pais precisam de {2}."},
 		{"dneNoSuchState","a tabela do nó {0} tem o valor {1}, que não é um dos seus estados."},
 		{"dneUnexpectedEnd","o arquivo termina antes da hora."},

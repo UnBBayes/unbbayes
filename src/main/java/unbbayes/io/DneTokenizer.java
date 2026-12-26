@@ -21,6 +21,7 @@ import unbbayes.io.exception.LoadException;
  * parents, and its table comes last.</li>
  * <li>A node can be made from templates, {@code define node T {...}} and {@code node A (T) {...}}. Here it has their attributes
  * itself, except those that it declares again; of two templates, the first one counts. The templates are left out.</li>
+ * <li>A node without {@code parents} has {@code parents = ();}.</li>
  * <li>{@code #0} and {@code @imposs} are one word each, with their sign.</li>
  * </ul>
  * Each token keeps its line in the file. What isn't a whole node stays as it is, and the reader says what is wrong with it.
@@ -29,6 +30,8 @@ final class DneTokenizer extends StreamTokenizer {
 
 	/** The order of the attributes of a node; the others come at {@link #OTHERS}. */
 	private static final List<String> FIRST = Arrays.asList("kind", "discrete", "states", "statetitles", "levels", "numstates", "parents");
+	/** What {@link DneIO} reads of the others. */
+	private static final List<String> READ = Arrays.asList("title", "whenchanged", "delays", "evidence", "value", "belief", "equation", "visual");
 	private static final int OTHERS = FIRST.size();
 	private static final int TABLE = OTHERS + 1;
 
@@ -73,9 +76,19 @@ final class DneTokenizer extends StreamTokenizer {
 			return name.equals("probs") || name.equals("functable");
 		}
 
-		/** @return whether there is anything in it: {@code parents = ();} has nothing */
-		boolean hasValue() {
-			return tokens.stream().skip(1).anyMatch(token -> token.type == TT_WORD || token.type == '"');
+		/**
+		 * @return the tokens for {@link DneIO}, which knows an attribute by its word. In an attribute that it doesn't read, such as
+		 *         {@code inputs = (states);}, the words are values in quotes. A block stays as it is, because its name is reported.
+		 */
+		List<Token> forReader() {
+			if (place() != OTHERS || READ.contains(tokens.get(0).text) || tokens.stream().anyMatch(token -> token.type == '{')) {
+				return tokens;
+			}
+			List<Token> ret = new ArrayList<Token>();
+			for (Token token : tokens) {
+				ret.add(token.type == TT_WORD && !ret.isEmpty() ? new Token('"', token.text, token.line) : token);
+			}
+			return ret;
 		}
 	}
 
@@ -163,8 +176,13 @@ final class DneTokenizer extends StreamTokenizer {
 			ret.add(all.get(node + 1));
 			ret.add(all.get(open));
 			List<Attribute> ordered = new ArrayList<Attribute>(attributes);
+			if (attributes.stream().noneMatch(own -> own.name.equals("parents"))) {
+				int at = all.get(open).line;
+				ordered.add(new Attribute(Arrays.asList(new Token(TT_WORD, "parents", at), new Token('=', null, at),
+						new Token('(', null, at), new Token(')', null, at), new Token(';', null, at))));
+			}
 			ordered.sort(Comparator.comparingInt(Attribute::place)); // keeps the order of those with the same place
-			ordered.forEach(attribute -> ret.addAll(attribute.tokens));
+			ordered.forEach(attribute -> ret.addAll(attribute.forReader()));
 			ret.add(all.get(close));
 			i = close;
 		}
@@ -223,12 +241,10 @@ final class DneTokenizer extends StreamTokenizer {
 			throw new LoadException(resource.getString("errorDne") + " l." + used.line + ": "
 					+ MessageFormat.format(resource.getString("dneNoTemplate"), node, used.text));
 		}
-		boolean hasTable = attributes.stream().anyMatch(Attribute::isTable);
-		// a table is made for its parents, so a node with other parents doesn't get it
-		boolean hasParents = attributes.stream().anyMatch(own -> own.name.equals("parents") && own.hasValue());
+		boolean hasTable = attributes.stream().anyMatch(Attribute::isTable); // "probs" and "functable" are two forms of one thing
 		List<Attribute> added = new ArrayList<Attribute>();
 		for (Attribute each : template) {
-			boolean isDeclared = each.isTable() ? hasTable || hasParents
+			boolean isDeclared = each.isTable() ? hasTable
 					: attributes.stream().anyMatch(own -> own.name.equals(each.name));
 			if (!isDeclared) {
 				added.add(each);

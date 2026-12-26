@@ -49,9 +49,9 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 				+ " então as respostas não a levam em conta. Salvar o arquivo não a grava."},
 		{"dne.evidence.entered", "O arquivo tem evidência para {0,choice,1#o nó {1}|1<{0} nós: {1}}. O UnBBayes a insere quando a rede é"
 				+ " compilada pela primeira vez, então as respostas a levam em conta. Salvar o arquivo não a grava."},
-		{"dne.evidence.notUsed", "O UnBBayes não pode usar esta evidência do arquivo: {1}. Ela não é um estado do nó, um número em uma"
-				+ " das suas faixas nem uma verossimilhança para cada estado, então as respostas não a levam em conta. Salvar o arquivo"
-				+ " não a grava."},
+		{"dne.evidence.notUsed", "O UnBBayes não pode usar esta evidência do arquivo: {1}. Ela não é um estado do nó, o número de um estado"
+				+ " (contado a partir de 0), um valor medido em uma das suas faixas nem uma verossimilhança para cada estado, então as respostas"
+				+ " não a levam em conta. Salvar o arquivo não a grava."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "A hierarquia de nós foi gravada por uma versão antiga sem escapes:"

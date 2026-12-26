@@ -61,6 +61,30 @@ public class DneOtherFormsTest {
 	public void noParentsLine() throws Exception {
 		assertTable(load(node("A", CHANCE + YES_NO + "probs = (0.2, 0.8);\n")), "A", .2, .8);
 		assertTable(load(node("A", CHANCE + "probs = (0.2, 0.8);\n" + YES_NO)), "A", .2, .8);
+		assertAnswer(load(node("A", CHANCE + YES_NO + "probs = (0.2, 0.8);\n") + node("B", CHANCE + YES_NO + "parents = (A);\n"
+				+ "probs = (1, 0, 0.5, 0.5);\n")), "B", .6, .4);
+	}
+
+	/** A word in an attribute that isn't read isn't an attribute. */
+	@Test
+	public void namesOfAttributesAsValues() throws Exception {
+		assertTable(load(node("A", CHANCE + YES_NO + "inputs = (states, probs);\nprobs = (0.2, 0.8);\n")), "A", .2, .8);
+	}
+
+	/** A few bytes must not keep UnBBayes busy or take all memory. */
+	@Test(timeout = 20000)
+	public void tooLarge() throws Exception {
+		assertRefused(node("A", CHANCE + "numstates = 999999;\nparents = ();\n"),
+				"l.6: node A has numstates = 999999. UnBBayes reads at most 10,000 states without names.");
+		assertRefused(node("A", CHANCE + "numstates = 99999999999999;\n"), "node A has numstates = 99999999999999.");
+		String large = CHANCE + "numstates = 10000;\n";
+		assertRefused(node("A", large) + node("B", large) + node("C", CHANCE + YES_NO + "parents = (A, B);\n"),
+				"the table of node C would have more than 10,000,000 values");
+		StringBuilder same = new StringBuilder("5");
+		for (int i = 0; i < 20000; i++) {
+			same.append(", 5");
+		}
+		assertEquals("5_20001", load(node("A", CHANCE + "levels = (" + same + ");\n")).getNode("A").getStateAt(20000));
 	}
 
 	/** A node has all attributes of its template that it doesn't declare itself. */
@@ -93,13 +117,15 @@ public class DneOtherFormsTest {
 		assertStates(network, "C", "a", "b");
 	}
 
-	/** The table of the template is for its parents. A node with others and no table gets equal probabilities, with the message. */
+	/** Norsys: a node has all fields of its template that it doesn't have itself, so also the table if it has other parents. */
 	@Test
-	public void theTableOfTheTemplateIsForItsParents() throws Exception {
-		ProbabilisticNetwork network = load("define " + node("tf", CHANCE + YES_NO + "parents = ();\nprobs = (0.6, 0.4);\n") + RAIN
-				+ node("A (tf)", "parents = (Rain);\n"));
-		assertTable(network, "A", .5, .5, .5, .5);
-		assertEquals(LoadWarning.DNE_PROBS_MISSING, io.getLoadWarnings().get(0).getCode());
+	public void theTableOfTheTemplateWithOtherParents() throws Exception {
+		String table = "define " + node("tf", CHANCE + YES_NO + "probs = (0.9, 0.1, 0.3, 0.7);\n");
+		ProbabilisticNetwork network = load(table + RAIN + node("A (tf)", "parents = (Rain);\n") + node("B (tf)", "parents = (A);\n"));
+		assertTable(network, "A", .9, .1, .3, .7);
+		assertAnswer(network, "B", .552, .448); // A is yes with .2 * .9 + .8 * .3 = .42; .42 * .9 + .58 * .3
+		assertEquals("[]", io.getLoadWarnings().toString());
+		assertRefused(table + node("A (tf)", "parents = ();\n"), "the table of node A has 4 values, but its states and parents need 2.");
 	}
 
 	@Test

@@ -52,6 +52,8 @@ public class IoResources extends ListResourceBundle {
 		{"dneNoTemplate","node {0} uses the template {1}, which is not defined before it."},
 		{"dneNoStates","node {0} has no states. A node needs state names, or numbers in ''levels''. If it is a number without ranges in Netica, give it ranges there and save the file again."},
 		{"dneNotANumber","the table of node {0} has the value {1}, which is not a number."},
+		{"dneTooManyStates","node {0} has numstates = {1}. UnBBayes reads at most {2} states without names."},
+		{"dneTableTooLarge","the table of node {0} would have more than {1} values, and UnBBayes does not read such a table. Give the node fewer parents or states."},
 		{"dneTableSize","the table of node {0} has {1} values, but its states and parents need {2}."},
 		{"dneNoSuchState","the table of node {0} has the value {1}, which is none of its states."},
 		{"dneUnexpectedEnd","the file ends too early."},

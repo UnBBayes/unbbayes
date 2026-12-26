@@ -52,8 +52,9 @@ public class LoadWarningResources extends ListResourceBundle {
 				+ " it, so the answers do not count it. Saving the file does not write it."},
 		{"dne.evidence.entered", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes enters it when the network"
 				+ " is compiled for the first time, so the answers count it. Saving the file does not write it."},
-		{"dne.evidence.notUsed", "UnBBayes cannot use this evidence of the file: {1}. It is not a state of the node, a number in one of"
-				+ " its ranges, or a likelihood for each state, so the answers do not count it. Saving the file does not write it."},
+		{"dne.evidence.notUsed", "UnBBayes cannot use this evidence of the file: {1}. It is not a state of the node, the number of a state"
+				+ " (counted from 0), a measured value in one of its ranges, or a likelihood for each state, so the answers do not count it."
+				+ " Saving the file does not write it."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "The node hierarchy was written by an older version without escapes:"
