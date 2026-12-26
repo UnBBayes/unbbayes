@@ -19,7 +19,8 @@ longer takes a saved result for a table, so **some answers change**.
 
 - **Netica files (`.dne`) with a node that has no table:** open the original file again. Earlier versions took the
   result that Netica had saved beside the node (`belief`) as its table, without a message, and the answers could be
-  wrong. A network that you saved from such a file in another format keeps the wrong table (#4140).
+  wrong. A network that you saved from such a file with an earlier version keeps the wrong table, also as `.dne`. Start
+  again from the file that Netica saved (#4140).
 - **Such a node with an equation:** UnBBayes doesn't read equations. A message names the node, and you fill in its table
   (#4140).
 - **Netica files saved with evidence:** the first **Compile** now enters it, so the numbers are not those of 4.53.0. For
@@ -29,8 +30,8 @@ longer takes a saved result for a table, so **some answers change**.
 
 - **The evidence of a Netica file counts** (#4119). The first **Compile** after opening enters the states, the options
   of decisions, the likelihoods and the measured values that the file was saved with. The line below the network says
-  how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The assistant enters it when
-  it opens the file. The guide lists the forms: [Netica DNE](../../reference/file-formats.md#netica-dne).
+  how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The guide lists the forms:
+  [Netica DNE](../../reference/file-formats.md#netica-dne).
 - **More Netica files open** (#4119): nodes made from templates, states that have only numbers, the lines of a node in
   any order, and `@imposs` and `@undef` in a table.
 - **Decisions that don't depend on each other** (#4120). An influence diagram no longer needs an arc between two
@@ -63,8 +64,8 @@ Every change, and all the API changes, are in [`RELEASE.txt`](../../../RELEASE.t
 
 - **Netica files that don't open,** each with a message: a network over time (`delays`, #1178), a number that has no
   ranges, a table of more than 10 million values, and more than 10,000 states without names (`numstates`) (#4119).
-- **Who enters the evidence of a Netica file:** the network window and the assistant. MCP clients get it with the next
-  MCP release, 1.4.0. Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
+- **Who enters the evidence of a Netica file:** the network window. MCP clients get it with the next MCP release, 1.4.0.
+  Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
 - **Likelihood Weighting** doesn't notice evidence that is impossible, also when it comes from a file. It then shows
   numbers, or `NaN`, without a message (#4153).
 - **Files with numbers in an older version.** An UnBBayes before 4.53.0 opens such a file as a network with states, and

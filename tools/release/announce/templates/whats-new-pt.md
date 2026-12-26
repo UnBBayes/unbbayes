@@ -19,7 +19,8 @@ salvo, e não usa mais um resultado salvo como tabela. Por isso **algumas respos
 
 - **Arquivos do Netica (`.dne`) com um nó sem tabela:** abra de novo o arquivo original. As versões anteriores usavam
   como tabela o resultado que o Netica tinha salvado junto do nó (`belief`), sem nenhuma mensagem, e as respostas podiam
-  estar erradas. Uma rede que você salvou de um arquivo assim em outro formato continua com a tabela errada (#4140).
+  estar erradas. Uma rede que você salvou de um arquivo assim com uma versão anterior continua com a tabela errada,
+  também como `.dne`. Comece de novo do arquivo que o Netica salvou (#4140).
 - **Um nó assim com uma equação:** o UnBBayes não lê equações. Uma mensagem diz qual é o nó, e você preenche a tabela
   dele (#4140).
 - **Arquivos do Netica salvos com evidências:** agora o primeiro **Compilar** as insere, e por isso os números não são
@@ -29,9 +30,8 @@ salvo, e não usa mais um resultado salvo como tabela. Por isso **algumas respos
 
 - **As evidências de um arquivo do Netica contam** (#4119). O primeiro **Compilar** depois de abrir insere os estados,
   as opções de decisões, as verossimilhanças e os valores medidos com que o arquivo foi salvo. A linha abaixo da rede
-  diz quantas são. Depois disso elas são como qualquer outra evidência: **Desfazer** e **Reiniciar** as retiram. O
-  assistente as insere quando abre o arquivo. O guia lista as formas: [Netica
-  DNE](../referencia-formatos.md#netica-dne).
+  diz quantas são. Depois disso elas são como qualquer outra evidência: **Desfazer** e **Reiniciar** as retiram. O guia
+  lista as formas: [Netica DNE](../referencia-formatos.md#netica-dne).
 - **Mais arquivos do Netica abrem** (#4119): nós feitos a partir de modelos, estados que só têm números, as linhas de um
   nó em qualquer ordem, e `@imposs` e `@undef` em uma tabela.
 - **Decisões que não dependem uma da outra** (#4120). Um diagrama de influência não precisa mais de um arco entre duas
@@ -65,9 +65,8 @@ Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEAS
 - **Arquivos do Netica que não abrem,** cada um com uma mensagem: uma rede ao longo do tempo (`delays`, #1178), um
   número sem faixas, uma tabela com mais de 10 milhões de valores, e mais de 10.000 estados sem nome (`numstates`)
   (#4119).
-- **Quem insere as evidências de um arquivo do Netica:** a janela da rede e o assistente. Os clientes MCP as recebem com
-  a próxima versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta
-  (#4119).
+- **Quem insere as evidências de um arquivo do Netica:** a janela da rede. Os clientes MCP as recebem com a próxima
+  versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
 - **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela
   então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
 - **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede

@@ -17,7 +17,7 @@ O que há de novo:
 
 - O UnBBayes insere as evidências com que um arquivo do Netica (.dne) foi salvo, quando você o compila pela primeira vez.
 - Um nó sem tabela não recebe mais como tabela um resultado que o Netica tinha salvado. Algumas respostas mudam, então abra de
-  novo esses arquivos a partir do original.
+  novo esses arquivos, como o Netica os salvou.
 - Mais arquivos do Netica abrem. Quando um não pode ser lido, a mensagem diz qual é o nó e por quê.
 - Diagramas de influência não precisam mais de uma ordem entre decisões que não dependem uma da outra.
 

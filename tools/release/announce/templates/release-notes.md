@@ -5,7 +5,7 @@
 
 ## Check your own work
 
-- **Netica files (`.dne`) with a node that has no table:** open the original file again. Earlier versions took the result that Netica had saved beside the node (`belief`) as its table, without a message, and the answers could be wrong. A network that you saved from such a file in another format keeps the wrong table (#4140).
+- **Netica files (`.dne`) with a node that has no table:** open the original file again. Earlier versions took the result that Netica had saved beside the node (`belief`) as its table, without a message, and the answers could be wrong. A network that you saved from such a file with an earlier version keeps the wrong table, also as `.dne`. Start again from the file that Netica saved (#4140).
 - **Such a node with an equation:** UnBBayes doesn't read equations. A message names the node, and you fill in its table (#4140).
 - **Netica files saved with evidence:** the first **Compile** now enters it, so the numbers are not those of 4.53.0. For the numbers without evidence, use **Undo** or **Reset** (#4119).
 
@@ -24,7 +24,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## What's new
 
-- **The evidence of a Netica file counts** (#4119). The first **Compile** after opening enters the states, the options of decisions, the likelihoods and the measured values that the file was saved with. The line below the network says how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The assistant enters it when it opens the file. The guide lists the forms: [Netica DNE](https://unbbayes.org/unbbayes/reference/file-formats/#netica-dne).
+- **The evidence of a Netica file counts** (#4119). The first **Compile** after opening enters the states, the options of decisions, the likelihoods and the measured values that the file was saved with. The line below the network says how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The guide lists the forms: [Netica DNE](https://unbbayes.org/unbbayes/reference/file-formats/#netica-dne).
 - **More Netica files open** (#4119): nodes made from templates, states that have only numbers, the lines of a node in any order, and `@imposs` and `@undef` in a table.
 - **Decisions that don't depend on each other** (#4120). An influence diagram no longer needs an arc between two decisions when their order makes no difference. When it can make one, the message names the two decisions and says which arc gives their order.
 - **Text mode shows the messages about the file** beside its output, on the error stream (#4119).
@@ -54,7 +54,7 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 ## Known limits
 
 - **Netica files that don't open,** each with a message: a network over time (`delays`, #1178), a number that has no ranges, a table of more than 10 million values, and more than 10,000 states without names (`numstates`) (#4119).
-- **Who enters the evidence of a Netica file:** the network window and the assistant. MCP clients get it with the next MCP release, 1.4.0. Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
+- **Who enters the evidence of a Netica file:** the network window. MCP clients get it with the next MCP release, 1.4.0. Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
 - **Likelihood Weighting** doesn't notice evidence that is impossible, also when it comes from a file. It then shows numbers, or `NaN`, without a message (#4153).
 - **Files with numbers in an older version.** An UnBBayes before 4.53.0 opens such a file as a network with states, and loses the numbers if it saves it.
 - **The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) accept a network with a number, while the other algorithms refuse it. They write a number as the calculation step it falls in, such as `65..67.05`, and not as a single value (#4061).
@@ -70,14 +70,14 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 
 ### Confira o seu trabalho
 
-- **Arquivos do Netica (`.dne`) com um nó sem tabela:** abra de novo o arquivo original. As versões anteriores usavam como tabela o resultado que o Netica tinha salvado junto do nó (`belief`), sem nenhuma mensagem, e as respostas podiam estar erradas. Uma rede que você salvou de um arquivo assim em outro formato continua com a tabela errada (#4140).
+- **Arquivos do Netica (`.dne`) com um nó sem tabela:** abra de novo o arquivo original. As versões anteriores usavam como tabela o resultado que o Netica tinha salvado junto do nó (`belief`), sem nenhuma mensagem, e as respostas podiam estar erradas. Uma rede que você salvou de um arquivo assim com uma versão anterior continua com a tabela errada, também como `.dne`. Comece de novo do arquivo que o Netica salvou (#4140).
 - **Um nó assim com uma equação:** o UnBBayes não lê equações. Uma mensagem diz qual é o nó, e você preenche a tabela dele (#4140).
 - **Arquivos do Netica salvos com evidências:** agora o primeiro **Compilar** as insere, e por isso os números não são os da 4.53.0. Para ver os números sem evidências, use **Desfazer** ou **Reiniciar** (#4119).
 
 ### Limites conhecidos
 
 - **Arquivos do Netica que não abrem,** cada um com uma mensagem: uma rede ao longo do tempo (`delays`, #1178), um número sem faixas, uma tabela com mais de 10 milhões de valores, e mais de 10.000 estados sem nome (`numstates`) (#4119).
-- **Quem insere as evidências de um arquivo do Netica:** a janela da rede e o assistente. Os clientes MCP as recebem com a próxima versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
+- **Quem insere as evidências de um arquivo do Netica:** a janela da rede. Os clientes MCP as recebem com a próxima versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
 - **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
 - **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede com estados, e perde os números se o salvar.
 - **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam uma rede com um número, ao contrário dos outros algoritmos. Elas escrevem um número como o passo de cálculo em que ele cai, por exemplo `65..67.05`, e não como um valor único (#4061).

@@ -16,7 +16,7 @@ What is new:
 
 - UnBBayes enters the evidence that a Netica file (.dne) was saved with, when you compile it the first time.
 - A node without a table no longer gets a result that Netica had saved as its table. Some answers change, so please open such
-  files again from the original.
+  files again, as Netica saved them.
 - More Netica files open. When one can't be read, the message names the node and says why.
 - Influence diagrams no longer need an order between decisions that don't depend on each other.
 
