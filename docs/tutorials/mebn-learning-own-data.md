@@ -367,6 +367,19 @@ never that it is the cause.
 
 You can open `learned.ubf` in UnBBayes, with the MEBN plug-in. Keep `learned.owl` beside it, because the two files belong together.
 
+If you add a row there by hand, **give it every link.** The MEBN window doesn't say when one is missing. What a flight without a plane gets depends on what
+the model uses:
+
+| The model uses | A flight without a plane |
+|---|---|
+| the plane's other flights, such as whether any of them was late | has no other flights |
+| a value of the plane, such as its year | has an unknown one: the answer is an average over all planes |
+| a value two links away, such as the country of the plane's maker | gets a fixed answer that means nothing |
+
+If you don't know the plane, ask once for each plane that it could be.
+
+The first line is new in version 0.4.0. A model that an earlier version saved answers with an average there, too, until you learn or export it again.
+
 ## 8. Leave out what makes no sense
 
 The test can't tell you whether an arc makes sense. Only you can. This one got a ✓:

@@ -313,6 +313,32 @@ public final class NumericEvidence {
 		return isNumber ? tables.presentBinsOf(twin).clone() : IntStream.range(0, twin.getStatesSize()).toArray();
 	}
 
+	/**
+	 * For evidence that depends on other nodes. A part of a bin that a range splits has the weights of its bin, and so has a value.
+	 * @param table for each state of the node, fastest, and of each given node; the node itself isn't split
+	 * @param given nodes of the network that this was made from
+	 * @return the same for the states of the copies
+	 */
+	public float[] tableForCopy(float[] table, Node node, List<? extends Node> given) {
+		int states = node.getStatesSize();
+		int[] columns = { 0 }; // for each combination of the copies' states, the column of the table
+		int stride = 1;
+		for (Node each : given) {
+			int[] present = presentStatesOf(each);
+			int[] more = new int[columns.length * present.length];
+			for (int i = 0; i < more.length; i++) {
+				more[i] = columns[i % columns.length] + stride * present[i / columns.length];
+			}
+			columns = more;
+			stride *= each.getStatesSize();
+		}
+		float[] result = new float[columns.length * states];
+		for (int i = 0; i < columns.length; i++) {
+			System.arraycopy(table, columns[i] * states, result, i * states, states);
+		}
+		return result;
+	}
+
 	private AnswerPrecision.Known known() {
 		rememberSoftFindings();
 		return new AnswerPrecision.Known(findings, copies, soft);

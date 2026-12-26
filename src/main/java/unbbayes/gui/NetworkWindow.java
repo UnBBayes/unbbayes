@@ -426,6 +426,16 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
+	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
+	List<MarkedLines> getMarkedLines() {
+		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();
+	}
+
+	/** Shows the first place that needs correcting. */
+	void showMarkedLines() {
+		pnEditionPane.getNumbers().showsUnfinished();
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}

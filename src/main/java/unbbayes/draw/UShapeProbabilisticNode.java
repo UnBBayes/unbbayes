@@ -33,6 +33,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.Debug;
 
@@ -400,7 +401,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		CanvasPalette palette = CanvasPalette.current();
 		int left = (int) rect.getX() + NodeStyle.CARD_PADDING_X;
 		int top = (int) rect.getY() + NodeStyle.HEADER_HEIGHT;
-		NumberPicture.paint(g2, answer == null ? null : answer.getNumber(node), new Rectangle(left, top,
+		NumericFinding observed = answer == null ? null : answer.getObserved(node);
+		NumberPicture.paint(g2, answer == null ? null : observed == null ? answer.getNumber(node) : answer.getNumberBefore(node), observed,
+				((ProbabilisticNode) node).getNumericPart().getType(), new Rectangle(left, top,
 				(int) rect.getWidth() - 2 * NodeStyle.CARD_PADDING_X, (int) rect.getMaxY() - NodeStyle.CARD_BOTTOM_PADDING - top),
 				palette, fill == null ? palette.nodeFill() : fill);
 	}
@@ -415,7 +418,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		Shape card = NodeStyle.card(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
 		boolean selected = getUseSelection() && isSelectedState();
 		boolean hovered = isHovered();
-		boolean evidence = finding != null && !finding.isEmpty();
+		WindowAnswer answer = answer();
+		boolean observed = answer != null && answer.getObserved(node) != null;
+		boolean evidence = finding != null && !finding.isEmpty() || observed;
 		Color fill = getPaintBackColor();
 		if (fill == null) {
 			fill = p.nodeFill();
@@ -436,8 +441,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 			NodeStyle.paintCheck(g2, right - checkSize, headerMid - checkSize / 2.0, checkSize, p.evidence(), fill);
 			right -= checkSize + 6;
 		}
-		WindowAnswer answer = answer();
-		if (answer != null && answer.isApproximate(node)) { // close, not exact (#4031)
+		if (answer != null && answer.isApproximate(node) && !observed) { // close, not exact (#4031)
 			g2.setFont(NodeStyle.stateFont());
 			FontMetrics fm = g2.getFontMetrics();
 			right -= fm.stringWidth(NumberTexts.CLOSE);

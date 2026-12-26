@@ -1,0 +1,218 @@
+package unbbayes.learning.mebn;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.Random;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+
+/**
+ * #4050: a row without a finding for its link has no related rows, in every form that the export can write. Before, the count nodes gave
+ * the average over all the groups the row could belong to. The models are saved and opened again, and each answer is compared with
+ * a count by hand over the values that aren't known. Houses and shops belong to towns; the alarm of a house reads the other houses of
+ * its town and the shops there.
+ */
+public class EmptyLinkTest {
+
+	private static final double TOL = 1e-6;
+	private static final double RED = 0.3, OPEN = 0.6;
+	/** P(no alarm), P(alarm) for: no other red house or some, no open shop or some. */
+	private static final double[][] ANY = { { 0.9, 0.1 }, { 0.6, 0.4 }, { 0.3, 0.7 }, { 0.05, 0.95 } };
+	/** The same for: most of the other houses blue, most of them red, no other house. */
+	private static final double[][] MOST = { { 0.7, 0.3 }, { 0.1, 0.9 }, { 0.9, 0.1 } };
+
+	private enum Form {
+		COUNTS, DIRECT, MOST_COMMON
+	}
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
+
+	/** The town of each house and shop, or -1, and their values, or null where they aren't known. */
+	private static final class World {
+		int towns;
+		int[] house, shop;
+		Integer[] red, open;
+
+		World(int towns, int[] house, Integer[] red, int[] shop, Integer[] open) {
+			this.towns = towns;
+			this.house = house;
+			this.red = red;
+			this.shop = shop;
+			this.open = open;
+		}
+
+		@Override
+		public String toString() {
+			return towns + " towns, houses in " + Arrays.toString(house) + " red " + Arrays.toString(red) + ", shops in "
+					+ Arrays.toString(shop) + " open " + Arrays.toString(open);
+		}
+	}
+
+	private static String step(String fk, boolean fwd) {
+		return "{\"fk\":\"" + fk + "\",\"fwd\":" + fwd + "}";
+	}
+
+	private static JSONObject theory(Form form) throws Exception {
+		String houses = "\"path\":[" + step("town", true) + "," + step("town", false) + "],\"attr\":\"Red\"";
+		String shops = "\"path\":[" + step("town", true) + "," + step("at", false) + "],\"attr\":\"Open\"";
+		String features = form == Form.MOST_COMMON ? "{" + houses + ",\"agg\":[\"MODE\"]}"
+				: "{" + houses + ",\"agg\":[\"ANY\",1]},{" + shops + ",\"agg\":[\"ANY\",1]}";
+		double[][] table = form == Form.MOST_COMMON ? MOST : ANY;
+		return new JSONObject("{\"format\":\"mebn-learning-theory/1\",\"schema\":{\"types\":[\"Town\",\"House\",\"Shop\"],\"fks\":["
+				+ "{\"name\":\"town\",\"src\":\"House\",\"dst\":\"Town\"},{\"name\":\"at\",\"src\":\"Shop\",\"dst\":\"Town\"}],\"attrs\":["
+				+ "{\"name\":\"Red\",\"etype\":\"House\",\"r\":2},{\"name\":\"Open\",\"etype\":\"Shop\",\"r\":2},{\"name\":\"Alarm\",\"etype\":\"House\",\"r\":2}],"
+				+ "\"subs\":{},\"order\":[\"Red\",\"Open\",\"Alarm\"]},\"families\":{" + root("Red", "House", RED) + "," + root("Open", "Shop", OPEN)
+				+ ",\"Alarm\":{\"entity_type\":\"House\",\"states\":2,\"arcs\":[{}],\"map\":{\"features\":[" + features + "],\"gate\":null,\"table\":"
+				+ Arrays.deepToString(table) + "}}}}");
+	}
+
+	private static String root(String name, String type, double p) {
+		return "\"" + name + "\":{\"entity_type\":\"" + type + "\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[["
+				+ (1 - p) + "," + p + "]]}}";
+	}
+
+	private MultiEntityBayesianNetwork model(Form form, World w) throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.setHubCounts(form != Form.DIRECT);
+		exporter.setModeHelpers(form == Form.MOST_COMMON);
+		File file = new File(folder.newFolder(), "towns.ubf");
+		exporter.save(exporter.export(theory(form), "Towns"), file);
+		MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(file);
+		JSONObject entities = new JSONObject().put("Town", names("t", w.towns)).put("House", names("h", w.house.length)).put("Shop",
+				names("s", w.shop.length));
+		JSONObject relations = new JSONObject().put("town", links("h", w.house)).put("at", links("s", w.shop));
+		JSONObject values = new JSONObject().put("Red", values(w.red)).put("Open", values(w.open));
+		Findings.load(mebn, new JSONObject().put("entities", entities).put("relations", relations).put("subclasses", new JSONObject())
+				.put("states", new JSONObject().put("values", values)), Arrays.asList("Red", "Open"));
+		return mebn;
+	}
+
+	private static JSONArray names(String of, int n) {
+		JSONArray out = new JSONArray();
+		for (int i = 0; i < n; i++) {
+			out.put(of + i);
+		}
+		return out;
+	}
+
+	private static JSONArray links(String of, int[] towns) {
+		JSONArray out = new JSONArray();
+		for (int i = 0; i < towns.length; i++) {
+			if (towns[i] >= 0) {
+				out.put(new JSONArray().put(of + i).put("t" + towns[i]));
+			}
+		}
+		return out;
+	}
+
+	private static JSONArray values(Integer[] known) {
+		JSONArray out = new JSONArray();
+		for (Integer v : known) {
+			out.put(v == null ? JSONObject.NULL : v);
+		}
+		return out;
+	}
+
+	/** Every combination of the values that aren't known, with its probability. A row without a link is related to none. */
+	private static double[] byHand(Form form, World w, int asked) {
+		int n = w.house.length, all = n + w.shop.length;
+		double[] sum = new double[2];
+		for (int bits = 0; bits < 1 << all; bits++) {
+			double p = 1;
+			int red = 0, blue = 0, open = 0;
+			for (int i = 0; i < all; i++) {
+				boolean isHouse = i < n;
+				int v = bits >> i & 1, town = isHouse ? w.house[i] : w.shop[i - n];
+				Integer known = isHouse ? w.red[i] : w.open[i - n];
+				double one = isHouse ? RED : OPEN;
+				p *= known == null ? v == 1 ? one : 1 - one : known == v ? 1 : 0;
+				if (i == asked || town < 0 || town != w.house[asked]) {
+					continue;
+				}
+				if (!isHouse) {
+					open += v;
+				} else if (v == 1) {
+					red++;
+				} else {
+					blue++;
+				}
+			}
+			double[] row = form == Form.MOST_COMMON ? MOST[red + blue == 0 ? 2 : red > blue ? 1 : 0]
+					: ANY[(red > 0 ? 2 : 0) + (open > 0 ? 1 : 0)];
+			sum[0] += p * row[0];
+			sum[1] += p * row[1];
+		}
+		return sum;
+	}
+
+	private double[] ask(Form form, World w, int house) throws Exception {
+		MultiEntityBayesianNetwork mebn = model(form, w);
+		return RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGatesOf(mebn), "Alarm", "h" + house).marginals;
+	}
+
+	/** The example of the issue: two rows, and the first has no link. Then the house without a town beside two red ones, and two towns. */
+	@Test
+	public void aRowWithoutALinkHasNoRelatedRows() throws Exception {
+		World issue = new World(2, new int[] { -1, 1 }, new Integer[] { null, null }, new int[0], new Integer[0]);
+		World towns = new World(2, new int[] { -1, 0, 0 }, new Integer[] { null, 1, 1 }, new int[] { 0, 1 }, new Integer[] { 1, 1 });
+		for (World w : new World[] { issue, towns }) {
+			for (Form form : Form.values()) {
+				double[] none = form == Form.MOST_COMMON ? MOST[2] : ANY[0];
+				assertArrayEquals(form + ", " + w, none, ask(form, w, 0), TOL);
+				assertArrayEquals(form + ", " + w, none, byHand(form, w, 0), TOL);
+			}
+		}
+	}
+
+	/** Also with one town, where the average is that town's answer. */
+	@Test
+	public void howManyTownsThereAreMakesNoDifference() throws Exception {
+		for (int towns = 1; towns <= 3; towns++) {
+			for (Form form : Form.values()) {
+				World w = new World(towns, new int[] { -1, 0 }, new Integer[] { 1, 1 }, new int[] { 0 }, new Integer[] { 1 });
+				assertArrayEquals(form + ", " + w, form == Form.MOST_COMMON ? MOST[2] : ANY[0], ask(form, w, 0), TOL);
+			}
+		}
+	}
+
+	@Test
+	public void rowsWithAndWithoutALinkAnswerLikeACountByHand() throws Exception {
+		Random random = new Random(4050);
+		int without = 0, with = 0;
+		for (int k = 0; k < 24; k++) {
+			int towns = 1 + random.nextInt(3), houses = 1 + random.nextInt(4), shops = random.nextInt(4);
+			World w = new World(towns, new int[houses], new Integer[houses], new int[shops], new Integer[shops]);
+			for (int i = 0; i < houses; i++) {
+				w.house[i] = random.nextInt(3) == 0 ? -1 : random.nextInt(towns);
+				w.red[i] = random.nextInt(3) == 0 ? null : Integer.valueOf(random.nextInt(2));
+			}
+			for (int i = 0; i < shops; i++) {
+				w.shop[i] = random.nextInt(3) == 0 ? -1 : random.nextInt(towns);
+				w.open[i] = random.nextInt(3) == 0 ? null : Integer.valueOf(random.nextInt(2));
+			}
+			for (Form form : Form.values()) {
+				int asked = random.nextInt(houses);
+				assertArrayEquals(form + ", house " + asked + " of " + w, byHand(form, w, asked), ask(form, w, asked), TOL);
+				if (w.house[asked] < 0) {
+					without++;
+				} else {
+					with++;
+				}
+			}
+		}
+		assertTrue(without + " without a link, " + with + " with one", without >= 15 && with >= 30);
+		assertEquals(72, without + with);
+	}
+}
