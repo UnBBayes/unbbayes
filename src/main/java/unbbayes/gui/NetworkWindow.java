@@ -265,6 +265,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
 								&& !graphPane.isNavigating()) {
 							graphPane.updateKeepingSelection(); // #64
+							numberWindow.place();
 						}
 					}
 				});
@@ -278,6 +279,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
 								&& !graphPane.isNavigating()) {
 							graphPane.updateKeepingSelection(); // #64
+							numberWindow.place();
 						}
 					}
 				});
@@ -498,9 +500,36 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	}
 	
+	/** The small window about a number of the compiled network (#4031). */
+	private final NumberWindow numberWindow = new NumberWindow(this);
+
+	/**
+	 * Opens the small window about a number, where it can be observed.
+	 * @return false if the network isn't compiled or the node isn't a number: then nothing opens
+	 */
+	boolean openNumber(Node node) {
+		return numberWindow.open(node);
+	}
+
+	/** If the small window is open and this is a number, the window shows this one. */
+	void followNumber(Node node) {
+		numberWindow.follow(node);
+	}
+
+	/** Call it when the answer about the numbers has changed. */
+	public void refreshNumber() {
+		numberWindow.refresh();
+	}
+
+	/** @return the small window about a number */
+	NumberWindow getNumberWindow() {
+		return numberWindow;
+	}
+
 	public void changeToPNEvaluationPane(JPanel evaluationPane) {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			numberWindow.close();
 			graphPane.setAction(GraphAction.NONE);
 			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
@@ -548,6 +577,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void changeToPNEditionPane() {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			numberWindow.close();
 			if (controller.getSENController() != null) {
 				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
 			}

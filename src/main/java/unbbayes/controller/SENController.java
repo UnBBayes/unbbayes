@@ -44,6 +44,7 @@ import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.bn.numeric.TableTooLargeException;
 import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.hybridbn.CNNormalDistribution;
@@ -141,6 +142,7 @@ public class SENController {
 			if (screen != null && screen.getEvidenceTree() != null) {
 				screen.getEvidenceTree().updateNumbers();
 				screen.getGraphPane().repaint();
+				screen.refreshNumber();
 			}
 		});
 	
@@ -292,6 +294,7 @@ public class SENController {
 		} else if (shown && !answer.getObserved().isEmpty() && answer.isAnyApproximate()) {
 			screen.setStatus(screen.getStatus().getText() + closeNote());
 		}
+		screen.refreshNumber();
 	}
 
 	private static String closeNote() {
@@ -363,6 +366,7 @@ public class SENController {
 	private int step;
 	/** true if the evidence has no answer, so that the window shows the beliefs without it */
 	private boolean failed;
+	private boolean refusedAsTooLarge;
 
 	/** So many steps can be taken back. */
 	private static final int MOST_STEPS = 100;
@@ -412,6 +416,16 @@ public class SENController {
 		}
 	}
 
+	/** @return why this can't be observed of the number, whatever else is known; null if only a calculation can tell */
+	public String whyNever(ProbabilisticNode number, NumericFinding finding) {
+		return NumberRefusals.check(number, finding, answer);
+	}
+
+	/** @return whether the last {@link #observe} was refused because the ends of the range would make a table too large */
+	public boolean isRefusedAsTooLarge() {
+		return refusedAsTooLarge;
+	}
+
 	private Map<ProbabilisticNode, NumericFinding> numbersWith(ProbabilisticNode number, NumericFinding finding) {
 		Map<ProbabilisticNode, NumericFinding> all = new LinkedHashMap<ProbabilisticNode, NumericFinding>(answer.getObserved());
 		all.remove(number); // a new one comes last
@@ -429,6 +443,7 @@ public class SENController {
 	 */
 	public String observe(ProbabilisticNode number, NumericFinding finding) {
 		String refusal = finding == null ? null : NumberRefusals.check(number, finding, answer);
+		refusedAsTooLarge = false;
 		if (refusal != null) {
 			return refusal;
 		}
@@ -446,6 +461,7 @@ public class SENController {
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "This wasn't observed", e);
 			answer.goBack(before, calculation);
+			refusedAsTooLarge = e instanceof TableTooLargeException;
 			beliefs.forEach(SENController::setBeliefs);
 			screen.setStatus(status);
 			return e instanceof CancellationException ? resource.getString("fitCanceled") : NumberRefusals.textOf(e, number, finding);

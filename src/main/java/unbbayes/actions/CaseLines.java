@@ -1273,12 +1273,7 @@ public final class CaseLines {
 	}
 
 	private Problem problemOfNumber(String text, boolean mustBeWhole) {
-		if (text.isEmpty()) {
-			return Problem.EMPTY;
-		}
-		double value = number(text);
-		return isTwoWays(text) ? Problem.TWO_WAYS : Double.isNaN(value) ? Problem.NOT_A_NUMBER
-				: mustBeWhole && value != Math.rint(value) ? Problem.NOT_WHOLE : null;
+		return problemOf(text, mustBeWhole, locale);
 	}
 
 	private void addMistakes(int line, List<Mistake> mistakes) {
@@ -1573,6 +1568,22 @@ public final class CaseLines {
 	/** Whether it looks like thousands in the user's language, such as 1,000 in English and 1.000 in Portuguese. */
 	private boolean isTwoWays(String text) {
 		return isTwoWays(text, locale);
+	}
+
+	/** @return the number that was typed, with a comma or a point for the decimals; NaN if {@link #problemOf} says that it isn't one */
+	public static double read(String typed, Locale locale) {
+		return number(typed.trim(), locale);
+	}
+
+	/** @return what is wrong with a number that was typed by itself, or null */
+	public static Problem problemOf(String typed, boolean mustBeWhole, Locale locale) {
+		String text = typed.trim();
+		if (text.isEmpty()) {
+			return Problem.EMPTY;
+		}
+		double value = number(text, locale);
+		return isTwoWays(text, locale) ? Problem.TWO_WAYS : Double.isNaN(value) ? Problem.NOT_A_NUMBER
+				: mustBeWhole && value != Math.rint(value) ? Problem.NOT_WHOLE : null;
 	}
 
 	private static boolean isTwoWays(String text, Locale locale) {
