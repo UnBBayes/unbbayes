@@ -364,4 +364,64 @@ public class LimitsEditingTest {
 		assertEquals(two, all());
 		assertEquals(Collections.emptyList(), messages);
 	}
+
+	/** The question names what goes away, and Undo brings the limits back. */
+	@Test
+	public void limitsGoWhenTheNodeBecomesANumber() {
+		limitAt90();
+		String before = all();
+		answer = false;
+		numbers().getValues().setSelectedIndex(1);
+		assertEquals(1, questions.size());
+		assertEquals(before, all());
+		assertEquals(0, numbers().getValues().getSelectedIndex());
+		answer = true;
+		numbers().getValues().setSelectedIndex(1);
+		assertTrue(distribution(), distribution().contains("normal"));
+		assertNull(find("ways"));
+		pane.undo();
+		assertEquals(before, all());
+		assertEquals("90", text("limit0"));
+	}
+
+	/** A table that was typed stays as it is until the lines are right. */
+	@Test
+	public void aMistakeInTheFirstLineOfATypedTable() {
+		select(alarm);
+		String typed = all();
+		type("chance0.0", "x");
+		assertEquals(typed, all());
+		assertTrue(numbers().showsUnfinished());
+		select(test);
+		select(alarm);
+		assertEquals("it is still there", "x", text("chance0.0"));
+		type("chance0.0", "20");
+		assertFalse(numbers().showsUnfinished());
+		assertEquals(0.2f, table().getValue(0), 1e-6);
+	}
+
+	/** What is marked isn't in the table, so the switch waits. */
+	@Test
+	public void noTableWhileSomethingIsMarked() {
+		limitAt90();
+		String before = all();
+		type("chance0.0", "120");
+		ways().setSelectedIndex(1);
+		assertEquals(before, all());
+		assertEquals(0, ways().getSelectedIndex());
+		assertEquals("120", text("chance0.0").replace("%", ""));
+		type("chance0.0", "0");
+		ways().setSelectedIndex(1);
+		assertEquals("table", distribution());
+	}
+
+	/** The name is taken over with the focus still in the field, and a name that is taken is refused. */
+	@Test
+	public void aNameThatIsTaken() {
+		limitAt90();
+		String before = all();
+		type("stateName0", "off");
+		assertEquals(before, all());
+		assertEquals("on", text("stateName0"));
+	}
 }
