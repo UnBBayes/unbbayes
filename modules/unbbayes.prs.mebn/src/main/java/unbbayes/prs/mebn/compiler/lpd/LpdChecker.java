@@ -109,6 +109,8 @@ public final class LpdChecker {
 	private final MultiEntityBayesianNetwork mebn;
 	private final List<LpdDiagnostic> errors = new ArrayList<LpdDiagnostic>();
 	private final List<LpdDiagnostic> warnings = new ArrayList<LpdDiagnostic>();
+	/** the errors that say that a number needs the new language */
+	private final List<LpdDiagnostic> numbers = new ArrayList<LpdDiagnostic>();
 	/** the variables that nothing has used so far */
 	private final Set<Entry> unused = new LinkedHashSet<Entry>();
 	/** the names after {@code any} or {@code all} that already have a warning: one place each is enough */
@@ -137,8 +139,59 @@ public final class LpdChecker {
 			return parsed.getErrors();
 		}
 		LpdChecker checker = new LpdChecker(script, node, functions);
+		if (node.getNumber() != null) {
+			checker.numbers(parsed.getScript().body, node.getName());
+			return checker.numbers;
+		}
 		checker.body(parsed.getScript().body, null);
 		return checker.errors;
+	}
+
+	/**
+	 * This language has no name for a number, only for states (#2595). The compiler asks this before it reads a script, because the names that it
+	 * can't find are false for it, without a message.
+	 *
+	 * @param script a script that parses
+	 * @param node   the node that has it, in its MFrag and model
+	 * @return an error if the node is a number, or for each number that the script reads; else empty
+	 */
+	public static List<LpdDiagnostic> numbers(String script, ResidentNode node) {
+		boolean found = node.getNumber() != null;
+		for (ResidentNode parent : node.getResidentNodeFatherList()) {
+			found |= parent != null && parent.getNumber() != null;
+		}
+		for (InputNode parent : node.getParentInputNodesList()) {
+			ResidentNodePointer pointer = parent == null ? null : parent.getResidentNodePointer();
+			found |= pointer != null && pointer.getResidentNode() != null && pointer.getResidentNode().getNumber() != null;
+		}
+		LpdTree.Script tree = found ? LpdParser.parse(script).getScript() : null;
+		if (tree == null || tree.body == null) {
+			return Collections.emptyList();
+		}
+		LpdChecker checker = new LpdChecker(script, node, Collections.<String>emptySet());
+		if (node.getNumber() != null) {
+			checker.numbers(tree.body, node.getName());
+		} else {
+			checker.body(tree.body, null);
+		}
+		return checker.numbers;
+	}
+
+	private void numbers(LpdTree.Node at, String name) {
+		numbers.add(LpdDiagnostic.at(source, Code.NOT_BUILT_YET, at.start, at.end, "NumberNeedsLpd2", withoutPrefix(name)));
+	}
+
+	/** @return whether the name is a parent that stands for a number, which has an error then */
+	private boolean isNumber(Name name) {
+		for (MultiEntityNode parent : parents(name.name)) {
+			ResidentNode resident = parent instanceof InputNode ? ((InputNode) parent).getResidentNodePointer().getResidentNode() : (ResidentNode) parent;
+			if (resident.getNumber() != null) {
+				numbers(name, name.name);
+				errors.add(numbers.get(numbers.size() - 1));
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -335,6 +388,9 @@ public final class LpdChecker {
 	}
 
 	private void compare(Compare c) {
+		if (isNumber(c.left) || isNumber(c.right)) {
+			return;
+		}
 		if (!isConditionant(c.left.name)) {
 			error(Code.UNKNOWN_PARENT, c.left, "UnknownParent", c.left.name, node.getName(), hint(c.left.name, conditionants()));
 			return; // what the right side can be depends on the left one

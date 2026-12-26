@@ -50,6 +50,7 @@ import unbbayes.prs.mebn.compiler.exception.TableFunctionMalformedException;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunction;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
 import unbbayes.prs.mebn.compiler.extension.jpf.UserDefinedFunctionPluginManager;
+import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Checker;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Compiler;
@@ -540,6 +541,14 @@ public class Compiler implements ICompiler {
 		LpdParser.Result result = LpdParser.parse(this.script);
 		if (!result.getErrors().isEmpty()) {
 			throw syntaxError(result.getErrors());
+		}
+		if (getNode() != null) {
+			List<LpdDiagnostic> numbers = LpdChecker.numbers(this.script, getNode());
+			if (!numbers.isEmpty()) {
+				this.index = numbers.get(0).getStart() + 1;
+				String message = numbers.get(0).getMessage();
+				throw new ScriptException(this.ssbnnode == null ? message : LpdDiagnostic.inTable(getNode().getName(), message));
+			}
 		}
 		LpdTree.Script tree = result.getScript();
 		this.tempTable.setScriptBeginIndex(tree.start);
