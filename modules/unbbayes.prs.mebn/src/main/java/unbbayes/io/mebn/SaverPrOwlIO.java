@@ -87,6 +87,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	
 	/* Constants */
 	public static final String SCOPE_SEPARATOR = ".";
+
+	/** The mark of a resident node that stands for a number (#2595); its type is in the .ubf file. */
+	static final String IS_NUMBER = "isNumber";
 	public static final String NUMBER_SEPARATOR = "_"; 
 	public static final String META_ENTITY_SUFIX = "_Label"; 
 	public static final String DECLARATIVE_DISTRO_SUFIX = "_Table"; 
@@ -702,6 +705,11 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			/* has possible values */
     			Debug.println("Verifying possible values");
     			saveResidentPossibleValues(domainResIndividual, residentNode); 	        
+    			if (residentNode.getNumber() != null || residentNode.isNumberWithoutType()) {
+    				// no states: MEBN 1.25.0 and older then refuse a question, and never answer it wrongly (#2595)
+    				OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(IS_NUMBER);
+    				domainResIndividual.setPropertyValue(isNumber != null ? isNumber : owlModel.createOWLDatatypeProperty(IS_NUMBER), Boolean.TRUE);
+    			}
     			
     			/* has Input Instance */
     			Debug.println("Verifying input instances");

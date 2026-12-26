@@ -1227,6 +1227,9 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 						+ individualTwo.getBrowserText());
 			}
 
+			OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(SaverPrOwlIO.IS_NUMBER);
+			domainResidentNode.setNumberWithoutType(isNumber != null && Boolean.TRUE.equals(individualOne.getPropertyValue(isNumber)));
+
 			/* -> hasPossibleValues */
 			{
 				// a state's mark names the node as the file does: SaverPrOwlIO writes it with a prefix, older files have none (#3293)

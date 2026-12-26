@@ -102,7 +102,10 @@ public class UbfIO implements MebnIO {
 	};
 	
 	
-	public static final double ubfVersion = 0.04;
+	/** The newest version that this reader opens: 0.05 has numbers (#2595). A model without a number is saved as 0.04, as before. */
+	public static final double ubfVersion = 0.05;
+	
+	private static final double VERSION_WITHOUT_NUMBERS = 0.04;
 	
 	public static final String FILE_EXTENSION = "ubf";
 	
@@ -211,6 +214,15 @@ public class UbfIO implements MebnIO {
 		} finally {
 			st.parseNumbers();
 		}
+	}
+	
+	/** @return what the line has after its declarator, in quotation marks or a whole number; null if it has nothing */
+	private static String readValue(StreamTokenizer st) throws IOException {
+		if (!nextInLine(st)) {
+			st.pushBack();
+			return null;
+		}
+		return st.ttype == StreamTokenizer.TT_NUMBER ? Long.toString((long) st.nval) : st.sval;
 	}
 	
 	/** @return the name as {@link #readNames(StreamTokenizer)} reads it; the versions before 1.26.0 skip one in quotation marks */
@@ -649,6 +661,7 @@ public class UbfIO implements MebnIO {
 		int inputNodeIndex = 0;
 		int contextNodeIndex = 0;
 		int ordinaryVariableIndex = 0;
+		NumberLines numbers = new NumberLines();
 		while (st.nextToken() != st.TT_EOF ) {
 			//System.out.println(">> Read (str)" + st.sval + " from UBF");
 			//System.out.println(">> Read (number)" + st.nval + " from UBF");
@@ -779,8 +792,16 @@ public class UbfIO implements MebnIO {
 					orderStates(((IResidentNode)node).getPossibleValueLinkList(), names);
 				}
 			}
+			if (NumberLines.isDeclarator(st.sval)) {
+				String declarator = st.sval;
+				String value = readValue(st);
+				if (node instanceof ResidentNode && value != null) {
+					numbers.add((ResidentNode) node, declarator, value);
+				}
+			}
 				
 		} // while not EOF
+		numbers.apply(mfrag, resource);
 	}
 	
 
@@ -812,10 +833,37 @@ public class UbfIO implements MebnIO {
 	 */
 	public void save(File output, Graph net) throws IOException {
 		askedToCheckSteps = false;
+		refuseNumbersInOtherFormats((MultiEntityBayesianNetwork) net);
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		((MultiEntityBayesianNetwork)net).markSaved(); // here, because the PR-OWL 2 formats have a saveMebn of their own
 		if (!askedToCheckSteps) { // the same goes for this
 			askToCheckSteps((MultiEntityBayesianNetwork) net);
+		}
+	}
+
+	/**
+	 * The PR-OWL 2 formats have a saveMebn of their own, which would save a number as a node without states. This is here so that it also
+	 * holds for the PR-OWL 2 plug-ins that are older than numbers (#2595).
+	 */
+	private void refuseNumbersInOtherFormats(MultiEntityBayesianNetwork mebn) throws IOException {
+		try {
+			if (getClass().getMethod("saveMebn", File.class, MultiEntityBayesianNetwork.class).getDeclaringClass() != UbfIO.class) {
+				refuseNumbers(mebn);
+			}
+		} catch (NoSuchMethodException e) {
+			throw new IllegalStateException(e); // this class has it
+		}
+	}
+
+	/**
+	 * For a file format that can't hold a number: call it before anything is written.
+	 * @throws IOException if a node stands for a number; the message names the nodes and says what keeps them
+	 */
+	public static void refuseNumbers(MultiEntityBayesianNetwork mebn) throws IOException {
+		List<String> names = NumberLines.numbers(mebn);
+		if (!names.isEmpty()) {
+			throw new IOException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)));
 		}
 	}
 
@@ -869,7 +917,9 @@ public class UbfIO implements MebnIO {
 		
 		// use PR-OWL loader if this file is a .owl instead of .ubf
 		if (file.getName().toLowerCase().endsWith("."+this.PROWL_EXTENSION.toLowerCase())) {
-			return this.prowlIO.loadMebn(file);
+			MultiEntityBayesianNetwork alone = this.prowlIO.loadMebn(file);
+			NumberLines.noticeMissingTypes(alone, resource);
+			return alone;
 		}
 
 //		GUICommand cancelCommand = new GUICommand(){
@@ -1011,7 +1061,7 @@ public class UbfIO implements MebnIO {
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
 		out.println(this.getToken("CommentInitiator") + HAS_END_LINE);
 		out.println(this.getToken("VersionDeclarator") 
-				  + this.getToken("AttributionSeparator") + this.ubfVersion);
+				  + this.getToken("AttributionSeparator") + (NumberLines.numbers(mebn).isEmpty() ? VERSION_WITHOUT_NUMBERS : ubfVersion));
 		out.println(this.getToken("PrOwlFileDeclarator")				  
 				  + this.getToken("AttributionSeparator") 
 				  + this.getToken("Quote")
@@ -1089,6 +1139,7 @@ public class UbfIO implements MebnIO {
 							}
 						}
 						out.println(); // finish listing the order of the possible values with a line feed
+						NumberLines.write(out, node);
 					}
 				}	
 			}
