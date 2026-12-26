@@ -49,6 +49,11 @@ public final class NumberOrStates {
 		return NumericNodes.isNumber(node) && DistributionText.hasBins(NumericNodes.part(node).getDistribution());
 	}
 
+	/** @return whether the node is a number whose number of steps can be chosen: no other node has a column for each */
+	public static boolean canChangeSteps(Node node) {
+		return NumericNodes.isNumber(node) && !hasShares(node) && node.getChildren().stream().noneMatch(child -> depends(child, node));
+	}
+
 	/** @return whether the child's table has numbers that differ from one state of this parent to another */
 	public static boolean depends(Node child, Node parent) {
 		if (!(child instanceof ProbabilisticNode) || NumericNodes.isCalculated(child)) {

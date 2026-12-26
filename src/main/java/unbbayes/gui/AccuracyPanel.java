@@ -12,6 +12,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -27,6 +28,7 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericTables;
 
 /**
  * In how many steps UnBBayes calculates a number (issue #2804, design page "Numeric nodes", <i>Accuracy</i>). Nobody has to open it.
@@ -44,16 +46,19 @@ final class AccuracyPanel extends JPanel {
 	private final transient ProbabilisticNode node;
 	/** makes the change, and gives null or why nothing was changed */
 	private final transient IntFunction<String> change;
+	/** whether a node with a table of its own can get lines with limits, which don't hold the steps */
+	private final transient Predicate<Node> canHaveLimits;
 	private final JLabel title = new JLabel(" ");
 	private final JTextField steps = new JTextField(5);
 	private final JTextArea sentence = new JTextArea(" ");
 	/** what the field showed when nothing was typed yet */
 	private String shown;
 
-	AccuracyPanel(ProbabilisticNode node, IntFunction<String> change) {
+	AccuracyPanel(ProbabilisticNode node, IntFunction<String> change, Predicate<Node> canHaveLimits) {
 		super(new BorderLayout());
 		this.node = node;
 		this.change = change;
+		this.canHaveLimits = canHaveLimits;
 		title.setName("accuracyTitle");
 		steps.setName("steps");
 		steps.addActionListener(e -> commit());
@@ -101,8 +106,7 @@ final class AccuracyPanel extends JPanel {
 		if (part == null || part.getEdges() == null) {
 			return; // it has states since then
 		}
-		List<String> holding = node.getChildren().stream().filter(child -> NumberOrStates.depends(child, node)).map(Node::getName)
-				.collect(Collectors.toList());
+		List<Node> holding = node.getChildren().stream().filter(child -> NumberOrStates.depends(child, node)).collect(Collectors.toList());
 		boolean shares = NumberOrStates.hasShares(node);
 		int now = part.getEdges().getBinCount();
 		shown = String.valueOf(shares ? now : part.getWantedBins());
@@ -112,15 +116,19 @@ final class AccuracyPanel extends JPanel {
 		if (shares) {
 			texts.add(GraphPane.text("accuracyShares", node.getName()));
 		} else if (!holding.isEmpty()) {
-			texts.add(holding.size() == 1 ? GraphPane.text("accuracyHeldByOne", holding.get(0))
-					: GraphPane.text("accuracyHeldBySeveral", NumberEditing.together(holding)));
+			String names = NumberEditing.together(holding.stream().map(Node::getName).collect(Collectors.toList()));
+			texts.add(GraphPane.text(holding.size() == 1 ? "accuracyHeldByOne" : "accuracyHeldBySeveral", names));
+			if (holding.stream().allMatch(canHaveLimits)) {
+				texts.add(holding.size() == 1 ? GraphPane.text("accuracyFreeOne", names) : DistributionPanel.word("accuracyFreeSeveral"));
+			}
 		} else {
 			texts.add(DistributionPanel.word("accuracyRuler")); // what to do with the field, where it can change
 		}
 		if (!shares && now != part.getWantedBins()) {
 			texts.add(GraphPane.text(now > part.getWantedBins() ? "accuracyMore" : "accuracyFewer", node.getName(), String.valueOf(now)));
 		}
-		say(GraphPane.text("accuracySize", NumberFormat.getIntegerInstance().format(node.getProbabilityFunction().tableSize())), false,
+		int size = node.getProbabilityFunction().tableSize();
+		say(size == 1 ? DistributionPanel.word("accuracySizeOne") : GraphPane.text("accuracySize", NumberFormat.getIntegerInstance().format(size)), false,
 				String.join(" ", texts));
 	}
 
@@ -133,12 +141,26 @@ final class AccuracyPanel extends JPanel {
 		shown = typed; // it isn't tried twice, for example when the focus leaves after Enter
 		int wanted = typed.matches("[0-9]{1,9}") ? Integer.parseInt(typed) : 0;
 		String wrong = wanted > 0 && wanted <= MOST ? change.apply(wanted)
-				: GraphPane.text("accuracyTypeSteps", NumberFormat.getIntegerInstance().format(MOST));
+				: GraphPane.text("accuracyTypeSteps", String.valueOf(MOST));
 		if (wrong == null) {
 			showSteps();
 		} else {
-			say("! " + wrong, true, GraphPane.text("accuracyStill", node.getName(), String.valueOf(node.getNumericPart().getEdges().getBinCount())));
+			String still = GraphPane.text("accuracyStill", node.getName(), String.valueOf(node.getNumericPart().getEdges().getBinCount()));
+			int fit = getMostThatFit();
+			say("! " + wrong, true, wanted > fit && wanted <= MOST ? still + " " + GraphPane.text("accuracyFit", String.valueOf(fit)) : still);
 		}
+	}
+
+	/** @return with how many steps this node's table and those below it are within the limit; each has the same size for every step */
+	private int getMostThatFit() {
+		double now = node.getNumericPart().getEdges().getBinCount();
+		double largest = node.getProbabilityFunction().tableSize() / now;
+		for (Node child : node.getChildren()) {
+			if (child instanceof ProbabilisticNode) {
+				largest = Math.max(largest, ((ProbabilisticNode) child).getProbabilityFunction().tableSize() / now);
+			}
+		}
+		return (int) Math.min(MOST, Math.floor(NumericTables.getMaxCells() / largest));
 	}
 
 	private void say(String about, boolean wrong, String more) {

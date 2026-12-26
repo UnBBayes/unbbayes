@@ -11,6 +11,7 @@ import java.awt.Container;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.actions.CaseLines;
 import unbbayes.draw.UShape;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
@@ -43,7 +45,7 @@ import unbbayes.prs.bn.numeric.ParentTypes;
 @RunWith(EdtTestSupport.OnEdt.class)
 public class AccuracyPanelTest {
 
-	private static final String RULER = "UnBBayes calculates with numbers in steps, like a ruler. More steps are closer and take longer.";
+	private static final String RULER = "UnBBayes calculates with numbers in steps, like a ruler. With more steps, the answers are closer and take longer.";
 
 	private NetworkWindow window;
 	private GraphPane pane;
@@ -195,7 +197,7 @@ public class AccuracyPanelTest {
 		openAccuracy();
 		for (String wrong : new String[] { "", "0", "-3", "2.5", "many", "1001", "99999999999" }) {
 			type("steps", wrong);
-			assertEquals("! Type a whole number from 1 to 1,000.", text("accuracyTitle"));
+			assertEquals("! Type a whole number from 1 to 1000.", text("accuracyTitle"));
 			assertEquals("Temperature still has 8 steps.", text("accuracySentence"));
 			assertEquals(wrong, text("steps"));
 			assertNotNull(((JComponent) find("steps")).getClientProperty("JComponent.outline"));
@@ -213,7 +215,7 @@ public class AccuracyPanelTest {
 		openAccuracy();
 		type("steps", "101");
 		assertEquals("! Temperature is too large to calculate: 101 numbers. The limit is 100.", text("accuracyTitle"));
-		assertEquals("Temperature still has 8 steps.", text("accuracySentence"));
+		assertEquals("Temperature still has 8 steps. Up to 50 fit.", text("accuracySentence"));
 		assertEquals(8, temperature.getStatesSize());
 		type("steps", "100");
 		assertEquals("! Alarm is too large to calculate: 200 numbers. The limit is 100.", text("accuracyTitle"));
@@ -228,8 +230,11 @@ public class AccuracyPanelTest {
 		table().setValue(1, 0);
 		openAccuracy();
 		assertFalse(find("steps").isEnabled());
-		assertEquals("Alarm has its own table with a column for each step, so the steps can't change. Edit the table of Alarm first.",
+		assertEquals("Alarm has its own table with a column for each step, so the steps can't change. They can if you choose By limits in Alarm.",
 				text("accuracySentence"));
+		table().setValue(1, 0.5f); // more than 1 in this column, so there are no lines for it
+		openAccuracy();
+		assertEquals("Alarm has its own table with a column for each step, so the steps can't change.", text("accuracySentence"));
 	}
 
 	@Test
@@ -285,6 +290,30 @@ public class AccuracyPanelTest {
 		assertEquals(Arrays.asList("on", "off"), StepNames.of(alarm));
 	}
 
+	/** What somebody typed stays, and an end without another beside it, where there is no step to measure with. */
+	@Test
+	public void endsThatAreNotRounded() {
+		change(temperature, NumericType.real(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY), "normal(0.0198765, 0.0338)", 2);
+		double end = temperature.getNumericPart().getEdges().getEdge(1);
+		assertEquals("not 0", 0.0198765, end, 0.001);
+		String exact = CaseLines.write(end, Locale.getDefault());
+		assertEquals(Arrays.asList("below " + exact, "from " + exact + " up"), StepNames.of(temperature));
+		change(temperature, NumericType.real(900.125, 1100.375), "truncate(normal(1013, 10), 900.125, 1100.375)", 8);
+		select(alarm);
+		((javax.swing.AbstractButton) find("addLimit")).doClick();
+		type("limit0", "1013.25");
+		String names = StepNames.of(temperature).toString();
+		assertTrue(names, names.contains(" to 1013.25, 1013.25 to "));
+		assertTrue(names, names.startsWith("[900.125 to ") && names.endsWith(" to 1100.375]"));
+	}
+
+	@Test
+	public void oneStep() {
+		openAccuracy();
+		type("steps", "1");
+		assertEquals("1 number to calculate", text("accuracyTitle"));
+	}
+
 	@Test
 	public void theHeadingsOfOnesOwnTable() {
 		table().setValue(0, 1);
@@ -295,6 +324,9 @@ public class AccuracyPanelTest {
 		assertEquals("87 to 200", cells.getColumnModel().getColumn(8).getHeaderValue());
 		int width = cells.getFontMetrics(cells.getTableHeader().getFont()).stringWidth("87 to 200");
 		assertTrue("the heading isn't cut", cells.getColumnModel().getColumn(1).getPreferredWidth() > width);
+		java.awt.Font bold = cells.getTableHeader().getFont().deriveFont(java.awt.Font.BOLD);
+		assertTrue("nor the name of the node above",
+				cells.getColumnModel().getColumn(0).getPreferredWidth() > cells.getFontMetrics(bold).stringWidth("Temperature"));
 		assertEquals("the names of the states stay", "0..", temperature.getStateAt(0).substring(0, 3));
 	}
 }

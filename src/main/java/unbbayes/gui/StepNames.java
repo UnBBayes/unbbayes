@@ -18,8 +18,8 @@ import unbbayes.prs.bn.numeric.BinEdges;
  */
 public final class StepNames {
 
-	/** a value with this many digits or fewer may be a limit that somebody typed, so it stays as it is */
-	private static final int TYPED = 4;
+	/** a value with this many digits or fewer is short already, so it stays as it is */
+	private static final int SHORT = 4;
 
 	private StepNames() {
 	}
@@ -49,14 +49,22 @@ public final class StepNames {
 				: Double.isInfinite(high) ? GraphPane.text("limitsFrom", from) : GraphPane.text("limitsTo", from) + " " + to;
 	}
 
-	/** @return the end with as few digits as tell it from the ends beside it: less than a tenth of a step away from where it is */
+	/**
+	 * @return the end with as few digits as tell it from the ends beside it: less than a tenth of a step away from where it is. An end
+	 *         that somebody typed, as a limit or for the scale, stays as it is; so does one with no other end beside it, because there is
+	 *         no step to measure with.
+	 */
 	private static String rounded(BinEdges edges, int end) {
 		double value = edges.getEdge(end);
-		if (Double.isInfinite(value) || new BigDecimal(String.valueOf(value)).stripTrailingZeros().precision() <= TYPED) {
+		if (edges.getOrigin(end) != BinEdges.Origin.AUTOMATIC
+				|| new BigDecimal(String.valueOf(value)).stripTrailingZeros().precision() <= SHORT) {
 			return write(value);
 		}
 		double step = Math.min(end == 0 ? Double.POSITIVE_INFINITY : value - edges.getEdge(end - 1),
 				end == edges.getBinCount() ? Double.POSITIVE_INFINITY : edges.getEdge(end + 1) - value);
+		if (Double.isInfinite(step)) {
+			return write(value);
+		}
 		BigDecimal exact = new BigDecimal(value);
 		for (int places = 0; places < 17; places++) {
 			BigDecimal round = exact.setScale(places, RoundingMode.HALF_EVEN);

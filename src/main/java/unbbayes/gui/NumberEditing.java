@@ -296,8 +296,13 @@ class NumberEditing {
 	/** @return the tab <i>Accuracy</i> for the node of {@link #setNode}, which must be {@link #isEditableNumber} */
 	JComponent buildAccuracy() {
 		final ProbabilisticNode shown = (ProbabilisticNode) node;
-		accuracy = new AccuracyPanel(shown, steps -> changeSteps(shown, steps));
+		accuracy = new AccuracyPanel(shown, steps -> changeSteps(shown, steps), this::canHaveLimits);
 		return accuracy;
+	}
+
+	/** @return whether <i>By limits</i> can be chosen for this node with a table of its own */
+	private boolean canHaveLimits(Node node) {
+		return isFor(node) && TableLines.of((ProbabilisticNode) node, parentsOf(node), Locale.getDefault()).getObstacle() == null;
 	}
 
 	/** The panels are built again for each tab, so this remembers which one the user looks at. */
@@ -625,12 +630,17 @@ class NumberEditing {
 
 	/** @return the first few of these names: A, B and C */
 	static String together(List<String> all) {
-		List<String> names = new ArrayList<String>(all.subList(0, Math.min(all.size(), NAMED_CHILDREN)));
-		if (all.size() > NAMED_CHILDREN) {
+		return together(all, "conditionAnd", NAMED_CHILDREN);
+	}
+
+	/** @param word the key of the word before the last name */
+	static String together(List<String> all, String word, int most) {
+		List<String> names = new ArrayList<String>(all.subList(0, Math.min(all.size(), most)));
+		if (all.size() > most) {
 			return String.join(", ", names) + " \u2026";
 		}
 		String last = names.remove(names.size() - 1);
-		return names.isEmpty() ? last : String.join(", ", names) + " " + resource.getString("conditionAnd") + " " + last;
+		return names.isEmpty() ? last : String.join(", ", names) + " " + resource.getString(word) + " " + last;
 	}
 
 	/** The marks change before and after the edit, because the panel is built again in the middle of it. */

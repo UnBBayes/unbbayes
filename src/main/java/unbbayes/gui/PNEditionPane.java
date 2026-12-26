@@ -7,6 +7,7 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
@@ -915,6 +916,11 @@ public class PNEditionPane extends JPanel {
 		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
 		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
 		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(names.getPreferredWidth());
+		    } else if (tableOwner.getParents().stream().anyMatch(NumericNodes::isNumber)) { // the other headings aren't cut either
+		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
+		    	fitNodeNames(names, headerValues, cornerTable);
+		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
+		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(names.getPreferredWidth());
 		    }
 	
 //	    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(10);
@@ -955,6 +961,9 @@ public class PNEditionPane extends JPanel {
 //			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
 			if (NumericNodes.isNumber(tableOwner)) {
 				fitFirstColumn(table.getTable());
+			} else if (tableOwner.getParents().stream().anyMatch(NumericNodes::isNumber)) {
+				TableColumn names = table.getTable().getColumnModel().getColumn(0);
+				fitNodeNames(names, Collections.singletonList(names.getHeaderValue()), table.getTable().getTableHeader());
 			}
 		}
 		
@@ -1263,6 +1272,13 @@ public class PNEditionPane extends JPanel {
 					+ cells.getColumnModel().getColumnMargin());
 		}
 		names.setPreferredWidth(width);
+	}
+
+	/** Makes the first column wide enough for the names of the nodes above, but at most twice as wide as it was (issue #2804). */
+	private static void fitNodeNames(TableColumn column, List<Object> names, JComponent shownIn) {
+		FontMetrics font = shownIn.getFontMetrics(shownIn.getFont().deriveFont(Font.BOLD));
+		int width = names.stream().mapToInt(name -> font.stringWidth(String.valueOf(name))).max().orElse(0) + UIScale.scale(20);
+		column.setPreferredWidth(Math.max(column.getPreferredWidth(), Math.min(width, 2 * column.getPreferredWidth())));
 	}
 
 	/** Makes the columns wide enough for the ends of a number's step (issue #2804): the same width for all, so that they stay easy to compare. */
