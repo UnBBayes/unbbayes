@@ -117,6 +117,9 @@ public class SSBNWarning {
 					counted.addAll(each.links.keySet());
 				}
 			}
+			if (node.getSearch() != null && !node.isWithoutInfluence()) {
+				counted.addAll(node.getSearch().unknown);
+			}
 		}
 		List<SSBNWarning> out = new ArrayList<SSBNWarning>();
 		add(LINK_LEFT_OUT, leftOut, out);

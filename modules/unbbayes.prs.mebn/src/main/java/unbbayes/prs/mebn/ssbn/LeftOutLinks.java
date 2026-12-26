@@ -63,6 +63,9 @@ final class LeftOutLinks {
 		Map<String, List<String>> entities = new HashMap<String, List<String>>();
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
 			ssbn.stopIfCancelled();
+			if (node.getSearch() != null) {
+				continue; // nothing was left out
+			}
 			List<OVInstance> arguments = new ArrayList<OVInstance>();
 			for (int i = 0; i < node.getOvArray().length; i++) {
 				arguments.add(OVInstance.getInstance(node.getOvArray()[i], node.getEntityArray()[i]));

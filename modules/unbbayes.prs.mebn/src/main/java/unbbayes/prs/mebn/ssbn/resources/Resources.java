@@ -116,6 +116,8 @@ public class Resources extends ListResourceBundle {
 		{"TooManySteps","{0} can''t be calculated. It would have {1} steps, and the limit is {2} (system property {3}). What helps: give {4} 32 steps."},
 		{"TooManyLinks","{0} can''t be calculated: there are more than {2} combinations of the links that nobody observed ({1}). A finding on one of them helps."},
 		{"LinkNeedsLaskey","{0} can''t be calculated with this method: {1} is unknown. Choose Laskey''s method, or enter {1} as a finding."},
+		{"SearchHelperNone", "doesn't count"},
+		{"SearchHelperDescription", "Says whether {0} counts for {1}, and if so, its state."},
 		{"LinkCycle","{0} is unknown, and {1} would depend on itself through it. MEBN can''t calculate that. Enter {0} as a finding."},
 		{"LinkAndUncertainCondition","{0} can''t be calculated: nobody observed the link {1}, and nobody observed what the condition {2} needs. MEBN can''t combine both. Enter one of them as a finding, or turn off the option for uncertain conditions."},
 		{"InLinkCase","If {0}: {1}"},

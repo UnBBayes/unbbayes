@@ -250,6 +250,10 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		node.setMFragInstance(mFragInstance); 
 		
 		//Evaluate the mFragInstances and create its nodes.
+		if (evaluateNodeWithSearch(node)) { // #4183
+			node.setFinished(true);
+			return;
+		}
 		List<LinkCases.Case> cases = linkCases(node, new LinkedHashMap<LinkCases.Link, Entity>(), getArguments(node)); // #4173
 		if (cases.size() == 1 && cases.get(0).links.isEmpty()) {
 			evaluateMFragInstance(mFragInstance, node);
@@ -440,6 +444,131 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		return cases;
 	}
 
+	/** The most questions about a search that the knowledge base is asked for one node. */
+	private static final long MAX_SEARCH = 100000;
+	private final Map<LinkCases.Link, Boolean> openLinks = new java.util.HashMap<LinkCases.Link, Boolean>();
+	private final Map<String, List<String>> entitiesOfType = new java.util.HashMap<String, List<String>>();
+
+	private List<String> entities(String type) {
+		return entitiesOfType.computeIfAbsent(type, kb::getEntityByType);
+	}
+
+	/** @return whether a condition has to search for links that nobody knows */
+	private boolean isSearchOpen(SimpleSSBNNode node) {
+		java.util.Set<LinkCases.Link> open = new java.util.LinkedHashSet<LinkCases.Link>();
+		LinkCases.searched(node.getResidentNode().getMFrag(), getArguments(node), kb, this::entities, openLinks, open);
+		return !open.isEmpty();
+	}
+
+	/**
+	 * Makes the parents that a search through unknown links can find, each with the links that decide whether it counts, and with these links as parents.
+	 * @return false if there is no such search, or one that this can't do yet. Then the unknown links are left out, and the user is told
+	 */
+	private boolean evaluateNodeWithSearch(SimpleSSBNNode node) throws ImplementationRestrictionException, SSBNNodeGeneralException {
+		ResidentNode resident = node.getResidentNode();
+		if (resident.getNumber() != null || resident.isToLimitQuantityOfParentsInstances() || isSimpleContextUncertaintyEnabled(getSSBN()) || !isSearchOpen(node)) {
+			return false;
+		}
+		for (ContextNode condition : resident.getMFrag().getContextNodeList()) {
+			if (condition.getFormulaTree() != null && hasQuantifier(condition.getFormulaTree())) {
+				return false;
+			}
+		}
+		Map<ResidentNode, List<List<OrdinaryVariable>>> wanted = new LinkedHashMap<ResidentNode, List<List<OrdinaryVariable>>>();
+		InputNode before = null;
+		for (ResidentNode parent : resident.getResidentNodeFatherList()) {
+			if (!parent.equals(resident)) {
+				wanted.computeIfAbsent(parent, key -> new ArrayList<List<OrdinaryVariable>>()).add(parent.getOrdinaryVariableList());
+			}
+		}
+		for (InputNode input : resident.getParentInputNodesList()) {
+			ResidentNode parent = input.getResidentNodePointer().getResidentNode();
+			if (parent.equals(resident) && input.getArgumentList().stream().anyMatch(each -> each.getOVariable().getValueType().hasOrder())) {
+				before = input;
+			} else {
+				wanted.computeIfAbsent(parent, key -> new ArrayList<List<OrdinaryVariable>>())
+						.add(java.util.Arrays.asList(input.getResidentNodePointer().getOrdinaryVariableArray()));
+			}
+		}
+		if (wanted.isEmpty() || wanted.keySet().stream().anyMatch(parent -> parent.getNumber() != null)) {
+			return false;
+		}
+		List<SearchedLinks.Found> found;
+		try {
+			found = SearchedLinks.of(resident.getMFrag(), getArguments(node), kb, this::entities, MAX_SEARCH, () -> {
+				ssbn.stopIfCancelled();
+				return false;
+			});
+		} catch (SearchedLinks.TooManyException | LinkCases.TooManyException e) {
+			return false;
+		}
+		if (found.stream().allMatch(SearchedLinks.Found::isSure)) {
+			return false;
+		}
+		for (SearchedLinks.Found each : found) {
+			for (SearchedLinks.Way way : each.ways) {
+				if (wanted.values().stream().anyMatch(names -> names.stream().anyMatch(variables -> !way.values.keySet().containsAll(variables)))) {
+					return false; // no condition says what the variable is
+				}
+			}
+		}
+		setFinding(node);
+		MFragInstance instance = newMFragInstance(node);
+		instance.setEvaluated(true);
+		node.setMFragInstance(instance);
+		NodeSearch search = new NodeSearch();
+		SimpleSSBNNode step = before == null ? null : createRecursiveParents(node, node.getOvArray(), node.getEntityArray(), before, true);
+		for (SearchedLinks.Found each : found) {
+			for (SearchedLinks.Way way : each.isSure() ? each.ways.subList(0, 1) : each.ways) {
+				Map<SimpleSSBNNode, String> links = new LinkedHashMap<SimpleSSBNNode, String>();
+				if (!each.isSure()) {
+					for (Map.Entry<LinkCases.Link, Entity> link : way.links.entrySet()) {
+						search.unknown.add(link.getKey());
+						links.put(parent(node, link.getKey().node, link.getKey().arguments, link.getKey()), link.getValue().getName());
+					}
+				}
+				for (Map.Entry<ResidentNode, List<List<OrdinaryVariable>>> parent : wanted.entrySet()) {
+					boolean inside = parent.getKey().getMFrag() == resident.getMFrag();
+					for (List<OrdinaryVariable> variables : parent.getValue()) {
+						List<String> arguments = new ArrayList<String>();
+						variables.forEach(variable -> arguments.add(way.values.get(variable)));
+						LinkCases.Link reason = way.links.isEmpty() ? null : way.links.keySet().iterator().next();
+						SimpleSSBNNode made = parent(node, parent.getKey(), arguments, reason);
+						if (made != null) {
+							if (!inside) {
+								made.setOVArrayForMFrag(resident.getMFrag(), variables.toArray(new OrdinaryVariable[0]));
+							}
+							search.add(made, inside ? null : variables, links);
+						}
+					}
+				}
+				if (step != null) {
+					search.add(step, before.getOrdinaryVariableList(), links);
+				}
+			}
+		}
+		node.setSearch(search);
+		return true;
+	}
+
+	/** @return the parent, or null if it would be the node itself and no unknown link leads there */
+	private SimpleSSBNNode parent(SimpleSSBNNode node, ResidentNode resident, List<String> arguments, LinkCases.Link link) throws SSBNNodeGeneralException {
+		SimpleSSBNNode parent = SimpleSSBNNode.getInstance(resident);
+		for (int i = 0; i < arguments.size(); i++) {
+			OrdinaryVariable variable = resident.getOrdinaryVariableList().get(i);
+			parent.setEntityForOv(variable, LiteralEntityInstance.getInstance(arguments.get(i), variable.getValueType()));
+		}
+		parent = addNodeToMFragInstance(node, parent);
+		if (parent == null && link != null) {
+			throw new SSBNNodeGeneralException(java.text.MessageFormat.format(RESOURCE.getString("LinkCycle"), link, node.getShortName()));
+		}
+		return parent;
+	}
+
+	private static boolean hasQuantifier(NodeFormulaTree part) {
+		return part.getTypeNode() == unbbayes.prs.mebn.context.EnumType.QUANTIFIER_OPERATOR || part.getChildren().stream().anyMatch(BuilderStructureImpl::hasQuantifier);
+	}
+
 	/** Makes the parents of a node for each combination of its unknown links, with the links as parents too. */
 	private void evaluateNodeWithLinks(SimpleSSBNNode node, List<LinkCases.Case> cases) throws ImplementationRestrictionException, SSBNNodeGeneralException {
 		setFinding(node);
@@ -541,6 +670,9 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	}
 
 	private boolean hasLinks(SimpleSSBNNode node) {
+		if (node.getSearch() != null || isSearchOpen(node)) {
+			return true;
+		}
 		return LinkCases.has(node.getResidentNode().getMFrag(), getArguments(node), kb);
 	}
 
