@@ -38,13 +38,20 @@ public class LoadWarningResources extends ListResourceBundle {
 		{"dne.kind.readAsChance", "Node {0} has kind = {1}, which UnBBayes does not know (older versions of"
 				+ " Netica write ASSUME): it was loaded as a chance node, and saving the file writes it as one"
 				+ " (kind = NATURE)."},
-		{"dne.probs.missing", "Node {0} has no probability table in the file (no \"probs\"): its table was"
-				+ " left empty, please fill it in before compiling the network."},
+		{"dne.probs.missing", "The file has no probability table for {0,choice,1#node {1}|1<{0} nodes: {1}}. As in Netica, all"
+				+ " states of such a node are equally likely."},
+		{"dne.equation.only", "{0,choice,1#Node {1} has an equation and no table|1<{0} nodes have an equation and no table: {1}}."
+				+ " UnBBayes does not read equations and gave all states the same probability, which is not what Netica calculates."
+				+ " Fill in {0,choice,1#its table|1<their tables} before you use the answers."},
 		{"dne.ranges.leftOut", "{0,choice,1#Node {1} has names for its states and also number ranges.|1<{0} nodes have names for"
 				+ " their states and also number ranges: {1}.} UnBBayes uses the names and leaves the ranges out. Saving the file does"
 				+ " not write them.{2,choice,0#|0< The number of names and the number of ranges differ in: {3}.}"},
-		{"dne.evidence.leftOut", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes does not read it, so the"
-				+ " answers do not count it. Saving the file does not write it."},
+		{"dne.evidence.leftOut", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. Opening the file does not enter"
+				+ " it, so the answers do not count it. Saving the file does not write it."},
+		{"dne.evidence.entered", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes enters it when the network"
+				+ " is compiled for the first time, so the answers count it. Saving the file does not write it."},
+		{"dne.evidence.notUsed", "UnBBayes cannot use this evidence of the file: {1}. It is not a state of the node, a number in one of"
+				+ " its ranges, or a likelihood for each state, so the answers do not count it. Saving the file does not write it."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "The node hierarchy was written by an older version without escapes:"

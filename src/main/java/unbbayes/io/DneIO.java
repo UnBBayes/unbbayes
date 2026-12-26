@@ -117,9 +117,20 @@ public class DneIO implements BaseIO {
 	private final List<String> nodesWithOtherCount = new ArrayList<String>();
 	private int rangesLine;
 
-	/** Nodes whose evidence was left out (#4118). */
-	private final List<String> nodesWithEvidence = new ArrayList<String>();
+	/** The evidence of the file, which this reader doesn't enter (#4119), with a weight for each state. */
+	private final Map<Node, float[]> evidenceWeights = new LinkedHashMap<Node, float[]>();
 	private int evidenceLine;
+	private FileEvidence evidence = FileEvidence.none();
+	/** Evidence that can't be used, such as "Age = 15" if no range has this number, and the first node with it. */
+	private final List<String> evidenceNotUsed = new ArrayList<String>();
+	private String nodeNotUsed;
+	private int notUsedLine;
+
+	/** Chance nodes without a table, whose states got equal probabilities (#4140): those without an equation, and those with one. */
+	private final List<String> nodesWithoutTable = new ArrayList<String>();
+	private final List<String> nodesWithEquationOnly = new ArrayList<String>();
+	private int withoutTableLine;
+	private int equationOnlyLine;
 
 	/** Line of the "node" declaration being loaded, for its warnings (#120). */
 	private int nodeDeclarationLine = 0;
@@ -270,7 +281,11 @@ public class DneIO implements BaseIO {
 		this.ignoredBlockLines.clear();
 		this.nodesWithRangesLeftOut.clear();
 		this.nodesWithOtherCount.clear();
-		this.nodesWithEvidence.clear();
+		this.evidenceWeights.clear();
+		this.evidence = FileEvidence.none();
+		this.evidenceNotUsed.clear();
+		this.nodesWithoutTable.clear();
+		this.nodesWithEquationOnly.clear();
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
 		this.lineno = 1;
 		Reader r = new StringReader(this.normalizeStrings(this.readText(input)));
@@ -338,6 +353,7 @@ public class DneIO implements BaseIO {
 		
 		this.reportIgnoredBlocks();
 		this.reportLeftOut();
+		this.reportWithoutTable();
 	}	
 
 	/**
@@ -348,6 +364,12 @@ public class DneIO implements BaseIO {
 	 */
 	public List<LoadWarning> getLoadWarnings() {
 		return Collections.unmodifiableList(this.loadWarnings);
+	}
+
+	/** The evidence that the last file was saved with (#4119). It isn't in the network. */
+	@Override
+	public FileEvidence getEvidence() {
+		return this.evidence;
 	}
 
 	/**
@@ -382,10 +404,30 @@ public class DneIO implements BaseIO {
 					this.rangesLine, ranges, String.join(", ", this.nodesWithRangesLeftOut), this.nodesWithOtherCount.size(),
 					String.join(", ", this.nodesWithOtherCount)));
 		}
-		int evidence = this.nodesWithEvidence.size();
-		if (evidence > 0) {
-			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_LEFT_OUT, evidence == 1 ? this.nodesWithEvidence.get(0) : null,
-					this.evidenceLine, evidence, String.join(", ", this.nodesWithEvidence)));
+		this.evidence = new FileEvidence(this.evidenceWeights);
+		List<String> nodes = new ArrayList<String>();
+		this.evidenceWeights.keySet().forEach(node -> nodes.add(node.getName()));
+		if (!nodes.isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_LEFT_OUT, nodes.size() == 1 ? nodes.get(0) : null,
+					this.evidenceLine, nodes.size(), String.join(", ", nodes)));
+		}
+		int notUsed = this.evidenceNotUsed.size();
+		if (notUsed > 0) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_NOT_USED, notUsed == 1 ? this.nodeNotUsed : null,
+					this.notUsedLine, notUsed, String.join(", ", this.evidenceNotUsed)));
+		}
+	}
+
+	/** Adds one warning for all chance nodes without a table, and one for those that have an equation instead (#4140). */
+	private void reportWithoutTable() {
+		reportWithoutTable(LoadWarning.DNE_PROBS_MISSING, this.nodesWithoutTable, this.withoutTableLine);
+		reportWithoutTable(LoadWarning.DNE_EQUATION_ONLY, this.nodesWithEquationOnly, this.equationOnlyLine);
+	}
+
+	private void reportWithoutTable(String code, List<String> nodes, int line) {
+		if (!nodes.isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(code, nodes.size() == 1 ? nodes.get(0) : null, line, nodes.size(),
+					String.join(", ", nodes)));
 		}
 	}
 
@@ -975,7 +1017,8 @@ public class DneIO implements BaseIO {
 	 * <br/>
 	 * The "kind" of the node (issue #85):
 	 * <ul>
-	 * <li>NATURE: a chance node (node itself);</li>
+	 * <li>NATURE: a chance node (node itself). Its "belief" is the result that Netica last showed, with the evidence of that
+	 * moment in it, so it is never read as the table. Without a table, all states are equally likely (#4140);</li>
 	 * <li>DECISION: a decision node, built by networkBuilder. Its parents are information arcs.
 	 * Its "functable" (the policy Netica writes after solving the network) and "belief" are ignored:
 	 * UnBBayes computes the policy when it compiles the network;</li>
@@ -998,9 +1041,12 @@ public class DneIO implements BaseIO {
 			IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
 		boolean isParentsDeclared = false;	// if true, the "parents" were read (so the node cannot be replaced anymore)
 		boolean isConstantNode = false;	// if true, this node is a constant (i.e. do not represent random variable)
-		boolean isProbDeclared = false;	// if true, then there is a "probs" block and we should fill CPT from it. If false, then we need to fill CPT from belief block.
-		boolean isTableRead = false;	// if true, the table of the node was read ("probs", "functable" or "belief") (#120)
+		boolean isTableRead = false;	// if true, the table of the node was read ("probs" or "functable") (#120)
+		boolean hasEquation = false;	// if true, the node has an "equation", which isn't read (#4140)
 		int stateTitlesLine = 0;	// line of "statetitles", for its warnings (#120)
+		DneFinding finding = null;	// the "evidence", which needs the states (#4119)
+		int findingLine = 0;
+		List<String> levels = new ArrayList<String>();
 		
 		// if true, then there was a "state" block to handle states. 
 		// If false, there was a "statetitles block" to handle states.
@@ -1049,7 +1095,7 @@ public class DneIO implements BaseIO {
 				this.skipBlock(st, node.getName());
 				continue;
 			}
-			boolean isTable = st.sval.equals("probs") || st.sval.equals("functable") || st.sval.equals("belief");
+			boolean isTable = st.sval.equals("probs") || st.sval.equals("functable");
 			if ((isTable || st.sval.equals("parents")) && !isStateHandled.isPresent() && !isDiscreteNode) {
 				rangeStates = (rangeStates == 0) ? appendRanges(node, limits) : rangeStates;
 				isTableOfRanges |= isTable && rangeStates > 0 && node.getType() != Node.DECISION_NODE_TYPE;
@@ -1165,23 +1211,14 @@ public class DneIO implements BaseIO {
 				while (getNext(st) != ';') {
 					limits.add(st.sval);
 				}
+				levels = new ArrayList<String>(limits);
 				if (isDiscreteNode && isToAppendLevelsToState()) {
 					limits.forEach(node::appendState);
 					limits.clear();
 				}
 			} else if (st.sval.equals("evidence") && ignoredWords.isEmpty()) { // not a name in another attribute, such as "inputs"
-				// UnBBayes doesn't set the evidence of a file yet, so it says so (#4118)
-				int line = getLine(st);
-				boolean isThere = false;
-				while (getNext(st) != ';') {
-					isThere = true;
-				}
-				if (isThere) {
-					if (this.nodesWithEvidence.isEmpty()) {
-						this.evidenceLine = line;
-					}
-					this.nodesWithEvidence.add(node.getName());
-				}
+				findingLine = getLine(st);
+				finding = readFinding(st);
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
 				isParentsDeclared = true;
@@ -1209,27 +1246,16 @@ public class DneIO implements BaseIO {
 			} else if ((st.sval.equals("probs") || st.sval.equals("functable"))
 					&& node.getType() == Node.UTILITY_NODE_TYPE) {
 				loadUtilityTable(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
-			} else if (st.sval.equals("belief") && node.getType() == Node.UTILITY_NODE_TYPE) {
-				// the expected utility Netica computed: ignore
+			} else if (st.sval.equals("belief")) {
+				// the probabilities or the expected utility Netica computed, with the evidence in them: never a table (#4140)
 				while (getNext(st) != ';');
 				getNext(st);
 			} else if (st.sval.equals("probs") ) {
 				loadPotentialDataOrdinal(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
-			} else if (st.sval.equals("belief")) {
-				if (!isProbDeclared) {
-					// if "probs" block is not declared, we need to fill CPT with the belief block
-					loadPotentialDataOrdinal(st, node);
-					isTableRead = true;
-				} else {
-					getNext(st);
-				}
 			} else if (st.sval.equals("functable")) {
 				loadPotentialDataFuncTable(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
 			} else if (st.sval.equals("visual")) {
 				getNext(st); // The name of the visual
@@ -1315,6 +1341,7 @@ public class DneIO implements BaseIO {
 				if (st.sval.equals(";")) {
 					ignoredWords.clear();
 				} else if (st.ttype == StreamTokenizer.TT_WORD) {
+					hasEquation |= ignoredWords.isEmpty() && st.sval.equals("equation");
 					ignoredWords.add(st.sval);
 				}
 				getNext(st);
@@ -1326,6 +1353,9 @@ public class DneIO implements BaseIO {
 			}
 		} else {
 			checkRangesLeftOut(node, stateIds != null ? stateIds.size() : stateTitles.size(), limits, limitsLine);
+		}
+		if (finding != null && !isConstantNode) { // the number of a constant is its value, not evidence
+			keepFinding(node, finding, findingLine, stateIds, levels); // before the titles, because it has the identifiers
 		}
 		if (stateIds != null && stateTitles != null) {
 			// after the whole node, because a "functable" names the states by their identifiers
@@ -1339,11 +1369,83 @@ public class DneIO implements BaseIO {
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		} else if (!isTableRead && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-			// a chance node without a table: its table is not filled in (#120)
-			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_PROBS_MISSING, node.getName(),
-					this.nodeDeclarationLine, node.getName()));
+			// a chance node without a table: for Netica, its states are equally likely, except if it has an equation (#120, #4140)
+			this.setEqualProbabilities(node);
+			if (hasEquation) {
+				if (this.nodesWithEquationOnly.isEmpty()) {
+					this.equationOnlyLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithEquationOnly.add(node.getName());
+			} else {
+				if (this.nodesWithoutTable.isEmpty()) {
+					this.withoutTableLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithoutTable.add(node.getName());
+			}
 		}
 		net.addNode(node);
+	}
+
+	/** @return the value up to the ";", or null if there is none. All signs count: what isn't known here must not look like a state. */
+	private DneFinding readFinding(StreamTokenizer st) throws IOException {
+		List<String> words = new ArrayList<String>();
+		while (st.nextToken() != ';') {
+			if (st.ttype == StreamTokenizer.TT_WORD) {
+				words.add(st.sval);
+			} else if (st.ttype == '"') {
+				words.add('"' + st.sval + '"');
+			} else if (st.ttype == StreamTokenizer.TT_EOF) {
+				st.pushBack();
+				getNext(st); // throws that the file ends here
+			} else if (st.ttype > ' ' && !(words.isEmpty() && st.ttype == '=')) {
+				words.add(String.valueOf((char) st.ttype));
+			}
+		}
+		st.pushBack();
+		getNext(st);
+		return words.isEmpty() ? null : new DneFinding(words);
+	}
+
+	private void keepFinding(Node node, DneFinding finding, int line, List<String> stateIds, List<String> levels) {
+		int count = node.getStatesSize() - (this.nodesWithAbsurdState.contains(node) ? 1 : 0);
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < count; i++) {
+			names.add(stateIds != null && stateIds.size() == count && stateIds.get(i) != null ? stateIds.get(i) : node.getStateAt(i));
+		}
+		boolean isDecision = node.getType() == Node.DECISION_NODE_TYPE;
+		float[] weights = isDecision || node.getType() == Node.PROBABILISTIC_NODE_TYPE
+				? finding.weights(names, levels, isDiscreteNode, isDecision) : null;
+		if (weights != null) {
+			if (this.evidenceWeights.isEmpty()) {
+				this.evidenceLine = line;
+			}
+			this.evidenceWeights.put(node, Arrays.copyOf(weights, node.getStatesSize())); // the "absurd" state gets 0
+			return;
+		}
+		if (this.evidenceNotUsed.isEmpty()) {
+			this.nodeNotUsed = node.getName();
+			this.notUsedLine = line;
+		}
+		this.evidenceNotUsed.add(node.getName() + " = " + finding);
+	}
+
+	/**
+	 * Gives every state of the node the same probability, in every column of its table (#4140). The "absurd" state (see
+	 * {@link #isToUseAbsurdState()}) gets 0, and 1 in the columns where a parent is in its own.
+	 */
+	private void setEqualProbabilities(Node node) {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		int states = node.getStatesSize();
+		boolean hasAbsurdState = this.nodesWithAbsurdState.contains(node);
+		float equal = 1f / (hasAbsurdState ? states - 1 : states);
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			boolean isAbsurdState = hasAbsurdState && cell % states == states - 1; // the states of the node itself vary fastest
+			if (hasAbsurdState && this.isAbsurdStateLinearCoord(table, cell, true)) {
+				table.setValue(cell, isAbsurdState ? 1f : 0f);
+			} else {
+				table.setValue(cell, isAbsurdState ? 0f : equal);
+			}
+		}
 	}
 	
 	/** Makes a state of each range between two limits. @return how many */

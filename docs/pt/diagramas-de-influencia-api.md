@@ -204,6 +204,10 @@ Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
   decisão tomar primeiro. Num diagrama muito grande, todos os nós podem ficar como `TOO_LARGE`: nesse caso,
   `BestPlan` não dá números, e `getDecision()` devolve null. Pode ajudar informar o que já se sabe, porque assim
   há menos resultados.
+- A partir do UnBBayes 4.54.0, decisões sem uma ordem entre elas também entram no plano, quando os arcos mostram que a ordem não faz diferença.
+  `DecisionOrder.of(net.getNodes())` traz a ordem que o UnBBayes escolheu, e `getChosenText()` diz (em inglês) com que decisão o
+  plano começa. Quando a ordem pode importar, `BestPlan.of` e `JunctionTreeAlgorithm.run()` recusam, com uma mensagem que cita as
+  duas decisões.
 - Se duas escolhas são igualmente boas, `getBest()` traz as duas, e o que vem depois é um `TIE`, sem números.
 
 ## Próximos passos

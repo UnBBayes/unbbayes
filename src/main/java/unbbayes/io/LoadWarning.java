@@ -57,17 +57,29 @@ public class LoadWarning implements Serializable {
 	 * Arguments: node, kind. */
 	public static final String DNE_KIND_READ_AS_CHANCE = "dne.kind.readAsChance";
 
-	/** {@link #getCode()}: a chance node of a .dne file has no "probs", its table is not filled in (#120).
-	 * Arguments: node. */
+	/** {@link #getCode()}: chance nodes of a .dne file have no table: their states got equal probabilities, as in Netica (#120, #4140).
+	 * Arguments: number of nodes, the nodes (joined). */
 	public static final String DNE_PROBS_MISSING = "dne.probs.missing";
+
+	/** {@link #getCode()}: chance nodes of a .dne file have an equation and no table. Their states got equal probabilities, which isn't
+	 * what Netica calculates (#4140). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EQUATION_ONLY = "dne.equation.only";
 
 	/** {@link #getCode()}: nodes of a .dne file have names for their states and also number ranges ("levels"): the names are used (#4118).
 	 * Arguments: number of nodes, the nodes (joined), how many of them have another number of names than ranges, those nodes (joined). */
 	public static final String DNE_RANGES_LEFT_OUT = "dne.ranges.leftOut";
 
-	/** {@link #getCode()}: nodes of a .dne file have evidence, which isn't set (#4118).
-	 * Arguments: number of nodes, the nodes (joined). */
+	/** {@link #getCode()}: nodes of a .dne file have evidence, which the reader doesn't enter (#4118). A program can enter it with
+	 * {@link BaseIO#getEvidence()}. Arguments: number of nodes, the nodes (joined). */
 	public static final String DNE_EVIDENCE_LEFT_OUT = "dne.evidence.leftOut";
+
+	/** {@link #getCode()}: in the place of {@link #DNE_EVIDENCE_LEFT_OUT} where the evidence is entered with the first calculation, see
+	 * {@link FileEvidence#whenEntered(java.util.List)} (#4119). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EVIDENCE_ENTERED = "dne.evidence.entered";
+
+	/** {@link #getCode()}: nodes of a .dne file have evidence that can't be used, such as a number outside all ranges (#4119).
+	 * Arguments: number of nodes, the nodes with their evidence (joined). */
+	public static final String DNE_EVIDENCE_NOT_USED = "dne.evidence.notUsed";
 
 	/** {@link #getCode()}: HUGIN-specific declarations (HR_...) of .net nodes were ignored (#120).
 	 * Arguments: number of nodes, the nodes (joined), the names of the declarations (joined). */

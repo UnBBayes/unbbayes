@@ -35,13 +35,21 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 		{"dne.kind.readAsChance", "O nó {0} tem kind = {1}, que o UnBBayes não conhece (versões antigas do"
 				+ " Netica gravam ASSUME): foi carregado como nó de probabilidade, e salvar o arquivo o grava"
 				+ " assim (kind = NATURE)."},
-		{"dne.probs.missing", "O nó {0} não tem tabela de probabilidades no arquivo (sem \"probs\"): sua"
-				+ " tabela ficou vazia, preencha-a antes de compilar a rede."},
+		{"dne.probs.missing", "O arquivo não tem tabela de probabilidades para {0,choice,1#o nó {1}|1<{0} nós: {1}}. Como no"
+				+ " Netica, todos os estados de um nó assim são igualmente prováveis."},
+		{"dne.equation.only", "{0,choice,1#O nó {1} tem uma equação e não tem tabela|1<{0} nós têm uma equação e não têm tabela: {1}}."
+				+ " O UnBBayes não lê equações e deu a todos os estados a mesma probabilidade, que não é o que o Netica calcula."
+				+ " Preencha {0,choice,1#a tabela dele|1<as tabelas deles} antes de usar as respostas."},
 		{"dne.ranges.leftOut", "{0,choice,1#O nó {1} tem nomes para os estados e também faixas de números.|1<{0} nós têm nomes para"
 				+ " os estados e também faixas de números: {1}.} O UnBBayes usa os nomes e deixa as faixas de fora. Salvar o arquivo"
 				+ " não as grava.{2,choice,0#|0< O número de nomes e o número de faixas são diferentes em: {3}.}"},
-		{"dne.evidence.leftOut", "O arquivo tem evidência para {0,choice,1#o nó {1}|1<{0} nós: {1}}. O UnBBayes não a lê, então as"
-				+ " respostas não a levam em conta. Salvar o arquivo não a grava."},
+		{"dne.evidence.leftOut", "O arquivo tem evidência para {0,choice,1#o nó {1}|1<{0} nós: {1}}. Abrir o arquivo não a insere,"
+				+ " então as respostas não a levam em conta. Salvar o arquivo não a grava."},
+		{"dne.evidence.entered", "O arquivo tem evidência para {0,choice,1#o nó {1}|1<{0} nós: {1}}. O UnBBayes a insere quando a rede é"
+				+ " compilada pela primeira vez, então as respostas a levam em conta. Salvar o arquivo não a grava."},
+		{"dne.evidence.notUsed", "O UnBBayes não pode usar esta evidência do arquivo: {1}. Ela não é um estado do nó, um número em uma"
+				+ " das suas faixas nem uma verossimilhança para cada estado, então as respostas não a levam em conta. Salvar o arquivo"
+				+ " não a grava."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "A hierarquia de nós foi gravada por uma versão antiga sem escapes:"

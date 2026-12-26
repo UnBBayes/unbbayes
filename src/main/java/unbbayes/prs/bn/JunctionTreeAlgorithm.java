@@ -32,6 +32,7 @@ import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.IInfluenceDiagramInferenceAlgorithm;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
@@ -1395,9 +1396,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 			public void doAction(IInferenceAlgorithm algorithm, Graph graph) {
 				try {
-					// this should throw exception if decision nodes were not
-					// properly ordered (by arcs)
-					setSortedDecisionNodes(sortDecisionNodes(graph));
+					// this should throw exception if the order of the decision nodes
+					// can matter and isn't given by arcs
+					setSortedDecisionNodes(orderDecisionNodes(graph));
+				} catch (IllegalStateException e) {
+					throw e; // its message is for the user, so nothing comes before it
 				} catch (Exception e) {
 					throw new RuntimeException(e);
 				}
@@ -1408,8 +1411,28 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * 
-	 * This method will initialize {@link #getSortedDecisionNodes()}
+	 * The order in which the calculation takes the decisions. Where the arcs leave it open and it makes no difference,
+	 * {@link DecisionOrder} chooses one (#4120). {@link #sortDecisionNodes(Graph)} still accepts only an order given by arcs, for those
+	 * who check that themselves.
+	 * @param graph the network; no arc is added to it
+	 * @return the decision nodes in their order
+	 * @throws Exception if the order can matter and the arcs don't give it
+	 */
+	private List<INode> orderDecisionNodes(Graph graph) throws Exception {
+		if (isDecisionTotalOrderRequired() && graph instanceof ProbabilisticNetwork) {
+			DecisionOrder order = DecisionOrder.of(((ProbabilisticNetwork) graph).getNodes());
+			if (!order.isFound()) {
+				throw new IllegalStateException(order.getMissingText(Locale.getDefault()));
+			}
+			if (order.isChosen()) {
+				return new ArrayList<INode>(order.getDecisions());
+			}
+		}
+		return sortDecisionNodes(graph);
+	}
+
+	/**
+	 * Accepts only decisions whose order is given by arcs. This method will initialize {@link #getSortedDecisionNodes()}
 	 * 
 	 * @param graph
 	 * @throws Exception
@@ -1645,7 +1668,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// called below (see unbbayes.gui.option.JunctionTreeAlgorithmGUIListener).
 		} catch (Exception e) {
 			restoreVirtualNodes(kept, e);
-			throw new IllegalStateException(e);
+			// another one around it would put the name of a Java class before a message that is for the user (#4120)
+			throw e instanceof IllegalStateException ? (IllegalStateException) e : new IllegalStateException(e);
 		} finally {
 			getNet().setMarkovArcsToBeForced(forcedArcs);
 		}
@@ -2200,7 +2224,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (decisionNodes == null) {
 			// double-checking decision nodes.
 			try {
-				decisionNodes = sortDecisionNodes(net);
+				decisionNodes = orderDecisionNodes(net);
+			} catch (IllegalStateException e) {
+				throw e; // its message is for the user, so nothing comes before it
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}
@@ -6215,6 +6241,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	/**
 	 * @param isDecisionTotalOrderRequired
 	 *            the isDecisionTotalOrderRequired to set
+	 *            : if true, {@link #run()} refuses decisions whose order can matter and
+	 *            isn't given by arcs (see {@link DecisionOrder}). If false, nothing is checked.
 	 * @see #isDecisionTotalOrderRequired()
 	 * @see #sortDecisionNodes(Graph)
 	 */

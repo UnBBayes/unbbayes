@@ -408,9 +408,9 @@ that needed one stopped with an internal error, and parts of the condition were 
 
 - **A model from an earlier version** can have conditions with a part missing. When you open it, a message lists them, and `…`
   shows each gap. Write what is missing and save the model. Until then, a question that needs such a condition stops and names it.
-- **Some entities can be missed.** When a condition has a variable that UnBBayes has to find the entities for, the search can miss
-  some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents than it should.
-  MEBN 1.25.0 will fix it ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
+- **MEBN 1.24.0 can miss some entities.** When a condition has a variable that UnBBayes has to find the entities for, the search in
+  1.24.0 can miss some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents
+  than it should. MEBN 1.25.0 finds them all ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **A state called `Unknown` can't be compared.** The name has its own meaning in PowerLoom, so such a condition is never known.
 - **PR-OWL 2 models** can still lose parts of a condition when you save them ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
 
@@ -440,6 +440,9 @@ case {
 }
 ```
 
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/light/01-script.png#only-light)
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/dark/01-script.png#only-dark)
+
 The first word, `lpd2`, says which language it is. `rest` gives what is left to `Medium` and `Low`, in equal shares.
 
 Click **Compile**, then **Save** and **Exit**. Ask the question of step 3 again, **DangerToSelf** with **ST0** and **T0**:
@@ -450,6 +453,9 @@ Click **Compile**, then **Save** and **Exit**. Ask the question of step 3 again,
 | Hi | 20.45 % |
 | Medium | 0.90 % |
 | Low | 0.90 % |
+
+![The SSBN of the question: DangerToSelf__ST0_T0 in the tree on the left with Hi 20.45%, Low 0.9%, Medium 0.9% and Un 77.74%](../assets/tutorials/mebn-lpd2/light/03-answer.png#only-light)
+![The SSBN of the question: DangerToSelf__ST0_T0 in the tree on the left with Hi 20.45%, Low 0.9%, Medium 0.9% and Un 77.74%](../assets/tutorials/mebn-lpd2/dark/03-answer.png#only-dark)
 
 ST2 can harm us for certain and ST4 with 90.81 % (step 3), so *two or more* is very probable. The answer differs from step 3 because
 this table says something else, not because of the language.

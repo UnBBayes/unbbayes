@@ -207,11 +207,27 @@ public class JunctionTreeAlgorithmIDTest extends TestCase {
 		algorithm.setDecisionTotalOrderRequired(true);
 		assertTrue(algorithm.isDecisionTotalOrderRequired());
 		
+		// the same is known at both decisions of each pair, so their order makes no difference (#4120)
+		algorithm.run();
+		
+		// now DecisionA__X sees something that DecisionA__Y doesn't
+		ProbabilisticNode seen = new ProbabilisticNode();
+		seen.appendState("state1");
+		seen.setName("Seen");
+		seen.getProbabilityFunction().addVariable(seen);
+		seen.getProbabilityFunction().setValue(0, 1);
+		network.addNode(seen);
+		try {
+			network.addEdge(new Edge(seen, network.getNode("DecisionA__X")));
+		} catch (InvalidParentException e) {
+			throw new RuntimeException(e);
+		}
+		
 		try {
 			algorithm.run();
 			fail("Should throw exception because we did not guarantee total order of decision nodes");
 		} catch (Exception e) {
-			assertTrue(e.getMessage().toLowerCase().contains("there is no ordenation of the decision variables"));
+			assertTrue(e.getMessage(), e.getMessage().contains("DecisionA__X") && !e.getMessage().contains("Exception"));
 		}
 		
 		// make sure the algorithm will take care of total ordering if it was not explicit

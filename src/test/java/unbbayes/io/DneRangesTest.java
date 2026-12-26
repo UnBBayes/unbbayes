@@ -201,11 +201,11 @@ public class DneRangesTest {
 		assertEquals(-2500f, ((UtilityNode) network.getNode("Gain")).getProbabilityFunction().getValue(1), 0);
 	}
 
-	/** Without "probs", the table comes from "belief"; and an empty name gets one from UnBBayes. */
+	/** Without a table, the states are equally likely, whatever "belief" says (#4140); and an empty name gets one from UnBBayes. */
 	@Test
 	public void otherTablesAndNames() throws Exception {
 		for (String lines : new String[] { STATES + LEVELS, LEVELS + STATES, LEVELS }) {
-			ProbabilisticNetwork network = load(network(FALSE + lines + PARENTS + "belief = (0.5, 0.5);\n", false));
+			ProbabilisticNetwork network = load(network(FALSE + lines + PARENTS + "belief = (0.9, 0.1);\n", false));
 			assertEquals(2, network.getNode("Age").getStatesSize());
 			checkAnswers("belief", network);
 		}
@@ -226,7 +226,7 @@ public class DneRangesTest {
 		}
 	}
 
-	/** The evidence of a file isn't set, and one message says for which nodes; the answers are those without evidence. */
+	/** The reader doesn't enter the evidence of a file, and one message says for which nodes; the answers are those without evidence. */
 	@Test
 	public void evidenceIsLeftOut() throws Exception {
 		for (String evidence : new String[] { "young", "#0", "(0.5, 0.1)" }) {
@@ -235,18 +235,18 @@ public class DneRangesTest {
 			assertEquals("[" + LoadWarning.DNE_EVIDENCE_LEFT_OUT + "]", codes());
 			assertEquals(10, io.getLoadWarnings().get(0).getLine());
 		}
-		assertMessages("The file has evidence for node Age. UnBBayes does not read it, so the answers do not count it. Saving the file"
-				+ " does not write it.",
-				"O arquivo tem evidência para o nó Age. O UnBBayes não a lê, então as respostas não a levam em conta. Salvar o"
-				+ " arquivo não a grava.");
+		assertMessages("The file has evidence for node Age. Opening the file does not enter it, so the answers do not count it."
+				+ " Saving the file does not write it.",
+				"O arquivo tem evidência para o nó Age. Abrir o arquivo não a insere, então as respostas não a levam em conta."
+				+ " Salvar o arquivo não a grava.");
 		load(network("discrete = TRUE;\n" + STATES + "inputs = (evidence, other);\n" + TABLE, false));
 		assertEquals("a link with this name is no evidence", "[]", codes());
 		load(network("discrete = TRUE;\n" + STATES + TABLE + "evidence = young;\n", false).replace("states = (good, cheap);\n",
 				"states = (good, cheap);\nevidence = #1;\n"));
-		assertMessages("The file has evidence for 2 nodes: Age, Brand. UnBBayes does not read it, so the answers do not count it. Saving"
-				+ " the file does not write it.",
-				"O arquivo tem evidência para 2 nós: Age, Brand. O UnBBayes não a lê, então as respostas não a levam em conta. Salvar"
-				+ " o arquivo não a grava.");
+		assertMessages("The file has evidence for 2 nodes: Age, Brand. Opening the file does not enter it, so the answers do not count"
+				+ " it. Saving the file does not write it.",
+				"O arquivo tem evidência para 2 nós: Age, Brand. Abrir o arquivo não a insere, então as respostas não a levam em"
+				+ " conta. Salvar o arquivo não a grava.");
 	}
 
 	/** One message for the file, with all its nodes, in both languages. */
