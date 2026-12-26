@@ -1,6 +1,6 @@
 # Unknown links in a MEBN model
 
-**Status:** Sections 1 to 8 agreed and built; section 9, the searched links, is waiting for the Research lead — **Issues:** [#4173](https://github.com/UnBBayes/unbbayes/issues/4173), [#4183](https://github.com/UnBBayes/unbbayes/issues/4183) — **Updated:** 2026-12-26 —
+**Status:** Agreed with the Research lead; sections 1 to 8 are built, section 9, the searched links, comes next — **Issues:** [#4173](https://github.com/UnBBayes/unbbayes/issues/4173), [#4183](https://github.com/UnBBayes/unbbayes/issues/4183) — **Updated:** 2026-12-26 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** A MEBN model can say that a flight's delay depends on the weather at its destination: the condition `a = Goal(f)` picks the airport. If
@@ -175,7 +175,7 @@ give the same answer as without pruning, and three questions of StarTrek_Laxmi h
 - **By hand:** the issue's five rows, the garden and price example, two flights, both ways to write a condition, both kinds of cycle, an uncertain finding on a link, a script that fails for one airport, a number behind a link.
 - **Both languages,** the old one and LPD 2, each plug-in of the table above, and all four knowledge bases.
 - **The changed answers of the examples:** old, new and right for each, with *right* from a calculation without MEBN. The Research lead sees them before the code is merged.
-- **MEBN Learning:** a learned model whose link has no table gives the same answers as before, unless two rows share a link. With a learned table for the link, the answers change, and the new ones are right.
+- **MEBN Learning:** a row whose link nobody knows gets the average over the entities that it could be, compared with a count by hand. Before, some questions took it as a row without related rows, and others were refused.
 - **The messages** for the searched flight, the cycles, the unobserved condition and the two older methods, in English and Portuguese.
 
 ## 7. What changes for users
@@ -198,7 +198,7 @@ The Research lead agreed to all five on 26 December 2026 ([comment](https://gith
 
 ## 9. Links that are searched
 
-**Not built or tried yet.** The table sizes below are calculated, not measured.
+**Tried in a calculation without MEBN, not built yet:** for StarTrek's Situations 2, 5 and 6, all 102 answers equal the right ones. The sizes below are calculated too, and no time is measured yet.
 
 A question about an airport searches the flights: with `a = Goal(f)`, *which flights go to A1?* Up to now MEBN counts only the flights whose destination is known. If nobody said where F1 goes, F1 counts for no airport.
 
@@ -219,9 +219,17 @@ Goal(F1), Loaded(F1)  ->  helper for F1 at A1: doesn't count, true, false  ->  B
 
 - **Each helper is certain:** its state follows from its parents. Adding it changes no probability.
 - **There is one helper for each parent, not for each flight.** In the CGU models, two procurements can lead to the same object. The object must count once, because a script can ask *how many*. Its helper says that at least one of the two leads there.
+- **No helper where the links can't change anything.** In Situation 5, two known starships are in Z0 already, so `ZoneFShips(Z0)` doesn't depend on the others. The same goes for a flight that fits at none of its possible destinations.
 - **If the parents don't depend on the search,** one helper is enough. `ZoneEShips(Z0)` has the parent `ZoneNature(Z0)` in any case, and the helper says whether any starship is there.
 - **The script sees what it sees today:** for each combination of helper states, it gets the parents that count. So it works for both table languages and for every script.
 - **MEBN asks the knowledge base** once for each flight and destination, and not for each combination: 200 questions for 20 flights and 10 airports. All other conditions are part of them.
+- **A condition can need several open links:** `a = Goal(f)` with `b = Alt(f)`, a link behind a link, or two flights with the same destination. The helper then has all of them as parents, and MEBN asks for each of their combinations.
+- **MEBN counts these questions before the first one,** and warns instead if there are too many: 10,000 flights and 100 airports would be a million.
+
+**Combinations that can't happen must not stop a question.** If a script uses `Loaded(f)` and `Big(f)`, the table also has a column in which one counts and the other doesn't. Its probability is 0. MEBN doesn't compile the script for it and fills in any valid distribution.
+If a script fails and MEBN can't tell whether the combination is possible, the question stops.
+
+**If nobody is there, the last `else` of the whole script counts,** not an inner one. `ZoneMD` has an `else` in each part, so the two differ. The tables and the chains keep them apart.
 
 ### How large it gets
 
@@ -234,14 +242,23 @@ Goal(F1), Loaded(F1)  ->  helper for F1 at A1: doesn't count, true, false  ->  B
 | 20 | about 2 × 10²⁶ | about 7 × 10⁹: too large | 60 |
 
 **For 20 flights the table itself must be split.** MEBN can do that already for scripts in the old language that only ask *any*, *all* or *how many*: a chain of small tables, one for each parent. The helpers become the parents in that chain. *At least one leads there* is split in the same way.
+These chains come with this repair. If they take more than a day on top, they move to [#4188](https://github.com/UnBBayes/unbbayes/issues/4188), in MEBN 1.27.0, and 20 flights get the warning until then.
 
 | StarTrek | Plain way | Largest table with helpers |
 |---|---:|---:|
-| `ZoneFShips(Z0)`, Situation 5 (2 of 5 starships open) | 135 | 30 |
+| `ZoneFShips(Z0)`, Situation 5 (2 of 5 starships open) | 135 | 15, no helper needed |
 | `ZoneFShips(Z0)`, Situation 2 (all 5 open) | 3,645 | 486 |
 | `ZoneMD(Z0, T1)`, Situation 2 | 1,594,323 | 27,648 |
 
-**The tables aren't the whole cost.** If a question is about several airports, one flight's destination connects them all. The existing check for the whole network stops such a question before memory is used. When this is built, I measure 5, 10 and 20 flights, asked about one airport and about all ten.
+**The number of airports in one question is the real limit,** because each flight without a destination connects them all. MEBN checks the size of the whole network before it uses the memory; the limit is 100 million cells. With 10 airports, this many flights fit:
+
+| Question about | Helpers only | Helpers and chains |
+|---|---|---|
+| one airport | 11 | 20 without difficulty: 2,201 cells in all |
+| three airports at once | 5, but not 10 | 20: 219,216 cells |
+| all ten airports at once | 3, but not 5 | 3; 5 are just over the limit |
+
+**All 102 StarTrek questions of Situations 2, 5 and 6 fit.** The largest, `DangerToSelf(ST0, T1)` in Situation 5, needs 59 million cells. UnBBayes may order the network in another way and need more or less, so its time and memory are measured before the merge. So are 5, 10 and 20 flights.
 
 ### What stays a warning
 
@@ -257,21 +274,37 @@ A node that depends on itself through a searched link stops with the message of 
 
 **19 of the 56 shipped examples** have such a link in the network of a question: 189 of their 1,489 questions. This is the most that can change, because the link often makes no difference to the answer. They are eleven StarTrek examples, seven from CGU and VehicleIdentification_extended.
 
-**Some authors list only the links they know, on purpose,** and mean *there are no others*. MEBN can't tell that from *nobody knows*. The release page tells them:
+**A missing link means *nobody knows*, in every model.** Some authors list only the links they know, on purpose, and mean *there are no others*. MEBN can't tell the two apart. The answer itself says it, because these authors have no other way to notice:
 
-> A flight without a known destination now counts at every airport where it could be. If it goes nowhere, say so: add an airport that stands for *none* and enter it as the destination. Or leave the flight out of the entities.
+> Nobody knows Goal for 3 entities, so every possible value counted.
+
+The release page adds:
+
+> A flight without a known destination now counts at every airport where it could be. If it goes nowhere, leave it out of the entities. You can also add an airport that stands for *none* and enter it as the destination.
+> Then give *none* the probability 0 in the table of `Goal`: otherwise it also counts as a possible destination of the other flights, and their answers change.
+
+**The same holds for models from MEBN Learning.** The learner never sees a row without a link, so its tables say nothing about a house without a town ([#4190](https://github.com/UnBBayes/unbbayes/issues/4190)). In some questions such a house used to count as one without neighbours. Now the answer is the average over the towns.
+If the link has no table, each town counts with the same chance. That is an assumption: in the data, a large town has more houses.
+
+A way to say *there is none* is planned for MEBN 1.27.0 ([#4190](https://github.com/UnBBayes/unbbayes/issues/4190), [#4191](https://github.com/UnBBayes/unbbayes/issues/4191)).
 
 ### How it will be tested
 
 - **Random models** with flights that are searched, compared with a sum over all cases without MEBN: known and unknown destinations mixed, two flights that lead to the same parent, scripts with *any*, *all* and *how many*, both table languages, pruning on and off.
 - **All 204 answers of the six StarTrek situations** must agree with the calculation without MEBN, and so must VehicleIdentification's. An answer that isn't right must carry the warning; without one, the test fails.
 - **With and without helpers:** where the plain way fits, both give the same answers.
+- **Special cases:** two parents of one flight with a script that would fail when only one counts; two links in one condition; two flights with the same crew; a zone that is empty in one combination, with an inner `else`; a link without any possible entity.
+- **Shipped examples that stop now but gave an answer before** are listed one by one, with the reason.
+- **MEBN Learning:** houses without a town in all three forms that the export writes, compared with a count by hand.
+- **Time,** with the stop button in between: 118,098 cells are 59,049 combinations, and the script is compiled for each.
 
 ### The work
 
-**Two to three days for the code and its tests,** as an estimate. The cases of section 3 and the chains exist. New are the helpers, the search for each flight, and the warning. MEBN Learning, MEDG and SSMSBN get the same tests as for section 4.
+**Roughly one working day for the code and its tests,** without the reviews. This is a rough guess. The cases of section 3 and the chains exist. New are the helpers, the search for each flight, and the warning. MEBN Learning, MEDG and SSMSBN get the same tests as for section 4.
 
-### Decisions for the Research lead
+### Decisions
+
+The Research lead and the Uber TL agreed to all three.
 
 - **D6. Helpers instead of the plain way,** from the first flight on, so that there is only one way to test.
 - **D7. One helper for each parent,** so that a script that counts doesn't count one object twice.
