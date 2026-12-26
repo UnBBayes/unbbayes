@@ -524,15 +524,27 @@ public class NumberEditingTest {
 		assertRefused("A utility node can't use a number yet. Put a node with states between them.");
 	}
 
+	/** Until piece 3 this was refused, because only the lines of a number could be marked. */
 	@Test
-	public void aNodeThatADistributionUsesStays() {
+	public void theLinesOfANodeWithStatesAreMarkedToo() {
 		ProbabilisticNode alarm = (ProbabilisticNode) net.getNode("Alarm");
 		ParentTypes types = ParentTypes.of(Collections.<String, NumericType>emptyMap(),
 				Collections.singletonMap("Hot", Arrays.asList("yes", "no")));
 		alarm.setNumericPart(NumericPart.discrete(
 				NumericParser.discrete("case { Hot = yes -> on; else -> off }", Arrays.asList("on", "off"), types)));
 		NumericEdit.update(net, "Build", null);
-		assertRefused("Hot can't change: the distribution of Alarm uses it.");
+		pane.update();
+		select("Hot");
+		String before = all();
+		choose(1);
+		assertEquals(1, questions.size());
+		assertEquals(Collections.emptyList(), messages);
+		assertTrue(numbers().showsUnfinished());
+		select("Alarm");
+		assertEquals("! The values of Hot have changed. Choose its condition again.", text("distributionTitle"));
+		pane.undo();
+		assertEquals(before, all());
+		assertFalse(numbers().showsUnfinished());
 	}
 
 	private void assertRefused(String why) {

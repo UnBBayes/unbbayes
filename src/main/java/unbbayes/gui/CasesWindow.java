@@ -196,8 +196,7 @@ class CasesWindow extends JInternalFrame {
 		goThere.setName("casesGoThere");
 		goThere.addActionListener(e -> goToMistake());
 		correct.setName("casesCorrect");
-		correct.addActionListener(e -> listener.changed(
-				cases.getLines().with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField()));
+		correct.addActionListener(e -> correct());
 		JPanel top = new JPanel(new BorderLayout());
 		top.add(names, BorderLayout.CENTER);
 		JPanel end = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, UIScale.scale(4)));
@@ -374,6 +373,14 @@ class CasesWindow extends JInternalFrame {
 			}
 		}
 		return -1;
+	}
+
+	/** Puts in what the button says, unless what was typed last has corrected it. */
+	private void correct() {
+		commit();
+		if (cases != null && mistake != null && mistake.getCorrected() != null) {
+			listener.changed(cases.getLines().with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField());
+		}
 	}
 
 	/** Brings the cell with the mistake into view, whatever the lists hide. */
