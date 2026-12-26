@@ -73,7 +73,7 @@ name that formulas and files use: only letters, digits and `_`. **Description** 
 
 - **The first line that matches is used.** Lines can be dragged, or moved with Alt+↑ and Alt+↓. **Otherwise** is always last and can't be removed.
 - **When** opens a small list: a node, *is* or *is not*, and a state; for a number, *below*, *from … up* or *between*. **Add a condition** joins one more with *and*. *or* is only for **As text**. A line keeps its conditions when the list closes with **Done** or when you click elsewhere; Esc leaves them as they were.
-- **Average** and **Std. dev.** take a number or a formula. A formula uses the short names of the nodes it depends on. While someone types, a list offers them.
+- **Average** and **Std. dev.** take a number or a formula. A formula uses the short names of the nodes it depends on. While someone types, a list offers them: those that begin like the word, by their short or their long name. The first one is chosen; Enter, Tab or a click puts it in, the arrows choose another, and Esc closes the list. The list never opens without typing, and a whole word of the language, such as *or*, offers nothing, so that Enter after it starts a new line. If the chosen name is there already, Enter and Tab do what they always do. A click elsewhere closes the list. The focus stays in the field, so a screen reader hears the chosen name as the field's description: *Names that fit: Load, 1 of 2*.
 - **The decimal sign** in a formula is a point in every language, as in the file, because the comma separates things there. A plain number may be typed with either. Where a point separates thousands, a number such as *1.000* that is typed in a formula is refused, as it is alone: it would be 1. The sentence gives both ways to type it, and *1.0* or *14.1250* is accepted, so the button for a comma writes such a number. In a formula from a file it is right.
 - **Shape:** *Normal*, *Uniform* and *Shares you fill in*. The fields beside it change with the shape: *From* and *To* for uniform.
 - **With *Whole numbers only*,** *Normal* is grey, because it gives numbers with decimals. While a line uses it, the box *Whole numbers only* is grey for the same reason. Shapes made for counting, such as Poisson, come in a later release.
@@ -100,6 +100,16 @@ person changed nothing, the lines are exactly those from before. The button is o
 
 **As text** shows the same distribution in the language of the [design note](lpd2.md). Both sides stay in step. A text that the lines can't show, for example one
 with *or*, stays a text: the lines are off, and one sentence says why.
+
+- **It takes the place of the lines,** beside the scale and the picture, and **As lines** goes back. Looking at the other side changes nothing, so there is nothing to undo. A node keeps the side that was chosen while its window is open. While something is wrong, the link to the other side is grey.
+- **It is used when the text is left,** or with ⌘+Enter (Ctrl+Enter). Then it is written again in the form of the file, a case on one line or two. Comments (`//`) go away, because the file doesn't keep them.
+- **The scale holds for the text too.** `normal(50, 20)` becomes `truncate(normal(mean: 50, sd: 20), 0, 100)` on a scale from 0 to 100, as in the lines, and follows when an end changes. A `truncate` with other numbers stays as it is typed.
+- **A mistake** is said in the title line, with the text from there on, or with the wrong name and a button for a close one. The caret goes to the place, and the wrong part has a line under it: the word, or the rest of the line from where the text can't be read, or the last word if something is missing after it.
+- **The panel follows the caret,** because the text can be higher than the panel.
+- **Undo** (⌘Z, Ctrl+Z) in the text first takes back what was typed there since it was last used, a word at a time. When nothing of that is left, it takes back the last change of the network, as elsewhere. *Redo* does the same the other way.
+- **Names are offered here too:** all nodes it depends on, and after *Type =* the states of Type.
+- **Numbers have a decimal point here** in every language, and a sentence says so where the language has a comma. *1.000* is refused as in a formula.
+- **While lines can't show it, there is no picture.**
 
 ## States that depend on a number
 
@@ -491,6 +501,20 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
 | The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
 | Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
+| As text · As lines · The distribution as text | Como texto · Como linhas · A distribuição como texto |
+| Shows the distribution in the language of the files. A text can say more than the lines, for example “or”. | Mostra a distribuição na linguagem dos arquivos. Um texto pode dizer mais do que as linhas, por exemplo “or”. |
+| Correct what is marked first. | Corrija antes o que está marcado. |
+| Used when you leave the text, or with ⌘+Enter | Vale quando você sai do texto, ou com ⌘+Enter |
+| In the text, the decimal sign is a point: 0.5. | No texto, o sinal decimal é um ponto: 0.5. |
+| The lines are off, because they can't show “or”. | As linhas estão desligadas, porque não podem mostrar “or”. |
+| … a case inside a case · probabilities that are typed one by one · this use of truncate · one of the conditions | … um case dentro de outro · probabilidades digitadas uma a uma · este uso de truncate · uma das condições |
+| The text can't be read from here on: ) + 1 · Something is missing at the end of the text. | Não é possível ler o texto a partir daqui: ) + 1 · Falta alguma coisa no fim do texto. |
+| A name in the text isn't known. | Um nome no texto é desconhecido. |
+| Laod isn't a node that Temperature depends on. The text can use: Type, Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. O texto pode usar: Tipo, Carga. A compilação espera até ele estar certo. |
+| Age has states. Compare it with one of them, as in Age = new. | Idade tem estados. Compare com um deles, como em Idade = nova. |
+| Age has no state called odl. · Use old | Idade não tem um estado chamado vleha. · Usar velha |
+| A number can't have lognormal. Use normal, uniform, truncate or case. | Um número não pode ter lognormal. Use normal, uniform, truncate ou case. |
+| Names that fit: Load, 1 of 2 (for a screen reader) | Nomes que combinam: Carga, 1 de 2 (para um leitor de tela) |
 | A normal distribution gives numbers with decimals. For whole numbers, use another shape. | Uma distribuição normal dá números com decimais. Para números inteiros, use outra forma. |
 
 *Desvio* stands for *desvio padrão*, which is the tooltip.

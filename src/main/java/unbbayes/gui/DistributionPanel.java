@@ -8,8 +8,8 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics2D;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -22,19 +22,23 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
@@ -47,15 +51,17 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.JTextComponent;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.CaseLines;
-import unbbayes.actions.LineCurves;
 import unbbayes.actions.CaseLines.Condition;
 import unbbayes.actions.CaseLines.Field;
 import unbbayes.actions.CaseLines.Mistake;
@@ -63,9 +69,12 @@ import unbbayes.actions.CaseLines.Parent;
 import unbbayes.actions.CaseLines.Problem;
 import unbbayes.actions.CaseLines.Shape;
 import unbbayes.actions.CaseLines.Use;
+import unbbayes.actions.LineCurves;
 import unbbayes.actions.LineCurves.Curve;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.bn.numeric.DistributionLine.Relation;
+import unbbayes.gui.util.Shortcuts;
+import unbbayes.prs.bn.numeric.DistributionText;
 
 /**
  * The fields of a node that is a number: its scale and the lines of its distribution (issue #2804,
@@ -80,6 +89,11 @@ class DistributionPanel extends JPanel {
 	private static final int NAMED_NODES = 5;
 	/** The conditions of a line get at most this wide; the tooltip has all of them. */
 	private static final int WIDEST_WHEN = 240;
+	/** As many lines of a text are seen without scrolling, at least and at most. */
+	private static final int LEAST_TEXT_ROWS = 4;
+	private static final int MOST_TEXT_ROWS = 10;
+	/** So much of a text that can't be read is shown in the title line. */
+	private static final int LONGEST_REST = 30;
 
 	private static final ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
@@ -88,6 +102,9 @@ class DistributionPanel extends JPanel {
 	interface Listener {
 		/** @param field what was typed in, or null for anything else, such as the shape or a new line */
 		void changed(CaseLines lines, Field field);
+
+		/** @param lines the same distribution, now as a text or as lines */
+		void shownAs(CaseLines lines);
 	}
 
 	/** The parts of one line. */
@@ -120,12 +137,22 @@ class DistributionPanel extends JPanel {
 	private final JLabel secondHeader = new JLabel();
 	private final JLabel usedHeader = new JLabel(resource.getString("distributionUsedFor"));
 	private final JButton add = link("addCase", "distributionAdd");
+	private final JButton asText = link("asText", "distributionAsText");
+	private final JButton asLines = link("asLines", "distributionAsLines");
+	private final JTextArea area = new JTextArea(LEAST_TEXT_ROWS, DistributionText.WIDTH);
+	private final JScrollPane areaBox = new JScrollPane(area);
 	private final CurvePicture curves = new CurvePicture();
 	private final JLabel curvesAt = quiet("curvesAt");
 	private final JLabel curvesSome = quiet("curvesSome");
 	private final JLabel curvesPart = quiet("curvesPart");
 	private final JPanel curvesBox = new JPanel();
 	private final Grid grid = new Grid();
+	/** what can be taken back in the text before it is used */
+	private final transient TypingSteps steps;
+	/** the line under what is wrong in the text, or null */
+	private transient Object underline;
+	/** how the text is applied */
+	private final String applyTip;
 	private transient ConditionEditor editor;
 	private transient CaseLines lines;
 	/** the line that the user is in, or -1 */
@@ -166,6 +193,61 @@ class DistributionPanel extends JPanel {
 			changed(lines.withNewLine(), null);
 			rows.get(rows.size() - 2).when.requestFocusInWindow();
 		});
+
+		asText.addActionListener(e -> {
+			commit();
+			if (lines.asText() != lines) {
+				listener.shownAs(lines.asText());
+				area.requestFocusInWindow();
+			}
+		});
+		asLines.addActionListener(e -> {
+			commit();
+			if (lines.asLines() != null) {
+				listener.shownAs(lines.asLines());
+				rows.get(0).fields.get(Field.FIRST).requestFocusInWindow();
+			}
+		});
+		area.setName("TEXT");
+		area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, area.getFont().getSize()));
+		area.setMargin(new Insets(3, 5, 3, 5));
+		area.getAccessibleContext().setAccessibleName(word("distributionText"));
+		area.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null); // Tab goes on, as in the other fields
+		area.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
+		KeyStroke apply = Shortcuts.menuKey(KeyEvent.VK_ENTER);
+		area.getInputMap().put(apply, "apply");
+		area.getActionMap().put("apply", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				commit();
+			}
+		});
+		applyTip = GraphPane.text("distributionTextToolTip", KeyEvent.getKeyModifiersText(Shortcuts.isMac() ? InputEvent.META_MASK : InputEvent.CTRL_MASK));
+		area.addFocusListener(leaving());
+		area.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				followCaret();
+			}
+		});
+		area.addCaretListener(e -> {
+			if (!filling) {
+				followCaret();
+				SwingUtilities.invokeLater(this::followCaret); // a new line has its place only then
+			}
+		});
+		steps = new TypingSteps(area, change -> {
+			filling = true; // nobody is typing, so no names are offered
+			try {
+				change.run();
+			} finally {
+				filling = false;
+			}
+			followCaret();
+		});
+		offerNames(area, Field.TEXT);
 
 		JPanel top = new JPanel(new GridBagLayout());
 		put(top, title, 0, 0, 1, 8);
@@ -262,15 +344,76 @@ class DistributionPanel extends JPanel {
 		text.setName(name);
 		text.setMinimumSize(text.getPreferredSize());
 		text.addActionListener(e -> commit());
-		text.addFocusListener(new FocusAdapter() {
+		text.addFocusListener(leaving());
+		return text;
+	}
+
+	/** Applies what was typed when the user goes to another field. */
+	private FocusAdapter leaving() {
+		return new FocusAdapter() {
 			@Override
 			public void focusLost(FocusEvent e) {
 				if (!e.isTemporary()) { // another program came to the front
 					commit();
 				}
 			}
-		});
-		return text;
+		};
+	}
+
+	/** The text can be higher than the panel, and its own scroll pane knows nothing of that. */
+	private void followCaret() {
+		try {
+			Rectangle caret = area.modelToView(area.getCaretPosition());
+			if (caret == null || areaBox.getParent() == null) {
+				return; // it isn't shown yet
+			}
+			area.scrollRectToVisible(caret);
+			Rectangle seen = SwingUtilities.convertRectangle(area, caret, grid);
+			seen.grow(0, caret.height / 2);
+			grid.scrollRectToVisible(new Rectangle(0, seen.y, 1, seen.height));
+		} catch (BadLocationException e) {
+			throw new IllegalStateException(e); // the caret is always in the text
+		}
+	}
+
+	/** Draws a line under a part of the text, in the colour of the outline. */
+	private void underline(Mistake mistake) {
+		if (underline != null) {
+			area.getHighlighter().removeHighlight(underline);
+			underline = null;
+		}
+		if (mistake == null || mistake.getStart() < 0) {
+			return;
+		}
+		try {
+			underline = area.getHighlighter().addHighlight(inArea(mistake.getStart()), inArea(mistake.getEnd()), (g, from, to, all, text) -> {
+				try {
+					Rectangle first = text.modelToView(from);
+					Rectangle last = text.modelToView(to);
+					g.setColor(CanvasPalette.current().warning());
+					g.fillRect(first.x, first.y + first.height - UIScale.scale(2), last.x - first.x, UIScale.scale(2));
+				} catch (BadLocationException e) {
+					throw new IllegalStateException(e); // the marks move with the text
+				}
+			});
+		} catch (BadLocationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** @return a place in the text as it stands in the window, where it may still begin with empty lines */
+	private int inArea(int position) {
+		String shown = area.getText();
+		int before = 0;
+		while (before < shown.length() && shown.charAt(before) <= ' ') { // as String.trim() does
+			before++;
+		}
+		return Math.min(before + position, shown.length());
+	}
+
+	private void offerNames(JTextComponent text, Field field) {
+		NamesList.offer(text, (typed, caret) -> filling || lines == null ? Collections.<CaseLines.Name>emptyList()
+				: lines.getNames(field, typed, caret));
 	}
 
 	/** Scrolls to a part that got the focus. */
@@ -280,9 +423,17 @@ class DistributionPanel extends JPanel {
 
 	/** Builds the rows again when there are more or fewer lines, and else keeps them, with the focus. */
 	private void buildRows() {
+		if (lines.isText()) {
+			if (!rows.isEmpty() || areaBox.getParent() == null) {
+				closeEditor(false);
+				rows.clear();
+				grid.build();
+			}
+			return;
+		}
 		boolean cases = !lines.getParents().isEmpty() || lines.getLineCount() > 1;
 		int columns = lines.getParents().stream().anyMatch(Parent::isNumber) ? 14 : 8;
-		if (rows.size() == lines.getLineCount() && add.isVisible() == cases
+		if (!rows.isEmpty() && rows.size() == lines.getLineCount() && add.isVisible() == cases
 				&& rows.get(0).fields.get(Field.FIRST).getColumns() == columns) {
 			return;
 		}
@@ -304,6 +455,7 @@ class DistributionPanel extends JPanel {
 		Row row = new Row();
 		for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
 			row.fields.put(field, field(name(field.name(), line), field == Field.FIRST ? columns : 8));
+			offerNames(row.fields.get(field), field);
 		}
 		row.handle.setName(name("lineHandle", line));
 		row.handle.setToolTipText(word("distributionMoveToolTip"));
@@ -536,6 +688,15 @@ class DistributionPanel extends JPanel {
 
 		private JPanel right() {
 			JPanel right = new JPanel(new GridBagLayout());
+			if (rows.isEmpty()) {
+				JPanel above = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0)); // seen also when the text is long
+				above.add(asLines);
+				above.add(Box.createHorizontalStrut(UIScale.scale(12)));
+				above.add(hint);
+				put(right, above, 0, 0, 1, 4);
+				put(right, areaBox, 0, 1, 1, 8);
+				return right;
+			}
 			boolean several = rows.size() > 1;
 			if (several) {
 				put(right, whenHeader, 1, 0, 1, 4);
@@ -563,7 +724,13 @@ class DistributionPanel extends JPanel {
 				}
 			}
 			int y = rows.size() + 1;
-			put(right, add, 0, y, 7, 4);
+			JPanel links = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+			links.add(add);
+			if (add.isVisible()) {
+				links.add(Box.createHorizontalStrut(UIScale.scale(12)));
+			}
+			links.add(asText);
+			put(right, links, 0, y, 7, 4);
 			put(right, hint, 0, y + 1, 7, 8);
 			return right;
 		}
@@ -667,6 +834,9 @@ class DistributionPanel extends JPanel {
 		for (Map.Entry<Field, JTextField> each : scale.entrySet()) {
 			commit(0, each.getKey(), each.getValue());
 		}
+		if (lines.isText() && !area.getText().trim().equals(lines.getText(Field.TEXT))) {
+			changed(lines.with(Field.TEXT, area.getText()), Field.TEXT);
+		}
 		for (int i = 0; i < rows.size(); i++) {
 			for (Map.Entry<Field, JTextField> each : rows.get(i).fields.entrySet()) {
 				commit(i, each.getKey(), each.getValue());
@@ -693,7 +863,7 @@ class DistributionPanel extends JPanel {
 		if (!mistakes.isEmpty() && mistakes.get(0).getCorrected() != null) {
 			Mistake mistake = mistakes.get(0);
 			changed(lines.with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField());
-			rows.get(mistake.getLine()).fields.get(mistake.getField()).requestFocusInWindow();
+			getWrongField(mistake).requestFocusInWindow();
 		}
 	}
 
@@ -710,6 +880,8 @@ class DistributionPanel extends JPanel {
 		current = Math.min(current, rows.size() - 1);
 		fill();
 		scale.values().forEach(field -> mark(field, null));
+		mark(areaBox, null);
+		underline(null);
 		for (Row row : rows) {
 			row.fields.values().forEach(field -> mark(field, null));
 			mark(row.when, null);
@@ -718,6 +890,10 @@ class DistributionPanel extends JPanel {
 		for (Mistake mistake : mistakes) {
 			JComponent wrong = part(mistake.getLine(), mistake.getField());
 			mark(wrong, text(mistake));
+			if (mistake.getField() == Field.TEXT) {
+				area.setToolTipText(text(mistake));
+				underline(mistake);
+			}
 			if (mistake.getProblem() == Problem.ENDS_ORDER) {
 				mark(scale.get(Field.LOWEST), text(mistake));
 			} else if (mistake.getProblem() == Problem.UNIFORM_ORDER && mistake.getField() == Field.SECOND) {
@@ -727,6 +903,11 @@ class DistributionPanel extends JPanel {
 		String use = mistakes.isEmpty() ? null : mistakes.get(0).getUse();
 		correct.setVisible(use != null);
 		correct.setText(use == null ? "" : GraphPane.text("distributionUse", use));
+		boolean linesPossible = lines.asLines() != null;
+		asLines.setEnabled(linesPossible);
+		asLines.setToolTipText(linesPossible || lines.getObstacle() != null ? null : word("distributionAsNeedsRight"));
+		asText.setEnabled(mistakes.isEmpty());
+		asText.setToolTipText(mistakes.isEmpty() ? word("distributionAsTextToolTip") : word("distributionAsNeedsRight"));
 		showTips();
 		showSentences();
 	}
@@ -743,7 +924,8 @@ class DistributionPanel extends JPanel {
 	}
 
 	private JComponent part(int line, Field field) {
-		return field.isScale() ? scale.get(field) : field == Field.WHEN ? rows.get(line).when : rows.get(line).fields.get(field);
+		return field.isScale() ? scale.get(field) : field == Field.TEXT ? areaBox
+				: field == Field.WHEN ? rows.get(line).when : rows.get(line).fields.get(field);
 	}
 
 	/** @param mistake what is wrong, or null for nothing */
@@ -758,6 +940,7 @@ class DistributionPanel extends JPanel {
 	void showSentences() {
 		List<Mistake> mistakes = lines.getMistakes();
 		int about = current >= 0 ? current : 0;
+		boolean unknown = lines.getLineCount() == 0; // there is only a text
 		for (int i = 0; i < lines.getLineCount() && current < 0 && !lines.hasPlainNumbers(about); i++) {
 			about = i;
 		}
@@ -766,9 +949,10 @@ class DistributionPanel extends JPanel {
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
 		title.setForeground(wrong ? CanvasPalette.current().warning() : null); // null is the colour of the panel
 		title.setFont(getFont().deriveFont(wrong ? Font.BOLD : Font.PLAIN));
-		hint.setText(rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting") : " ");
+		hint.setText(rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting")
+				: lines.isText() ? aboutText() : " ");
 		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
-		String[] most = lines.getTwoInThree(about);
+		String[] most = unknown ? null : lines.getTwoInThree(about);
 		sentence.setText(names != null ? names : wrong ? word("distributionUnused") : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
 	}
@@ -779,14 +963,35 @@ class DistributionPanel extends JPanel {
 			return null;
 		}
 		List<String> names = new ArrayList<String>();
-		lines.getParents().stream().filter(Parent::isNumber).limit(NAMED_NODES).forEach(each -> names.add(each.getName()));
-		return GraphPane.text("distributionNames", mistake.getAbout().get(0), owner.get(), String.join(", ", names));
+		lines.getParents().stream().filter(each -> lines.isText() || each.isNumber()).limit(NAMED_NODES)
+				.forEach(each -> names.add(each.getName()));
+		return names.isEmpty() ? null : GraphPane.text(lines.isText() ? "distributionNamesText" : "distributionNames",
+				mistake.getAbout().get(0), owner.get(), String.join(", ", names));
 	}
 
-	/** @return the field to correct first */
+	/** @return why there are no lines for the text, or how its numbers are written where that is another way than in the lines */
+	private String aboutText() {
+		if (lines.getObstacle() != null) {
+			return GraphPane.text("distributionLinesOff", word("obstacle." + lines.getObstacle()));
+		}
+		return CaseLines.write(0.5, Locale.getDefault()).indexOf(',') > 0 ? word("distributionTextPoint") : " ";
+	}
+
+	/** @return the field to correct first; in the text, the caret goes to the place */
 	JComponent getWrongField() {
 		List<Mistake> mistakes = lines.getMistakes();
-		return mistakes.isEmpty() ? rows.get(0).fields.get(Field.FIRST) : part(mistakes.get(0).getLine(), mistakes.get(0).getField());
+		return !mistakes.isEmpty() ? getWrongField(mistakes.get(0)) : lines.isText() ? area : rows.get(0).fields.get(Field.FIRST);
+	}
+
+	private JComponent getWrongField(Mistake mistake) {
+		if (mistake.getField() != Field.TEXT) {
+			return part(mistake.getLine(), mistake.getField());
+		}
+		if (mistake.getPosition() >= 0) {
+			area.setCaretPosition(inArea(mistake.getPosition()));
+			followCaret();
+		}
+		return area;
 	}
 
 	/** @param shown the curves of the lines that the network uses, or null if there are none */
@@ -848,6 +1053,21 @@ class DistributionPanel extends JPanel {
 		filling = true;
 		try {
 			scale.forEach((field, text) -> fill(text, lines.getText(field)));
+			if (lines.isText()) {
+				boolean first = area.getText().isEmpty() && !steps.canUndo();
+				if (!area.getText().trim().equals(lines.getText(Field.TEXT))) {
+					fill(area, lines.getText(Field.TEXT));
+				}
+				if (first || refusal == null && lines.getMistakes().isEmpty()) {
+					steps.discardAllEdits(); // it is used now, and Undo is the one of the network
+				}
+				area.setToolTipText(applyTip);
+				area.setRows(Math.max(LEAST_TEXT_ROWS, Math.min(MOST_TEXT_ROWS, area.getLineCount())));
+				areaBox.setMinimumSize(areaBox.getPreferredSize());
+				areaBox.revalidate();
+				fillWhole(lines.hasNormal());
+				return;
+			}
 			boolean normal = false;
 			boolean uniform = false;
 			List<Use> uses = rows.size() > 1 ? lines.getUses() : null;
@@ -877,15 +1097,19 @@ class DistributionPanel extends JPanel {
 				header.setLabelFor(rows.get(0).fields.get(field));
 			}
 			secondHeader.setToolTipText(normal ? word("distributionDeviationToolTip") : null);
-			whole.setSelected(lines.isWhole());
-			whole.setEnabled(!normal);
-			whole.setToolTipText(normal ? word("normalNotWhole") : null);
+			fillWhole(normal);
 		} finally {
 			filling = false;
 		}
 	}
 
-	private static void fill(JTextField field, String text) {
+	private void fillWhole(boolean normal) {
+		whole.setSelected(lines.isWhole());
+		whole.setEnabled(!normal || lines.isWhole()); // a text can have both, and then this is a way out
+		whole.setToolTipText(normal ? word("normalNotWhole") : null);
+	}
+
+	private static void fill(JTextComponent field, String text) {
 		if (!field.getText().equals(text)) {
 			field.setText(text);
 			field.setCaretPosition(0); // a long formula shows how it starts
@@ -953,10 +1177,21 @@ class DistributionPanel extends JPanel {
 
 	private String text(Mistake mistake) {
 		String key = "numberProblem." + mistake.getProblem();
-		if (mistake.getProblem() == Problem.NOT_A_FORMULA && mistake.getAbout().get(0).isEmpty()) {
-			key += ".END";
+		List<String> about = mistake.getAbout();
+		if (mistake.getProblem() == Problem.NOT_A_FORMULA) {
+			key += about.get(0).isEmpty() ? ".END" : "";
+			about = Collections.singletonList(beginning(about.get(0)));
 		}
-		return mistake.getAbout().isEmpty() ? word(key) : GraphPane.text(key, mistake.getAbout().toArray());
+		if (mistake.getField() == Field.TEXT && resource.containsKey(key + ".TEXT")) {
+			key += ".TEXT";
+		}
+		return about.isEmpty() ? word(key) : GraphPane.text(key, about.toArray());
+	}
+
+	/** @return the first words of a long text, in one line */
+	private static String beginning(String text) {
+		String line = text.replaceAll("\\s+", " ");
+		return line.length() <= LONGEST_REST ? line : line.substring(0, LONGEST_REST).trim() + "\u2026";
 	}
 
 	/** @return that the values are kept between the ends, if there are two */
@@ -968,7 +1203,7 @@ class DistributionPanel extends JPanel {
 		}
 		String unit = lines.getText(Field.UNIT);
 		String end = unit.isEmpty() ? high : high + " " + unit;
-		String average = lines.getMovedAverage(line);
+		String average = lines.getLineCount() == 0 ? null : lines.getMovedAverage(line);
 		return average == null ? GraphPane.text("numberKept", low, end) : GraphPane.text("numberKeptMoved", low, end, average);
 	}
 }

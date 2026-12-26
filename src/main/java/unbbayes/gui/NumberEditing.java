@@ -81,6 +81,8 @@ class NumberEditing {
 	private final Set<Node> madeHere = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** nodes for which the user typed the very numbers that a scale starts with */
 	private final Set<Node> confirmed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** nodes whose distribution the user looks at as a text */
+	private final Set<Node> asText = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	private Question question = this::ask;
 	private Node node;
 	private DistributionPanel panel;
@@ -124,9 +126,9 @@ class NumberEditing {
 		return graph instanceof Network ? (Network) graph : null;
 	}
 
-	/** @return whether the panel can show the distribution of this node; if not, its table is shown */
+	/** @return whether the panel shows the distribution of this node; if not, its table is shown */
 	boolean isEditable(Node candidate) {
-		return isFor(candidate) && NumericNodes.isNumber(candidate) && linesOf(candidate) != null;
+		return isFor(candidate) && NumericNodes.isNumber(candidate);
 	}
 
 	private static CaseLines linesOf(Node number) {
@@ -181,7 +183,17 @@ class NumberEditing {
 	/** @return the fields for the node of {@link #setNode}, which must be {@link #isEditable} */
 	JComponent buildPanel() {
 		final Node shown = node;
-		panel = new DistributionPanel(shown::getName, window.getWidth(), (lines, field) -> changed(shown, lines, field));
+		panel = new DistributionPanel(shown::getName, window.getWidth(), new DistributionPanel.Listener() {
+			@Override
+			public void changed(CaseLines lines, Field field) {
+				NumberEditing.this.changed(shown, lines, field);
+			}
+
+			@Override
+			public void shownAs(CaseLines lines) {
+				NumberEditing.this.shownAs(shown, lines);
+			}
+		});
 		CaseLines lines = linesOf(shown);
 		Draft draft = drafts.get(shown);
 		if (draft != null && draft.instead.equals(lines)) {
@@ -190,7 +202,7 @@ class NumberEditing {
 		} else {
 			drafts.remove(shown); // an undo changed the numbers since then
 			following = madeHere.contains(shown) && !confirmed.contains(shown) && lines.hasStartingNumbers();
-			panel.show(lines, following, null);
+			panel.show(asText.contains(shown) ? lines.asText() : lines, following, null);
 		}
 		panel.showCurves(LineCurves.of(lines, shown), lines);
 		return panel;
@@ -200,6 +212,22 @@ class NumberEditing {
 	void nameChanged() {
 		if (panel != null) {
 			panel.showSentences();
+		}
+	}
+
+	/** The user looks at the same distribution in the other way; the network doesn't change. */
+	private void shownAs(Node shown, CaseLines lines) {
+		if (lines.isText()) {
+			asText.add(shown);
+		} else {
+			asText.remove(shown);
+		}
+		Draft draft = drafts.get(shown);
+		if (draft != null) {
+			drafts.put(shown, new Draft(lines, draft.following, draft.refusal, draft.instead));
+		}
+		if (panel != null && node == shown) {
+			panel.show(lines, following, draft == null ? null : draft.refusal);
 		}
 	}
 
@@ -316,6 +344,7 @@ class NumberEditing {
 
 	private void showAgain(Node changed) {
 		drafts.remove(changed);
+		asText.remove(changed);
 		window.getGraphPane().refreshTablePanel();
 		window.getGraphPane().repaint();
 	}

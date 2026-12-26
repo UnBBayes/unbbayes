@@ -145,7 +145,15 @@ public final class DistributionLine {
 		return lines;
 	}
 
-	private static DistributionLine line(List<Part> when, NodeDistribution body, NumericType type) {
+	/** @return whether it is cut off exactly at the ends of the scale */
+	static boolean isAt(NodeDistribution.Truncate kept, NumericType type) {
+		Double low = constant(kept.low);
+		Double high = constant(kept.high);
+		return low != null && high != null && low == type.getLow() && high == type.getHigh();
+	}
+
+	/** @return the line, or null if lines can't show the body */
+	static DistributionLine line(List<Part> when, NodeDistribution body, NumericType type) {
 		if (body instanceof NodeDistribution.Uniform) {
 			NodeDistribution.Uniform uniform = (NodeDistribution.Uniform) body;
 			return new DistributionLine(when, true, uniform.low.toString(), uniform.high.toString());
@@ -153,13 +161,10 @@ public final class DistributionLine {
 		NodeDistribution inner = body;
 		boolean open = Double.isInfinite(type.getLow()) && Double.isInfinite(type.getHigh());
 		if (body instanceof NodeDistribution.Truncate) {
-			NodeDistribution.Truncate kept = (NodeDistribution.Truncate) body;
-			Double low = constant(kept.low);
-			Double high = constant(kept.high);
-			if (low == null || high == null || low != type.getLow() || high != type.getHigh()) {
+			if (!isAt((NodeDistribution.Truncate) body, type)) {
 				return null;
 			}
-			inner = kept.inner;
+			inner = ((NodeDistribution.Truncate) body).inner;
 		} else if (!open) {
 			return null; // it is refused when the table is calculated, because it can leave the scale
 		}
@@ -171,7 +176,7 @@ public final class DistributionLine {
 	}
 
 	/** @return whether the condition is made of parts joined by <i>and</i>, which are then added */
-	private static boolean addParts(Condition condition, List<Part> parts) {
+	static boolean addParts(Condition condition, List<Part> parts) {
 		if (condition instanceof Condition.Both) {
 			Condition.Both both = (Condition.Both) condition;
 			return both.and && addParts(both.left, parts) && addParts(both.right, parts);
