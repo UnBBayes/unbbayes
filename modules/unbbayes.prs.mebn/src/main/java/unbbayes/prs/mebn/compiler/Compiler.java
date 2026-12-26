@@ -539,16 +539,16 @@ public class Compiler implements ICompiler {
 			return;
 		}
 		LpdParser.Result result = LpdParser.parse(this.script);
-		if (!result.getErrors().isEmpty()) {
-			throw syntaxError(result.getErrors());
-		}
-		if (getNode() != null) {
+		if (getNode() != null) { // first, because this language can't read Heat = 30 either
 			List<LpdDiagnostic> numbers = LpdChecker.numbers(this.script, getNode());
 			if (!numbers.isEmpty()) {
 				this.index = numbers.get(0).getStart() + 1;
 				String message = numbers.get(0).getMessage();
 				throw new ScriptException(this.ssbnnode == null ? message : LpdDiagnostic.inTable(getNode().getName(), message));
 			}
+		}
+		if (!result.getErrors().isEmpty()) {
+			throw syntaxError(result.getErrors());
 		}
 		LpdTree.Script tree = result.getScript();
 		this.tempTable.setScriptBeginIndex(tree.start);

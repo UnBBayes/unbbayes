@@ -325,7 +325,7 @@ public final class Lpd2Checker {
 			} else if (refusal.leavesRange) {
 				error(Code.OUT_OF_RANGE, refusal.at, "LeavesRange", at, type);
 			} else {
-				error(Code.OUT_OF_RANGE, refusal.at, "CoreRefuses", refusal.reason.getMessage());
+				error(Code.OUT_OF_RANGE, refusal.at, "CoreRefuses", refusal.message());
 			}
 		}
 	}

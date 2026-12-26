@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.compiler.lpd;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -231,6 +233,53 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		accepts("Alarm", "case { any { st : Heat(st) > 30 } -> true; else -> false }");
 		String old = "if any st have ( Heat = true ) [ true = 1, false = 0 ] else [ true = 0, false = 1 ]";
 		assertTrue(LpdChecker.check(old, mebn.getDomainResidentNode("Alarm"), Arrays.<String>asList()).get(0).getMessage().contains("only a script that starts"));
+	}
+
+	/** A model with a wrong script opens, so a parent can have one. Its own check says what is wrong, and that of its children goes on. */
+	@Test
+	public void aParentWithWrongBinsDoesNotStopTheCheckOfItsChildren() throws Exception {
+		ResidentNode heat = mebn.getDomainResidentNode("Heat"), alarm = mebn.getDomainResidentNode("Alarm");
+		for (String wrong : new String[] { "5..1: 1", "5..5: 1", "inf..1: 1", "1..5: 1, 9..3: 0" }) {
+			heat.setTableFunction("lpd2 bins { " + wrong + " }");
+			assertNotEquals(wrong, "", errors("Heat", "bins { " + wrong + " }"));
+			for (String script : new String[] { "case { any { st : Heat(st) > 30 } -> true; else -> false }",
+					"case { mean { st : Heat(st) } > 30 -> true; else -> false }" }) {
+				errors("Alarm", script); // whatever it says, it doesn't throw
+				assertEquals("a mistake of its own is still found", 1, Lpd2Checker.check("lpd2 " + script.replace("Heat", "Hat"), alarm).getErrors().size());
+				LpdRename.places("lpd2 " + script, alarm, heat, "Warmth");
+			}
+			errors("Limited", "normal(mean { st : Heat(st) }, 4)");
+		}
+	}
+
+	/** A copied node shares its number with the original, but not the script that it gets later. */
+	@Test
+	public void aCopyThatReadsItsOriginalIsCheckedAgainstTheBinsOfTheOriginal() throws Exception {
+		ResidentNode age = mebn.getDomainResidentNode("Age"), copy = number("AgeCopy", "Int[0..inf]", "s");
+		copy.setNumber(age.getNumber());
+		mfrag.addEdge(new Edge(age, copy));
+		String own = " -> bins { 0..40: 1, 40..inf: 0 }; else -> bins { 0..40: 0, 40..inf: 1 } }";
+		accepts("AgeCopy", "case { any { st : Age(st) >= 65 } " + own);
+		String message = errors("AgeCopy", "case { any { st : Age(st) >= 40 } " + own);
+		assertTrue(message, message.contains("needs a limit at 40"));
+	}
+
+	@Test
+	public void theTrialNetworkIsNotInTheMessage() throws Exception {
+		for (String script : new String[] { "normal(sqrt(-1), 1)", "truncate(uniform(0, 5), 10, 20)" }) {
+			String message = errors("Out", script);
+			assertNotEquals(script, "", message);
+			assertFalse(message, message.contains("#") || message.contains("This is for"));
+		}
+	}
+
+	/** Its parser refuses a number before anything knows what Heat is. */
+	@Test
+	public void theOldLanguageSaysItForAScriptThatItCannotReadToo() throws Exception {
+		stops("Line 1, column 18: 'Heat' stands for a number, and only a script that starts with lpd2 can use numbers.", mebn.getDomainResidentNode("Alarm"),
+				"if any st have ( Heat = 30 ) [ true = 1, false = 0 ] else [ true = 0, false = 1 ]");
+		stops("Line 1, column 1: 'Out' stands for a number, and only a script that starts with lpd2 can use numbers.", mebn.getDomainResidentNode("Out"),
+				"normal(30, 4)");
 	}
 
 	/** With 70 in place of Age, 70 > 65 would be right, and the model would work with the finding and fail without it. */
