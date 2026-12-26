@@ -34,6 +34,17 @@
 			}
 		},
 		{
+			"file": "bn/net/machine.net",
+			"name": {
+				"en": "Machine temperature",
+				"pt": "Temperatura de uma máquina"
+			},
+			"description": {
+				"en": "At 88 °C, is it a fault or a high load? Two nodes are numbers.",
+				"pt": "A 88 °C, é um defeito ou uma carga alta? Dois nós são números."
+			}
+		},
+		{
 			"file": "bn/net/mildew3.net",
 			"name": {
 				"en": "Mildew",
