@@ -1,6 +1,6 @@
 # Install and run
 
-UnBBayes is a Java desktop application. You need a Java runtime, then either the release zip or a build
+UnBBayes is a Java desktop application. No Java of your own? Take the [desktop app with its own Java](desktop-app.md) instead. Otherwise you need a Java runtime, then either the release zip or a build
 from the source code. The same steps work on Windows, macOS and Linux.
 
 *Em português: [Instalar e executar](../pt/instalar.md).*
