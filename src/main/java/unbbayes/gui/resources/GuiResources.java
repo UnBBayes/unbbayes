@@ -1031,6 +1031,8 @@ public class GuiResources extends ListResourceBundle {
 		{"evaluationErrorTitle", "Evaluation Error"},
 		{"evaluationNotProbabilisticNetwork", "Evaluation can only be done in probabilistic networks."},
 		{"evaluationNoDecisionNodes", "Evaluation works on Bayesian networks only; this network has decision or utility nodes."},
+		// a number in the network (#4031)
+		{"evaluationNumber", "This network can''t be evaluated, because {0} is a number.\nEvaluate works only when every node has states."},
 		
 		// non-fatal problems found when opening a file (issue #116)
 		{"loadWarningsTitle", "Opened with warnings: {0}"},
@@ -1087,6 +1089,8 @@ public class GuiResources extends ListResourceBundle {
 		{"boundsRefused.bounds_finding_not_hard", "they take only findings of the form \"node is in state S\". Remove the soft, likelihood or \"not\" finding, or set a state."},
 		{"boundsRefused.bounds_finding_stale", "a finding names a state its node no longer has. Set it again."},
 		{"boundsRefused.impossible_evidence", "the findings are impossible in this network."},
+		// a number in the network (#4031)
+		{"boundsRefused.number", "{0} is a number, and bounds exist only when every node has states."},
 
 		// expected utilities of the options that have none (#3490)
 		{"optionImpossible", "impossible"},

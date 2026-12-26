@@ -308,7 +308,7 @@ public class BoundsPanelTest {
 		propagate();
 		ActionResult refused = waitForAnswer(null);
 		assertEquals("bounds_finding_not_hard", refused.getError().getCode());
-		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		assertEquals(BoundsPanel.refusalText(refused, null), call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 
@@ -330,7 +330,12 @@ public class BoundsPanelTest {
 		openAndCompile(file);
 		ActionResult refused = waitForAnswer(null);
 		assertTrue(refused.toString(), refused.getError().getMessage().contains("Size"));
-		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		java.util.ResourceBundle texts = unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		// the window's own words, in its language: the action's sentence is only in English (#4031)
+		String reason = java.text.MessageFormat.format(texts.getString("boundsRefused.number"), "Size");
+		assertEquals(java.text.MessageFormat.format(texts.getString("boundsRefused"), reason),
+				call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 

@@ -3,6 +3,7 @@ package unbbayes.evaluation.controller;
 import java.awt.Cursor;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.ResourceBundle;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
+import unbbayes.actions.NumericNodes;
 import unbbayes.evaluation.EvidenceEvaluation;
 import unbbayes.evaluation.FastLWApproximateEvaluation;
 import unbbayes.evaluation.IEvaluation;
@@ -20,12 +22,16 @@ import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.evaluation.gui.EvaluationPane;
 import unbbayes.gui.LongTaskProgressBar;
+import unbbayes.gui.resources.GuiResources;
 import unbbayes.gui.util.SwingThreads;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.hybridbn.ContinuousNode;
+import unbbayes.util.ResourceController;
 
 public class EvaluationController {
 	
@@ -69,6 +75,27 @@ public class EvaluationController {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Why a network can't be evaluated. Evaluation counts states, and a number has none: the states of its node are only the
+	 * steps that it is calculated with, so a result for them would look like one for the number (#4031).
+	 *
+	 * @param network the network to evaluate; may be null
+	 * @return the message for the user, in the language of the program, or null if the network can be evaluated
+	 */
+	public static String getRefusal(SingleEntityNetwork network) {
+		ResourceBundle guiResource = ResourceController.newInstance().getBundle(GuiResources.class.getName());
+		if (!(network instanceof ProbabilisticNetwork)) {
+			return guiResource.getString("evaluationNotProbabilisticNetwork");
+		}
+		for (Node node : network.getNodes()) {
+			if (NumericNodes.isNumber(node) || node instanceof ContinuousNode) { // the second is a number of before 4.53.0
+				return MessageFormat.format(guiResource.getString("evaluationNumber"), node.getName());
+			}
+		}
+		// an influence diagram is a ProbabilisticNetwork too, but has decision and utility nodes (#306)
+		return canEvaluate((ProbabilisticNetwork) network) ? null : guiResource.getString("evaluationNoDecisionNodes");
 	}
 
 	public void setUpEvaluation() {
