@@ -162,13 +162,14 @@ public class NumberAnswersInWindowTest extends NumbersInWindow {
 		ProbabilisticNode sum = number("Sum", NumericType.REAL, "normal(A + B + 10, 1)", 32, a, b);
 		open();
 		long end = System.currentTimeMillis() + 60000;
-		while ((answer().getNumber(sum) == null || !answer().getNumber(sum).isComplete()) && System.currentTimeMillis() < end) {
+		List<String> rows = rows("Sum");
+		while (rows.toString().contains("\u2026") && System.currentTimeMillis() < end) { // the rows, not the answer: they follow it (#4089)
 			Thread.sleep(20);
+			rows = rows("Sum");
 		}
 		assertNotNull(answer().getNumber(sum));
 		assertTrue(answer().getNumber(sum).isComplete());
 		assertEquals(10, answer().getNumber(sum).getAverage(), 0.01);
-		List<String> rows = rows("Sum"); // on the interface thread, so after the tree was told
 		assertTrue(rows.toString(), rows.get(0).startsWith("average: \u2248 10.0"));
 		assertTrue(rows.toString(), rows.get(1).startsWith("9 of 10 cases: \u2248 7 to 13"));
 	}
