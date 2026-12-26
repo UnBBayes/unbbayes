@@ -946,7 +946,7 @@ public class ReviewPageTest {
 						Component needs = Ui.named(w, "opensWith"), save = Ui.named(w, "save");
 						if (run.equals("town")) {
 							assertEquals("On another computer, this model needs the MEBN plug-in 1.25.0 or later.", ((JLabel) needs).getText());
-							assertSame("beside the buttons", save.getParent(), needs.getParent().getParent());
+							assertSame("above the buttons", save.getParent().getParent(), needs.getParent());
 						} else {
 							assertNotNull(save);
 							assertNull(needs);
@@ -957,6 +957,55 @@ public class ReviewPageTest {
 				});
 			} finally {
 				prefs.removeNode();
+			}
+		}
+	}
+
+	/** On a small screen, the sentence about the plug-in pushed <i>Ask a question</i> out of the window (#3994, found on Windows with 0.4.0's packages). */
+	@Test
+	public void theSentenceAboutThePluginLeavesRoomForTheButtons() throws Exception {
+		for (final Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			final File dir = copy("town");
+			final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
+			try {
+				final LearningWindow w = onSwing(new Callable<LearningWindow>() {
+					public LearningWindow call() {
+						return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), language), new QualityPageTest.NoHost(),
+								new ProgramLocator(prefs, tmp.getRoot().getPath(), false), new RunFolders(new File(tmp.getRoot(), "runs")));
+					}
+				});
+				AskPageTest.settle(w);
+				onSwing(new Callable<Void>() {
+					public Void call() throws Exception {
+						RunFolder folder = new RunFolder(dir);
+						RunModel m = new RunModel(LearningPaths.OWN_DATA, "town");
+						m.replay(folder.readEvents());
+						w.open(m, folder);
+						w.show(m.getPath().steps().get(4));
+						w.setSize(1000, 640);
+						lay(w);
+						Component foot = Ui.named(w, "opensWith").getParent();
+						for (String name : new String[] { "opensWith", "save", "edit", "main" }) {
+							Component c = Ui.named(w, name);
+							java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), foot);
+							assertTrue(language + ": " + name + " is cut off, " + at + " in " + foot.getSize(), at.x >= 0 && at.x + at.width <= foot.getWidth());
+							assertTrue(language + ": " + name + " is squeezed", c.getWidth() >= c.getPreferredSize().width);
+						}
+						w.close();
+						return null;
+					}
+				});
+			} finally {
+				prefs.removeNode();
+			}
+		}
+	}
+
+	private static void lay(java.awt.Container c) {
+		c.doLayout();
+		for (Component x : c.getComponents()) {
+			if (x instanceof java.awt.Container) {
+				lay((java.awt.Container) x);
 			}
 		}
 	}

@@ -1466,13 +1466,13 @@ public final class LearningWindow extends JPanel {
 				show(ask);
 			}
 		});
-		JComponent said = status;
-		if (review.opensWith() != null) {
-			JLabel needs = Ui.caption(review.opensWith());
-			needs.setName("opensWith");
-			said = Ui.column(status, Ui.gap(2), needs);
+		JPanel buttons = Ui.row(8, status, Ui.push(), save, edit, main);
+		if (review.opensWith() == null) {
+			return foot(buttons);
 		}
-		return foot(Ui.row(8, said, Ui.push(), save, edit, main));
+		JLabel needs = Ui.caption(review.opensWith());
+		needs.setName("opensWith");
+		return foot(Ui.column(needs, Ui.gap(4), buttons)); // on a line of its own: beside the buttons, it pushed them out of a small window (#3994)
 	}
 
 	private void saveModel() {
