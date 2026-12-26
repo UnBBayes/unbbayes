@@ -173,6 +173,12 @@ public abstract class NumberTestModel {
 					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, argument)));
 		}
 
+		/** The same as {@code node(argument) = variable}. */
+		public void linkReversed(String variable, String node, String argument) throws Exception {
+			condition(operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, node(node, argument),
+					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable))));
+		}
+
 		/** The condition {@code node(argument)}, a Boolean node. */
 		public void holds(String node, String argument) throws Exception {
 			condition(node(node, argument));
