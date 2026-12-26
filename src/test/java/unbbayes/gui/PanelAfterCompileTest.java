@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.event.MouseEvent;
 
+import javax.swing.JPanel;
 import javax.swing.JTable;
 
 import org.junit.After;
@@ -120,6 +121,17 @@ public class PanelAfterCompileTest {
 		click("Rain");
 		compile();
 		click("Wet");
+		window.changeToPNEditionPane();
+		assertPanelOf("Wet");
+	}
+
+	/** <i>Evaluate network</i> has an edit button of its own. */
+	@Test
+	public void backFromEvaluateNetwork() {
+		click("Rain");
+		compile();
+		click("Wet");
+		window.changeToPNEvaluationPane(new JPanel());
 		window.changeToPNEditionPane();
 		assertPanelOf("Wet");
 	}
