@@ -865,6 +865,7 @@ public class UbfIO2Simple extends UbfIO {
 	public void saveMebn(File file, MultiEntityBayesianNetwork mebn)
 			throws IOException, IOMebnException {
 		
+		UbfIO.refuseNumbers(mebn); // PR-OWL 2 files can't hold them yet (#2595)
 		if (file.getName().lastIndexOf(".") < 0) {
 			String name = file.getPath() + "."+SUPPORTED_EXTENSIONS[0];
 			file = new File(name);

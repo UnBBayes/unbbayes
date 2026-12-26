@@ -12,6 +12,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
 import unbbayes.prs.mebn.ssbn.BuilderLocalDistributionImpl;
 import unbbayes.prs.mebn.ssbn.IBuilderLocalDistribution;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
@@ -60,6 +61,7 @@ public class BayesBallSSBNGenerator implements ISSBNGenerator{
 				   OVInstanceFaultException, 
 				   InvalidParentException {
 		
+		NumberNotAnsweredException.check(queryList);
 		this.kb = kb; 
 		
 		long initialTime = System.currentTimeMillis(); 

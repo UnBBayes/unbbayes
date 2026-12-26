@@ -1084,6 +1084,12 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		}
 	}
 
+	/** For the loaders that read resident nodes: whether the node stands for a number (#2595). Its type is in the .ubf file. */
+	protected void readNumberMark(RDFIndividual individual, ResidentNode node) {
+		OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(SaverPrOwlIO.IS_NUMBER);
+		node.setNumberWithoutType(isNumber != null && Boolean.TRUE.equals(individual.getPropertyValue(isNumber)));
+	}
+
 	protected void loadDomainResidentNode() throws IOMebnException {
 
 		MFrag domainMFrag;
@@ -1227,8 +1233,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 						+ individualTwo.getBrowserText());
 			}
 
-			OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(SaverPrOwlIO.IS_NUMBER);
-			domainResidentNode.setNumberWithoutType(isNumber != null && Boolean.TRUE.equals(individualOne.getPropertyValue(isNumber)));
+			readNumberMark(individualOne, domainResidentNode);
 
 			/* -> hasPossibleValues */
 			{

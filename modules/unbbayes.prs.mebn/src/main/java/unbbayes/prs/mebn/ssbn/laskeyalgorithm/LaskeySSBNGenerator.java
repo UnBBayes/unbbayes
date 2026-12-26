@@ -32,6 +32,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.resources.ResourcesSSBNAlgorithmLog;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
 import unbbayes.prs.mebn.ssbn.BuilderLocalDistributionImpl;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
@@ -463,6 +464,8 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		
 		//We assume that all the queries is referent to the same MEBN
 		MultiEntityBayesianNetwork mebn = queryList.get(0).getMebn(); 
+		
+		NumberNotAnsweredException.check(mebn); // not in the sanity check, which can be turned off
 		
 		// run basic sanity check
 		if (isRunSanityCheck()) {

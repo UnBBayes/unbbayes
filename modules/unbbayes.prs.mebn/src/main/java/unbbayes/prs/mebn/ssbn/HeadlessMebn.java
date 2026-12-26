@@ -896,6 +896,11 @@ public final class HeadlessMebn {
 	 * @throws HeadlessMebnException {@link ErrorCode#SSBN_FAILED} naming each node that declares no states
 	 */
 	static void checkEveryNodeHasStates(MultiEntityBayesianNetwork mebn) throws HeadlessMebnException {
+		try {
+			NumberNotAnsweredException.check(mebn);
+		} catch (NumberNotAnsweredException e) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, e.getMessage());
+		}
 		List<String> names = new ArrayList<String>();
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
 			if (node.getPossibleValueLinkList() == null || node.getPossibleValueLinkList().isEmpty()) {

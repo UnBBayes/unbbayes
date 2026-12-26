@@ -102,6 +102,7 @@ public class Resources extends ListResourceBundle {
 		{"IncompleteConditionsRepair","Write what is missing and save the model. Until then, a question that needs such a condition can't be answered."},
 		{"IncompleteConditionInQuestion","This question can''t be answered, because a part of the condition {0} in {1} is missing: {2}. Write what is missing and ask again."},
 		{"IncompleteConditionsTitle","Incomplete conditions"},
+		{"NumbersNotAnswered","This question can''t be answered yet, because these nodes are numbers: {0}. The model can be saved, but networks with numbers can''t be built yet."},
 		{"IncompleteConditionCut","(and more)"},
 	};
 }

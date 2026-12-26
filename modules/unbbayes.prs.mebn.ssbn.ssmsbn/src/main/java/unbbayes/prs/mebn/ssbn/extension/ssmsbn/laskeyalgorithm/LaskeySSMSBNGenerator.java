@@ -128,6 +128,7 @@ public class LaskeySSMSBNGenerator extends LaskeySSBNGenerator {
 			ImplementationRestrictionException, MEBNException,
 			OVInstanceFaultException, InvalidParentException {
 		
+		unbbayes.prs.mebn.ssbn.NumberNotAnsweredException.check(queryList);
 		long time0 = System.currentTimeMillis(); 
 		
 		SSBN ssbn = null; 
