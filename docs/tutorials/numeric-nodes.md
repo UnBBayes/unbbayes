@@ -27,6 +27,9 @@ it is hot whatever the load is. An **alarm** starts at 90 °C.
 | Temperature | a number, 0 to 200 °C | faulty: around 95, standard deviation 10. Otherwise 40 plus half of the load, standard deviation 5 |
 | Alarm | on, off | on from 90 °C up |
 
+**The finished network comes with UnBBayes,** if you want to see it first or skip the building: choose **File > Open Example...**, pick
+*Machine temperature* and press **Open**. [Section 8](#8-ask) asks it questions.
+
 ## 1. Make Load a number
 
 1. Choose **File > New... > BN**. An empty network opens in edit mode.
