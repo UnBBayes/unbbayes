@@ -65,7 +65,7 @@ final class AskBothPage extends JPanel implements AskModel.Listener {
 	private boolean filling;
 
 	/** The parts of the window's bottom line. */
-	final JLabel status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
+	final JLabel status = Ui.status();
 	final JButton cancel, copy, ask;
 
 	AskBothPage(final AskBothWords say, final AskPage.Copier copier) {

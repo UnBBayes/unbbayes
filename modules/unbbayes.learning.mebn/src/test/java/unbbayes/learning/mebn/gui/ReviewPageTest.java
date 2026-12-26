@@ -946,7 +946,7 @@ public class ReviewPageTest {
 						Component needs = Ui.named(w, "opensWith"), save = Ui.named(w, "save");
 						if (run.equals("town")) {
 							assertEquals("On another computer, this model needs the MEBN plug-in 1.25.0 or later.", ((JLabel) needs).getText());
-							assertSame("beside the buttons", save.getParent(), needs.getParent().getParent());
+							assertSame("above the buttons", save.getParent().getParent(), needs.getParent());
 						} else {
 							assertNotNull(save);
 							assertNull(needs);
@@ -957,6 +957,49 @@ public class ReviewPageTest {
 				});
 			} finally {
 				prefs.removeNode();
+			}
+		}
+	}
+
+	/** On a small screen, the sentence about the plug-in pushed <i>Ask a question</i> out of the window (#3994, found on Windows with 0.4.0's packages). */
+	@Test
+	public void theButtonsStayInsideASmallWindow() throws Exception {
+		for (final Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			for (final String run : new String[] { "town", "factory", "vehicle-60" }) { // the last has a long status
+				final File dir = copy(run);
+				final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
+				try {
+					final LearningWindow w = onSwing(new Callable<LearningWindow>() {
+						public LearningWindow call() {
+							return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), language), new QualityPageTest.NoHost(),
+									new ProgramLocator(prefs, tmp.getRoot().getPath(), false), new RunFolders(new File(tmp.getRoot(), "runs")));
+						}
+					});
+					AskPageTest.settle(w);
+					onSwing(new Callable<Void>() {
+						public Void call() throws Exception {
+							RunFolder folder = new RunFolder(dir);
+							RunModel m = new RunModel(LearningPaths.OWN_DATA, run);
+							m.replay(folder.readEvents());
+							w.open(m, folder);
+							for (int step = 2; step <= 4; step++) { // Learn, Quality and Review
+								w.show(m.getPath().steps().get(step));
+								SmallWindow.check(w, language + ", " + run + ", " + w.getStep().getId());
+							}
+							assertEquals(run.equals("town"), Ui.named(w, "opensWith") != null);
+							for (String more : new String[] { "asList", "notTried" }) {
+								if (Ui.named(w, more) != null) {
+									((javax.swing.AbstractButton) Ui.named(w, more)).doClick(0);
+									SmallWindow.check(w, language + ", " + run + ", " + more);
+								}
+							}
+							w.close();
+							return null;
+						}
+					});
+				} finally {
+					prefs.removeNode();
+				}
 			}
 		}
 	}

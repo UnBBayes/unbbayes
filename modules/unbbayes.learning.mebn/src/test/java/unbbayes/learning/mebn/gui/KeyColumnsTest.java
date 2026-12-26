@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 
 import javax.swing.JComponent;
 import javax.swing.JTable;
@@ -23,6 +25,8 @@ import javax.swing.KeyStroke;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
+
+import unbbayes.learning.mebn.gui.resources.Resources;
 
 /**
  * A column that is part of a key or a link of several columns can be learned (#3315). The weather is found by airport, day and hour, and the staff by airport
@@ -367,4 +371,44 @@ public class KeyColumnsTest extends OwnTablesCase {
 		return TablesCheck.objects(choices.getJSONArray("choices").getJSONObject(0).getJSONArray("links"));
 	}
 
+
+	/** The pages up to <i>Columns</i>, with the texts about a column of a link, keep all buttons inside a small window (#3994). */
+	@Test
+	public void theButtonsStayInsideASmallWindow() throws Exception {
+		AskPageTest.settle(w);
+		small("Start");
+		open("hours");
+		small("Data");
+		click("editKeys");
+		small("Edit keys");
+		click("main");
+		assertEquals("own.data", step());
+		click("main");
+		assertEquals("own.columns", step());
+		tick("Weather.Hour");
+		small("Columns, a ticked column of a link");
+		select("Staff.Hour");
+		small("Columns, another with the same values");
+		click("learningSettings");
+		small("Learning settings");
+	}
+
+	@Test
+	public void andInPortuguese() throws Exception {
+		AskPageTest.settle(w);
+		on(() -> {
+			w.close();
+			return null;
+		});
+		words = ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt", "BR"));
+		w = window(new File(tmp.getRoot(), "bin"));
+		theButtonsStayInsideASmallWindow();
+	}
+
+	private void small(String page) throws Exception {
+		on(() -> {
+			SmallWindow.check(w, words.getLocale() + ", " + page);
+			return null;
+		});
+	}
 }
