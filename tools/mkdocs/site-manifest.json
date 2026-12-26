@@ -101,7 +101,7 @@
     },
     {
       "name": "mebn-learning",
-      "tag": "docs-v4.52.2.1",
+      "tag": "mebn-learning-v0.3.1",
       "tag_prefix": "mebn-learning-v",
       "pages": [
         "docs/tutorials/mebn-learning-*.md",
