@@ -282,11 +282,16 @@ def test_with_the_choice_it_is_another_use_of_the_test_rows(tmp_path):
 
 
 def test_the_command_has_the_choice(monkeypatch):
-    got = []
-    monkeypatch.setattr(learndata, "run", lambda *a, **k: got.append(k["most_common"]) or 0)
+    """As usual it is on, as in the window. What the window passes with its usual settings (``LearnSettings.plan``, compared in ColumnsPageTest) asks
+    for the same run as no option at all, so both give the same model."""
+    got, all_of_it = [], []
+    monkeypatch.setattr(learndata, "run", lambda *a, **k: got.append(k["most_common"]) or all_of_it.append((a, k)) or 0)
     for more in ([], ["--most-common"], ["--no-most-common"]):
         assert cli.main(["learn-data", "tables", "run", *more]) == 0
     assert got == [True, True, False]
+    window = ["--max-parents", "2", "--most-common", "--seed", "0", "--min-support", "20"]
+    assert cli.main(["learn-data", "tables", "run", *window]) == 0
+    assert all_of_it[-1] == all_of_it[0]
 
 
 # --- counted as the learner counts -------------------------------------------------------------------------------------

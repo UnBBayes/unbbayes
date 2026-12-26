@@ -8,8 +8,8 @@
     <requires>
         <!-- 4.50.0: the core release that the zip is compiled against -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="greater-or-equal"/>
-        <!-- opens the original and the learned MTheory in the MEBN editor. 1.24.0: from it on, tables over the budget are built from small ones (#2593) -->
-        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.24.0" match="greater-or-equal"/>
+        <!-- opens the original and the learned MTheory in the MEBN editor. 1.25.0: from it on, it reads the table language that the most common value is written in (#3684) -->
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.25.0" match="greater-or-equal"/>
     </requires>
     <runtime>
         <!-- If you change the library, change the pom's version too (set_versions.py keeps them in step) -->

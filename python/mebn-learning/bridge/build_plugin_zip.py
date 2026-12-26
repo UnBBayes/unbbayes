@@ -42,7 +42,7 @@ _spec.loader.exec_module(build_bridge)
 
 PLUGIN_ID = "unbbayes.learning.mebn"
 MEBN_MINIMUM_VERSION = (
-    "1.24.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712); plugin.xml says the same
+    "1.25.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712); plugin.xml says the same
 )
 FIXED_TIME = build_bridge.FIXED_TIME
 

@@ -21,7 +21,7 @@ learned without the option has no such key. Naming all three is the same search 
 
 **With `--noisy-or`** a family that chooses the noisy-or candidate is not an exact table. By the research lead's ruling on #1756 it can be exported as `exact_up_to: K`, which counts when K covers the largest count in the training data, once the exporter writes noisy-or (not yet). A noisy-or that cannot be written that way is `substituted` and does not count. For a theory in which every family is `exact`, use the option without `--noisy-or`.
 
-**`learn-data` has its own choice:** `--most-common` adds `MODE` only on the links where UnBBayes can build its table ([learn-data.md](learn-data.md#the-most-common-value)).
+**`learn-data` has its own choice:** it adds `MODE` only on the links where UnBBayes can build its table, and `--no-most-common` leaves it out ([learn-data.md](learn-data.md#the-most-common-value)).
 In Python it is `learn_theory(..., mode_slots=...)`, and such a theory has `"mode_as": "helper"`. `learn`, `e2e` and the registered runs don't use it.
 
 The limit changes what is learned (a `MODE` parent that would have won is replaced by the best of what is left), so a theory learned with it is

@@ -14,7 +14,7 @@ and its Java part from the UnBBayes release on GitHub and checks both. That
 needs uv.
 
 Needs:
-- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.24.0 or later.
+- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.25.0 or later.
 - The mebn-learning program. Install it with uv or pipx:
     uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl
     pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl
