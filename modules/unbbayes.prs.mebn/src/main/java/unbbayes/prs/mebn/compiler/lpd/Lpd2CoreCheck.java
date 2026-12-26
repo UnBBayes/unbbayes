@@ -141,6 +141,16 @@ final class Lpd2CoreCheck {
 		return check.refusals;
 	}
 
+	/** A let that is used twice, or the condition of a set, is looked at more than once, but its error is told once. */
+	private void refuse(Refusal refusal) {
+		for (Refusal other : refusals) {
+			if (other.at == refusal.at && other.reason.getMessage().equals(refusal.reason.getMessage())) {
+				return;
+			}
+		}
+		refusals.add(refusal);
+	}
+
 	// ---- the parts of the script
 
 	private void block(Block block) {
@@ -310,7 +320,7 @@ final class Lpd2CoreCheck {
 			try {
 				BinEdges.thresholds(number.type.number.getType(), symbol.equals("=") ? Comparison.EQUAL : Comparison.NOT_EQUAL, constant);
 			} catch (NumericModelException e) {
-				refusals.add(new Refusal(at, name(parent), !number.type.number.getType().isWhole(), false, false, false, e));
+				refuse(new Refusal(at, name(parent), !number.type.number.getType().isWhole(), false, false, false, e));
 				return;
 			}
 		}
@@ -460,7 +470,7 @@ final class Lpd2CoreCheck {
 			for (String name : numbers.keySet()) {
 				about = refusal.getMessage().startsWith(name + ": ") ? name : about; // the core puts the node in front
 			}
-			refusals.add(new Refusal(at, about, false, false, false, false, refusal));
+			refuse(new Refusal(at, about, false, false, false, false, refusal));
 		}
 	}
 
@@ -472,7 +482,7 @@ final class Lpd2CoreCheck {
 			NumericType unlimited = type == null ? null : type.isWhole() ? NumericType.INT : NumericType.REAL;
 			boolean leaves = type != null && refusal(text, model.type, unlimited, choices, numbers) == null;
 			boolean needsReal = type != null && !leaves && type.isWhole() && refusal(text, model.type, NumericType.REAL, choices, numbers) == null;
-			refusals.add(new Refusal(at, null, false, leaves, needsReal, choices > 1, refusal));
+			refuse(new Refusal(at, null, false, leaves, needsReal, choices > 1, refusal));
 		}
 	}
 

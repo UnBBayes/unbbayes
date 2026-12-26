@@ -178,6 +178,9 @@ public class Lpd2NumberTest extends ScriptTestModel {
 	@Test
 	public void tellsAllErrors() {
 		assertEquals(3, errors("Limited", "case { any { st : Age(st) > 65 } -> normal(1, 1); else -> normal(2, 1) }").split("\n").length);
+		assertEquals("a condition in a set", 1,
+				errors("Alarm", "case { max { st where Age(st) > 65 : 2 * Heat(st) } > 3 -> true; else -> false }").split("\n").length);
+		assertEquals("a let used twice", 1, errors("Out", "let m = max { st : Age(st) }; normal(m, 1 + m)").split("\n").length);
 	}
 
 	// ---- where the number is
