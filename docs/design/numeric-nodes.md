@@ -545,6 +545,8 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Canceled. Some steps were added already. Undo takes them back. | Cancelado. Alguns passos já foram acrescentados. Desfazer os retira. |
 | A value counts as its whole step. · counts as 5 to 10 years | Um valor conta como o passo inteiro. · conta como 5 a 10 anos |
 | "Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that. | "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de Junção" consegue fazer isso. |
+| This network can't be evaluated, because Temperature is a number. Evaluate works only when every node has states. | Esta rede não pode ser avaliada, porque Temperatura é um número. Avaliar só funciona quando todos os nós têm estados. |
+| No bounds: Temperature is a number, and bounds exist only when every node has states. | Sem limites: Temperatura é um número, e só há limites quando todos os nós têm estados. |
 | This way to calculate gives only the steps. | Esta forma de calcular só dá os passos. |
 | This node is a number. This version can show it but not change it. | Este nó é um número. Esta versão pode mostrá-lo, mas não mudá-lo. |
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |

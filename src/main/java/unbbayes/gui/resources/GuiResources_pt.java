@@ -1094,6 +1094,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"evaluationErrorTitle", "Erro na avaliação"},
 		{"evaluationNotProbabilisticNetwork", "A avaliação só pode ser feita em redes probabilísticas."},
 		{"evaluationNoDecisionNodes", "A avalia\u00e7\u00e3o s\u00f3 funciona em redes bayesianas; esta rede tem n\u00f3s de decis\u00e3o ou de utilidade."},
+		// a number in the network (#4031)
+		{"evaluationNumber", "Esta rede n\u00e3o pode ser avaliada, porque {0} \u00e9 um n\u00famero.\nAvaliar s\u00f3 funciona quando todos os n\u00f3s t\u00eam estados."},
 		
 		// non-fatal problems found when opening a file (issue #116)
 		{"loadWarningsTitle", "Aberto com avisos: {0}"},
@@ -1150,6 +1152,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"boundsRefused.bounds_finding_not_hard", "eles aceitam só achados do tipo \"o nó está no estado S\". Remova o achado suave, de verossimilhança ou de \"não\", ou informe um estado."},
 		{"boundsRefused.bounds_finding_stale", "um achado cita um estado que o nó não tem mais. Informe-o de novo."},
 		{"boundsRefused.impossible_evidence", "os achados são impossíveis nesta rede."},
+		// a number in the network (#4031)
+		{"boundsRefused.number", "{0} é um número, e só há limites quando todos os nós têm estados."},
 
 		// utilidades esperadas das opções que não têm nenhuma (#3490)
 		{"optionImpossible", "impossível"},
