@@ -93,8 +93,9 @@ the algorithm options** before querying one. Fixing the route enumeration is a c
 
 ## `MODE` as a parent: size and time (#3684)
 
-Measured on 26 December 2026 with `ModeSizeTest`, before anything offers `MODE`. *Rows* are related rows **whose value isn't known**. A tie gives the
-first state in the column's order, as in the learner, and "no related row" is a case of its own.
+Measured on 26 December 2026 with `ModeSizeTest`, before anything offers `MODE`. For the table, *rows* are **all related rows**, whether their value is known or
+not. Only a chain gains from known ones: for it, *rows* are those whose value isn't known. In the measurement no value was known. A tie gives
+the first state in the column's order, as in the learner, and "no related row" is a case of its own.
 
 * **Table:** a script in LPD 2 that compares the counts. UnBBayes can build it today.
 * **Chain, all counts:** one node per row that remembers how often each state came. **UnBBayes has no such chain yet**: the chains of
@@ -134,9 +135,12 @@ How to read it:
 
 * **The times can't be compared across the columns.** The table's is a whole question to UnBBayes, building the table included. The chains' is
   only the compiling of a finished network; a real chain would also have to be built.
-* **The sizes are for a `MODE` parent alone** (this point and the next are reasoned, not measured). Each other parent of the same node multiplies the *table* by its number of states. In a chain it
-  only enters the last step. A variable that all the rows depend on multiplies the chain's cliques, too.
-* **A known value costs a chain almost nothing,** because it only adds to a count. In the table a known row still takes its full place.
+* **The sizes are for a `MODE` parent alone.** Without a helper node, each other parent of the same node multiplies the table by its number of
+  states. With a **helper node** that holds only the most common value, as `ANY` has, the other parents don't touch the large table. The helper
+  also needs a state *none*, so its table has (states + 1) × states^rows cells: up to one row fewer fits than in the table above.
+* **A variable that all the rows depend on** multiplies the cliques of the table and of a chain.
+* **A known value costs a chain almost nothing,** because it only adds to a count. In the table a known row takes its full place.
+* These three points are reasoned, not measured.
 * The times are from an Apple M5 Max; the sizes are the same everywhere.
 
 To measure again: `mvn test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dtest=ModeSizeTest -Dsurefire.failIfNoSpecifiedTests=false
