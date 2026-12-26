@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -262,8 +263,7 @@ public final class BestPlan {
 		void solve() {
 			DecisionOrder order = DecisionOrder.of(net.getNodes()); // the same as in the calculation (#4120)
 			if (!order.isFound()) {
-				throw new IllegalStateException("The order of the decisions " + order.getFirst().getName() + " and "
-						+ order.getSecond().getName() + " matters, and no arc gives it");
+				throw new IllegalStateException(order.getMissingText(Locale.getDefault()));
 			}
 			List<DecisionNode> decisions = order.getDecisions();
 			for (DecisionNode decision : decisions) {

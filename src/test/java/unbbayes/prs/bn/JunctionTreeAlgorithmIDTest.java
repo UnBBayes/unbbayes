@@ -227,7 +227,7 @@ public class JunctionTreeAlgorithmIDTest extends TestCase {
 			algorithm.run();
 			fail("Should throw exception because we did not guarantee total order of decision nodes");
 		} catch (Exception e) {
-			assertTrue(e.getMessage().toLowerCase().contains("there is no ordenation of the decision variables"));
+			assertTrue(e.getMessage(), e.getMessage().contains("DecisionA__X") && !e.getMessage().contains("Exception"));
 		}
 		
 		// make sure the algorithm will take care of total ordering if it was not explicit
