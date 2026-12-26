@@ -891,7 +891,7 @@ public class Resources extends ListResourceBundle {
 			{ "review.legend", "✓ helps, beyond the column''s other arcs     ? not clear that it adds anything" },
 			{ "review.legend.untested", "✓ helps, beyond the column''s other arcs     ? not clear that it adds anything, or not tested" },
 			{ "review.legend.many", "≥1 looks at many rows, and asks whether at least one has a value" },
-			{ "review.legend.most", "**most** looks at many rows, and takes their most common value" },
+			{ "review.legend.most", "<b>most</b> looks at many rows, and takes their most common value" },
 			{ "review.sign.most", "most" },
 			{ "review.list.arc", "Arc" },
 			{ "review.list.support", "Support" },

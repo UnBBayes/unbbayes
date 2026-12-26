@@ -890,7 +890,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "review.legend", "✓ ajuda, além dos outros arcos da coluna     ? não está claro se acrescenta algo" },
 			{ "review.legend.untested", "✓ ajuda, além dos outros arcos da coluna     ? não está claro se acrescenta algo, ou não foi testado" },
 			{ "review.legend.many", "≥1 olha muitas linhas e pergunta se ao menos uma tem um valor" },
-			{ "review.legend.most", "**+ comum** olha muitas linhas e usa o valor mais comum delas" },
+			{ "review.legend.most", "<b>+ comum</b> olha muitas linhas e usa o valor mais comum delas" },
 			{ "review.sign.most", "+ comum" },
 			{ "review.list.arc", "Arco" },
 			{ "review.list.support", "Apoio" },

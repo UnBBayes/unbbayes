@@ -734,7 +734,7 @@ public class ReviewPageTest {
 		ReviewModel.Joined arc = arc(say, "House.Paint", "Town.Style"), others = arc(say, "House.Paint", "House.Door");
 		assertEquals("1.00 ✓  most", say.sign(arc));
 		assertEquals("1.00 ✓  ≥1", say.sign(arc(say, "Visit.Season", "Town.Festival")));
-		assertEquals("**most** looks at many rows, and takes their most common value", say.legend().get(2));
+		assertEquals("<b>most</b> looks at many rows, and takes their most common value", PageWords.html(say.legend().get(2)));
 		assertEquals("The <b>most common</b> Paint of the House rows linked to this Town.", PageWords.html(say.looksAt(arc.ways.get(0))));
 		assertEquals("The <b>most common</b> Paint of the other House rows with the same town.", PageWords.html(say.looksAt(others.ways.get(0))));
 		assertEquals("Paint to Style, the most common Paint of the House rows linked to this Town, support 1.00, helps on hidden rows", say.spoken(arc));
