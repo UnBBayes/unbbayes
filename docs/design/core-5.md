@@ -182,7 +182,7 @@ common, and more so in *Beliefs*, where the cards are larger:
 - An arc is straight, unless it would pass behind a node that isn't one of its ends. Then it is one gentle curve around that node, on the shorter side, at least 12 px away.
 - If neither side is free, it stays straight.
 - Arcs are straight while a node is being moved, and below 40% zoom.
-- The curve is only drawn. No position changes and nothing is saved.
+- Only the drawing changes. The nodes keep their positions, and the file stays the same.
 
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/light/06-states.png#only-light)
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/dark/06-states.png#only-dark)
@@ -285,7 +285,7 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
     - The arcs of a card that was moved in rows are straight.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
-- **Nothing is saved.** The positions in *Model* and in the file stay, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
+- **The file stays the same.** The positions in *Model* stay too, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
 - **The zoom buttons never hide a state:** a network larger than the view has free space below it, so that its last card can be scrolled clear of them.
 
 ### One node as a shape
