@@ -42,7 +42,7 @@ uv run mebn-learning setup-java
 
 ## Antes da execução: veja o que há para aprender
 
-O `describe` lê a MTheory e a população e diz o que uma execução poderia aprender com elas. É rápido, não precisa de Java e não grava nada:
+O `describe` lê a MTheory e a população e diz o que uma execução poderia aprender com elas. É rápido, não precisa de Java e só mostra o resultado na tela:
 
 ```sh
 uv run mebn-learning describe ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json
