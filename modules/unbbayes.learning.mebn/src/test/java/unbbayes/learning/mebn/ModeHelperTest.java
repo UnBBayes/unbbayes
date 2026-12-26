@@ -247,6 +247,32 @@ public class ModeHelperTest {
 		return out.toString();
 	}
 
+	/** A table called r gives the variable "or", and a column can be called "case": both are words of the table language. */
+	@Test
+	public void tablesAndColumnsCanBeCalledLikeWordsOfTheLanguage() throws Exception {
+		int[] causes = { 2, -1, 1, 1 };
+		TheoryExporter exporter = exporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(renamed(theory(3))), "M");
+		String script = mebn.getDomainResidentNode("Y_mode1").getTableFunction();
+		assertTrue(script, script.contains("{ `or` : `case`(`or`) = "));
+		Findings.load(mebn, new JSONObject(renamed(findings(causes, 1, true))), Arrays.asList("Other", "case"));
+		assertArrayEquals(script, expected(3, causes, 4), RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGates(exporter), "Y", "p1").marginals, TOL);
+	}
+
+	private static String renamed(JSONObject json) {
+		return json.toString().replace("\"C\"", "\"r\"").replace("\"Cause\"", "\"case\"");
+	}
+
+	@Test
+	public void theNoteAboutNoRelatedRowSaysThatThisIsRight() throws Exception {
+		TheoryExporter exporter = exporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(theory(3), "M");
+		Findings.load(mebn, findings(new int[0], 1, true), Arrays.asList("Other", "Cause"));
+		List<String> notes = RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGates(exporter), "Y", "p1").contextFailures;
+		assertEquals(1, notes.size());
+		assertTrue(notes.get(0), notes.get(0).startsWith("Y_mode1") && notes.get(0).contains("as the learner reads it"));
+	}
+
 	/** The words of both table languages as values, saved and opened again. */
 	@Test
 	public void valuesOfTheUsersTablesKeepTheirNamesAlsoInAFile() throws Exception {
