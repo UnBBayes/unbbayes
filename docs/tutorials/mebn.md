@@ -408,9 +408,9 @@ that needed one stopped with an internal error, and parts of the condition were 
 
 - **A model from an earlier version** can have conditions with a part missing. When you open it, a message lists them, and `…`
   shows each gap. Write what is missing and save the model. Until then, a question that needs such a condition stops and names it.
-- **Some entities can be missed.** When a condition has a variable that UnBBayes has to find the entities for, the search can miss
-  some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents than it should.
-  MEBN 1.25.0 will fix it ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
+- **MEBN 1.24.0 can miss some entities.** When a condition has a variable that UnBBayes has to find the entities for, the search in
+  1.24.0 can miss some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents
+  than it should. MEBN 1.25.0 finds them all ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **A state called `Unknown` can't be compared.** The name has its own meaning in PowerLoom, so such a condition is never known.
 - **PR-OWL 2 models** can still lose parts of a condition when you save them ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
 
