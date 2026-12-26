@@ -91,6 +91,57 @@ finish in 20 minutes, where the same cases without chains take well under a seco
 worst difference 3.4e-07). `query` turns pruning off by itself for a model with a chain; **in the UnBBayes editor switch pruning off in
 the algorithm options** before querying one. Fixing the route enumeration is a change to the engine that this issue does not make.
 
+## `MODE` as a parent: size and time (#3684)
+
+Measured on 26 December 2026 with `ModeSizeTest`, before anything offers `MODE`. *Rows* are related rows **whose value isn't known**. A tie gives the
+first state in the column's order, as in the learner, and "no related row" is a case of its own.
+
+* **Table:** a script in LPD 2 that compares the counts. UnBBayes can build it today.
+* **Chain, all counts:** one node per row that remembers how often each state came. **UnBBayes has no such chain yet**: the chains of
+  MEBN 1.24.0 don't take LPD 2 scripts. The test builds the network itself.
+* **Chain, smallest:** the same, but two states of the chain are one when no later row can tell them apart. No chain of this kind, one node
+  after the other, needs fewer states.
+
+Cells of the largest clique, and the time (middle of three runs). The limit is UnBBayes' own, 1,048,576 cells for one table with up to 2 GB
+for Java; "refused" and "too large" mean over it.
+
+| States | Rows | Table (today) | Chain, all counts | Chain, smallest |
+|---|---|---|---|---|
+| 2 | 5 | 64 · 5 ms | 40 · under 1 ms | 24 · under 1 ms |
+| 2 | 20 | refused (2,097,152) | 760 · under 1 ms | 242 · under 1 ms |
+| 2 | 50 | refused (2.3e+15) | 4,900 · 3 ms | 1,352 · 1 ms |
+| 3 | 5 | 486 · 4 ms | 450 · under 1 ms | 240 · under 1 ms |
+| 3 | 20 | refused (7.0e+9) | 119,700 · 5 ms | 18,723 · 1 ms |
+| 3 | 50 | refused (1.4e+24) | too large (4,685,625) | 522,918 · 65 ms |
+| 5 | 5 | 6,250 · 4 ms | 12,250 · under 1 ms | 6,300 · under 1 ms |
+| 5 | 20 | refused (1.9e+14) | too large (3.2e+8) | too large (2.2e+7) |
+| 5 | 50 | refused (1.8e+35) | too large (4.0e+11) | too large (1.5e+10) |
+
+Every answer that was calculated is within 2e-7 of the right one.
+
+**The most rows that fit the limit** (up to 100 were tried; 4,194,304 cells is the limit with 8 GB for Java):
+
+| States | Table, 2 GB | Table, 8 GB | All counts, 2 GB | All counts, 8 GB | Smallest, 2 GB | Smallest, 8 GB |
+|---|---|---|---|---|---|---|
+| 2 | 19 | 21 | 100 or more | 100 or more | 100 or more | 100 or more |
+| 3 | 11 | 13 | 34 | 48 | 60 | 85 |
+| 4 | 9 | 10 | 14 | 17 | 21 | 27 |
+| 5 | 8 | 9 | 9 | 11 | 12 | 15 |
+
+The largest tables that fit 2 GB took 0.4 s (2 states, 19 rows), 0.1 s (3 states, 11 rows) and 0.1 s (5 states, 8 rows).
+
+How to read it:
+
+* **The times can't be compared across the columns.** The table's is a whole question to UnBBayes, building the table included. The chains' is
+  only the compiling of a finished network; a real chain would also have to be built.
+* **The sizes are for a `MODE` parent alone.** Each other parent of the same node multiplies the *table* by its number of states. In a chain it
+  only enters the last step. A variable that all the rows depend on multiplies the chain's cliques, too.
+* **A known value costs a chain almost nothing,** because it only adds to a count. In the table a known row still takes its full place.
+* The times are from an Apple M5 Max; the sizes are the same everywhere.
+
+To measure again: `mvn test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dtest=ModeSizeTest -Dsurefire.failIfNoSpecifiedTests=false
+-Dmode.size.out=FILE.md` (about 5 seconds, without a window).
+
 ## Decision record: `MODE`
 
 * **Decision.** `MODE` stays **not exported** in 0.2.0. A theory with a `MODE` family is exported with `approximated: true`, the family listed.
@@ -99,5 +150,5 @@ the algorithm options** before querying one. Fixing the route enumeration is a c
   no chain for it: the chain option is for a Boolean OR, and a count is not a Boolean OR, and (c) for r > 2 the script is a comparison
   of r counts per state. An exact `MODE` for r = 2 up to about 20 instances is possible (the "MODE" rows); beyond that it is not.
 * **What would change it.** A function plug-in for UnBBayes' compiler (a `MODE` over the instances computed without tabulating them), or a
-  counting helper chain (a node per instance that adds a count, with a bounded count). Neither is tried. `MODE` is not in the
+  counting helper chain (a node per instance that adds a count, with a bounded count). The chain has been measured since, for 0.4.0, but UnBBayes doesn't have it: see the section above. `MODE` is not in the
   hypotheses H1 to H9 as supported, so nothing blocks 0.2.0.

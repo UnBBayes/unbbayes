@@ -101,6 +101,15 @@ public class ModeSizeTest {
 			return largest;
 		}
 
+		/** @return the cells of all its tables, without the rows' own and Y's */
+		long allTables() {
+			long all = 0;
+			for (int i = 1; i < next.length; i++) {
+				all += (long) (i == 1 ? r : sizes[i]) * r * sizes[i + 1];
+			}
+			return all;
+		}
+
 		/** @return a network with the rows, the chain and Y */
 		ProbabilisticNetwork network() {
 			ProbabilisticNetwork net = new ProbabilisticNetwork("mode");
@@ -227,7 +236,7 @@ public class ModeSizeTest {
 		MultiEntityBayesianNetwork mebn = ex.export(new JSONObject(AnyChainTest.theory(r)), "S");
 		mebn.getDomainResidentNode("Y").setTableFunction(script(r));
 		Findings.load(mebn, AnyChainTest.findings(new int[n]), Collections.<String>emptyList()); // the rows are there, and their values aren't known
-		RoundTrip.Result found = RoundTrip.query(mebn, ex, "Y", "p1");
+		RoundTrip.Result found = RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGates(ex), "Y", "p1");
 		largest[0] = found.largestCliqueCells;
 		return found.marginals;
 	}
@@ -284,15 +293,32 @@ public class ModeSizeTest {
 
 	// ---- the measurement
 
+	/** The limit on a table is the one of a Java with 2 GB or less, so that the result doesn't depend on the computer's memory. */
 	@Test
 	public void measure() throws Exception {
 		String out = System.getProperty("mode.size.out");
 		assumeTrue("measurement: set -Dmode.size.out=FILE.md", out != null);
+		String before = System.getProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY);
+		System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, String.valueOf(SSBNTableBudget.DEFAULT_MAX_TABLE_CELLS));
+		try {
+			Files.write(new File(out).toPath(), measured().getBytes(StandardCharsets.UTF_8));
+		} finally {
+			if (before == null) {
+				System.clearProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY);
+			} else {
+				System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, before);
+			}
+		}
+	}
+
+	private static String measured() throws Exception {
 		long budget = SSBNTableBudget.DEFAULT_MAX_TABLE_CELLS;
 		compile(new Chain(5, 3, true).network()); // Java has warmed up before the first number
 		ask(5, 3, new long[1]);
-		StringBuilder t = new StringBuilder("| states | rows | way | states kept | largest table (cells) | largest clique (cells) | time (ms) | difference |\n|---|---|---|---|---|---|---|---|\n");
+		StringBuilder t = new StringBuilder("| states | rows | way | states kept | largest table (cells) | all tables (cells) | largest clique (cells) | time (ms) | difference |\n|---|---|---|---|---|---|---|---|---|\n");
 		for (int r : STATES) {
+			int last = mostInATable(r, budget);
+			t.append(table(last, r, right(last, r))); // the largest table that UnBBayes still builds
 			for (int n : ROWS) {
 				double[] want = right(n, r);
 				t.append(table(n, r, want));
@@ -303,7 +329,7 @@ public class ModeSizeTest {
 					for (int s : chain.sizes) {
 						most = Math.max(most, s);
 					}
-					String line = "| " + r + " | " + n + " | " + (smallest ? "smallest" : "counts") + " | " + grouped(most) + " | " + grouped(cells) + " | ";
+					String line = "| " + r + " | " + n + " | " + (smallest ? "smallest" : "counts") + " | " + grouped(most) + " | " + grouped(cells) + " | " + grouped(chain.allTables()) + " | ";
 					if (cells > budget) {
 						t.append(line).append("– | over the table budget | – |\n");
 						continue;
@@ -323,20 +349,27 @@ public class ModeSizeTest {
 				}
 			}
 		}
-		t.append("\nThe most rows whose largest table has at most ").append(grouped(budget)).append(" cells (searched up to 100 rows):\n\n| states | table | counts | smallest |\n|---|---|---|---|\n");
-		for (int r = 2; r <= 5; r++) {
-			int table = 0;
-			for (long cells = 2L * r; cells <= budget; cells *= r) {
-				table++;
+		for (long limit : new long[] { budget, SSBNTableBudget.heapTableCells(8L << 30) }) {
+			t.append("\nThe most rows whose largest table has at most ").append(grouped(limit))
+					.append(" cells (searched up to 100 rows):\n\n| states | table | counts | smallest |\n|---|---|---|---|\n");
+			for (int r = 2; r <= 5; r++) {
+				t.append("| ").append(r).append(" | ").append(mostInATable(r, limit)).append(" | ").append(most(r, false, limit)).append(" | ").append(most(r, true, limit)).append(" |\n");
 			}
-			t.append("| ").append(r).append(" | ").append(table).append(" | ").append(most(r, false, budget)).append(" | ").append(most(r, true, budget)).append(" |\n");
 		}
-		Files.write(new File(out).toPath(), t.toString().getBytes(StandardCharsets.UTF_8));
+		return t.toString();
+	}
+
+	private static int mostInATable(int r, long budget) {
+		int rows = 0;
+		for (long cells = 2L * r; cells <= budget; cells *= r) {
+			rows++;
+		}
+		return rows;
 	}
 
 	private static String table(int n, int r, double[] want) throws Exception {
 		String cells = n * Math.log(r) < 40 ? grouped(2 * Math.round(Math.pow(r, n))) : String.format(Locale.ROOT, "%.1e", 2 * Math.pow(r, n));
-		String line = "| " + r + " | " + n + " | table | – | " + cells + " | ";
+		String line = "| " + r + " | " + n + " | table | – | " + cells + " | " + cells + " | ";
 		long[] ms = new long[TIMES], largest = new long[1];
 		double[] got = null;
 		for (int k = 0; k < TIMES; k++) {
