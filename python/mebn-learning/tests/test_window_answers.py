@@ -114,6 +114,7 @@ HOURS = {
         lambda i: (f"f{i}", f"p{i % 4}", f"d{i // 4 % 2}", 6 + i * 5 % 12, "yes" if i % 7 < 2 else "no"),
     ),
 }
+WEATHER_KEY = pick("no-key", "Weather", [], "choose-key", key=["Airport", "Day", "Hour"], links=[])
 HOURS_KEYS = {
     "keys": {"Weather": ["Airport", "Day", "Hour"], "Staff": ["Airport", "Hour"], "Flight": ["id"]},
     "foreign_keys": [{"table": "Flight", **k} for k in (TO_WEATHER, TO_STAFF)],
@@ -284,6 +285,9 @@ CASES: dict[str, tuple] = {
             [_flight()],
             {"choices": [_flight()], **_treat("Weather.Hour as number")},
             {"choices": [_flight()], **_treat("Weather.Hour as number", "Staff.Hour as number")},
+            [WEATHER_KEY],
+            {"choices": [WEATHER_KEY], **_treat("Weather.Hour as number")},
+            _treat("Staff.Hour as number", "Weather.Wind as number"),
         ],
         HOURS_KEYS,
     ),
@@ -293,6 +297,27 @@ CASES: dict[str, tuple] = {
         [],
         [[], _treat("Weather.Hour as number")],
         {**HOURS_KEYS, "order": ["Flight.Late", "Staff.People", "Weather.Wind"]},
+    ),
+    # A key with a column that has only one value, and with a date: neither can be learned
+    "hours-dates": (
+        {
+            "Weather": _rows(
+                "Airport,Day,Hour,Wind",
+                24,
+                lambda i: ("p0", f"2024-01-0{1 + i // 12}", 6 + i % 12, "strong" if i % 5 == 0 else "weak"),
+            ),
+            "Flight": _rows(
+                "id,Airport,Day,Hour,Late",
+                48,
+                lambda i: (f"f{i}", "p0", f"2024-01-0{1 + i % 2}", 6 + i * 5 % 12, "yes" if i % 7 < 2 else "no"),
+            ),
+        },
+        [],
+        [[]],
+        {
+            "keys": {"Weather": ["Airport", "Day", "Hour"], "Flight": ["id"]},
+            "foreign_keys": [{"table": "Flight", **TO_WEATHER}],
+        },
     ),
     "dates": (
         {

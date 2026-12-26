@@ -243,6 +243,70 @@ public class KeyColumnsTest extends OwnTablesCase {
 		assertFalse(names().toString().contains("Flight.Day"));
 	}
 
+	/** After a row was moved, too, a column that comes to the page stands before what it can explain. */
+	@Test
+	public void aColumnOfALinkGivenUpLaterStandsBeforeItsTable() throws Exception {
+		columns();
+		select("Weather.Wind");
+		press(KeyEvent.VK_UP, InputEvent.ALT_MASK);
+		assertEquals("1 Weather.Wind", names().get(2));
+		TablesCheck tables = tables();
+		readWith(tables, Collections.singletonList(link("Staff", "Airport", "Hour")));
+		assertEquals("what was moved stays there", "1 Weather.Wind", names().get(2));
+		int day = row("Flight.Day");
+		assertEquals(Arrays.asList("\u2013 Flight.Day", "3 Flight.Late"), names().subList(day, day + 2));
+		tick("Flight.Day");
+		assertEquals(Arrays.asList("3 Flight.Day", "4 Flight.Late"), names().subList(day, day + 2));
+		List<String> order = TablesCheck.strings(saved().getJSONArray("order"));
+		assertTrue("the program gets it so", order.indexOf("Flight.Day") < order.indexOf("Flight.Late"));
+	}
+
+	@Test
+	public void useThisKeyKeepsATickOfItsOwnTable() throws Exception {
+		columns();
+		tick("Weather.Hour");
+		readWith(tables(), "Weather", Arrays.asList("Airport", "Day", "Hour"), Collections.<JSONObject>emptyList());
+		assertEquals(Arrays.asList("Weather.Hour as number"), kept());
+		assertEquals("1 Weather.Hour", names().get(2));
+	}
+
+	@Test
+	public void aDateAndAColumnWithOneValueCantBeTicked() throws Exception {
+		columns("hours-dates");
+		for (String name : new String[] { "Weather.Airport", "Weather.Day" }) {
+			assertFalse(name, canTick(name));
+			tick(name);
+			assertEquals(name, Collections.emptyList(), kept());
+			assertNull("the program isn't asked", text("refused"));
+		}
+		assertTrue(canTick("Weather.Hour"));
+	}
+
+	private boolean canTick(String name) throws Exception {
+		int row = row(name), box = 6;
+		return on(() -> list().prepareRenderer(list().getCellRenderer(row, box), row, box).isEnabled());
+	}
+
+	/** The line about a tick that moved is only about the last change. */
+	@Test
+	public void aMovedRowOrARefusedChangeEndsTheLineAboutTheTick() throws Exception {
+		columns();
+		tick("Weather.Hour");
+		tick("Staff.Hour");
+		String line = "Staff.Hour is learned instead of Weather.Hour.", count = "4 columns to learn, from 3 tables. Takes at least 4 minutes.";
+		assertEquals(line, text("status"));
+		select("Weather.Wind");
+		press(KeyEvent.VK_UP, InputEvent.ALT_MASK);
+		assertEquals("a row was moved", count, text("status"));
+		tick("Weather.Hour");
+		tick("Staff.Hour");
+		assertEquals(line, text("status"));
+		select("Weather.Wind");
+		pick("treatAs", "Number");
+		assertNotNull("the program refused it", text("refused"));
+		assertEquals(count, text("status"));
+	}
+
 	/** A run is out of date only when something it learned from is another. */
 	@Test
 	public void movingWhatIsntLearnedChangesNoRun() throws Exception {
@@ -280,9 +344,13 @@ public class KeyColumnsTest extends OwnTablesCase {
 
 	/** Gives the flights these links, as <i>Use this key</i> does, and goes back to Columns. */
 	private void readWith(TablesCheck tables, List<JSONObject> links) throws Exception {
+		readWith(tables, "Flight", Arrays.asList("id"), links);
+	}
+
+	private void readWith(TablesCheck tables, String table, List<String> key, List<JSONObject> links) throws Exception {
 		click("step.own.data");
 		on(() -> {
-			JSONObject asked = tables.withKey("Flight", Arrays.asList("id"), links);
+			JSONObject asked = tables.withKey(table, key, links);
 			tables.tryOut(asked, found -> {
 				assertTrue("it answers what was asked", found.isOf(asked));
 				tables.use(found);

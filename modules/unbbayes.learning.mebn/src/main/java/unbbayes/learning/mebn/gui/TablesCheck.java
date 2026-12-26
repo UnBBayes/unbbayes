@@ -787,12 +787,25 @@ final class TablesCheck {
 		use(new Reading(reading.check, withOrder(mine, names), reading.dir, reading.rows));
 	}
 
+	/**
+	 * @return the choices with this order. Every other column gets a place too, before those of its table: one that is learned later, such as that of a
+	 *         link given up, must be in the list, and at the end it could explain nothing
+	 */
 	private JSONObject withOrder(JSONObject choices, List<String> names) {
-		LinkedHashSet<String> all = new LinkedHashSet<String>(names);
-		for (JSONObject t : reading.list("tables")) { // every other column too: one that is learned later, such as that of a link given up, must be in the list
+		List<String> all = new ArrayList<String>(names);
+		for (JSONObject t : reading.list("tables")) {
+			List<String> others = new ArrayList<String>();
+			int first = all.size();
 			for (JSONObject c : objects(t.optJSONArray("columns"))) {
-				all.add(t.getString("table") + "." + c.getString("column"));
+				String name = t.getString("table") + "." + c.getString("column");
+				int at = all.indexOf(name);
+				if (at < 0) {
+					others.add(name);
+				} else {
+					first = Math.min(first, at);
+				}
 			}
+			all.addAll(first, others);
 		}
 		return new JSONObject(choices.toString()).put("order", new JSONArray(all)).put(ORDER_V, KNOWS_PARTS);
 	}
