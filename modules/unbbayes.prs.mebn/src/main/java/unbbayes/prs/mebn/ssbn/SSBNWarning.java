@@ -3,6 +3,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -106,19 +107,26 @@ public class SSBNWarning {
 	private static final int MOST_NAMES = 5;
 
 	/**
-	 * @param ssbn the network after pruning
+	 * @param ssbn     the network after pruning
+	 * @param observed the observed nodes and all nodes above them, before pruning. Such a node can be pruned because it lacks the arc that would
+	 *                 connect it to the question, so its links are named even if they turn out not to matter
 	 * @return at most one warning of each kind for each link's node
 	 */
-	public static List<SSBNWarning> unknownLinks(SSBN ssbn, KnowledgeBase kb) {
+	public static List<SSBNWarning> unknownLinks(SSBN ssbn, KnowledgeBase kb, Collection<SimpleSSBNNode> observed) {
 		Set<LinkCases.Link> counted = new LinkedHashSet<LinkCases.Link>(), leftOut = new LinkedHashSet<LinkCases.Link>();
 		Map<LinkCases.Link, Boolean> isOpen = new HashMap<LinkCases.Link, Boolean>();
 		Map<String, List<String>> entities = new HashMap<String, List<String>>();
+		Set<SimpleSSBNNode> nodes = new LinkedHashSet<SimpleSSBNNode>();
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
-			if (node.isWithoutInfluence()) {
-				continue;
+			if (!node.isWithoutInfluence()) {
+				nodes.add(node);
 			}
+		}
+		Set<SimpleSSBNNode> all = new LinkedHashSet<SimpleSSBNNode>(nodes);
+		all.addAll(observed);
+		for (SimpleSSBNNode node : all) {
 			ssbn.stopIfCancelled();
-			if (node.getLinkCases() != null) {
+			if (node.getLinkCases() != null && nodes.contains(node)) {
 				for (LinkCases.Case each : node.getLinkCases()) {
 					counted.addAll(each.links.keySet());
 				}

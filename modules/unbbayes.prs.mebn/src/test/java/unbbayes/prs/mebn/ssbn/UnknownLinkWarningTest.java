@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 import org.junit.Test;
 
@@ -103,6 +104,102 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		}
 		List<String> warnings = run("Windy", "A1").getWarnings();
 		assertEquals(Collections.singletonList("Nobody knows Goal for 3 entities (F1, F2, F3), so every possible value counted.\n" + NO_TABLE + ENTER), warnings);
+	}
+
+	/** Without the arc from F1, pruning takes the observed Busy(A1) away, though it says something about F1. */
+	@Test
+	public void anObservedNodeThatWasPrunedStillWarns() throws Exception {
+		flights("lpd2 { A1: 0.6, rest }", 1);
+		find("Busy", "true", "A1");
+		String left = "MEBN left something out, because nobody knows Goal(F1).\n" + WRONG + ENTER;
+		says("Goal", "F1", left);
+		says("Loaded", "F1", left);
+		find("Goal", "A2", "F1");
+		says("Loaded", "F1");
+	}
+
+	/** Compares with all worlds of the model: an answer that is wrong has to say so. */
+	@Test
+	public void noAnswerIsWrongWithoutAWarning() throws Exception {
+		Random random = new Random(4183);
+		int right = 0, wrong = 0, needless = 0;
+		for (int k = 0; k < 60; k++) {
+			clear();
+			int flights = 1 + random.nextInt(2);
+			flights("lpd2 { A1: 0.6, rest }", flights);
+			String[] names = { "Windy A1", "Windy A2", "Busy A1", "Busy A2", "Loaded F1", "Goal F1", "Delay F1", "Loaded F2", "Goal F2", "Delay F2" };
+			int nodes = 4 + 3 * flights;
+			Integer[] known = new Integer[nodes];
+			for (int i = 0; i < nodes; i++) {
+				if (random.nextInt(3) == 0) {
+					known[i] = random.nextInt(2);
+					find(names[i].substring(0, names[i].indexOf(' ')), state(names[i], known[i]), names[i].substring(names[i].indexOf(' ') + 1));
+				}
+			}
+			double[] first = byHand(flights, known);
+			for (int i = 0; i < nodes; i++) {
+				if (known[i] != null) {
+					continue;
+				}
+				String[] asked = names[i].split(" ");
+				Result result = run(asked[0], asked[1]);
+				boolean warned = result.getWarnings().toString().contains("MEBN left ");
+				if (Math.abs(first[i] - result.getAnswers().get(0).getMarginal(state(names[i], 1))) < 1e-5) {
+					right++;
+					needless += warned ? 1 : 0;
+				} else {
+					wrong++;
+					assertTrue(names[i] + " with " + Arrays.toString(known) + ": " + result.getWarnings(), warned);
+				}
+			}
+		}
+		System.out.println("LEFT OUT>> " + right + " right, " + needless + " of them with a warning; " + wrong + " wrong, all with a warning");
+		assertTrue(right + " right, " + wrong + " wrong", right > 100 && wrong > 50);
+	}
+
+	/** 1 stands for true, and for the airport A1. */
+	private static String state(String node, int value) {
+		return node.startsWith("Goal") ? value == 1 ? "A1" : "A2" : String.valueOf(value == 1);
+	}
+
+	/** @return how likely 1 is for each node: the wind and the traffic at A1 and A2, then load, goal and delay of each flight */
+	private static double[] byHand(int flights, Integer[] known) {
+		int nodes = known.length;
+		double all = 0;
+		double[] out = new double[nodes];
+		for (int world = 0; world < 1 << nodes; world++) {
+			int[] v = new int[nodes];
+			for (int i = 0; i < nodes; i++) {
+				v[i] = world >> i & 1;
+			}
+			double p = 1;
+			for (int airport = 0; airport < 2; airport++) {
+				boolean loaded = false;
+				for (int f = 0; f < flights; f++) {
+					loaded |= v[4 + 3 * f] == 1 && v[5 + 3 * f] == 1 - airport;
+				}
+				p *= chance(0.3, v[airport]) * chance(loaded ? 0.9 : 0.2, v[2 + airport]);
+			}
+			for (int f = 0; f < flights; f++) {
+				int goal = v[5 + 3 * f];
+				p *= chance(0.5, v[4 + 3 * f]) * chance(0.6, goal) * chance(v[1 - goal] == 1 ? 0.8 : 0.1, v[6 + 3 * f]);
+			}
+			for (int i = 0; i < nodes; i++) {
+				p *= known[i] == null || known[i] == v[i] ? 1 : 0;
+			}
+			all += p;
+			for (int i = 0; i < nodes; i++) {
+				out[i] += p * v[i];
+			}
+		}
+		for (int i = 0; i < nodes; i++) {
+			out[i] /= all;
+		}
+		return out;
+	}
+
+	private static double chance(double one, int value) {
+		return value == 1 ? one : 1 - one;
 	}
 
 	/** What pruning took away doesn't matter to the answer. */
