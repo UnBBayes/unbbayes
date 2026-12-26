@@ -94,10 +94,15 @@ public final class PowerLoomNames {
 	 * A number in a PowerLoom command (#2595). It reads back as the same number.
 	 *
 	 * @param value a finite number
-	 * @return {@code 30}, {@code 28.4} or {@code 2.147483648E9}: PowerLoom fails on a whole number with more than 32 bits
+	 * @return {@code 30}, {@code 28.4} or {@code 2.147483648E9}: PowerLoom needs a point from there on, and for -2147483648
 	 */
 	static String number(double value) {
-		return value == (int) value ? Integer.toString((int) value) : Double.toString(value);
+		return isReadWithoutPoint(value) ? Integer.toString((int) value) : Double.toString(value);
+	}
+
+	/** @return whether PowerLoom reads a whole number without a point: it stops at more than 32 bits, and loses the lowest one without a word */
+	private static boolean isReadWithoutPoint(double value) {
+		return value == (int) value && value != Integer.MIN_VALUE;
 	}
 
 	/**
@@ -109,7 +114,7 @@ public final class PowerLoomNames {
 		StringBuffer changed = new StringBuffer(text.length() + 16);
 		while (found.find()) {
 			String number = found.group(1);
-			boolean tooLong = number != null && Double.parseDouble(number) != (int) Double.parseDouble(number);
+			boolean tooLong = number != null && !isReadWithoutPoint(Double.parseDouble(number));
 			found.appendReplacement(changed, Matcher.quoteReplacement(tooLong ? number + ".0" : found.group()));
 		}
 		return found.appendTail(changed).toString();

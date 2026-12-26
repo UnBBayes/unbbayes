@@ -277,7 +277,8 @@ number that the type doesn't have is refused at once: *Temperature goes from -50
 We tried this with PowerLoom:
 
 - 28.4, -3, 30 and 12.000000000000002 come back as they were written. 0.00001234567890123 comes back as `1.234567890123E-5`, which is the same number.
-- A whole number with more than 32 bits, such as 3000000000, stops the load of the whole file. With a decimal point it is read. So MEBN writes
+- A whole number with more than 32 bits, such as 3000000000, stops the load of the whole file, and -2147483648 is lost without a word. With a
+  decimal point both are read. So MEBN writes
   `3.0E9`, and gives such a number in a file a point before PowerLoom reads it.
 - `INTEGER` as the range accepts 7.5 without a word. So MEBN checks the type itself, and uses `NUMBER` for whole numbers too.
 

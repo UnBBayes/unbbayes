@@ -94,5 +94,10 @@ public class PowerLoomNamesTest {
 		assertEquals("30", PowerLoomNames.number(30));
 		assertEquals("28.4", PowerLoomNames.number(28.4));
 		assertEquals("2.147483648E9", PowerLoomNames.number(2147483648L));
+		assertEquals("2147483647", PowerLoomNames.number(2147483647));
+		assertEquals("it has 32 bits, but PowerLoom loses it", "-2.147483648E9", PowerLoomNames.number(-2147483648));
+		assertEquals("-2147483648.0 -2147483647", PowerLoomNames.withPoints("-2147483648 -2147483647"));
+		String huge = String.join("", java.util.Collections.nCopies(400, "9"));
+		assertEquals(huge + ".0", PowerLoomNames.withPoints(huge));
 	}
 }

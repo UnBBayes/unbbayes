@@ -181,7 +181,7 @@ public class NumberFindingsTest {
 	@Test
 	public void aSavedFileComesBackWithTheSameNumbers() throws Exception {
 		double[] reals = { 28.4, -3, 30, 0, 12.000000000000002, 0.00001234567890123, 4.9E-324, 150, 0.1 };
-		double[] wholes = { 7, -1, 2147483647, 2147483648L, -2147483649L, 999999999999999L, 9007199254740991L };
+		double[] wholes = { 7, -1, 2147483647, 2147483648L, -2147483648L, -2147483649L, 999999999999999L, 9007199254740991L };
 		for (int i = 0; i < reals.length; i++) {
 			add(real, "NS" + i, NumberEntity.of(reals[i]));
 		}
@@ -281,8 +281,12 @@ public class NumberFindingsTest {
 	@Test
 	public void aLongWholeNumberInAFileIsRead() throws Exception {
 		FindingsLoad load = controller.readFindings(file("(ASSERT (STARSHIP_LABEL NS1))", "(ASSERT (STARSHIP_LABEL NS2))",
-				"(ASSERT (= (ISOWNSTARSHIP NS1) 3000000000))", "(ASSERT (= (ISOWNSTARSHIP NS2) 4))"));
+				"(ASSERT (= (ISOWNSTARSHIP NS1) 3000000000))", "(ASSERT (= (ISOWNSTARSHIP NS2) 4))", "(ASSERT (STARSHIP_LABEL NS3))",
+				"(ASSERT (= (ISOWNSTARSHIP NS3) -2147483648))", "(ASSERT (STARSHIP_LABEL NS4))",
+				"(ASSERT (= (ISOWNSTARSHIP NS4) 1" + String.join("", Collections.nCopies(400, "0")) + "))"));
 		controller.loadFindings(load, null);
-		assertEquals(load.getProblems().toString(), Arrays.asList("IsOwnStarship(NS1)=3000000000", "IsOwnStarship(NS2)=4"), findings(whole));
+		assertEquals(Arrays.asList("IsOwnStarship(NS1)=3000000000", "IsOwnStarship(NS2)=4", "IsOwnStarship(NS3)=-2147483648"), findings(whole));
+		assertEquals(1, load.getProblems().size()); // larger than every double
+		assertEquals(FindingsLoad.Reason.NOT_A_NUMBER, load.getProblems().get(0).getReason());
 	}
 }
