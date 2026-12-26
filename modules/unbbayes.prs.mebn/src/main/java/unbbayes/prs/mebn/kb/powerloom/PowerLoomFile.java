@@ -210,6 +210,13 @@ final class PowerLoomFile extends FindingsFile {
 		return Collections.unmodifiableList(statements);
 	}
 
+	/** PowerLoom doesn't tell capitals apart in a plain name, but between bars it does. */
+	@Override
+	public boolean isSameEntity(String one, String other) {
+		return one.equals(other)
+				|| one.equalsIgnoreCase(other) && PowerLoomNames.isPlainSymbol(one) && PowerLoomNames.isPlainSymbol(other);
+	}
+
 	@Override
 	public void write(File target, Collection<Statement> leftOut) throws IOException {
 		StringBuilder kept = new StringBuilder("; ASSERT\n"); // PowerLoomKB drops what comes before the first line with this word
@@ -217,6 +224,9 @@ final class PowerLoomFile extends FindingsFile {
 			if (!leftOut.contains(statement)) {
 				kept.append(texts.get(statement)).append('\n');
 			}
+		}
+		for (String spelling : PowerLoomKB.spellingsIn(text).values()) {
+			kept.append(PowerLoomKB.SPELLING_COMMENT).append(spelling).append('\n'); // a comment, so it isn't in a statement's text
 		}
 		Files.write(target.toPath(), kept.toString().getBytes(Charset.defaultCharset()));
 	}
