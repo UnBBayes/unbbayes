@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
+
 from .core import Grounder, Path, Schema, Slot, enumerate_paths, is_single_valued, path_end
 
 #: What UnBBayes builds with the least memory that Java gets: 2^20 numbers.
@@ -49,7 +51,15 @@ class Link:
 
 
 def most_related(g: Grounder, table: str, path: Path) -> int:
-    """The most rows that a row of ``table`` reaches over ``path``. As in the learner, each counts once and none is its own."""
+    """The most rows that a row of ``table`` reaches over ``path``. As in the learner, each counts once and none is its own. Up a link and
+    down one, such as the other flights of the same carrier, it is counted without the pairs: 30,000 flights of 10 carriers have 90 million."""
+    if len(path) == 2 and path[0].fwd and not path[1].fwd:
+        up, down = (g.schema.fk(step.fk) for step in path)
+        up_idx, down_idx = g.skel.fk[up.name], g.skel.fk[down.name]
+        rows = np.bincount(down_idx, minlength=g.skel.n[up.dst])[up_idx]
+        if down.src == table:
+            rows = rows - (up_idx == down_idx)
+        return int(rows.max(initial=0))
     m = g.path_matrix(table, path).tocsr()
     return int(m.getnnz(axis=1).max(initial=0))
 

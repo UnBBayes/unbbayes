@@ -3,6 +3,8 @@
 and that it stays off, and not exported, where nobody asked for it. ``test_ask_java.py`` asks UnBBayes itself."""
 
 import json
+import sys
+import tracemalloc
 from itertools import product
 from pathlib import Path
 
@@ -92,6 +94,31 @@ def test_the_most_rows_of_a_link_are_counted_as_the_learner_does():
     assert not any(all(not s.startswith("~") for s in links) for _, links, _ in found)
 
 
+@pytest.mark.parametrize("seed", range(40))
+def test_the_most_rows_are_those_of_the_learners_paths(seed):
+    rng = np.random.default_rng([7, seed])
+    schema = random_schema(rng, 3, extra_fks=3)
+    g = Grounder(schema, random_skeleton(rng, schema, {"T0": 3, "T1": 6, "T2": 14}))
+    for x in mode.links(g):
+        rows = g.path_matrix(x.table, x.slot.path).toarray()
+        assert x.most_rows == rows.sum(axis=1).max(initial=0), x
+
+
+def test_a_large_group_is_counted_without_its_pairs():
+    """8,000 flights of 2 carriers have 32 million pairs with the same carrier, which would need about 400 MB."""
+    n = 8_000
+    schema = Schema(["C", "F"], [FK("carrier", "F", "C")], [Attr("X", "C", 2), Attr("Y", "F", 2)])
+    skel = Skeleton({"C": 2, "F": n}, {"carrier": np.arange(n) % 2})
+    tracemalloc.start()
+    try:
+        found = {heldout.links_of(x.slot.path): x.most_rows for x in mode.links(Grounder(schema, skel))}
+        most = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert found == {("~carrier",): n // 2, ("carrier", "~carrier"): n // 2 - 1}
+    assert most < 20e6
+
+
 @pytest.mark.parametrize("most", [11, 12])
 def test_one_row_above_the_limit_it_isnt_offered_and_the_report_says_why(tmp_path, most):
     source, choices = towns(tmp_path / "towns", most)
@@ -132,6 +159,38 @@ def test_the_test_and_the_saved_model_use_the_same_links(tmp_path):
     for slots, kind in ((t.mode_slots, "ANY"), (frozenset({Slot(HOUSES, "House.Paint")}), "MODE")):
         feats, _, _ = heldout.learn_column(t.whole, g, "Town.Style", town, 2, None, slots)
         assert feats[0].agg[0] == kind
+
+
+def test_every_part_of_a_run_may_use_the_same_links(tmp_path, monkeypatch):
+    """The rounds, the arcs' own gains, the reversed order and the halves learn with the links that the saved model has, and the estimate counts them."""
+    source, choices = towns(tmp_path / "towns")
+    slots, given = tables(source, choices).mode_slots, []
+    assert slots
+    learn_column, estimated = heldout.learn_column, estimate.estimate
+
+    def learned(data, seen, child, rows, max_parents=2, among=None, mode_slots=frozenset()):
+        given.append((sys._getframe(1).f_code.co_name, mode_slots))
+        return learn_column(data, seen, child, rows, max_parents, among, mode_slots)
+
+    def timed(*a, **k):
+        given.append(("estimate", k.get("mode_slots")))
+        return estimated(*a, **k)
+
+    monkeypatch.setattr(heldout, "learn_column", learned)
+    monkeypatch.setattr(estimate, "estimate", timed)
+    learn(source, choices, tmp_path / "run", ("most_common", True))
+    assert {"estimate", "_reversed", "_half"} <= {where for where, _ in given}
+    assert {x for _, x in given} == {slots}
+
+
+def test_a_java_part_that_cant_write_it_is_refused_before_anything_is_learned(tmp_path, monkeypatch, capsys):
+    """The list is written out here: taken from the program, it couldn't show that an option is missing there."""
+    source, choices = towns(tmp_path / "towns")
+    java = tmp_path / "java"
+    java.write_text('#!/bin/sh\nfor a; do :; done\n[ "$a" = --help ] && echo "--labels --mapping --check"\nexit 0\n')
+    java.chmod(0o755)
+    assert learndata.run(source, tmp_path / "run", choices, classpath="x.jar", java=str(java), most_common=True) != 0
+    assert not (tmp_path / "run").exists() and "older than this mebn-learning" in capsys.readouterr().err
 
 
 def test_the_choice_is_worth_it_on_hidden_rows_and_the_estimate_counts_it(tmp_path):
