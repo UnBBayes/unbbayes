@@ -418,6 +418,19 @@ public class CaseLinesTest {
 		assertEquals(part.withDistribution(part.getDistribution().renamed("Type", "Kind", states)), type.toPart(null));
 	}
 
+	/** A node may be called mean or case; what isn't the node keeps its word, also in a text that isn't right yet. */
+	@Test
+	public void newNameLeavesTheWordsOfTheLanguage() {
+		Map<String, String> none = Collections.emptyMap();
+		CaseLines text = start.withParents(WORKSHOP).asText().with(Field.TEXT,
+				"case { `case` = a -> normal(mean : mean + 1, sd: 2); else -> normal(mean: `case` + inf, sd: `mean`) oops");
+		assertEquals("case { `case` = a -> normal(mean : Back + 1, sd: 2); else -> normal(mean: `case` + inf, sd: Back) oops",
+				text.renamed("mean", "Back", none).getText(0, Field.TEXT));
+		assertEquals("case { Kind = a -> normal(mean : mean + 1, sd: 2); else -> normal(mean: Kind + inf, sd: `mean`) oops",
+				text.renamed("case", "Kind", none).getText(0, Field.TEXT));
+		assertEquals(text.getText(0, Field.TEXT), text.renamed("inf", "Back", none).getText(0, Field.TEXT));
+	}
+
 	/** The network goes on with the lines that are left. */
 	@Test
 	public void withoutWhatIsGone() {

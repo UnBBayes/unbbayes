@@ -744,11 +744,21 @@ public final class CaseLines {
 			Matcher comparison = COMPARED.matcher(typed.substring(0, word.start()));
 			String compared = !comparison.find() ? null : comparison.group(1) != null ? comparison.group(1) : comparison.group(2);
 			String other = name == null || call ? null
-					: compared == null ? name.equals(oldName) ? written(newName) : null
+					: compared == null ? name.equals(oldName) && canBeNode(word, typed) ? written(newName) : null
 					: compared.equals(oldName) && states.containsKey(name) ? written(states.get(name)) : null;
 			word.appendReplacement(now, Matcher.quoteReplacement(other == null ? word.group() : other));
 		}
 		return word.appendTail(now).toString();
+	}
+
+	/**
+	 * A node can have the name of a word of the language, and then it stands in back-quotes.
+	 * @param word a match of {@link #WORDS} in the text
+	 * @return false for the <i>mean</i> of <code>normal(mean: 5, sd: 2)</code>, and for <code>case</code>
+	 */
+	private static boolean canBeNode(Matcher word, String text) {
+		return word.group(1) == null
+				|| !DistributionText.isKeyword(word.group(1)) && !text.substring(word.end()).trim().startsWith(":");
 	}
 
 	private CaseLines withLines(List<Line> changed) {
@@ -1259,7 +1269,6 @@ public final class CaseLines {
 		}
 	}
 
-	/** @return the first name in the formula that it can't use, or null */
 	/** @return the nodes above that no line, formula or text uses, in their order; empty while something is wrong */
 	public List<String> getUnused() {
 		if (!getMistakes().isEmpty()) {
@@ -1274,13 +1283,14 @@ public final class CaseLines {
 	private boolean hadName(int line, String name) {
 		Matcher words = WORDS.matcher(lines.get(line).read);
 		while (words.find()) {
-			if (name.equals(words.group(1)) || name.equals(words.group(2))) {
+			if ((name.equals(words.group(1)) || name.equals(words.group(2))) && canBeNode(words, lines.get(line).read)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
+	/** @return the first name in the formula that it can't use, or null */
 	private Mistake mistakeInNames(int line, Field field, String text) {
 		for (Parent parent : parents) { // the long name instead of the short one
 			if (parent.isNumber() && parent.description != null && !parent.description.trim().isEmpty()

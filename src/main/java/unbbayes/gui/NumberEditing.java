@@ -210,8 +210,8 @@ class NumberEditing {
 			}
 		});
 		CaseLines lines = linesOf(shown);
-		Draft draft = drafts.get(shown);
-		if (draft != null && draft.instead.equals(lines)) {
+		Draft draft = unfinished(shown);
+		if (draft != null) {
 			following = draft.following;
 			panel.show(draft.lines.withParents(parentsOf(shown)), following, draft.refusal);
 		} else {
@@ -304,9 +304,6 @@ class NumberEditing {
 		});
 	}
 
-	/** whether the status line speaks of marked distributions */
-	private boolean told;
-
 	/** Changes which lines are unfinished, together with an edit of the network. */
 	private final class DraftsEdit extends AbstractUndoableEdit {
 		private static final long serialVersionUID = 1L;
@@ -346,21 +343,34 @@ class NumberEditing {
 		tellMarked();
 	}
 
-	/** Says in the status line which distributions an edit elsewhere has marked, because their nodes needn't be selected. */
-	private void tellMarked() {
+	/** @return what is unfinished in this node of the network, or null; an edit or an undo may have changed its numbers since then */
+	private Draft unfinished(Node number) {
+		Draft draft = drafts.get(number);
+		return draft != null && NumericNodes.isNumber(number) && draft.instead.equals(linesOf(number)) ? draft : null;
+	}
+
+	/**
+	 * Says in the status line which distributions an edit elsewhere has marked, because their nodes needn't be selected. Each
+	 * edit, undo and redo can change that: a marked node goes away, comes back, or gets another name or states.
+	 */
+	void tellMarked() {
+		Network network = network();
+		if (network == null || drafts.isEmpty() && !window.getNetWindowEdition().isOffering()) {
+			return;
+		}
 		List<Node> marked = new ArrayList<Node>();
-		for (Node each : network().getNodes()) {
-			if (drafts.containsKey(each) && drafts.get(each).marked) {
+		for (Node each : network.getNodes()) {
+			Draft draft = unfinished(each);
+			if (draft != null && draft.marked) {
 				marked.add(each);
 			}
 		}
 		if (!marked.isEmpty()) {
 			window.getNetWindowEdition().setStatus(GraphPane.text(marked.size() == 1 ? "distributionMarked" : "distributionsMarked",
 					together(marked)), this::showsUnfinished);
-		} else if (told) {
+		} else if (window.getNetWindowEdition().isOffering()) {
 			window.getNetWindowEdition().setStatus(resource.getString("statusReadyLabel"));
 		}
-		told = !marked.isEmpty();
 	}
 
 	/** @return the first few names: A, B and C */
@@ -397,15 +407,15 @@ class NumberEditing {
 		 */
 		private Below(Map<ProbabilisticNode, NumericPart> changed, Node other, UnaryOperator<CaseLines> renaming) {
 			parts.putAll(changed);
+			if (other != null && unfinished(other) != null) {
+				before.put(other, unfinished(other)); // it goes away with the node's numbers, and comes back with them
+			}
 			for (Node each : network().getNodes()) {
 				if (each == other || !isEditable(each) || changed.containsKey(each) && changed.get(each) == null) {
 					continue;
 				}
 				ProbabilisticNode number = (ProbabilisticNode) each;
-				Draft draft = drafts.get(each);
-				if (draft != null && !draft.instead.equals(linesOf(each))) {
-					draft = null; // an undo changed the numbers since then
-				}
+				Draft draft = unfinished(each);
 				NumericPart part = changed.getOrDefault(number, number.getNumericPart());
 				CaseLines lines = CaseLines.from(part, parentsOf(each, other), Locale.getDefault());
 				CaseLines left = lines.withoutWhatIsGone();
@@ -430,11 +440,16 @@ class NumberEditing {
 		 * @return the step with the marks, and with lines that are right again because of it
 		 */
 		UndoableEdit mark(UndoableEdit step, Runnable refresh) {
-			if (shown.isEmpty()) {
+			if (shown.isEmpty() && before.isEmpty()) {
 				return step;
 			}
 			UndoableEdit all = step;
 			Map<Node, Draft> after = new IdentityHashMap<Node, Draft>();
+			for (Node each : before.keySet()) {
+				if (!shown.containsKey(each)) {
+					after.put(each, null);
+				}
+			}
 			for (Map.Entry<Node, CaseLines> each : shown.entrySet()) {
 				ProbabilisticNode number = (ProbabilisticNode) each.getKey();
 				Draft old = before.get(number);
@@ -481,8 +496,7 @@ class NumberEditing {
 			return false;
 		}
 		for (Node each : new ArrayList<Node>(network.getNodes())) {
-			Draft draft = drafts.get(each);
-			if (draft != null && NumericNodes.isNumber(each) && draft.instead.equals(linesOf(each))) {
+			if (unfinished(each) != null) {
 				window.getGraphPane().selectAndShow(each);
 				if (panel != null) {
 					panel.getWrongField().requestFocusInWindow();

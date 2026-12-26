@@ -1027,6 +1027,55 @@ public class NumberEditingTest {
 		assertFalse("the node is back", show.isVisible());
 	}
 
+	/** The step that makes states of a number takes its marked lines along, so Undo has to bring them back. */
+	@Test
+	public void undoOfStatesBringsTheMarkedLinesBack() throws Exception {
+		ProbabilisticNode load = load(THREE);
+		select("Hot");
+		pane.deleteSelection();
+		select("Load");
+		String marked = text("distributionTitle");
+		assertTrue(marked, marked.startsWith("! "));
+		answer = true;
+		choose(0);
+		assertFalse(NumericNodes.isNumber(load));
+		assertFalse("states have no lines", ((JButton) find("statusOffer")).isVisible());
+		pane.undo();
+		assertTrue(NumericNodes.isNumber(load));
+		select("Load");
+		assertEquals(marked, text("distributionTitle"));
+		assertTrue(((JButton) find("statusOffer")).isVisible());
+		assertTrue("Compile waits", numbers().showsUnfinished());
+		pane.redo();
+		assertFalse(numbers().showsUnfinished());
+		assertFalse(((JButton) find("statusOffer")).isVisible());
+		pane.undo();
+		pane.undo();
+		assertFalse("Hot is back", numbers().showsUnfinished());
+	}
+
+	/** The status line never names a node that is gone, or a name from before. */
+	@Test
+	public void theStatusLineFollowsTheMarkedNode() throws Exception {
+		load(THREE);
+		JButton show = (JButton) find("statusOffer");
+		select("Hot");
+		pane.deleteSelection();
+		assertTrue(show.isVisible());
+		select("Load");
+		pane.deleteSelection();
+		assertFalse("the marked node is gone", show.isVisible());
+		pane.undo();
+		assertTrue(show.isVisible());
+		select("Load");
+		pane.recordingNodeEdit(net.getNode("Load"), "renameEdit", () -> net.getNode("Load").setName("Weight"));
+		assertEquals("The distribution of Weight needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+		pane.undo();
+		assertEquals("The distribution of Load needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+		pane.redo();
+		assertEquals("The distribution of Weight needs correcting now.", show.getAccessibleContext().getAccessibleDescription());
+	}
+
 	/** A condition whose node went away can be chosen again, or be taken out alone. */
 	@Test
 	public void theConditionThatIsWrongIsOutlined() throws Exception {

@@ -1327,6 +1327,11 @@ public class PNEditionPane extends JPanel {
 		statusOffer.setVisible(false); // it belonged to the text before
 	}
 
+	/** @return whether the text on the left still offers to do something about it */
+	boolean isOffering() {
+		return statusOffer.isVisible();
+	}
+
 	/** Shows a text with one thing to do about it: <i>… needs correcting now. &middot; Show</i>. It goes with the next text. */
 	void setStatus(String status, Runnable show) {
 		setStatus(status + " \u00b7");
