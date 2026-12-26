@@ -1023,7 +1023,7 @@ class DistributionPanel extends JPanel {
 	/**
 	 * Shows these lines.
 	 * @param following whether the average and the standard deviation follow the ends
-	 * @param refusal why the table can't be calculated, or null
+	 * @param refusal why the table can't be calculated, and in a second line what to do; or null
 	 */
 	void show(CaseLines now, boolean following, String refusal) {
 		this.lines = now;
@@ -1118,7 +1118,7 @@ class DistributionPanel extends JPanel {
 			addLimit.setEnabled(room);
 			addLimit.setToolTipText(room ? null : word("limitsNoRoom"));
 		}
-		title.setText(!mistakes.isEmpty() ? "! " + text(mistakes.get(0)) : refusal != null ? "! " + refusal
+		title.setText(!mistakes.isEmpty() ? "! " + text(mistakes.get(0)) : refusal != null ? "! " + refusal.split("\n")[0]
 				: !states ? kept(about) : lines.isText() ? " " : word("limitsFull"));
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
 		title.setForeground(wrong ? CanvasPalette.current().warning() : null); // null is the colour of the panel
@@ -1131,9 +1131,15 @@ class DistributionPanel extends JPanel {
 		String names = mistakes.isEmpty() ? null : aboutNames(lines, owner.get(), mistakes.get(0));
 		String[] most = unknown ? null : lines.getTwoInThree(about);
 		sentence.setText(names != null ? names : goesOnWithoutMarked() ? word("distributionWithoutMarked")
-				: wrong ? word("distributionUnused") : states ? aboutLimits() : most == null ? " "
+				: wrong ? way() + word("distributionUnused") : states ? aboutLimits() : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
 		listener.arranged();
+	}
+
+	/** @return what to do about the refusal, if it says that; the title line has no room for it */
+	private String way() {
+		int end = refusal == null || !lines.getMistakes().isEmpty() ? -1 : refusal.indexOf('\n');
+		return end < 0 ? "" : refusal.substring(end + 1) + " ";
 	}
 
 	/** @return what lines with limits mean, or that one of them changes nothing: the one the user is in, or else the first */

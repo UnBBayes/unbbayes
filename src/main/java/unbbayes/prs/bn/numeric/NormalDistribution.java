@@ -25,7 +25,7 @@ final class NormalDistribution implements NumericDistribution {
 		}
 		if (!(sd > 0) || Double.isInfinite(sd)) {
 			throw new NumericModelException("The standard deviation of a normal distribution must be above 0, not "
-					+ Numbers.text(sd) + ".");
+					+ Numbers.text(sd) + ".", -1, sd <= 0 ? NumericModelException.Reason.DEVIATION : null, sd);
 		}
 		this.mean = mean;
 		this.sd = sd;
@@ -37,7 +37,7 @@ final class NormalDistribution implements NumericDistribution {
 		if (mass < LEAST_MASS) {
 			throw new NumericModelException("normal(mean: " + Numbers.text(mean) + ", sd: " + Numbers.text(sd)
 					+ ") has almost no probability from " + Numbers.text(low) + " to " + Numbers.text(high)
-					+ ", so it can't be truncated to that.");
+					+ ", so it can't be truncated to that.", -1, NumericModelException.Reason.FAR_AWAY, low, high);
 		}
 	}
 

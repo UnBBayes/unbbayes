@@ -1639,6 +1639,22 @@ public class NumberEditingTest {
 		assertTrue(wanted + " in " + split.getDividerLocation(), split.getDividerLocation() >= wanted);
 	}
 
+	/** The panel said only that a table couldn't be calculated (#4095). The other reasons are in NotCalculatedTest. */
+	@Test
+	public void theReasonOfARefusalIsSaid() throws Exception {
+		load("normal(70, 5)");
+		type("LOWEST", "0");
+		type("HIGHEST", "100");
+		press("asText");
+		typeText("bins { 0..50: 0.3, 50..100: 0.9 }");
+		assertEquals("! The probabilities of the intervals of Load must add up to 1.", text("distributionTitle"));
+		assertEquals("Now they add up to 1.2. Your text stays here, but it isn't used yet. Compiling waits until it is right.",
+				text("distributionSentence"));
+		typeText("bins { 0..50: 0.3, 50..100: 0.7 }");
+		assertFalse(text("distributionTitle"), text("distributionTitle").startsWith("!"));
+		assertFalse(text("distributionSentence"), text("distributionSentence").contains("add up"));
+	}
+
 	/** Such as a node of the plug-in <i>Most likely combination</i>. */
 	private static final class NodeOfAPlugin extends ProbabilisticNode implements IPluginNode {
 		private static final long serialVersionUID = 1L;

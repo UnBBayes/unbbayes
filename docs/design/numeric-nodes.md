@@ -571,6 +571,14 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Alarm wasn't pasted: its table was filled in for other calculation steps than Temperature has in this network. | Alarme não foi colado: a tabela dele foi preenchida para passos de cálculo diferentes dos que Temperatura tem nesta rede. |
 | And 3 more. | E mais 3. |
 | With this change, the table of Temperature couldn't be calculated. | Com esta mudança, não seria possível calcular a tabela de Temperatura. |
+| Temperature uses the value of Load in a formula. · Load has only a probability for each interval, so Temperature can only compare it with an end of an interval. | Temperatura usa o valor de Carga em uma fórmula. · Carga só tem uma probabilidade para cada intervalo. Por isso, Temperatura só pode fazer comparações com a ponta de um intervalo. |
+| Temperature needs a limit at 60 for Load, and that is inside an interval. | Temperatura precisa de um limite em 60 para Carga, e ele fica dentro de um intervalo. |
+| The probabilities of the intervals of Load must add up to 1. · Now they add up to 1.2. | As probabilidades dos intervalos de Carga devem somar 1. · Agora elas somam 1,2. |
+| An interval of Load goes below its lowest or above its highest value. · Change the interval, or the lowest or the highest value. | Um intervalo de Carga passa do mínimo ou do máximo. · Mude o intervalo, ou o mínimo ou o máximo. |
+| Load would almost never be between 0 and 100. · Check the average, and the lowest and the highest value. | Carga quase nunca ficaria entre 0 e 100. · Confira a média, o mínimo e o máximo. |
+| The standard deviation of Temperature must always be above 0. · It can be -19.1 here. | O desvio padrão de Temperatura deve ser sempre maior que 0. · Aqui ele pode ser -19,1. |
+| A formula alone gives Temperature only one value. · For values around it, write for example normal(0.5 * Load, 0.01). | Só com uma fórmula, Temperatura tem um único valor. · Para ter valores em torno dele, escreva por exemplo normal(0.5 * Carga, 0.01). |
+| (whole numbers) For values around it, write uniform with the lowest and the highest value that it can have. | (números inteiros) Para ter valores em torno dele, escreva uniform com o menor e o maior valor que ele pode ter. |
 | The arc from Temperature to Alarm can't be deleted: the distribution of Alarm uses Temperature. | O arco de Temperatura para Alarme não pode ser excluído: a distribuição de Alarme usa Temperatura. |
 | The arc from Temperature to Alarm can't be inverted: the distribution of Alarm uses Temperature. | O arco de Temperatura para Alarme não pode ser invertido: a distribuição de Alarme usa Temperatura. |
 | Temperature can't be deleted: the distribution of Alarm uses it. | Temperatura não pode ser excluído: a distribuição de Alarme usa esse nó. |
