@@ -1122,7 +1122,7 @@ public final class HeadlessMebn {
 					}
 				}
 				// these say what is wrong
-				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException) && e.getMessage() != null;
+				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException || e instanceof SSBNNodeGeneralException) && e.getMessage() != null;
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + (forTheUser ? e.getMessage() : e), e);
 			} finally {
 				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM

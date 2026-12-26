@@ -106,6 +106,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"NumberTableTooLarge","{0} não pode ser calculado. Sua tabela teria {1} células, e o limite é {2} (propriedade de sistema {3}). O que ajuda: uma evidência para um dos pais, ou uma tabela que leia menos pais."},
 		{"TooManySteps","{0} não pode ser calculado. Ele teria {1} passos, e o limite é {2} (propriedade de sistema {3}). O que ajuda: dar 32 passos a {4}."},
 		{"TooManyLinks","{0} não pode ser calculado: há mais de {2} combinações dos vínculos que ninguém observou ({1}). Uma evidência em um deles ajuda."},
+		{"LinkNeedsLaskey","{0} não pode ser calculado com este método: {1} é desconhecido. Escolha o método de Laskey ou informe {1} como evidência."},
 		{"LinkCycle","{0} é desconhecido, e {1} dependeria de si mesmo por meio dele. O MEBN não consegue calcular isso. Informe {0} como evidência."},
 		{"LinkAndUncertainCondition","{0} não pode ser calculado: ninguém observou o vínculo {1}, nem aquilo de que a condição {2} precisa. O MEBN não consegue combinar os dois. Informe um deles como evidência ou desligue a opção de condições incertas."},
 		{"InLinkCase","Se {0}: {1}"},

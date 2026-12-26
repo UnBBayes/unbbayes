@@ -411,7 +411,7 @@ public final class Lpd2Compiler {
 
 	private Written wholeDistribution() {
 		return new Written() {
-			private Written chosen(Column column) {
+			private int chosen(Column column) {
 				for (int i = 0; i < links.size(); i++) {
 					boolean holds = true;
 					for (Map.Entry<Integer, Integer> link : links.get(i).entrySet()) {
@@ -421,20 +421,35 @@ public final class Lpd2Compiler {
 						}
 					}
 					if (holds) {
-						return forLinks.get(i);
+						return i;
 					}
 				}
 				throw new IllegalStateException(node + " has no distribution for " + Arrays.toString(column.states));
 			}
 
+			/** The reason holds for one combination of the links only. */
+			private Stop inCase(int chosen, Stop e) {
+				return node.getLinkCases() == null ? e : new Stop(NumberNetwork.text("InLinkCase", node.getLinkCases().get(chosen), e.getMessage()), e.calculated);
+			}
+
 			@Override
 			public void fill(Column column, double[] out) {
-				chosen(column).fill(column, out);
+				int chosen = chosen(column);
+				try {
+					forLinks.get(chosen).fill(column, out);
+				} catch (Stop e) {
+					throw inCase(chosen, e);
+				}
 			}
 
 			@Override
 			public String in(Column column) {
-				return write(chosen(column), column);
+				int chosen = chosen(column);
+				try {
+					return write(forLinks.get(chosen), column);
+				} catch (Stop e) {
+					throw inCase(chosen, e);
+				}
 			}
 		};
 	}

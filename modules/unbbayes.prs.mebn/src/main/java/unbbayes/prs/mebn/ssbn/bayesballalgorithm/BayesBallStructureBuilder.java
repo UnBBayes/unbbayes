@@ -266,6 +266,7 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 	private MFragInstance createAndEvaluateMFragInstance(MFrag mFrag, List<OVInstance> ovInstanceList)
 			throws SSBNNodeGeneralException, MFragContextFailException {
 		
+		unbbayes.prs.mebn.ssbn.LinkCase.refuse(mFrag.getName(), mFrag, ovInstanceList, kb); // #4173
 		MFragInstance mFragInstance = MFragInstance.getInstance(mFrag); 
 		
 		Debug.println("Created new MFrag Instance for MFrag " + mFrag );

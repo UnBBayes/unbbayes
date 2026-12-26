@@ -211,6 +211,7 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 			}
 			
 			buildStructure(ssbn); 
+			unbbayes.prs.mebn.ssbn.LinkCase.checkCycles(ssbn); // #4173
 			
 			if (logManager != null) {
 				logManager.printText(null, false, resourceLog.getString("010_StepFinished")); 

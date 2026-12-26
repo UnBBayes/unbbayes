@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.ssbn;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -9,6 +10,8 @@ import java.util.Map;
 
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 
 /**
  * The part of a node's table for one combination of its unknown links (#4173). If nobody says what {@code Goal(F1)} is, then {@code Goal(F1)} is a
@@ -30,6 +33,33 @@ public final class LinkCase {
 		this.links = links;
 		this.parents = parents;
 		this.defaultDistribution = defaultDistribution;
+	}
+
+	/**
+	 * For the ways of building a network that don't know unknown links.
+	 * @param known the arguments of the node
+	 * @throws SSBNNodeGeneralException if the conditions of the node's MFrag have one, with a message for the user
+	 */
+	public static void refuse(String node, MFrag mfrag, List<OVInstance> known, KnowledgeBase kb) throws SSBNNodeGeneralException {
+		LinkCases.Link link = LinkCases.first(mfrag, known, kb);
+		if (link != null) {
+			throw new SSBNNodeGeneralException(MessageFormat.format(text("LinkNeedsLaskey"), node, link));
+		}
+	}
+
+	/**
+	 * @param ssbn a network after it was built
+	 * @throws SSBNNodeGeneralException if a node depends on itself through an unknown link, with a message for the user
+	 */
+	public static void checkCycles(SSBN ssbn) throws SSBNNodeGeneralException {
+		Map.Entry<LinkCases.Link, SimpleSSBNNode> cycle = LinkCases.cycle(ssbn.getSimpleSsbnNodeList());
+		if (cycle != null) {
+			throw new SSBNNodeGeneralException(MessageFormat.format(text("LinkCycle"), cycle.getKey(), cycle.getValue().getShortName()));
+		}
+	}
+
+	private static String text(String key) {
+		return unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString(key);
 	}
 
 	/** @return the links that decide whether this case holds, each with its state */

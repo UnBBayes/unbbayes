@@ -2,9 +2,11 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -170,11 +172,65 @@ final class LinkCases {
 
 	/** @return whether a link is unknown for a node with these arguments */
 	static boolean has(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb) {
+		return first(mfrag, known, kb) != null;
+	}
+
+	/** @return an unknown link of a node with these arguments, or null */
+	static Link first(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb) {
 		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
 		for (OVInstance each : known) {
 			values.put(each.getOv(), each.getEntity().getInstanceName());
 		}
-		return new LinkCases(mfrag, kb, 0).next(values, Collections.<Link, Entity>emptyMap()) != null;
+		return new LinkCases(mfrag, kb, 0).next(values, Collections.<Link, Entity>emptyMap());
+	}
+
+	/**
+	 * The arcs of two cases can close a circle that no single case has, or a case can have one itself. The network can't have a circle.
+	 * @return the link behind a circle and a node of it; null if there is no circle through a link
+	 */
+	static Map.Entry<Link, SimpleSSBNNode> cycle(Collection<SimpleSSBNNode> nodes) {
+		if (nodes.stream().allMatch(node -> node.getLinkCases() == null)) {
+			return null;
+		}
+		Set<SimpleSSBNNode> left = Collections.newSetFromMap(new IdentityHashMap<SimpleSSBNNode, Boolean>());
+		left.addAll(nodes);
+		boolean less = true;
+		while (less) { // a node without parents is in no circle
+			less = left.removeIf(node -> node.getParents().stream().noneMatch(left::contains));
+		}
+		for (SimpleSSBNNode node : left) { // on a circle, or below one
+			if (node.getLinkCases() == null || !isAbove(node, node, left)) {
+				continue;
+			}
+			for (Case each : node.getLinkCases()) {
+				for (Map.Entry<Link, Entity> link : each.links.entrySet()) {
+					for (SimpleSSBNNode parent : node.getParents()) {
+						if ((each.parents.containsKey(parent) || each.nodes.containsKey(parent)) && (parent == node || isAbove(node, parent, left))) {
+							return new java.util.AbstractMap.SimpleEntry<Link, SimpleSSBNNode>(link.getKey(), node);
+						}
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** @return whether a way of one arc or more leads down from the first node to the second one */
+	private static boolean isAbove(SimpleSSBNNode above, SimpleSSBNNode below, Set<SimpleSSBNNode> among) {
+		Set<SimpleSSBNNode> seen = Collections.newSetFromMap(new IdentityHashMap<SimpleSSBNNode, Boolean>());
+		java.util.Deque<SimpleSSBNNode> open = new java.util.ArrayDeque<SimpleSSBNNode>();
+		open.add(below);
+		while (!open.isEmpty()) {
+			for (SimpleSSBNNode parent : open.pop().getParents()) {
+				if (parent == above) {
+					return true;
+				}
+				if (among.contains(parent) && seen.add(parent)) {
+					open.add(parent);
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
