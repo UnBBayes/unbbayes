@@ -72,6 +72,12 @@ final class Lpd2CoreCheck {
 		final boolean leavesRange;
 		/** whether the distribution would be right if the number were a Real */
 		final boolean needsReal;
+		/** @return what the core says, without the row of the trial network that it names at the end: "This is for #choice = c0." */
+		String message() {
+			int row = reason.getMessage().indexOf(" This is for " + CHOICE + " = ");
+			return row < 0 ? reason.getMessage() : reason.getMessage().substring(0, row);
+		}
+
 		/** whether each distribution of the script is right, but not all of them together */
 		final boolean together;
 		final NumericModelException reason;
@@ -503,13 +509,14 @@ final class Lpd2CoreCheck {
 		}
 		ProbabilisticNetwork net = new ProbabilisticNetwork("trial");
 		ProbabilisticNode chooser = node(net, CHOICE, choice);
-		for (Map.Entry<String, Lpd2Model.Parent> each : numbers.entrySet()) {
-			NumericType parentType = each.getValue().type.number.getType();
-			ProbabilisticNode parent = node(net, each.getKey(), Arrays.asList("a", "b"));
-			connect(net, chooser, parent);
-			parent.setNumericPart(part(distribution(each.getValue(), bins(each.getValue())), null, parentType, choice, Collections.<String, NumericType>emptyMap()));
-		}
 		try {
+			for (Map.Entry<String, Lpd2Model.Parent> each : numbers.entrySet()) {
+				NumericType parentType = each.getValue().type.number.getType();
+				ProbabilisticNode parent = node(net, each.getKey(), Arrays.asList("a", "b"));
+				connect(net, chooser, parent);
+				// bins such as 5..1 are refused here already, before anything is calculated
+				parent.setNumericPart(part(distribution(each.getValue(), bins(each.getValue())), null, parentType, choice, Collections.<String, NumericType>emptyMap()));
+			}
 			NumericTables.compute(net);
 		} catch (NumericModelException e) {
 			return null; // the script of the parent is wrong, and its own check says so

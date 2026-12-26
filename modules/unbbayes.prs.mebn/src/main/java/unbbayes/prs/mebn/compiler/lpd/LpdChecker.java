@@ -10,6 +10,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.TreeSet;
 
 import unbbayes.io.mebn.SaverPrOwlIO;
@@ -136,7 +138,8 @@ public final class LpdChecker {
 	public static List<LpdDiagnostic> check(String script, ResidentNode node, Collection<String> functions) {
 		LpdParser.Result parsed = LpdParser.parse(script);
 		if (parsed.getScript() == null || parsed.getScript().body == null) {
-			return parsed.getErrors();
+			List<LpdDiagnostic> numbers = numbers(script, node);
+			return numbers.isEmpty() ? parsed.getErrors() : numbers;
 		}
 		LpdChecker checker = new LpdChecker(script, node, functions);
 		if (isNumber(node)) {
@@ -151,22 +154,29 @@ public final class LpdChecker {
 	 * This language has no name for a number, only for states (#2595). The compiler asks this before it reads a script, because the names that it
 	 * can't find are false for it, without a message.
 	 *
-	 * @param script a script that parses
+	 * @param script a script, also one that doesn't parse, such as {@code normal(30, 4)} or {@code if any st have ( Heat = 30 )}
 	 * @param node   the node that has it, in its MFrag and model
-	 * @return an error if the node is a number, or for each number that the script reads; else empty
+	 * @return an error if the node is a number, or for each number that the script reads; the first one if it doesn't parse; else empty
 	 */
 	public static List<LpdDiagnostic> numbers(String script, ResidentNode node) {
-		boolean found = isNumber(node);
+		Set<String> names = new LinkedHashSet<String>();
 		for (ResidentNode parent : node.getResidentNodeFatherList()) {
-			found |= parent != null && isNumber(parent);
+			if (parent != null && isNumber(parent)) {
+				names.add(parent.getName());
+			}
 		}
 		for (InputNode parent : node.getParentInputNodesList()) {
 			ResidentNodePointer pointer = parent == null ? null : parent.getResidentNodePointer();
-			found |= pointer != null && pointer.getResidentNode() != null && isNumber(pointer.getResidentNode());
+			if (pointer != null && pointer.getResidentNode() != null && isNumber(pointer.getResidentNode())) {
+				names.add(pointer.getResidentNode().getName());
+			}
 		}
-		LpdTree.Script tree = found ? LpdParser.parse(script).getScript() : null;
-		if (tree == null || tree.body == null) {
+		if (script == null || names.isEmpty() && !isNumber(node)) {
 			return Collections.emptyList();
+		}
+		LpdTree.Script tree = LpdParser.parse(script).getScript();
+		if (tree == null || tree.body == null) {
+			return numbersInText(script, node, names);
 		}
 		LpdChecker checker = new LpdChecker(script, node, Collections.<String>emptySet());
 		if (isNumber(node)) {
@@ -175,6 +185,28 @@ public final class LpdChecker {
 			checker.body(tree.body, null);
 		}
 		return checker.numbers;
+	}
+
+	/** The same for a script without a tree: the text is all there is. A script with nothing in it is only missing. */
+	private static List<LpdDiagnostic> numbersInText(String script, ResidentNode node, Set<String> names) {
+		String name = isNumber(node) ? node.getName() : null;
+		int start = script.length() - script.replaceAll("^\\s+", "").length(), end = script.length();
+		if (start == end) {
+			return Collections.emptyList();
+		}
+		if (name == null) {
+			start = end;
+			for (String each : names) {
+				Matcher used = Pattern.compile("(?<![\\p{L}\\p{N}_])" + Pattern.quote(each) + "\\s*=").matcher(script);
+				if (used.find() && used.start() < start) {
+					name = each;
+					start = used.start();
+					end = start + each.length();
+				}
+			}
+		}
+		return name == null ? Collections.<LpdDiagnostic>emptyList()
+				: Collections.singletonList(LpdDiagnostic.at(script, Code.NOT_BUILT_YET, start, end, "NumberNeedsLpd2", withoutPrefix(name)));
 	}
 
 	private static boolean isNumber(ResidentNode node) {
