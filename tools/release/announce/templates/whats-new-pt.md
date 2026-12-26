@@ -49,7 +49,6 @@ salvo, e não usa mais um resultado salvo como tabela. Por isso **algumas respos
 
 ## Para desenvolvedores
 
-- **No Maven Central pouco depois desta versão:** `org.unbbayes:unbbayes:{{core}}`.
 - `BaseIO.getEvidence()` dá as evidências que o último arquivo tem junto da rede. O leitor não insere nada: chame
   `FileEvidence.enter(network)` depois de compilar a rede, e então `propagate()` (#4119).
 - `LoadWarning.DNE_PROBS_MISSING` agora é um só aviso para todos os nós sem tabela, com outros argumentos.
@@ -69,6 +68,10 @@ Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEAS
   versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
 - **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela
   então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
+- **MEBN, quando não se sabe a qual objeto algo está ligado,** por exemplo o destino de um voo: o MEBN trata todos os
+  candidatos como igualmente prováveis, mesmo que o modelo diga outra coisa, e o que foi observado depois da ligação não
+  muda a resposta sobre ela. Essas respostas podem estar erradas, sem nenhuma mensagem. Se você sabe qual é a ligação,
+  insira-a como evidência (#4172).
 - **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede
   com estados, e perde os números se o salvar.
 - **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam

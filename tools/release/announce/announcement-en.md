@@ -21,8 +21,6 @@ What is new:
 - More Netica files open. When one can't be read, the message names the node and says why.
 - Influence diagrams no longer need an order between decisions that don't depend on each other.
 
-On Maven Central shortly after this release: org.unbbayes:unbbayes:4.54.0.
-
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v4.54.0
 
 Known limits, and what to do about each: https://unbbayes.org/unbbayes/user-guide/#known-limits

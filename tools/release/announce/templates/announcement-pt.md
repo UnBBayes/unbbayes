@@ -20,8 +20,6 @@ O que há de novo:
 - Mais arquivos do Netica abrem. Quando um não pode ser lido, a mensagem diz qual é o nó e por quê.
 - Diagramas de influência não precisam mais de uma ordem entre decisões que não dependem uma da outra.
 
-No Maven Central pouco depois desta versão: org.unbbayes:unbbayes:{{core}}.
-
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 Limites conhecidos, e o que fazer em cada caso (em inglês): https://unbbayes.org/unbbayes/user-guide/#known-limits
