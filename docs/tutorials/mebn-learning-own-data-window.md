@@ -125,6 +125,8 @@ At the bottom it now says *20 columns to learn, from 3 tables*. If your number d
   In your own tables, drag a row to move it.
 - **The model works with a few values for each column,** not with every number. The line under each column says which. A number is cut into up to three
   groups, and a category with many values keeps the five most frequent. The rest become *other*.
+- **A column of a key starts unticked.** Scroll to the first rows of `weather`. Under `origin`, the airport, it says *Part of the key. flights.origin points here.*
+  A tick there would also let the flights depend on the airport. We leave it unticked here, so that your numbers match this page.
 
 Click **Learn**.
 
@@ -242,6 +244,6 @@ card at the top repeats what Quality said about `late`.
 2. **Look at who is left out.** Ours knows almost nothing about Envoy.
 3. **Read Quality before Review,** and look for the column that you care about, not at the title.
 4. **A weak result is a result.** Better columns, such as the airport or the delay of the plane's flight before, may do more than another try with
-   the same ones.
+   the same ones. For the airport, go back to **Columns**, tick `origin` of `weather` and learn again.
 
 More about each step: [the same tutorial with commands](mebn-learning-own-data.md) explains the files of a run and its report.

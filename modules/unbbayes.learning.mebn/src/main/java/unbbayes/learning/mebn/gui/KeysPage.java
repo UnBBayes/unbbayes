@@ -69,8 +69,6 @@ final class KeysPage extends JPanel {
 	private boolean failed;
 	/** Whether the program still counts how many rows match the links that it proposed. */
 	private boolean matching;
-	/** The button that made the program read the tables again, while it does; else null. */
-	private String rereading;
 	private final Timer soon = new Timer(250, new ActionListener() {
 		public void actionPerformed(ActionEvent e) {
 			ask();
@@ -106,66 +104,6 @@ final class KeysPage extends JPanel {
 		found = key.isEmpty() ? null : now;
 	}
 
-	/** Reads the files again, for example because the user added a copy of a column. What was changed on the page stays. */
-	private void readAgain(String button) {
-		soon.stop();
-		rereading = button;
-		tables.read();
-		build();
-	}
-
-	/**
-	 * The program reads the tables, or has read them.
-	 *
-	 * @return whether the page can still be shown; without its table, or with a file that can't be read, the page Data says what is wrong
-	 */
-	boolean refresh() {
-		if (rereading == null) {
-			return true;
-		}
-		if (tables.isBusy()) {
-			actions.changed();
-			return true;
-		}
-		String button = rereading;
-		rereading = null;
-		TablesCheck.Reading now = tables.getReading();
-		if (now == null || now.table(table) == null || !now.list("files_not_read").isEmpty()) {
-			return false;
-		}
-		if (changed || target != null) {
-			dropWhatIsGone();
-			recount();
-		} else {
-			load();
-			matchProposed();
-			build();
-			actions.changed();
-		}
-		Component again = Ui.named(sheet, button);
-		if (again != null) {
-			again.requestFocusInWindow();
-		}
-		return true;
-	}
-
-	/** Takes out of the key and the links what the files don't have any more. */
-	private void dropWhatIsGone() {
-		List<String> columns = columns(), to = targets();
-		key.retainAll(columns);
-		for (JSONObject k : new ArrayList<JSONObject>(links)) {
-			if (!columns.containsAll(TablesCheck.strings(k.getJSONArray("columns"))) || !to.contains(k.getString("references"))
-					|| keyOf(k.getString("references")).size() != k.getJSONArray("columns").length()) {
-				links.remove(k);
-			}
-		}
-		if (target != null && !to.contains(target)) {
-			target = null;
-		} else if (target != null && (parts.size() != keyOf(target).size() || !columns.containsAll(parts))) {
-			parts = guesses(target);
-		}
-	}
-
 	/** The theme changed: the page is built again in its colours. */
 	@Override
 	public void updateUI() {
@@ -183,7 +121,7 @@ final class KeysPage extends JPanel {
 
 	/** @return whether the ticked columns are a key that can be used */
 	boolean canUse() {
-		return rereading == null && fits() && target == null;
+		return fits() && target == null;
 	}
 
 	private boolean fits() {
@@ -239,9 +177,6 @@ final class KeysPage extends JPanel {
 
 	/** @return what the status line says */
 	String status() {
-		if (rereading != null) {
-			return say.reading(tables);
-		}
 		int others = others();
 		String more = others > 0 ? " " + say.format("keysLeft", say.number(others), others) : "";
 		if (key.isEmpty()) {
@@ -378,9 +313,6 @@ final class KeysPage extends JPanel {
 		body.add(left);
 		body.add(side, BorderLayout.EAST);
 		sheet.add(body);
-		if (rereading != null) {
-			DataPage.enable(sheet, false);
-		}
 		sheet.revalidate();
 		sheet.repaint();
 		scroll.getVerticalScrollBar().setValue(at);
@@ -563,17 +495,11 @@ final class KeysPage extends JPanel {
 		return Ui.card(false, all.toArray(new JComponent[0]));
 	}
 
-	/** The note about a link of several columns: they aren't learned, and what to do if one of them matters (#3313). */
-	private JComponent[] notLearned(List<String> columns, String to, final String name) {
-		JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(columns), to, table), 380, Ui.CAPTION, Ui.palette().text());
+	/** The note about a link of several columns: they aren't learned at first, and where one of them can be (#3315). */
+	private JLabel notLearned(List<String> columns, String to, String name) {
+		JLabel note = Ui.html(say.format("linkNotLearned", Ui.escape(say.listed(columns)), Ui.escape(to)), 380, Ui.CAPTION, Ui.palette().text());
 		note.setName(name);
-		JButton again = act(Ui.link(say.get("readAgain")), name + "Read", new Runnable() {
-			public void run() {
-				readAgain(name + "Read");
-			}
-		});
-		again.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0)); // in line with the text above it
-		return new JComponent[] { note, Ui.gap(4), again };
+		return note;
 	}
 
 	/** @return a link of the page as the program found it, or null */
@@ -698,7 +624,7 @@ final class KeysPage extends JPanel {
 		all.add(result);
 		if (parts.size() > 1 && trouble == null && !none) {
 			all.add(Ui.gap(6));
-			all.addAll(Arrays.asList(notLearned(parts, target, "newLinkNote")));
+			all.add(notLearned(parts, target, "newLinkNote"));
 		}
 		all.add(Ui.gap(8));
 		JButton add = act(Ui.button(say.get("addThisLink")), "addThisLink", new Runnable() {

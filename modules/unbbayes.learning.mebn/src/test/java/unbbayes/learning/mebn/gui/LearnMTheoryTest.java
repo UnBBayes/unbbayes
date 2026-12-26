@@ -209,7 +209,7 @@ public class LearnMTheoryTest {
 					assertEquals(where, plain, shown);
 				}
 			}
-			assertEquals(texts.getClass().getSimpleName(), 181, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 185, formatted);
 		}
 	}
 

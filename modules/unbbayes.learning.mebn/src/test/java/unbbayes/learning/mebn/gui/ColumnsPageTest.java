@@ -243,7 +243,8 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertEquals("Maker", text("canDependOn"));
 		assertEquals("own.columns", step());
 		List<String> order = TablesCheck.strings(saved().getJSONArray("order"));
-		assertEquals(Arrays.asList("Plane.Maker", "Flight.Crew", "Plane.Size"), order.subList(0, 3));
+		assertEquals("those that aren't on the page are before the first one of their table", Arrays.asList("Plane.id", "Plane.Maker", "Flight.id", "Flight.Plane", "Flight.Crew", "Plane.Size"),
+				order.subList(0, 6));
 		assertTrue("every column has a place, also one that isn't learned now", order.containsAll(Arrays.asList("Flight.Code", "Flight.Day", "Flight.Plane")));
 		tick("Maker");
 		assertEquals("what is left out keeps its place", Arrays.asList("\u2013 Maker", "1 Crew", "2 Size"), names().subList(0, 3));

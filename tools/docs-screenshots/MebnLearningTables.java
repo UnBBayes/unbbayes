@@ -76,6 +76,11 @@ public class MebnLearningTables {
 			press("editKeys");
 			press("addLink");
 			pick("newLinkTo", "Reading");
+			Shots.onEdt(() -> {
+				javax.swing.JComponent add = (javax.swing.JComponent) MebnLearningWindow.named(window, "addThisLink");
+				add.scrollRectToVisible(new java.awt.Rectangle(0, 0, add.getWidth(), add.getHeight() + 20));
+			});
+			Shots.settle();
 			shoot("24-add-link");
 			pick("newLinkPart1", "Kind");
 			shoot("24-add-link-no-match");
