@@ -79,9 +79,13 @@ public final class MissingUtilities {
 			}
 		}
 		Map<DecisionNode, MissingUtilities> result = new LinkedHashMap<DecisionNode, MissingUtilities>();
-		inTheWay.sort(Comparator.comparing(reason -> earlier(reason.decision).size()));
+		// the order of the calculation, also where UnBBayes chose it (#4120); without one, before compiling, by what the arcs say
+		List<DecisionNode> order = DecisionOrder.of(network.getNodes()).getDecisions();
+		Comparator<DecisionNode> asMade = order.isEmpty() ? Comparator.comparing(node -> earlier(node).size())
+				: Comparator.comparing(order::indexOf);
+		inTheWay.sort(Comparator.comparing(reason -> reason.decision, asMade));
 		List<DecisionNode> decisions = network.getNodes().stream().filter(DecisionNode.class::isInstance).map(DecisionNode.class::cast)
-				.sorted(Comparator.comparing(node -> earlier(node).size())).collect(Collectors.toList());
+				.sorted(asMade).collect(Collectors.toList());
 		for (DecisionNode node : decisions) {
 			Optional<MissingUtilities> reason = inTheWay.stream().filter(other -> other.decision != node).findFirst();
 			if (!reason.isPresent() && OptionValues.areTooMany(node)) {

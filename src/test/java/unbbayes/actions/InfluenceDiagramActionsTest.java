@@ -189,7 +189,7 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		fails(ActionException.INVALID_TABLE, "set_cpt", "{'node': 'C', 'probabilities': [3, 4]}");
 	}
 
-	/** Two decisions with no order between them: a plain message and a hint, no Java exception. */
+	/** Two decisions with no order between them, and only A sees X: a plain message and a hint, no Java exception. */
 	@Test
 	public void unorderedDecisionsSayWhatToDo() {
 		ok("new_network", "{'name': 'N'}");
@@ -198,6 +198,9 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		ok("add_node", "{'name': 'U', 'type': 'utility'}");
 		ok("add_edge", "{'from': 'A', 'to': 'U'}");
 		ok("add_edge", "{'from': 'B', 'to': 'U'}");
+		ok("expected_utilities", null); // the same is known at both, so the order makes no difference (#4120)
+		ok("add_node", "{'name': 'X', 'states': ['x1', 'x2']}");
+		ok("add_edge", "{'from': 'X', 'to': 'A'}");
 		ActionException error = fails(ActionException.COMPILE_FAILED, "expected_utilities", null);
 		assertEquals("could not compile: the decisions A and B are not in one order", error.getMessage());
 		assertTrue(error.getHint(), error.getHint().contains("informational arc"));
