@@ -558,7 +558,10 @@ public class UnsavedChangesTest {
 		withNumbers(() -> {
 			NetworkWindow window = openNumber("n.net");
 			type(window, "SECOND", "-5");
-			save(false);
+			save(true);
+			press(question("saveMarkedTitle"), "saveAnyway");
+			choose(null);
+			save(false); // nothing was saved, so there is nothing to remember
 			press(question("saveMarkedTitle"), "saveAnyway");
 			saved();
 			change(window);

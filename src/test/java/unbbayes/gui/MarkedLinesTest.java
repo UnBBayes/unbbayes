@@ -39,16 +39,16 @@ public class MarkedLinesTest {
 				Arrays.asList(TYPE, AGE), Locale.ENGLISH);
 	}
 
-	private static String saved(CaseLines typed, CaseLines used, boolean gone) {
+	private static String saved(CaseLines typed, CaseLines used) {
 		Node node = new ProbabilisticNode();
 		node.setName("Load");
-		return new MarkedLines(node, typed, used, gone).getWhatIsSaved();
+		return new MarkedLines(node, typed, used).getWhatIsSaved();
 	}
 
 	/** @return what is said after Age went away */
 	private static String withoutAge(String text) {
 		CaseLines lines = load(text).withParents(Collections.singletonList(TYPE));
-		return saved(lines, lines.withoutWhatIsGone(), true);
+		return saved(lines, lines.withoutWhatIsGone());
 	}
 
 	@Test
@@ -60,15 +60,18 @@ public class MarkedLinesTest {
 
 	@Test
 	public void nothingOfTheUsersIsLeft() {
-		CaseLines lines = load("truncate(normal(40, 5), 0, 100)").with(Field.FIRST, "Age * 2");
-		CaseLines used = CaseLines.starting(Locale.ENGLISH);
-		assertEquals("Load: starting numbers, not yours", saved(lines, used, true));
+		NumericPart part = NumericPart.numeric(SCALE, NumericParser.numeric("truncate(normal(Wear, 5), 0, 100)", SCALE,
+				ParentTypes.of(Collections.singletonMap("Wear", SCALE), Collections.<String, List<String>>emptyMap())),
+				Collections.<Double>emptyList(), 8);
+		CaseLines lines = CaseLines.from(part, Collections.singletonList(Parent.number("Wear", null, SCALE)), Locale.ENGLISH)
+				.withParents(Collections.<Parent>emptyList());
+		assertEquals("Load: starting numbers, not yours", saved(lines, lines.withoutWhatIsGone()));
 	}
 
 	@Test
 	public void aWrongNumber() {
 		CaseLines used = load("truncate(normal(40, 5), 0, 100)");
-		assertEquals("Load: the last numbers that were right", saved(used.with(Field.SECOND, "-5"), used, false));
+		assertEquals("Load: the last numbers that the network could use", saved(used.with(Field.SECOND, "-5"), used));
 	}
 
 	/** A removed state had a chance: the network gives it to the last one, which nobody typed. */
@@ -78,9 +81,9 @@ public class MarkedLinesTest {
 		CaseLines lines = CaseLines.ofStates(states, new double[] { 0.2, 0.3, 0.5 }, Collections.<Parent>emptyList(), Locale.ENGLISH);
 		List<String> two = states.subList(0, 2);
 		CaseLines typed = lines.withOwnStates(two, false);
-		assertEquals("Load: the missing chance goes to its last state, off", saved(typed, lines.withOwnStates(two, true), false));
-		assertEquals("Load: the last numbers that were right",
-				saved(typed.withChance(0, 1, "x"), lines.withOwnStates(two, true), false));
+		assertEquals("Load: the missing chance goes to its last state, off", saved(typed, lines.withOwnStates(two, true)));
+		assertEquals("Load: the last numbers that the network could use",
+				saved(typed.withChance(0, 1, "x"), lines.withOwnStates(two, true)));
 	}
 
 	@Test
@@ -88,9 +91,9 @@ public class MarkedLinesTest {
 		Node node = new ProbabilisticNode();
 		CaseLines used = load("truncate(normal(40, 5), 0, 100)");
 		CaseLines typed = used.with(Field.SECOND, "-5");
-		MarkedLines marked = new MarkedLines(node, typed, used, false);
-		assertTrue(marked.isSameAs(new MarkedLines(node, used.with(Field.SECOND, "-5"), used, false)));
-		assertFalse(marked.isSameAs(new MarkedLines(node, used.with(Field.SECOND, "-6"), used, false)));
-		assertFalse(marked.isSameAs(new MarkedLines(new ProbabilisticNode(), typed, used, false)));
+		MarkedLines marked = new MarkedLines(node, typed, used);
+		assertTrue(marked.isSameAs(new MarkedLines(node, used.with(Field.SECOND, "-5"), used)));
+		assertFalse(marked.isSameAs(new MarkedLines(node, used.with(Field.SECOND, "-6"), used)));
+		assertFalse(marked.isSameAs(new MarkedLines(new ProbabilisticNode(), typed, used)));
 	}
 }

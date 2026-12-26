@@ -25,7 +25,7 @@ final class SaveQuestions {
 
 	private final Component parent;
 	private final ResourceBundle resource;
-	/** what was marked when the user chose <i>Save anyway</i> */
+	/** what was marked when a file was written after <i>Save anyway</i> */
 	private final Map<NetworkWindow, List<MarkedLines>> savedAnyway = new WeakHashMap<NetworkWindow, List<MarkedLines>>();
 	/** whether the last question about saving ended with <i>Correct first</i> */
 	private boolean correcting;
@@ -61,10 +61,13 @@ final class SaveQuestions {
 		if (answer == 0) {
 			correcting = true;
 			window.showMarkedLines();
-		} else if (answer == 1) {
-			savedAnyway.put(window, marked);
 		}
 		return answer == 1;
+	}
+
+	/** Remembers what was marked when the window was written to a file, so that saving again doesn't ask about the same. */
+	void saved(NetworkWindow window) {
+		savedAnyway.put(window, window.getMarkedLines());
 	}
 
 	/** @return whether the last {@link #savesWithMarks} brought the user to a place to correct, which then needs their whole attention */

@@ -692,7 +692,7 @@ public class GuiResources extends ListResourceBundle {
         {"saveMarked","A file can't keep lines or texts that still need correcting. It gets what the network uses now:"},
         {"savedWithout","{0}: without {1} of its {2} lines"},
         {"savedStarting","{0}: starting numbers, not yours"},
-        {"savedLast","{0}: the last numbers that were right"},
+        {"savedLast","{0}: the last numbers that the network could use"},
         {"savedFilledUp","{0}: the missing chance goes to its last state, {1}"},
         {"saveMarkedStays","What you typed stays in this window until you close it."},
         {"saveMarkedLost","Then the window closes, and what needs correcting is lost."},

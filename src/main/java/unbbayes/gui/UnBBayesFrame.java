@@ -1232,6 +1232,9 @@ public class UnBBayesFrame extends JFrame {
 			return "";
 		}
 		String problem = writeModule(module, file, own);
+		if (problem == null && module instanceof NetworkWindow) {
+			saveQuestions.saved((NetworkWindow) module);
+		}
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
 			fileChanged();

@@ -1054,7 +1054,7 @@ class NumberEditing {
 		for (Node each : network.getNodes()) {
 			Draft draft = unfinished(each);
 			if (draft != null) {
-				marked.add(new MarkedLines(each, draft.lines, linesOf(each), draft.marked));
+				marked.add(new MarkedLines(each, draft.lines, linesOf(each)));
 			}
 		}
 		return marked;

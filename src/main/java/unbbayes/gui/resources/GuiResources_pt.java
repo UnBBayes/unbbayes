@@ -691,7 +691,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"saveMarked","Um arquivo não guarda linhas nem textos que ainda precisam ser corrigidos. Ele recebe o que a rede usa agora:"},
         {"savedWithout","{0}: sem {1} das suas {2} linhas"},
         {"savedStarting","{0}: números iniciais, não os seus"},
-        {"savedLast","{0}: os últimos números que estavam certos"},
+        {"savedLast","{0}: os últimos números que a rede pôde usar"},
         {"savedFilledUp","{0}: a chance que falta vai para o último estado, {1}"},
         {"saveMarkedStays","O que você digitou fica nesta janela até você fechá-la."},
         {"saveMarkedLost","Depois a janela fecha, e o que precisa ser corrigido se perde."},

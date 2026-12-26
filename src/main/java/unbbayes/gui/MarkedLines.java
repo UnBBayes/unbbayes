@@ -14,19 +14,15 @@ final class MarkedLines {
 	private final Node node;
 	private final CaseLines typed;
 	private final CaseLines used;
-	/** whether something above went away, so that the network leaves lines out */
-	private final boolean gone;
 
 	/**
 	 * @param typed what the user sees
 	 * @param used what the network has
-	 * @param gone whether the lines were right until something above them went away
 	 */
-	MarkedLines(Node node, CaseLines typed, CaseLines used, boolean gone) {
+	MarkedLines(Node node, CaseLines typed, CaseLines used) {
 		this.node = node;
 		this.typed = typed;
 		this.used = used;
-		this.gone = gone;
 	}
 
 	Node getNode() {
@@ -38,20 +34,18 @@ final class MarkedLines {
 		return node == other.node && typed.equals(other.typed) && used.equals(other.used);
 	}
 
-	/** @return what a file gets for this node, in a few words */
+	/**
+	 * Says how many lines are left out only if the network has all others just as they are typed: while something is marked, nothing
+	 * else that the user changes reaches the network either.
+	 * @return what a file gets for this node, in a few words
+	 */
 	String getWhatIsSaved() {
-		if (gone && (typed.isText() || used.isText())) {
-			return GraphPane.text("savedStarting", node.getName());
-		}
-		if (gone) {
-			// the last line can't be left out, so it has starting numbers instead of the user's
-			int own = used.getLineCount() - (used.endsLike(typed) ? 0 : 1);
-			int without = typed.getLineCount() - own;
-			if (own == 0) {
-				return GraphPane.text("savedStarting", node.getName());
-			} else if (without > 0) {
-				return GraphPane.text("savedWithout", node.getName(), without, typed.getLineCount());
-			}
+		CaseLines left = typed.withoutWhatIsGone();
+		if (left != typed && left.equals(used)) {
+			// the last line can't be left out, so it can have starting numbers instead of the user's
+			int own = typed.isText() ? 0 : used.getLineCount() - (used.endsLike(typed) ? 0 : 1);
+			return own == 0 ? GraphPane.text("savedStarting", node.getName())
+					: GraphPane.text("savedWithout", node.getName(), typed.getLineCount() - own, typed.getLineCount());
 		}
 		if (isFilledUp()) {
 			return GraphPane.text("savedFilledUp", node.getName(), used.getOwnStates().get(used.getOwnStates().size() - 1));
