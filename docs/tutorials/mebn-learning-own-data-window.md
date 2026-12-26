@@ -20,15 +20,15 @@ Did **Help** bring you here from *Check the learner*? That part has a page of it
 ## What you need
 
 1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
-   has an older one, such as `unbbayes.prs.mebn-1.23.3`, unzip the new one there and delete the older folder.
-2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.1-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.1).
+   has an older one, such as `unbbayes.prs.mebn-1.24.0`, unzip the new one there and delete the older folder.
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.4.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
    Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
 3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
    program, which UnBBayes installs with it.
 4. **The example's tables.** Make a folder named `flights` and save these three files in it:
-   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/python/mebn-learning/examples/flights/flights.csv),
-   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/python/mebn-learning/examples/flights/planes.csv) and
-   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/python/mebn-learning/examples/flights/weather.csv).
+   [flights.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/flights.csv),
+   [planes.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/planes.csv) and
+   [weather.csv](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/python/mebn-learning/examples/flights/weather.csv).
    If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
 
 The tables are real: flights that left New York's three airports in 2013.
@@ -56,7 +56,7 @@ Choose **Tools > MEBN Learning...**.
 ![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
 
 The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
-If you have the program of 0.2.0 or 0.3.0, the card says *mebn-learning can be updated*, and the button is **Update to 0.3.1**.
+If you have an older program, such as 0.3.1, the card says *mebn-learning can be updated*, and the button is **Update to 0.4.0**.
 
 **Do you only want to look around?** Click **Try example tables**. It copies a small set of tables to the folder `.unbbayes/mebn-learning-examples/vehicles` in
 your home folder, and opens them: 400 objects, with the regions they are in and the reports about them. A program made them up from the *Vehicle

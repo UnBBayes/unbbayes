@@ -15,7 +15,7 @@ choose from: what *most* of the linked rows have, and the columns that connect t
     common value of linked rows* under **Learning settings…**, or give `learn-data` the option `--no-most-common`. A model that you saved stays as it is.
   - On made-up tables this finds a cause that was missed before. Whether it helps on your data, the page *Quality* shows.
 - **A column that connects two tables can be learned.** A flight finds its weather by airport, day and hour, and now the hour can
-  explain the delay, too. Tick it on *Columns*, in the table that the link points at. Nothing is ticked at first.
+  explain the delay, too. Tick it on *Columns*, in the table that the link points at. These columns start unticked.
 - **When UnBBayes is ended by force, a run or a question stops within seconds.** It used to go on unseen until it was finished. A run keeps its
   finished steps, and **Run again** goes on from there. The values you gave in a question no longer stay in the temporary folder.
 - **A row without a link counts as a row of no group** in a saved model. Before, UnBBayes' MEBN window answered some questions about such a row with an average
@@ -66,8 +66,8 @@ mebn-learning setup-java
 
 - **A model that uses the most common value needs the MEBN plug-in 1.25.0 or later.** 1.24.0 opens the file, but a question ends with
   *'if' or '[' expected, but found 'l'*. *Review* and `report.md` say it when a model needs this. If you give the file to somebody else, tell them.
-- **With many more linked rows than it was learned from, such a model gives no answer.** UnBBayes refuses the question at once and says how large the table would be.
-  A few more are fine.
+- **With more linked rows than it was learned from, such a model may give no answer.** UnBBayes then refuses the question at once and says how large the table
+  would be. How many more rows are fine depends on the column and on the computer's memory. For a link that is already at the limit above, it can be none.
 - **Give every row its links when you use a saved model in the MEBN window.** The window doesn't say when a link is missing, and what that means depends on what the
   model uses. A house without a town has *no other houses*, but the size of its town is *unknown*: then the answer is an average over all towns. If you
   don't know the town, ask once for each town that it could be.
@@ -98,7 +98,7 @@ linhas ligadas tem, e as colunas que ligam duas tabelas.
     em **Configurações do aprendizado…**, ou use a opção `--no-most-common` do `learn-data`. Um modelo que você salvou fica como está.
   - Em tabelas inventadas, isso encontra uma causa que antes passava despercebida. Se ajuda nos seus dados, a página *Qualidade* mostra.
 - **Uma coluna que liga duas tabelas pode ser aprendida.** Um voo encontra o seu clima pelo aeroporto, dia e hora, e agora a hora também pode explicar o atraso.
-  Marque-a em *Colunas*, na tabela para a qual a ligação aponta. No início, nada está marcado.
+  Marque-a em *Colunas*, na tabela para a qual a ligação aponta. No início, essas colunas estão desmarcadas.
 - **Quando o UnBBayes é encerrado à força, uma execução ou uma pergunta para em segundos.** Antes, ela continuava sem ninguém ver até terminar. Uma execução guarda as
   etapas prontas, e **Executar de novo** continua dali. Os valores que você informou em uma pergunta não ficam mais na pasta temporária.
 - **Uma linha sem ligação conta como uma linha de nenhum grupo** em um modelo salvo. Antes, a janela MEBN do UnBBayes respondia a algumas perguntas sobre essa linha com uma média
@@ -134,8 +134,8 @@ Para a linha de comando, use as três linhas [acima](#install-or-update).
 
 - **Um modelo que usa o valor mais comum precisa do plug-in MEBN 1.25.0 ou mais novo.** A 1.24.0 abre o arquivo, mas uma pergunta termina com
   *'if' or '[' expected, but found 'l'*. *Revisar* e o `report.md` avisam quando um modelo precisa disso. Se você der o arquivo a outra pessoa, avise também.
-- **Com muito mais linhas ligadas do que havia ao aprender, um modelo desses não responde.** O UnBBayes recusa a pergunta na hora e diz que tamanho a tabela teria. Algumas a mais
-  não são problema.
+- **Com mais linhas ligadas do que havia ao aprender, um modelo desses pode não responder.** O UnBBayes então recusa a pergunta na hora e diz que tamanho a tabela
+  teria. Quantas linhas a mais cabem depende da coluna e da memória do computador. Para uma ligação que já está no limite acima, pode não caber nenhuma.
 - **Dê a cada linha as suas ligações ao usar um modelo salvo na janela MEBN.** A janela não avisa quando falta uma ligação, e o que isso significa depende do que o modelo usa. Uma casa sem
   cidade *não tem outras casas*, mas o tamanho da sua cidade é *desconhecido*: então a resposta é uma média de todas as cidades. Se você não sabe qual é a cidade, pergunte uma
   vez para cada cidade possível.
