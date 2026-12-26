@@ -279,8 +279,7 @@ public class SimpleSSBNNode implements INode {
 	}
 	
 	/**
-	 * Whether this node was observed and lost a parent when the network was pruned, if one of the two is a number (#2595)
-	 * or this node has an unknown link (#4173). Then the evidence separates
+	 * Whether this node was observed and lost a parent when the network was pruned (#2595, #4173). Then the evidence separates
 	 * all its parents from the question, or they were observed too, so its table only multiplies everything with the same number. The script
 	 * can't tell which, without the parent.
 	 */
@@ -542,7 +541,7 @@ public class SimpleSSBNNode implements INode {
 	 * @see unbbayes.prs.INode#removeParentNode(unbbayes.prs.INode)
 	 */
 	public void removeParentNode(INode parent) {
-		if (isFinding() && (linkCases != null || getResidentNode().getNumber() != null || ((SimpleSSBNNode) parent).getResidentNode().getNumber() != null)) {
+		if (isFinding()) { // without the parent, the script could give the finding a probability of 0
 			withoutInfluence = true;
 		}
 		this.parents.remove(parent);
