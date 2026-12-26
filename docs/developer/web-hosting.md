@@ -98,6 +98,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
 | `UNBBAYES_WEB_LEARNING` | unset (off) | the learning actions `load_data`, `learn_network` and `fit_cpts` (the Learning plug-in, #1088) are offered only when this is `on` (also `true` or `1`; the system property `unbbayes.web.learning` does the same). Off by default so a build that bundles Learning does not give a public copy CPU-heavy learning nobody decided on (#2188). Before turning it on for a hosted copy, give it its own limits and a privacy note: uploaded data is the visitor's |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
+| `UNBBAYES_WEB_LIMITS_NETWORKS` | `3000` | networks on the server, everybody's together; the server's default is 200. The database sets this number, not memory: at 3000, each may take 133 KB on average before `STORAGE_BYTES` is reached (#4056) |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |
 | `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, `latest` | never read, printed or changed by the scripts |
 | `PORT` | set by Cloud Run | the server listens on it (default 8080) |
@@ -142,9 +143,9 @@ workflow made the draft, Rommel published it).
       and Cloud Run can't pull it.
     - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v120`, and prints that
       tag's URL (`https://v120---<service host>`). The revision copies the live one's settings, database
-      included, so no database values are typed. Three come from the release's `service.yaml` instead, because they
-      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS` and
-      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
+      included, so no database values are typed. Four come from the release's `service.yaml` instead, because they
+      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS`,
+      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592) and `UNBBAYES_WEB_LIMITS_NETWORKS` (#4056). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
       that, the editor's WebSocket on the preview gets 403 (#1866). An earlier preview's settings don't come along, sign-in's
       included: Cloud Run would take them, so the script writes the live revision's out each time (#3557).
 

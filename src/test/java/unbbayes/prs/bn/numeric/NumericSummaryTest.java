@@ -227,6 +227,23 @@ public class NumericSummaryTest {
 		assertTrue("largest error, in parts of the highest point: " + worst + ", with below: " + worstBelow, worst < 0.03 && worstBelow > 0.08);
 	}
 
+	/** Far from its average, the belief in a step of a narrow distribution is too small for a float to keep its digits. */
+	@Test
+	public void thePictureOfANarrowDistribution() {
+		ProbabilisticNode load = real("Load", "normal(60, 15)", 32);
+		ProbabilisticNode heat = real("Heat", "normal(40 + 0.5 * Load, 0.047)", 32, load);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(heat, NOTHING);
+		double[] at = new double[241];
+		for (int i = 0; i <= 240; i++) {
+			at[i] = 45 + i * 0.2;
+		}
+		double[] drawn = summary.drawnBetween(at);
+		for (int i = 0; i < 240; i++) {
+			assertEquals("from " + at[i], summary.below(at[i + 1]) - summary.below(at[i]), drawn[i], 1e-6);
+		}
+	}
+
 	@Test
 	public void thePictureOfAnObservedValueAndOfShares() {
 		ProbabilisticNode x = real("X", "normal(0, 1)", 8);
