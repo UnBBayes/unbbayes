@@ -170,6 +170,9 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 			throws SSBNNodeGeneralException,
 			ImplementationRestrictionException, MEBNException,
 			OVInstanceFaultException, InvalidParentException {
+		java.util.Collection<SSBN> networks = queryList == null || queryList.isEmpty() ? new ArrayList<SSBN>()
+				: queryList.get(0).getResidentNode().getMFrag().getMultiEntityBayesianNetwork().getGeneratedSSBNs();
+		Set<SSBN> before = new java.util.HashSet<SSBN>(networks);
 		try {
 			return generate(queryList, knowledgeBase);
 		} catch (SSBNTableTooLargeException | OutOfMemoryError e) {
@@ -180,6 +183,7 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		// too large with every entity that a search could find: leave out those with unknown links, and warn (#4183)
 		BuilderStructureImpl builder = (BuilderStructureImpl) getBuilderStructure();
 		builder.setSearching(false);
+		networks.retainAll(before); // the one that is too large must not stay in memory
 		try {
 			return generate(queryList, knowledgeBase);
 		} finally {

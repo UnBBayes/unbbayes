@@ -52,12 +52,17 @@ final class LinkCases {
 
 		@Override
 		public boolean equals(Object other) {
-			return other instanceof Link && ((Link) other).node == node && ((Link) other).arguments.equals(arguments);
+			return other instanceof Link && ((Link) other).node == node && name(((Link) other).arguments).equals(name(arguments));
 		}
 
 		@Override
 		public int hashCode() {
-			return 31 * System.identityHashCode(node) + arguments.hashCode();
+			return 31 * System.identityHashCode(node) + name(arguments).hashCode();
+		}
+
+		/** ST4 and st4 are the same entity, as for the nodes of the network */
+		private static String name(List<String> arguments) {
+			return String.join(",", arguments).toLowerCase(java.util.Locale.ROOT);
 		}
 
 		@Override
