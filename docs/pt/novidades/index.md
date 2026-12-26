@@ -3,9 +3,9 @@
 
 Cada versão tem a sua página, que não é reescrita quando sai uma versão posterior. Esta página lista todas.
 
-## Mais recente: 4.52.0
+## Mais recente: 4.53.0
 
-Arquivo > Abrir exemplo, uma pergunta antes de perder mudanças não salvas ou substituir um arquivo, e o melhor plano de um diagrama de influência. [Novidades da 4.52.0](4.52.0.md).
+Um nó pode ser um número, por exemplo uma temperatura, e diagramas de influência com decisões em aberto dão os números certos. [Novidades da 4.53.0](4.53.0.md).
 
 ## Outros componentes
 
@@ -13,6 +13,7 @@ O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versõe
 
 ## Versões anteriores
 
+- [4.52.0](4.52.0.md), dezembro de 2026: Arquivo > Abrir exemplo, uma pergunta antes de perder mudanças não salvas ou substituir um arquivo, e o melhor plano de um diagrama de influência.
 - [4.51.1](4.51.1.md), dezembro de 2026: Respostas certas para evidências que se contradizem, e uma mensagem quando as evidências não podem ser todas verdadeiras.
 - [4.51.0](4.51.0.md), dezembro de 2026: Respostas em intervalo: a menor e a maior probabilidade quando os números de uma tabela são intervalos; plug-ins de uma pasta só sua; e redes grandes mais rápidas.
 - [4.50.0](4.50.0.md), dezembro de 2026: Uma galeria de redes do bnlearn, aprendizado a partir de dados na camada de ações, compilação mais rápida de redes MEBN grandes e o log4j 1.2 removido.
