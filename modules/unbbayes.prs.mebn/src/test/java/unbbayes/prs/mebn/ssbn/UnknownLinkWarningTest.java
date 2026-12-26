@@ -8,12 +8,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
+import org.junit.After;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Result;
 
-/** What an answer says about links that nobody observed (#4173): which ones counted with every value, and which ones were left out. */
+/** What an answer says about links that nobody observed (#4173): which ones counted with every value (#4183), and which ones were left out. */
 public class UnknownLinkWarningTest extends NumberTestModel {
 
 	private static final String NO_TABLE = "Goal has no table, so each possible value counts with the same chance. That is an assumption. ";
@@ -48,6 +49,12 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		busy.link("b", "Goal", "h");
 	}
 
+	@After
+	public void searchAgain() {
+		BuilderStructureImpl.searchByDefault = true;
+		System.clearProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY);
+	}
+
 	private void says(String node, String argument, String... warnings) throws Exception {
 		Result result = run(node, argument);
 		assertEquals(Arrays.asList(warnings), result.getWarnings());
@@ -67,34 +74,56 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		says("Delay", "F1", "Nobody knows Goal(F1), so every possible value counted.\n" + ENTER);
 	}
 
+	/** Each flight goes to A1 with one half and is loaded with one half, so none that counts has the chance (3/4)^n. */
 	@Test
-	public void searchedLinksAreLeftOut() throws Exception {
+	public void searchedLinksCount() throws Exception {
 		flights(null, 7);
-		says("Busy", "A1", "MEBN left 7 entities out (F1, F2, F3, F4, F5, …), because nobody knows Goal for them.\n" + WRONG + ENTER);
+		says("Busy", "A1", "Nobody knows Goal for 7 entities (F1, F2, F3, F4, F5, …), so every possible value counted.\n" + NO_TABLE + ENTER);
+		assertEquals(0.9 - 0.7 * Math.pow(0.75, 7), run("Busy", "A1").getAnswers().get(0).getMarginal("true"), 1e-6);
 		for (int i = 1; i < 7; i++) {
-			find("Goal", "A" + (1 + i % 2), "F" + i);
+			find("Goal", "A2", "F" + i);
 		}
-		says("Busy", "A1", "MEBN left something out, because nobody knows Goal(F7).\n" + WRONG + ENTER);
+		says("Busy", "A1", "Nobody knows Goal(F7), so every possible value counted.\n" + NO_TABLE + ENTER);
+		assertEquals(0.9 - 0.7 * 0.75, run("Busy", "A1").getAnswers().get(0).getMarginal("true"), 1e-6);
 		find("Goal", "A2", "F7");
 		says("Busy", "A1");
+		assertEquals(0.2, run("Busy", "A1").getAnswers().get(0).getMarginal("true"), 1e-6);
 	}
 
-	/** Another condition can leave a flight out for sure. If nobody knows whether it does, the message stays. */
+	/** Seven flights that may count need 2 * 3^7 cells. If that is too much, they are left out as before, and the answer says so. */
 	@Test
-	public void aLinkThatAnotherConditionRulesOutIsNotNamed() throws Exception {
-		flights(null, 1);
-		mfrag("Cancelled_MFrag", "c:Flight").bool("Cancelled", "c").setTableFunction("lpd2 { true: 0.1, rest }");
-		busy.condition(busy.not(busy.isTrue("Cancelled", "h")));
-		String left = "MEBN left something out, because nobody knows Goal(F1).\n" + WRONG + ENTER;
-		says("Busy", "A1", left);
-		find("Cancelled", "false", "F1");
-		says("Busy", "A1", left);
-		clear();
-		flights(null, 1);
-		mfrag("Cancelled_MFrag", "c:Flight").bool("Cancelled", "c").setTableFunction("lpd2 { true: 0.1, rest }");
-		busy.condition(busy.not(busy.isTrue("Cancelled", "h")));
-		find("Cancelled", "true", "F1");
-		says("Busy", "A1");
+	public void searchedLinksAreLeftOutIfTheTableIsTooLarge() throws Exception {
+		System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, "4373");
+		flights(null, 7);
+		says("Busy", "A1", "MEBN left 7 entities out (F1, F2, F3, F4, F5, …), because nobody knows Goal for them.\n" + WRONG + ENTER);
+		System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, "4374");
+		says("Busy", "A1", "Nobody knows Goal for 7 entities (F1, F2, F3, F4, F5, …), so every possible value counted.\n" + NO_TABLE + ENTER);
+	}
+
+	/** A condition that nobody observed counts as false, whether the flight's destination is known or not. */
+	@Test
+	public void anotherConditionDecidesToo() throws Exception {
+		for (String goal : new String[] { "A1", null }) {
+			for (String cancelled : new String[] { null, "true", "false" }) {
+				clear();
+				flights(null, 1);
+				mfrag("Cancelled_MFrag", "c:Flight").bool("Cancelled", "c").setTableFunction("lpd2 { true: 0.1, rest }");
+				busy.condition(busy.not(busy.isTrue("Cancelled", "h")));
+				if (goal != null) {
+					find("Goal", goal, "F1");
+				}
+				if (cancelled != null) {
+					find("Cancelled", cancelled, "F1");
+				}
+				boolean counts = "false".equals(cancelled);
+				assertEquals(goal + " " + cancelled, !counts ? 0.2 : goal != null ? 0.55 : 0.375, run("Busy", "A1").getAnswers().get(0).getMarginal("true"), 1e-6);
+				if (counts && goal == null) {
+					says("Busy", "A1", "Nobody knows Goal(F1), so every possible value counted.\n" + NO_TABLE + ENTER);
+				} else {
+					says("Busy", "A1");
+				}
+			}
+		}
 	}
 
 	/** Many nodes with the same kind of link give one message of each kind. */
@@ -111,6 +140,7 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 	/** Without the arc from F1, pruning takes the observed Busy(A1) away, though it says something about F1. */
 	@Test
 	public void anObservedNodeThatWasPrunedStillWarns() throws Exception {
+		BuilderStructureImpl.searchByDefault = false;
 		flights("lpd2 { A1: 0.6, rest }", 1);
 		find("Busy", "true", "A1");
 		String left = "MEBN left something out, because nobody knows Goal(F1).\n" + WRONG + ENTER;
@@ -123,6 +153,7 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 	/** The network has Holiday(F1) and the observed Busy(A1), but not Goal(F1) between them. */
 	@Test
 	public void aCauseOfALinkThatIsNotInTheNetworkWarns() throws Exception {
+		BuilderStructureImpl.searchByDefault = false;
 		flights(null, 1);
 		mfrag("Holiday_MFrag", "c:Flight").bool("Holiday", "c").setTableFunction("lpd2 { true: 0.5, rest }");
 		mfrag("Other_MFrag", "o:Flight").bool("Other", "o").setTableFunction("lpd2 { true: 0.5, rest }");
@@ -133,16 +164,32 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		says("Other", "F1");
 	}
 
-	/** Compares with all worlds of the model: an answer that is wrong has to say so. */
+	/** Compares with all worlds of the model. */
+	@Test
+	public void everyAnswerIsRight() throws Exception {
+		int[] count = compare(3, 40);
+		assertTrue(count[0] + " right", count[0] > 200);
+		assertEquals("wrong", 0, count[1]);
+		assertEquals("with a warning", 0, count[2]);
+	}
+
+	/** Without the search, an answer that is wrong has to say so. */
 	@Test
 	public void noAnswerIsWrongWithoutAWarning() throws Exception {
+		BuilderStructureImpl.searchByDefault = false;
+		int[] count = compare(2, 60);
+		assertTrue(count[0] + " right, " + count[1] + " wrong", count[0] > 100 && count[1] > 50);
+	}
+
+	/** @return how many answers are right, how many are wrong, and how many of the right ones have a warning; each wrong one has it */
+	private int[] compare(int most, int models) throws Exception {
 		Random random = new Random(4183);
 		int right = 0, wrong = 0, needless = 0;
-		for (int k = 0; k < 60; k++) {
+		for (int k = 0; k < models; k++) {
 			clear();
-			int flights = 1 + random.nextInt(2);
+			int flights = 1 + random.nextInt(most);
 			flights("lpd2 { A1: 0.6, rest }", flights);
-			String[] names = { "Windy A1", "Windy A2", "Busy A1", "Busy A2", "Loaded F1", "Goal F1", "Delay F1", "Loaded F2", "Goal F2", "Delay F2" };
+			String[] names = { "Windy A1", "Windy A2", "Busy A1", "Busy A2", "Loaded F1", "Goal F1", "Delay F1", "Loaded F2", "Goal F2", "Delay F2", "Loaded F3", "Goal F3", "Delay F3" };
 			int nodes = 4 + 3 * flights;
 			Integer[] known = new Integer[nodes];
 			for (int i = 0; i < nodes; i++) {
@@ -169,7 +216,7 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 			}
 		}
 		System.out.println("LEFT OUT>> " + right + " right, " + needless + " of them with a warning; " + wrong + " wrong, all with a warning");
-		assertTrue(right + " right, " + wrong + " wrong", right > 100 && wrong > 50);
+		return new int[] { right, wrong, needless };
 	}
 
 	/** 1 stands for true, and for the airport A1. */

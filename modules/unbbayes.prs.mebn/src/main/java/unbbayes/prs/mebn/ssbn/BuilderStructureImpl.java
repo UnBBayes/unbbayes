@@ -447,7 +447,9 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		return cases;
 	}
 
-	private boolean searching = true;
+	/** for tests of what happens without the search */
+	static boolean searchByDefault = true;
+	private boolean searching = searchByDefault;
 	private boolean searched;
 
 	/** @return whether the last network has parents that a search through unknown links found (#4183) */

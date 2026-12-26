@@ -61,6 +61,9 @@ public class StarTrekWithoutMebnTest {
 		}
 		assertTrue("wrong without a warning: " + wrong, wrong.isEmpty());
 		System.out.println(right + " right (" + needless + " of them with a warning), " + warned.size() + " with a warning: " + warned);
-		assertEquals(204, right + warned.size());
+		// this network is too large with every starship that may be in the zone
+		assertEquals(Collections.singletonList("Situation 6 ZoneMD(Z0,T1)"), warned);
+		assertEquals(203, right);
+		assertTrue(needless + " right answers with a warning", needless <= 2);
 	}
 }
