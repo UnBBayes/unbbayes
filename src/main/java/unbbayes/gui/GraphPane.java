@@ -74,6 +74,7 @@ import unbbayes.actions.NumberOrStates;
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.draw.IEdgeHolderShape;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UCanvas;
@@ -2017,10 +2018,12 @@ public class GraphPane extends UCanvas {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
-	/** Undoes the last recorded edit, if any; does nothing in compiled mode. */
+	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. */
 	public void undo() {
 		applyTypedText(); // it is the last thing the user did
-		if (canUndo()) {
+		if (evidence() != null) {
+			evidence().undoEvidence();
+		} else if (canUndo()) {
 			try {
 				undoManager.undo();
 			} catch (CannotUndoException e) {
@@ -2033,6 +2036,11 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/** @return who takes evidence back in a compiled window, where the network can't be edited (#4031); else null */
+	private SENController evidence() {
+		return controller == null || controller.getScreen() == null || !controller.getScreen().isCompiled() ? null : controller.getSENController();
+	}
+
 	private void applyTypedText() {
 		NetworkWindow screen = controller == null ? null : controller.getScreen();
 		if (screen != null) {
@@ -2040,10 +2048,12 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** Redoes the last undone edit, if any; does nothing in compiled mode. */
+	/** Redoes the last undone edit, if any; in compiled mode, the last change of the evidence that was undone. */
 	public void redo() {
 		applyTypedText();
-		if (canRedo()) {
+		if (evidence() != null) {
+			evidence().redoEvidence();
+		} else if (canRedo()) {
 			try {
 				undoManager.redo();
 			} catch (CannotRedoException e) {

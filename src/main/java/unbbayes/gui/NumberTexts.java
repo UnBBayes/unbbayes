@@ -4,7 +4,9 @@ import java.text.MessageFormat;
 import java.util.Locale;
 
 import unbbayes.actions.NumberAnswer;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericSummary.End;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.util.PercentText;
 import unbbayes.util.ResourceController;
 
@@ -57,6 +59,34 @@ public final class NumberTexts {
 		}
 		String average = answer == null ? LATER : close(answer.isExact()) + answer.writeAverage(locale()) + unit(answer);
 		return new String[] { word("numberAverage") + ": " + average, word("numberNineOfTen") + ": " + nineOfTen(answer) };
+	}
+
+	/** @return what was observed, as it was typed: <i>88 kW</i>, <i>80 to 92 kW</i>, or <i>80 kW or more</i> */
+	public static String observed(NumericFinding finding, NumericType type) {
+		String unit = type.getUnit() == null ? "" : " " + type.getUnit();
+		if (Double.isInfinite(finding.getHigh())) {
+			return Double.isInfinite(finding.getLow()) ? word("observedAnything") : word("numberOrMore", typed(finding.getLow()) + unit);
+		}
+		String high = typed(finding.getHigh()) + unit;
+		return finding.isValue() ? high : Double.isInfinite(finding.getLow()) ? word("numberOrLess", high)
+				: word("numberFromTo", typed(finding.getLow()), high);
+	}
+
+	/** @return the line under the picture of an observed number */
+	public static String observedCaption(NumericFinding finding, NumericType type) {
+		boolean between = !finding.isValue() && !Double.isInfinite(finding.getLow()) && !Double.isInfinite(finding.getHigh());
+		return between ? word("observedFrom", observed(finding, type)) : observed(finding, type);
+	}
+
+	/** @param answer null for a value, which leaves nothing to believe */
+	static String[] observedRows(NumericFinding finding, NumericType type, NumberAnswer answer) {
+		String first = word("observedNumber") + ": " + observed(finding, type);
+		return finding.isValue() ? new String[] { first } : new String[] { first, rows(answer)[0] };
+	}
+
+	/** All digits: evidence stays as it was typed. */
+	private static String typed(double value) {
+		return unbbayes.actions.CaseLines.write(value, locale());
 	}
 
 	private static String nineOfTen(NumberAnswer answer) {

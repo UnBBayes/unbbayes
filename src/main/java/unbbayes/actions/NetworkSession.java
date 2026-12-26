@@ -1632,31 +1632,7 @@ public class NetworkSession {
 							+ ", but those nodes and " + node.getName() + " are not in one clique of the junction tree",
 					"Condition on nodes close to it, such as its parents.");
 		}
-		((TreeVariable) answered(node)).addLikeliHood(numeric == null ? table : forCopy(table, node, given), givenThere);
-	}
-
-	/**
-	 * @param table the node's states fastest, then each given node's
-	 * @return the same for the states of the copies: a part of a bin that a range splits has the weights of its bin, and so has a value
-	 */
-	private float[] forCopy(float[] table, Node node, List<Node> given) {
-		int states = node.getStatesSize();
-		int[] columns = { 0 }; // for each combination of the copies' states, the column of the table
-		int stride = 1;
-		for (Node each : given) {
-			int[] present = numeric.presentStatesOf(each);
-			int[] more = new int[columns.length * present.length];
-			for (int i = 0; i < more.length; i++) {
-				more[i] = columns[i % columns.length] + stride * present[i / columns.length];
-			}
-			columns = more;
-			stride *= each.getStatesSize();
-		}
-		float[] result = new float[columns.length * states];
-		for (int i = 0; i < columns.length; i++) {
-			System.arraycopy(table, columns[i] * states, result, i * states, states);
-		}
-		return result;
+		((TreeVariable) answered(node)).addLikeliHood(numeric == null ? table : numeric.tableForCopy(table, node, given), givenThere);
 	}
 
 	/**

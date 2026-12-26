@@ -953,7 +953,8 @@ public class Assistant {
 		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
 				.put("properties", new JSONObject()
 						.put("evidence", new JSONObject().put("type", "object").put("description",
-								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}"))
+								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}. For a number, "
+										+ "{\"value\": 85} or {\"range\": [80, 92]}, with null for an end that is open"))
 						.put("clear", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
 								.put("description", "Nodes whose evidence to remove first"))
 						.put("clear_all", new JSONObject().put("type", "boolean").put("description",
