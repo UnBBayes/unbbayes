@@ -207,6 +207,48 @@ def test_of_one_column_in_links_to_two_tables_only_one_is_learned(tmp_path):
     assert "Staff.hour" in check(src, Staff_hour="category", Weather_day="category").loaded.order
 
 
+def test_also_when_the_column_is_a_link_by_itself(tmp_path):
+    """Flight.airport finds the airport alone, and with others the weather and the staff. Its values are still learned only once."""
+    tables = {
+        "Airport": ["id,city", "JFK,New York", "LGA,New York"],
+        "Weather": WEATHER,
+        "Staff": ["airport,hour,people", "JFK,6,few", "JFK,7,many", "LGA,6,many"],
+        "Flight": FLIGHT[:1] + ["1,JFK,1,6,yes", "2,JFK,1,7,no", "3,LGA,1,6,no"],
+    }
+    links = [
+        link("Flight", ["airport"], "Airport"),
+        link("Flight", PARTS, "Weather"),
+        link("Flight", ["airport", "hour"], "Staff"),
+    ]
+    src = folder(tmp_path, tables, keys={**KEY, "Staff": ["airport", "hour"]}, foreign_keys=links)
+    f = facts(check(src).report)
+    assert all(k["used"] for k in check(src).report["links"])
+    for one, other in (("Weather", "Staff"), ("Staff", "Weather")):
+        part = f[one, "airport"]["part"]
+        assert part["points_here"] == at("Flight.airport") and part["same_values"] == at(f"{other}.airport")
+    assert "part" not in f["Flight", "airport"] and "part" not in f["Airport", "id"]
+    said = "Weather.airport and Staff.airport have the same values, because Flight.airport finds a row in both"
+    with pytest.raises(DataCheckError, match=said):
+        check(src, Weather_airport="category", Staff_airport="category")
+    with pytest.raises(DataCheckError, match="learned as Weather.airport or Staff.airport. Name one of those"):
+        check(src, Flight_airport="category")
+    assert "Staff.airport" in check(src, Staff_airport="category").loaded.order
+
+
+def test_a_part_of_a_key_that_database_json_calls_text_can_be_treated_as_a_date(tmp_path):
+    """A date can order the rows, also one that isn't learned."""
+    weather = ["airport,day,hour,rain", "JFK,2024-01-01,6,yes", "JFK,2024-01-02,6,no", "LGA,2024-01-01,6,no"]
+    flight = FLIGHT[:1] + ["1,JFK,2024-01-01,6,yes", "2,JFK,2024-01-02,6,no", "3,LGA,2024-01-01,6,no"]
+    tables = {"Weather": {"primary_key": PARTS, "columns": {"day": "text"}}, "Flight": {"primary_key": ["id"]}}
+    src = flights(tmp_path, flight, weather)
+    spec = json.loads((src / "database.json").read_text())
+    (src / "database.json").write_text(json.dumps(spec | {"tables": tables}))
+    assert facts(check(src).report)["Weather", "day"]["treat"] == "leave-out"
+    c = check(src, Weather_day="date")
+    assert facts(c.report)["Weather", "day"]["treat"] == "date"
+    assert "Weather.day" not in c.loaded.order
+
+
 def test_two_links_to_one_table_share_one_row(tmp_path):
     flight = ["id,start,end,day,dep,arr,late", "1,JFK,LGA,1,6,6,yes", "2,JFK,JFK,1,7,6,no", "3,LGA,JFK,1,6,7,no"]
     links = [
