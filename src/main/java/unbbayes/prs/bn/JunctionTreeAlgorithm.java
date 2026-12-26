@@ -32,6 +32,7 @@ import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.IInfluenceDiagramInferenceAlgorithm;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
@@ -1395,9 +1396,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 			public void doAction(IInferenceAlgorithm algorithm, Graph graph) {
 				try {
-					// this should throw exception if decision nodes were not
-					// properly ordered (by arcs)
-					setSortedDecisionNodes(sortDecisionNodes(graph));
+					// this should throw exception if the order of the decision nodes
+					// matters and isn't given by arcs
+					setSortedDecisionNodes(orderDecisionNodes(graph));
 				} catch (Exception e) {
 					throw new RuntimeException(e);
 				}
@@ -1408,8 +1409,25 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * 
-	 * This method will initialize {@link #getSortedDecisionNodes()}
+	 * The order in which the calculation takes the decisions. Where the arcs leave it open and it makes no difference,
+	 * {@link DecisionOrder} chooses one (#4120). {@link #sortDecisionNodes(Graph)} still accepts only an order given by arcs, for those
+	 * who check that themselves.
+	 * @param graph the network; no arc is added to it
+	 * @return the decision nodes in their order
+	 * @throws Exception if the order matters and the arcs don't give it
+	 */
+	private List<INode> orderDecisionNodes(Graph graph) throws Exception {
+		if (isDecisionTotalOrderRequired() && graph instanceof ProbabilisticNetwork) {
+			DecisionOrder order = DecisionOrder.of(((ProbabilisticNetwork) graph).getNodes());
+			if (order.isChosen()) {
+				return new ArrayList<INode>(order.getDecisions());
+			}
+		}
+		return sortDecisionNodes(graph);
+	}
+
+	/**
+	 * Accepts only decisions whose order is given by arcs. This method will initialize {@link #getSortedDecisionNodes()}
 	 * 
 	 * @param graph
 	 * @throws Exception
@@ -2200,7 +2218,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (decisionNodes == null) {
 			// double-checking decision nodes.
 			try {
-				decisionNodes = sortDecisionNodes(net);
+				decisionNodes = orderDecisionNodes(net);
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}
@@ -6215,6 +6233,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	/**
 	 * @param isDecisionTotalOrderRequired
 	 *            the isDecisionTotalOrderRequired to set
+	 *            : if true, {@link #run()} refuses decisions whose order matters and
+	 *            isn't given by arcs (see {@link DecisionOrder}). If false, nothing is checked.
 	 * @see #isDecisionTotalOrderRequired()
 	 * @see #sortDecisionNodes(Graph)
 	 */
