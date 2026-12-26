@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -16,6 +17,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.lang.reflect.Proxy;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -386,7 +388,12 @@ public class KnownPanelTest extends NumbersInWindow {
 		ProbabilisticNode reading = reading(130);
 		NumericPart before = heat.getNumericPart();
 		assertEquals("Add steps there", text("knownAddSteps"));
+		assertStatusEnds(" \u00b7 ! can be far off");
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectNode(heat));
+		assertSelected(heat);
 		click("knownAddSteps");
+		assertSelected(heat);
+		assertStatusEnds(" \u00b7 \u2248 is close, not exact");
 		assertNull(text("knownFarOff"));
 		assertNull(text("knownAddSteps"));
 		assertNull(text("knownRefusal"));
@@ -399,12 +406,16 @@ public class KnownPanelTest extends NumbersInWindow {
 
 		SENController evidence = window.getController().getSENController();
 		EdtTestSupport.runOnEdt(evidence::undoEvidence);
+		assertSelected(heat);
+		assertStatusEnds(" \u00b7 ! can be far off");
 		assertEquals(before, heat.getNumericPart());
 		assertEquals("! This can be far off", text("knownFarOff"));
 		assertEquals("Add steps there", text("knownAddSteps"));
 		assertObserved(reading, 130, 130);
 		assertEquals(1, faulty.getEvidence());
 		EdtTestSupport.runOnEdt(evidence::redoEvidence);
+		assertSelected(heat);
+		assertStatusEnds(" \u00b7 \u2248 is close, not exact");
 		assertEquals(after, heat.getNumericPart());
 		assertNineOfTen(125.7, 132.4);
 
@@ -416,6 +427,18 @@ public class KnownPanelTest extends NumbersInWindow {
 		assertEquals(before, heat.getNumericPart());
 		assertNull(answer().getObserved(reading));
 		assertEquals(1, faulty.getEvidence());
+	}
+
+	private void assertSelected(Node node) throws Throwable {
+		assertEquals(Collections.singletonList(node), onEdt(() -> window.getGraphPane().getSelectedGroup()));
+		assertSame(node, onEdt(() -> window.getController().getSelectedNode()));
+	}
+
+	/** The status line explains each sign once, and only those that are shown. */
+	private void assertStatusEnds(String signs) throws Throwable {
+		String status = onEdt(() -> window.getStatus().getText());
+		assertTrue(status, status.endsWith(signs));
+		assertEquals(status, status.length() - signs.length(), status.indexOf(" \u00b7 "));
 	}
 
 	/** In edit mode it is one step too, and if it was taken back before, there is nothing left to undo. */
@@ -548,6 +571,23 @@ public class KnownPanelTest extends NumbersInWindow {
 		assertEquals(1, faulty.getEvidence());
 		assertEquals(average, rows("Temperature").get(0));
 		assertEquals("Add steps there", text("knownAddSteps"));
+
+		click("knownAddSteps");
+		NumericPart after = heat.getNumericPart();
+		assertTrue(after.getWantedBins() > before.getWantedBins());
+		fails[0] = true;
+		EdtTestSupport.runOnEdt(() -> {
+			try {
+				evidence.undoEvidence();
+				fail("the calculation failed");
+			} catch (NumericModelException e) {
+				assertEquals("Temperature: a failure for the test", e.getMessage());
+			}
+		});
+		assertEquals("a failed Undo changes nothing either", after, heat.getNumericPart());
+		assertObserved(reading, 130, 130);
+		EdtTestSupport.runOnEdt(evidence::propagate);
+		assertNineOfTen(125.7, 132.4);
 	}
 
 	/** A table that somebody filled in has a column for each step, so they can't change. */

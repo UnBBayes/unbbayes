@@ -13,6 +13,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import javax.swing.SwingUtilities;
 
@@ -355,14 +356,30 @@ public final class WindowAnswer {
 		return Boolean.TRUE.equals(approximate.get(node));
 	}
 
-	/** @return whether the sign for close stands somewhere: for some node, or only at an end of <i>9 of 10</i> */
-	public boolean isAnyApproximate() {
-		if (approximate.containsValue(true)) {
+	/** @return whether the sign ! stands before a number: nearly all of its answer is in one wide step */
+	public synchronized boolean isAnyWide() {
+		return summaries.values().stream().anyMatch(summary -> summary != null && summary.getWideStep() != null);
+	}
+
+	/** @return as {@link #isAnyApproximate()}, without the numbers that have the sign ! in its place */
+	synchronized boolean isAnyClose() {
+		Set<Node> wide = summaries.entrySet().stream().filter(each -> each.getValue() != null && each.getValue().getWideStep() != null)
+				.map(Map.Entry::getKey).collect(Collectors.toSet());
+		if (approximate.entrySet().stream().anyMatch(each -> each.getValue() && !wide.contains(each.getKey()))) {
 			return true;
 		}
+		return isAnyEndClose(wide);
+	}
+
+	/** @return whether the sign for close stands somewhere: for some node, or only at an end of <i>9 of 10</i> */
+	public boolean isAnyApproximate() {
+		return approximate.containsValue(true) || isAnyEndClose(Collections.<Node>emptySet());
+	}
+
+	private boolean isAnyEndClose(Set<Node> without) {
 		Map<Node, NumberAnswer> now = numbers;
 		synchronized (now) { // another thread can add one
-			return now.values().stream().map(NumberAnswer::getNineOfTen).anyMatch(ends -> ends != null && !(ends[0].isExact() && ends[1].isExact()));
+			return now.entrySet().stream().filter(each -> !without.contains(each.getKey())).map(each -> each.getValue().getNineOfTen()).anyMatch(ends -> ends != null && !(ends[0].isExact() && ends[1].isExact()));
 		}
 	}
 }

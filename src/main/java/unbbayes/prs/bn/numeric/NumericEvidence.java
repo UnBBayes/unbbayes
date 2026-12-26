@@ -255,7 +255,7 @@ public final class NumericEvidence {
 			return new NumericSummary(finding.getLow());
 		}
 		return new NumericSummary(tables.edgesOf(twin), tables.rowsOf(twin), jointBeliefs(copy, twin),
-				AnswerPrecision.isValueUsedByEvidence(node, known()), precision(node));
+				AnswerPrecision.isValueUsedByEvidence(node, known()), AnswerPrecision.areBinsUsedByEvidence(node, known()), precision(node));
 	}
 
 	/**
@@ -271,7 +271,8 @@ public final class NumericEvidence {
 		}
 		AnswerPrecision.Known known = new AnswerPrecision.Known(findings, null, Collections.<Node>emptySet());
 		return new NumericSummary(tables.edgesOf(twin), rows.computeIfAbsent(twin, tables::rowsOf), joint,
-				AnswerPrecision.isValueUsedByEvidence(node, known), AnswerPrecision.of(network, node, known));
+				AnswerPrecision.isValueUsedByEvidence(node, known), AnswerPrecision.areBinsUsedByEvidence(node, known),
+				AnswerPrecision.of(network, node, known));
 	}
 
 	/**

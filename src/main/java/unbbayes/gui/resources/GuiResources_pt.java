@@ -465,6 +465,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"numberLikelyShort","{0}: {1}"},
         {"numberLikelyRow","{0}, {1}"},
         {"closeSpoken","aproximadamente"},
+        {"wideNotRight","! pode estar longe do certo"},
         {"closeNotExact","\u2248 é próximo, não exato"},
         // o que foi observado de um número, e por que não pode ser usado (#4031)
         {"observedNumber","observado"},

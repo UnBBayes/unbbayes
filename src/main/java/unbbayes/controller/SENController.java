@@ -291,19 +291,30 @@ public class SENController {
 	 */
 	public void showFindings(boolean shown) {
 		clearFindingsStatus();
+		String before = screen.getStatus().getText();
+		if (before != null && !signs.isEmpty() && before.endsWith(signs)) {
+			before = before.substring(0, before.length() - signs.length());
+			screen.setStatus(before);
+		}
 		answer.renew(singleEntityNetwork, shown);
 		screen.getEvidenceTree().setFindingsShown(shown);
 		impossibleOptionsStatus = screen.getEvidenceTree().getImpossibleOptionsText();
 		if (impossibleOptionsStatus != null) {
 			screen.setStatus(impossibleOptionsStatus);
-		} else if (shown && !answer.getObserved().isEmpty() && answer.isAnyApproximate()) {
-			screen.setStatus(screen.getStatus().getText() + closeNote());
+		} else {
+			screen.setStatus(before + signs());
 		}
 		screen.refreshNumber();
 	}
 
-	private static String closeNote() {
-		return " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact");
+	/** the part of the status text that explains the signs ! and \u2248, as it was last written */
+	private String signs = "";
+
+	/** @return what the signs mean that stand before a number now, for the end of the status text; empty if there is none */
+	private String signs() {
+		signs = (answer.isAnyWide() ? " \u00b7 " + ResourceController.RS_GUI.getString("wideNotRight") : "")
+				+ (answer.isAnyClose() ? " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact") : "");
+		return signs;
 	}
 
 	/** Takes back the status texts about the findings: no answer (#2923), or impossible options (#3490). */
@@ -609,6 +620,7 @@ public class SENController {
 			return null;
 		}
 		EnteredEvidence there = steps.get(step);
+		List<Node> selected = screen.getGraphPane().getSelectedGroup();
 		List<NumericEdit> rounds = new ArrayList<NumericEdit>();
 		RuntimeException failure = null;
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
@@ -628,7 +640,8 @@ public class SENController {
 			return added;
 		} finally {
 			showFindings(!failed);
-			screen.getEvidenceTree().updateTree(failed);
+			screen.getEvidenceTree().updateTree(failed); // draws the canvas anew
+			screen.getGraphPane().selectAgain(selected);
 			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		}
 	}
@@ -760,22 +773,28 @@ public class SENController {
 			return;
 		}
 		EnteredEvidence there = steps.get(index);
+		List<Node> selected = screen.getGraphPane().getSelectedGroup();
 		try {
 			changeNetwork(step, index);
 			enter(there);
-		} catch (CancellationException e) {
+		} catch (RuntimeException e) {
 			// back to where it was, without calculating it again: propagating it does that
 			changeNetwork(index, step);
 			enterOnly(steps.get(step));
 			showFindings(false);
-			screen.setStatus(resource.getString("fitCanceled"));
 			screen.getEvidenceTree().updateTree(true);
+			screen.getGraphPane().selectAgain(selected);
+			if (!(e instanceof CancellationException)) {
+				throw e;
+			}
+			screen.setStatus(resource.getString("fitCanceled"));
 			return;
 		}
 		step = index;
 		failed = false;
 		showFindings(!there.isEmpty());
-		screen.getEvidenceTree().updateTree(false);
+		screen.getEvidenceTree().updateTree(false); // draws the canvas anew
+		screen.getGraphPane().selectAgain(selected);
 	}
 
 	/**
@@ -1011,7 +1030,7 @@ public class SENController {
 		screen.setStatus(resource.getString("statusTotalTime")
 				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
 				+ resource.getString("statusSeconds")
-				+ (answer.isAnyApproximate() ? closeNote() : ""));
+				+ signs());
 	}
 	
 	/**
