@@ -1868,8 +1868,8 @@ public class NetworkSession {
 	}
 
 	/**
-	 * Refuses an influence diagram whose decisions are not in one order (#908), unless it makes no
-	 * difference (#4120): the junction tree otherwise fails with a message in the resource bundle's
+	 * Refuses an influence diagram whose decisions are not in one order (#908), unless the arcs show
+	 * that it makes no difference (#4120): the junction tree otherwise fails with a message in the resource bundle's
 	 * words. Checked here by structure, so the message and hint don't depend on the locale.
 	 */
 	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
@@ -1879,7 +1879,7 @@ public class NetworkSession {
 			String second = order.getSecond().getName();
 			// the web editor shows the message without the hint
 			throw new ActionException(ActionException.COMPILE_FAILED,
-					"could not compile: the order of the decisions " + first + " and " + second + " makes a difference here, and no arc "
+					"could not compile: the order of the decisions " + first + " and " + second + " can make a difference here, and no arc "
 							+ "gives it. Add an arc from the one that is made first to the other: an arc from " + first + " to " + second
 							+ " means that " + second + " knows what " + first + " knew",
 					"Settle which of the two is made first. After that, other decisions can still need an order.");

@@ -225,11 +225,13 @@ haver duas decisões, A e B, sem arcos que levem de uma à outra. A partir do Un
 - **Muitas vezes a ordem não faz diferença, e o UnBBayes calcula o diagrama.** É assim se A e B estão em partes separadas da
   rede (uma utilidade que depende das duas as une), ou se os mesmos nós de probabilidade são conhecidos nas duas. Nenhum
   arco é adicionado à sua rede.
-- **Caso contrário, a ordem importa, e o UnBBayes pede que você a defina quando você compila.** Digamos que você vê uma
+- **Caso contrário, a ordem pode importar, e o UnBBayes pede que você a defina quando você compila.** Digamos que você vê uma
   previsão antes de A, e que o seu ganho depende da previsão e de B. Se A vem primeiro, você já conhece a previsão ao decidir
   B. Se B vem primeiro, não.
   A mensagem diz quais são as duas decisões. Adicione um arco da que você toma primeiro para a outra. Um arco de A para B
   quer dizer que em B se sabe o que já se sabia em A. Se outras decisões também não têm ordem, a próxima mensagem diz quais.
+  O UnBBayes olha só os arcos, não os números das tabelas. Por isso, ele também pede uma ordem em alguns diagramas em que ela
+  não faria diferença.
 
 ## Problemas conhecidos
 

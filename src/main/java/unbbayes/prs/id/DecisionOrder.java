@@ -69,7 +69,7 @@ public final class DecisionOrder {
 	 * Goes by the arcs. Among the decisions that could come next, the one with the fewest known chance nodes is taken, and then the first
 	 * by name, so that the place in the file never matters.
 	 * @param nodes all nodes of a network, or at least its decisions; they are only read
-	 * @return the order, or the first pair for which it matters and is missing
+	 * @return the order, or the first pair for which it can matter and is missing
 	 */
 	public static DecisionOrder of(Collection<? extends INode> nodes) {
 		// by name first, so that the result doesn't depend on the order of the nodes
@@ -147,7 +147,7 @@ public final class DecisionOrder {
 		return found;
 	}
 
-	/** @return false if the order of two decisions matters and no arc gives it: {@link #getFirst()} and {@link #getSecond()} */
+	/** @return false if the order of two decisions can matter and no arc gives it: {@link #getFirst()} and {@link #getSecond()} */
 	public boolean isFound() {
 		return first == null;
 	}

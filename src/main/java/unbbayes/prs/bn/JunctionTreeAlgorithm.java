@@ -1397,7 +1397,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			public void doAction(IInferenceAlgorithm algorithm, Graph graph) {
 				try {
 					// this should throw exception if the order of the decision nodes
-					// matters and isn't given by arcs
+					// can matter and isn't given by arcs
 					setSortedDecisionNodes(orderDecisionNodes(graph));
 				} catch (IllegalStateException e) {
 					throw e; // its message is for the user, so nothing comes before it
@@ -1416,7 +1416,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * who check that themselves.
 	 * @param graph the network; no arc is added to it
 	 * @return the decision nodes in their order
-	 * @throws Exception if the order matters and the arcs don't give it
+	 * @throws Exception if the order can matter and the arcs don't give it
 	 */
 	private List<INode> orderDecisionNodes(Graph graph) throws Exception {
 		if (isDecisionTotalOrderRequired() && graph instanceof ProbabilisticNetwork) {
@@ -6241,7 +6241,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	/**
 	 * @param isDecisionTotalOrderRequired
 	 *            the isDecisionTotalOrderRequired to set
-	 *            : if true, {@link #run()} refuses decisions whose order matters and
+	 *            : if true, {@link #run()} refuses decisions whose order can matter and
 	 *            isn't given by arcs (see {@link DecisionOrder}). If false, nothing is checked.
 	 * @see #isDecisionTotalOrderRequired()
 	 * @see #sortDecisionNodes(Graph)
