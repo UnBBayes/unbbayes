@@ -42,6 +42,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - **New probabilities on several nodes** end on the numbers you typed, also after other evidence changes (#3494, #3804). If no probabilities fit all of them, a message names them.
 - **Adding or removing a state or an option** keeps the numbers in the tables below (#4015).
 - **Back in edit mode, the panel shows the selected node** (#4084). The name of one node could stand above the table of another, so typed numbers changed the wrong node.
+- **The keyboard stays where you type** when the drawing area below scrolls or gets another height (#4130). It went to the drawing area, and the next *Backspace* or *Delete* deleted the selected node.
 - **The node that likelihood evidence adds** is gone in edit mode and never saved (#3972).
 - **The newest version of a plug-in loads,** whichever plug-ins folder it is in (#3421).
 - **Bounds** change together with the probabilities, with **Propagate evidence** (#2867).
