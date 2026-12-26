@@ -198,7 +198,7 @@ public class DneWithoutTableTest {
 			load(MONTY_HALL.substring(0, MONTY_HALL.indexOf("0.6666667")));
 			fail("opened");
 		} catch (LoadException e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("end of file"));
+			assertTrue(e.getMessage(), e.getMessage().contains("the file ends"));
 		}
 	}
 

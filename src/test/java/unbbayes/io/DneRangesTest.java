@@ -110,19 +110,22 @@ public class DneRangesTest {
 		}
 	}
 
-	/** Without "discrete = FALSE" before the table, ranges alone aren't states: the file isn't opened, instead of opened wrongly. */
+	/** Without "discrete = FALSE", the three levels are the values of three states, and the table has only two: it isn't opened wrongly. */
 	@Test
 	public void rangesWithoutDiscreteAreRefused() throws Exception {
-		for (String age : new String[] { LEVELS + TABLE, LEVELS + TABLE + FALSE }) {
-			checkRefused(age);
-		}
+		checkRefused(LEVELS + TABLE);
 	}
 
-	/** The table was read with the ranges, so names after it can't be used. */
+	/** Netica allows any order (#4119): names after the table count, and so does "discrete = FALSE". */
 	@Test
-	public void namesAfterTheTableAreRefused() throws Exception {
-		checkRefused(FALSE + LEVELS + TABLE + STATES);
-		checkRefused(FALSE + LEVELS + TABLE + TITLES);
+	public void afterTheTable() throws Exception {
+		String[][] ages = { { LEVELS + TABLE + FALSE, "[0To2, 2To10]" }, { FALSE + LEVELS + TABLE + STATES, NAMES },
+				{ FALSE + LEVELS + TABLE + TITLES, TITLE_NAMES }, { TABLE + TITLES + LEVELS + STATES + FALSE, TITLE_NAMES } };
+		for (String[] age : ages) {
+			ProbabilisticNetwork network = load(network(age[0], true));
+			assertEquals(age[0], age[1], states(network));
+			checkAnswers(age[0], network);
+		}
 	}
 
 	/** The values of a discrete node, one for each state, aren't ranges. */

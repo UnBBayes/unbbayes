@@ -40,6 +40,8 @@ public class LoadWarningResources extends ListResourceBundle {
 				+ " (kind = NATURE)."},
 		{"dne.probs.missing", "The file has no probability table for {0,choice,1#node {1}|1<{0} nodes: {1}}. As in Netica, all"
 				+ " states of such a node are equally likely."},
+		{"dne.probs.undefined", "The {0,choice,1#table of node {1} has|1<tables of {0} nodes have} cases without probabilities (@undef){0,choice,1#|1<: {1}}."
+				+ " UnBBayes made all states equally likely there. Please fill them in."},
 		{"dne.equation.only", "{0,choice,1#Node {1} has an equation and no table|1<{0} nodes have an equation and no table: {1}}."
 				+ " UnBBayes does not read equations and gave all states the same probability, which is not what Netica calculates."
 				+ " Fill in {0,choice,1#its table|1<their tables} before you use the answers."},
@@ -50,8 +52,9 @@ public class LoadWarningResources extends ListResourceBundle {
 				+ " it, so the answers do not count it. Saving the file does not write it."},
 		{"dne.evidence.entered", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes enters it when the network"
 				+ " is compiled for the first time, so the answers count it. Saving the file does not write it."},
-		{"dne.evidence.notUsed", "UnBBayes cannot use this evidence of the file: {1}. It is not a state of the node, a number in one of"
-				+ " its ranges, or a likelihood for each state, so the answers do not count it. Saving the file does not write it."},
+		{"dne.evidence.notUsed", "UnBBayes cannot use this evidence of the file: {1}. It is not a state of the node, the number of a state"
+				+ " (counted from 0), a measured value in one of its ranges, or a likelihood for each state, so the answers do not count it."
+				+ " Saving the file does not write it."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "The node hierarchy was written by an older version without escapes:"
