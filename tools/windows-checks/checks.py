@@ -252,7 +252,10 @@ def learn_data() -> None:
     print(json.dumps(choices)[:600])
     code, said = run(PROGRAM, "learn-data", "flights", "--choices", "flights-choices.json", *DATE, "--max-parents", "3", "second")
     report = (WORK / "second/report.md").read_text(encoding="utf-8") if code == 0 else said
-    row("a second run with another choice says the test rows were used 2 times", code == 0 and "used for 2 tests" in report and "independent" in report, [x for x in report.splitlines() if "independent" in x][:2])
+    # the update's run of 0.3.1 is one test, 0.4.0's own choices the second (it also tries the most common value), three parents the third; the same choices again add nothing
+    counts = [json.loads((WORK / d / "uses.json").read_text(encoding="utf-8"))["test_uses"] for d in ("run-0.3.1", "run-0.4.0", "full", "stop-late", "second") if (WORK / d).exists()]
+    want = [1, 2, 2, 2, 3] if (WORK / "run-0.3.1").exists() else [1, 1, 2]
+    row("each run says with how many different choices the test rows were used", code == 0 and counts == want and f"used for {want[-1]} tests" in report and "independent" in report, f"{counts}; {[x for x in report.splitlines() if 'independent' in x][:1]}")
     d = closed("pasta fechada é")
     code, said = run(PROGRAM, *LEARN, *DATE, d / "run")
     row("learn-data into a folder that can't be written in stops and names it", code != 0 and d.name in said and "Traceback" not in said, said[-400:])
