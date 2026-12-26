@@ -476,6 +476,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
 | part of 3 cases | parte de 3 casos |
 | is · is not · below · from … up · between … and | é · não é · abaixo de · de … para cima · entre … e |
+| The last value that counts | O último valor que conta |
 | Add a condition · Done · Remove this line · Remove this condition | Adicionar uma condição · Pronto · Remover esta linha · Remover esta condição |
 | Load below 50 kW · Load from 50 kW up · Load between 20 and 50 kW | Carga abaixo de 50 kW · Carga de 50 kW para cima · Carga entre 20 e 50 kW |
 | Laod isn't a node that Temperature depends on. A formula can use: Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. A compilação espera até ela estar certa. |

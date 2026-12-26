@@ -553,6 +553,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"conditionStateName","Estado"},
         {"conditionLowName","De"},
         {"conditionHighName","Até"},
+        {"conditionLastToolTip","O último valor que conta"},
         {"conditionHighToolTip","Os valores abaixo deste número"},
         {"conditionRemove","Remover esta condição"},
         {"conditionTest.IS","é"},

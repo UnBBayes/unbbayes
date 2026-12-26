@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.DoubleBinaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -143,6 +144,11 @@ public final class CaseLines {
 
 		public boolean isNumber() {
 			return states == null;
+		}
+
+		/** @return whether it is a number that has whole values only */
+		public boolean isWhole() {
+			return type != null && type.isWhole();
 		}
 
 		/** @return the unit of a number; empty if there is none */
@@ -505,7 +511,7 @@ public final class CaseLines {
 			String text = DistributionText.write(part.getDistribution());
 			return ofText(scale, part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
 		}
-		return new CaseLines(scale, part.getType().isWhole(), lines, copy(parents), locale);
+		return new CaseLines(scale, part.getType().isWhole(), asShown(lines, wholeOnes(parents), locale), copy(parents), locale);
 	}
 
 	/** @return the same as {@link #from}, but always as a text, also if it names something that isn't above the number any more */
@@ -554,7 +560,7 @@ public final class CaseLines {
 		}
 		distribution = DistributionText.withEnds(distribution, written, now);
 		String again = DistributionText.write(distribution);
-		return new CaseLines(scale, whole, lines(distribution, now, locale), parents, locale,
+		return new CaseLines(scale, whole, asShown(lines(distribution, now, locale), wholeOnes(parents), locale), parents, locale,
 				new Text(again, again, now, distribution, null));
 	}
 
@@ -676,7 +682,59 @@ public final class CaseLines {
 
 	/** @return the same lines below these nodes: one was renamed, for example, or an arc was added */
 	public CaseLines withParents(List<Parent> now) {
-		return isText() ? textWith(scale, whole, copy(now)) : new CaseLines(scale, whole, lines, copy(now), locale);
+		if (isText()) {
+			return textWith(scale, whole, copy(now));
+		}
+		// text of a node that has whole numbers only from now on, or no longer, goes on meaning the same
+		Set<String> before = wholeOnes(parents);
+		Set<String> after = wholeOnes(now);
+		Set<String> both = new HashSet<String>(before);
+		both.retainAll(after);
+		before.removeIf(each -> both.contains(each) || now.stream().noneMatch(one -> one.name.equals(each) && one.isNumber()));
+		after.removeIf(each -> both.contains(each) || parents.stream().noneMatch(one -> one.name.equals(each) && one.isNumber()));
+		return new CaseLines(scale, whole, asShown(asWritten(lines, before, locale), after, locale), copy(now), locale);
+	}
+
+	/**
+	 * The engine leaves the end of a range out: from 3 to below 6. For whole numbers the user sees the last value that counts:
+	 * between 3 and 5.
+	 */
+	private static List<Line> asShown(List<Line> lines, Set<String> whole, Locale locale) {
+		return withEnds(lines, whole, locale, (low, limit) ->
+				limit != Math.rint(limit) ? limit : limit - 1 < low ? low / 2 + limit / 2 : limit - 1); // from 3.2 to below 4 has no value
+	}
+
+	/** The other way round, for the engine. */
+	private static List<Line> asWritten(List<Line> lines, Set<String> whole, Locale locale) {
+		return withEnds(lines, whole, locale, (low, last) -> last != Math.rint(last) ? last : last + 1);
+	}
+
+	/** @return the names of those that have whole numbers only */
+	private static Set<String> wholeOnes(List<Parent> parents) {
+		return parents.stream().filter(Parent::isWhole).map(Parent::getName).collect(Collectors.toCollection(HashSet::new));
+	}
+
+	/**
+	 * @param whole the nodes whose ranges change
+	 * @param end gives a range another end, from its two numbers
+	 */
+	private static List<Line> withEnds(List<Line> lines, Set<String> whole, Locale locale, DoubleBinaryOperator end) {
+		if (whole.isEmpty()) {
+			return lines;
+		}
+		List<Line> changed = new ArrayList<Line>();
+		for (Line line : lines) {
+			List<Condition> when = new ArrayList<Condition>();
+			for (Condition each : line.when) {
+				double high = each.relation == Relation.BETWEEN && whole.contains(each.parent) ? number(each.high, locale) : Double.NaN;
+				double now = end.applyAsDouble(number(each.low, locale), high);
+				// what can't be read stays as it is
+				when.add(Double.isNaN(high) || now == high ? each
+						: new Condition(each.parent, each.relation, each.state, each.low, write(now, locale)));
+			}
+			changed.add(new Line(when, line.shape, line.first, line.second, line.read));
+		}
+		return changed;
 	}
 
 	/**
@@ -1160,7 +1218,9 @@ public final class CaseLines {
 		Problem low = condition.relation == Relation.BELOW ? null : problemOfNumber(condition.low, false); // below 2.5 has a meaning for whole numbers too
 		Problem high = condition.relation == Relation.FROM ? null : problemOfNumber(condition.high, false);
 		Problem problem = low != null ? low : high != null ? high
-				: condition.relation == Relation.BETWEEN && number(condition.low) >= number(condition.high) ? Problem.UNIFORM_ORDER : null;
+				: condition.relation == Relation.BETWEEN && (number(condition.low) > number(condition.high)
+						|| number(condition.low) == number(condition.high)
+								&& !(parent.isWhole() && number(condition.low) == Math.rint(number(condition.low)))) ? Problem.UNIFORM_ORDER : null;
 		return problem == null ? null : new Mistake(line, Field.WHEN, problem);
 	}
 
@@ -1382,13 +1442,21 @@ public final class CaseLines {
 
 	/** @return the number, typed with a point or a comma; NaN if it isn't one */
 	private double number(String typed) {
+		return number(typed, locale);
+	}
+
+	private static double number(String typed, Locale locale) {
 		String text = typed.replace(',', '.');
-		return isTwoWays(typed) || !NUMBER.matcher(text).matches() || Double.isInfinite(Double.parseDouble(text)) ? Double.NaN
+		return isTwoWays(typed, locale) || !NUMBER.matcher(text).matches() || Double.isInfinite(Double.parseDouble(text)) ? Double.NaN
 				: Double.parseDouble(text) + 0.0;
 	}
 
 	/** Whether it looks like thousands in the user's language, such as 1,000 in English and 1.000 in Portuguese. */
 	private boolean isTwoWays(String text) {
+		return isTwoWays(text, locale);
+	}
+
+	private static boolean isTwoWays(String text, Locale locale) {
 		char thousands = DecimalFormatSymbols.getInstance(locale).getDecimalSeparator() == ',' ? '.' : ',';
 		return text.matches("[-+]?[1-9][0-9]{0,2}(" + Pattern.quote(String.valueOf(thousands)) + "[0-9]{3})+");
 	}
@@ -1489,9 +1557,10 @@ public final class CaseLines {
 			return NumericPart.numeric(type, text.distribution, edges, bins);
 		}
 		StringBuilder written = new StringBuilder(lines.size() == 1 ? "" : "case { ");
-		for (int i = 0; i < lines.size(); i++) {
-			Line line = lines.get(i);
-			if (i < lines.size() - 1) {
+		List<Line> all = asWritten(lines, wholeOnes(parents), locale);
+		for (int i = 0; i < all.size(); i++) {
+			Line line = all.get(i);
+			if (i < all.size() - 1) {
 				for (int j = 0; j < line.when.size(); j++) {
 					written.append(j == 0 ? "" : " and ").append(part(line.when.get(j)));
 				}
@@ -1642,7 +1711,7 @@ public final class CaseLines {
 	/** @return from where, and up to below where, the conditions of a line about a number let it be */
 	private double[] part(int line, String number, boolean only) {
 		double[] part = { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY };
-		for (Condition each : lines.get(line).when) {
+		for (Condition each : asWritten(Collections.singletonList(lines.get(line)), wholeOnes(parents), locale).get(0).when) {
 			if (isAbout(each, number)) {
 				double low = each.relation == Relation.BELOW ? Double.NEGATIVE_INFINITY : number(each.low);
 				double high = each.relation == Relation.FROM ? Double.POSITIVE_INFINITY : number(each.high);

@@ -554,6 +554,7 @@ public class GuiResources extends ListResourceBundle {
         {"conditionStateName","State"},
         {"conditionLowName","From"},
         {"conditionHighName","Up to"},
+        {"conditionLastToolTip","The last value that counts"},
         {"conditionHighToolTip","The values below this number"},
         {"conditionRemove","Remove this condition"},
         {"conditionTest.IS","is"},

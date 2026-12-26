@@ -349,6 +349,55 @@ public class CaseLinesTest {
 				lines.with(Field.FIRST, "2 * Myspeed").getMistakes().get(0).getCorrected());
 	}
 
+	/** From 3 to 5 is 3, 4 or 5 where there are only whole numbers; the engine writes that as from 3 to below 6. */
+	@Test
+	public void betweenWholeNumbersCountsBothEnds() {
+		Parent count = Parent.number("Count", null, NumericType.whole(0, 10));
+		CaseLines lines = start.withParents(Arrays.asList(count)).withNewLine().with(0, Field.FIRST, "70");
+		lines = lines.withWhen(0, Arrays.asList(Condition.number("Count", Relation.BETWEEN, "3", "5")));
+		NumericPart part = lines.toPart(null);
+		assertTrue(part.getDistribution().toString(), part.getDistribution().toString().contains("Count >= 3 and Count < 6"));
+		assertEquals(lines, CaseLines.from(part, Arrays.asList(count), Locale.ENGLISH));
+		assertEquals("also from a text", lines, lines.asText().asLines());
+		CaseLines one = lines.withWhen(0, Arrays.asList(Condition.number("Count", Relation.BETWEEN, "3", "3")));
+		assertEquals("one value is a range", Collections.emptyList(), one.getMistakes());
+		assertEquals(one, CaseLines.from(one.toPart(null), Arrays.asList(count), Locale.ENGLISH));
+		assertMistake("0 WHEN UNIFORM_ORDER[]", lines.withWhen(0, Arrays.asList(Condition.number("Count", Relation.BETWEEN, "3", "2"))));
+		CaseLines below = lines.withWhen(0, Arrays.asList(Condition.number("Count", Relation.BELOW, "", "5")));
+		assertTrue("below stays below", below.toPart(null).getDistribution().toString().contains("Count < 5"));
+
+		Parent real = Parent.number("Count", null, NumericType.real(0, 10));
+		assertEquals("it goes on meaning the same", "6", lines.withParents(Arrays.asList(real)).getWhen(0).get(0).getHigh());
+		assertEquals(lines, lines.withParents(Arrays.asList(real)).withParents(Arrays.asList(count)));
+		CaseLines half = lines.withWhen(0, Arrays.asList(Condition.number("Count", Relation.BETWEEN, "3", "2")));
+		assertEquals("typed text stays", half, half.withParents(Arrays.asList(count)));
+	}
+
+	/** Every range in a file is shown without a mistake and is written again with the same meaning, odd ones too. */
+	@Test
+	public void rangesOfWholeNumbersFromAFileKeepTheirMeaning() {
+		Parent count = Parent.number("Count", null, NumericType.whole(0, 10));
+		String[] numbers = { "2", "2.5", "3", "3.2", "4", "5.5" };
+		for (String low : numbers) {
+			for (String high : numbers) {
+				if (Double.parseDouble(low) < Double.parseDouble(high)) {
+					NumericPart part = NumericPart.numeric(NumericType.REAL, NumericParser.numeric("case { Count >= " + low + " and Count < " + high
+							+ " -> normal(1, 1); else -> normal(2, 1) }", NumericType.REAL,
+							ParentTypes.of(Collections.singletonMap("Count", NumericType.whole(0, 10)), Collections.<String, List<String>>emptyMap())),
+							Collections.<Double>emptyList(), 4);
+					CaseLines lines = CaseLines.from(part, Arrays.asList(count), Locale.ENGLISH);
+					assertEquals(low + " " + high, Collections.emptyList(), lines.getMistakes());
+					Condition again = CaseLines.from(lines.toPart(null), Arrays.asList(Parent.number("Count", null, NumericType.REAL)),
+							Locale.ENGLISH).getWhen(0).get(0);
+					for (int value = 0; value <= 10; value++) {
+						assertEquals(low + " " + high + " " + value, value >= Double.parseDouble(low) && value < Double.parseDouble(high),
+								value >= Double.parseDouble(again.getLow()) && value < Double.parseDouble(again.getHigh()));
+					}
+				}
+			}
+		}
+	}
+
 	@Test
 	public void aConditionSaysWhatIsWrongInIt() {
 		CaseLines lines = start.withParents(WORKSHOP).withNewLine();
