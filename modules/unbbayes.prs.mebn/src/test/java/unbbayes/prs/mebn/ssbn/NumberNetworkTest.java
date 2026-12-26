@@ -262,6 +262,21 @@ public class NumberNetworkTest extends NumberTestModel {
 		assertEquals(.25 * 75 + .75 * 50, ssbn.getNumbers().getSummary(ssbn.getNetwork().getNode("Bill__R1")).average(), .01);
 	}
 
+	/** Asks behind the link, and against its direction. */
+	@Test
+	public void anUnknownLinkWithFindings() throws Exception {
+		flights("lpd2 case { any { a : Wind(a) > 20 } -> { true: 0.8, false: 0.2 }; else -> { true: 0.1, false: 0.9 } }",
+				"lpd2 normal(100 + max { a : Wind(a) }, 1)", "A1", "A2");
+		find("Delay", "true", "F1");
+		double above = 1 - normal(10, 5, 20); // the wind at A2
+		double sumAbove = 10 * above + 25 * Math.exp(-2) / Math.sqrt(2 * Math.PI) / 5; // of the wind times its density, above 20
+		double ifFirst = .1 + .7 * (1 - normal(20, 5, 20));
+		assertEquals((ifFirst * 10 + .1 * 10 + .7 * sumAbove) / (ifFirst + .1 + .7 * above), ask("Wind", "A2").getAverage(), 1e-3);
+		forget();
+		find("Wind", "25", "A1");
+		assertEquals((.8 + .1 + .7 * above) / 2, ask("Delay", "F1").getMarginal("true"), 1e-6);
+	}
+
 	@Test
 	public void anUnknownLinkWithTooManyCandidates() throws Exception {
 		flights("lpd2 { true: 0.5, false: 0.5 }", "lpd2 normal(100 + max { a : Wind(a) }, 1)", "A1", "A2", "A3", "A4");

@@ -392,8 +392,9 @@ Core 4.53.0, which all parts need, is on Maven Central.
       network already has the observed values in it, so they would differ, and with them every *approximate* answer.
     - Where MEBN says *exact* and the other network *approximate*, the test calculates the other one again with finer steps: the answer mustn't move.
     - One test reads the answer from `ssbn.getNetwork()`, as MEBN Learning does.
-    - **Result:** 300 models gave 1,192 answers, 567 of them *exact*. The largest difference was 0.00000026. In 23 answers only MEBN could say *exact*. 8 questions
-      had impossible findings, and both networks said so.
+    - **Result:** 300 models gave 1,191 answers, 566 of them *exact*. The largest difference was 0.00000024. In 23 answers only MEBN could say *exact*. 8 questions
+      had impossible findings, and both networks said so. In one more, only the plain network did: the findings contradict each other in a part that has no
+      influence on the question, and MEBN leaves such parts out, as in a model without numbers.
 
 ## Decisions
 

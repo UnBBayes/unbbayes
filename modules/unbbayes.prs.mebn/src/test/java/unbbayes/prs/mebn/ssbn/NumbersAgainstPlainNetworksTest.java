@@ -330,17 +330,11 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 		final Map<String, ProbabilisticNode> nodes = new LinkedHashMap<String, ProbabilisticNode>();
 
 		/**
-		 * @param inMebn the nodes that MEBN has in its network; the others have no influence, but could add steps
+		 * It has all nodes of the model, also those that MEBN left out, so that one it left out by mistake shows.
 		 * @param finer gets the usual steps, and all other levels finer ones; null if none does
 		 */
-		Reference(Set<String> inMebn, String finer) throws Exception {
-			Set<String> names = new LinkedHashSet<String>(inMebn); // MEBN leaves out parents of an observed node, if they have no influence
-			for (String name : inMebn) {
-				names.addAll(plain.get(name).parents);
-			}
-			for (String name : new ArrayList<String>(names)) {
-				names.addAll(plain.get(name).parents);
-			}
+		Reference(String finer) throws Exception {
+			Set<String> names = plain.keySet();
 			ProbabilisticNetwork net = new ProbabilisticNetwork("plain");
 			for (String name : plain.keySet()) {
 				if (names.contains(name)) {
@@ -394,16 +388,6 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 		}
 	}
 
-	private static Set<String> modelNodes(Result result) {
-		Set<String> names = new LinkedHashSet<String>();
-		result.getNodeTables().forEach((name, table) -> {
-			if (!table.isHelper()) {
-				names.add(name);
-			}
-		});
-		return names;
-	}
-
 	private Set<Double> moreEdges(List<Double> edges) {
 		Set<Double> more = new java.util.TreeSet<Double>(edges);
 		more.addAll(whole ? Arrays.asList(8., 14., 17., 21., 25., 32.) : Arrays.asList(10.5, 14.5, 17.5, 21.5, 25.5, 32.5));
@@ -420,6 +404,8 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 
 	private int answered;
 	private int impossible;
+	/** impossible in the whole network, but MEBN answers */
+	private int unnoticed;
 	private int exact;
 	/** exact, where the plain network only says approximate */
 	private int better;
@@ -431,11 +417,11 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 		Result result;
 		try {
 			result = HeadlessMebn.query(new HeadlessMebn.Model(mebn, null, "", ""), null, findings(), Collections.singletonList(new Question(node, entity)),
-					new Options().nodeTables(true));
+					new Options());
 		} catch (HeadlessMebn.HeadlessMebnException e) {
 			assertEquals(about + "\n" + e, HeadlessMebn.ErrorCode.IMPOSSIBLE_EVIDENCE, e.getCode());
 			try {
-				new Reference(plain.keySet(), null);
+				new Reference(null);
 			} catch (ImpossibleEvidenceException expected) {
 				impossible++;
 				return;
@@ -450,10 +436,14 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 		}
 		Reference reference;
 		try {
-			reference = new Reference(modelNodes(result), null);
+			reference = new Reference(null);
+		} catch (ImpossibleEvidenceException e) {
+			unnoticed++; // the findings contradict each other in a part that has no influence, and MEBN leaves it out, as with nodes with states
+			return;
 		} catch (RuntimeException e) {
 			throw new AssertionError(about, e);
 		}
+		boolean exactly = !"approximate".equals(answer.getLabel()); // null in a network without a number
 		ProbabilisticNode expected = reference.nodes.get(name);
 		double[] beliefs = reference.evidence.beliefs(expected);
 		assertEquals(about, beliefs.length, answer.getStates().size());
@@ -473,7 +463,7 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 				}
 			}
 			largest = Math.max(largest, Math.abs(beliefs[i] - found));
-			assertEquals(about + "\nstate " + expected.getStateAt(i), beliefs[i], found, 2e-5);
+			assertEquals(about + "\nstate " + expected.getStateAt(i), beliefs[i], found, exactly ? 1e-6 : 2e-5);
 		}
 		AnswerPrecision label = reference.evidence.precision(expected);
 		if (plain.get(name).number != null) {
@@ -482,15 +472,14 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 			assertEquals(about, summary.average(), answer.getAverage(), 2e-3);
 			assertEquals(about, summary.between(.9)[0].getValue(), answer.getNineOfTen()[0], 5e-3);
 		}
-		boolean exactly = !"approximate".equals(answer.getLabel()); // null in a network without a number
 		assertEquals(about, exactly, answer.getLabelReason() == null);
 		if (label.isExact()) {
 			assertTrue(about + "\n" + answer.getLabelReason(), exactly);
 		} else if (exactly) {
 			// an observed number has decided what the plain network still calculates with the steps of another one: finer steps change nothing
-			Reference fine = new Reference(modelNodes(result), name);
+			Reference fine = new Reference(name);
 			double[] finer = fine.evidence.beliefs(fine.nodes.get(name));
-			assertArrayEquals(about + "\n" + label, beliefs, finer, 2e-5);
+			assertArrayEquals(about + "\n" + label, beliefs, finer, 1e-6);
 			better++;
 		}
 		answered++;
@@ -499,7 +488,7 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 
 	@Test
 	public void sameAnswersAsWithAllNumbersAsParents() throws Exception {
-		int models = Integer.getInteger("unbbayes.test.models", Boolean.getBoolean("unbbayes.test.full") ? 300 : 60); // all of them at night;
+		int models = Integer.getInteger("unbbayes.test.models", Boolean.getBoolean("unbbayes.test.full") ? 300 : 60); // all of them at night
 		for (int seed = 0; seed < models; seed++) {
 			random = new Random(seed);
 			whole = random.nextBoolean();
@@ -513,7 +502,8 @@ public class NumbersAgainstPlainNetworksTest extends NumberTestModel {
 			compare("Level", "T1");
 			compare("Active", "T2");
 		}
-		System.out.println(answered + " answers (" + exact + " exact, " + better + " of them only in MEBN), " + impossible + " impossible, largest difference " + largest);
+		System.out.println(answered + " answers (" + exact + " exact, " + better + " of them only in MEBN), " + impossible + " impossible, " + unnoticed + " only in the whole network, largest difference " + largest);
+		assertTrue(unnoticed + " of " + answered, unnoticed <= 1 + answered / 500);
 		assertTrue(answered + ", " + exact, answered > 3 * models && exact > models / 4 && answered - exact > models / 4);
 	}
 }
