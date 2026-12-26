@@ -366,10 +366,12 @@ public class UnsavedChangesTest {
 				JTable table = all(cases, JTable.class, new ArrayList<>()).get(0);
 				assertTrue(table.editCellAt(1, 2));
 				((JTextField) table.getEditorComponent()).setText("61");
-				frame.saveSelectedWindow(false);
-				assertTrue("the network is in front now", window.isSelected());
 				return null;
 			});
+			SwingUtilities.invokeLater(() -> frame.saveSelectedWindow(false)); // it waits until the message is closed
+			JDialog message = question("sucess");
+			SwingUtilities.invokeAndWait(message::dispose);
+			assertTrue("the network is in front now", onEdt(window::isSelected));
 			String saved = new String(java.nio.file.Files.readAllBytes(new File(folder.getRoot(), "a.net").toPath()), "UTF-8");
 			assertTrue(saved, saved.contains("61"));
 		} finally {
