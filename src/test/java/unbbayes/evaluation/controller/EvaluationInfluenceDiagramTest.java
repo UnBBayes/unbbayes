@@ -94,6 +94,16 @@ public class EvaluationInfluenceDiagramTest {
 				+ "Avaliar s\u00f3 funciona quando todos os n\u00f3s t\u00eam estados.", EvaluationController.getRefusal(oven));
 	}
 
+	/** The message names the node as its card does: by its label, or by its name if the label is empty. */
+	@Test
+	public void theNumberIsNamedAsOnItsCard() throws Exception {
+		ProbabilisticNetwork oven = DistributionRefusedTest.oven();
+		oven.getNode("Temperature").setLabel("Oven temperature");
+		assertTrue(EvaluationController.getRefusal(oven).contains("because Oven temperature is a number"));
+		oven.getNode("Temperature").setLabel("");
+		assertTrue(EvaluationController.getRefusal(oven).contains("because Temperature is a number"));
+	}
+
 	/** A continuous node of before 4.53.0 is a number too, and no decision or utility node. */
 	@Test
 	public void anOldContinuousNodeIsRefusedByName() throws Exception {

@@ -91,7 +91,9 @@ public class EvaluationController {
 		}
 		for (Node node : network.getNodes()) {
 			if (NumericNodes.isNumber(node) || node instanceof ContinuousNode) { // the second is a number of before 4.53.0
-				return MessageFormat.format(guiResource.getString("evaluationNumber"), node.getName());
+				// as its card names it, so that the user finds it there
+				String label = node.getLabel() == null || node.getLabel().isEmpty() ? node.getName() : node.getLabel();
+				return MessageFormat.format(guiResource.getString("evaluationNumber"), label);
 			}
 		}
 		// an influence diagram is a ProbabilisticNetwork too, but has decision and utility nodes (#306)
