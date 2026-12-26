@@ -65,9 +65,17 @@ public class LoadWarning implements Serializable {
 	 * Arguments: number of nodes, the nodes (joined), how many of them have another number of names than ranges, those nodes (joined). */
 	public static final String DNE_RANGES_LEFT_OUT = "dne.ranges.leftOut";
 
-	/** {@link #getCode()}: nodes of a .dne file have evidence, which isn't set (#4118).
-	 * Arguments: number of nodes, the nodes (joined). */
+	/** {@link #getCode()}: nodes of a .dne file have evidence, which the reader doesn't enter (#4118). A program can enter it with
+	 * {@link BaseIO#getEvidence()}. Arguments: number of nodes, the nodes (joined). */
 	public static final String DNE_EVIDENCE_LEFT_OUT = "dne.evidence.leftOut";
+
+	/** {@link #getCode()}: in the place of {@link #DNE_EVIDENCE_LEFT_OUT} where the evidence is entered with the first calculation, see
+	 * {@link FileEvidence#whenEntered(java.util.List)} (#4119). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EVIDENCE_ENTERED = "dne.evidence.entered";
+
+	/** {@link #getCode()}: nodes of a .dne file have evidence that can't be used, such as a number outside all ranges (#4119).
+	 * Arguments: number of nodes, the nodes with their evidence (joined). */
+	public static final String DNE_EVIDENCE_NOT_USED = "dne.evidence.notUsed";
 
 	/** {@link #getCode()}: HUGIN-specific declarations (HR_...) of .net nodes were ignored (#120).
 	 * Arguments: number of nodes, the nodes (joined), the names of the declarations (joined). */
