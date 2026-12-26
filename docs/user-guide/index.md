@@ -11,6 +11,8 @@ How to use the UnBBayes editor, task by task. For a first tour, see
   approximate answers ([em português](../pt/nos-numericos.md)).
 - [MEBN tables in LPD 2](lpd2.md): the script language that counts parents and compares the counts
   ([em português](../pt/lpd2.md)).
+- [When nobody knows a link in MEBN](mebn-unknown-links.md): what counts when no finding says, for example, where a flight goes
+  ([em português](../pt/mebn-ligacoes-desconhecidas.md)).
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
 - [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the

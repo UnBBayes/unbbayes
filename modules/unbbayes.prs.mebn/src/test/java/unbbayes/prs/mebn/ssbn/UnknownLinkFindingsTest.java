@@ -54,11 +54,19 @@ public class UnknownLinkFindingsTest extends NumberTestModel {
 	@Test
 	public void aConditionThatIsWrittenTwiceChangesNothing() throws Exception {
 		model(false);
-		answers(.7 * WINDY + .3 * CALM);
+		answers(.59); // on the guide's page, by hand .7 * .8 + .3 * .1
 		flight.link("a", "Goal", "f");
 		answers(.7 * WINDY + .3 * CALM);
 		flight.linkReversed("a", "Goal", "f");
 		answers(.7 * WINDY + .3 * CALM);
+	}
+
+	/** The guide's page has this number too. */
+	@Test
+	public void withoutATableEachAirportCountsTheSame() throws Exception {
+		model(false);
+		goal.setTableFunction("");
+		answers(.45);
 	}
 
 	@Test

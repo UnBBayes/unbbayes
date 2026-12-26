@@ -1,0 +1,35 @@
+{
+ "entities": {
+  "town": [
+   "T1",
+   "T2"
+  ],
+  "house": [
+   "H1"
+  ]
+ },
+ "relations": {
+  "house.town_id": []
+ },
+ "subclasses": {},
+ "states": {
+  "order": [
+   "town.size",
+   "house.garden",
+   "house.price"
+  ],
+  "values": {
+   "town.size": [
+    0,
+    1
+   ],
+   "house.garden": [
+    null
+   ],
+   "house.price": [
+    1
+   ]
+  }
+ },
+ "queries": []
+}

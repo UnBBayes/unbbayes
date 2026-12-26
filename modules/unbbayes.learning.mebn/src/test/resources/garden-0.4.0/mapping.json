@@ -1,0 +1,49 @@
+{
+ "schema": "mebn-learning-mapping/1",
+ "entity_types": {
+  "town": "town",
+  "house": "house"
+ },
+ "attributes": {
+  "town.size": {
+   "written": "town__size",
+   "states": [
+    {
+     "written": "big",
+     "value": "big"
+    },
+    {
+     "written": "small",
+     "value": "small"
+    }
+   ]
+  },
+  "house.price": {
+   "written": "house__price",
+   "states": [
+    {
+     "written": "high",
+     "value": "high"
+    },
+    {
+     "written": "low",
+     "value": "low"
+    }
+   ]
+  },
+  "house.garden": {
+   "written": "house__garden",
+   "states": [
+    {
+     "written": "no",
+     "value": "no"
+    },
+    {
+     "written": "yes",
+     "value": "yes"
+    }
+   ]
+  }
+ },
+ "relations": {"house.town_id": "house__town_id"}
+}
