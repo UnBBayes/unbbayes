@@ -134,7 +134,9 @@ public class NumbersAreRefusedTest {
 			if (generate != null) {
 				generators++;
 				// Laskey's checks while it starts, because the model comes from there
-				if (!generate.contains("NumberNotAnsweredException.check(") && !generate.contains("enerateSSBN(")
+				// a plug-in that hands the question to another generator has to refuse it first, because Laskey's answers
+				String handsOn = path.toString().replace('\\', '/').contains("/unbbayes.prs.mebn/src/") ? "enerateSSBN(" : "super.generateSSBN(";
+				if (!generate.contains("NumberNotAnsweredException.check(") && !generate.contains(handsOn)
 						&& !name.equals("LaskeySSBNGenerator.java")) {
 					forgetful.add(name);
 				}
