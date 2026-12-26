@@ -2027,7 +2027,7 @@ public class GraphPane extends UCanvas {
 				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
-			tellMarked();
+			showInNumbers();
 		}
 	}
 
@@ -2048,7 +2048,7 @@ public class GraphPane extends UCanvas {
 				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
-			tellMarked();
+			showInNumbers();
 		}
 	}
 
@@ -2162,13 +2162,13 @@ public class GraphPane extends UCanvas {
 	private boolean record(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
 			UnaryOperator<CaseLines> renaming) {
 		boolean stays = addToHistory(edit, burstKey, parts, renaming);
-		tellMarked(); // a marked node may have gone away, or have another name
+		showInNumbers(); // a marked node may have gone away, or have another name
 		return stays;
 	}
 
-	private void tellMarked() {
+	private void showInNumbers() {
 		if (numbers != null) {
-			numbers.tellMarked();
+			numbers.networkChanged();
 		}
 	}
 
@@ -2213,7 +2213,7 @@ public class GraphPane extends UCanvas {
 			UndoableEdit edit = change.apply(afterUndoOrRedo);
 			if (edit != null) {
 				undoManager.addEdit(edit);
-				tellMarked();
+				showInNumbers();
 			}
 			return null;
 		} catch (NumericModelException e) {
@@ -2546,7 +2546,7 @@ public class GraphPane extends UCanvas {
 			}
 			update();
 			refreshTablePanel();
-			tellMarked(); // the assistant undoes steps without this canvas
+			showInNumbers(); // the assistant undoes steps without this canvas
 			repaint();
 		}
 	};

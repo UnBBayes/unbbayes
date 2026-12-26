@@ -465,6 +465,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 
 			rememberEditDividerLocation();
@@ -491,6 +492,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 			
 			rememberEditDividerLocation();
