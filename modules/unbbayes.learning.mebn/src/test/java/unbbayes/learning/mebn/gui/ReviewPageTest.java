@@ -922,8 +922,8 @@ public class ReviewPageTest {
 	/** Somebody who only gets the file learns nowhere else that an older plug-in opens it, but can't answer (#3684). */
 	@Test
 	public void theWindowSaysWhichPluginOpensTheModel() throws Exception {
-		assertEquals("To open this model, you need the MEBN plug-in 1.25.0 or later.", words("town", Locale.US).opensWith());
-		assertEquals("Para abrir este modelo, é preciso o plug-in MEBN 1.25.0 ou mais novo.", words("town", new Locale("pt", "BR")).opensWith());
+		assertEquals("On another computer, this model needs the MEBN plug-in 1.25.0 or later.", words("town", Locale.US).opensWith());
+		assertEquals("Em outro computador, este modelo precisa do plug-in MEBN 1.25.0 ou mais novo.", words("town", new Locale("pt", "BR")).opensWith());
 		assertNull(words("factory", Locale.US).opensWith());
 		for (final String run : new String[] { "town", "factory" }) {
 			final File dir = copy(run);
@@ -945,7 +945,7 @@ public class ReviewPageTest {
 						w.show(m.getPath().steps().get(4));
 						Component needs = Ui.named(w, "opensWith"), save = Ui.named(w, "save");
 						if (run.equals("town")) {
-							assertEquals("To open this model, you need the MEBN plug-in 1.25.0 or later.", ((JLabel) needs).getText());
+							assertEquals("On another computer, this model needs the MEBN plug-in 1.25.0 or later.", ((JLabel) needs).getText());
 							assertSame("beside the buttons", save.getParent(), needs.getParent().getParent());
 						} else {
 							assertNotNull(save);

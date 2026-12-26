@@ -27,6 +27,10 @@ Uma máquina trabalha com uma **carga**, em geral perto de 60 kW. Quanto mais ca
 | Temperatura | um número, de 0 a 200 °C | com defeito: em torno de 95, desvio padrão 10. Senão, 40 mais metade da carga, desvio padrão 5 |
 | Alarme | ligado, desligado | ligado de 90 °C para cima |
 
+**A rede pronta vem com o UnBBayes,** se você quiser vê-la antes ou pular a montagem: escolha **Arquivo > Abrir exemplo...**, selecione
+*Temperatura de uma máquina* e clique em **Abrir**. Os nomes dos nós ali estão em inglês, como `Load` para a carga. A
+[seção 8](#8-pergunte) faz perguntas a ela.
+
 ## 1. Faça de Carga um número
 
 1. Escolha **Arquivo > Novo... > BN**. Uma rede vazia abre no modo de edição.

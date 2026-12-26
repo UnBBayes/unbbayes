@@ -1097,6 +1097,37 @@ public class LearningWindowTest {
 		}
 	}
 
+	/** Only the user's own tables need the newer program: a check of the learner still starts with 0.3.1 (reviewer on #4082). */
+	@Test
+	public void anOlderProgramStillChecksTheLearner() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		olderProgram("0.3.1");
+		RunModel m = new RunModel(LearningPaths.CHECK, "vehicle");
+		LearnRun run = new LearnRun(m, request("checked"), new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false),
+				new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
+		startAndWait(run);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertFalse(RunModel.TOO_OLD.equals(m.getReason()));
+				assertTrue(m.getLines().toString(), m.getLines().get(0).contains(" e2e "));
+				return null;
+			}
+		});
+	}
+
+	private static void startAndWait(final LearnRun run) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				run.start();
+				return null;
+			}
+		});
+		long deadline = System.currentTimeMillis() + 30000;
+		while (LearnRun.going(run.getDir()) != null && System.currentTimeMillis() < deadline) {
+			Thread.sleep(20);
+		}
+	}
+
 	/** A run in the list opens with any program, so <i>Run again</i> and <i>Remove this arc</i> could still start an older one. */
 	@Test
 	public void anOlderProgramIsNotStartedOnTables() throws Exception {
@@ -1107,16 +1138,7 @@ public class LearningWindowTest {
 			RunModel m = new RunModel(LearningPaths.OWN_DATA, "tables");
 			LearnRun run = new LearnRun(m, new OwnDataRequest(tmp.newFolder(), tmp.newFile(), LearnSettings.USUAL, true, new File(tmp.getRoot(), "learned-" + version)),
 					new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false), installer);
-			onSwing(new Callable<Void>() {
-				public Void call() {
-					run.start();
-					return null;
-				}
-			});
-			long deadline = System.currentTimeMillis() + 30000;
-			while (LearnRun.going(run.getDir()) != null && System.currentTimeMillis() < deadline) {
-				Thread.sleep(20);
-			}
+			startAndWait(run);
 			onSwing(new Callable<Void>() {
 				public Void call() {
 					assertEquals(version, version.equals("0.3.1"), RunModel.TOO_OLD.equals(m.getReason()));

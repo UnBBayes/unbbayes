@@ -1007,7 +1007,7 @@ public class Resources extends ListResourceBundle {
 			{ "review.save.kind", "MEBN model (*.ubf)" },
 			{ "review.save.done", "Saved as {0}" },
 			{ "review.save.failed", "Couldn''t save {0}: {1}" },
-			{ "review.opensWith", "To open this model, you need the MEBN plug-in 1.25.0 or later." },
+			{ "review.opensWith", "On another computer, this model needs the MEBN plug-in 1.25.0 or later." },
 			{ "review.open", "Open in the MEBN editor" },
 			{ "review.ask", "Ask a question" },
 			{ "review.unreadable", "This run''s model can''t be shown. {0}" },

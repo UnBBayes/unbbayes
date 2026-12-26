@@ -1561,6 +1561,84 @@ public class NumberEditingTest {
 		}
 	}
 
+	/** A sentence that appeared while somebody typed was half out of view (#4086). */
+	@Test
+	public void thePanelMakesRoomForASentence() throws Exception {
+		JSplitPane split = heatWithTwoLines();
+		int before = split.getDividerLocation();
+		assertFalse(find("curvesPart").isVisible());
+
+		type("FIRST", "40 + 0.5 * Load"); // the picture has a sentence more
+		settle();
+		assertTrue(find("curvesPart").isVisible());
+		assertTrue(before + " to " + split.getDividerLocation(), split.getDividerLocation() > before);
+		assertInView(split);
+
+		type("FIRST", "40 + 0.5 * Laod"); // the line at the top says more
+		settle();
+		assertTrue(text("distributionTitle").startsWith("!"));
+		assertInView(split);
+		int most = split.getDividerLocation();
+
+		type("FIRST", "9"); // all is well again, and the network doesn't jump
+		settle();
+		assertFalse(find("curvesPart").isVisible());
+		assertEquals(most, split.getDividerLocation());
+	}
+
+	/** Who drags the divider up wants to see the network, so it stays there until the panel is taller than it was then. */
+	@Test
+	public void aDividerThatWasDraggedUpStays() throws Exception {
+		JSplitPane split = heatWithTwoLines();
+		type("FIRST", "94"); // the picture has a sentence
+		settle();
+		split.setDividerLocation(80);
+		for (String average : new String[] { "9", "94", "94.5", "9" }) { // the sentence goes away and comes back
+			type("FIRST", average);
+			settle();
+			assertEquals(average, 80, split.getDividerLocation());
+		}
+
+		split.setDividerLocation(90); // now without the sentence
+		type("FIRST", "40 + 0.5 * Load");
+		settle();
+		assertInView(split);
+	}
+
+	/** Shows a number that depends on <i>Load</i> and has two lines. */
+	private JSplitPane heatWithTwoLines() throws Exception {
+		window.setSize(1100, 900);
+		layOut(window);
+		ProbabilisticNode load = load("normal(70, 5)");
+		ProbabilisticNode heat = (ProbabilisticNode) add(new ProbabilisticNode(), "Heat", "on", "off");
+		net.addEdge(new Edge(load, heat));
+		pane.update();
+		select("Heat");
+		choose(1);
+		type("FIRST", "95");
+		type("SECOND", "5");
+		press("addCase");
+		type("FIRST", "9"); // the picture shows the whole scale
+		settle();
+		JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, find("FIRST"));
+		assertInView(split);
+		return split;
+	}
+
+	/** Lets the window find its places, and what waits for them happen; twice, because a sentence gets its lines from its width. */
+	private void settle() {
+		for (int i = 0; i < 2; i++) {
+			layOut(window);
+			handleWaiting();
+		}
+	}
+
+	private static void assertInView(JSplitPane split) {
+		int wanted = split.getTopComponent().getPreferredSize().height;
+		assertTrue(wanted + " fits in half of the window", wanted < 450);
+		assertTrue(wanted + " in " + split.getDividerLocation(), split.getDividerLocation() >= wanted);
+	}
+
 	/** Such as a node of the plug-in <i>Most likely combination</i>. */
 	private static final class NodeOfAPlugin extends ProbabilisticNode implements IPluginNode {
 		private static final long serialVersionUID = 1L;

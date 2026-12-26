@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -81,7 +81,12 @@ public final class WindowAnswer {
 	/** the calculation with {@link #observed}; null without an observation, or if the shown beliefs don't count it */
 	private volatile ObservedNumbers onCopy;
 	private volatile Runnable listener;
-	private ExecutorService thread;
+	private Executor thread;
+
+	/** For tests that decide when the slow numbers are calculated. */
+	void setThread(Executor thread) {
+		this.thread = thread;
+	}
 
 	/** @param listener called on the interface thread when a number that takes longer is ready; null for none */
 	void setListener(Runnable listener) {
@@ -197,9 +202,9 @@ public final class WindowAnswer {
 		Map<Node, NumberAnswer> found = Collections.synchronizedMap(new IdentityHashMap<Node, NumberAnswer>());
 		Map<Node, Boolean> close = new IdentityHashMap<Node, Boolean>();
 		Map<Node, NumericSummary> all = new IdentityHashMap<Node, NumericSummary>();
+		Map<ProbabilisticNode, NumericSummary> later = new LinkedHashMap<ProbabilisticNode, NumericSummary>();
 		if (anyNumberIn(network)) {
 			boolean utilities = !AnswerPrecision.ofUtilities(network, observed).isExact();
-			Map<ProbabilisticNode, NumericSummary> later = new LinkedHashMap<ProbabilisticNode, NumericSummary>();
 			long combinations = 0;
 			for (Node node : network.getNodes()) {
 				close.put(node, node instanceof UtilityNode || node instanceof DecisionNode ? utilities
@@ -224,13 +229,13 @@ public final class WindowAnswer {
 					}
 				}
 			}
-			if (!later.isEmpty()) {
-				calculateLater(later, found);
-			}
 		}
 		numbers = found;
 		approximate = close;
 		summaries = all;
+		if (!later.isEmpty()) {
+			calculateLater(later, found); // last: the other thread takes an answer that isn't stored yet for an old one, and drops it (#4089)
+		}
 	}
 
 	private NumericSummary summary(ProbabilisticNode number) {
@@ -303,17 +308,22 @@ public final class WindowAnswer {
 		}));
 	}
 
+	/** Also for the answer without evidence: the picture of a number that was observed shows it (#4089). */
 	private void publish(Map<Node, NumberAnswer> found, Node number, Supplier<NumberAnswer> work) {
-		if (found != numbers && found != numbersBefore) {
+		if (!isShown(found)) {
 			return; // there is a newer answer
 		}
 		found.put(number, work.get());
 		SwingUtilities.invokeLater(() -> {
 			Runnable told = listener;
-			if (found == numbers && told != null) {
+			if (isShown(found) && told != null) {
 				told.run();
 			}
 		});
+	}
+
+	private boolean isShown(Map<Node, NumberAnswer> found) {
+		return found == numbers || found == numbersBefore;
 	}
 
 	/** @return what is believed about a number; null for another node, and while it is calculated */
