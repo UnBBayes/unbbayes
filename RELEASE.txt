@@ -60,6 +60,7 @@ Number	Request ID	Summary
 26	4084		Back in edit mode after Compile, the panel shows the node that is selected. Before, if another node was clicked in the compiled window, its name stood above the table of the node from before, so numbers typed there changed the wrong node. Clicking the node again didn't help.
 27	4118		A Netica file (.dne) whose node has both names for its states and number ranges opens with the right states and answers. Before, such a node got its states twice, and the answers of the nodes below it could be wrong, without a warning. All earlier versions are affected: 4.52.2 and 4.49.0 were tried, and the fault is probably there since 2009. Open such a file again from the original: a network that was saved from it in another format keeps the wrong table. A message names the nodes whose ranges are left out. Limits such as 1e+06 are read as one number; before, the + cut them in two. So a node with ranges only could also get too many states, and the answers of the nodes below it could be wrong.
 28	4118		When a Netica file has evidence, a message names its nodes. UnBBayes doesn't read this evidence, and it didn't say so.
+29	4130		In a network window, the keyboard stays where you type when the drawing area below scrolls or gets another height. It went to the drawing area, so the next Backspace or Delete deleted the selected node together with its table. Undo brought it back.
 
 KNOWN LIMITS
 - 2803: an UnBBayes before 4.53.0 opens a file with numbers as a network with states, and loses the numbers if it saves it.

@@ -317,3 +317,7 @@ calculated table can't be typed over. If you cut a node with a table of your own
 the calculation steps that the table was filled in for. If it can't, the node isn't pasted, and the window says why.
 
 changes.xml: The network window keeps calculated tables up to date after each edit, or refuses the edit and says why.
+==== release-notes/unbbayes/4130.fix.md
+In a network window, the keyboard stays where you type when the drawing area below scrolls or gets another height. It went to the drawing area, so the next Backspace or Delete deleted the selected node together with its table. Undo brought it back.
+
+changes.xml: In a network window, the keyboard stays where you type when the drawing area scrolls. Before, the next Backspace or Delete could delete the selected node.
