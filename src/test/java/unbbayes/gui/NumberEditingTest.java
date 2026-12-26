@@ -7,27 +7,40 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.ActionListener;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
+import javax.swing.JList;
+import javax.swing.JRootPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.text.JTextComponent;
 
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.Before;
@@ -36,6 +49,7 @@ import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Shape;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
@@ -546,17 +560,243 @@ public class NumberEditingTest {
 		return load;
 	}
 
-	/** What lines can't show comes with <i>As text</i>; until then such a number is shown as its table, and can still get states. */
+	private JTextArea area() {
+		return (JTextArea) find("TEXT");
+	}
+
+	private void typeText(String text) {
+		area().setText(text);
+		area().getActionMap().get("apply").actionPerformed(null);
+	}
+
+	/** Until there were texts, such a number had its table here. */
 	@Test
-	public void aDistributionThatLinesCannotShowIsShownAsATable() throws Exception {
+	public void aDistributionThatLinesCannotShowIsAText() throws Exception {
 		ProbabilisticNode load = load("case { Hot = yes or Hot = no -> normal(1, 1); else -> normal(0, 1) }");
 		assertNull(find("FIRST"));
-		assertNotNull(find("calculatedLine"));
-		assertEquals(1, numbers().getValues().getSelectedIndex());
+		assertNull(find("calculatedLine"));
+		assertEquals("case {\n  Hot = yes or Hot = no -> normal(mean: 1, sd: 1);\n  else -> normal(mean: 0, sd: 1)\n}", area().getText());
+		assertFalse(find("asLines").isEnabled());
+		assertEquals("The lines are off, because they can't show \u201cor\u201d.", text("distributionHint"));
+		typeText(area().getText().replace(" or Hot = no", ""));
+		assertEquals("Real case { Hot = yes -> normal(mean: 1, sd: 1); else -> normal(mean: 0, sd: 1) }", type(load));
+		assertEquals(" ", text("distributionHint"));
+		press("asLines");
+		assertEquals("1", text("FIRST"));
+		assertEquals("0", text("FIRST1"));
 		choose(0);
 		assertEquals(1, questions.size());
 		assertEquals("states", type(load));
 		assertEquals("a column for each state of Hot", 4, table(load).tableSize());
+	}
+
+	/** Looking at the other side changes nothing, and the choice stays with the node. */
+	@Test
+	public void theTextIsTheSameDistribution() throws Exception {
+		ProbabilisticNode load = load("case { Hot = yes -> normal(1, 1); else -> normal(0, 1) }");
+		String before = all();
+		boolean undo = pane.canUndo();
+		press("asText");
+		assertNull(find("FIRST"));
+		assertEquals(before, all());
+		assertEquals("no step to undo", undo, pane.canUndo());
+		typeText("normal(3, 2)");
+		assertEquals("Real normal(mean: 3, sd: 2)", type(load));
+		assertEquals("normal(mean: 3, sd: 2)", area().getText());
+		select("Hot");
+		select("Load");
+		assertEquals("normal(mean: 3, sd: 2)", area().getText());
+		pane.undo();
+		assertEquals(before, all());
+		assertTrue(area().getText().startsWith("case {\n  Hot = yes"));
+		press("asLines");
+		assertEquals("1", text("FIRST"));
+		assertNothingAsked();
+	}
+
+	/** The text stays with its node while the network keeps the last good numbers. */
+	@Test
+	public void aWrongTextStaysAndSaysWhere() throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		String before = type(load);
+		press("asText");
+		typeText("case { Hot = yse -> normal(1, 1); else -> normal(0, 1) }");
+		assertEquals("! Hot has no state called yse.", text("distributionTitle"));
+		assertEquals(before, type(load));
+		assertFalse(find("asLines").isEnabled());
+		assertNotNull(((JComponent) SwingUtilities.getAncestorOfClass(JScrollPane.class, area())).getClientProperty("JComponent.outline"));
+		select("Hot");
+		select("Load");
+		assertTrue(area().getText().contains("yse"));
+		assertTrue(numbers().showsUnfinished());
+		assertEquals("the caret is at the word", 13, area().getCaretPosition());
+		press("distributionCorrect");
+		assertTrue(type(load).contains("Hot = yes -> normal(mean: 1, sd: 1)"));
+		assertTrue(find("asLines").isEnabled());
+		typeText("normal(1, 1");
+		assertEquals("! Something is missing at the end of the text.", text("distributionTitle"));
+		typeText("normal(Hto, 1)");
+		assertEquals("Hto isn't a node that Load depends on. The text can use: Hot. Compiling waits until it is right.", text("distributionSentence"));
+	}
+
+	private int[] underlined() {
+		return Arrays.stream(area().getHighlighter().getHighlights()).flatMapToInt(each -> IntStream.of(each.getStartOffset(), each.getEndOffset()))
+				.toArray();
+	}
+
+	/** What ⌘Z or Ctrl+Z does while the text has the focus: null if it isn't the text's own key now. */
+	private ActionListener inText(EditMenu.Command command) {
+		return area().getActionForKeyStroke(command.getAccelerator());
+	}
+
+	@Test
+	public void theWrongPartOfTheTextIsUnderlined() throws Exception {
+		load("normal(1, 1)");
+		press("asText");
+		assertArrayEquals(new int[0], underlined());
+		typeText("case { Hot = yse -> normal(1, 1); else -> normal(0, 1) }");
+		assertArrayEquals(new int[] {13, 16}, underlined());
+		typeText("normal(1) + ) 1\n+ 2");
+		assertEquals("to the end of the line", 15, underlined()[1]);
+		typeText("\n  normal(1, 1");
+		assertArrayEquals("the last word, also after empty space", new int[] {13, 14}, underlined());
+		typeText("normal(1, 1)");
+		assertArrayEquals(new int[0], underlined());
+	}
+
+	@Test
+	public void typingInTheTextIsTakenBackBeforeTheNetwork() throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		press("asText");
+		typeText("normal(2, 1)");
+		assertNull("a text that is used has no steps; the key is the network's", inText(EditMenu.Command.UNDO));
+		String used = area().getText();
+		area().setCaretPosition(used.length());
+		write(area(), " one two");
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		assertEquals("a word at once", used + " one ", area().getText());
+		assertNull("nobody typed, so no names", names());
+		area().getActionMap().get("apply").actionPerformed(null);
+		assertEquals("it can't be read, and stays", used + " one ", area().getText());
+		assertTrue(type(load).contains("mean: 2"));
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		assertEquals("also after it was said to be wrong", used, area().getText());
+		assertNull(inText(EditMenu.Command.UNDO));
+		for (int i = 0; i < 3; i++) {
+			inText(EditMenu.Command.REDO).actionPerformed(null);
+		}
+		assertEquals(used + " one two", area().getText());
+		assertNull(inText(EditMenu.Command.REDO));
+		area().select(0, area().getText().length());
+		write(area(), "xy");
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		assertEquals("what is replaced comes back in one step", used + " one two", area().getText());
+		assertTrue("the network didn't change", type(load).contains("mean: 2"));
+	}
+
+	@Test
+	public void thePanelFollowsTheCaret() throws Exception {
+		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
+		press("asText");
+		JViewport seen = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class,
+				SwingUtilities.getAncestorOfClass(JScrollPane.class, area()));
+		JComponent inside = (JComponent) seen.getView();
+		seen.getParent().setSize(700, 120); // lower than the text
+		layOut(seen.getParent());
+		layOut(seen.getParent());
+		area().setCaretPosition(0);
+		area().setCaretPosition(area().getText().length());
+		Rectangle caret = SwingUtilities.convertRectangle(area(), area().modelToView(area().getCaretPosition()), inside);
+		assertTrue(seen.getViewRect() + " " + caret, seen.getViewRect().y > 0
+				&& caret.y >= seen.getViewRect().y && caret.y + caret.height <= seen.getViewRect().y + seen.getViewRect().height);
+	}
+
+	private JList<?> names() {
+		return (JList<?>) find(window.getRootPane().getLayeredPane(), "names");
+	}
+
+	/** Types each letter, as the keyboard does. */
+	private static void write(JTextComponent field, String text) {
+		for (String letter : text.split("")) {
+			field.replaceSelection(letter);
+		}
+	}
+
+	private static boolean key(Component field, int code) {
+		KeyEvent event = new KeyEvent(field, KeyEvent.KEY_PRESSED, 0, 0, code, KeyEvent.CHAR_UNDEFINED);
+		for (KeyListener each : field.getKeyListeners()) {
+			each.keyPressed(event);
+		}
+		return event.isConsumed();
+	}
+
+	@Test
+	public void namesAreOfferedInTheWindow() throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		press("asText");
+		area().setText("");
+		assertNull("only typing opens it", names());
+		write(area(), "case { h");
+		assertEquals(1, names().getModel().getSize());
+		assertEquals("a screen reader hears it from the field", "Names that fit: Hot, 1 of 1", area().getAccessibleContext().getAccessibleDescription());
+		assertTrue("Enter puts the name in", key(area(), KeyEvent.VK_ENTER));
+		assertNull(names());
+		assertEquals("case { Hot", area().getText());
+		write(area(), " = ");
+		write(area(), "y");
+		assertFalse("Swing leaves Tab to the list", area().getFocusTraversalKeysEnabled());
+		assertTrue("Tab too", key(area(), KeyEvent.VK_TAB));
+		assertEquals("case { Hot = yes", area().getText());
+		assertTrue(area().getFocusTraversalKeysEnabled());
+		assertFalse("without a list the keys do what they always do", key(area(), KeyEvent.VK_TAB));
+		write(area(), " -> normal(1, 1); else -> normal(5, 1) } // n");
+		assertNull("nothing begins like that", names());
+		area().setText("case { ");
+		write(area(), "h");
+		assertTrue(key(area(), KeyEvent.VK_ESCAPE));
+		assertNull(names());
+		assertEquals("case { h", area().getText());
+		write(area(), "o");
+		assertNotNull("the next letter opens it again", names());
+		area().setCaretPosition(0);
+		assertNull("the caret went elsewhere", names());
+		area().setText("case { ");
+		write(area(), "hot");
+		typeText("case { Hot = yes -> normal(1, 1); else -> normal(5, 1) }");
+		assertTrue(type(load).contains("mean: 5"));
+	}
+
+	@Test
+	public void theListGoesAwayWithoutAKey() {
+		CaseLines lines = CaseLines.starting(Locale.ENGLISH).withParents(Arrays.asList(CaseLines.Parent.number("Load", null, NumericType.REAL),
+				CaseLines.Parent.number("Load_2", null, NumericType.REAL)));
+		JRootPane root = new JRootPane();
+		JTextArea field = new JTextArea();
+		root.getContentPane().add(field);
+		NamesList.offer(field, (typed, caret) -> lines.getNames(CaseLines.Field.TEXT, typed, caret));
+		write(field, "loa");
+		assertTrue(key(field, KeyEvent.VK_ENTER));
+		assertEquals("Load", field.getText());
+		field.setText("");
+		write(field, "Load");
+		assertNotNull("Load_2 fits too", find(root.getLayeredPane(), "names"));
+		assertFalse("the first one is there, so Enter starts a new line at once", key(field, KeyEvent.VK_ENTER));
+		assertNull(find(root.getLayeredPane(), "names"));
+		write(field, " + l");
+		Component list = find(root.getLayeredPane(), "names");
+		click(list);
+		assertNotNull("a click on the list itself isn't one elsewhere", find(root.getLayeredPane(), "names"));
+		click(root.getContentPane());
+		assertNull("an empty place", find(root.getLayeredPane(), "names"));
+	}
+
+	/** Swing's own listeners for the whole program hear of it, as of a real click; the component doesn't. */
+	private static void click(Component at) {
+		MouseEvent press = new MouseEvent(at, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false);
+		for (AWTEventListener each : Toolkit.getDefaultToolkit().getAWTEventListeners(AWTEvent.MOUSE_EVENT_MASK)) {
+			each.eventDispatched(press);
+		}
 	}
 
 	private void press(String button) {
