@@ -856,12 +856,23 @@ class DistributionPanel extends JPanel {
 		closed = true;
 	}
 
+	/** @return whether the line names something that went away, and can go too; the last one is always needed */
+	private boolean canRemove(Mistake mistake) {
+		return !lines.isText() && mistake.getProblem().isAboutNodesAbove() && mistake.getLine() < lines.getLineCount() - 1;
+	}
+
 	/** Puts in what the button of the title line says. */
 	private void correct() {
 		commit();
 		List<Mistake> mistakes = lines.getMistakes();
-		if (!mistakes.isEmpty() && mistakes.get(0).getCorrected() != null) {
-			Mistake mistake = mistakes.get(0);
+		if (mistakes.isEmpty()) {
+			return;
+		}
+		Mistake mistake = mistakes.get(0);
+		if (mistake.getCorrected() == null && canRemove(mistake)) {
+			changed(lines.withoutLine(mistake.getLine()), null);
+			getWrongField().requestFocusInWindow();
+		} else if (mistake.getCorrected() != null) {
 			changed(lines.with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField());
 			getWrongField(mistake).requestFocusInWindow();
 		}
@@ -901,8 +912,9 @@ class DistributionPanel extends JPanel {
 			}
 		}
 		String use = mistakes.isEmpty() ? null : mistakes.get(0).getUse();
-		correct.setVisible(use != null);
-		correct.setText(use == null ? "" : GraphPane.text("distributionUse", use));
+		boolean remove = use == null && !mistakes.isEmpty() && canRemove(mistakes.get(0));
+		correct.setVisible(use != null || remove);
+		correct.setText(remove ? word("distributionRemove") : use == null ? "" : GraphPane.text("distributionUse", use));
 		boolean linesPossible = lines.asLines() != null;
 		asLines.setEnabled(linesPossible);
 		asLines.setToolTipText(linesPossible || lines.getObstacle() != null ? null : word("distributionAsNeedsRight"));
@@ -949,15 +961,26 @@ class DistributionPanel extends JPanel {
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
 		title.setForeground(wrong ? CanvasPalette.current().warning() : null); // null is the colour of the panel
 		title.setFont(getFont().deriveFont(wrong ? Font.BOLD : Font.PLAIN));
-		hint.setText(rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting")
-				: lines.isText() ? aboutText() : " ");
+		String unused = aboutUnused();
+		String first = rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting")
+				: lines.isText() ? aboutText() : " ";
+		hint.setText((unused + " " + first).trim().isEmpty() ? " " : (unused + " " + first).trim());
+		hint.setToolTipText(unused.isEmpty() ? null : hint.getText()); // it can be longer than a narrow window
 		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
 		String[] most = unknown ? null : lines.getTwoInThree(about);
 		sentence.setText(names != null ? names : wrong ? word("distributionUnused") : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
 	}
 
-	/** @return what a formula can use, if a name in it is wrong; else null */
+	/** @return that a node above isn't used yet, so that nobody wonders why its arc changes nothing; else an empty text */
+	private String aboutUnused() {
+		List<String> unused = lines.getUnused();
+		return unused.isEmpty() ? "" : unused.size() == 1 ? GraphPane.text("distributionNotUsedYet", unused.get(0))
+				: GraphPane.text("distributionSeveralNotUsedYet", String.join(", ", unused.subList(0, Math.min(NAMED_NODES, unused.size())))
+						+ (unused.size() > NAMED_NODES ? " \u2026" : ""));
+	}
+
+	/** @return which name in a formula is wrong, and which ones it can use, if there are any; else null */
 	private String aboutNames(Mistake mistake) {
 		if (mistake.getProblem() != Problem.UNKNOWN_NAME) {
 			return null;
@@ -965,7 +988,8 @@ class DistributionPanel extends JPanel {
 		List<String> names = new ArrayList<String>();
 		lines.getParents().stream().filter(each -> lines.isText() || each.isNumber()).limit(NAMED_NODES)
 				.forEach(each -> names.add(each.getName()));
-		return names.isEmpty() ? null : GraphPane.text(lines.isText() ? "distributionNamesText" : "distributionNames",
+		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner.get())
+				: GraphPane.text(lines.isText() ? "distributionNamesText" : "distributionNames",
 				mistake.getAbout().get(0), owner.get(), String.join(", ", names));
 	}
 

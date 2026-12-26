@@ -297,10 +297,10 @@ public class NumericNodeEditsTest {
 		String before = all(net);
 		select("Hot");
 		shown().setValueAt("no", 0, 0);
-		assertRefused(before, "Nothing was changed: With this change, the table of Temp couldn't be calculated.");
+		assertRefused(before, "Nothing was changed: Two states of Hot can't have the same name, because the distribution of Temp names them.");
 		select("Alarm");
 		shown().setValueAt("off", 0, 0);
-		assertRefused(before, "Nothing was changed: With this change, the table of Alarm couldn't be calculated.");
+		assertRefused(before, "Nothing was changed: Two states of Alarm can't have the same name, because the distribution of Alarm names them.");
 		select("Spare");
 		shown().setValueAt("no", 0, 0);
 		assertOneStep(before); // no distribution uses it: as before

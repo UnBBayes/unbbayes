@@ -31,6 +31,7 @@ public final class BinsFromCopy {
 	private final Runnable refresh;
 	private final List<UndoableEdit> edits = new ArrayList<UndoableEdit>();
 	private final List<ProbabilisticNode> held = new ArrayList<ProbabilisticNode>();
+	private NumericModelException trouble;
 
 	/**
 	 * @param network where the nodes are pasted
@@ -51,6 +52,7 @@ public final class BinsFromCopy {
 	 */
 	public Node giveBack(SelectionSnapshot.Entry copied, List<Integer> staying) {
 		int before = edits.size();
+		trouble = null;
 		for (int i : staying) {
 			Node parent = copied.getParents().get(i);
 			NumericPart then = copied.getParentParts().get(i);
@@ -68,6 +70,11 @@ public final class BinsFromCopy {
 		return null;
 	}
 
+	/** @return which table couldn't be calculated with the bins from the copy the last time, or null if something else was in the way */
+	public NumericModelException getTrouble() {
+		return trouble;
+	}
+
 	private boolean giveBack(Node node, NumericPart then) {
 		NumericPart now = NumericNodes.part(node);
 		if (now == null || !now.isNumeric() || then == null || !then.isNumeric()
@@ -82,6 +89,7 @@ public final class BinsFromCopy {
 			return true;
 		} catch (NumericModelException e) { // for example, a child compares it with a number that isn't an edge of these bins
 			held.remove(held.size() - 1);
+			trouble = e;
 			return false;
 		}
 	}

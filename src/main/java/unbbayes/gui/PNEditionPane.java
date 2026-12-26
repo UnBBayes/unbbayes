@@ -189,6 +189,9 @@ public class PNEditionPane extends JPanel {
 		super();
 		this.netWindow = _netWindow;
 		this.numbers = new NumberEditing(_netWindow);
+		if (_netWindow.getGraphPane() != null) {
+			_netWindow.getGraphPane().setNumbers(numbers);
+		}
 		this.controller = _controller;
 		this.setLayout(new BorderLayout());
 		

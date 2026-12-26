@@ -191,6 +191,30 @@ public final class NumericNodes {
 		return parts;
 	}
 
+	/** Two states of a node have the same name now, so that a distribution can't tell them apart. */
+	public static final class SameStateNamesException extends NumericModelException {
+		private static final long serialVersionUID = 1L;
+
+		private final String user;
+		private final String node;
+
+		SameStateNamesException(Node user, Node node) {
+			super(user.getName() + ": " + node.getName() + " has two states with the same name.");
+			this.user = user.getName();
+			this.node = node.getName();
+		}
+
+		/** @return the node with the distribution; it can be the one with the states */
+		public String getUser() {
+			return user;
+		}
+
+		/** @return the node with the states */
+		public String getNode() {
+			return node;
+		}
+	}
+
 	/**
 	 * What follows from an edit of one node's name or states that didn't go through an action.
 	 * @param oldName the name before the edit
@@ -211,7 +235,7 @@ public final class NumericNodes {
 			users.add(0, node);
 			for (Node user : users) {
 				if (user == node ? part(node) != null : uses(user, node)) {
-					throw new NumericModelException(user.getName() + ": " + node.getName() + " has two states with the same name.");
+					throw new SameStateNamesException(user, node);
 				}
 			}
 		}
@@ -257,7 +281,7 @@ public final class NumericNodes {
 	}
 
 	/** @return the states that have another name now, matched by position; none if their number changed */
-	private static Map<String, String> newNames(List<String> before, Node node) {
+	public static Map<String, String> newNames(List<String> before, Node node) {
 		List<String> now = NetworkSession.states(node);
 		Map<String, String> names = new HashMap<String, String>();
 		for (int i = 0; now.size() == before.size() && !isNumber(node) && i < now.size(); i++) {

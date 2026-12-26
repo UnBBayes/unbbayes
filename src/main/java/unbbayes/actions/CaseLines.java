@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,8 +16,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import unbbayes.prs.bn.numeric.DistributionLine;
 import unbbayes.prs.bn.numeric.DistributionLine.Part;
@@ -97,7 +100,12 @@ public final class CaseLines {
 		/** a condition is about a state that the node doesn't have any more */
 		STATE_GONE,
 		/** a condition compares a node with states with a number, or the other way round */
-		OTHER_VALUES
+		OTHER_VALUES;
+
+		/** @return whether something above the number isn't there any more, or never was */
+		public boolean isAboutNodesAbove() {
+			return this == PARENT_GONE || this == STATE_GONE || this == OTHER_VALUES || this == UNKNOWN_NAME || this == HAS_STATES;
+		}
 	}
 
 	/** A node above the number: one with states, or another number. */
@@ -499,6 +507,12 @@ public final class CaseLines {
 		return new CaseLines(scale, part.getType().isWhole(), lines, copy(parents), locale);
 	}
 
+	/** @return the same as {@link #from}, but always as a text, also if it names something that isn't above the number any more */
+	public static CaseLines textFrom(NumericPart part, List<Parent> parents, Locale locale) {
+		String text = DistributionText.write(part.getDistribution());
+		return ofText(scale(part.getType(), locale), part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
+	}
+
 	/** @return the lines of a distribution; empty if lines can't show it */
 	private static List<Line> lines(NodeDistribution distribution, NumericType type, Locale locale) {
 		List<DistributionLine> shown = DistributionLine.of(distribution, type);
@@ -657,6 +671,83 @@ public final class CaseLines {
 	/** @return the same lines below these nodes: one was renamed, for example, or an arc was added */
 	public CaseLines withParents(List<Parent> now) {
 		return isText() ? textWith(scale, whole, copy(now)) : new CaseLines(scale, whole, lines, copy(now), locale);
+	}
+
+	/**
+	 * What the network can calculate with, until these lines are right again: a node or a state that they name went away. A line
+	 * that names it is left out. If the last line does, or the text, it gets the starting numbers of the scale.
+	 * Call it on lines that the network has, with the nodes that are above them now.
+	 * @return these lines if they name nothing that went away
+	 */
+	public CaseLines withoutWhatIsGone() {
+		Set<Integer> wrong = new TreeSet<Integer>();
+		getMistakes().stream().filter(each -> each.getProblem().isAboutNodesAbove()).forEach(each -> wrong.add(each.getLine()));
+		if (wrong.isEmpty()) {
+			return this;
+		}
+		List<Line> left = new ArrayList<Line>();
+		for (int i = 0; i < lines.size() - 1; i++) {
+			if (!isText() && !wrong.contains(i)) {
+				left.add(lines.get(i));
+			}
+		}
+		left.add(isText() || wrong.contains(lines.size() - 1) ? startingLine() : lines.get(lines.size() - 1));
+		return withLines(left);
+	}
+
+	/** @return whether the last line is the same in both, and not a text */
+	public boolean endsLike(CaseLines other) {
+		return !lines.isEmpty() && !other.lines.isEmpty() && lines.get(lines.size() - 1).equals(other.lines.get(other.lines.size() - 1));
+	}
+
+	/** For a scale without an end too, where a user would have to type the numbers. */
+	private Line startingLine() {
+		NumericType type = type();
+		double low = type.getLow();
+		double high = type.getHigh();
+		low = !Double.isInfinite(low) ? low : Double.isInfinite(high) ? 0 : high - 1;
+		high = !Double.isInfinite(high) ? high : low + 1;
+		String first = write(whole ? low : tidy(low / 2 + high / 2), locale);
+		String second = write(whole ? high : tidy(high / 5 - low / 5), locale);
+		return new Line(Collections.<Condition>emptyList(), whole ? Shape.UNIFORM : Shape.NORMAL, first, second, "");
+	}
+
+	/**
+	 * @param states the new name of each state of the node that gets one
+	 * @return these lines with another name for a node above, also where a formula or a text can't be read
+	 */
+	public CaseLines renamed(String oldName, String newName, Map<String, String> states) {
+		if (isText()) {
+			String typed = renamed(text.typed, oldName, newName, states);
+			return ofText(scale, whole, typed, renamed(text.read, oldName, newName, states), text.scale, parents, locale);
+		}
+		List<Line> changed = new ArrayList<Line>();
+		for (Line line : lines) {
+			List<Condition> when = new ArrayList<Condition>();
+			for (Condition each : line.when) {
+				when.add(!each.parent.equals(oldName) ? each
+						: new Condition(newName, each.relation, states.getOrDefault(each.state, each.state), each.low, each.high));
+			}
+			changed.add(new Line(when, line.shape, renamed(line.first, oldName, newName, states),
+					renamed(line.second, oldName, newName, states), renamed(line.read, oldName, newName, states)));
+		}
+		return withLines(changed);
+	}
+
+	private static String renamed(String typed, String oldName, String newName, Map<String, String> states) {
+		StringBuffer now = new StringBuffer();
+		Matcher word = WORDS.matcher(typed);
+		while (word.find()) {
+			String name = word.group(1) != null ? word.group(1) : word.group(2);
+			boolean call = word.group(1) != null && typed.substring(word.end()).trim().startsWith("(");
+			Matcher comparison = COMPARED.matcher(typed.substring(0, word.start()));
+			String compared = !comparison.find() ? null : comparison.group(1) != null ? comparison.group(1) : comparison.group(2);
+			String other = name == null || call ? null
+					: compared == null ? name.equals(oldName) ? written(newName) : null
+					: compared.equals(oldName) && states.containsKey(name) ? written(states.get(name)) : null;
+			word.appendReplacement(now, Matcher.quoteReplacement(other == null ? word.group() : other));
+		}
+		return word.appendTail(now).toString();
 	}
 
 	private CaseLines withLines(List<Line> changed) {
@@ -1168,6 +1259,27 @@ public final class CaseLines {
 	}
 
 	/** @return the first name in the formula that it can't use, or null */
+	/** @return the nodes above that no line, formula or text uses, in their order; empty while something is wrong */
+	public List<String> getUnused() {
+		if (!getMistakes().isEmpty()) {
+			return Collections.emptyList();
+		}
+		Set<String> used = new HashSet<String>();
+		toPart(null).getDistribution().getParents().forEach(each -> used.add(each.getName()));
+		return parents.stream().map(Parent::getName).filter(each -> !used.contains(each)).collect(Collectors.toList());
+	}
+
+	/** @return whether the engine has read the line with this name, so that the node was above it then */
+	private boolean hadName(int line, String name) {
+		Matcher words = WORDS.matcher(lines.get(line).read);
+		while (words.find()) {
+			if (name.equals(words.group(1)) || name.equals(words.group(2))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private Mistake mistakeInNames(int line, Field field, String text) {
 		for (Parent parent : parents) { // the long name instead of the short one
 			if (parent.isNumber() && parent.description != null && !parent.description.trim().isEmpty()
@@ -1190,7 +1302,7 @@ public final class CaseLines {
 				return new Mistake(line, field, Problem.HAS_STATES, name);
 			}
 			if (parent == null) {
-				if (parents.stream().noneMatch(Parent::isNumber)) {
+				if (parents.stream().noneMatch(Parent::isNumber) && !hadName(line, name)) {
 					return new Mistake(line, field, Problem.NOT_A_NUMBER); // no name would do
 				}
 				String close = closest(name);

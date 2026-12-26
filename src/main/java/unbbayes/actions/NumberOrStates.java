@@ -32,7 +32,7 @@ public final class NumberOrStates {
 	private NumberOrStates() {
 	}
 
-	/** @return the children whose distribution names this node; it can't change while they do */
+	/** @return the children whose distribution names this node; in the network window their lines are marked when it changes */
 	public static List<Node> usersOf(Node node) {
 		List<Node> users = new ArrayList<Node>();
 		for (Node child : node.getChildren()) {
@@ -116,12 +116,16 @@ public final class NumberOrStates {
 	}
 
 	/**
+	 * @param below the distributions below that name the node; they get another one that doesn't
 	 * @param name the step's name in the Edit menu
 	 * @param refresh run after each undo and redo; may be null
 	 * @return the step, already done
 	 * @throws NumericModelException if the tables can't be calculated; then nothing has changed
 	 */
-	public static UndoableEdit toNumber(Network network, ProbabilisticNode node, NumericPart part, String name, Runnable refresh) {
+	public static UndoableEdit toNumber(Network network, ProbabilisticNode node, NumericPart part, Map<ProbabilisticNode, NumericPart> below,
+			String name, Runnable refresh) {
+		Map<ProbabilisticNode, NumericPart> parts = new IdentityHashMap<ProbabilisticNode, NumericPart>(below);
+		parts.put(node, part);
 		NodeEdit.State before = NodeEdit.capture(network, node);
 		Map<ProbabilisticNode, double[]> averages = averages(node);
 		while (node.getStatesSize() > 1) {
@@ -130,14 +134,15 @@ public final class NumberOrStates {
 		write(averages, node);
 		UndoableEdit states = NodeEdit.between(before, name, null, refresh);
 		if (states == null) { // it had one state only
-			return NumericEdit.change(network, Collections.singletonMap(node, part), name, refresh);
+			return NumericEdit.change(network, parts, name, refresh);
 		}
-		return NumericNodes.follow(network, states, Collections.singletonMap(node, part), refresh);
+		return NumericNodes.follow(network, states, parts, refresh);
 	}
 
 	/** As {@link #toNumber}, the other way round. The table says that the first state is certain, as in a new node. */
-	public static UndoableEdit toStates(Network network, ProbabilisticNode node, List<String> states, String name, Runnable refresh) {
-		Map<ProbabilisticNode, NumericPart> none = new HashMap<ProbabilisticNode, NumericPart>();
+	public static UndoableEdit toStates(Network network, ProbabilisticNode node, List<String> states, Map<ProbabilisticNode, NumericPart> below,
+			String name, Runnable refresh) {
+		Map<ProbabilisticNode, NumericPart> none = new HashMap<ProbabilisticNode, NumericPart>(below);
 		none.put(node, null);
 		UndoableEdit ordinary = NumericEdit.change(network, none, name, refresh);
 		NodeEdit.State before = NodeEdit.capture(network, node);
