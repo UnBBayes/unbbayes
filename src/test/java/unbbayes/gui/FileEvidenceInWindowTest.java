@@ -1,0 +1,171 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.controller.SENController;
+import unbbayes.io.DneEvidenceTest;
+import unbbayes.io.DneIO;
+import unbbayes.io.LoadWarning;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
+
+/** The window enters the evidence of a Netica file with the first <i>Compile</i> (#4119). The values are by hand, see {@link DneEvidenceTest}. */
+public class FileEvidenceInWindowTest {
+
+	private NetworkWindow window;
+	private SENController sen;
+	private final List<String> messages = new ArrayList<String>();
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	private void open(String test, String treat, Step steps) throws Throwable {
+		File file = new File(folder.newFolder(), "test.dne");
+		Files.write(file.toPath(), DneEvidenceTest.network(DneEvidenceTest.diagram(test, treat)).getBytes(StandardCharsets.ISO_8859_1));
+		EdtTestSupport.runOnEdt(() -> {
+			window = (NetworkWindow) new NetworkWindow(new ProbabilisticNetwork("empty")).openFile(file);
+			sen = window.getController().getSENController();
+			sen.setErrorReporter((title, message) -> messages.add(message.replace('\n', ' ')));
+			steps.run();
+		});
+		EdtTestSupport.runOnEdt(() -> { }); // the messages come later
+	}
+
+	private void compile() {
+		assertTrue(window.getController().compileNetwork());
+		window.changeToPNCompilationPane();
+	}
+
+	private Node node(String name) {
+		return window.getSingleEntityNetwork().getNode(name);
+	}
+
+	private void assertAnswer(String name, double... expected) {
+		double[] is = new double[expected.length];
+		for (int i = 0; i < is.length; i++) {
+			is[i] = ((TreeVariable) node(name)).getMarginalAt(i);
+		}
+		assertArrayEquals(name, expected, is, 1e-3);
+	}
+
+	@Test
+	public void theFirstCompileEntersIt() throws Throwable {
+		open("evidence = positive;\n", "evidence = #0;\n", () -> {
+			assertEquals(1, window.getLoadWarnings().size());
+			assertEquals(LoadWarning.DNE_EVIDENCE_ENTERED, window.getLoadWarnings().get(0).getCode());
+			compile();
+			assertAnswer("Sick", 4 / 13., 9 / 13.);
+			assertAnswer("Treat", 640 / 13., 0);
+			assertTrue(window.getStatus().getText(), window.getStatus().getText().startsWith("2 findings of the file entered. "));
+			assertTrue(sen.canUndoEvidence());
+			sen.undoEvidence();
+			assertAnswer("Sick", .1, .9);
+			assertFalse(sen.canUndoEvidence());
+			sen.redoEvidence();
+			assertAnswer("Sick", 4 / 13., 9 / 13.);
+			window.changeToPNEditionPane();
+			compile();
+			assertAnswer("Sick", .1, .9);
+			assertFalse("only the first time", sen.canUndoEvidence());
+		});
+		assertEquals("[]", messages.toString());
+	}
+
+	@Test
+	public void likelihoods() throws Throwable {
+		open("evidence = (0.5, 0.1);\n", "", () -> {
+			compile();
+			assertAnswer("Sick", 7 / 34., 27 / 34.);
+			sen.undoEvidence();
+			assertAnswer("Sick", .1, .9);
+			sen.redoEvidence();
+			assertAnswer("Sick", 7 / 34., 27 / 34.);
+		});
+		assertEquals("[]", messages.toString());
+	}
+
+	/** With this option, the numbers would be the new probabilities of the node. */
+	@Test
+	public void likelihoodsThatWouldMeanSomethingElse() throws Throwable {
+		open("evidence = (0.5, 0.1);\n", "evidence = treat;\n", () -> {
+			((JunctionTreeAlgorithm) sen.getInferenceAlgorithm()).setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+			compile();
+			assertAnswer("Sick", .1, .9);
+			assertAnswer("Treat", 43, 0);
+		});
+		assertEquals(1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).startsWith("The likelihoods of the file for Test were not entered."));
+	}
+
+	@Test
+	public void editedBeforeTheFirstCompile() throws Throwable {
+		open("evidence = positive;\n", "evidence = treat;\n", () -> {
+			node("Test").setName("Result");
+			node("Treat").setStateAt("cure", 0);
+			compile();
+			assertAnswer("Sick", 4 / 13., 9 / 13.);
+			assertAnswer("Treat", 640 / 13., 900 / 13.);
+		});
+		assertEquals("[The evidence of the file for Treat was not entered, because this node was deleted or got other states after the file"
+				+ " was opened.]", messages.toString());
+		messages.clear();
+		open("evidence = positive;\n", "evidence = treat;\n", () -> {
+			window.getSingleEntityNetwork().removeNode(node("Test"));
+			compile();
+			assertAnswer("Treat", 43, 0);
+		});
+		assertTrue(messages.toString(), messages.toString().startsWith("[The evidence of the file for Test was not entered"));
+	}
+
+	/** Then none of it is entered, also not the part that is possible, and new evidence counts as always. */
+	@Test
+	public void impossibleTogether() throws Throwable {
+		open("evidence = positive;\n", "", () -> {
+			unbbayes.prs.bn.PotentialTable table = ((unbbayes.prs.bn.ProbabilisticNode) node("Test")).getProbabilityFunction();
+			for (int i = 0; i < 4; i++) {
+				table.setValue(i, i % 2);
+			}
+			int nodes = window.getSingleEntityNetwork().getNodeCount();
+			compile();
+			assertAnswer("Sick", .1, .9);
+			assertEquals(nodes, window.getSingleEntityNetwork().getNodeCount());
+			assertFalse(sen.canUndoEvidence());
+			((TreeVariable) node("Sick")).addFinding(0);
+			sen.propagate();
+			assertAnswer("Sick", 1, 0);
+			assertAnswer("Treat", 70, 0);
+		});
+		assertEquals("[The evidence of the file is impossible in this network, so none of it was entered. The numbers shown do not include"
+				+ " it.]", messages.toString());
+	}
+
+	@Test
+	public void itIsNotSaved() throws Throwable {
+		File saved = folder.newFile("saved.dne");
+		open("evidence = positive;\n", "", () -> {
+			compile();
+			new DneIO().save(saved, window.getSingleEntityNetwork());
+		});
+		assertFalse(new String(Files.readAllBytes(saved.toPath()), StandardCharsets.ISO_8859_1).contains("evidence"));
+	}
+}

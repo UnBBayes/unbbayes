@@ -92,6 +92,15 @@ public final class FileEvidence {
 		return network.getNodes().stream().anyMatch(each -> each == node) && statesOf(node).equals(find(node).states);
 	}
 
+	/** Puts what the file says about this node into it. Its network has to be compiled, and the node has to fit. */
+	public void enter(Node node) {
+		if (getState(node) >= 0) {
+			((TreeVariable) node).addFinding(getState(node));
+		} else {
+			((TreeVariable) node).addLikeliHood(getLikelihoods(node));
+		}
+	}
+
 	/**
 	 * Puts it into the nodes of a compiled network. Propagate after it.
 	 * @return the nodes whose evidence doesn't fit any more; nothing was entered there
@@ -99,12 +108,10 @@ public final class FileEvidence {
 	public List<Node> enter(SingleEntityNetwork network) {
 		List<Node> leftOut = new ArrayList<Node>();
 		for (Node node : getNodes()) {
-			if (!fits(node, network)) {
-				leftOut.add(node);
-			} else if (getState(node) >= 0) {
-				((TreeVariable) node).addFinding(getState(node));
+			if (fits(node, network)) {
+				enter(node);
 			} else {
-				((TreeVariable) node).addLikeliHood(getLikelihoods(node));
+				leftOut.add(node);
 			}
 		}
 		return leftOut;

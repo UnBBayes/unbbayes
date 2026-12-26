@@ -16,12 +16,16 @@ import java.util.ResourceBundle;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 
+import java.util.stream.Collectors;
+
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
 import javax.swing.undo.UndoableEdit;
 
+import unbbayes.io.FileEvidence;
 import unbbayes.actions.NumberOrStates;
 import unbbayes.gui.ExplanationProperties;
 import unbbayes.gui.NetworkWindow;
@@ -37,6 +41,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
@@ -550,6 +555,87 @@ public class SENController {
 		showFindings(true);
 		remember();
 		screen.getEvidenceTree().updateTree(false);
+	}
+
+	/** The evidence of the file that was opened, until the network is compiled for the first time (#4119). */
+	private FileEvidence fileEvidence = FileEvidence.none();
+
+	/** @param evidence what {@link #enterFileEvidence()} enters after the first compilation */
+	public void setFileEvidence(FileEvidence evidence) {
+		this.fileEvidence = evidence;
+	}
+
+	/**
+	 * Enters the evidence that the file of this network has, once: the window calls it when it shows the compiled network, and only
+	 * the first time does something (#4119). From then on it is evidence like any other: <i>Undo</i> and <i>Reset</i> take it back.
+	 * If its findings are impossible together, none is entered. A message says what wasn't entered.
+	 */
+	public void enterFileEvidence() {
+		FileEvidence evidence = fileEvidence;
+		fileEvidence = FileEvidence.none();
+		if (evidence.isEmpty()) {
+			return;
+		}
+		List<String> problems = new ArrayList<String>();
+		List<Node> gone = new ArrayList<Node>();
+		List<Node> unclear = new ArrayList<Node>();
+		int entered = 0;
+		boolean takesLikelihoods = getInferenceAlgorithm() instanceof JunctionTreeAlgorithm
+				&& !(((JunctionTreeAlgorithm) getInferenceAlgorithm()).getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor);
+		for (Node node : evidence.getNodes()) {
+			if (!evidence.fits(node, singleEntityNetwork)) {
+				gone.add(node);
+			} else if (evidence.getState(node) < 0 && !takesLikelihoods) {
+				unclear.add(node); // the numbers would mean something else, or nothing
+			} else {
+				evidence.enter(node);
+				entered++;
+			}
+		}
+		if (!gone.isEmpty()) {
+			problems.add(MessageFormat.format(resource.getString("fileEvidenceGone"), gone.size(), names(gone)));
+		}
+		if (!unclear.isEmpty()) {
+			problems.add(MessageFormat.format(resource.getString("fileEvidenceUnclear"), names(unclear), new JunctionTreeAlgorithm().getName()));
+		}
+		if (entered > 0) {
+			String problem = calculateFileEvidence(entered);
+			if (problem != null) {
+				problems.add(problem);
+			}
+		}
+		if (!problems.isEmpty()) {
+			problems.replaceAll(SENController::broken);
+			SwingUtilities.invokeLater(() -> getErrorReporter().showError(resource.getString("fileEvidenceTitle"),
+					String.join("\n\n", problems))); // later, so that the compiled network shows behind it
+		}
+	}
+
+	/** @return why there is no answer, and then the window has no evidence; null if all went well */
+	private String calculateFileEvidence(int entered) {
+		String problem = null;
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		try {
+			calculate();
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Error when propagating the evidence of the file", e);
+			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
+			problem = e instanceof ImpossibleEvidenceException ? resource.getString("fileEvidenceImpossible")
+					: MessageFormat.format(resource.getString("fileEvidenceFailed"), e.getMessage() == null ? e.toString() : e.getMessage());
+		} finally {
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		}
+		showFindings(problem == null);
+		if (problem == null && impossibleOptionsStatus == null) {
+			screen.setStatus(MessageFormat.format(resource.getString("fileEvidenceEntered"), entered) + " " + screen.getStatus().getText());
+		}
+		remember();
+		screen.getEvidenceTree().updateTree(problem != null);
+		return problem;
+	}
+
+	private static String names(List<Node> nodes) {
+		return nodes.stream().map(Node::getName).collect(Collectors.joining(", "));
 	}
 
 	/** Remembers the evidence of the answer that shows now, unless it is the same as before. */

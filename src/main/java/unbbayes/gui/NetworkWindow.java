@@ -50,6 +50,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
+import unbbayes.io.FileEvidence;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
@@ -496,6 +497,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			pnCompilationPane.getEvidenceTree().updateTree(false);
 			
 			pnCompilationPane.updateToPreferredSize();
+			controller.getSENController().enterFileEvidence();
 		}
 
 	}
@@ -1121,7 +1123,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		} catch (Exception e) {
 			throw new RuntimeException(this.resource.getString("unsupportedGraphFormat"),e);
 		}
-		window.loadWarnings = new ArrayList<LoadWarning>(usedIO.getLoadWarnings());
+		// this window enters the evidence of the file, so the message says so (#4119)
+		window.loadWarnings = FileEvidence.whenEntered(usedIO.getLoadWarnings());
+		if (window.controller.getSENController() != null) {
+			window.controller.getSENController().setFileEvidence(usedIO.getEvidence());
+		}
 		
 		this.dispose();
 		
