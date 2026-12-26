@@ -40,6 +40,17 @@ case {
 - **`Low`** sozinho significa que `Low` tem probabilidade 1.
 - **`//`** começa um comentário.
 
+Para escrevê-lo, clique em **Editar Tabela** no painel do nó residente:
+
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/light/01-script.png#only-light)
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/dark/01-script.png#only-dark)
+
+**Compilar** verifica o script. Se houver um erro, a mensagem dá a linha e a coluna, e o erro fica selecionado no script. Aqui,
+`HarmPotential` está escrito errado, e por isso a mensagem também lista os pais que você pode usar:
+
+![A mensagem "Erros no script: 1": linha 3, coluna 28, 'HarmPotentail' não é um pai de 'DangerToSelf' nem uma função; HarmPotentail está selecionado no script](../assets/tutorials/mebn-lpd2-pt/light/02-error.png#only-light)
+![A mensagem "Erros no script: 1": linha 3, coluna 28, 'HarmPotentail' não é um pai de 'DangerToSelf' nem uma função; HarmPotentail está selecionado no script](../assets/tutorials/mebn-lpd2-pt/dark/02-error.png#only-dark)
+
 ## Condições
 
 | Você escreve | É verdadeira quando |

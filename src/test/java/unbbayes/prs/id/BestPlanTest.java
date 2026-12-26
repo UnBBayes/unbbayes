@@ -402,6 +402,13 @@ public class BestPlanTest {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("no order");
 		add(net, new DecisionNode(), "A", 2);
 		add(net, new DecisionNode(), "B", 2);
+		assertEquals("their order makes no difference (#4120)", "A", BestPlan.of(net).getFirstOpenDecision());
+		// A sees X and B doesn't, and a utility joins them
+		add(net, new ProbabilisticNode(), "X", 2);
+		net.addEdge(new Edge(net.getNode("X"), net.getNode("A")));
+		Node utility = add(net, new UtilityNode(), "U", 0);
+		net.addEdge(new Edge(net.getNode("A"), utility));
+		net.addEdge(new Edge(net.getNode("B"), utility));
 		try {
 			BestPlan.of(net);
 			fail("two decisions without an order");

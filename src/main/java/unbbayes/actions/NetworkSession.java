@@ -43,6 +43,7 @@ import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.TableTooLargeException;
 import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 
 /**
@@ -1867,31 +1868,19 @@ public class NetworkSession {
 	}
 
 	/**
-	 * Refuses an influence diagram whose decisions are not in one order (#908): the junction tree
-	 * needs a directed path through every decision, and otherwise fails with a message in the
-	 * resource bundle's words. Checked here by structure, so the message and hint don't depend on
-	 * the locale.
+	 * Refuses an influence diagram whose decisions are not in one order (#908), unless it makes no
+	 * difference (#4120): the junction tree otherwise fails with a message in the resource bundle's
+	 * words. Checked here by structure, so the message and hint don't depend on the locale.
 	 */
 	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
-		List<Node> decisions = new ArrayList<Node>();
-		for (Node node : net.getNodes()) {
-			if (node instanceof DecisionNode) {
-				decisions.add(node);
-			}
-		}
-		for (int i = 0; i < decisions.size(); i++) {
-			for (int j = i + 1; j < decisions.size(); j++) {
-				Node a = decisions.get(i);
-				Node b = decisions.get(j);
-				if (!StructureActions.reaches(a, b) && !StructureActions.reaches(b, a)) {
-					throw new ActionException(ActionException.COMPILE_FAILED,
-							"could not compile: the decisions " + a.getName() + " and " + b.getName()
-									+ " are not in one order",
-							"An influence diagram decides one decision after another: add an arc from "
-									+ "each decision to the next (an informational arc), so every decision is "
-									+ "an ancestor of the later ones.");
-				}
-			}
+		DecisionOrder order = DecisionOrder.of(net.getNodes());
+		if (!order.isFound()) {
+			throw new ActionException(ActionException.COMPILE_FAILED,
+					"could not compile: the decisions " + order.getFirst().getName() + " and " + order.getSecond().getName()
+							+ " are not in one order",
+					"An influence diagram decides one decision after another: add an arc from "
+							+ "each decision to the next (an informational arc), so every decision is "
+							+ "an ancestor of the later ones.");
 		}
 	}
 
