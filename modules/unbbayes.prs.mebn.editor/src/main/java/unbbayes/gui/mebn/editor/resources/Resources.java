@@ -191,6 +191,8 @@ public class Resources extends ListResourceBundle {
 			{"toCheckInBase", "What to check in the knowledge base"},
 			{"observationAndReason", "Observation and reason"},
 			{"notAState", "{0}: not one of its states"},
+			{"notANumber", "{0}: not a number"},
+			{"notInType", "{0}: doesn't fit {1}"},
 			{"wrongType", "{0}: {1} isn't a {2}"},
 			{"noSuchNode", "{0}: this model has no node {1}"},
 			{"wrongArgumentsOne", "{0}: {1} takes 1 argument, not {3}"},

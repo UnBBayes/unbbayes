@@ -145,6 +145,17 @@ public interface KnowledgeBase {
 	}
 
 	/**
+	 * Whether this knowledge base stores a number as the value of a finding (#2595). One that doesn't isn't given any, so that 28.4 doesn't
+	 * become the name of an entity.
+	 *
+	 * @return false unless it says otherwise
+	 * @see unbbayes.prs.mebn.entity.NumberEntity
+	 */
+	public default boolean keepsNumbers() {
+		return false;
+	}
+
+	/**
 	 * Whether this knowledge base can't store a value, because it keeps the word for itself (#3388).
 	 *
 	 * @param value the name of a state or an entity

@@ -33,11 +33,13 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -155,7 +157,8 @@ public final class HeadlessMebn {
 		 *                   or one of the call's own entities ({@link HeadlessMebn#query(Model, Map, List, List, Options)}).
 		 *                   An entity known only to the PowerLoom module ({@code .plm}) is an {@link ErrorCode#UNKNOWN_ENTITY}
 		 *                   error here, unlike in a {@link Question}: the finding is checked before the module is loaded.
-		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name
+		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name; for a node that stands for a
+		 *                   number, the number with a decimal point, e.g. {@code 28.4}
 		 */
 		public Finding(String node, String[] arguments, String state) {
 			this.node = node;
@@ -1301,7 +1304,7 @@ public final class HeadlessMebn {
 	}
 
 	/** Resolves the names of a finding against the MTheory, without changing it. */
-	private static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
+	static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
 		ResidentNode node = mebn.getDomainResidentNode(f.node);
 		if (node == null) {
 			throw new HeadlessMebnException(ErrorCode.UNKNOWN_NODE, "Finding on unknown resident node " + f.node);
@@ -1316,6 +1319,14 @@ public final class HeadlessMebn {
 			if (arguments[i] == null) {
 				throw new HeadlessMebnException(ErrorCode.UNKNOWN_ENTITY, "Finding on " + f.node + ": unknown entity " + f.arguments[i]);
 			}
+		}
+		if (NumberFindings.isNumber(node)) {
+			NumberEntity number = NumberEntity.read(f.state);
+			if (number == null || !NumberFindings.fits(node, number.getValue())) {
+				throw new HeadlessMebnException(ErrorCode.UNKNOWN_STATE, "Finding on " + f.node + ": " + f.state
+						+ (number == null ? " isn't a number" : " doesn't fit " + NumberFindings.typeOf(node)));
+			}
+			return new RandomVariableFinding(node, arguments, number, mebn);
 		}
 		StateLink state = node.getPossibleValueByName(f.state);
 		if (state == null) {

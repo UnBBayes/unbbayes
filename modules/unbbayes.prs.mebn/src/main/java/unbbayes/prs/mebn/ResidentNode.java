@@ -454,10 +454,16 @@ public class ResidentNode extends MultiEntityNode
 	 * FINDINGS METHODS
 	 */
 	
-	/* (non-Javadoc)
-	 * @see unbbayes.prs.mebn.IResidentNode#addRandomVariableFinding(unbbayes.prs.mebn.RandomVariableFinding)
+	/**
+	 * Adds a finding; the same one again changes nothing.
+	 * @throws IllegalArgumentException if this node is a number and can't have the value, or has states and the value is a number (#2595).
+	 *             The message is for the user
 	 */
 	public void addRandomVariableFinding(RandomVariableFinding finding) {
+		String refusal = NumberFindings.refusal(this, finding.getState());
+		if (refusal != null) {
+			throw new IllegalArgumentException(refusal);
+		}
 		if (randomVariableFindingList == null) {
 			randomVariableFindingList = new ArrayList<RandomVariableFinding>();
 		}

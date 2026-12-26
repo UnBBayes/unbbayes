@@ -22,6 +22,7 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 
@@ -251,6 +252,18 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		}
 	}
 
+	/** A copied node shares its number with the original, but not the script that it gets later. */
+	@Test
+	public void aCopyThatReadsItsOriginalIsCheckedAgainstTheBinsOfTheOriginal() throws Exception {
+		ResidentNode age = mebn.getDomainResidentNode("Age"), copy = number("AgeCopy", "Int[0..inf]", "s");
+		copy.setNumber(age.getNumber());
+		mfrag.addEdge(new Edge(age, copy));
+		String own = " -> bins { 0..40: 1, 40..inf: 0 }; else -> bins { 0..40: 0, 40..inf: 1 } }";
+		accepts("AgeCopy", "case { any { st : Age(st) >= 65 } " + own);
+		String message = errors("AgeCopy", "case { any { st : Age(st) >= 40 } " + own);
+		assertTrue(message, message.contains("needs a limit at 40"));
+	}
+
 	@Test
 	public void theTrialNetworkIsNotInTheMessage() throws Exception {
 		for (String script : new String[] { "normal(sqrt(-1), 1)", "truncate(uniform(0, 5), 10, 20)" }) {
@@ -279,7 +292,7 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		for (String ship : new String[] { "ST0", "ST1", "ST2", "ST3" }) {
 			age.addRandomVariableFinding(new RandomVariableFinding(age,
 					new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName(ship) },
-					mebn.getCategoricalStatesEntityContainer().createCategoricalEntity("70"), mebn));
+					NumberEntity.of(70), mebn));
 		}
 		assertEquals(4, age.getRandomVariableFindingList().size());
 		assertEquals(before, errors("Alarm", script));
