@@ -7,6 +7,10 @@ A condition such as `a = Goal(f)` reads it. This page says what MEBN answers whe
 
 <!-- tutorial-test: unbbayes.prs.mebn.ssbn.UnknownLinkFindingsTest -->
 
+!!! success "Checked by a test"
+    The answers 59 % and 45 % of the example are calculated again on each build by
+    [`UnknownLinkFindingsTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/UnknownLinkFindingsTest.java).
+
 !!! note "From MEBN 1.26.0"
     Earlier versions gave wrong answers to such questions, without a message. If you saved any, ask them again.
 

@@ -213,6 +213,11 @@ public class EmptyLinkTest {
 	}
 
 	@Test
+	public void theNumberOfMebnsWarningIsRight() {
+		org.junit.Assert.assertEquals(unbbayes.prs.mebn.ssbn.SSBNWarning.LINK_LEFT_OUT, RoundTrip.LINK_LEFT_OUT);
+	}
+
+	@Test
 	public void theAnswersAreLikeACountByHand() throws Exception {
 		Random random = new Random(4050);
 		int without = 0, with = 0;

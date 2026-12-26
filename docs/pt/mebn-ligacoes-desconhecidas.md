@@ -7,6 +7,10 @@ Uma condição como `a = Goal(f)` a lê. Esta página diz o que o MEBN responde 
 
 <!-- tutorial-test: unbbayes.prs.mebn.ssbn.UnknownLinkFindingsTest -->
 
+!!! success "Verificado por um teste"
+    As respostas 59 % e 45 % do exemplo são recalculadas a cada build por
+    [`UnknownLinkFindingsTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/UnknownLinkFindingsTest.java).
+
 !!! note "A partir do MEBN 1.26.0"
     As versões anteriores davam respostas erradas a essas perguntas, sem nenhuma mensagem. Se você salvou alguma, pergunte de novo.
 
