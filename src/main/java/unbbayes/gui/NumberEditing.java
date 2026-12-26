@@ -1043,4 +1043,20 @@ class NumberEditing {
 		return JOptionPane.showOptionDialog(window, message, title, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
 				new Object[] { keep, change }, keep) == 1;
 	}
+
+	/** @return what still needs correcting in each node, in the order of the nodes; a file doesn't get it (issue #4031) */
+	List<MarkedLines> getMarkedLines() {
+		List<MarkedLines> marked = new ArrayList<MarkedLines>();
+		Network network = network();
+		if (network == null || drafts.isEmpty()) {
+			return marked;
+		}
+		for (Node each : network.getNodes()) {
+			Draft draft = unfinished(each);
+			if (draft != null) {
+				marked.add(new MarkedLines(each, draft.lines, linesOf(each), draft.marked));
+			}
+		}
+		return marked;
+	}
 }

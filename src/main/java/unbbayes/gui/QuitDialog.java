@@ -51,6 +51,8 @@ class QuitDialog extends JDialog {
 		boolean needsAnotherFile = false;
 		/** Whether to save it before quitting. */
 		boolean save = true;
+		/** Whether there is something to save; if not, the line only says what no file has. */
+		boolean canSave = true;
 
 		Line(UnBBayesModule module, String name, String message) {
 			this.module = module;
@@ -136,6 +138,10 @@ class QuitDialog extends JDialog {
 		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
 		addLeft(list, message);
 
+		if (!line.canSave) {
+			line.save = false;
+			return;
+		}
 		String action = resource.getString(line.needsAnotherFile ? "closeSaveAs" : "quitSaveIt");
 		final JCheckBox check = new JCheckBox(action, line.save);
 		// a screen reader reads the box alone, so its name says which network
