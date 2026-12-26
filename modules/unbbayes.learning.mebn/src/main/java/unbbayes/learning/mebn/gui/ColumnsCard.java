@@ -14,6 +14,7 @@ import javax.swing.AbstractAction;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -112,12 +113,18 @@ abstract class ColumnsCard extends JPanel {
 		interface Actions {
 			void use(LearnSettings settings);
 
+			/** Works out the time with these, which aren't used yet. */
+			void time(LearnSettings settings);
+
 			void cancel();
 		}
 
 		private final LearnSettings before;
 		private final TimeCheck time;
 		private final JRadioButton two = new JRadioButton(), three = new JRadioButton();
+		private final JCheckBox most = new JCheckBox();
+		/** What the user wants, also while no link can use it. */
+		private boolean mostCommon;
 		private final JTextField cases, seed;
 		private JButton ok;
 		/** The dates that order the rows, or null. */
@@ -149,6 +156,19 @@ abstract class ColumnsCard extends JPanel {
 			two.setName("parents2");
 			three.setName("parents3");
 			(before.getParents() == LearnSettings.MOST_PARENTS ? three : two).setSelected(true);
+			mostCommon = before.isMostCommon();
+			most.setName("mostCommon");
+			most.setOpaque(false);
+			most.setFont(Ui.font(Font.PLAIN, Ui.BODY));
+			most.setForeground(p.text());
+			most.setText(say.get("mostCommon"));
+			most.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					mostCommon = most.isSelected();
+					actions.time(before.withMostCommon(mostCommon));
+					refresh();
+				}
+			});
 			cases = field("fewestCases", before.getFewestCases());
 			seed = field("seed", before.getSeed());
 			ok = act(Ui.primary(say.get("ok")), "main", new Runnable() {
@@ -165,6 +185,8 @@ abstract class ColumnsCard extends JPanel {
 			parts.add(Ui.gap(4));
 			parts.add(three);
 			parts.add(Ui.pad(Ui.column(Ui.caption(say.get("parentsThree"))), 1, 24, 0, 0));
+			parts.add(Ui.gap(12));
+			parts.add(most);
 			parts.add(Ui.gap(14));
 			parts.add(Ui.row(18, labelled("fewestCases", cases), labelled("seed", seed), Ui.push()));
 			JComponent periods = periods();
@@ -265,7 +287,7 @@ abstract class ColumnsCard extends JPanel {
 		}
 
 		private LearnSettings chosen() {
-			LearnSettings s = before.withParents(three.isSelected() ? LearnSettings.MOST_PARENTS : LearnSettings.FEWEST_PARENTS).withCasesAndSeed((int) number(cases), number(seed));
+			LearnSettings s = before.withParents(three.isSelected() ? LearnSettings.MOST_PARENTS : LearnSettings.FEWEST_PARENTS).withMostCommon(mostCommon).withCasesAndSeed((int) number(cases), number(seed));
 			if (unit == null) {
 				return s;
 			}
@@ -284,6 +306,11 @@ abstract class ColumnsCard extends JPanel {
 		void refresh() {
 			two.setText(words.parents(time, LearnSettings.FEWEST_PARENTS));
 			three.setText(words.parents(time, LearnSettings.MOST_PARENTS));
+			boolean possible = time.getEstimate() == null || time.getEstimate().isMostCommonPossible();
+			most.setEnabled(possible);
+			most.setSelected(possible && mostCommon);
+			most.setToolTipText(say.get(possible ? "mostCommonTip" : "mostCommonNone"));
+			most.getAccessibleContext().setAccessibleDescription(most.getToolTipText());
 		}
 	}
 

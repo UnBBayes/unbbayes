@@ -61,6 +61,8 @@ final class ReviewPage extends JPanel {
 		int arc = -1;
 		/** Whether the list is shown, or null when the user hasn't said. */
 		Boolean list;
+		/** Whether the links are shown on which the most common value wasn't tried. */
+		boolean notTried;
 		/** For each path, the values of the other parents that its table is shown for. */
 		final Map<Way, int[]> others = new HashMap<Way, int[]>();
 	}
@@ -112,6 +114,9 @@ final class ReviewPage extends JPanel {
 		head.add(Ui.column(title, Ui.gap(3), line));
 		add(head, BorderLayout.NORTH);
 		add(arcs);
+		if (say.notTried() != null) {
+			add(notTried(), BorderLayout.SOUTH);
+		}
 		if (model.arcs.isEmpty()) {
 			showPicture();
 			return;
@@ -168,6 +173,46 @@ final class ReviewPage extends JPanel {
 		JPanel top = Ui.panel(new BorderLayout());
 		top.add(both, BorderLayout.SOUTH);
 		return top;
+	}
+
+	/** The line that says where the most common value wasn't tried (#3684). It opens the reason and the links. */
+	private JComponent notTried() {
+		final JPanel links = Ui.panel(new BorderLayout());
+		links.setName("notTriedLinks");
+		List<JComponent> lines = new ArrayList<JComponent>();
+		lines.add(small(say.say("notTried.text"), false));
+		for (String link : say.notTriedLinks()) {
+			lines.add(Ui.gap(3));
+			lines.add(small("• " + link, false));
+		}
+		JPanel sheet = Ui.pad(new StartPage.Sheet(), 0, 0, 0, 0);
+		sheet.add(Ui.column(lines.toArray(new JComponent[0])), BorderLayout.NORTH);
+		final JScrollPane scroll = new JScrollPane(sheet, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() { // the arcs keep their place when there are many links
+				return new Dimension(100, Math.min(120, super.getPreferredSize().height));
+			}
+		};
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.setOpaque(false);
+		scroll.getViewport().setOpaque(false);
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		links.add(scroll);
+		links.setVisible(open.notTried);
+		final JButton which = Ui.link(say.notTried());
+		which.setName("notTried");
+		which.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4)); // in line with the text below it
+		which.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				open.notTried = !open.notTried;
+				links.setVisible(open.notTried);
+				revalidate();
+				repaint();
+			}
+		});
+		return Ui.column(which, links);
 	}
 
 	private void showArcs() {
@@ -369,7 +414,7 @@ final class ReviewPage extends JPanel {
 
 	/** What supports one path, and its table. */
 	private void way(final Way w, boolean several, List<JComponent> parts) {
-		if (w.atLeastOne) {
+		if (w.atLeastOne || w.mostCommon) {
 			section(parts, say.say("looksAt"), body(say.looksAt(w)));
 		} else if (!w.facts.links.isEmpty()) {
 			parts.add(Ui.gap(2));

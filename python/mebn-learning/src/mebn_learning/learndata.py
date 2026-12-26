@@ -977,31 +977,35 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
     }
 
 
+def _read_links(tables: heldout.Tables) -> list[tuple[str, mode.Link]]:
+    """The links to several rows that a column of this order can read, each with that column."""
+    found = {x.slot: x for x in tables.links_to_many}
+    return [(c, found[s]) for c in tables.whole.order for s in tables.slots(tables.whole, c) if s in found]
+
+
 def _most_common(tables: heldout.Tables) -> dict:
     """Where the most common value was offered, and the links where its table would be too large for UnBBayes: only those that a
     column of this order can read."""
     data, large = tables.whole, []
     column = {f"{x.table}.{x.column}": x for x in data.columns}
-    found = {x.slot: x for x in tables.most_common_links}
-    for c in data.order:
-        for s in tables.slots(data, c):
-            x = found.get(s)
-            if x and not x.fits:
-                large.append(
-                    {
-                        "child": c,
-                        "parent": s.attr,
-                        "table": column[c].table,
-                        "child_column": column[c].column,
-                        "to": column[s.attr].table,
-                        "parent_column": column[s.attr].column,
-                        "links": list(heldout.links_of(s.path)),
-                        "states": x.states,
-                        "grouped": column[s.attr].kind == "numeric",
-                        "most_rows": x.most_rows,
-                        "rows_that_fit": mode.rows_that_fit(x.states),
-                    }
-                )
+    for c, x in _read_links(tables):
+        if not x.fits:
+            s = x.slot
+            large.append(
+                {
+                    "child": c,
+                    "parent": s.attr,
+                    "table": column[c].table,
+                    "child_column": column[c].column,
+                    "to": column[s.attr].table,
+                    "parent_column": column[s.attr].column,
+                    "links": list(heldout.links_of(s.path)),
+                    "states": x.states,
+                    "grouped": column[s.attr].kind == "numeric",
+                    "most_rows": x.most_rows,
+                    "rows_that_fit": mode.rows_that_fit(x.states),
+                }
+            )
     return {"most_cells": mode.MOST_CELLS, "too_large": large}
 
 
@@ -1065,6 +1069,7 @@ def _agreed(
     with steps.progress.step("estimate") as detail:
         est = measure(None if limits.go_ahead or memory is None else limits.memory * memory)
         detail.update(estimate.described(est, memory, limits.minutes, limits.memory))
+        detail["most_common_links"] = sum(x.fits for _, x in _read_links(tables))
         over = detail["over"]
     for k, e in est["parents"].items():
         print(f"With {k} parents: {estimate.words(e)}", flush=True)

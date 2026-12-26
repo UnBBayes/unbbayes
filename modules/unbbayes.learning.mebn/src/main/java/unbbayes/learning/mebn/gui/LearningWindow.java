@@ -748,6 +748,12 @@ public final class LearningWindow extends JPanel {
 			}
 		}
 		return new ColumnsCard.Settings(say.data(), columnWords(), settings, date, time, new ColumnsCard.Settings.Actions() {
+			public void time(LearnSettings settings) {
+				if (columns.canLearn()) {
+					time.askFor(tables.getReading(), tables.toLearn(), settings);
+				}
+			}
+
 			public void use(LearnSettings settings) {
 				tables.setSettings(settings);
 				closeCard();

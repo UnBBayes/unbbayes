@@ -1176,7 +1176,11 @@ final class TablesCheck {
 
 	private JSONObject savedSettings() {
 		try {
-			return settingsFile().isFile() ? json(settingsFile()) : null;
+			JSONObject saved = settingsFile().isFile() ? json(settingsFile()) : null;
+			if (saved != null && !saved.has("most_common")) { // from before there was this choice: the next run has it as usual
+				saved.put("most_common", LearnSettings.USUAL.isMostCommon());
+			}
+			return saved;
 		} catch (IOException e) {
 			return null;
 		} catch (JSONException e) {
