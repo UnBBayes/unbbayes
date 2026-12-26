@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EventListener;
 import java.util.EventObject;
@@ -24,8 +25,11 @@ import org.java.plugin.PluginManager;
 import org.java.plugin.PluginManager.PluginLocation;
 import org.java.plugin.registry.Extension;
 import org.java.plugin.registry.ExtensionPoint;
+import org.java.plugin.registry.ManifestInfo;
 import org.java.plugin.registry.PluginDescriptor;
 import org.java.plugin.registry.PluginPrerequisite;
+import org.java.plugin.registry.PluginRegistry;
+import org.java.plugin.registry.Version;
 import org.java.plugin.standard.StandardPluginLocation;
 
 import unbbayes.io.exception.UBIOException;
@@ -128,8 +132,9 @@ public class UnBBayesPluginContextHolder {
 	 * Loads plugins situated at {@link #getPluginsDirectory()} folder
 	 * and publish them (make them usable).
 	 * Plug-ins of the per-user folder ({@link #getUserPluginsDirectory()}, created if missing) are loaded too, also
-	 * when the folder above does not exist (#1782). A user plug-in whose id is already installed is refused with a
-	 * warning; one whose id cannot be read (a broken manifest) skips that check and is passed on as before.
+	 * when the folder above does not exist (#1782). If the two folders hold several copies of a plug-in, the
+	 * newest one that can be used is loaded, wherever it is (#3421); of the same version, the one in the folder above. A copy
+	 * whose id cannot be read (a broken manifest) skips that choice and is passed on as it is.
 	 * If the folder above does not exist, a warning is printed to the standard error
 	 * and only the user plug-ins are published.
 	 * @throws IOException
@@ -164,51 +169,24 @@ public class UnBBayesPluginContextHolder {
 		// publish (load) plugins
 		if (plugins != null || userPlugins.length > 0) {
 			try {
-				Set<PluginLocation> locations = new HashSet<PluginLocation>(
-						(plugins == null ? 0 : plugins.length) + userPlugins.length);
-				Set<String> bundledIds = new HashSet<String>();
+				Set<PluginLocation> locations = new LinkedHashSet<PluginLocation>();
+				PluginCopies copies = new PluginCopies();
 				if (plugins != null) {
-					for (File file : plugins) {
-						try {
-							PluginLocation location = StandardPluginLocation.create(file);
-							if (location != null) {
-								locations.add(location);
-								String id = readPluginId(location);
-								if (id != null) {
-									bundledIds.add(id);
-								}
-							}
-						} catch (Throwable e) {
-							Debug.println(getClass(), "Error loading plugin for file " + file, e);
-							continue;
-						}
-					}
+					Arrays.sort(plugins); // same order on every machine, so which of two copies of the same version loads is stable
+					addPlugins(plugins, copies, locations);
 				}
-				// a user plug-in with the id of a bundled (or earlier user) one is refused, never loaded twice
-				for (File file : userPlugins) {
-					try {
-						PluginLocation location = StandardPluginLocation.create(file);
-						if (location == null) {
-							continue;
-						}
-						String id = readPluginId(location);
-						if (id != null && !bundledIds.add(id)) {
-							System.err.println("[WARNING] The plug-in " + file.getAbsolutePath() + " was not loaded: a plug-in with the id "
-									+ id + " is already installed. Remove one of the two (user plug-ins live in "
-									+ getUserPluginsDirectory().getAbsolutePath() + ").");
-							continue;
-						}
-						locations.add(location);
-					} catch (Throwable e) {
-						Debug.println(getClass(), "Error loading plugin for file " + file, e);
-						continue;
-					}
+				addPlugins(userPlugins, copies, locations); // after the installed ones, which win if the version is the same
+				Map<String, PluginCopies.Chosen> chosen = copies.choose(() -> ObjectFactory.newInstance().createRegistry());
+				keepRunning(chosen);
+				for (PluginCopies.Chosen each : chosen.values()) {
+					locations.add(each.getCopy().getLocation());
 				}
-				
+
 				// enable plugin
 				getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
 				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so.
 				// #2377: once per session, so a reload does not repeat it; the GUI shows the new ones once too.
+				reportOtherCopies(chosen);
 				for (String problem : findPluginProblems()) {
 					reportPluginProblem(problem);
 				}
@@ -229,6 +207,70 @@ public class UnBBayesPluginContextHolder {
 
 	/** Problems printed but not yet taken by {@link #takeUnshownPluginProblems()}, in the order they were found. */
 	private final List<String> unshownPluginProblems = new ArrayList<String>();
+
+	/** Folders whose plug-in another copy replaces, and that the console has named in this session. */
+	private final Set<String> reportedCopies = new HashSet<String>();
+
+	/** Reads which plug-in each file holds. One whose id can't be read (a broken manifest) is passed on as it is. */
+	private void addPlugins(File[] files, PluginCopies copies, Set<PluginLocation> unread) {
+		for (File file : files) {
+			try {
+				PluginLocation location = StandardPluginLocation.create(file);
+				if (location == null) {
+					continue;
+				}
+				ManifestInfo manifest = readManifest(location);
+				if (manifest == null || manifest.getId() == null || manifest.getVersion() == null) {
+					unread.add(location);
+				} else {
+					copies.add(manifest.getId(), new PluginCopies.Copy(location, file.getAbsolutePath(), manifest.getVersion()));
+				}
+			} catch (Throwable e) {
+				Debug.println(getClass(), "Error loading plugin for file " + file, e);
+			}
+		}
+	}
+
+	/** A reload can't replace a plug-in that is loaded already, so another copy of it waits for the next start, and the notice says so. */
+	private void keepRunning(Map<String, PluginCopies.Chosen> chosen) {
+		PluginRegistry registry = getPluginManager().getRegistry();
+		for (Iterator<Map.Entry<String, PluginCopies.Chosen>> all = chosen.entrySet().iterator(); all.hasNext();) {
+			Map.Entry<String, PluginCopies.Chosen> each = all.next();
+			if (registry.isPluginDescriptorAvailable(each.getKey())) {
+				Version running = registry.getPluginDescriptor(each.getKey()).getVersion();
+				Version next = each.getValue().getCopy().getVersion();
+				if (!running.equals(next)) {
+					reportPluginProblem("version " + next + " of the plug-in " + each.getKey() + " is not used yet: version " + running
+							+ " is running. Close UnBBayes and start it again to use version " + next + ".");
+					all.remove();
+				}
+			}
+		}
+	}
+
+	/**
+	 * Says which copies of a plug-in are not loaded (#3421): on the console the ones that a newer copy replaces, and as a
+	 * problem, which the GUI shows too, a newer copy that can't be used.
+	 */
+	private void reportOtherCopies(Map<String, PluginCopies.Chosen> chosen) {
+		for (Map.Entry<String, PluginCopies.Chosen> each : chosen.entrySet()) {
+			PluginCopies.Copy used = each.getValue().getCopy();
+			for (Map.Entry<PluginCopies.Copy, PluginPrerequisite> newer : each.getValue().getUnusable().entrySet()) {
+				PluginPrerequisite needed = newer.getValue();
+				String why = needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
+						: explainUnsatisfied(needed);
+				reportPluginProblem("version " + newer.getKey().getVersion() + " of the plug-in " + each.getKey() + " is not used: "
+						+ why + " Version " + used.getVersion() + " is used instead.");
+			}
+			for (PluginCopies.Copy other : each.getValue().getLeftOut()) {
+				if (reportedCopies.add(other.getPath())) {
+					System.err.println("[WARNING] The plug-in " + other.getPath() + " (version " + other.getVersion()
+							+ ") was not loaded: version " + used.getVersion() + " of " + each.getKey() + " is used, from " + used.getPath()
+							+ ". Remove the copy that you don't need.");
+				}
+			}
+		}
+	}
 
 	/** Prints a problem on the console and keeps it for the GUI's notice, unless this session already reported it. */
 	private void reportPluginProblem(String problem) {
@@ -370,8 +412,8 @@ public class UnBBayesPluginContextHolder {
 			return "it needs the plug-in " + id + ", which is not installed. Install the ZIP of " + id
 					+ " into the plugins folder.";
 		}
-		org.java.plugin.registry.Version installed = getPluginManager().getRegistry().getPluginDescriptor(id).getVersion();
-		org.java.plugin.registry.Version wanted = needed.getPluginVersion();
+		Version installed = getPluginManager().getRegistry().getPluginDescriptor(id).getVersion();
+		Version wanted = needed.getPluginVersion();
 		boolean tooOld = installed.compareTo(wanted) < 0;
 		String version = wanted + ((tooOld && needed.getMatchingRule() != org.java.plugin.registry.MatchingRule.EQUAL)
 				? " or newer" : "");
@@ -487,14 +529,14 @@ public class UnBBayesPluginContextHolder {
 		if (found == null) {
 			return new File[0];
 		}
-		java.util.Arrays.sort(found); // same order on every machine, so which of two same-id plug-ins loads is stable
+		Arrays.sort(found); // same order on every machine, so which of two copies of the same version loads is stable
 		return found;
 	}
 
-	/** The plug-in id a location declares, or null if it cannot be read. */
-	private String readPluginId(PluginLocation location) {
+	/** What a location says about its plug-in, or null if it cannot be read. */
+	private ManifestInfo readManifest(PluginLocation location) {
 		try {
-			return getPluginManager().getRegistry().readManifestInfo(location.getManifestLocation()).getId();
+			return getPluginManager().getRegistry().readManifestInfo(location.getManifestLocation());
 		} catch (Throwable e) {
 			Debug.println(getClass(), "Could not read the plug-in id of " + location, e);
 			return null;

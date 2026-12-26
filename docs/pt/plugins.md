@@ -63,8 +63,10 @@ encontrar ali (`UnBBayesPluginContextHolder`). Por isso:
   primeira vez que o UnBBayes inicia). Coloque ali seus próprios plug-ins, descompactados do mesmo modo. É a pasta a
   usar com o aplicativo de desktop sem instalação, cuja pasta `plugins` é somente leitura. Para usar outra pasta,
   inicie o UnBBayes com `-Dunbbayes.user.plugins=<pasta>`;
-- um plug-in da sua pasta com o **mesmo id** de um já instalado não é carregado: o UnBBayes avisa na saída de erro e
-  mantém o instalado. Remova um dos dois;
+- se houver várias cópias de um plug-in, **a mais nova é carregada**, esteja em qual das duas pastas estiver. Se a versão
+  for a mesma, vale a de `plugins/`. Se a mais nova não puder ser usada, por exemplo porque precisa de um UnBBayes mais
+  novo, é carregada a mais nova que puder, e um aviso na abertura diz isso. A saída de erro cita cada cópia que ficou de
+  fora (desde a versão 4.53.0; antes, uma cópia na sua pasta era recusada, mesmo se fosse mais nova);
 - **Plugins > Recarregar Plugins** carrega plug-ins acrescentados com o UnBBayes aberto.
 
 Quando um plug-in é carregado, seus itens de menu e botões aparecem: com o exemplo hello-world descompactado em

@@ -1,0 +1,189 @@
+package unbbayes.util.extension.manager;
+
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import org.java.plugin.PluginManager.PluginLocation;
+import org.java.plugin.registry.ManifestProcessingException;
+import org.java.plugin.registry.PluginDescriptor;
+import org.java.plugin.registry.PluginPrerequisite;
+import org.java.plugin.registry.PluginRegistry;
+import org.java.plugin.registry.Version;
+
+import unbbayes.util.Debug;
+
+/**
+ * Chooses which copy of each plug-in is loaded, when the plug-in folders hold more than one (#3421).
+ * <p>
+ * The newest copy wins, whichever folder it is in. If it can't be used, because something that it needs is missing or has
+ * another version, the newest copy that can be used takes its place, and {@link Chosen#getUnusable()} names the ones above it. If
+ * no copy can be used, the newest stays, and the usual check of the prerequisites says what is wrong with it.
+ * <p>
+ * Only manifests are read. No plug-in is registered or started.
+ */
+final class PluginCopies {
+
+	/** One copy of a plug-in: a folder or a ZIP. */
+	static final class Copy {
+
+		private final PluginLocation location;
+		private final String path;
+		private final Version version;
+
+		Copy(PluginLocation location, String path, Version version) {
+			this.location = location;
+			this.path = path;
+			this.version = version;
+		}
+
+		PluginLocation getLocation() {
+			return location;
+		}
+
+		String getPath() {
+			return path;
+		}
+
+		Version getVersion() {
+			return version;
+		}
+	}
+
+	/** What was chosen for one plug-in. */
+	static final class Chosen {
+
+		private final List<Copy> copies;
+		private int index;
+		private boolean noneFits;
+		/** the first prerequisite that isn't met, for each copy above the chosen one */
+		private final List<PluginPrerequisite> missing = new ArrayList<PluginPrerequisite>();
+
+		private Chosen(List<Copy> copies) {
+			this.copies = copies;
+		}
+
+		/** @return the copy to load */
+		Copy getCopy() {
+			return copies.get(index);
+		}
+
+		/** @return the newer copies that can't be used, with the first thing that each one needs and doesn't get */
+		Map<Copy, PluginPrerequisite> getUnusable() {
+			Map<Copy, PluginPrerequisite> unusable = new LinkedHashMap<Copy, PluginPrerequisite>();
+			for (int i = 0; i < index; i++) {
+				unusable.put(copies.get(i), missing.get(i));
+			}
+			return unusable;
+		}
+
+		/** @return the copies that aren't needed: older ones, or the same version again */
+		List<Copy> getLeftOut() {
+			return Collections.unmodifiableList(copies.subList(index + 1, copies.size()));
+		}
+
+		private boolean hasOthers() {
+			return copies.size() > 1 && !noneFits;
+		}
+
+		private void next(PluginPrerequisite needed) {
+			if (index + 1 < copies.size()) {
+				missing.add(needed);
+				index++;
+			} else {
+				noneFits = true;
+				first();
+			}
+		}
+
+		private void first() {
+			index = 0;
+			missing.clear();
+		}
+	}
+
+	private final Map<String, List<Copy>> copies = new LinkedHashMap<String, List<Copy>>();
+
+	/** Adds a copy. Of two with the same version, the one that was added first counts. */
+	void add(String id, Copy copy) {
+		copies.computeIfAbsent(id, key -> new ArrayList<Copy>()).add(copy);
+	}
+
+	/**
+	 * @param registries makes an empty registry, to try a choice in
+	 * @return the choice for each plug-in, by its id, in the order in which the plug-ins were added
+	 */
+	Map<String, Chosen> choose(Supplier<PluginRegistry> registries) {
+		Map<String, Chosen> chosen = new LinkedHashMap<String, Chosen>();
+		boolean several = false;
+		for (Map.Entry<String, List<Copy>> each : copies.entrySet()) {
+			List<Copy> newestFirst = new ArrayList<Copy>(each.getValue());
+			newestFirst.sort((a, b) -> b.getVersion().compareTo(a.getVersion())); // keeps the order of equal versions
+			chosen.put(each.getKey(), new Chosen(newestFirst));
+			several |= newestFirst.size() > 1;
+		}
+		try {
+			// each round goes on with one copy at least, or finds that none fits, so this ends
+			while (several && replaceUnusable(chosen, registries.get())) {
+				continue;
+			}
+		} catch (ManifestProcessingException | RuntimeException e) {
+			// the check is only a help: without it the newest copies are loaded, and loading them reports the error
+			Debug.println(PluginCopies.class, "Could not check which copies of the plug-ins can be used", e);
+			chosen.values().forEach(Chosen::first);
+		}
+		return chosen;
+	}
+
+	/**
+	 * Tries the choice, and goes on to the next copy of the plug-ins that can't be used.
+	 * @return whether something has changed
+	 */
+	private static boolean replaceUnusable(Map<String, Chosen> chosen, PluginRegistry registry) throws ManifestProcessingException {
+		List<URL> manifests = new ArrayList<URL>();
+		for (Chosen each : chosen.values()) {
+			manifests.add(each.getCopy().getLocation().getManifestLocation());
+		}
+		registry.register(manifests.toArray(new URL[0]));
+		Map<String, PluginPrerequisite> unmet = findUnmet(registry.getPluginDescriptors());
+		unmet.keySet().removeIf(id -> !chosen.containsKey(id) || !chosen.get(id).hasOthers());
+		if (unmet.isEmpty()) {
+			return false;
+		}
+		// one that needs another of these waits: it may fit once the other one has changed
+		List<String> now = new ArrayList<String>(unmet.keySet());
+		now.removeIf(id -> unmet.containsKey(unmet.get(id).getPluginId()));
+		if (now.isEmpty()) {
+			now.add(unmet.keySet().iterator().next()); // they need each other
+		}
+		for (String id : now) {
+			chosen.get(id).next(unmet.get(id));
+		}
+		return true;
+	}
+
+	/** @return each plug-in that can't be used, with the first plug-in that it needs and that is missing, doesn't fit or can't be used either */
+	private static Map<String, PluginPrerequisite> findUnmet(Collection<PluginDescriptor> plugins) {
+		Map<String, PluginPrerequisite> unmet = new LinkedHashMap<String, PluginPrerequisite>();
+		Set<String> before;
+		do {
+			before = new HashSet<String>(unmet.keySet());
+			for (PluginDescriptor plugin : plugins) {
+				for (PluginPrerequisite needed : plugin.getPrerequisites()) {
+					if (!needed.isOptional() && !unmet.containsKey(plugin.getId())
+							&& (!needed.matches() || before.contains(needed.getPluginId()))) {
+						unmet.put(plugin.getId(), needed);
+					}
+				}
+			}
+		} while (unmet.size() > before.size());
+		return unmet;
+	}
+}
