@@ -87,8 +87,7 @@ Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEAS
   cada extremo um pequeno morro que não existe. A média e o intervalo de 9 de 10 casos não são lidos da curva (#4077).
 - **Formas de um número.** As linhas em *Distribuição* conhecem duas, *Normal* e *Uniforme*. Uma probabilidade para cada
   intervalo ainda não tem campos: escreva-a como texto, por exemplo `bins { 0..30: 0.2, 30..100: 0.8 }`. Os nós abaixo só
-  podem então comparar o número com um extremo de um intervalo, por exemplo 30. Caso contrário, o texto é recusado, e a
-  janela ainda não diz por quê (#4095). Um nó com estados abaixo de um número recebe as chances por limites ou de uma tabela
+  podem então comparar o número com um extremo de um intervalo, por exemplo 30. Caso contrário, o texto é recusado. Um nó com estados abaixo de um número recebe as chances por limites ou de uma tabela
   própria, e não por uma curva.
 - **Evidências muito improváveis.** Muitas evidências que juntas são muito improváveis podem ficar sem resposta em um
   diagrama de influência. Uma mensagem avisa (#2923).
