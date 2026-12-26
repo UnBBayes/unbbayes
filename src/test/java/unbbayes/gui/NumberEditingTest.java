@@ -12,22 +12,28 @@ import java.awt.Container;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import javax.swing.JList;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.text.JTextComponent;
 
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.Before;
@@ -546,17 +552,135 @@ public class NumberEditingTest {
 		return load;
 	}
 
-	/** What lines can't show comes with <i>As text</i>; until then such a number is shown as its table, and can still get states. */
+	private JTextArea area() {
+		return (JTextArea) find("TEXT");
+	}
+
+	private void typeText(String text) {
+		area().setText(text);
+		area().getActionMap().get("apply").actionPerformed(null);
+	}
+
+	/** Until there were texts, such a number had its table here. */
 	@Test
-	public void aDistributionThatLinesCannotShowIsShownAsATable() throws Exception {
+	public void aDistributionThatLinesCannotShowIsAText() throws Exception {
 		ProbabilisticNode load = load("case { Hot = yes or Hot = no -> normal(1, 1); else -> normal(0, 1) }");
 		assertNull(find("FIRST"));
-		assertNotNull(find("calculatedLine"));
-		assertEquals(1, numbers().getValues().getSelectedIndex());
+		assertNull(find("calculatedLine"));
+		assertEquals("case {\n  Hot = yes or Hot = no -> normal(mean: 1, sd: 1);\n  else -> normal(mean: 0, sd: 1)\n}", area().getText());
+		assertFalse(find("asLines").isEnabled());
+		assertEquals("The lines are off, because they can't show \u201cor\u201d.", text("distributionHint"));
+		typeText(area().getText().replace(" or Hot = no", ""));
+		assertEquals("Real case { Hot = yes -> normal(mean: 1, sd: 1); else -> normal(mean: 0, sd: 1) }", type(load));
+		assertEquals(" ", text("distributionHint"));
+		press("asLines");
+		assertEquals("1", text("FIRST"));
+		assertEquals("0", text("FIRST1"));
 		choose(0);
 		assertEquals(1, questions.size());
 		assertEquals("states", type(load));
 		assertEquals("a column for each state of Hot", 4, table(load).tableSize());
+	}
+
+	/** Looking at the other side changes nothing, and the choice stays with the node. */
+	@Test
+	public void theTextIsTheSameDistribution() throws Exception {
+		ProbabilisticNode load = load("case { Hot = yes -> normal(1, 1); else -> normal(0, 1) }");
+		String before = all();
+		boolean undo = pane.canUndo();
+		press("asText");
+		assertNull(find("FIRST"));
+		assertEquals(before, all());
+		assertEquals("no step to undo", undo, pane.canUndo());
+		typeText("normal(3, 2)");
+		assertEquals("Real normal(mean: 3, sd: 2)", type(load));
+		assertEquals("normal(mean: 3, sd: 2)", area().getText());
+		select("Hot");
+		select("Load");
+		assertEquals("normal(mean: 3, sd: 2)", area().getText());
+		pane.undo();
+		assertEquals(before, all());
+		assertTrue(area().getText().startsWith("case {\n  Hot = yes"));
+		press("asLines");
+		assertEquals("1", text("FIRST"));
+		assertNothingAsked();
+	}
+
+	/** The text stays with its node while the network keeps the last good numbers. */
+	@Test
+	public void aWrongTextStaysAndSaysWhere() throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		String before = type(load);
+		press("asText");
+		typeText("case { Hot = yse -> normal(1, 1); else -> normal(0, 1) }");
+		assertEquals("! Hot has no state called yse.", text("distributionTitle"));
+		assertEquals(before, type(load));
+		assertFalse(find("asLines").isEnabled());
+		assertNotNull(((JComponent) SwingUtilities.getAncestorOfClass(JScrollPane.class, area())).getClientProperty("JComponent.outline"));
+		select("Hot");
+		select("Load");
+		assertTrue(area().getText().contains("yse"));
+		assertTrue(numbers().showsUnfinished());
+		assertEquals("the caret is at the word", 13, area().getCaretPosition());
+		press("distributionCorrect");
+		assertTrue(type(load).contains("Hot = yes -> normal(mean: 1, sd: 1)"));
+		assertTrue(find("asLines").isEnabled());
+		typeText("normal(1, 1");
+		assertEquals("! Something is missing at the end of the text.", text("distributionTitle"));
+		typeText("normal(Hto, 1)");
+		assertEquals("Hto isn't a node that Load depends on. The text can use: Hot. Compiling waits until it is right.", text("distributionSentence"));
+	}
+
+	private JList<?> names() {
+		return (JList<?>) find(window.getRootPane().getLayeredPane(), "names");
+	}
+
+	/** Types each letter, as the keyboard does. */
+	private static void write(JTextComponent field, String text) {
+		for (String letter : text.split("")) {
+			field.replaceSelection(letter);
+		}
+	}
+
+	private static boolean key(Component field, int code) {
+		KeyEvent event = new KeyEvent(field, KeyEvent.KEY_PRESSED, 0, 0, code, KeyEvent.CHAR_UNDEFINED);
+		for (KeyListener each : field.getKeyListeners()) {
+			each.keyPressed(event);
+		}
+		return event.isConsumed();
+	}
+
+	@Test
+	public void namesAreOfferedInTheWindow() throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		press("asText");
+		area().setText("");
+		assertNull("only typing opens it", names());
+		write(area(), "case { h");
+		assertEquals(1, names().getModel().getSize());
+		assertTrue("Enter puts the name in", key(area(), KeyEvent.VK_ENTER));
+		assertNull(names());
+		assertEquals("case { Hot", area().getText());
+		write(area(), " = ");
+		write(area(), "y");
+		assertFalse("Swing leaves Tab to the list", area().getFocusTraversalKeysEnabled());
+		assertTrue("Tab too", key(area(), KeyEvent.VK_TAB));
+		assertEquals("case { Hot = yes", area().getText());
+		assertTrue(area().getFocusTraversalKeysEnabled());
+		assertFalse("without a list the keys do what they always do", key(area(), KeyEvent.VK_TAB));
+		write(area(), " -> normal(1, 1); else -> normal(5, 1) } // n");
+		assertNull("nothing begins like that", names());
+		area().setText("case { ");
+		write(area(), "h");
+		assertTrue(key(area(), KeyEvent.VK_ESCAPE));
+		assertNull(names());
+		assertEquals("case { h", area().getText());
+		write(area(), "o");
+		assertNotNull("the next letter opens it again", names());
+		area().setCaretPosition(0);
+		assertNull("the caret went elsewhere", names());
+		typeText("case { Hot = yes -> normal(1, 1); else -> normal(5, 1) }");
+		assertTrue(type(load).contains("mean: 5"));
 	}
 
 	private void press(String button) {

@@ -21,6 +21,9 @@ import java.util.regex.Pattern;
 import unbbayes.prs.bn.numeric.DistributionLine;
 import unbbayes.prs.bn.numeric.DistributionLine.Part;
 import unbbayes.prs.bn.numeric.DistributionLine.Relation;
+import unbbayes.prs.bn.numeric.DistributionText;
+import unbbayes.prs.bn.numeric.DistributionText.Obstacle;
+import unbbayes.prs.bn.numeric.DistributionText.Place;
 import unbbayes.prs.bn.numeric.Expression;
 import unbbayes.prs.bn.numeric.NodeDistribution;
 import unbbayes.prs.bn.numeric.NumericDistribution;
@@ -40,6 +43,9 @@ import unbbayes.prs.bn.numeric.ParentValues;
  * The first line whose conditions hold is used. The last one has no conditions: it is for everything else. Methods without the
  * number of a line are about the first one, for a distribution that has only that.
  * <p>
+ * The same distribution can be a text instead ({@link #asText()}), in the language of docs/design/lpd2.md. Then there are lines
+ * only if they can show what the text says, and nobody types in them.
+ * <p>
  * <b>Not yet public API:</b> only the network window uses it, and it changes with the next pieces of #2804.
  */
 public final class CaseLines {
@@ -57,7 +63,9 @@ public final class CaseLines {
 		/** the average of a normal, or where a uniform starts: a number or a formula */
 		FIRST,
 		/** the standard deviation of a normal, or where a uniform ends: a number or a formula */
-		SECOND;
+		SECOND,
+		/** the whole distribution, as a text */
+		TEXT;
 
 		/** @return whether it belongs to the scale, and not to a line */
 		public boolean isScale() {
@@ -78,8 +86,12 @@ public final class CaseLines {
 		HAS_STATES,
 		/** 0,5 in a formula, where the comma separates things */
 		DECIMAL_COMMA,
-		/** a formula can't be read from some place on */
+		/** a formula, or the text, can't be read from some place on */
 		NOT_A_FORMULA,
+		/** the text has a distribution that numbers don't have */
+		UNKNOWN_DISTRIBUTION,
+		/** a normal distribution for whole numbers */
+		NORMAL_NOT_WHOLE,
 		/** a condition is about a node that isn't above any more */
 		PARENT_GONE,
 		/** a condition is about a state that the node doesn't have any more */
@@ -209,6 +221,7 @@ public final class CaseLines {
 		private final List<String> about;
 		private final String use;
 		private final String corrected;
+		private int position = -1;
 
 		private Mistake(int line, Field field, Problem problem, List<String> about, String use, String corrected) {
 			this.line = line;
@@ -221,6 +234,16 @@ public final class CaseLines {
 
 		private Mistake(int line, Field field, Problem problem, String... about) {
 			this(line, field, problem, Arrays.asList(about), null, null);
+		}
+
+		private Mistake at(int place) {
+			this.position = place;
+			return this;
+		}
+
+		/** @return where in the text it is wrong, or -1 if that isn't known or it isn't in the text */
+		public int getPosition() {
+			return position;
 		}
 
 		/** @return the line, from 0; for a field of the scale, -1 */
@@ -283,6 +306,46 @@ public final class CaseLines {
 		}
 	}
 
+	/** A name that fits the word that is being typed. */
+	public static final class Name {
+		private final int start;
+		private final String name;
+		private final String longName;
+		private final String written;
+
+		private Name(int start, String name, String longName, String written) {
+			this.start = start;
+			this.name = name;
+			this.longName = longName;
+			this.written = written;
+		}
+
+		/** @return where the word starts in the text */
+		public int getStart() {
+			return start;
+		}
+
+		/** @return the short name of a node, or a state */
+		public String getName() {
+			return name;
+		}
+
+		/** @return the long name of a node, or null if it has no other one */
+		public String getLongName() {
+			return longName;
+		}
+
+		/** @return what replaces the word: the name, in back-quotes where it needs them */
+		public String getWritten() {
+			return written;
+		}
+
+		@Override
+		public String toString() {
+			return start + " " + written;
+		}
+	}
+
 	private static final class Line {
 		final List<Condition> when;
 		final Shape shape;
@@ -319,9 +382,37 @@ public final class CaseLines {
 		}
 	}
 
+	/** The distribution as a text. */
+	private static final class Text {
+		final String typed;
+		/** the text as the engine wrote it last: a number in it is one with a decimal point, also 1.125 in Portuguese */
+		final String read;
+		/** the scale whose ends the text has */
+		final NumericType scale;
+		/** what the text says, or null if it can't be read */
+		final NodeDistribution distribution;
+		/** why it can't be read; else null */
+		final NumericModelException wrong;
+
+		Text(String typed, String read, NumericType scale, NodeDistribution distribution, NumericModelException wrong) {
+			this.typed = typed;
+			this.read = read;
+			this.scale = scale;
+			this.distribution = distribution;
+			this.wrong = wrong;
+		}
+	}
+
 	private static final Pattern NUMBER = Pattern.compile("[-+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][-+]?[0-9]+)?");
 	/** a number, which has no name in it; a name; a name in back-quotes */
 	private static final Pattern WORDS = Pattern.compile("[0-9][0-9.]*(?:[eE][-+]?[0-9]+)?|(\\p{L}[\\p{L}\\p{Nd}_]*)|`([^`]+)`");
+	/** the name at the end of a text */
+	private static final Pattern WORD = Pattern.compile("(?<![\\p{L}\\p{Nd}_`])\\p{L}[\\p{L}\\p{Nd}_]*$");
+	/** the node, with or without back-quotes, whose state comes next */
+	private static final Pattern COMPARED = Pattern.compile("(?:(\\p{L}[\\p{L}\\p{Nd}_]*)|`([^`]+)`)\\s*!?=\\s*$");
+	private static final Pattern NORMAL = Pattern.compile("(?<![\\p{L}\\p{Nd}_`])normal\\s*\\(");
+	/** The distributions that a number can have, as they are written. */
+	private static final List<String> DISTRIBUTIONS = Arrays.asList("normal", "uniform", "truncate", "bins", "case");
 	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
 	/** With more combinations than this among the nodes that the lines name, nobody counts cases. */
 	private static final int MOST_COUNTED = 20000;
@@ -343,8 +434,15 @@ public final class CaseLines {
 	private final List<Line> lines;
 	private final List<Parent> parents;
 	private final Locale locale;
+	/** null while there are lines to type in */
+	private final Text text;
 
 	private CaseLines(Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale) {
+		this(scale, whole, lines, parents, locale, null);
+	}
+
+	private CaseLines(Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale, Text text) {
+		this.text = text;
 		this.scale = scale;
 		this.whole = whole;
 		this.lines = lines;
@@ -359,11 +457,25 @@ public final class CaseLines {
 				Collections.<Parent>emptyList(), locale);
 	}
 
-	/** @return what the user sees of this number, or null if lines can't show its distribution */
+	/** @return what the user sees of this number: its lines, or a text if lines can't show its distribution; null for a node with states */
 	public static CaseLines from(NumericPart part, List<Parent> parents, Locale locale) {
-		List<DistributionLine> shown = part.isNumeric() ? DistributionLine.of(part.getDistribution(), part.getType()) : null;
+		if (!part.isNumeric()) {
+			return null; // a node with states has a table
+		}
+		List<Line> lines = lines(part.getDistribution(), part.getType(), locale);
+		Map<Field, String> scale = scale(part.getType(), locale);
+		if (lines.isEmpty()) {
+			String text = DistributionText.write(part.getDistribution());
+			return ofText(scale, part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
+		}
+		return new CaseLines(scale, part.getType().isWhole(), lines, copy(parents), locale);
+	}
+
+	/** @return the lines of a distribution; empty if lines can't show it */
+	private static List<Line> lines(NodeDistribution distribution, NumericType type, Locale locale) {
+		List<DistributionLine> shown = DistributionLine.of(distribution, type);
 		if (shown == null) {
-			return null;
+			return Collections.emptyList();
 		}
 		List<Line> lines = new ArrayList<Line>();
 		for (DistributionLine each : shown) {
@@ -375,7 +487,63 @@ public final class CaseLines {
 			lines.add(new Line(when, each.isUniform() ? Shape.UNIFORM : Shape.NORMAL, formula(each.getFirst(), locale),
 					formula(each.getSecond(), locale), each.getFirst() + " " + each.getSecond()));
 		}
-		return new CaseLines(scale(part.getType(), locale), part.getType().isWhole(), lines, copy(parents), locale);
+		return lines;
+	}
+
+	/**
+	 * Reads a text. If it can be read and the scale is right, it is written again as the engine writes it, with the ends of the
+	 * scale.
+	 * @param read what the engine wrote last
+	 * @param written the scale whose ends the text has
+	 */
+	private static CaseLines ofText(Map<Field, String> scale, boolean whole, String typed, String read, NumericType written,
+			List<Parent> parents, Locale locale) {
+		CaseLines empty = new CaseLines(scale, whole, Collections.<Line>emptyList(), parents, locale);
+		NumericType now = empty.getMistakesOfScale().isEmpty() ? empty.type() : null;
+		NodeDistribution distribution;
+		try {
+			distribution = NumericParser.numeric(typed, now == null ? written : now, empty.types());
+		} catch (NumericModelException e) {
+			return new CaseLines(scale, whole, empty.lines, parents, locale, new Text(typed, read, written, null, e));
+		}
+		if (now == null || empty.pointForThousands(typed, numbersIn(read)) != null) {
+			return new CaseLines(scale, whole, empty.lines, parents, locale, new Text(typed, read, written, distribution, null));
+		}
+		distribution = DistributionText.withEnds(distribution, written, now);
+		String again = DistributionText.write(distribution);
+		return new CaseLines(scale, whole, lines(distribution, now, locale), parents, locale,
+				new Text(again, again, now, distribution, null));
+	}
+
+	/** @return this text with another scale, or below other nodes */
+	private CaseLines textWith(Map<Field, String> otherScale, boolean onlyWhole, List<Parent> now) {
+		return ofText(otherScale, onlyWhole, text.typed, text.read, text.scale, now, locale);
+	}
+
+	/** @return whether the distribution is shown as a text and not as lines */
+	public boolean isText() {
+		return text != null;
+	}
+
+	/** @return the same distribution as a text; these lines if something is wrong in them */
+	public CaseLines asText() {
+		if (isText() || !getMistakes().isEmpty()) {
+			return this;
+		}
+		NumericPart part = toPart(null);
+		String written = DistributionText.write(part.getDistribution());
+		return ofText(scale, whole, written, written, part.getType(), parents, locale);
+	}
+
+	/** @return the same distribution as lines, or null if lines can't show it or something is wrong in the text */
+	public CaseLines asLines() {
+		return !isText() ? this : lines.isEmpty() || !getMistakes().isEmpty() ? null : new CaseLines(scale, whole, lines, parents, locale);
+	}
+
+	/** @return why lines can't show the text, or null if they can, or if the text can't be read */
+	public Obstacle getObstacle() {
+		return !isText() || text.distribution == null || !getMistakesOfScale().isEmpty() ? null
+				: DistributionText.obstacle(DistributionText.withEnds(text.distribution, text.scale, type()), type());
 	}
 
 	private static List<Parent> copy(List<Parent> parents) {
@@ -430,7 +598,7 @@ public final class CaseLines {
 
 	/** @param field a field of the scale, where the line doesn't matter, or {@link Field#FIRST} or {@link Field#SECOND} */
 	public String getText(int line, Field field) {
-		return field.isScale() ? scale.get(field) : lines.get(line).get(field);
+		return field.isScale() ? scale.get(field) : field == Field.TEXT ? text.typed : lines.get(line).get(field);
 	}
 
 	public Shape getShape() {
@@ -450,14 +618,17 @@ public final class CaseLines {
 		return whole;
 	}
 
-	/** @return whether a normal distribution is among the lines, so that there can't be whole numbers only */
+	/** @return whether there is a normal distribution, so that there can't be whole numbers only */
 	public boolean hasNormal() {
+		if (isText()) {
+			return NORMAL.matcher(text.typed).find();
+		}
 		return lines.stream().anyMatch(line -> line.shape == Shape.NORMAL);
 	}
 
 	/** @return the same lines below these nodes: one was renamed, for example, or an arc was added */
 	public CaseLines withParents(List<Parent> now) {
-		return new CaseLines(scale, whole, lines, copy(now), locale);
+		return isText() ? textWith(scale, whole, copy(now)) : new CaseLines(scale, whole, lines, copy(now), locale);
 	}
 
 	private CaseLines withLines(List<Line> changed) {
@@ -476,13 +647,16 @@ public final class CaseLines {
 	}
 
 	/** @return these lines with another text in this field */
-	public CaseLines with(int line, Field field, String text) {
+	public CaseLines with(int line, Field field, String typed) {
+		if (field == Field.TEXT) {
+			return ofText(scale, whole, typed.trim(), text.read, text.scale, parents, locale);
+		}
 		if (!field.isScale()) {
-			return withLine(line, lines.get(line).with(field, text.trim()));
+			return withLine(line, lines.get(line).with(field, typed.trim()));
 		}
 		Map<Field, String> changed = new EnumMap<Field, String>(scale);
-		changed.put(field, text.trim());
-		return new CaseLines(changed, whole, lines, parents, locale);
+		changed.put(field, typed.trim());
+		return isText() ? textWith(changed, whole, parents) : new CaseLines(changed, whole, lines, parents, locale);
 	}
 
 	/** @return these lines with other conditions in this one, which isn't the last; they can't be empty */
@@ -561,7 +735,8 @@ public final class CaseLines {
 
 	/** @return these lines for whole numbers only, or not; a normal distribution has none */
 	public CaseLines withWhole(boolean only) {
-		return new CaseLines(scale, only && !hasNormal(), lines, parents, locale);
+		boolean now = only && !hasNormal();
+		return isText() ? textWith(scale, now, parents) : new CaseLines(scale, now, lines, parents, locale);
 	}
 
 	public CaseLines withShape(Shape other) {
@@ -602,7 +777,8 @@ public final class CaseLines {
 	@Override
 	public boolean equals(Object other) {
 		return other instanceof CaseLines && scale.equals(((CaseLines) other).scale) && whole == ((CaseLines) other).whole
-				&& lines.equals(((CaseLines) other).lines);
+				&& lines.equals(((CaseLines) other).lines) && isText() == ((CaseLines) other).isText()
+				&& (!isText() || text.typed.equals(((CaseLines) other).text.typed));
 	}
 
 	@Override
@@ -621,6 +797,10 @@ public final class CaseLines {
 	 *         are several lines
 	 */
 	public CaseLines following() {
+		if (isText()) {
+			CaseLines following = asLines() == null ? null : asLines().following();
+			return following == null ? null : following.asText();
+		}
 		double low = end(Field.LOWEST);
 		double high = end(Field.HIGHEST);
 		if (lines.size() > 1 || getShape() != Shape.NORMAL || !(low < high) || Double.isInfinite(low) || Double.isInfinite(high)) {
@@ -637,15 +817,13 @@ public final class CaseLines {
 
 	/** @return what is wrong: first in the scale, then line by line; empty if nothing is. A field has one mistake at most */
 	public List<Mistake> getMistakes() {
-		List<Mistake> mistakes = new ArrayList<Mistake>();
-		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST }) {
-			Problem problem = scale.get(field).isEmpty() ? null : problemOfNumber(scale.get(field), whole);
-			if (problem != null) {
-				mistakes.add(new Mistake(-1, field, problem));
+		List<Mistake> mistakes = getMistakesOfScale();
+		if (isText()) {
+			Mistake inText = mistakeInText();
+			if (inText != null) {
+				mistakes.add(inText);
 			}
-		}
-		if (mistakes.isEmpty() && end(Field.LOWEST) >= end(Field.HIGHEST)) {
-			mistakes.add(new Mistake(-1, Field.HIGHEST, Problem.ENDS_ORDER));
+			return mistakes;
 		}
 		for (int line = 0; line < lines.size(); line++) {
 			for (Condition condition : lines.get(line).when) {
@@ -658,6 +836,124 @@ public final class CaseLines {
 			addMistakes(line, mistakes);
 		}
 		return mistakes;
+	}
+
+	private List<Mistake> getMistakesOfScale() {
+		List<Mistake> mistakes = new ArrayList<Mistake>();
+		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST }) {
+			Problem problem = scale.get(field).isEmpty() ? null : problemOfNumber(scale.get(field), whole);
+			if (problem != null) {
+				mistakes.add(new Mistake(-1, field, problem));
+			}
+		}
+		if (mistakes.isEmpty() && end(Field.LOWEST) >= end(Field.HIGHEST)) {
+			mistakes.add(new Mistake(-1, Field.HIGHEST, Problem.ENDS_ORDER));
+		}
+		return mistakes;
+	}
+
+	private Mistake mistakeInText() {
+		String asked = pointForThousands(text.typed, numbersIn(text.read));
+		if (asked != null) {
+			return mistakeOfPoint(-1, Field.TEXT, asked);
+		}
+		if (text.wrong == null) { // the lines know more than the parser: a standard deviation of 0, for example
+			List<Mistake> inLines = lines.isEmpty() ? Collections.<Mistake>emptyList()
+					: new CaseLines(scale, whole, lines, parents, locale).getMistakes();
+			return inLines.isEmpty() ? null : new Mistake(-1, Field.TEXT, inLines.get(0).problem, inLines.get(0).about, null, null);
+		}
+		int at = text.wrong.getPosition() < 0 ? text.typed.length() : Math.min(text.wrong.getPosition(), text.typed.length());
+		Mistake name = mistakeInName(DistributionText.place(text.typed, at), at);
+		Mistake comma = name != null ? name : mistakeOfComma(-1, Field.TEXT, text.typed);
+		return comma != null ? comma : new Mistake(-1, Field.TEXT, Problem.NOT_A_FORMULA, text.typed.substring(at)).at(at);
+	}
+
+	/** @return what is wrong with the name at which the text can't be read any more, or null if it isn't a name that is wrong */
+	private Mistake mistakeInName(Place place, int at) {
+		String name = place.getName();
+		if (name == null) {
+			return null;
+		}
+		if (place.isDistribution()) {
+			return name.equals("normal") && whole ? new Mistake(-1, Field.TEXT, Problem.NORMAL_NOT_WHOLE).at(at)
+					: DISTRIBUTIONS.contains(name) ? null
+							: wrongName(Problem.UNKNOWN_DISTRIBUTION, Arrays.asList(name), closestDistribution(name), place, at);
+		}
+		Parent compared = place.getCompared() == null ? null : parent(place.getCompared());
+		if (compared != null && !compared.isNumber()) {
+			return compared.states.contains(name) ? null
+					: wrongName(Problem.STATE_GONE, Arrays.asList(compared.name, name), closest(name, compared.states), place, at);
+		}
+		Parent parent = parent(name);
+		if (parent != null) {
+			return parent.isNumber() ? null : new Mistake(-1, Field.TEXT, Problem.HAS_STATES, name, parent.states.get(0)).at(at);
+		}
+		if (FUNCTIONS.contains(name) || DISTRIBUTIONS.contains(name)) {
+			return null; // something is wrong around it
+		}
+		for (Parent each : parents) { // the long name instead of the short one
+			String longName = each.description;
+			if (longName != null && !longName.trim().isEmpty() && !longName.equals(each.name) && text.typed.startsWith(longName, at)) {
+				return new Mistake(-1, Field.TEXT, Problem.UNKNOWN_NAME, Collections.singletonList(longName), each.name,
+						text.typed.substring(0, at) + written(each.name) + text.typed.substring(at + longName.length())).at(at);
+			}
+		}
+		List<String> names = new ArrayList<String>();
+		parents.forEach(each -> names.add(each.name));
+		return wrongName(Problem.UNKNOWN_NAME, Arrays.asList(name), closest(name, names), place, at);
+	}
+
+	/**
+	 * The names that a field can use and that begin like the word before the caret, or whose long name does. A formula can use the
+	 * numbers above; the text all nodes above, and after <code>Type =</code> the states of Type.
+	 * @param field {@link Field#FIRST}, {@link Field#SECOND} or {@link Field#TEXT}
+	 * @return none if there is no word, or if it is already the only name
+	 */
+	public List<Name> getNames(Field field, String typed, int caret) {
+		String before = typed.substring(0, caret);
+		boolean quoted = before.chars().filter(each -> each == '`').count() % 2 == 1; // one that isn't closed yet
+		Matcher word = WORD.matcher(before);
+		boolean inside = caret < typed.length() && (Character.isLetterOrDigit(typed.charAt(caret)) || typed.charAt(caret) == '_');
+		if (inside || !quoted && !word.find()) {
+			return Collections.emptyList();
+		}
+		int start = quoted ? before.lastIndexOf('`') : word.start();
+		String begin = before.substring(quoted ? start + 1 : start);
+		Matcher comparison = field == Field.TEXT ? COMPARED.matcher(before.substring(0, start)) : null;
+		Parent compared = comparison == null || !comparison.find() ? null
+				: parent(comparison.group(1) != null ? comparison.group(1) : comparison.group(2));
+		List<Name> names = new ArrayList<Name>();
+		if (compared != null && !compared.isNumber()) {
+			compared.states.stream().filter(each -> begins(each, begin))
+					.forEach(each -> names.add(new Name(start, each, null, Part.state(compared.name, Relation.IS, each).toString()
+							.substring(written(compared.name).length() + " = ".length()))));
+		} else {
+			for (Parent each : parents) {
+				String longName = each.description == null || each.description.trim().isEmpty() || each.description.equals(each.name) ? null
+						: each.description;
+				if ((field == Field.TEXT || each.isNumber()) && (begins(each.name, begin) || longName != null && begins(longName, begin))) {
+					names.add(new Name(start, each.name, longName, written(each.name)));
+				}
+			}
+		}
+		names.sort((a, b) -> Boolean.compare(b.name.equals(begin), a.name.equals(begin))); // what is there already comes first
+		return names.size() == 1 && names.get(0).written.equals(before.substring(start)) ? Collections.<Name>emptyList() : names;
+	}
+
+	private static boolean begins(String name, String begin) {
+		return name.regionMatches(true, 0, begin, 0, begin.length());
+	}
+
+	/** A lognormal isn't a normal that was typed wrong. */
+	private static String closestDistribution(String name) {
+		String close = closest(name, DISTRIBUTIONS);
+		return close == null || name.contains(close) ? null : close;
+	}
+
+	private Mistake wrongName(Problem problem, List<String> about, String close, Place place, int at) {
+		return new Mistake(-1, Field.TEXT, problem, about, close, close == null ? null
+				: text.typed.substring(0, at) + (problem == Problem.UNKNOWN_DISTRIBUTION ? close : written(close))
+						+ text.typed.substring(place.getEnd())).at(at);
 	}
 
 	private Problem problemOfNumber(String text, boolean mustBeWhole) {
@@ -728,9 +1024,7 @@ public final class CaseLines {
 		}
 		String asked = pointForThousands(text, numbersIn(lines.get(line).read));
 		if (asked != null) {
-			String without = asked.replace(".", "");
-			return asked.length() - without.length() > 1 ? new Mistake(line, field, Problem.TWO_WAYS) // 12.500.000 is only one number
-					: new Mistake(line, field, Problem.POINT_TWO_WAYS, asked, without, withDecimals(asked));
+			return mistakeOfPoint(line, field, asked);
 		}
 		int wrongFrom;
 		try {
@@ -743,7 +1037,25 @@ public final class CaseLines {
 		if (name != null) {
 			return name;
 		}
-		if (hasThousands(text)) { // no button here: 1.000 would be 1
+		Mistake comma = mistakeOfComma(line, field, text);
+		if (comma != null) {
+			return comma;
+		}
+		if (parents.stream().noneMatch(Parent::isNumber)) {
+			return new Mistake(line, field, Problem.NOT_A_NUMBER);
+		}
+		return new Mistake(line, field, Problem.NOT_A_FORMULA, wrongFrom < 0 ? "" : text.substring(Math.min(wrongFrom, text.length())));
+	}
+
+	private Mistake mistakeOfPoint(int line, Field field, String asked) {
+		String without = asked.replace(".", "");
+		return asked.length() - without.length() > 1 ? new Mistake(line, field, Problem.TWO_WAYS) // 12.500.000 is only one number
+				: new Mistake(line, field, Problem.POINT_TWO_WAYS, asked, without, withDecimals(asked));
+	}
+
+	/** @return that a comma is used where a formula has a point, if it can be read without; else null */
+	private Mistake mistakeOfComma(int line, Field field, String text) {
+		if (hasThousands(field, text)) { // no button here: 1.000 would be 1
 			return new Mistake(line, field, Problem.TWO_WAYS);
 		}
 		Matcher comma = Pattern.compile("[0-9]+,[0-9]+").matcher(text);
@@ -754,13 +1066,10 @@ public final class CaseLines {
 			first = first == null ? number : first;
 			comma.appendReplacement(withPoints, number);
 		}
-		if (first != null && canBeRead(comma.appendTail(withPoints).toString())) {
+		if (first != null && canBeRead(field, comma.appendTail(withPoints).toString())) {
 			return new Mistake(line, field, Problem.DECIMAL_COMMA, Collections.<String>emptyList(), first, withPoints.toString());
 		}
-		if (parents.stream().noneMatch(Parent::isNumber)) {
-			return new Mistake(line, field, Problem.NOT_A_NUMBER);
-		}
-		return new Mistake(line, field, Problem.NOT_A_FORMULA, wrongFrom < 0 ? "" : text.substring(Math.min(wrongFrom, text.length())));
+		return null;
 	}
 
 	private static List<String> numbersIn(String formula) {
@@ -793,7 +1102,7 @@ public final class CaseLines {
 	}
 
 	/** Whether a formula only has to lose its signs for thousands (and get its decimal points) to be read. */
-	private boolean hasThousands(String text) {
+	private boolean hasThousands(Field field, String text) {
 		Matcher number = Pattern.compile("[0-9]+(?:,[0-9]+)+").matcher(text);
 		StringBuffer without = new StringBuffer();
 		boolean found = false;
@@ -802,12 +1111,16 @@ public final class CaseLines {
 			found |= thousands;
 			number.appendReplacement(without, number.group().replace(",", thousands ? "" : "."));
 		}
-		return found && canBeRead(number.appendTail(without).toString());
+		return found && canBeRead(field, number.appendTail(without).toString());
 	}
 
-	private boolean canBeRead(String formula) {
+	private boolean canBeRead(Field field, String formula) {
 		try {
-			expression(formula);
+			if (field == Field.TEXT) {
+				NumericParser.numeric(formula, whole ? NumericType.INT : NumericType.REAL, types());
+			} else {
+				expression(formula);
+			}
 			return true;
 		} catch (NumericModelException e) {
 			return false;
@@ -820,7 +1133,7 @@ public final class CaseLines {
 			if (parent.isNumber() && parent.description != null && !parent.description.trim().isEmpty()
 					&& !parent.description.equals(parent.name)) {
 				String corrected = text.replace(parent.description, written(parent.name));
-				if (!corrected.equals(text) && canBeRead(corrected)) {
+				if (!corrected.equals(text) && canBeRead(field, corrected)) {
 					return new Mistake(line, field, Problem.UNKNOWN_NAME, Collections.singletonList(parent.description), parent.name,
 							corrected);
 				}
@@ -854,16 +1167,21 @@ public final class CaseLines {
 
 	/** @return the one number above whose name is close to this one, or null if there is none, or more than one */
 	private String closest(String name) {
+		List<String> numbers = new ArrayList<String>();
+		parents.stream().filter(Parent::isNumber).forEach(each -> numbers.add(each.name));
+		return closest(name, numbers);
+	}
+
+	private static String closest(String name, List<String> names) {
 		String found = null;
 		int least = Math.max(1, name.length() / 3) + 1;
 		boolean twice = false;
-		for (Parent parent : parents) {
-			int distance = parent.isNumber() ? distance(name.toLowerCase(Locale.ROOT), parent.name.toLowerCase(Locale.ROOT))
-					: Integer.MAX_VALUE;
+		for (String each : names) {
+			int distance = distance(name.toLowerCase(Locale.ROOT), each.toLowerCase(Locale.ROOT));
 			twice = distance == least ? found != null : distance > least && twice;
 			if (distance < least) {
 				least = distance;
-				found = parent.name;
+				found = each;
 			}
 		}
 		return twice ? null : found;
@@ -997,21 +1315,24 @@ public final class CaseLines {
 			throw new NumericModelException("The fields have mistakes: " + getMistakes());
 		}
 		NumericType type = type();
-		StringBuilder text = new StringBuilder(lines.size() == 1 ? "" : "case { ");
+		List<Double> edges = before == null ? Collections.<Double>emptyList() : before.getUserEdges();
+		int bins = before == null ? NumericPart.DEFAULT_BINS : before.getWantedBins();
+		if (isText()) {
+			return NumericPart.numeric(type, text.distribution, edges, bins);
+		}
+		StringBuilder written = new StringBuilder(lines.size() == 1 ? "" : "case { ");
 		for (int i = 0; i < lines.size(); i++) {
 			Line line = lines.get(i);
 			if (i < lines.size() - 1) {
 				for (int j = 0; j < line.when.size(); j++) {
-					text.append(j == 0 ? "" : " and ").append(part(line.when.get(j)));
+					written.append(j == 0 ? "" : " and ").append(part(line.when.get(j)));
 				}
-				text.append(" -> ").append(body(line, type)).append("; ");
+				written.append(" -> ").append(body(line, type)).append("; ");
 			} else {
-				text.append(i == 0 ? "" : "else -> ").append(body(line, type)).append(i == 0 ? "" : " }");
+				written.append(i == 0 ? "" : "else -> ").append(body(line, type)).append(i == 0 ? "" : " }");
 			}
 		}
-		return NumericPart.numeric(type, NumericParser.numeric(text.toString(), type, types()),
-				before == null ? Collections.<Double>emptyList() : before.getUserEdges(),
-				before == null ? NumericPart.DEFAULT_BINS : before.getWantedBins());
+		return NumericPart.numeric(type, NumericParser.numeric(written.toString(), type, types()), edges, bins);
 	}
 
 	private Part part(Condition condition) {

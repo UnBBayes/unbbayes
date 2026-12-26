@@ -104,16 +104,25 @@ public class CaseLinesTest {
 		assertEquals("kW", CaseLines.from(unit, NONE, PT).getText(Field.UNIT));
 	}
 
-	/** What is refused here stays a text, or a table: nothing is shown that says something else. */
+	/** What lines can't show stays a text, which says the same, and names the reason. */
 	@Test
-	public void whatLinesCannotShowIsNotShown() {
+	public void whatLinesCannotShowIsAText() {
+		List<String> reasons = new ArrayList<String>();
 		for (String text : new String[] { "truncate(normal(5, 1), 0, 50)", "bins { 0..10: 0.2, 10..100: 0.8 }",
 				"case { Load > 3 -> uniform(0, 5); else -> uniform(1, 5) }", "case { Load < 2 * 3 -> uniform(0, 5); else -> uniform(1, 5) }",
 				"case { 3 > Load -> uniform(0, 5); else -> uniform(1, 5) }", "case { not Load < 3 -> uniform(0, 5); else -> uniform(1, 5) }",
 				"case { Load < 3 or Load >= 5 -> uniform(0, 5); else -> uniform(1, 5) }",
 				"case { Load < 3 -> case { Load < 1 -> uniform(0, 5); else -> uniform(1, 2) }; else -> uniform(1, 5) }" }) {
-			assertNull(text, CaseLines.from(part("Real[0..100]", text), Arrays.asList(LOAD), Locale.ENGLISH));
+			NumericPart part = part("Real[0..100]", text);
+			CaseLines shown = CaseLines.from(part, Arrays.asList(LOAD), Locale.ENGLISH);
+			assertTrue(text, shown.isText());
+			assertEquals(text, Collections.emptyList(), shown.getMistakes());
+			assertEquals(text, part, shown.toPart(part));
+			assertNull(text, shown.asLines());
+			assertNull("no lines, so no curves", LineCurves.of(shown, name -> 1));
+			reasons.add(shown.getObstacle().toString());
 		}
+		assertEquals("[TRUNCATE, PROBABILITIES, CONDITION, CONDITION, CONDITION, CONDITION, OR, CASE_INSIDE]", reasons.toString());
 	}
 
 	@Test
@@ -380,8 +389,165 @@ public class CaseLinesTest {
 			CaseLines again = CaseLines.from(part, WORKSHOP, locale);
 			assertEquals(part.getDistribution().toString(), lines, again);
 			assertEquals(part, again.toPart(part));
+			CaseLines text = lines.asText();
+			assertEquals(Collections.emptyList(), text.getMistakes());
+			assertEquals("lines, text, lines", lines, text.asLines());
+			assertEquals(part, text.toPart(null));
+			assertEquals("typed, it is read the same", text, text.with(Field.TEXT, text.getText(Field.TEXT).replaceAll("\\s+", " ")));
+			assertEquals("another end moves both", lines.with(Field.LOWEST, "-7").toPart(null), text.with(Field.LOWEST, "-7").toPart(null));
+			assertEquals(lines.with(Field.HIGHEST, "").toPart(null), text.with(Field.HIGHEST, "").toPart(null));
 			assertEquals(part.getDistribution().toString(), chosen(lines), lines.getUses().toString());
 		}
+	}
+
+	private static CaseLines text(Locale locale, String typed) {
+		return CaseLines.starting(locale).withParents(WORKSHOP).asText().with(Field.TEXT, typed);
+	}
+
+	@Test
+	public void aTextHasACaseOnEachLine() {
+		CaseLines lines = start.withParents(WORKSHOP).withNewLine().withWhen(0, Arrays.asList(is(AGE, "used"))).asText();
+		assertEquals("case {\n  Age = used -> truncate(normal(mean: 50, sd: 20), 0, 100);\n  else -> truncate(normal(mean: 50, sd: 20), 0, 100)\n}",
+				lines.getText(Field.TEXT));
+		assertEquals("the same object", lines, lines.asText());
+		CaseLines wide = lines.with(Field.TEXT, "case { Age = used and Type = press -> normal(50 + 0.5 * Load, 20); else -> normal(50, 20) }");
+		assertEquals("a long one has two lines", "case {\n  Age = used and Type = press ->\n    truncate(normal(mean: 50 + 0.5 * Load, sd: 20), 0, 100);\n"
+				+ "  else -> truncate(normal(mean: 50, sd: 20), 0, 100)\n}", wide.getText(Field.TEXT));
+	}
+
+	/** A normal is kept between the ends as in the lines, however it is typed; one that is cut off elsewhere is left alone. */
+	@Test
+	public void theTextFollowsTheEnds() {
+		CaseLines typed = text(Locale.ENGLISH, "normal(40 + 0.5*Load, 5)");
+		assertEquals("truncate(normal(mean: 40 + 0.5 * Load, sd: 5), 0, 100)", typed.getText(Field.TEXT));
+		assertEquals("truncate(normal(mean: 40 + 0.5 * Load, sd: 5), 0, 200)", typed.with(Field.HIGHEST, "200").getText(Field.TEXT));
+		CaseLines open = typed.with(Field.HIGHEST, "").with(Field.LOWEST, "");
+		assertEquals("normal(mean: 40 + 0.5 * Load, sd: 5)", open.getText(Field.TEXT));
+		assertEquals("through a wrong end and back", typed, open.with(Field.LOWEST, "x").with(Field.LOWEST, "0").with(Field.HIGHEST, "100"));
+		CaseLines cut = text(Locale.ENGLISH, "truncate(normal(40, 5), 10, 50)").with(Field.HIGHEST, "200");
+		assertEquals("truncate(normal(mean: 40, sd: 5), 10, 50)", cut.getText(Field.TEXT));
+		CaseLines wrong = text(Locale.ENGLISH, "truncate(normal(40, 5), 0, 100").with(Field.HIGHEST, "200");
+		assertEquals("a text that can't be read yet follows later", "truncate(normal(mean: 40, sd: 5), 0, 200)",
+				wrong.with(Field.TEXT, "truncate(normal(40, 5), 0, 100)").getText(Field.TEXT));
+	}
+
+	@Test
+	public void startingNumbersFollowTheScaleInTheTextToo() {
+		CaseLines text = start.asText();
+		assertTrue(text.hasStartingNumbers());
+		assertEquals("truncate(normal(mean: 100, sd: 40), 0, 200)", text.with(Field.HIGHEST, "200").following().getText(Field.TEXT));
+		assertNull(text(Locale.ENGLISH, "uniform(0, 5)").following());
+	}
+
+	/** @param use what the button offers and the text it makes, or null */
+	private static void assertWrongText(String expected, String corrected, CaseLines text) {
+		assertEquals(text.getMistakes().toString(), 1, text.getMistakes().size());
+		CaseLines.Mistake mistake = text.getMistakes().get(0);
+		assertEquals(expected, mistake.getPosition() + " " + mistake);
+		assertEquals(corrected, mistake.getCorrected());
+		assertNull("no way to the lines", text.asLines());
+		if (corrected != null) {
+			assertEquals(Collections.emptyList(), text.with(Field.TEXT, corrected).getMistakes());
+		}
+	}
+
+	@Test
+	public void aTextSaysWhatIsWrongAndWhere() {
+		Locale en = Locale.ENGLISH;
+		assertWrongText("0 TEXT NOT_A_FORMULA[]", null, text(en, ""));
+		assertWrongText("12 TEXT NOT_A_FORMULA[]", null, text(en, "normal(40, 5"));
+		assertWrongText("7 TEXT NOT_A_FORMULA[* 40, 5)]", null, text(en, "normal(* 40, 5)"));
+		assertWrongText("7 TEXT UNKNOWN_NAME[Laod] use Load", "normal(Load, 5)", text(en, "normal(Laod, 5)"));
+		assertWrongText("7 TEXT UNKNOWN_NAME[Zebra]", null, text(en, "normal(Zebra, 5)"));
+		assertWrongText("0 TEXT UNKNOWN_DISTRIBUTION[norml] use normal", "normal(40, 5)", text(en, "norml(40, 5)"));
+		assertWrongText("0 TEXT UNKNOWN_DISTRIBUTION[lognormal]", null, text(en, "lognormal(40, 5)"));
+		assertWrongText("7 TEXT HAS_STATES[Age, new]", null, text(en, "normal(Age, 5)"));
+		assertWrongText("13 TEXT STATE_GONE[Age, usde] use used", "case { Age = used -> uniform(0, 5); else -> uniform(1, 5) }",
+				text(en, "case { Age = usde -> uniform(0, 5); else -> uniform(1, 5) }"));
+		assertWrongText("-1 TEXT DEVIATION_NOT_POSITIVE[]", null, text(en, "normal(40, 0)"));
+		assertWrongText("-1 TEXT OUTSIDE_THE_ENDS[]", null, text(en, "uniform(40, 500)"));
+		assertWrongText("-1 TEXT TWO_WAYS[]", null, text(en, "normal(1,000, 5)"));
+		assertWrongText("-1 TEXT DECIMAL_COMMA[] use 72.5", "normal(72.5, 5)", text(PT, "normal(72,5, 5)"));
+		assertWrongText("-1 TEXT POINT_TWO_WAYS[14.125, 14125, 14.1250]", null, text(PT, "normal(14.125, 5)"));
+		CaseLines whole = CaseLines.starting(en).withShape(Shape.UNIFORM).withWhole(true).asText();
+		assertWrongText("0 TEXT NORMAL_NOT_WHOLE[]", null, whole.with(Field.TEXT, "normal(40, 5)"));
+	}
+
+	private static String randomText(Random random, int depth) {
+		String formula = random.nextBoolean() ? "" + random.nextInt(40) : random.nextInt(9) / 8.0 + " * Load + 3";
+		int kind = random.nextInt(depth > 2 ? 4 : 7);
+		if (kind > 3) {
+			String[] conditions = { "Type = press", "not Age = new", "Load < 7.5", "Load >= 2 and Load < 9", "Load * 2 > 8 or Type != saw",
+					"(Age = old or Load <= 3) and Type = saw" };
+			return "case { " + conditions[random.nextInt(6)] + " -> " + randomText(random, depth + 1) + "; else -> "
+					+ randomText(random, depth + 1) + " }";
+		}
+		return new String[] { "normal(" + formula + ", 5)", "uniform(3, 50)", "truncate(normal(" + formula + ", 5), 10, 50)",
+				"bins { 0..10: 0.25, 10..120: 0.75 }" }[kind];
+	}
+
+	/** Every text comes back the same, and one with something typed into it or taken out is read or has a mistake, never both. */
+	@Test
+	public void randomTextsAreReadOrHaveAMistake() {
+		Random random = new Random(42);
+		int right = 0;
+		for (int round = 0; round < 4000; round++) {
+			Locale locale = round % 2 == 0 ? Locale.ENGLISH : PT;
+			CaseLines text = text(locale, "uniform(0, 1)").with(Field.HIGHEST, "120").with(Field.TEXT, randomText(random, 0));
+			String typed = text.getText(Field.TEXT);
+			assertEquals(typed, Collections.emptyList(), text.getMistakes());
+			CaseLines again = CaseLines.from(text.toPart(null), WORKSHOP, locale);
+			assertEquals(typed, typed, again.asText().getText(Field.TEXT));
+			assertEquals(typed, again.isText(), text.asLines() == null);
+			assertEquals(typed, again.isText(), text.getObstacle() != null);
+			int at = random.nextInt(typed.length());
+			String put = new String[] { "", "`", "x", ",", ".", "(", "}", " or ", "5", "\n" }[random.nextInt(10)];
+			CaseLines changed = text.with(Field.TEXT, typed.substring(0, at) + put + typed.substring(at + random.nextInt(2)));
+			changed.getNames(Field.TEXT, typed, at);
+			if (changed.getMistakes().isEmpty()) {
+				right++;
+				changed.toPart(null);
+			} else {
+				assertNull(changed.asLines());
+			}
+		}
+		assertTrue("both happen: " + right, right > 400 && right < 3600);
+	}
+
+	/** The engine's own 14.125 isn't asked about in Portuguese, also after another part of the text changes. */
+	@Test
+	public void aDecimalPointFromTheEngineIsRight() {
+		CaseLines text = CaseLines.starting(PT).with(Field.FIRST, "14,125").asText();
+		assertEquals(Collections.emptyList(), text.getMistakes());
+		CaseLines changed = text.with(Field.TEXT, text.getText(Field.TEXT).replace("sd: 20", "sd: 7"));
+		assertEquals(Collections.emptyList(), changed.getMistakes());
+		assertEquals("14,125", changed.asLines().getText(Field.FIRST));
+	}
+
+	private String names(Field field, String typed) {
+		int caret = typed.indexOf('|');
+		return start.withParents(ODD).getNames(field, typed.replace("|", ""), caret).toString();
+	}
+
+	private static final List<Parent> ODD = Arrays.asList(Parent.withStates("Type", "Kind of machine", Arrays.asList("press", "hand press", "true")),
+			Parent.number("Load", "Weight on it", NumericType.REAL), Parent.number("Load 2", null, NumericType.REAL),
+			Parent.number("Loa", null, NumericType.REAL));
+
+	@Test
+	public void namesAreOfferedWhileOneIsTyped() {
+		assertEquals("[0 Load, 0 `Load 2`, 0 Loa]", names(Field.FIRST, "l|"));
+		assertEquals("the one that is there is first", "[11 Loa, 11 Load, 11 `Load 2`]", names(Field.FIRST, "40 + 0.5 * Loa|"));
+		assertEquals("the long name", "[4 Load]", names(Field.SECOND, "2 + weig| * 3"));
+		assertEquals("only numbers in a formula", "[]", names(Field.FIRST, "Typ|"));
+		assertEquals("[7 Type]", names(Field.TEXT, "case { ty|"));
+		assertEquals("[14 press]", names(Field.TEXT, "case { Type = pr|"));
+		assertEquals("[15 `hand press`]", names(Field.TEXT, "case { Type != h|"));
+		assertEquals("[14 true]", names(Field.TEXT, "case { Type = tr|"));
+		assertEquals("[4 `Load 2`]", names(Field.FIRST, "2 * `load |"));
+		for (String nothing : new String[] { "|", "2|", "2e|", "Load + |", "Lo|ad", "x|", "`Load 2`|" }) {
+			assertEquals(nothing, "[]", names(Field.FIRST, nothing));
+		}
+		assertEquals("nothing is left to offer", "[]", start.withParents(Arrays.asList(LOAD)).getNames(Field.FIRST, "Load", 4).toString());
 	}
 
 	private static List<Condition> randomConditions(Random random, Locale locale) {
