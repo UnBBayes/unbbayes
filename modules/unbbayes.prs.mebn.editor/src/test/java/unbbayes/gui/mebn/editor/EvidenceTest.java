@@ -425,6 +425,20 @@ public class EvidenceTest {
 		});
 	}
 
+	/** #3865: the status said that the evidence was saved, and the old file was empty. The message is the one for a model. */
+	@Test
+	public void evidenceThatCantBeWrittenGivesTheReason() throws Exception {
+		on(() -> load(SITUATION));
+		File named = new File(new File(folder.getRoot(), "gone"), "mine.plm"); // there is no such folder
+		on(() -> {
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> named);
+			choose("saveEvidence");
+			assertEquals(1, warned.size());
+			assertTrue(warned.get(0), warned.get(0).contains("mine.plm") && !warned.get(0).contains("Exception"));
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().contains("saved"));
+		});
+	}
+
 	@Test
 	public void evidenceIsSavedAndLoadedAgain() throws Exception {
 		on(() -> load(SITUATION));

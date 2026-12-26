@@ -1758,11 +1758,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
 			mebnEditionPane.setStatus(resource.getString("statusSavingKB"));
 			this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
-
-			modelController.saveFindings(file);
-
-			mebnEditionPane.setStatus(resource.getString("statusReady"));
-			this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			try {
+				modelController.saveFindings(file);
+			} finally { // also when the file can't be written
+				mebnEditionPane.setStatus(resource.getString("statusReady"));
+				this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			}
 		}
 	}
 
