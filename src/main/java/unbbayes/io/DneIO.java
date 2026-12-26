@@ -126,10 +126,11 @@ public class DneIO implements BaseIO {
 	private String nodeNotUsed;
 	private int notUsedLine;
 
-	/** Chance nodes without a table, whose states got equal probabilities (#4140), and those of them that have an equation. */
+	/** Chance nodes without a table, whose states got equal probabilities (#4140): those without an equation, and those with one. */
 	private final List<String> nodesWithoutTable = new ArrayList<String>();
 	private final List<String> nodesWithEquationOnly = new ArrayList<String>();
 	private int withoutTableLine;
+	private int equationOnlyLine;
 
 	/** Line of the "node" declaration being loaded, for its warnings (#120). */
 	private int nodeDeclarationLine = 0;
@@ -417,13 +418,16 @@ public class DneIO implements BaseIO {
 		}
 	}
 
-	/** Adds one warning for all chance nodes without a table (#4140). */
+	/** Adds one warning for all chance nodes without a table, and one for those that have an equation instead (#4140). */
 	private void reportWithoutTable() {
-		int count = this.nodesWithoutTable.size();
-		if (count > 0) {
-			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_PROBS_MISSING, count == 1 ? this.nodesWithoutTable.get(0) : null,
-					this.withoutTableLine, count, String.join(", ", this.nodesWithoutTable), this.nodesWithEquationOnly.size(),
-					String.join(", ", this.nodesWithEquationOnly)));
+		reportWithoutTable(LoadWarning.DNE_PROBS_MISSING, this.nodesWithoutTable, this.withoutTableLine);
+		reportWithoutTable(LoadWarning.DNE_EQUATION_ONLY, this.nodesWithEquationOnly, this.equationOnlyLine);
+	}
+
+	private void reportWithoutTable(String code, List<String> nodes, int line) {
+		if (!nodes.isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(code, nodes.size() == 1 ? nodes.get(0) : null, line, nodes.size(),
+					String.join(", ", nodes)));
 		}
 	}
 
@@ -1014,7 +1018,7 @@ public class DneIO implements BaseIO {
 	 * The "kind" of the node (issue #85):
 	 * <ul>
 	 * <li>NATURE: a chance node (node itself). Its "belief" is the result that Netica last showed, with the evidence of that
-	 * moment in it, so it is never read as the table. Without a table, all states are equally likely, as in Netica (#4140);</li>
+	 * moment in it, so it is never read as the table. Without a table, all states are equally likely (#4140);</li>
 	 * <li>DECISION: a decision node, built by networkBuilder. Its parents are information arcs.
 	 * Its "functable" (the policy Netica writes after solving the network) and "belief" are ignored:
 	 * UnBBayes computes the policy when it compiles the network;</li>
@@ -1365,14 +1369,18 @@ public class DneIO implements BaseIO {
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		} else if (!isTableRead && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-			// a chance node without a table: for Netica, its states are equally likely (#120, #4140)
+			// a chance node without a table: for Netica, its states are equally likely, except if it has an equation (#120, #4140)
 			this.setEqualProbabilities(node);
-			if (this.nodesWithoutTable.isEmpty()) {
-				this.withoutTableLine = this.nodeDeclarationLine;
-			}
-			this.nodesWithoutTable.add(node.getName());
 			if (hasEquation) {
+				if (this.nodesWithEquationOnly.isEmpty()) {
+					this.equationOnlyLine = this.nodeDeclarationLine;
+				}
 				this.nodesWithEquationOnly.add(node.getName());
+			} else {
+				if (this.nodesWithoutTable.isEmpty()) {
+					this.withoutTableLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithoutTable.add(node.getName());
 			}
 		}
 		net.addNode(node);
