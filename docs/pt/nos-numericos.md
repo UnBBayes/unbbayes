@@ -5,8 +5,9 @@ distribui. A partir do Core 4.53.0, uma rede pode ter nós numéricos ao lado do
 
 *In English: [Numeric nodes: a node whose values are numbers](../user-guide/numeric-nodes.md).*
 
-Para experimentar, siga [Perguntar sobre um número com a API](nos-numericos-api.md). Os exemplos daqui usam o modelo de lá: um forno
-que pode estar com defeito, a temperatura dele, um alarme e um detector de fumaça.
+Para experimentar, [monte uma rede com um número](nos-numericos-na-janela.md) na janela, ou
+[pergunte sobre um número com a API](nos-numericos-api.md). A maioria dos exemplos daqui usa o modelo da segunda página: um forno que
+pode estar com defeito, a temperatura dele, um alarme e um detector de fumaça.
 
 ## O que é um nó numérico
 
@@ -42,6 +43,86 @@ ponto decimal.
   como *100 ou mais*.
 - **Use um nó com estados** quando só alguns grupos importam, como *baixo* e *alto*, ou quando tudo o que você tem é uma tabela para
   eles.
+
+## Na janela da rede
+
+[Montar uma rede com um número](nos-numericos-na-janela.md) mostra estes passos num exemplo, uma máquina com a sua carga e a sua
+temperatura.
+
+### Fazer de um nó um número
+
+Selecione um nó de probabilidade e escolha **Valores: Um número**, ao lado do nome. A aba **Distribuição** toma o lugar de **Tabela**. O
+nó funciona na hora: de 0 a 100, normal, média 50, desvio padrão 20.
+
+| Campo | O que significa |
+|---|---|
+| **Mínimo**, **Máximo** | Os extremos da escala. Nenhum valor fica fora deles. Deixe vazio se não houver limite |
+| **Unidade** | Aparece ao lado dos valores, como °C |
+| **Só números inteiros** | Para contagens. *Normal* dá números com decimais, por isso não dá para escolher os dois: escolha antes *Uniforme* |
+| **Forma** | *Normal*, com **Média** e **Desvio** (o desvio padrão), ou *Uniforme*, com **De** e **Até** |
+
+- **Um campo passa a valer quando você sai dele** ou tecla **Enter**. **Desfazer** volta a mudança.
+- **A média pode mudar.** Se um extremo da escala corta uma parte visível, a linha de cima dá a média que resulta. Com 10 e desvio padrão
+  20, de 0 a 100: *Mantida entre 0 e 100, a média passa a ser 20,2*.
+- **De estados para número, ou o contrário,** o UnBBayes pergunta antes se números que você digitou iriam embora, e diz quais.
+
+### Uma linha para cada caso
+
+Quando um número depende de outros nós, **Adicionar um caso** dá a ele mais uma linha.
+
+- **Vale a primeira linha que combina.** **Senão** é sempre a última. Arraste uma linha para movê-la, ou aperte **Alt** com uma seta.
+- **Quando** guarda a condição. Para um nó com estados: *é* ou *não é*. Para um número: *abaixo de*, *de … para cima* ou *entre*.
+  **Adicionar uma condição** junta mais uma com *e*.
+- ***Entre 20 e 50* inclui o 20 e deixa o 50 de fora.** Por isso, para os números inteiros 3, 4 e 5, escreva *entre 3 e 6*.
+- **Vale para** conta os casos, que são as combinações dos estados acima. *Parte de 3 casos* quer dizer que uma condição sobre um número
+  decide dentro deles. *Nunca usada* quer dizer que as linhas de cima ficam com tudo.
+
+A figura tem uma curva para cada linha, até quatro.
+
+!!! failure "Lacuna: espera a parte E1 de #2804"
+    *Mostrar os … casos*: todas as combinações numa tabela.
+
+### Uma fórmula
+
+**Média**, **Desvio**, **De** e **Até** aceitam um número ou uma fórmula, como `40 + 0.5 * Carga`.
+
+- **Ela usa os nomes dos números acima,** como estão em **Nome**. Enquanto você digita, uma lista os oferece. Um nó com estados não pode
+  estar numa fórmula: use-o em **Quando**.
+- **O sinal decimal é um ponto** em qualquer idioma. Um número sozinho pode ter vírgula.
+- **A figura** mostra uma fórmula na média dos nós que ela usa, e diz que valor é esse.
+
+### Como texto
+
+**Como texto** mostra a distribuição na linguagem desta página e dos arquivos; **Como linhas** volta. O texto passa a valer quando você
+sai dele, ou com **Ctrl+Enter** (**⌘+Enter** no Mac).
+
+- **Um texto pode dizer mais do que as linhas,** por exemplo `or`:
+  `case { Defeito = sim or Carga < 20 -> normal(95, 10); else -> normal(40 + 0.5 * Carga, 5) }`. *Como linhas* fica então cinza, e uma
+  frase diz por quê.
+- **A escala vale aqui também.** Numa escala de 0 a 200, o UnBBayes escreve `normal(95, 10)` como
+  `truncate(normal(mean: 95, sd: 10), 0, 200)`.
+- **Comentários somem,** porque o arquivo não os guarda.
+
+### Quando algo está errado
+
+- **O que você digitou fica,** com um contorno, e a linha de cima diz o que está errado. Se der para saber o que você quis dizer, um botão
+  corrige, como **Usar Carga**.
+- **A rede mantém os últimos números que estavam certos.** *Compilar* não calcula enquanto você não corrigir o texto: leva você até ele.
+- **Se um nó ou um estado acima some,** as linhas que o usam ficam, marcadas, com **Remover esta linha**. A rede continua sem elas. Se
+  *Senão* ou um texto o usa, o nó fica com os números iniciais da escala até você corrigir.
+
+!!! failure "Lacuna: espera a parte A4 de #4031"
+    O que o UnBBayes pergunta quando você salva ou fecha com algo marcado. A linha sobre `.dne` em [Arquivos](#arquivos) muda junto.
+
+### Estados que dependem de um número
+
+!!! failure "Lacuna: espera a parte E2 de #2804"
+    *Por limites* e *Minha própria tabela*.
+
+### Crenças e evidências
+
+!!! failure "Lacuna: espera a parte E3 de #2804 e as partes A1 a A3 de #4031"
+    A curva e a média no cartão, ≈, *Chance de … ou mais*, *É* e *De … a*, o aviso sobre um passo largo, e o campo dos passos.
 
 ## Como os passos são escolhidos
 
@@ -133,8 +214,9 @@ estados comuns, e por isso recusam qualquer rede com uma tabela que vem de uma d
 > Abra Opções Globais (a engrenagem na barra de ferramentas), escolha "Árvore de Junção" em Algoritmo de Inferência e clique em
 > Confirmar. Depois compile a rede de novo.
 
-Um programa que chama ele mesmo o `run()` de um algoritmo não recebe essa mensagem. Ele pode perguntar antes com
-`DistributionRefusedException.check(network, algorithm)`.
+Um programa que chama ele mesmo o `run()` de um algoritmo não recebe essa mensagem. Ele pode chamar antes
+`DistributionRefusedException.check(network, algorithm)`, que lança a exceção se o algoritmo não puder calcular a rede. A classe está
+em `unbbayes.prs.bn.numeric`.
 
 ## O que não é possível
 
@@ -154,5 +236,6 @@ temperatura de 75 junto com um alarme que começa em 80.
 
 ## Próximos passos
 
+- [Montar uma rede com um número](nos-numericos-na-janela.md): na janela, passo a passo.
 - [Perguntar sobre um número com a API](nos-numericos-api.md): construa este modelo e faça perguntas a ele.
 - [O projeto dos nós numéricos](../design/lpd2.md#part-a-the-numeric-node) (em inglês): as regras e as medições por trás delas.

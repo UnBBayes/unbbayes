@@ -5,8 +5,9 @@ it is distributed. From Core 4.53.0 a network can have numeric nodes beside ordi
 
 *Em português: [Nós numéricos: um nó cujos valores são números](../pt/nos-numericos.md).*
 
-To try it, follow [Ask about a number with the API](../tutorials/numeric-nodes-api.md). The examples here use its model: an oven
-that may be faulty, its temperature, an alarm and a smoke detector.
+To try it, [build a network with a number in it](../tutorials/numeric-nodes.md) in the window, or
+[ask about a number with the API](../tutorials/numeric-nodes-api.md). Most examples here use the model of the second page: an oven that
+may be faulty, its temperature, an alarm and a smoke detector.
 
 ## What a numeric node is
 
@@ -40,6 +41,88 @@ one off at two limits, and `bins { … }`, where you write a probability for eac
 - **Use a numeric node** when you know a distribution, when you observe the value itself, or when you want an average or a chance such
   as *100 or more*.
 - **Use a node with states** when only a few groups matter, such as *low* and *high*, or when all you have is a table for them.
+
+## In the network window
+
+[Build a network with a number in it](../tutorials/numeric-nodes.md) shows these steps on one example, a machine with its load and its
+temperature.
+
+### Make a node a number
+
+Select a chance node and choose **Values: A number**, beside its name. The tab **Distribution** takes the place of **Table**. The node
+works at once: from 0 to 100, normal, average 50, standard deviation 20.
+
+| Field | What it means |
+|---|---|
+| **Lowest**, **Highest** | The ends of the scale. No value falls outside them. Leave one empty if there is no limit |
+| **Unit** | Shown beside the values, such as °C |
+| **Whole numbers only** | For counts. *Normal* gives numbers with decimals, so you can't choose both: take *Uniform* first |
+| **Shape** | *Normal*, with **Average** and **Std. dev.**, or *Uniform*, with **From** and **To** |
+
+- **A field counts when you leave it** or press **Enter**. **Undo** takes the change back.
+- **The average can move.** If an end of the scale cuts off a visible part, the line at the top gives the average that comes out. With 10
+  and a standard deviation of 20, from 0 to 100: *Kept between 0 and 100, the average becomes 20.2*.
+- **From states to a number, or back,** UnBBayes asks first if numbers that you typed would go away, and names them.
+
+### A line for each case
+
+When a number depends on other nodes, **Add a case** gives it one more line.
+
+- **The first line that matches is used.** **Otherwise** is always last. Drag a line to move it, or press **Alt** with an arrow key.
+- **When** holds the condition. For a node with states: *is* or *is not*. For a number: *below*, *from … up* or *between*. **Add a
+  condition** joins one more with *and*.
+- ***Between 20 and 50* includes 20 and leaves out 50.** So for the whole numbers 3, 4 and 5, write *between 3 and 6*.
+- **Used for** counts the cases, which are the combinations of the states above. *Part of 3 cases* means that a condition on a number
+  decides within them. *Never used* means that the lines above take everything.
+
+The picture has a curve for each line, up to four.
+
+!!! failure "Gap: waits for part E1 of #2804"
+    *Show all … cases*: every combination in a table.
+
+### A formula
+
+**Average**, **Std. dev.**, **From** and **To** take a number or a formula, such as `40 + 0.5 * Load`.
+
+- **It uses the names of the numbers above,** as they stand in **Name**. While you type, a list offers them. A node with states can't be
+  in a formula: use it under **When**.
+- **The decimal sign is a point** in every language. A plain number can have the sign of your own language.
+- **The picture** shows a formula at the average of the nodes it uses, and says which value that is.
+
+### As text
+
+**As text** shows the distribution in the language of this page and of the files; **As lines** goes back. The text is used when you leave
+it, or with **Ctrl+Enter** (**⌘+Enter** on a Mac).
+
+- **A text can say more than the lines,** for example `or`:
+  `case { Faulty = yes or Load < 20 -> normal(95, 10); else -> normal(40 + 0.5 * Load, 5) }`. *As lines* is grey then, and a sentence
+  says why.
+- **The scale holds here too.** On a scale from 0 to 200, UnBBayes writes `normal(95, 10)` as
+  `truncate(normal(mean: 95, sd: 10), 0, 200)`.
+- **Comments go away,** because the file doesn't keep them.
+
+### When something is wrong
+
+- **What you typed stays,** with an outline, and the line at the top says what is wrong. If UnBBayes can tell what you meant, a button
+  corrects it, such as **Use Load**.
+- **The network keeps the last numbers that were right.** *Compile* doesn't calculate until you have corrected the text: it takes you
+  there.
+- **If a node or a state above goes away,** the lines that name it stay, marked, with **Remove this line**. The network goes on without
+  them. If *Otherwise* or a text names it, the node has the starting numbers of its scale until you correct it.
+
+!!! failure "Gap: waits for part A4 of #4031"
+    What UnBBayes asks when you save or close while something is marked. The row on `.dne` under [Files](#files) changes with it.
+
+### States that depend on a number
+
+!!! failure "Gap: waits for part E2 of #2804"
+    *By limits* and *My own table*.
+
+### Beliefs and evidence
+
+!!! failure "Gap: waits for part E3 of #2804, and for A1 to A3 of #4031"
+    The curve and the average on the card, ≈, *Chance of … or more*, *It is* and *From … to*, the warning about one wide step, and the
+    field *Steps*.
 
 ## How the steps are chosen
 
@@ -130,8 +213,9 @@ algorithm and a node:
 > Open Global Option (the gear in the toolbar), choose "Junction tree" under Inference Algorithm and press Confirm. Then compile the
 > network again.
 
-A program that calls an algorithm's `run()` itself gets no such message. It can ask `DistributionRefusedException.check(network, algorithm)`
-first.
+A program that calls an algorithm's `run()` itself gets no such message. It can call
+`DistributionRefusedException.check(network, algorithm)` first, which throws the exception if the algorithm can't calculate the
+network. The class is in `unbbayes.prs.bn.numeric`.
 
 ## What isn't possible
 
@@ -151,5 +235,6 @@ of 75 together with an alarm that starts at 80.
 
 ## Next steps
 
+- [Build a network with a number in it](../tutorials/numeric-nodes.md): in the window, step by step.
 - [Ask about a number with the API](../tutorials/numeric-nodes-api.md): build this model and ask it questions.
 - [The design of numeric nodes](../design/lpd2.md#part-a-the-numeric-node): the rules and the measurements behind them.
