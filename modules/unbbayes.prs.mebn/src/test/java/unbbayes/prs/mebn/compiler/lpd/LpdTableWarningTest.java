@@ -89,7 +89,7 @@ public class LpdTableWarningTest {
 		HeadlessMebn.Result result = HeadlessMebn.query(model, Collections.singletonMap("TimeStep", steps), null,
 				Arrays.asList(new Question("ZoneMD", "Z0", "T199")), new HeadlessMebn.Options());
 		List<String> texts = new ArrayList<String>(result.getWarnings());
-		texts.removeIf(each -> each.startsWith("MEBN left ")); // the ships without a known zone (#4173)
+		texts.removeIf(each -> each.startsWith("Nobody knows StarshipZone(ST0)")); // it counts wherever it may be (#4183)
 		assertEquals(texts.toString(), 1, texts.size());
 		String text = texts.get(0);
 		assertTrue(text, text.contains("line 4: 'all { r in SensorReport : r = r }' is true for ZoneMD(Z0, ") && text.contains(" and 195 more, because"));

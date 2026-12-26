@@ -611,7 +611,7 @@ public class HeadlessMebnTest {
 	public void unknownContextNodeFailsWithAClearError() throws Exception {
 		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
 		try {
-			HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("IrregularidadeLicitacao", "Licitacao1")),
 					new Options().timeoutMillis(120000));
 			fail("an UNKNOWN context node must not be read as false (Uber TL ruling on #2536)");
 		} catch (HeadlessMebnException e) {
