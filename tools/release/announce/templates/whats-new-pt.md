@@ -21,9 +21,10 @@ influência com decisões ainda em aberto dão os números certos, e por isso **
   veja as utilidades esperadas. Antes elas podiam estar erradas, também sem nenhuma mensagem.
 - **Novas probabilidades em um nó** (*Use soft evidence instead of likelihood evidence*): com vários nós assim, ou com outra
   evidência informada depois, as respostas mudam. Os nós agora terminam nos números que você digitou.
-- **Arquivos do Netica (`.dne`) com faixas de números:** se um nó tem nomes para os estados e também faixas (`levels`),
-  abra o arquivo de novo e veja os nós abaixo dele. Antes, as respostas deles podiam estar erradas, sem nenhuma mensagem
-  (#4118).
+- **Arquivos do Netica (`.dne`) com faixas de números** (`levels`): se um nó também tem nomes para os estados, ou um
+  limite escrito como `1e+06`, abra de novo o arquivo original e veja os nós abaixo dele. Antes, as respostas deles podiam
+  estar erradas, sem nenhuma mensagem. Uma rede que você salvou de um arquivo assim em outro formato continua com a tabela
+  errada (#4118).
 - **Arquivos salvos depois de uma evidência de verossimilhança:** procure nós com nome `V_…` e exclua-os. As versões
   anteriores podiam gravá-los no arquivo (#3972).
 - **Programas Java que compilam a mesma rede de novo** depois de uma evidência de verossimilhança: confira as respostas

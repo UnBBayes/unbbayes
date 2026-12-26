@@ -21,8 +21,9 @@ decisions that are still open give right numbers, so **some of their answers cha
   expected utilities. They could be wrong before, also without a message.
 - **New probabilities on a node** (*Use soft evidence instead of likelihood evidence*): with several such nodes, or with
   other evidence added later, the answers change. The nodes now end on the numbers you typed.
-- **Netica files (`.dne`) with number ranges:** if a node has names for its states and also ranges (`levels`), open the
-  file again and look at the nodes below it. Their answers could be wrong before, without a message (#4118).
+- **Netica files (`.dne`) with number ranges** (`levels`): if a node also has names for its states, or a limit written
+  like `1e+06`, open the original file again and look at the nodes below it. Their answers could be wrong before, without
+  a message. A network that you saved from such a file in another format keeps the wrong table (#4118).
 - **Files saved after likelihood evidence:** look for nodes named `V_…` and delete them. Earlier versions could write them
   into the file (#3972).
 - **Java programs that compile the same network again** after likelihood evidence: check their answers (#3967).

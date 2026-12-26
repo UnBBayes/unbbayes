@@ -7,7 +7,7 @@
 
 - **Influence diagrams:** with several decisions, or with evidence while a decision is open, compile again and look at the expected utilities. They could be wrong before, also without a message.
 - **New probabilities on a node** (*Use soft evidence instead of likelihood evidence*): with several such nodes, or with other evidence added later, the answers change. The nodes now end on the numbers you typed.
-- **Netica files (`.dne`) with number ranges:** if a node has names for its states and also ranges (`levels`), open the file again and look at the nodes below it. Their answers could be wrong before, without a message (#4118).
+- **Netica files (`.dne`) with number ranges** (`levels`): if a node also has names for its states, or a limit written like `1e+06`, open the original file again and look at the nodes below it. Their answers could be wrong before, without a message. A network that you saved from such a file in another format keeps the wrong table (#4118).
 - **Files saved after likelihood evidence:** look for nodes named `V_…` and delete them. Earlier versions could write them into the file (#3972).
 - **Java programs that compile the same network again** after likelihood evidence: check their answers (#3967).
 
@@ -82,7 +82,7 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 
 - **Diagramas de influência:** com várias decisões, ou com evidências enquanto uma decisão está em aberto, compile de novo e veja as utilidades esperadas. Antes elas podiam estar erradas, também sem nenhuma mensagem.
 - **Novas probabilidades em um nó** (*Use soft evidence instead of likelihood evidence*): com vários nós assim, ou com outra evidência informada depois, as respostas mudam. Os nós agora terminam nos números que você digitou.
-- **Arquivos do Netica (`.dne`) com faixas de números:** se um nó tem nomes para os estados e também faixas (`levels`), abra o arquivo de novo e veja os nós abaixo dele. Antes, as respostas deles podiam estar erradas, sem nenhuma mensagem (#4118).
+- **Arquivos do Netica (`.dne`) com faixas de números** (`levels`): se um nó também tem nomes para os estados, ou um limite escrito como `1e+06`, abra de novo o arquivo original e veja os nós abaixo dele. Antes, as respostas deles podiam estar erradas, sem nenhuma mensagem. Uma rede que você salvou de um arquivo assim em outro formato continua com a tabela errada (#4118).
 - **Arquivos salvos depois de uma evidência de verossimilhança:** procure nós com nome `V_…` e exclua-os. As versões anteriores podiam gravá-los no arquivo (#3972).
 - **Programas Java que compilam a mesma rede de novo** depois de uma evidência de verossimilhança: confira as respostas (#3967).
 
