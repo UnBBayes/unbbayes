@@ -395,13 +395,14 @@ public final class RoundTrip {
 			}
 		}
 		// a node built with the default distribution because the context of its MFrag could not be proved (UnBBayes says nothing about it for
-		// a parent node): for an ANY helper of an entity with no related instance this is expected, the default is false, which is the
-		// learner's ANY with none; for any other node it is a wrong answer in waiting
+		// a parent node): for a helper of an entity with no related instance this is expected, the default is false, which is the
+		// learner's ANY with none, or the state that stands for none (MODE); for any other node it is a wrong answer in waiting
 		if (ssbn.getSsbnNodeList() != null) {
 			for (unbbayes.prs.mebn.ssbn.SSBNNode n : ssbn.getSsbnNodeList()) {
 				if (n.isUsingDefaultCPT()) {
 					failures.add(n.getName() + ": the path or context nodes of its MFrag failed, so UnBBayes used its default distribution"
-							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)" : ""));
+							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)"
+									: n.getResident().getName().matches(".*_mode\\d+") ? " (a MODE helper with no related instance: its last state, as the learner reads it)" : ""));
 				}
 			}
 		}
