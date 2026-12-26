@@ -121,6 +121,12 @@ public class DneIO implements BaseIO {
 	private final List<String> nodesWithEvidence = new ArrayList<String>();
 	private int evidenceLine;
 
+	/** Chance nodes without a table, whose states got equal probabilities (#4140): those without an equation, and those with one. */
+	private final List<String> nodesWithoutTable = new ArrayList<String>();
+	private final List<String> nodesWithEquationOnly = new ArrayList<String>();
+	private int withoutTableLine;
+	private int equationOnlyLine;
+
 	/** Line of the "node" declaration being loaded, for its warnings (#120). */
 	private int nodeDeclarationLine = 0;
 	
@@ -271,6 +277,8 @@ public class DneIO implements BaseIO {
 		this.nodesWithRangesLeftOut.clear();
 		this.nodesWithOtherCount.clear();
 		this.nodesWithEvidence.clear();
+		this.nodesWithoutTable.clear();
+		this.nodesWithEquationOnly.clear();
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
 		this.lineno = 1;
 		Reader r = new StringReader(this.normalizeStrings(this.readText(input)));
@@ -338,6 +346,7 @@ public class DneIO implements BaseIO {
 		
 		this.reportIgnoredBlocks();
 		this.reportLeftOut();
+		this.reportWithoutTable();
 	}	
 
 	/**
@@ -386,6 +395,19 @@ public class DneIO implements BaseIO {
 		if (evidence > 0) {
 			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_LEFT_OUT, evidence == 1 ? this.nodesWithEvidence.get(0) : null,
 					this.evidenceLine, evidence, String.join(", ", this.nodesWithEvidence)));
+		}
+	}
+
+	/** Adds one warning for all chance nodes without a table, and one for those that have an equation instead (#4140). */
+	private void reportWithoutTable() {
+		reportWithoutTable(LoadWarning.DNE_PROBS_MISSING, this.nodesWithoutTable, this.withoutTableLine);
+		reportWithoutTable(LoadWarning.DNE_EQUATION_ONLY, this.nodesWithEquationOnly, this.equationOnlyLine);
+	}
+
+	private void reportWithoutTable(String code, List<String> nodes, int line) {
+		if (!nodes.isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(code, nodes.size() == 1 ? nodes.get(0) : null, line, nodes.size(),
+					String.join(", ", nodes)));
 		}
 	}
 
@@ -975,7 +997,8 @@ public class DneIO implements BaseIO {
 	 * <br/>
 	 * The "kind" of the node (issue #85):
 	 * <ul>
-	 * <li>NATURE: a chance node (node itself);</li>
+	 * <li>NATURE: a chance node (node itself). Its "belief" is the result that Netica last showed, with the evidence of that
+	 * moment in it, so it is never read as the table. Without a table, all states are equally likely (#4140);</li>
 	 * <li>DECISION: a decision node, built by networkBuilder. Its parents are information arcs.
 	 * Its "functable" (the policy Netica writes after solving the network) and "belief" are ignored:
 	 * UnBBayes computes the policy when it compiles the network;</li>
@@ -998,8 +1021,8 @@ public class DneIO implements BaseIO {
 			IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
 		boolean isParentsDeclared = false;	// if true, the "parents" were read (so the node cannot be replaced anymore)
 		boolean isConstantNode = false;	// if true, this node is a constant (i.e. do not represent random variable)
-		boolean isProbDeclared = false;	// if true, then there is a "probs" block and we should fill CPT from it. If false, then we need to fill CPT from belief block.
-		boolean isTableRead = false;	// if true, the table of the node was read ("probs", "functable" or "belief") (#120)
+		boolean isTableRead = false;	// if true, the table of the node was read ("probs" or "functable") (#120)
+		boolean hasEquation = false;	// if true, the node has an "equation", which isn't read (#4140)
 		int stateTitlesLine = 0;	// line of "statetitles", for its warnings (#120)
 		
 		// if true, then there was a "state" block to handle states. 
@@ -1049,7 +1072,7 @@ public class DneIO implements BaseIO {
 				this.skipBlock(st, node.getName());
 				continue;
 			}
-			boolean isTable = st.sval.equals("probs") || st.sval.equals("functable") || st.sval.equals("belief");
+			boolean isTable = st.sval.equals("probs") || st.sval.equals("functable");
 			if ((isTable || st.sval.equals("parents")) && !isStateHandled.isPresent() && !isDiscreteNode) {
 				rangeStates = (rangeStates == 0) ? appendRanges(node, limits) : rangeStates;
 				isTableOfRanges |= isTable && rangeStates > 0 && node.getType() != Node.DECISION_NODE_TYPE;
@@ -1209,27 +1232,16 @@ public class DneIO implements BaseIO {
 			} else if ((st.sval.equals("probs") || st.sval.equals("functable"))
 					&& node.getType() == Node.UTILITY_NODE_TYPE) {
 				loadUtilityTable(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
-			} else if (st.sval.equals("belief") && node.getType() == Node.UTILITY_NODE_TYPE) {
-				// the expected utility Netica computed: ignore
+			} else if (st.sval.equals("belief")) {
+				// the probabilities or the expected utility Netica computed, with the evidence in them: never a table (#4140)
 				while (getNext(st) != ';');
 				getNext(st);
 			} else if (st.sval.equals("probs") ) {
 				loadPotentialDataOrdinal(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
-			} else if (st.sval.equals("belief")) {
-				if (!isProbDeclared) {
-					// if "probs" block is not declared, we need to fill CPT with the belief block
-					loadPotentialDataOrdinal(st, node);
-					isTableRead = true;
-				} else {
-					getNext(st);
-				}
 			} else if (st.sval.equals("functable")) {
 				loadPotentialDataFuncTable(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
 			} else if (st.sval.equals("visual")) {
 				getNext(st); // The name of the visual
@@ -1315,6 +1327,7 @@ public class DneIO implements BaseIO {
 				if (st.sval.equals(";")) {
 					ignoredWords.clear();
 				} else if (st.ttype == StreamTokenizer.TT_WORD) {
+					hasEquation |= ignoredWords.isEmpty() && st.sval.equals("equation");
 					ignoredWords.add(st.sval);
 				}
 				getNext(st);
@@ -1339,11 +1352,40 @@ public class DneIO implements BaseIO {
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		} else if (!isTableRead && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-			// a chance node without a table: its table is not filled in (#120)
-			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_PROBS_MISSING, node.getName(),
-					this.nodeDeclarationLine, node.getName()));
+			// a chance node without a table: for Netica, its states are equally likely, except if it has an equation (#120, #4140)
+			this.setEqualProbabilities(node);
+			if (hasEquation) {
+				if (this.nodesWithEquationOnly.isEmpty()) {
+					this.equationOnlyLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithEquationOnly.add(node.getName());
+			} else {
+				if (this.nodesWithoutTable.isEmpty()) {
+					this.withoutTableLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithoutTable.add(node.getName());
+			}
 		}
 		net.addNode(node);
+	}
+
+	/**
+	 * Gives every state of the node the same probability, in every column of its table (#4140). The "absurd" state (see
+	 * {@link #isToUseAbsurdState()}) gets 0, and 1 in the columns where a parent is in its own.
+	 */
+	private void setEqualProbabilities(Node node) {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		int states = node.getStatesSize();
+		boolean hasAbsurdState = this.nodesWithAbsurdState.contains(node);
+		float equal = 1f / (hasAbsurdState ? states - 1 : states);
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			boolean isAbsurdState = hasAbsurdState && cell % states == states - 1; // the states of the node itself vary fastest
+			if (hasAbsurdState && this.isAbsurdStateLinearCoord(table, cell, true)) {
+				table.setValue(cell, isAbsurdState ? 1f : 0f);
+			} else {
+				table.setValue(cell, isAbsurdState ? 0f : equal);
+			}
+		}
 	}
 	
 	/** Makes a state of each range between two limits. @return how many */

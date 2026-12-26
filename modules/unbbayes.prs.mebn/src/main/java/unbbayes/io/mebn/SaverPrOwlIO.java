@@ -813,7 +813,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			
 		OWLObjectProperty hasArgTerm = (OWLObjectProperty)owlModel.getOWLObjectProperty("hasArgTerm"); 
 		if(argument != null){
-		   OWLIndividual oVariableIndividual = mapOrdinaryVariable.get(argument); 
+		   OWLIndividual oVariableIndividual = getOrdinaryVariableIndividual(argument); 
 		   argumentIndividual.addPropertyValue(hasArgTerm, oVariableIndividual); 
 		}
 		
@@ -822,6 +822,25 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		
     }
     
+
+    /**
+     * Finds the individual of an ordinary variable by its full name, "MFragName.OVName", which is the individual's name in the file.
+     * The map of the variables isn't enough: two variables of the same name and type are equal there if the names of their MFrags have
+     * one hash code, such as "Aa_MFrag" and "BB_MFrag", and then it has only the individual of the last one (#3946).
+     * 
+     * @param variable an ordinary variable that was written already
+     * @return its individual. If the file has none of that name, such as when a subclass gives it another name, what the map says.
+     */
+    private OWLIndividual getOrdinaryVariableIndividual(OrdinaryVariable variable){
+    	if(variable.getMFrag() != null){
+    		OWLIndividual individual = owlModel.getOWLIndividual(
+    				variable.getMFrag().getName() + SCOPE_SEPARATOR + variable.getName());
+    		if(individual != null){
+    			return individual;
+    		}
+    	}
+    	return mapOrdinaryVariable.get(variable);
+    }
 
     /**
      * Pre-conditions: run after loadDomainResidentNode. 

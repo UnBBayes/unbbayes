@@ -16,6 +16,7 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Checker;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Compiler;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 
 /** Every script of the LPD 2 guide ({@code docs/user-guide/lpd2.md} and {@code docs/pt/lpd2.md}) compiles for the node it is about (#2594). */
 public class Lpd2PageTest {
@@ -41,5 +42,16 @@ public class Lpd2PageTest {
 			assertEquals(script, Collections.emptyList(), found.getWarnings());
 		}
 		assertEquals("the same scripts in Portuguese", scripts, scripts("docs/pt/lpd2.md"));
+	}
+
+	/** The picture of an error, and its text, say line 3, column 28 (#3950). */
+	@Test
+	public void theErrorInThePictureIsWhereThePageSays() throws Exception {
+		ResidentNode danger = UbfIO.getInstance().loadMebn(TutorialPage.projectFile(MebnPageTest.MTHEORY)).getDomainResidentNode("DangerToSelf");
+		String script = scripts("docs/user-guide/lpd2.md").get(0).replace("HarmPotential", "HarmPotentail");
+		List<LpdDiagnostic> errors = Lpd2Compiler.check(script, danger).getErrors();
+		assertEquals(1, errors.size());
+		assertEquals(3, errors.get(0).getLine());
+		assertEquals(28, errors.get(0).getColumn());
 	}
 }

@@ -260,14 +260,12 @@ public final class BestPlan {
 		}
 
 		void solve() {
-			List<DecisionNode> decisions = new ArrayList<DecisionNode>(); // in the order they are made
-			try {
-				for (INode node : new JunctionTreeAlgorithm().sortDecisionNodes(net)) {
-					decisions.add((DecisionNode) node);
-				}
-			} catch (Exception e) {
-				throw new IllegalStateException(e.getMessage(), e);
+			DecisionOrder order = DecisionOrder.of(net.getNodes()); // the same as in the calculation (#4120)
+			if (!order.isFound()) {
+				throw new IllegalStateException("The order of the decisions " + order.getFirst().getName() + " and "
+						+ order.getSecond().getName() + " matters, and no arc gives it");
 			}
+			List<DecisionNode> decisions = order.getDecisions();
 			for (DecisionNode decision : decisions) {
 				if (!decision.isMade()) {
 					open.add(decision);
