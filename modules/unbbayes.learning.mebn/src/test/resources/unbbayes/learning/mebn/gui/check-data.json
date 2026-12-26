@@ -2016,6 +2016,23 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -2023,16 +2040,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -2333,6 +2340,23 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -2340,16 +2364,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -2614,7 +2628,14 @@
        "learn": false,
        "rows": 18,
        "empty": 0,
-       "different": 6
+       "different": 6,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Reading",
@@ -2624,7 +2645,14 @@
        "learn": false,
        "rows": 18,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Reading",
@@ -5090,7 +5118,14 @@
        "learn": false,
        "rows": 18,
        "empty": 0,
-       "different": 6
+       "different": 6,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Reading",
@@ -5100,7 +5135,14 @@
        "learn": false,
        "rows": 18,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Reading",
@@ -5489,6 +5531,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -5496,16 +5560,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -5561,7 +5615,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -5866,6 +5926,23 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -5873,16 +5950,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -5911,23 +5978,20 @@
       },
       {
        "table": "Alarm",
-       "column": "id",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 24,
-       "empty": 0,
-       "different": 24
-      },
-      {
-       "table": "Alarm",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 6
+       "different": 6,
+       "part": {
+        "of": "link",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Alarm",
@@ -5937,7 +6001,24 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "part": {
+        "of": "link",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
       },
       {
        "table": "Alarm",
@@ -6283,6 +6364,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -6290,16 +6393,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -6355,7 +6448,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -6702,6 +6801,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -6709,16 +6830,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -6753,7 +6864,31 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 24
+       "different": 24,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "leave-out",
+        "why": "identifier"
+       }
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Alarm",
@@ -6773,17 +6908,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
-      },
-      {
-       "table": "Alarm",
-       "column": "Kind",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 24,
-       "empty": 0,
-       "different": 2
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       }
      ],
      "dates": []
@@ -7139,6 +7270,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -7146,16 +7299,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -7211,7 +7354,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -7561,6 +7710,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -7568,16 +7739,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -7634,7 +7795,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -7982,6 +8149,23 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -7989,16 +8173,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -8027,23 +8201,20 @@
       },
       {
        "table": "Alarm",
-       "column": "id",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 24,
-       "empty": 0,
-       "different": 24
-      },
-      {
-       "table": "Alarm",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 6
+       "different": 6,
+       "part": {
+        "of": "link",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Alarm",
@@ -8053,7 +8224,24 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "part": {
+        "of": "link",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
       },
       {
        "table": "Alarm",
@@ -8442,6 +8630,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -8449,16 +8659,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -8515,7 +8715,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -8909,6 +9115,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -8916,16 +9144,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -8961,7 +9179,31 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 24
+       "different": 24,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "leave-out",
+        "why": "identifier"
+       }
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
       },
       {
        "table": "Alarm",
@@ -8981,17 +9223,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
-      },
-      {
-       "table": "Alarm",
-       "column": "Kind",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 24,
-       "empty": 0,
-       "different": 2
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -9389,6 +9627,28 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [
+         {
+          "table": "Alarm",
+          "column": "Day"
+         }
+        ],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -9396,16 +9656,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -9462,7 +9712,13 @@
        "learn": false,
        "rows": 24,
        "empty": 0,
-       "different": 3
+       "different": 3,
+       "learned_as": [
+        {
+         "table": "Reading",
+         "column": "Day"
+        }
+       ]
       },
       {
        "table": "Alarm",
@@ -10012,6 +10268,23 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -10019,16 +10292,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
@@ -10402,6 +10665,23 @@
       },
       {
        "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3,
+       "part": {
+        "of": "key",
+        "points_here": [],
+        "same_values": [],
+        "usual": "category",
+        "why": "values"
+       }
+      },
+      {
+       "table": "Reading",
        "column": "Machine",
        "treat": "leave-out",
        "reason": "link",
@@ -10409,16 +10689,6 @@
        "rows": 18,
        "empty": 0,
        "different": 6
-      },
-      {
-       "table": "Reading",
-       "column": "Day",
-       "treat": "leave-out",
-       "reason": "key",
-       "learn": false,
-       "rows": 18,
-       "empty": 0,
-       "different": 3
       },
       {
        "table": "Reading",
