@@ -726,6 +726,33 @@ public class ReviewPageTest {
 		has(panelOf(say, arc(say, "Town.Climate", "Town.Style")), "Style also depends on most common Paint, so choose one:", "When the most common Paint is");
 	}
 
+	/** A cut text has a tooltip, so a name without one is whole. */
+	@Test
+	public void aNameInTheTableIsWholeWhileThereIsRoom() throws Exception {
+		final ReviewWords say = words("town", new Locale("pt", "BR"));
+		final ReviewModel.Joined arc = arc(say, "House.Paint", "Town.Style");
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage.Open open = new ReviewPage.Open();
+				open.arc = say.model.arcs.indexOf(arc);
+				JLabel none = label((Container) Ui.named(page(say, open), "arcPanel"), "nenhuma linha de House");
+				assertNotNull(none);
+				assertNull(none.getToolTipText());
+				return null;
+			}
+		});
+	}
+
+	private static JLabel label(Container in, String text) {
+		for (Component c : in.getComponents()) {
+			JLabel found = c instanceof JLabel && text.equals(plain(((JLabel) c).getText())) ? (JLabel) c : c instanceof Container ? label((Container) c, text) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	@Test
 	public void allRowsOfAMostCommonValueHaveTheTablesOrder() throws Exception {
 		final ReviewWords say = words("town", Locale.US);

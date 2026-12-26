@@ -587,10 +587,11 @@ final class ReviewPage extends JPanel {
 		int cases = wide ? 1 : widths.length - 1, first = wide ? 2 : 1, room = ROOM;
 		Object[] head = new Object[widths.length];
 		head[0] = "";
-		widths[0] = 54;
+		int names = 54;
 		for (String v : values) {
-			widths[0] = Math.max(widths[0], Math.min(100, getFontMetrics(Ui.font(Font.PLAIN, Ui.BODY)).stringWidth(v) + 9));
+			names = Math.max(names, getFontMetrics(Ui.font(Font.PLAIN, Ui.BODY)).stringWidth(v) + 9);
 		}
+		widths[0] = Math.min(100, names);
 		List<Row> shown = table.rowsOf(w.place, chosen);
 		widths[cases] = Ui.text(say.say("cases"), Font.BOLD, Ui.SMALL, Ui.palette().text()).getPreferredSize().width + 9;
 		for (Row r : shown) {
@@ -608,6 +609,8 @@ final class ReviewPage extends JPanel {
 		for (int i = 0; i < whole.length; i++) {
 			widths[first + i] = Math.min(whole[i], most);
 		}
+		int spare = ROOM - Arrays.stream(widths).sum();
+		widths[0] = Math.min(names, widths[0] + Math.max(0, spare)); // a name such as "no House rows" is cut only when there is no room left
 		head[cases] = say.say("cases");
 		List<Object[]> rows = new ArrayList<Object[]>();
 		if (w.atLeastOne) {

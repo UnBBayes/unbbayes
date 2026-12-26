@@ -205,8 +205,11 @@ Selecione um arco para ver o que o apoia. Três que vale a pena olhar:
 A tabela da direita mostra o que o modelo aprendeu. Sem chuva, 13% dos voos até as 10 horas atrasaram, e 33% dos voos depois das 16 horas. Isso faz sentido, e
 o arco da chuva também. Mas a página diz que **só o apoio alto não basta**, e tem razão: o teste não confirmou.
 
-Abaixo dos arcos, a página diz *O valor mais comum não foi tentado em @N@. @W@* Clique ali para ver o motivo: aqui um avião tem até 12 voos, demais para uma
+Abaixo dos arcos, a página diz *O valor mais comum não foi tentado em 1 ligação. Qual?* Clique ali para ver o motivo: aqui um avião tem até 12 voos, demais para uma
 tabela com um lugar para cada um. A [parte 7](#7-quando-importa-a-maioria-das-linhas) mostra para que serve esse valor.
+
+![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/light/07-review-not-tried.png#only-light)
+![Revisar: a ligação em que o valor mais comum não foi tentado, e por quê](../assets/tutorials/mebn-learning-own-data-pt/dark/07-review-not-tried.png#only-dark)
 
 **Salvar como…** grava o modelo num arquivo `.ubf`, e **Abrir no editor MEBN** o abre no editor do UnBBayes.
 

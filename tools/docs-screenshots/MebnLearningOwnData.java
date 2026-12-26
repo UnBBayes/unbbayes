@@ -92,6 +92,9 @@ public class MebnLearningOwnData {
 			press("step.own.review");
 			arc("carrier", "model");
 			words("07-review");
+			press("notTried");
+			shoot("07-review-not-tried");
+			press("notTried");
 			press("asPicture");
 			shoot("07-review-picture");
 			press("asList");
