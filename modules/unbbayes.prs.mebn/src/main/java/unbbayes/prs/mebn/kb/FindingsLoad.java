@@ -280,6 +280,28 @@ public final class FindingsLoad {
 		return load;
 	}
 
+	/**
+	 * What the lines of a file say about a finding. A knowledge base keeps one of two values without a word (#3873).
+	 *
+	 * @param source  the file, as {@link KnowledgeBase#readFindings(File)} gave it
+	 * @param finding a finding of a model
+	 * @return the values that the file has for the same node and entities, in its order and each once; empty if none
+	 */
+	public static List<String> valuesFor(FindingsFile source, RandomVariableFinding finding) {
+		List<String> values = new ArrayList<String>();
+		for (Statement statement : source.getStatements()) {
+			if (statement.getName() == null || !key(statement.getName()).equals(key(finding.getNode().getName()))) {
+				continue;
+			}
+			Statement line = withNodesWords(statement, finding.getNode());
+			if (line.getValue() != null && key(line.getName(), line.getArguments()).equals(key(finding))
+					&& values.stream().noneMatch(line.getValue()::equalsIgnoreCase)) {
+				values.add(line.getValue());
+			}
+		}
+		return values;
+	}
+
 	private void read(KnowledgeBase base, File file, FindingsFile source) throws UBIOException {
 		List<ResidentNode> nodes = model.getDomainResidentNodes();
 		for (ResidentNode node : nodes) {

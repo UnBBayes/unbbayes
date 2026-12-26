@@ -50,6 +50,16 @@ public class Resources extends ControllerResources {
 		{"numbersWithoutFindings", "Until then, the other nodes show their probabilities without any findings."},
 		{"statusWithoutFindings", "No answer for these findings. The numbers shown don't include them."},
 
+		/* A second finding for the same entities (#3873); the new editor says the same */
+		{"findingAlready", "{0} already has the value {1}. Remove it first."},
+		{"findingAlreadyAlone", "It already has the value {0}. Remove it first."},
+		{"findingUncertain", "{0} already has uncertain evidence. Remove it first."},
+		{"findingUncertainAlone", "It already has uncertain evidence. Remove it first."},
+		{"findingUncertainValue", "uncertain evidence"},
+		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
+		{"findingLeftOut", "{0} has more than one value. This one counts: {1}. This one was left out: {2}."},
+		{"loadedButLeftOut", "The file was loaded, but not all of its findings."},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "No MFrag found"}, 
 		

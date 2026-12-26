@@ -1784,6 +1784,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// PowerLoom gives a stack trace as its message, so the user gets a plain one
 			throw new MEBNException(resourcePN.getString("loadHasError"));
 		}
+		if (!modelController.getLeftOut().isEmpty()) { // the rest of the file is loaded
+			throw new MEBNException(resourcePN.getString("loadedButLeftOut") + "\n" + String.join("\n", modelController.getLeftOut()));
+		}
 	}
 
 	/**
