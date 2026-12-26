@@ -41,7 +41,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ### Limites conhecidos da 1.2.0
 
-A Web 1.1.0 também tem estes limites. A próxima versão Web com o Core 4.53.0 deve corrigi-los.
+A Web 1.1.0 também tem estes limites. A próxima versão Web com o Core 4.53.0 deve corrigi-los, menos os dois últimos.
 
 - **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
 - **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
@@ -50,6 +50,8 @@ A Web 1.1.0 também tem estes limites. A próxima versão Web com o Core 4.53.0 
 - **Descartar uma opção de uma decisão** é recusado, com a mensagem de que a evidência é improvável demais (#3675), embora restem outras opções. Nenhum número errado aparece. Em vez disso, escolha uma opção.
 - **Uma utilidade sem ligação com uma decisão** não é contada (#3491). A melhor opção continua a mesma.
 - **Avaliação:** um estado do alvo que não pode acontecer conta como nunca reconhecido, então a PCC fica baixa demais, e o método exato falha (#3803). Remova esse estado antes.
+- **Mover um nó com as teclas de seta** não fica salvo (#4038): as outras pessoas o veem no lugar antigo, e você também depois da próxima alteração ou de recarregar a página. Depois de usar as teclas, arraste um pouco o nó com o mouse, e o novo lugar fica salvo.
+- **Uma conexão travada** (#3809). A página pode continuar dizendo *Conectado* embora as suas últimas alterações ainda estejam esperando nela. Elas são enviadas quando a conexão volta a funcionar, mas recarregar ou fechar a página antes disso as perde. Se *Atualizando crenças…* continuar na barra de status depois de uma alteração, espere até sumir.
 
 ## Novidades da 1.1.0
 
