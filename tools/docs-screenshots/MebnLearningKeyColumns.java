@@ -99,6 +99,13 @@ public class MebnLearningKeyColumns {
 		until("askOnlyValue");
 		press("main");
 		until("askHeadline");
+		Shots.onEdt(() -> {
+			JTable known = (JTable) MebnLearningWindow.named(window, "askKnown");
+			for (int i = 0; i < known.getRowCount(); i++) {
+				System.out.println("KNOWN " + known.getValueAt(i, 0) + " = " + known.getValueAt(i, 1));
+			}
+			System.out.println("ANSWER " + ((javax.swing.JLabel) MebnLearningWindow.named(window, "askHeadline")).getText().replaceAll("<[^>]+>", ""));
+		});
 	}
 
 	/** Waits until something is there, and the page isn't busy. */

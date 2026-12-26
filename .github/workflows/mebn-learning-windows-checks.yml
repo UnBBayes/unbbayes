@@ -1,0 +1,52 @@
+# The checks of #3994 on Windows. This branch is never merged. It publishes nothing: the results are the job's summary and an artifact of the run.
+name: MEBN Learning 0.4.0, checks on Windows (#3994)
+
+on:
+  push:
+    branches: ['mebn-learning/3994-windows-0.4.0']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "uv==0.13.12"
+      - name: The packages of the release, UnBBayes and the MEBN plug-in
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh run download 51916246026 -R "$GITHUB_REPOSITORY" -n mebn-learning-bridge-0.4.0 -D release/mebn-learning-v0.4.0
+          gh release download v4.52.2 -R "$GITHUB_REPOSITORY" -p unbbayes-4.52.2.zip -p SHA256SUMS.txt -D core
+          gh release download mebn-v1.25.0 -R "$GITHUB_REPOSITORY" -p unbbayes.prs.mebn-1.25.0-dist.zip -p SHA256SUMS.txt -D mebn
+          (cd core && sha256sum --ignore-missing -c SHA256SUMS.txt)
+          (cd mebn && sha256sum --ignore-missing -c SHA256SUMS.txt)
+          (cd release/mebn-learning-v0.4.0 && cat *.sha256 | tr -d '\r' | sha256sum -c -)
+      - name: The checks
+        if: always()
+        shell: bash
+        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.4.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-checks
+          path: ${{ runner.temp }}/out
+          retention-days: 14
