@@ -219,7 +219,11 @@ public class LimitsEditingTest {
 		assertTrue(numbers().showsUnfinished());
 		type("chance0.0", "5");
 		type("limit0", "300");
-		assertEquals("! Temperature goes from 0 to 200 \u00b0C, so this limit changes nothing.", text("distributionTitle"));
+		assertEquals("Temperature goes from 0 to 200 \u00b0C, so this limit changes nothing.", text("distributionSentence"));
+		assertFalse("only a remark", numbers().showsUnfinished());
+		assertTrue(distribution(), distribution().contains("Temperature < 300"));
+		type("limit0", "0,5,5");
+		assertTrue(numbers().showsUnfinished());
 		type("limit0", "80");
 		assertFalse(numbers().showsUnfinished());
 		assertNull(((JComponent) find("limit0")).getClientProperty("JComponent.outline"));
@@ -518,5 +522,37 @@ public class LimitsEditingTest {
 		assertEquals("190", picture.getOutside(false));
 		type("limit0", "1");
 		assertEquals("1", picture.getOutside(true));
+	}
+
+	/** Found in the review: such a limit was marked, and then no state and no chance could be changed. */
+	@Test
+	public void theNumberAboveGetsAnotherScale() {
+		limitAt90();
+		select(temperature);
+		type("LOWEST", "95");
+		type("FIRST", "120");
+		assertFalse(numbers().showsUnfinished());
+		select(alarm);
+		assertEquals("\u2713 Every line adds up to 100%", text("distributionTitle"));
+		assertEquals("Temperature goes from 95 to 200 \u00b0C, so this limit changes nothing.", text("distributionSentence"));
+		assertTrue(find("asText").isEnabled());
+		type("chance1.0", "60");
+		assertTrue(distribution(), distribution().contains("[0.6, 0.4]"));
+		window.getNetWindowEdition().getBtnAddState().doClick();
+		assertEquals(3, alarm.getStatesSize());
+		assertEquals(Collections.emptyList(), messages);
+		press("removeLimit0");
+		assertEquals("categorical([0.6, 0.4, 0])", distribution());
+	}
+
+	@Test
+	public void noMoreLimitsThanValues() {
+		limitAt90();
+		assertTrue(find("addLimit").isEnabled());
+		type("limit0", "200");
+		assertFalse(find("addLimit").isEnabled());
+		assertEquals("No value is left for another limit here.", ((JComponent) find("addLimit")).getToolTipText());
+		type("limit0", "90");
+		assertTrue(find("addLimit").isEnabled());
 	}
 }

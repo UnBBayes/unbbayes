@@ -1108,6 +1108,11 @@ class DistributionPanel extends JPanel {
 			about = i;
 		}
 		boolean wrong = !mistakes.isEmpty() || refusal != null;
+		if (isOfStates()) {
+			boolean room = chances.hasRoomForLimit();
+			addLimit.setEnabled(room);
+			addLimit.setToolTipText(room ? null : word("limitsNoRoom"));
+		}
 		title.setText(!mistakes.isEmpty() ? "! " + text(mistakes.get(0)) : refusal != null ? "! " + refusal
 				: !states ? kept(about) : lines.isText() ? " " : word("limitsFull"));
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
@@ -1125,9 +1130,14 @@ class DistributionPanel extends JPanel {
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
 	}
 
-	/** @return what lines with limits mean */
+	/** @return what lines with limits mean, or that one of them changes nothing: the one the user is in, or else the first */
 	private String aboutLimits() {
-		return lines.isText() || lines.getLimited() == null ? " " : GraphPane.text("limitsSentence", lines.getLimited().getName());
+		if (lines.isText() || lines.getLimited() == null) {
+			return " ";
+		}
+		List<Mistake> outside = lines.getLimitsOutside();
+		return outside.isEmpty() ? GraphPane.text("limitsSentence", lines.getLimited().getName())
+				: text(outside.stream().filter(each -> each.getLine() == chances.getCurrent()).findFirst().orElse(outside.get(0)));
 	}
 
 	/** @return whether only lines are marked that name something that went away, and the network has all others */

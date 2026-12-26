@@ -125,7 +125,9 @@ public class StateLinesTest {
 		assertEquals("|null|90|20 80; |90|145|20 80; |145|null|20 80; ", seen(lines));
 		assertEquals("[1 LIMIT LIMIT_ORDER[]]", lines.withStepEnd(1, "90").getMistakes().toString());
 		assertEquals("[1 LIMIT EMPTY[]]", lines.withStepEnd(1, "").getMistakes().toString());
-		assertEquals("[1 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C]]", lines.withStepEnd(1, "200").getMistakes().toString());
+		CaseLines outside = lines.withStepEnd(1, "200");
+		assertEquals("[1 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C]]", outside.getLimitsOutside().toString());
+		assertEquals("it does no harm", Collections.emptyList(), outside.getMistakes());
 		assertEquals("|null|90|20 80; |90|null|20 80; ", seen(lines.withoutLine(1)));
 
 		CaseLines cases = lines.withoutLine(1).withNewCase();
@@ -139,6 +141,33 @@ public class StateLinesTest {
 		CaseLines moved = two.withCaseMoved(2, 0);
 		assertTrue(seen(moved), seen(moved).startsWith("Test IS no.. |null|90|7 93; Test IS no.. |90|null|20 80; Test IS yes.. "));
 		assertEquals(two, moved.withCaseMoved(0, 2));
+	}
+
+	/** Found in the review: this was marked as wrong, although the engine takes it. */
+	@Test
+	public void aConditionThatStartsAtTheLowestValue() {
+		CaseLines lines = lines("case { Temperature >= 0 and Temperature < 37 -> categorical([1, 0]); else -> categorical([0, 1]) }", SWITCH);
+		assertEquals("|null|0|0 100; |0|37|100 0; |37|null|0 100; ", seen(lines));
+		assertEquals(Collections.emptyList(), lines.getMistakes());
+		assertEquals("[0 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C]]", lines.getLimitsOutside().toString());
+		assertEquals("|null|37|100 0; |37|null|0 100; ", seen(lines.withoutLimit(0)));
+	}
+
+	/** Of a limit above all values, the chances that count are the ones before it. */
+	@Test
+	public void withoutALimitThatNoValuePasses() {
+		String text = "case { Temperature < 90 -> categorical([1, 0]); Temperature < 300 -> categorical([0.3, 0.7]); else -> categorical([0, 1]) }";
+		assertEquals("|null|90|100 0; |90|null|30 70; ", seen(lines(text, SWITCH).withoutLimit(1)));
+		assertEquals("|null|300|30 70; |300|null|0 100; ", seen(lines(text, SWITCH).withoutLimit(0)));
+	}
+
+	@Test
+	public void noLimitWhereNoValueIsLeft() {
+		CaseLines lines = CaseLines.from(read("case { Count < 20 -> categorical([1, 0]); else -> categorical([0, 1]) }", SWITCH), SWITCH,
+				Arrays.asList(COUNT), Locale.ENGLISH);
+		assertTrue("20 is the last one", lines == lines.withNewLimit(1));
+		lines = lines.withStepEnd(0, "19");
+		assertEquals("|null|19|100 0; |19|19|0 100; |20|null|0 100; ", seen(lines.withNewLimit(1)));
 	}
 
 	/** With whole numbers only, both ends of a step count: below 3, 3 to 5, from 6 up. */

@@ -94,7 +94,7 @@ public final class CaseLines {
 		CHANCES_SUM,
 		/** a limit that isn't above the one before it */
 		LIMIT_ORDER,
-		/** a limit that the number above can't reach */
+		/** a limit that the number above can't reach; it does no harm, so only {@link CaseLines#getLimitsOutside} has it */
 		LIMIT_OUTSIDE,
 		/** a formula has a name that isn't a node above */
 		UNKNOWN_NAME,
@@ -2084,13 +2084,46 @@ public final class CaseLines {
 		if (number(typed) <= before) {
 			return new Mistake(line, Field.LIMIT, Problem.LIMIT_ORDER);
 		}
-		if (number(typed) <= number.type.getLow() || number(typed) >= number.type.getHigh() + (number.isWhole() ? 1 : 0)) {
-			String low = Double.isInfinite(number.type.getLow()) ? "\u2212\u221e" : write(number.type.getLow(), locale);
-			String high = Double.isInfinite(number.type.getHigh()) ? "\u221e" : write(number.type.getHigh(), locale);
-			return new Mistake(line, Field.LIMIT, Problem.LIMIT_OUTSIDE, number.name, low, high
-					+ (number.getUnit().isEmpty() ? "" : " " + number.getUnit()));
-		}
 		return null;
+	}
+
+	/**
+	 * The limits that no value of the number passes. They are right, and change nothing: a condition of a file can start at the
+	 * lowest value, and the number above can get another scale.
+	 */
+	public List<Mistake> getLimitsOutside() {
+		List<Mistake> outside = new ArrayList<Mistake>();
+		Parent number = getLimited();
+		for (int line = 0; line < lines.size() && number != null; line++) {
+			double limit = getLimitValue(line);
+			if (limit <= number.type.getLow() || isAboveAll(limit)) {
+				String low = Double.isInfinite(number.type.getLow()) ? "\u2212\u221e" : write(number.type.getLow(), locale);
+				String high = Double.isInfinite(number.type.getHigh()) ? "\u221e" : write(number.type.getHigh(), locale);
+				outside.add(new Mistake(line, Field.LIMIT, Problem.LIMIT_OUTSIDE, number.name, low, high
+						+ (number.getUnit().isEmpty() ? "" : " " + number.getUnit())));
+			}
+		}
+		return outside;
+	}
+
+	/** @return whether all values of the number above are below this one */
+	private boolean isAboveAll(double limit) {
+		Parent number = getLimited();
+		return limit >= number.type.getHigh() + (number.isWhole() ? 1 : 0);
+	}
+
+	/**
+	 * @param line one with a limit
+	 * @return these lines without it. The step after it goes on in its place, or this one if no value is after the limit
+	 */
+	public CaseLines withoutLimit(int line) {
+		if (!isAboveAll(getLimitValue(line))) {
+			return withoutLine(line);
+		}
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.set(line + 1, new Line(lines.get(line + 1).when, lines.get(line).chances));
+		changed.remove(line);
+		return withLines(changed);
 	}
 
 	/** @return the conditions that choose the case of this line, without its limits */
@@ -2114,7 +2147,7 @@ public final class CaseLines {
 
 	/**
 	 * Splits the last step of the case of this line. Both halves have its chances, so no belief changes until one is typed.
-	 * @return these lines if there is no number above
+	 * @return these lines if there is no number above, or if no value is left between the last limit and the highest value
 	 */
 	public CaseLines withNewLimit(int line) {
 		Parent number = getLimited();
@@ -2127,6 +2160,9 @@ public final class CaseLines {
 		double middle = Double.isInfinite(low) ? Double.isInfinite(high) ? 0 : high - 1
 				: Double.isInfinite(high) ? low + 1 : low / 2 + high / 2;
 		middle = number.isWhole() ? Math.ceil(middle) : tidy(middle);
+		if (middle <= low || isAboveAll(middle)) {
+			return this;
+		}
 		List<Line> changed = new ArrayList<Line>(lines);
 		changed.add(end, new Line(withLimit(lines.get(end).when, write(middle, locale)), lines.get(end).chances));
 		return withLines(changed);

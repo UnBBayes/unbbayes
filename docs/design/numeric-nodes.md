@@ -135,7 +135,7 @@ last step and copies its chances, so nothing changes until a number is typed.
 
 - **The names of the states** stand above the chances. Typing there renames a state (it looks like a field under the mouse and with the focus), and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
 - **With two states,** the other one gets the rest. With more, a line that doesn't add up is marked: *This line adds up to 110%, not 100%.*
-- **A limit** must be above the one before it and inside the scale. For whole numbers, *between* counts both ends.
+- **A limit** must be above the one before it. One outside the scale is right, but does nothing, and a sentence says so. That happens when the number above gets another scale, for example. **Add a limit** is off when no value is left for one. For whole numbers, *between* counts both ends.
 - **Other nodes above** go under *When*, and each case has its own limits. **Add a case** is there only if such a node exists.
 - **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side, and the sentence below says it for that line. A limit outside the picture stands at that edge with an arrow: *150 →*.
 - **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you. Then no part of the switch is selected, *By limits* is off, and *My own table* asks first.
@@ -474,6 +474,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Name of the state. Type to change it. | Nome do estado. Digite para alterá-lo. |
 | The last value that counts | O último valor que conta |
 | A chance is from 0% to 100%. · This line adds up to 110%, not 100%. | Uma chance vai de 0% a 100%. · Esta linha soma 110%, e não 100%. |
+| No value is left for another limit here. | Não sobra valor para mais um limite aqui. |
 | This limit must be above the one before it. | Este limite precisa ser maior que o anterior. |
 | Temperature goes from 0 to 200 °C, so this limit changes nothing. | Temperatura vai de 0 a 200 °C, então este limite não muda nada. |
 | This table changes with more than one number. Lines with limits would be harder to read. | Esta tabela muda com mais de um número. Linhas com limites seriam mais difíceis de ler. |

@@ -624,6 +624,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"limitsFrom","de {0} para cima"},
         {"limitsAny","qualquer valor"},
         {"limitsAdd","Adicionar um limite"},
+        {"limitsNoRoom","Não sobra valor para mais um limite aqui."},
         {"limitsRemove","Remover este limite"},
         {"limitsRemoveCase","Remover este caso"},
         {"limitsStateToolTip","Nome do estado. Digite para alterá-lo."},

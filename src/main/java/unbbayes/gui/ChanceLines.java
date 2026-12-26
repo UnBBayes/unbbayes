@@ -298,7 +298,7 @@ class ChanceLines extends JPanel {
 		row.removeLimit.setName("removeLimit" + line);
 		row.removeLimit.addActionListener(e -> {
 			owner.commit();
-			owner.changed(lines.withoutLine(line), null);
+			owner.changed(lines.withoutLimit(line), null);
 			focusChance(Math.min(line, rows.size() - 1));
 		});
 		row.used.setName("caseUsed" + line);
@@ -431,9 +431,21 @@ class ChanceLines extends JPanel {
 		fill(); // 100 is written as 100%, also where it was 100% already
 	}
 
+	/** @return whether there is a value left for one more limit in the case that {@link #addLimit} would change */
+	boolean hasRoomForLimit() {
+		return lines.withNewLimit(lineForLimit()) != lines;
+	}
+
+	private int lineForLimit() {
+		return lines.getCaseEnd(current < 0 || current >= lines.getLineCount() ? lines.getLineCount() - 1 : current);
+	}
+
 	/** Adds a limit to the case that the user is in, or else to the last one. */
 	void addLimit() {
-		int line = lines.getCaseEnd(current < 0 ? lines.getLineCount() - 1 : current);
+		if (!hasRoomForLimit()) {
+			return;
+		}
+		int line = lineForLimit();
 		owner.changed(lines.withNewLimit(line), null);
 		rows.get(line).limit.requestFocusInWindow();
 	}
