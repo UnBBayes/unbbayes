@@ -40,6 +40,11 @@ public class LoadWarningResources extends ListResourceBundle {
 				+ " (kind = NATURE)."},
 		{"dne.probs.missing", "Node {0} has no probability table in the file (no \"probs\"): its table was"
 				+ " left empty, please fill it in before compiling the network."},
+		{"dne.ranges.leftOut", "{0,choice,1#Node {1} has names for its states and also number ranges.|1<{0} nodes have names for"
+				+ " their states and also number ranges: {1}.} UnBBayes uses the names and leaves the ranges out. Saving the file does"
+				+ " not write them.{2,choice,0#|0< The number of names and the number of ranges differ in: {3}.}"},
+		{"dne.evidence.leftOut", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes does not read it, so the"
+				+ " answers do not count it. Saving the file does not write it."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "The node hierarchy was written by an older version without escapes:"
