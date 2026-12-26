@@ -34,6 +34,8 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `JAVA_TOOL_OPTIONS`: at a scale of 1, the text is measured for half the size of the pictures, and its ends are cut off.
 - `MebnLearningWindow.java`: the MEBN Learning window (#3017) through its real menu item: the start page without and with the learning
   program, then each run of its list opened. The class comment says what it needs.
+- `MebnLearningKeyColumns.java`: the same window with a column that is part of a key or a link of several columns (#3315). One picture is on the design page
+  `docs/design/mebn-learning-0.3.md`.
 - `MebnLearningOwnData.java`: the same window, for the tutorial on learning from your own data (#3025): the flights of `python/mebn-learning/examples/flights`
   through all six steps, as a reader does them, with the real learning program. Pictures: `docs/assets/tutorials/mebn-learning-own-data` and
   `mebn-learning-own-data-pt`. Run one theme at a time, each with new folders (see the class comment).

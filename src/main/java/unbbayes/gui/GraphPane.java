@@ -1166,6 +1166,10 @@ public class GraphPane extends UCanvas {
 
 		}
 
+		if (controller != null && controller.getGraph() instanceof SingleEntityNetwork) {
+			EvidenceNodePlaces.arrange((SingleEntityNetwork) controller.getGraph(), getComponents());
+		}
+
 		// Load all Edges
 		for (int i = 0; i < edgeList.size(); i++) {
 			Edge e = edgeList.get(i);

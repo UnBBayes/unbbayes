@@ -46,7 +46,6 @@ Na janela da rede, clique em **Opções Globais**. A aba **Algoritmo de Inferên
 disponíveis**. Sem plug-ins a lista tem um só item, **Árvore de Junção**. Os parâmetros dele aparecem em inglês
 também na interface em português:
 
-- **Delete virtual nodes when returning to edit mode**: apaga os nós virtuais ao voltar para o modo de edição;
 - **Use soft evidence instead of likelihood evidence**: usa evidência *soft* no lugar da verossimilhança;
 - **Show Junction Tree structure (beta)**: mostra a estrutura da árvore de junção.
 

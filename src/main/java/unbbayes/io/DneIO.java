@@ -1741,12 +1741,13 @@ public class DneIO implements BaseIO {
 	
 	/**
 	 * @return the nodes of the network, each node after its parents
-	 * (the loader resolves the parents of a node when it reads the node).
+	 * (the loader resolves the parents of a node when it reads the node). The nodes that likelihood evidence added
+	 * are left out (#3972).
 	 */
 	protected List<Node> parentsFirst(SingleEntityNetwork net) {
 		List<Node> ordered = new ArrayList<Node>();
 		Set<Node> visited = new HashSet<Node>();
-		for (Node node : net.getNodes()) {
+		for (Node node : net.getOwnNodes()) {
 			this.addParentsFirst(node, ordered, visited);
 		}
 		return ordered;

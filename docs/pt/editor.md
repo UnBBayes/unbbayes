@@ -211,6 +211,8 @@ Na árvore de evidências:
   mínimo possível. As outras evidências são usadas primeiro. Probabilidades que dependem de outro nó só funcionam quando
   nenhum outro nó tem novas probabilidades. Desde o UnBBayes 4.53.0, os seus números também valem quando você inclui, muda ou
   remove outra evidência depois.
+  Quando você propaga, o desenho ganha um nó para essa evidência. O nome dele começa com `V_`. Desde o UnBBayes 4.53.0, ele
+  some quando você volta ao modo de edição, e os arquivos salvos nunca o têm.
 - **Clique no nome de um nó** para selecioná-lo no desenho.
 
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de

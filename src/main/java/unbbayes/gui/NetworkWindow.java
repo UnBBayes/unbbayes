@@ -538,6 +538,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void changeToPNEditionPane() {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			if (controller.getSENController() != null) {
+				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+			}
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);

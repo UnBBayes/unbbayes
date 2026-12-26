@@ -481,11 +481,10 @@ public class OwnTablesTest extends OwnTablesCase {
 		assertEquals("Reading | 18 | Heat | Machine", rows("tables").get(1));
 	}
 
-	// ---- the columns of a link aren't learned (#3313)
+	// ---- the columns of a link aren't learned at first (#3313, #3315)
 
-	private static final String NOT_LEARNED = "The columns Machine and Day are used to find the row in Reading, so they aren't learned themselves. If one of them matters, add a copy of the "
-			+ "matching column to Reading under another name, then read the tables again. Columns of Alarm can then depend on the copy. It isn't learned if it is a date, or if it is used "
-			+ "as a link itself. If a link is proposed for it, remove that link.";
+	private static final String NOT_LEARNED = "The columns Machine and Day are used to find the row in Reading, so they aren't learned at first. If one of them matters, tick it on "
+			+ "Columns, where it is listed with Reading. A date, or a column that is a link by itself, can't be learned.";
 
 	/** From now on, the tables that are open have what those of another recorded case have. */
 	private void change(String now) throws Exception {
@@ -507,13 +506,10 @@ public class OwnTablesTest extends OwnTablesCase {
 		assertNull("a link of one column costs nothing", text("notLearned0"));
 		select(2);
 		assertEquals(NOT_LEARNED, text("notLearned0"));
-		change("alarms-copy");
-		click("readAgain");
-		assertEquals("Alarm | 24 | Kind, Weekday | Reading", rows("tables").get(2));
 	}
 
 	@Test
-	public void editKeysSaysItUnderTheLinkAndReadsAgainOnThePage() throws Exception {
+	public void editKeysSaysItUnderTheLink() throws Exception {
 		open("alarms");
 		select(1);
 		click("editKeys");
@@ -523,109 +519,29 @@ public class OwnTablesTest extends OwnTablesCase {
 		select(2);
 		click("editKeys");
 		assertEquals(NOT_LEARNED, text("notLearned0"));
-		assertNull(on(() -> Ui.named(w, "part4")));
-		change("alarms-copy");
-		on(() -> {
-			((AbstractButton) Ui.named(w, "notLearned0Read")).doClick(0);
-			assertFalse("nothing can be changed while it reads", Ui.named(w, "part0").isEnabled() || Ui.named(w, "keysOf").isEnabled() || Ui.named(w, "main").isEnabled());
-			assertTrue(Ui.named(w, "cancelKeys").isEnabled());
-			return null;
-		});
-		read();
-		assertHas("Keys of Alarm", "Weekday");
-		assertEquals(NOT_LEARNED, text("notLearned0"));
-		assertTrue(canClick("part4") && canClick("main"));
 		click("removeLink0");
 		assertNull("it goes with its link", text("notLearned0"));
-	}
-
-	@Test
-	public void readingAgainKeepsWhatWasChangedOnThePage() throws Exception {
-		open("alarms");
-		select(2);
-		click("editKeys");
-		click("removeLink0");
 		click("addLink");
 		pick("newLinkTo", "Reading");
 		assertEquals(NOT_LEARNED, text("newLinkNote"));
-		change("alarms-copy");
-		click("newLinkNoteRead");
-		assertEquals("the new link is still there, and counted", "24 of 24 rows of Alarm find their row in Reading.", text("newLinkResult"));
-		assertNotNull(on(() -> Ui.named(w, "part4")));
+		assertEquals("24 of 24 rows of Alarm find their row in Reading.", text("newLinkResult"));
 		click("addThisLink");
 		assertEquals(NOT_LEARNED, text("notLearned0"));
 		click("main");
-		assertEquals("Alarm | 24 | Kind, Weekday | Reading", rows("tables").get(2));
+		assertEquals("Alarm | 24 | Kind | Reading", rows("tables").get(2));
 	}
 
+	/** With a file that can't be read, the page says why; when it is mended, reading again goes on. */
 	@Test
-	public void readingAgainKeepsAKeyThatWasTickedAndAFormThatIsOpen() throws Exception {
+	public void aFileThatWasMendedIsReadAgain() throws Exception {
 		open("alarms");
-		select(2);
-		click("editKeys");
-		click("part3");
-		change("alarms-copy");
-		click("notLearned0Read");
-		assertTrue("Kind is still ticked", picked("part3"));
-		assertEquals("id and Kind together name all 24 rows.", text("keyResult"));
-		click("cancelKeys");
-		click("editKeys");
-		assertFalse("Cancel gave it up", picked("part3"));
-		click("addLink");
-		assertEquals("24 of 24 rows of Alarm find their row in Machine.", text("newLinkResult"));
-		click("notLearned0Read");
-		assertEquals("24 of 24 rows of Alarm find their row in Machine.", text("newLinkResult"));
-	}
-
-	@Test
-	public void whatTheFilesDontHaveAnyMoreIsTakenOut() throws Exception {
-		open("alarms");
-		select(2);
-		click("editKeys");
-		click("part3");
-		assertEquals("id and Kind together name all 24 rows.", text("keyResult"));
-		change("alarms-less");
-		click("notLearned0Read");
-		assertHas("Keys of Alarm", "Level", "None yet.");
-		assertTrue("id is still ticked", picked("part0"));
-		assertEquals("id names all 24 rows.", text("keyResult"));
-	}
-
-	@Test
-	public void withAFileThatCantBeReadThePageDataSaysWhy() throws Exception {
-		open("alarms");
-		select(2);
-		click("editKeys");
 		change("alarms-broken");
-		click("notLearned0Read");
-		assertNull("Edit keys is closed", on(() -> Ui.named(w, "keysPage")));
+		open("alarms");
 		assertHas("Machine.csv can't be read", "Line 4 of the file");
-	}
-
-	@Test
-	public void withoutItsTableEditKeysCloses() throws Exception {
-		open("alarms");
-		select(2);
-		click("editKeys");
-		change("plain");
-		click("notLearned0Read");
-		assertNull(on(() -> Ui.named(w, "keysPage")));
-		assertEquals("2 tables, 46 rows. Nothing to fix.", text("status"));
-	}
-
-	@Test
-	public void cancelWhileItReadsAgainLeavesThePage() throws Exception {
-		open("alarms");
-		select(2);
-		click("editKeys");
-		on(() -> {
-			((AbstractButton) Ui.named(w, "notLearned0Read")).doClick(0);
-			((AbstractButton) Ui.named(w, "cancelKeys")).doClick(0);
-			return null;
-		});
-		read();
-		assertNull(on(() -> Ui.named(w, "keysPage")));
+		change("alarms-copy");
+		click("readAgain");
 		assertEquals("3 tables, 48 rows. Nothing to fix.", text("status"));
+		assertEquals("a column that was added is there", "Alarm | 24 | Kind, Weekday | Reading", rows("tables").get(2));
 	}
 
 	// ---- the picture, the words

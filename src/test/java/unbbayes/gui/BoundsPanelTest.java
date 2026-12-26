@@ -272,6 +272,26 @@ public class BoundsPanelTest {
 		assertTrue(when + ": " + belief + " in [" + lower + ", " + upper + "]", belief >= lower && belief <= upper);
 	}
 
+	/**
+	 * Likelihood evidence that is propagated is in the ranges as it is in the beliefs. It lives in an evidence node, which the
+	 * copy behind the display needs, and which isn't offered as a node to choose (#3972).
+	 */
+	@Test
+	public void likelihoodEvidenceIsInTheBounds() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		onEdt(() -> {
+			((TreeVariable) window.getNet().getNode("Test")).addLikeliHood(new float[] { .9f, .01f });
+			window.getController().propagate();
+		});
+		Thread.sleep(500);
+		EdtTestSupport.settle();
+		assertBeliefInsideItsBounds("after the likelihood evidence");
+		double belief = call(() -> (double) ((TreeVariable) window.getNet().getNode("Disease")).getMarginalAt(0));
+		assertTrue("the belief is above the range without evidence: " + belief, belief > .021);
+		assertEquals("Disease and Test", 2, (int) call(() -> panel().getNodeBox().getItemCount()));
+	}
+
 	/** A "not" finding (Ctrl + double-click) is refused with the reason, never read as a hard finding. */
 	@Test
 	public void aNotFindingIsRefusedByName() throws Exception {

@@ -4,7 +4,6 @@ import java.awt.GridLayout;
 
 import javax.swing.JCheckBox;
 import javax.swing.JInternalFrame;
-import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
@@ -66,33 +65,11 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	protected void initComponents() {
 		this.setLayout(new GridLayout(0, 1));
 
-		// verify if checkbox for removing virtual nodes should be checked
-		boolean isSelected = false;
-		// verify if the edit panel contains the listener to remove all virtual
-		// nodes
-		try {
-			if (getMediator() != null) {
-				for (AncestorListener listener : this.getMediator().getScreen()
-						.getNetWindowEdition().getAncestorListeners()) {
-					if (listener
-							.equals(getClearVirtualNodesAncestorListener())) {
-						isSelected = true;
-						break;
-					}
-				}
-			}
-		} catch (Exception e) {
-			Debug.println(getClass(), e.getMessage(), e);
-		}
-
-		// checkbox to remove all virtual nodes after returning to edit mode
-		setRemoveVirtualNodeCheckBox(new JCheckBox(
-				"Delete virtual nodes when returning to edit mode",
-				isSelected));
-		this.add(getRemoveVirtualNodeCheckBox());
+		// not shown: the window always removes these nodes now (#3972). Plug-ins' panels still ask whether it is selected
+		setRemoveVirtualNodeCheckBox(new JCheckBox("Delete virtual nodes when returning to edit mode", true));
 
 		// verify if the checkbox for soft evidence should be checked
-		isSelected = false;
+		boolean isSelected = false;
 		if (getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
 			JunctionTreeAlgorithm junctionTreeAlgorithm = (JunctionTreeAlgorithm) getInferenceAlgorithm();
 			isSelected = this.getSoftEvidenceLikelihoodExtractor()
@@ -128,49 +105,6 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	}
 
 	protected void initListeners() {
-		// listener to remove all virtual nodes when returning to edit mode
-		setClearVirtualNodesAncestorListener(new AncestorListener() {
-			public void ancestorRemoved(AncestorEvent event) {
-			}
-
-			public void ancestorMoved(AncestorEvent event) {
-			}
-
-			/**
-			 * This is called when the card layout sets the edit mode pane
-			 * visible
-			 */
-			public void ancestorAdded(AncestorEvent event) {
-				if (getMediator() == null) {
-					return;
-				}
-				if (getMediator().getInferenceAlgorithm() != getInferenceAlgorithm()) {
-					Debug.println(getClass(), getInferenceAlgorithm() + " is not selected. Skipping.");
-					return;
-				}
-				if (getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
-					JunctionTreeAlgorithm junctionTreeAlgorithm = (JunctionTreeAlgorithm) getInferenceAlgorithm();
-					try {
-						junctionTreeAlgorithm.clearVirtualNodes();
-						getMediator().getScreen().changeToPNEditionPane();
-					} catch (Exception t) {
-						Debug.println(getClass(),
-								"Could not clear virtual nodes", t);
-						try {
-							JOptionPane.showMessageDialog(
-									JunctionTreeOptionPanel.this,
-									"Could not clear virtual nodes: "
-											+ t.getMessage());
-						} catch (Throwable t2) {
-							Debug.println(getClass(),
-									"Could not display msg dialog about error when clearing virtual nodes",
-									t2);
-						}
-					}
-				}
-			}
-		});
-
 		// listener to show JT structure when going to compilation mode
 		showJTStructureAncestorListener = new AncestorListener() {
 			public void ancestorRemoved(AncestorEvent event) {
@@ -334,17 +268,14 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	}
 
 	/**
-	 * Besides changing the mediator, it adds an ancestor listener so that
-	 * {@link JunctionTreeAlgorithm#clearVirtualNodes()} is called when
-	 * {@link NetworkWindow#getNetWindowEdition()} gets active (i.e. all virtual
-	 * nodes are cleared when returning to edit mode).
+	 * Besides changing the mediator, it adds the listener that shows the junction tree in compiled mode, and
+	 * {@link #getClearVirtualNodesAncestorListener()} if a subclass has one.
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel#setMediator(unbbayes.controller.INetworkMediator)
 	 */
 	public void setMediator(INetworkMediator mediator) {
-		if (this.getMediator() != null
-				&& this.getClearVirtualNodesAncestorListener() != null) {
-			// remove listener from old module
+		if (this.getMediator() != null) {
+			// remove listeners from old module
 			this.getMediator().getScreen().getNetWindowEdition()
 					.removeAncestorListener(
 							this.getClearVirtualNodesAncestorListener());
@@ -353,9 +284,8 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 							this.getShowJTStructureAncestorListener());
 		}
 		super.setMediator(mediator);
-		if (this.getMediator() != null
-				&& this.getClearVirtualNodesAncestorListener() != null) {
-			// update listener and add listener to new module
+		if (this.getMediator() != null) {
+			// add listeners to new module; null adds nothing
 			this.getMediator().getScreen().getNetWindowEdition()
 					.addAncestorListener(
 							this.getClearVirtualNodesAncestorListener());
@@ -368,11 +298,10 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	/**
 	 * This ancestor listener is going to be added to
 	 * {@link NetworkWindow#getNetWindowEdition()}, accessible from
-	 * {@link #getMediator()}, when {@link #getRemoveVirtualNodeCheckBox()} is
-	 * checked and {@link #commitChanges()} is called. This is basically for
-	 * removing virtual nodes from network when GUI switches to edit mode.
+	 * {@link #getMediator()}. It is for a subclass that has more to tidy up when the window goes back to edit mode: the window
+	 * itself removes the virtual nodes (#3972).
 	 * 
-	 * @return the clearVirtualNodesAncestorListener
+	 * @return the clearVirtualNodesAncestorListener; null unless a subclass sets one
 	 */
 	public AncestorListener getClearVirtualNodesAncestorListener() {
 		return clearVirtualNodesAncestorListener;
@@ -403,7 +332,8 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	}
 
 	/**
-	 * @return the removeVirtualNodeCheckBox
+	 * @return a check box that is always selected and not shown: the virtual nodes are always removed (#3972). It is still here
+	 * for the panels of plug-ins
 	 */
 	public JCheckBox getRemoveVirtualNodeCheckBox() {
 		return removeVirtualNodeCheckBox;
