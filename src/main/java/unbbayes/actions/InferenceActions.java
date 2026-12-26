@@ -216,6 +216,7 @@ public final class InferenceActions {
 				session.putEvidence(entry.getKey(), entry.getValue());
 			}
 			data.put("evidence", evidenceJSON(session));
+			List<String> notes = session.takeCompileNotes();
 			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
 			String note = session.probabilityOfEvidenceNote(session.getEvidence());
 			if (tinyNote[0] != null) {
@@ -225,9 +226,12 @@ public final class InferenceActions {
 			if (approximate != null) {
 				note = note == null ? approximate : note + " " + approximate;
 			}
-			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
+			if (note != null) {
+				notes.add(note);
+			}
+			data.put("notes", new JSONArray(notes));
 			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
-					+ (note == null ? "" : " " + note), data, false);
+					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, false);
 		}
 	}
 

@@ -3,7 +3,6 @@ package unbbayes.io;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static unbbayes.io.InfluenceDiagramRoundTripTest.tempFile;
@@ -11,11 +10,15 @@ import static unbbayes.io.InfluenceDiagramRoundTripTest.tempFile;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.junit.Test;
 
@@ -50,28 +53,201 @@ public class DneEvidenceTest {
 
 	private final DneIO io = new DneIO();
 
-	/** The examples that have evidence, against the results that Netica saved in them. */
+	/**
+	 * The examples that ship with UnBBayes and have evidence, against the results that Netica saved in them. In seven of the nine files,
+	 * the nodes with evidence have only one state, so it says nothing new and there is no message.
+	 */
 	@Test
 	public void theAnswersOfNetica() throws Exception {
-		int files = 0;
+		Pattern beliefs = Pattern.compile("\\snode (\\w+) \\{|\\sbelief = \\(([^)]*)\\)");
+		Map<String, Integer> findings = new TreeMap<String, Integer>();
 		for (File file : new File("examples/bn/dne").listFiles((folder, name) -> name.endsWith(".dne"))) {
-			ProbabilisticNetwork network = (ProbabilisticNetwork) io.load(file);
-			if (io.getEvidence().isEmpty()) {
+			String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			if (!text.contains("evidence = ")) {
 				continue;
 			}
-			files++;
+			ProbabilisticNetwork network = (ProbabilisticNetwork) io.load(file);
+			findings.put(file.getName(), io.getEvidence().getNodes().size());
 			calculate(network);
-			String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
-			Matcher belief = Pattern.compile("(?s)\\nnode (\\w+) \\{((?!\\nnode ).)*?\\sbelief = \\(([^)]*)\\)").matcher(text);
-			while (belief.find()) {
-				String[] saved = belief.group(3).split(",");
-				float[] is = answer(network, belief.group(1));
-				double worst = 0;
-				for (int i = 0; i < saved.length; i++) worst = Math.max(worst, Math.abs(is[i] - Double.parseDouble(saved[i].trim())));
-				System.out.println(file.getName() + " " + belief.group(1) + " " + worst);
+			String name = null;
+			for (Matcher found = beliefs.matcher(text); found.find();) {
+				if (found.group(1) != null) {
+					name = found.group(1);
+					continue;
+				}
+				float[] is = answer(network, name);
+				String[] saved = found.group(2).split(",");
+				for (int i = 0; i < saved.length; i++) {
+					assertEquals(file.getName() + " " + name, Double.parseDouble(saved[i].trim()), is[i], 1e-6);
+				}
 			}
 		}
-		assertEquals(9, files);
+		assertEquals("{AirID.dne=7, AirID_2009_new.dne=0, AirID_2009_new1.dne=0, AirID_2009_new2.dne=0, AirID_2009_new3.dne=0,"
+				+ " AirID_2009_new3_05%.dne=0, AirID_2009_new3_10%.dne=0, AirID_2009_new3_20%.dne=0, testModel_DEF_FgivenE.dne=1}",
+				findings.toString());
+	}
+
+	/** By hand. Positive: 0.08 sick and 0.18 not, so 4/13. Then treated: 70 * 4/13 + 40 * 9/13 = 640/13. */
+	@Test
+	public void aStateAndAnOption() throws Exception {
+		for (String[] evidence : new String[][] { { "positive", "treat" }, { "#0", "#0" }, { "(1, 0)", "treat" } }) {
+			ProbabilisticNetwork network = load(diagram("evidence = " + evidence[0] + ";\n", "evidence = " + evidence[1] + ";\n"));
+			assertEquals("[Test, Treat]", names(io.getEvidence().getNodes()));
+			assertEquals(0, io.getEvidence().getState(network.getNode("Test")));
+			calculate(network);
+			assertArrayEquals(new float[] { 4 / 13f, 9 / 13f }, answer(network, "Sick"), 1e-6f);
+			assertArrayEquals(new float[] { 640 / 13f, 0 }, answer(network, "Treat"), 1e-4f);
+		}
+		ProbabilisticNetwork network = load(diagram("evidence = #1;\n", "evidence = wait;\n"));
+		calculate(network); // 0.02 sick and 0.72 not
+		assertArrayEquals(new float[] { 1 / 37f, 36 / 37f }, answer(network, "Sick"), 1e-6f);
+		assertArrayEquals(new float[] { 0, 3600 / 37f }, answer(network, "Treat"), 1e-4f);
+	}
+
+	/** By hand: 0.1 * (0.8 * 0.5 + 0.2 * 0.1) = 0.042 sick, 0.9 * (0.2 * 0.5 + 0.8 * 0.1) = 0.162 not, so 7/34. */
+	@Test
+	public void likelihoods() throws Exception {
+		ProbabilisticNetwork network = load(diagram("evidence = (0.5, 0.1);\n", ""));
+		Node test = network.getNode("Test");
+		assertEquals(-1, io.getEvidence().getState(test));
+		assertArrayEquals(new float[] { .5f, .1f }, io.getEvidence().getLikelihoods(test), 0);
+		calculate(network);
+		assertArrayEquals(new float[] { 7 / 34f, 27 / 34f }, answer(network, "Sick"), 1e-6f);
+	}
+
+	/** A number is in the same range as in a numeric node of UnBBayes: a border is in the upper range, the last end in the last one. */
+	@Test
+	public void aNumberInARange() throws Exception {
+		BinEdges edges = BinEdges.of(NumericType.real(0, 10), Arrays.asList(2.0, 5.0), Arrays.<Double>asList(), Arrays.<Double>asList());
+		for (String number : new String[] { "0", "1.5", "2", "4.999", "5", "+5.0", "1e0", "9", "10" }) {
+			ProbabilisticNetwork network = load(node("Age", RANGES + "evidence = " + number + ";\n"));
+			assertEquals(number, edges.binOf(Double.parseDouble(number)), io.getEvidence().getState(network.getNode("Age")));
+		}
+		String open = RANGES.replace("(0, 2, 5, 10)", "(-INFINITY, 2, 5, INFINITY)");
+		for (String[] each : new String[][] { { "-1e+006", "0" }, { "5", "2" }, { "1e30", "2" } }) {
+			ProbabilisticNetwork network = load(node("Age", open + "evidence = " + each[0] + ";\n"));
+			assertEquals(each[0], Integer.parseInt(each[1]), io.getEvidence().getState(network.getNode("Age")));
+		}
+		String down = RANGES.replace("(0, 2, 5, 10)", "(10, 5, 2, 0)");
+		for (String[] each : new String[][] { { "10", "0" }, { "5", "0" }, { "4", "1" }, { "2", "1" }, { "0", "2" } }) {
+			ProbabilisticNetwork network = load(node("Age", down + "evidence = " + each[0] + ";\n"));
+			assertEquals(each[0], Integer.parseInt(each[1]), io.getEvidence().getState(network.getNode("Age")));
+		}
+		// names beside the ranges, and a discrete node with a number for each state
+		ProbabilisticNetwork network = load(node("Age", "states = (young, middle, old);\n" + RANGES + "evidence = 7;\n"));
+		assertEquals(2, io.getEvidence().getState(network.getNode("Age")));
+		String discrete = CHANCE + "states = (few, some, many);\nlevels = (1, 5, 20);\nparents = ();\nprobs = (0.2, 0.3, 0.5);\n";
+		network = load(node("Count", discrete + "evidence = 5;\n"));
+		assertEquals(1, io.getEvidence().getState(network.getNode("Count")));
+		load(node("Count", discrete + "evidence = 6;\n"));
+		assertTrue(io.getEvidence().isEmpty());
+	}
+
+	/** What can't be used is left out and named, never taken for something that looks like it. */
+	@Test
+	public void notUsed() throws Exception {
+		for (String evidence : new String[] { "11", "-1", "unknown", "#3", "~young", "\"young\"", "young, old", "(0.5, 0.1)", "(0, 0, 0)",
+				"(0.5, -0.1, 0.2)", "(0.5, 0.1, 0.2", "(a, b, c)", "#", "1d" }) {
+			ProbabilisticNetwork network = load(node("Age", "states = (young, middle, old);\n" + RANGES + "evidence = " + evidence + ";\n"));
+			assertTrue(evidence, io.getEvidence().isEmpty());
+			LoadWarning warning = io.getLoadWarnings().get(io.getLoadWarnings().size() - 1);
+			assertEquals(evidence, LoadWarning.DNE_EVIDENCE_NOT_USED, warning.getCode());
+			assertEquals("[1, Age = " + evidence + "]", Arrays.toString(warning.getArguments()));
+			assertEquals("Age", warning.getNodeName());
+			assertEquals(10, warning.getLine());
+			calculate(network);
+		}
+		load(diagram("evidence = positive;\n", "evidence = (0.5, 0.1);\n"));
+		assertEquals("[Test]", names(io.getEvidence().getNodes()));
+		assertEquals("a decision has no likelihoods", 2, io.getLoadWarnings().size());
+		assertEquals("UnBBayes cannot use this evidence of the file: Treat = (0.5, 0.1). It is not a state of the node, a number in one of its"
+				+ " ranges, or a likelihood for each state, so the answers do not count it. Saving the file does not write it.",
+				io.getLoadWarnings().get(1).getMessage());
+		assertEquals("O UnBBayes não pode usar esta evidência do arquivo: Treat = (0.5, 0.1). Ela não é um estado do nó, um número em uma das"
+				+ " suas faixas nem uma verossimilhança para cada estado, então as respostas não a levam em conta. Salvar o arquivo não a"
+				+ " grava.", io.getLoadWarnings().get(1).getMessage(new Locale("pt", "BR")));
+	}
+
+	/** The number of a constant is its value. */
+	@Test
+	public void aConstant() throws Exception {
+		load(node("Price", "kind = CONSTANT;\ndiscrete = FALSE;\nchance = DETERMIN;\nevidence = 25;\n") + SICK);
+		assertTrue(io.getEvidence().isEmpty());
+		assertEquals("[]", io.getLoadWarnings().toString());
+	}
+
+	/** The titles take the place of the names after the evidence is read. */
+	@Test
+	public void namesAndTitles() throws Exception {
+		ProbabilisticNetwork network = load(node("A", CHANCE + "evidence = b;\nstates = (a, b);\nstatetitles = (\"First\", \"Second\");\n"
+				+ "parents = ();\nprobs = (0.5, 0.5);\n"));
+		assertEquals("Second", network.getNode("A").getStateAt(io.getEvidence().getState(network.getNode("A"))));
+	}
+
+	/** The reader enters nothing, and says so; only one who enters it says that. */
+	@Test
+	public void theReaderEntersNothing() throws Exception {
+		ProbabilisticNetwork network = load(diagram("evidence = positive;\n", ""));
+		assertFalse(((TreeVariable) network.getNode("Test")).hasEvidence());
+		assertEquals("[dne.evidence.leftOut]", codes(io.getLoadWarnings()));
+		List<LoadWarning> entered = FileEvidence.whenEntered(io.getLoadWarnings());
+		assertEquals("[dne.evidence.entered]", codes(entered));
+		assertEquals(io.getLoadWarnings().get(0).getLine(), entered.get(0).getLine());
+		assertEquals("The file has evidence for node Test. UnBBayes enters it when the network is compiled for the first time, so the answers"
+				+ " count it. Saving the file does not write it.", entered.get(0).getMessage());
+		assertEquals("O arquivo tem evidência para o nó Test. O UnBBayes a insere quando a rede é compilada pela primeira vez, então as"
+				+ " respostas a levam em conta. Salvar o arquivo não a grava.", entered.get(0).getMessage(new Locale("pt", "BR")));
+		load(SICK);
+		assertTrue("the next file has none", io.getEvidence().isEmpty());
+	}
+
+	/** It follows a node with a new name; not one with other states, and not one that is gone. */
+	@Test
+	public void anEditedNetwork() throws Exception {
+		ProbabilisticNetwork network = load(diagram("evidence = positive;\n", "evidence = treat;\n"));
+		Node test = network.getNode("Test");
+		test.setName("Result");
+		assertTrue(io.getEvidence().fits(test, network));
+		network.getNode("Treat").setStateAt("cure", 0);
+		new JunctionTreeAlgorithm(network).run();
+		assertEquals("[Treat]", names(io.getEvidence().enter(network)));
+		assertTrue(((TreeVariable) test).hasEvidence());
+		network.removeNode(test);
+		assertFalse(io.getEvidence().fits(test, network));
+	}
+
+	@Test
+	public void aFileThatEndsInTheEvidence() throws Exception {
+		try {
+			load(node("A", CHANCE + "states = (a, b);\nevidence = a"), "");
+			fail("opened");
+		} catch (LoadException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("end of file"));
+		}
+	}
+
+	private ProbabilisticNetwork load(String nodes) throws Exception {
+		return load(nodes, "};\n");
+	}
+
+	private ProbabilisticNetwork load(String nodes, String end) throws Exception {
+		File file = tempFile(".dne");
+		String text = network(nodes);
+		Files.write(file.toPath(), (end.isEmpty() ? text.substring(0, text.indexOf("evidence = a") + 12) : text)
+				.getBytes(StandardCharsets.ISO_8859_1));
+		return (ProbabilisticNetwork) io.load(file);
+	}
+
+	private static String node(String name, String lines) {
+		return "node " + name + " {\n" + lines + "};\n";
+	}
+
+	private static String names(List<Node> nodes) {
+		return nodes.stream().map(Node::getName).collect(Collectors.toList()).toString();
+	}
+
+	private static String codes(List<LoadWarning> warnings) {
+		return warnings.stream().map(LoadWarning::getCode).collect(Collectors.toList()).toString();
 	}
 
 	private void calculate(ProbabilisticNetwork network) throws Exception {

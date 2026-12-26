@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 
@@ -102,7 +103,8 @@ public final class FileEvidence {
 	}
 
 	/**
-	 * Puts it into the nodes of a compiled network. Propagate after it.
+	 * Puts it into the nodes of a compiled network. Propagate after it; {@link JunctionTreeAlgorithm#checkEvidence} then tells whether
+	 * it is possible.
 	 * @return the nodes whose evidence doesn't fit any more; nothing was entered there
 	 */
 	public List<Node> enter(SingleEntityNetwork network) {
@@ -124,7 +126,7 @@ public final class FileEvidence {
 	 */
 	public static List<LoadWarning> whenEntered(List<LoadWarning> warnings) {
 		List<LoadWarning> all = new ArrayList<LoadWarning>();
-		for (LoadWarning each : warnings) {
+		for (LoadWarning each : warnings == null ? Collections.<LoadWarning>emptyList() : warnings) { // null from an old plug-in
 			all.add(!LoadWarning.DNE_EVIDENCE_LEFT_OUT.equals(each.getCode()) ? each
 					: LoadWarning.create(LoadWarning.DNE_EVIDENCE_ENTERED, each.getNodeName(), each.getLine(), each.getArguments()));
 		}

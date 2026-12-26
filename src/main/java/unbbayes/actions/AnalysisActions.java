@@ -159,6 +159,8 @@ public final class AnalysisActions {
 						"Expected utilities need an influence diagram; use query for probabilities.");
 			}
 			final Map<String, Finding> extra = InferenceActions.parseEvidence(session, args.optObject("evidence"));
+			session.ensureCompiled(); // first: it can take back evidence that doesn't fit, or that is impossible
+			List<String> notes = session.takeCompileNotes();
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			final JSONObject bestPlan = new JSONObject();
@@ -273,6 +275,8 @@ public final class AnalysisActions {
 			if (onlyJustFit[0] != null) {
 				summary.append(' ').append(onlyJustFit[0]);
 			}
+			data.put("notes", new JSONArray(notes));
+			notes.forEach(note -> summary.append(' ').append(note));
 			return ok(summary.toString(), data, false);
 		}
 

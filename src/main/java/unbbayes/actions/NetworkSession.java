@@ -19,6 +19,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.stream.IntStream;
 
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
@@ -26,6 +27,7 @@ import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONObject;
 
+import unbbayes.io.FileEvidence;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
@@ -126,6 +128,8 @@ public class NetworkSession {
 	private long callStart;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
+	/** Those of {@link #evidence} that came with the file and were in no calculation yet (#4119). */
+	private final List<Finding> fromFile = new ArrayList<Finding>();
 	/** see {@link #takeNotes()} */
 	private final List<String> notes = new ArrayList<String>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
@@ -411,6 +415,7 @@ public class NetworkSession {
 		this.network = network;
 		this.file = file;
 		evidence.clear();
+		fromFile.clear();
 		defaultTables.clear();
 		provenance.clear();
 		invalidate();
@@ -421,12 +426,14 @@ public class NetworkSession {
 		private final ProbabilisticNetwork network;
 		private final File file;
 		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Finding> fromFile;
 		private final List<Node> defaultTables;
 
 		private Saved(NetworkSession session) {
 			network = session.network;
 			file = session.file;
 			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			fromFile = new ArrayList<Finding>(session.fromFile);
 			defaultTables = new ArrayList<Node>(session.defaultTables);
 		}
 	}
@@ -445,6 +452,8 @@ public class NetworkSession {
 		file = saved.file;
 		evidence.clear();
 		evidence.putAll(saved.evidence);
+		fromFile.clear();
+		fromFile.addAll(saved.fromFile);
 		defaultTables.clear();
 		defaultTables.addAll(saved.defaultTables);
 		invalidate();
@@ -1120,6 +1129,43 @@ public class NetworkSession {
 		evidence.put(node, on == null ? finding : finding.on(on));
 	}
 
+	/** Enters the evidence that a file was saved with, right after its network was opened (#4119). */
+	void enterFileEvidence(FileEvidence found) {
+		for (Node node : found.getNodes()) {
+			int state = found.getState(node);
+			float[] likelihoods = found.getLikelihoods(node);
+			putEvidence(node.getName(), state >= 0 ? Finding.state(node.getStateAt(state))
+					: Finding.likelihood(IntStream.range(0, likelihoods.length).mapToDouble(i -> decimal(likelihoods[i])).toArray()));
+		}
+		fromFile.addAll(evidence.values());
+	}
+
+	/**
+	 * Before the first calculation: checks the evidence that came with the file, or what is left of it. If its findings are
+	 * impossible together, none stays. {@link #takeCompileNotes()} then says that, or what the answers count.
+	 */
+	private void checkFileEvidence() throws ActionException {
+		Map<String, Finding> left = new LinkedHashMap<String, Finding>(evidence);
+		left.values().removeIf(finding -> fromFile.stream().noneMatch(each -> each == finding));
+		List<Finding> all = new ArrayList<Finding>(fromFile);
+		fromFile.clear(); // the calculation below comes here too
+		if (left.isEmpty()) {
+			return;
+		}
+		String text = InferenceActions.describeEvidence(left);
+		try {
+			withFindings(left, () -> null);
+			compileNotes.add("The evidence of the file counts in the answers: " + text + ". clear_evidence removes it.");
+		} catch (ActionException e) {
+			if (!ActionException.IMPOSSIBLE_EVIDENCE.equals(e.getCode())) {
+				fromFile.addAll(all);
+				throw e;
+			}
+			evidence.keySet().removeAll(left.keySet());
+			compileNotes.add("The evidence of the file was not entered (" + text + "): " + e.getMessage() + ".");
+		}
+	}
+
 	/** Removes the finding on a node; true if there was one. */
 	boolean removeEvidence(String node) {
 		return evidence.remove(node) != null;
@@ -1240,11 +1286,14 @@ public class NetworkSession {
 	 *                         {@link ActionException#TOO_LARGE}
 	 */
 	public boolean ensureCompiled() throws ActionException {
-		if (isCompiled()) {
-			return false;
+		boolean compiles = !isCompiled();
+		if (compiles) {
+			compile();
 		}
-		compile();
-		return true;
+		if (!fromFile.isEmpty()) {
+			checkFileEvidence();
+		}
+		return compiles;
 	}
 
 	/**
