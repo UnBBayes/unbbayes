@@ -921,7 +921,7 @@ class _Checker:
                     listed[at] = "link"
         for a, found in last.items():
             can = [b for b in found if b != a and (b in listed or b[1] not in self.identifiers(b[0]))]
-            if can and a not in listed and a not in fixed:
+            if can and a not in listed:  # also a column that is a link by itself, beside the larger one
                 self.ends[a] = can
         for at, of in listed.items():
             here = sorted((a for a, found in self.ends.items() if at in found), key=place)
@@ -1060,8 +1060,6 @@ def _load(
         kinds, data = dict(raw.kinds), {c: [v[i] for i in keep] for c, v in raw.data.items()}
         for (tt, c), treat in ch.treat.items():
             # The usual treatment isn't a choice: the column keeps its reason, and each round of the test judges it again
-            if tt == t and (t, c) in ch.parts and treat == DATE:
-                kinds[c] = "date"  # not learned either way, but it can order the rows
             if tt != t or c in ids or treat == _TREAT.get(_classify(t, c, data[c], kinds.get(c), OWN)[0], LEAVE_OUT):
                 continue
             if treat != LEAVE_OUT and len({"" if _is_missing(v) else _label(v) for v in data[c]}) < 2:
