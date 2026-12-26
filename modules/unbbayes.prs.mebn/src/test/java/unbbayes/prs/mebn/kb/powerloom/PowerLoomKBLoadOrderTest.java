@@ -157,6 +157,7 @@ public class PowerLoomKBLoadOrderTest {
 		Answer answer = HeadlessMebn.query(model, Collections.<Finding>emptyList(),
 				Arrays.asList(new Question("ZoneMD", "Z1", "T3"))).getAnswers().get(0);
 		assertEquals(Arrays.asList("High", "Low", "Medium"), answer.getStates());
-		assertArrayEquals(new double[] { 0.05, 0.85, 0.10 }, answer.getMarginals(), 1e-5);
+		// ST0 may be in the zone, because nobody knows where it is (#4183); calculated without MEBN
+		assertArrayEquals(new double[] { 0.0520129, 0.8461997, 0.1017873 }, answer.getMarginals(), 1e-6);
 	}
 }

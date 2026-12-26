@@ -105,6 +105,9 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	/** Which nodes get a chain of small tables instead of their full table (#2593). */
 	private CountingChains.Mode countingChains = CountingChains.defaultMode();
 
+	/** What a cell of the junction tree needs with its copies and the check in double precision: 28 bytes measured, and room for the rest of the program. */
+	private static final int BYTES_FOR_A_CELL = 48;
+
 	/** The stop signal of the query that runs now; null when there is none (#2960). */
 	private BooleanSupplier cancelled;
 
@@ -450,7 +453,12 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
 		// the estimate fits the plain junction tree only: Noisy-MAX's factorisation (#351) and the samplers build other structures
 		if (ssbn.getAlgorithm() != null && ssbn.getAlgorithm().getClass() == JunctionTreeAlgorithm.class) {
-			SSBNTableBudget.checkJunctionTree(ssbn.getProbabilisticNetwork(), getMaxJunctionTreeCells());
+			long budget = getMaxJunctionTreeCells();
+			if (budget > 0 && getBuilderStructure() instanceof BuilderStructureImpl && ((BuilderStructureImpl) getBuilderStructure()).hasSearched()) {
+				// there is a smaller network to go back to: don't let this one use up the memory (#4183)
+				budget = Math.min(budget, Runtime.getRuntime().maxMemory() / BYTES_FOR_A_CELL);
+			}
+			SSBNTableBudget.checkJunctionTree(ssbn.getProbabilisticNetwork(), budget);
 		}
 		ssbn.compileAndInitializeSSBN();
 	}

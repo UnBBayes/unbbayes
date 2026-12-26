@@ -42,7 +42,7 @@ public class SearchedLinksTest extends NumberTestModel {
 			List<OVInstance> known = new ArrayList<OVInstance>();
 			known.add(OVInstance.getInstance(fragment.variable(variable), LiteralEntityInstance.getInstance(entity, fragment.variable(variable).getValueType())));
 			List<String> out = new ArrayList<String>();
-			for (SearchedLinks.Found each : SearchedLinks.of(fragment.mfrag, known, kb, kb::getEntityByType, most, null)) {
+			for (SearchedLinks.Found each : SearchedLinks.of(fragment.mfrag, known, kb, kb::getEntityByType, most, null, null)) {
 				out.add(each.toString().replaceAll(" \\((Airport|City)\\)", ""));
 			}
 			java.util.Collections.sort(out); // the knowledge base has an order of its own

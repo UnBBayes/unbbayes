@@ -521,32 +521,12 @@
   {
    "args": ["procurement1"],
    "node": "HasToChangeCommittee",
-   "marginals": [
-    0.36161286,
-    0.63838726,
-    0
-   ],
-   "ssbnNodes": 16,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["procurement2"],
    "node": "HasToChangeCommittee",
-   "marginals": [
-    0.12244444,
-    0.8775555,
-    0
-   ],
-   "ssbnNodes": 12,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["member1"],

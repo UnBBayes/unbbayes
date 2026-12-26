@@ -517,13 +517,26 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			return false;
 		}
 		List<SearchedLinks.Found> found;
+		UnknownContextNodeException[] unobserved = new UnknownContextNodeException[1];
 		try {
 			found = SearchedLinks.of(resident.getMFrag(), getArguments(node), kb, this::entities, MAX_SEARCH, () -> {
 				ssbn.stopIfCancelled();
 				return false;
+			}, (condition, arguments, links) -> {
+				UnknownContextNodeException missing = new UnknownContextNodeException(
+						MFragContextNodeAvaliator2.unknownContextMessage(condition, node.getMFragInstance(), arguments));
+				if (links.isEmpty()) {
+					throw missing; // as without unknown links (#2480)
+				}
+				if (unobserved[0] == null) { // it counts as false, and the user is told once
+					unobserved[0] = missing;
+				}
 			});
 		} catch (SearchedLinks.TooManyException | LinkCases.TooManyException e) {
 			return false;
+		}
+		if (unobserved[0] != null) {
+			addContextFailureWarning(ssbn, node.getMFragInstance(), unobserved[0]);
 		}
 		if (found.stream().allMatch(SearchedLinks.Found::isSure)) {
 			node.setSearchComplete(true);

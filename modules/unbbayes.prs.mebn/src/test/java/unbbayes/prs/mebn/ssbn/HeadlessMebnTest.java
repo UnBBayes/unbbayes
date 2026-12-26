@@ -217,7 +217,7 @@ public class HeadlessMebnTest {
 	@Test
 	public void starTrekOperatorSpecies() throws Exception {
 		Result r = ask(starTrek, none(), new Question("OperatorSpecies", "ST1"));
-		assertEquals(30, r.getSsbnNodes());
+		assertEquals(34, r.getSsbnNodes());
 		Answer a = r.getAnswers().get(0);
 		assertEquals(0.0, a.getMarginal("Absurd"), 0.0); // derived golden: exactly 0
 		check(a, "OperatorSpecies__ST1", SPECIES, SPECIES_ST1); // regression
@@ -552,10 +552,10 @@ public class HeadlessMebnTest {
 		assertArrayEquals("float32 answer unchanged", plain.getMarginals(), a.getMarginals(), 0);
 		assertTrue(r.toJson(), r.toJson().contains("\"doublePosterior\":\"" + HeadlessMebn.DOUBLE_LABEL + "\""));
 		assertTrue(r.toJson(), r.toJson().contains("\"doubleMarginals\":["));
-		// StarTrek: a 30-node SSBN since the knowledge-base findings reach it (#2406); it used to be four nodes
+		// StarTrek: 34 nodes since ST0 counts wherever it may be (#4183), 30 since the findings reach it (#2406); it used to be four nodes
 		Result starTrekResult = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
 				new Options().doublePosterior(true));
-		assertEquals(30, starTrekResult.getSsbnNodes());
+		assertEquals(34, starTrekResult.getSsbnNodes());
 		Answer st = starTrekResult.getAnswers().get(0);
 		assertArrayEquals(st.getMarginals(), st.getDoubleMarginals(), TOL);
 	}

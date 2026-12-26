@@ -1,7 +1,9 @@
 package unbbayes.prs.mebn.ssbn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -100,7 +102,7 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		says("Busy", "A1", "Nobody knows Goal for 7 entities (F1, F2, F3, F4, F5, …), so every possible value counted.\n" + NO_TABLE + ENTER);
 	}
 
-	/** A condition that nobody observed counts as false, whether the flight's destination is known or not. */
+	/** Nobody may have observed another condition. MEBN stops then if the flight goes there for sure; if only its link is unknown too, it doesn't count, with a warning. */
 	@Test
 	public void anotherConditionDecidesToo() throws Exception {
 		for (String goal : new String[] { "A1", null }) {
@@ -114,13 +116,25 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 				}
 				if (cancelled != null) {
 					find("Cancelled", cancelled, "F1");
+				} else if (goal != null) {
+					try {
+						run("Busy", "A1");
+						fail("a condition that nobody observed isn't false");
+					} catch (HeadlessMebn.HeadlessMebnException e) {
+						assertTrue(e.getMessage(), e.getMessage().contains("( ¬ Cancelled(h) ") && e.getMessage().contains("#2480"));
+					}
+					continue;
 				}
+				Result result = run("Busy", "A1");
 				boolean counts = "false".equals(cancelled);
-				assertEquals(goal + " " + cancelled, !counts ? 0.2 : goal != null ? 0.55 : 0.375, run("Busy", "A1").getAnswers().get(0).getMarginal("true"), 1e-6);
+				assertEquals(goal + " " + cancelled, !counts ? 0.2 : goal != null ? 0.55 : 0.375, result.getAnswers().get(0).getMarginal("true"), 1e-6);
 				if (counts && goal == null) {
 					says("Busy", "A1", "Nobody knows Goal(F1), so every possible value counted.\n" + NO_TABLE + ENTER);
+				} else if (cancelled != null) {
+					assertFalse(result.getWarnings().toString(), result.getWarnings().toString().contains("nobody knows"));
 				} else {
-					says("Busy", "A1");
+					assertEquals(1, result.getWarnings().size());
+					assertTrue(result.getWarnings().toString(), result.getWarnings().get(0).contains("Cancelled"));
 				}
 			}
 		}

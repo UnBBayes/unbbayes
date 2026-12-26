@@ -73,6 +73,12 @@ final class SearchedLinks {
 		private static final long serialVersionUID = 1L;
 	}
 
+	/** Told about a condition that nobody observed, if everything else holds. It counts as false then. */
+	interface Unobserved {
+		/** @param links the unknown links in this combination; none if the condition is missing whatever they are */
+		void condition(ContextNode condition, List<OVInstance> arguments, Map<LinkCases.Link, Entity> links);
+	}
+
 	private SearchedLinks() {
 		super();
 	}
@@ -85,7 +91,8 @@ final class SearchedLinks {
 	 * @throws TooManyException           if there are more combinations
 	 * @throws LinkCases.TooManyException if there are more for a single entity
 	 */
-	static List<Found> of(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, Function<String, List<String>> entities, long most, BooleanSupplier cancelled) {
+	static List<Found> of(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, Function<String, List<String>> entities, long most, BooleanSupplier cancelled,
+			Unobserved unobserved) {
 		List<OrdinaryVariable> searched = searchedVariables(mfrag, known);
 		long all = 1;
 		for (OrdinaryVariable variable : searched) {
@@ -112,7 +119,7 @@ final class SearchedLinks {
 			Found found = new Found(each);
 			found.combinations = cases.size();
 			for (LinkCases.Case one : cases) {
-				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(one, now, kb);
+				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(one, now, kb, unobserved);
 				if (values != null) {
 					found.ways.add(new Way(one.links, values));
 				}
@@ -124,8 +131,10 @@ final class SearchedLinks {
 		return out;
 	}
 
-	/** @return the values of all variables if the conditions hold, else null. What nobody observed counts as false, as without a search */
-	private static Map<OrdinaryVariable, String> values(LinkCases.Case one, List<OVInstance> known, KnowledgeBase kb) {
+	/** @return the values of all variables if the conditions hold, else null */
+	private static Map<OrdinaryVariable, String> values(LinkCases.Case one, List<OVInstance> known, KnowledgeBase kb, Unobserved unobserved) {
+		ContextNode missing = null;
+		List<OVInstance> missingArguments = null;
 		Map<OrdinaryVariable, String> values = new LinkedHashMap<OrdinaryVariable, String>();
 		for (OVInstance each : known) {
 			values.put(each.getOv(), each.getEntity().getInstanceName());
@@ -145,9 +154,20 @@ final class SearchedLinks {
 				}
 				arguments.add(instance(each, values.get(each)));
 			}
-			if (!Boolean.TRUE.equals(kb.evaluateContextNodeFormula(condition, arguments))) {
+			Boolean holds = kb.evaluateContextNodeFormula(condition, arguments);
+			if (Boolean.FALSE.equals(holds)) {
 				return null;
 			}
+			if (holds == null && missing == null) {
+				missing = condition;
+				missingArguments = arguments;
+			}
+		}
+		if (missing != null) {
+			if (unobserved != null) {
+				unobserved.condition(missing, missingArguments, one.links);
+			}
+			return null;
 		}
 		return values;
 	}

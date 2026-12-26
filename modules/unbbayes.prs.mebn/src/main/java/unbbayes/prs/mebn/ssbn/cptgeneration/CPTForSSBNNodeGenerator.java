@@ -316,6 +316,9 @@ public class CPTForSSBNNodeGenerator {
 			}
 			return compiler.generateCPT(part);
 		} catch (unbbayes.prs.mebn.exception.ScriptException e) {
+			if (links.toString().isEmpty()) {
+				throw e; // a search doesn't say which links it was (#4183)
+			}
 			throw new unbbayes.prs.mebn.exception.ScriptException(NumberNetwork.text("InLinkCase", links, e.getMessage()));
 		} finally {
 			if (compiler instanceof Compiler) {
