@@ -98,7 +98,9 @@ nothing calculates them yet. `mode` and `noisy_or` stay for later.
 then:
 
 - a comparison with a number between the edges of `bins { … }`, such as `Age > 65` where 65 isn't an edge;
-- `=` or `!=` between a `Real` and a number, such as `Temperature(s) = 30`.
+- `=` or `!=` between a `Real` and a number, such as `Temperature(s) = 30`;
+- a formula with the *value* of a number that has `bins { … }`, such as `normal(mean: Age(p), sd: 1)`, also when that number is in another MFrag.
+  Nothing is known inside a bin. `mean { p : Age(p) } > 65` needs the value too, but `max { p : Age(p) } >= 65` needs only the edge.
 
 With a finding of 70 in place of `Age(p)`, Core would accept `70 > 65`, and the same model would work with a finding and fail without it.
 

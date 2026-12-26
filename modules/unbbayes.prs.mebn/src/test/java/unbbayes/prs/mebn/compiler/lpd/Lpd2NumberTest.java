@@ -204,6 +204,16 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		assertTrue(errors("Far", "bernoulli(logistic(max { x : Age(x) }))").contains("the value of 'Age(x)' can't be used"));
 	}
 
+	/** Over time, a number is its own parent. The bins are then those of the script that is being checked, not of the one the model has. */
+	@Test
+	public void aNumberCanReadItself() throws Exception {
+		mfrag.addEdge(new Edge(mebn.getDomainResidentNode("Age"), mebn.getDomainResidentNode("Age")));
+		accepts("Age", "case { any { st : Age(st) >= 50 } -> bins { 0..50: 0.1, 50..inf: 0.9 }; else -> bins { 0..50: 0.9, 50..inf: 0.1 } }",
+				"uniform(0, 1 + max { st : Age(st) })");
+		assertTrue(errors("Age", "case { any { st : Age(st) >= 65 } -> bins { 0..50: 0.1, 50..inf: 0.9 }; else -> bins { 0..50: 0.9, 50..inf: 0.1 } }")
+				.contains("needs a limit at 65"));
+	}
+
 	// ---- until numbers are calculated
 
 	@Test

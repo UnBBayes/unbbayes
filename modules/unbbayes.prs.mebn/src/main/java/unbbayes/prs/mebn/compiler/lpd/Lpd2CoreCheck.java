@@ -99,6 +99,8 @@ final class Lpd2CoreCheck {
 	private final List<Refusal> refusals = new ArrayList<Refusal>();
 	/** the script's distributions, as the core gets them */
 	private final List<String> distributions = new ArrayList<String>();
+	/** the edges of each {@code bins} in this script, for a node that reads itself at an earlier time: the model may still have an older script */
+	private final List<List<Double>> ownBins = new ArrayList<List<Double>>();
 	private Map<String, Bound> lets = new HashMap<String, Bound>();
 
 	/** The value of a let, with the lets that it can use. */
@@ -129,6 +131,7 @@ final class Lpd2CoreCheck {
 		}
 		Lpd2CoreCheck check = new Lpd2CoreCheck(model, parentsOf);
 		if (needed) {
+			Lpd2Model.addBins(script.body, check.ownBins);
 			check.block(script.body);
 			if (check.refusals.isEmpty() && check.distributions.size() > 1) {
 				// each is right alone, but the bins of one can have an edge inside a bin of another
@@ -478,7 +481,7 @@ final class Lpd2CoreCheck {
 			Map<String, Lpd2Model.Parent> numbers) {
 		int most = choices;
 		for (Lpd2Model.Parent parent : numbers.values()) {
-			most = Math.max(most, parent.bins.size());
+			most = Math.max(most, bins(parent).size());
 		}
 		List<String> choice = new ArrayList<String>();
 		for (int i = 0; i < Math.max(2, most); i++) {
@@ -494,7 +497,7 @@ final class Lpd2CoreCheck {
 			NumericType parentType = each.getValue().type.number.getType();
 			ProbabilisticNode parent = node(net, each.getKey(), Arrays.asList("a", "b"));
 			connect(net, chooser, parent);
-			parent.setNumericPart(part(distribution(each.getValue()), null, parentType, choice, Collections.<String, NumericType>emptyMap()));
+			parent.setNumericPart(part(distribution(each.getValue(), bins(each.getValue())), null, parentType, choice, Collections.<String, NumericType>emptyMap()));
 		}
 		try {
 			NumericTables.compute(net);
@@ -556,10 +559,14 @@ final class Lpd2CoreCheck {
 		return text.append("else -> ").append(distributions.get(distributions.size() - 1)).append(" }").toString();
 	}
 
-	/** @return any distribution with the same bins, if the parent has some, and else over the whole range */
-	private static String distribution(Lpd2Model.Parent parent) {
+	private List<List<Double>> bins(Lpd2Model.Parent parent) {
+		return parent.type.number == model.type.number ? ownBins : parent.bins;
+	}
+
+	/** @return any distribution of the parent with these bins or, if there are none, over the whole range */
+	private static String distribution(Lpd2Model.Parent parent, List<List<Double>> written) {
 		List<String> all = new ArrayList<String>();
-		for (List<Double> edges : parent.bins) {
+		for (List<Double> edges : written) {
 			List<String> bins = new ArrayList<String>();
 			for (int i = 0; i + 1 < edges.size(); i++) {
 				bins.add(limit(edges.get(i)) + ".." + limit(edges.get(i + 1)) + ": " + (i == 0 ? 1 : 0));

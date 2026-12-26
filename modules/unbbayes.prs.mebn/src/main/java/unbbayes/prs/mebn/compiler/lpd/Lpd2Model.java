@@ -245,7 +245,8 @@ public final class Lpd2Model {
 		return bins;
 	}
 
-	private static void addBins(LpdTree.Body body, List<List<Double>> bins) {
+	/** Adds the edges of each {@code bins} in a part of a script. */
+	static void addBins(LpdTree.Body body, List<List<Double>> bins) {
 		if (body instanceof Lpd2Tree.Block) {
 			addBins(((Lpd2Tree.Block) body).distribution, bins);
 		} else if (body instanceof Lpd2Tree.Case) {
