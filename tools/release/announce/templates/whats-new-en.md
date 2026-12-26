@@ -91,6 +91,10 @@ Every change, and all the API changes, are in [`RELEASE.txt`](../../../RELEASE.t
   together. A message says so (#2923).
 - After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables,
   more later findings get that message than in 4.51.0. None of the answers given was wrong (#2923).
+- **Java programs with the incremental junction tree plug-in:** in a network of more than 100 nodes, the probabilities can
+  be wrong, without a message, when the program enters evidence and compiles again later. Call
+  `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` before the first `run()`; then it always compiles from
+  scratch. The program's own window isn't affected (#3923).
 - The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
 
 ## Version numbers

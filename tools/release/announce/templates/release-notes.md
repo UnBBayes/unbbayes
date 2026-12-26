@@ -70,6 +70,7 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 - **Shapes of a number.** The lines under *Distribution* know two, *Normal* and *Uniform*. A probability for each interval has no fields yet: write it as a text, for example `bins { 0..30: 0.2, 30..100: 0.8 }`. The nodes below can then only compare the number with an end of an interval, such as 30. Otherwise the text is refused. A node with states below a number gets its chances by limits or from a table of its own, and not by a curve.
 - **Very improbable evidence.** An influence diagram may give no answer for many findings that are very improbable together. A message says so (#2923).
 - After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables, more later findings get that message than in 4.51.0. None of the answers given was wrong (#2923).
+- **Java programs with the incremental junction tree plug-in:** in a network of more than 100 nodes, the probabilities can be wrong, without a message, when the program enters evidence and compiles again later. Call `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` before the first `run()`; then it always compiles from scratch. The program's own window isn't affected (#3923).
 - The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
 
@@ -91,6 +92,7 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 - **Formas de um número.** As linhas em *Distribuição* conhecem duas, *Normal* e *Uniforme*. Uma probabilidade para cada intervalo ainda não tem campos: escreva-a como texto, por exemplo `bins { 0..30: 0.2, 30..100: 0.8 }`. Os nós abaixo só podem então comparar o número com um extremo de um intervalo, por exemplo 30. Caso contrário, o texto é recusado. Um nó com estados abaixo de um número recebe as chances por limites ou de uma tabela própria, e não por uma curva.
 - **Evidências muito improváveis.** Muitas evidências que juntas são muito improváveis podem ficar sem resposta em um diagrama de influência. Uma mensagem avisa (#2923).
 - Depois que evidências se tornam permanentes (`JunctionTreeAlgorithm.setAsPermanentEvidence`) em uma rede com tabelas extremas, mais evidências posteriores recebem essa mensagem do que na versão 4.51.0. Nenhuma das respostas dadas estava errada (#2923).
+- **Programas Java com o plug-in da árvore de junção incremental:** em uma rede com mais de 100 nós, as probabilidades podem sair erradas, sem aviso, quando o programa insere evidência e compila de novo depois. Chame `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` antes do primeiro `run()`; assim, ele sempre compila do zero. A janela do programa não é afetada (#3923).
 - Os plug-ins LPE e MarkovEngine não mostram mensagem quando as evidências não podem ser todas verdadeiras (#2923).
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
