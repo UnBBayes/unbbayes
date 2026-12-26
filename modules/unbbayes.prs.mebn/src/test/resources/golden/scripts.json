@@ -238,6 +238,7 @@
    "pins": "a name that matches no parent through the varset makes only its own comparison false: the other side of | still counts",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "findings": [["StarshipZone", "ST0", "Z0"]],
    "node": "ZoneMD",
    "args": [
     "Z1",
@@ -250,6 +251,7 @@
    "pins": "the same, negated: ~ makes that comparison true and the other side of & decides",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "findings": [["StarshipZone", "ST0", "Z0"]],
    "node": "ZoneMD",
    "args": [
     "Z1",
@@ -263,6 +265,7 @@
    "otherInLpd2": "a set has only the instances whose parents are all in the network, so any is false",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "findings": [["StarshipZone", "ST0", "Z0"]],
    "node": "ZoneMD",
    "args": [
     "Z1",

@@ -119,7 +119,7 @@ final class SearchedLinks {
 			Found found = new Found(each);
 			found.combinations = cases.size();
 			for (LinkCases.Case one : cases) {
-				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(one, now, kb, unobserved);
+				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(one, now, each.keySet(), kb, unobserved);
 				if (values != null) {
 					found.ways.add(new Way(one.links, values));
 				}
@@ -131,22 +131,44 @@ final class SearchedLinks {
 		return out;
 	}
 
-	/** @return the values of all variables if the conditions hold, else null */
-	private static Map<OrdinaryVariable, String> values(LinkCases.Case one, List<OVInstance> known, KnowledgeBase kb, Unobserved unobserved) {
-		ContextNode missing = null;
-		List<OVInstance> missingArguments = null;
+	/**
+	 * A condition that finds an entity is a search, as {@code IsMemberOf(person, a)} for {@code person}: who isn't known to be a member isn't found.
+	 * One that only tests what others found must be known. A condition with a <i>not</i> is always a test.
+	 * @return the values of all variables if the conditions hold, else null
+	 */
+	private static Map<OrdinaryVariable, String> values(LinkCases.Case one, List<OVInstance> known, Set<OrdinaryVariable> searched, KnowledgeBase kb,
+			Unobserved unobserved) {
 		Map<OrdinaryVariable, String> values = new LinkedHashMap<OrdinaryVariable, String>();
 		for (OVInstance each : known) {
 			values.put(each.getOv(), each.getEntity().getInstanceName());
 		}
 		values.putAll(one.variables);
 		values.putAll(one.known);
+		Set<OrdinaryVariable> toFind = new HashSet<OrdinaryVariable>(searched);
+		List<ContextNode> left = new ArrayList<ContextNode>();
 		for (ContextNode condition : one.conditions) {
-			if (condition.getFormulaTree() == null) {
-				continue;
+			if (condition.getFormulaTree() != null) {
+				left.add(condition);
 			}
-			Set<OrdinaryVariable> used = new LinkedHashSet<OrdinaryVariable>();
-			variables(condition.getFormulaTree(), used);
+		}
+		ContextNode missing = null;
+		List<OVInstance> missingArguments = null;
+		while (!left.isEmpty()) {
+			ContextNode condition = null;
+			Set<OrdinaryVariable> used = null;
+			int fewest = Integer.MAX_VALUE;
+			for (ContextNode each : left) { // first those that have the least to find
+				Set<OrdinaryVariable> variables = new LinkedHashSet<OrdinaryVariable>();
+				variables(each.getFormulaTree(), variables);
+				int open = (int) variables.stream().filter(toFind::contains).count();
+				if (open < fewest) {
+					fewest = open;
+					condition = each;
+					used = variables;
+				}
+			}
+			left.remove(condition);
+			toFind.removeAll(used);
 			List<OVInstance> arguments = new ArrayList<OVInstance>();
 			for (OrdinaryVariable each : used) {
 				if (!values.containsKey(each)) {
@@ -155,7 +177,7 @@ final class SearchedLinks {
 				arguments.add(instance(each, values.get(each)));
 			}
 			Boolean holds = kb.evaluateContextNodeFormula(condition, arguments);
-			if (Boolean.FALSE.equals(holds)) {
+			if (Boolean.FALSE.equals(holds) || holds == null && fewest > 0 && !hasNot(condition.getFormulaTree())) {
 				return null;
 			}
 			if (holds == null && missing == null) {
@@ -170,6 +192,10 @@ final class SearchedLinks {
 			return null;
 		}
 		return values;
+	}
+
+	private static boolean hasNot(NodeFormulaTree part) {
+		return part.getSubTypeNode() == EnumSubType.NOT || part.getChildren().stream().anyMatch(SearchedLinks::hasNot);
 	}
 
 	/**
