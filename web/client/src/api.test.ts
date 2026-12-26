@@ -1,3 +1,4 @@
+import { messagesFor } from './i18n';
 import { ServiceError, canDeleteHere, createNetwork, deleteNetwork, editorUrl, exportUrl, importNetwork, importWarnings, ownUneditedCopy, ownerToken, restoreNetwork } from './api';
 
 /** A fetch that records each call and answers with {@code response}. */
@@ -26,7 +27,7 @@ describe('createNetwork', () => {
 
 describe('importNetwork', () => {
   it('sends the file as the multipart part "file", with its name', async () => {
-    const { calls, fetcher } = recording(() => Response.json({ ...created, data: { warnings: ['w1'] } }, { status: 201 }));
+    const { calls, fetcher } = recording(() => Response.json({ ...created, data: { warnings: [{ code: 'c', node: null, line: 3, message: 'w1' }] } }, { status: 201 }));
     const file = new File(['net {}'], 'asia.net', { type: 'text/plain' });
     const network = await importNetwork(file, fetcher);
     expect(calls[0].url).toBe('/api/networks/import');
@@ -34,7 +35,7 @@ describe('importNetwork', () => {
     const body = calls[0].init.body as FormData;
     expect(body).toBeInstanceOf(FormData);
     expect((body.get('file') as File).name).toBe('asia.net');
-    expect(importWarnings(network)).toEqual(['w1']);
+    expect(importWarnings(network, messagesFor('en'))).toEqual(['w1']);
     // an ordinary import names no example
     expect(body.get('example')).toBeNull();
   });
@@ -62,9 +63,12 @@ describe('importNetwork', () => {
 });
 
 describe('importWarnings', () => {
-  it('keeps only string warnings, and is empty without any', () => {
-    expect(importWarnings({ id: 'n', version: 1, data: { warnings: ['a', 3, 'b'] } })).toEqual(['a', 'b']);
-    expect(importWarnings({ id: 'n', version: 1 })).toEqual([]);
+  it('reads the server\'s warnings in the language of the page, and is empty without any (#4119)', () => {
+    const warnings = [{ code: 'c', node: 'A', line: 3, message: 'a table', messagePt: 'uma tabela' }, { message: 'only English' }, null, 3];
+    const network = { id: 'n', version: 1, data: { warnings } };
+    expect(importWarnings(network, messagesFor('en'))).toEqual(['a table', 'only English']);
+    expect(importWarnings(network, messagesFor('pt'))).toEqual(['uma tabela', 'only English']);
+    expect(importWarnings({ id: 'n', version: 1 }, messagesFor('en'))).toEqual([]);
   });
 });
 

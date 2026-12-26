@@ -2,6 +2,7 @@
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
 import { START_PAGE, type GuestLimit } from './account/account';
 import { recentNetworks } from './home/recent';
+import type { FileWarning, Messages } from './i18n';
 
 /** What GET /api/info answers. */
 export interface ServiceInfo {
@@ -292,9 +293,11 @@ export async function importNetwork(file: File, fetcher: typeof fetch = fetch, e
 }
 
 /** The warnings the reader gave for an imported file (NetworkView data.warnings), if any. */
-export function importWarnings(network: NetworkView): string[] {
+export function importWarnings(network: NetworkView, messages: Messages): string[] {
   const warnings = network.data?.warnings;
-  return Array.isArray(warnings) ? warnings.filter((w): w is string => typeof w === 'string') : [];
+  return Array.isArray(warnings)
+    ? warnings.filter((w): w is FileWarning => typeof w?.message === 'string').map((w) => messages.fileWarning(w))
+    : [];
 }
 
 /**

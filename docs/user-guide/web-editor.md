@@ -19,6 +19,8 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 
+- **Netica files:** evidence saved in the file counts in the answers, and the page shows what the reader says about a file, for example
+  that a node has no probability table. Up to 1.2.0 it opened such files without a word (#4185).
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
   decisions each one shows the best expected utility you can still reach (#3531).
   A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
@@ -156,7 +158,11 @@ may have, 1000 by default).
 
 - **New network** starts an empty network.
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
-  `.xml` file.
+  `.xml` file. If a Netica file was saved with evidence, it is entered and the answers count it. A message names the
+  nodes, and **Clear evidence** takes it out.
+
+  ![The message after opening a Netica file that has evidence](../assets/user-guide/web/netica-evidence.png)
+
 - **Browse the gallery** shows ready-made networks: a click opens a copy of your own. Below them, **From the gallery or a URL…** opens one of 11 classic
   models, with its authors, licence and source, or a file at any `https` address. Your browser downloads it, never the server. **From a URL…**, below the
   cards, and the **File** menu of the editor open the same window. Up to 1.2.0, the card itself is called **From the gallery or a URL…**.
