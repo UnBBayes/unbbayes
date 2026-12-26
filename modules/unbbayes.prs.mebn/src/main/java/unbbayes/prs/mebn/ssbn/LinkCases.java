@@ -76,6 +76,8 @@ final class LinkCases {
 		MFragInstance instance;
 		/** the variables that are equal to a link; the knowledge base needn't be asked for them, and not each one can read an entity in a condition */
 		final Map<OrdinaryVariable, String> variables = new LinkedHashMap<OrdinaryVariable, String>();
+		/** all variables with an entity, also those that are equal to something observed */
+		final Map<OrdinaryVariable, String> known = new LinkedHashMap<OrdinaryVariable, String>();
 		/** whether such a variable would need two values, so that the conditions don't hold */
 		boolean contradiction;
 		/** the parents that the node has in this case, each with the variables that name it in the MFrag; none for a node of the same MFrag */
@@ -298,6 +300,7 @@ final class LinkCases {
 				throw new TooManyException(new ArrayList<Link>(links.keySet()));
 			}
 			Case one = new Case(new LinkedHashMap<Link, Entity>(links), links.isEmpty() ? mfrag.getContextNodeList() : conditions(values, links));
+			one.known.putAll(values);
 			decide(one, known);
 			cases.add(one);
 			return;
