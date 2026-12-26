@@ -65,6 +65,10 @@ public class LoadWarning implements Serializable {
 	 * what Netica calculates (#4140). Arguments: number of nodes, the nodes (joined). */
 	public static final String DNE_EQUATION_ONLY = "dne.equation.only";
 
+	/** {@link #getCode()}: tables of a .dne file have cases without probabilities ({@code @undef}). The states got equal ones there
+	 * (#4119). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_PROBS_UNDEFINED = "dne.probs.undefined";
+
 	/** {@link #getCode()}: nodes of a .dne file have names for their states and also number ranges ("levels"): the names are used (#4118).
 	 * Arguments: number of nodes, the nodes (joined), how many of them have another number of names than ranges, those nodes (joined). */
 	public static final String DNE_RANGES_LEFT_OUT = "dne.ranges.leftOut";

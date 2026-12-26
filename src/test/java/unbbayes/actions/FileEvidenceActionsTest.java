@@ -145,6 +145,19 @@ public class FileEvidenceActionsTest {
 		}
 	}
 
+	/** An answer that doesn't count the finding, or a refusal, leaves the note to the next one. */
+	@Test
+	public void namedByTheFirstAnswerThatCountsIt() throws Exception {
+		open("evidence = positive;\n", "");
+		run("query", new JSONObject().put("evidence", new JSONObject().put("Test", "negative")));
+		assertTrue(sick().getSummary().contains(COUNTS + "Test = positive."));
+
+		open("evidence = positive;\n", "");
+		assertFalse(registry.run(session, "evidence_impact", new JSONObject().put("target", "Test")).isOk());
+		assertTrue(sick().getSummary().contains(COUNTS + "Test = positive."));
+		assertFalse(sick().getSummary().contains(COUNTS));
+	}
+
 	/** Then the file's evidence is there again, and the next answer still checks it and names it. */
 	@Test
 	public void batchThatFails() throws Exception {

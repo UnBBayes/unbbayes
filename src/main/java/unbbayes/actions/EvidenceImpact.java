@@ -81,7 +81,6 @@ final class EvidenceImpact extends AbstractAction {
 		final boolean compiledNow = !session.isCompiled();
 		session.ensureCompiled(); // first: it can take back evidence that doesn't fit, or that is impossible
 		Map<String, Finding> extra = InferenceActions.parseEvidence(session, args.optObject("evidence"));
-		List<String> notes = session.takeCompileNotes(extra.keySet());
 		final Map<String, Finding> all = new LinkedHashMap<String, Finding>(session.getEvidence());
 		all.putAll(extra);
 		if (all.containsKey(target.getName())) {
@@ -89,6 +88,7 @@ final class EvidenceImpact extends AbstractAction {
 					"the target " + target.getName() + " has evidence itself, so its probability is fixed",
 					"Pick a target without evidence, or leave its finding out with 'evidence'.");
 		}
+		List<String> notes = session.takeCompileNotes(extra.keySet()); // after the refusal, which has no place for them
 		final AnswerPrecision[] precision = new AnswerPrecision[1]; // only in a network with a number (#2803)
 		NetworkSession.Work<Double> read = new NetworkSession.Work<Double>() {
 			public Double call() throws ActionException {

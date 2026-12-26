@@ -37,6 +37,8 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 				+ " assim (kind = NATURE)."},
 		{"dne.probs.missing", "O arquivo não tem tabela de probabilidades para {0,choice,1#o nó {1}|1<{0} nós: {1}}. Como no"
 				+ " Netica, todos os estados de um nó assim são igualmente prováveis."},
+		{"dne.probs.undefined", "{0,choice,1#A tabela do nó {1} tem|1<As tabelas de {0} nós têm} casos sem probabilidades (@undef){0,choice,1#|1<: {1}}."
+				+ " O UnBBayes tornou todos os estados igualmente prováveis neles. Preencha esses casos."},
 		{"dne.equation.only", "{0,choice,1#O nó {1} tem uma equação e não tem tabela|1<{0} nós têm uma equação e não têm tabela: {1}}."
 				+ " O UnBBayes não lê equações e deu a todos os estados a mesma probabilidade, que não é o que o Netica calcula."
 				+ " Preencha {0,choice,1#a tabela dele|1<as tabelas deles} antes de usar as respostas."},
@@ -47,9 +49,9 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 				+ " então as respostas não a levam em conta. Salvar o arquivo não a grava."},
 		{"dne.evidence.entered", "O arquivo tem evidência para {0,choice,1#o nó {1}|1<{0} nós: {1}}. O UnBBayes a insere quando a rede é"
 				+ " compilada pela primeira vez, então as respostas a levam em conta. Salvar o arquivo não a grava."},
-		{"dne.evidence.notUsed", "O UnBBayes não pode usar esta evidência do arquivo: {1}. Ela não é um estado do nó, um número em uma"
-				+ " das suas faixas nem uma verossimilhança para cada estado, então as respostas não a levam em conta. Salvar o arquivo"
-				+ " não a grava."},
+		{"dne.evidence.notUsed", "O UnBBayes não pode usar esta evidência do arquivo: {1}. Ela não é um estado do nó, o número de um estado"
+				+ " (contado a partir de 0), um valor medido em uma das suas faixas nem uma verossimilhança para cada estado, então as respostas"
+				+ " não a levam em conta. Salvar o arquivo não a grava."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "A hierarquia de nós foi gravada por uma versão antiga sem escapes:"
