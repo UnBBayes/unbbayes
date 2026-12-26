@@ -4,6 +4,8 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 
 FEATURE LIST
 Number	Request ID	Summary
+1	4119		UnBBayes enters the evidence that a Netica file (.dne) was saved with: states, options of decisions, likelihoods, and numbers on nodes with ranges. In the network window, the first Compile after opening enters it, and Undo or Reset takes it back like any other evidence. For the assistant and MCP clients, open_network enters it and the first answer names it. If the findings are impossible together, none is entered and a message says so. A message also names evidence that can't be used, for example a number outside all ranges. Saving the network doesn't keep the evidence.
+2	4119		Text mode writes the messages about the file that it opens beside its output, on the error stream, for example that it doesn't count the evidence of a Netica file.
 
 BUG LIST
 Number	Request ID	Summary
@@ -12,6 +14,7 @@ Number	Request ID	Summary
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	4140		LoadWarning.DNE_PROBS_MISSING is now one warning for all nodes of the file without a table, and its arguments are new: the number of nodes and their names. Nodes with an equation and no table have the new warning DNE_EQUATION_ONLY instead.
+2	4119		New: BaseIO.getEvidence() gives the evidence that the last file has beside its network, as a FileEvidence. A reader still enters nothing; a program calls FileEvidence.enter(network) after it has compiled the network, and propagates. Readers of plug-ins need no change: the default is no evidence.
 
 UNBBAYES VERSION 4.53.0
 -----------------------------

@@ -11,11 +11,15 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.actions.ActionRegistry;
 import unbbayes.controller.SENController;
+import unbbayes.gui.assistant.EditorWorkspace;
 import unbbayes.io.DneEvidenceTest;
 import unbbayes.io.DneIO;
 import unbbayes.io.LoadWarning;
@@ -157,6 +161,21 @@ public class FileEvidenceInWindowTest {
 		});
 		assertEquals("[The evidence of the file is impossible in this network, so none of it was entered. The numbers shown do not include"
 				+ " it.]", messages.toString());
+	}
+
+	/** The assistant reads the window's network: before the first <i>Compile</i>, its numbers don't count the evidence, and it says so. */
+	@Test
+	public void theAssistantSaysWhatIsNotCountedYet() throws Throwable {
+		open("evidence = positive;\n", "", () -> {
+			EditorWorkspace workspace = new EditorWorkspace(window, ActionRegistry.standard());
+			JSONObject args = new JSONObject().put("targets", new JSONArray().put("Sick"));
+			assertEquals("The file was saved with evidence on Test. The window enters it with its first Compile, which wasn't yet, so these"
+					+ " numbers don't count it.", workspace.read("query", args).getData().getString("fileEvidenceNotCounted"));
+			assertFalse(workspace.read("describe_network", new JSONObject()).getData().has("fileEvidenceNotCounted"));
+			compile();
+			assertFalse(workspace.read("query", args).getData().has("fileEvidenceNotCounted"));
+			assertEquals("{\"Test\":\"positive\"}", workspace.windowState().getJSONObject("evidence").toString());
+		});
 	}
 
 	@Test

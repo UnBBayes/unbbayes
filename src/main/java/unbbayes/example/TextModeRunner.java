@@ -218,7 +218,10 @@ public class TextModeRunner {
 		if (netFileName == null) {
 			netFileName = "bn.net";	// default input file if nothing was specified
 		}
-		return (ProbabilisticNetwork)getIO().load(new File(netFileName));
+		ProbabilisticNetwork network = (ProbabilisticNetwork)getIO().load(new File(netFileName));
+		// beside the output: what the answers don't count, such as the evidence that a Netica file has (#4119)
+		getIO().getLoadWarnings().forEach(System.err::println);
+		return network;
 	}
 
 	/**

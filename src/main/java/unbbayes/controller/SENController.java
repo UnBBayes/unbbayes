@@ -560,6 +560,11 @@ public class SENController {
 	/** The evidence of the file that was opened, until the network is compiled for the first time (#4119). */
 	private FileEvidence fileEvidence = FileEvidence.none();
 
+	/** @return the evidence that {@link #enterFileEvidence()} will enter; empty after it, and if the file had none */
+	public FileEvidence getFileEvidence() {
+		return fileEvidence;
+	}
+
 	/** @param evidence what {@link #enterFileEvidence()} enters after the first compilation */
 	public void setFileEvidence(FileEvidence evidence) {
 		this.fileEvidence = evidence;

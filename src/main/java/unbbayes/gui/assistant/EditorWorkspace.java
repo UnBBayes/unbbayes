@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import javax.swing.SwingUtilities;
 import javax.swing.undo.UndoManager;
@@ -151,6 +152,13 @@ public class EditorWorkspace implements Workspace {
 		NetworkSession reading = new NetworkSession(copy, new UndoManager(), null);
 		markDefaults(reading);
 		ActionResult result = registry.run(reading, action, args);
+		List<Node> waiting = window.getNetworkController().getSENController() == null ? new ArrayList<Node>()
+				: window.getNetworkController().getSENController().getFileEvidence().getNodes();
+		if (result.isOk() && !waiting.isEmpty() && result.getData().has("algorithm")) { // a calculation
+			result.getData().put("fileEvidenceNotCounted", "The file was saved with evidence on "
+					+ waiting.stream().map(Node::getName).collect(Collectors.joining(", "))
+					+ ". The window enters it with its first Compile, which wasn't yet, so these numbers don't count it.");
+		}
 		if (impact && result.isOk() && !skippedEvidence.isEmpty()) {
 			result.getData().put("windowEvidenceLeftOut", new JSONArray(skippedEvidence));
 		}

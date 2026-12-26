@@ -123,7 +123,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 |---|---|---|---|
 | `new_network` | `name` | Starts an empty network, replacing the session's (and its evidence and undo history). | — |
 | `create_network` | `name`, `nodes`, `normalize` | Builds a whole network from one spec (each node: `name`, `states`, `description`, `parents`, `cpt` as `set_cpt` rows), replacing the session's. All or nothing; arcs that would make a cycle are refused and reported, missing tables and rows stay uniform and are listed; ends with a `check_network` report. | one step |
-| `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Returns the overview and any load warnings. | — |
+| `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Enters the evidence that a `.dne` file was saved with. Returns the overview and any load warnings. | — |
 | `save_network` | `path` (optional) | Saves as `.net` or `.xml`, by extension; without a path, to the last file. | — |
 | `describe_network` | — | Nodes (type, states, parents, children), arcs, evidence, default tables, compiled or not, what undo/redo would do. | read-only |
 | `add_node` | `name`, `type`, `states`, `description`, `x`, `y` | Adds a node. `type` is `chance` (the default: a uniform, flagged table), `decision` (`states` are its options; no table) or `utility` (no `states`; a table of zeros, flagged). | yes |
