@@ -68,10 +68,19 @@ public final class FindingsLoad {
 		ARGUMENTS,
 		/** The file has two values for the same entities, so neither is used. No details. */
 		TWO_VALUES,
-		/** The knowledge base refused the line. Details: the value. */
+		/** The knowledge base refused the line because of its value. Details: the value. */
 		REFUSED,
+		/** The knowledge base keeps the name of an entity for itself, so it has nothing about that entity. Details: the name. */
+		REFUSED_NAME,
+		/** The knowledge base has nothing of the line, and nobody knows why. No details. */
+		NOT_READ,
 		/** Not left out: an entity that no line declares was added. Details: the entity. */
-		NOT_DECLARED
+		NOT_DECLARED,
+		/**
+		 * Not left out: the file has two entities whose names differ only in capitals, and the model takes them for one. Details: the
+		 * two names.
+		 */
+		SAME_NAME
 	}
 
 	/** Something in the file that isn't in the model as it stands there. */
@@ -110,7 +119,7 @@ public final class FindingsLoad {
 
 		/** @return whether the line was left out; false for an entity that was added */
 		public boolean isLeftOut() {
-			return reason != Reason.NOT_DECLARED;
+			return reason != Reason.NOT_DECLARED && reason != Reason.SAME_NAME;
 		}
 
 		/** @return the problem in English, for a program without a window */
@@ -130,6 +139,12 @@ public final class FindingsLoad {
 				return observation + ": the file has two values for it";
 			case REFUSED:
 				return observation + ": the knowledge base can't store the value " + details.get(0);
+			case REFUSED_NAME:
+				return observation + ": the knowledge base can't store an entity called " + details.get(0);
+			case NOT_READ:
+				return observation + ": the knowledge base couldn't read this";
+			case SAME_NAME:
+				return details.get(0) + " and " + details.get(1) + " are one entity here: their names differ only in capitals";
 			default:
 				return details.get(0) + " was added: no line declares it";
 			}
@@ -227,6 +242,11 @@ public final class FindingsLoad {
 	/** The types of each entity, by its name in small letters: the model's, then the file's too. */
 	private final Map<String, Set<ObjectEntity>> types = new LinkedHashMap<String, Set<ObjectEntity>>();
 	private Content before, after;
+	/** The file; null for a knowledge base that isn't in one. */
+	private FindingsFile source;
+	/** The names of the entities that the file has, by the name in small letters: the first way it writes each. */
+	private final Map<String, String> namesInFile = new LinkedHashMap<String, String>();
+	private final Set<String> saidSameName = new HashSet<String>();
 
 	private FindingsLoad(MultiEntityBayesianNetwork model) {
 		this.model = model;
@@ -246,6 +266,7 @@ public final class FindingsLoad {
 	public static FindingsLoad read(MultiEntityBayesianNetwork model, KnowledgeBase base, File file) throws UBIOException {
 		FindingsLoad load = new FindingsLoad(model);
 		FindingsFile source = file == null ? null : base.readFindings(file);
+		load.source = source;
 		if (source != null) {
 			load.check(source);
 		}
@@ -285,7 +306,7 @@ public final class FindingsLoad {
 				notDeclared(instance.getName(), Collections.<Integer>emptyList());
 			}
 		}
-		checkWhatWasRead(nodes);
+		checkWhatWasRead(base, nodes);
 	}
 
 	private void loadRest(KnowledgeBase base, FindingsFile source) throws UBIOException {
@@ -417,6 +438,7 @@ public final class FindingsLoad {
 		}
 		known.add(type);
 		declarations.add(statement);
+		checkCapitals(statement, entity);
 	}
 
 	/** @return whether everything of a type is of another type too: they are the same, or it is below it */
@@ -492,7 +514,18 @@ public final class FindingsLoad {
 		}
 	}
 
+	/** Says so if the file has two entities that are one in the model, which doesn't tell capitals apart (#3498). */
+	private void checkCapitals(Statement statement, String entity) {
+		String first = namesInFile.putIfAbsent(key(entity), entity);
+		if (first != null && !source.isSameEntity(first, entity) && saidSameName.add(key(entity))) {
+			problems.add(new Problem(Reason.SAME_NAME, Collections.singletonList(statement.getLine()), entity, first, entity));
+		}
+	}
+
 	private void useEntity(Statement statement, String entity, ObjectEntity type) {
+		if (type != null) {
+			checkCapitals(statement, entity);
+		}
 		if (type != null && typesOf(entity).isEmpty()) {
 			typesOf(entity).add(type);
 			notDeclared(entity, Collections.singletonList(statement.getLine()));
@@ -501,7 +534,19 @@ public final class FindingsLoad {
 
 	// what the knowledge base made of it, against the file and against the model
 
-	private void checkWhatWasRead(List<ResidentNode> nodes) {
+	/** Says why the knowledge base has nothing of a line: a name that it refuses, its value, or an unknown reason (#3264). */
+	private Problem refused(KnowledgeBase base, Statement line, String observation, List<String> entities, String value) {
+		List<Integer> lines = Collections.singletonList(line.getLine());
+		for (String entity : entities) {
+			if (base.refuses(entity)) {
+				return new Problem(Reason.REFUSED_NAME, lines, observation, entity);
+			}
+		}
+		return value != null && base.refuses(value) ? new Problem(Reason.REFUSED, lines, observation, value)
+				: new Problem(Reason.NOT_READ, lines, observation);
+	}
+
+	private void checkWhatWasRead(KnowledgeBase base, List<ResidentNode> nodes) {
 		Map<String, List<RandomVariableFinding>> read = new LinkedHashMap<String, List<RandomVariableFinding>>();
 		for (ResidentNode node : nodes) {
 			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
@@ -524,13 +569,13 @@ public final class FindingsLoad {
 			Statement line = one.getValue().get(0);
 			boolean lost = !read.containsKey(one.getKey());
 			if (lost && unread.stream().noneMatch(node -> node.getName().equals(line.getName()))) {
-				problems.add(problem(Reason.REFUSED, line, line.getValue()));
+				problems.add(refused(base, line, line.toString(), line.getArguments(), line.getValue()));
 			}
 		}
 		for (Statement line : declarations) {
 			String entity = line.getArguments().get(0);
 			if (model.getObjectEntityContainer().getEntityInstanceByName(entity) == null) {
-				problems.add(new Problem(Reason.REFUSED, Collections.singletonList(line.getLine()), entity, entity));
+				problems.add(refused(base, line, entity, line.getArguments(), null));
 			}
 		}
 		problems.sort((a, b) -> Integer.compare(firstLine(a), firstLine(b)));

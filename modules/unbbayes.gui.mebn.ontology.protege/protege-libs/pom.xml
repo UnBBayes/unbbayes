@@ -243,7 +243,7 @@
 	<!--
 		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
 		protege-libs release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
-		core (unbbayes.core.release of the plug-in, from Maven Central). Run: mvn -Prelease verify.
+		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
 	-->
 	<profiles>
 		<profile>

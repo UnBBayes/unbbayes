@@ -99,6 +99,17 @@ public abstract class FindingsFile {
 	public abstract List<Statement> getStatements();
 
 	/**
+	 * Whether two names are one entity in the file. The model doesn't tell capitals apart, but a file can (#3498).
+	 *
+	 * @param one   a name in the file
+	 * @param other another one
+	 * @return by default, whether they are the same without regard to capitals
+	 */
+	public boolean isSameEntity(String one, String other) {
+		return one.equalsIgnoreCase(other);
+	}
+
+	/**
 	 * Writes a file with the same statements, for the knowledge base to load.
 	 *
 	 * @param target  the file to write

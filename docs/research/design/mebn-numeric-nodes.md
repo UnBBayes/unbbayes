@@ -1,11 +1,14 @@
 # Numbers in a MEBN model
 
-**Status:** In review — **Issue:** [#2595](https://github.com/UnBBayes/unbbayes/issues/2595) — **Updated:** 2026-12-26 —
+**Status:** Approved; part A is built — **Issue:** [#2595](https://github.com/UnBBayes/unbbayes/issues/2595) — **Updated:** 2026-12-26 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** Core 4.53.0 has numeric nodes: a temperature, an age or an amount is a number, and Core splits it into steps to calculate
 with it ([LPD 2 and numeric nodes](../../design/lpd2.md), Part A). A MEBN model can only have states. This note says how a MEBN
 model gets numbers, in MEBN 1.26.0. MEBN Learning 0.5.0 ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398)) needs them.
+
+**The words.** *MEBN* is short for multi-entity Bayesian network. Its model is made of *MFrags* (fragments), small groups of nodes. Each node has a *local probability
+distribution* (LPD), its table, written in the language LPD 2. For a question, MEBN builds one network from them, the *situation-specific Bayesian network* (SSBN).
 
 **In short**
 
@@ -14,8 +17,8 @@ model gets numbers, in MEBN 1.26.0. MEBN Learning 0.5.0 ([#3398](https://github.
 - **An observed number goes into the formulas as a number.** So 40 sensors with readings are no problem.
 - **A number that is only compared, as in `Temperature(s) > 30`,** reaches the child through a small helper node. The answer is exact, and
   16 sensors without readings take milliseconds.
-- **Two cases stay small,** both only for numbers that nobody observed: a formula with the values of several numbers, and a link that could point to
-  several. Three fit. With more, the question usually stops, and the message says why.
+- **Three cases stay small,** all only for numbers that nobody observed: a formula with the values of several numbers, a link that could point to
+  several, and a node that compares about 20. In the first two, three numbers fit. With more, the question usually stops, and the message says why.
 - **A file with a number has a new version,** so an older MEBN refuses it and never reads it wrongly.
 
 The example, used in the whole note:
@@ -61,11 +64,29 @@ Number_Own_Edges="25, 30"
 offered to the `.ubf` reader, and the reader refuses it with *File version is incompatible*. A model **without** a number is saved as version
 0.04, exactly as today, so old and new versions can still exchange it.
 
-**If somebody opens only the `.owl` file,** the type is missing. MEBN 1.26.0 then says that the node is a number and that the `.ubf` file has
-its type.
+**If somebody opens only the `.owl` file,** the type is missing. The node has a mark there, `isNumber`, and no states. MEBN 1.26.0 then says
+that the node is a number and that the `.ubf` file has its type. It keeps the mark when the model is saved again. MEBN 1.25.0 opens such an `.owl` file, but
+answers no question about it, because a node has no states
+([trial](https://github.com/UnBBayes/unbbayes/issues/2595#issuecomment-8100309935)).
 
-**PR-OWL 2** can't hold a number yet. Before it saves, UnBBayes says which nodes would lose their type and offers to save `.ubf` instead. A
-program that saves without a window gets an error.
+**If a line of a number is missing or wrong** in the `.ubf` file, the model opens, the node has no type, and a message names the node and the reason.
+
+**PR-OWL 2** can't hold a number yet, and an `.owl` file alone would lose the type. Such a save stops before anything is written. The message names the
+nodes and says that a `.ubf` file keeps them.
+
+### The other readers, builders and the new editor
+
+| Which | What it does with a number |
+|---|---|
+| The readers `UbfIO2`, `UbfIO2ForPROWLInOWL2`, `UbfIO2RL`, both `UbfIO2Simple`, and `MEDGUBFIO2` of the decision graphs | They leave a `.ubf` file of version 0.05 to MEBN's reader, which keeps the number. They refuse to save one |
+| `MEDGUBFIO` | Keeps it, on opening and on saving: it is MEBN's reader |
+| `PrOwlIO` and the PR-OWL 2 formats that write an `.owl` file without a `.ubf` file | Refuse to save it |
+| The builders `BayesBallSSBNGenerator`, `ExplosiveSSBNGenerator`, `GibbsSamplingSSBNGenerator`, `NoisyMaxSSBNAlgorithm`, `LaskeySSMSBNGenerator`, `FullSSBNGenerator`, and `SSIDGenerator`, `StandaloneSSIDGenerator` and `DelegationSSIDGenerator` of the decision graphs | Refuse the question and name the nodes |
+| `LaskeySSBNGenerator`, the usual one | Refuses too, until part C |
+| Plug-ins that are older than MEBN 1.26.0 | The same: `UbfIO.save` and `MEBNQueryService` check before the plug-in starts |
+| The new editor (MEBN 2.0) | Keeps the type on opening, copying and saving. It shows it on the node, and its page for states says that the node is a number. It can't change it yet ([#4151](https://github.com/UnBBayes/unbbayes/issues/4151)) |
+
+One test reads the source of every plug-in in the repository. A new format or builder that forgets numbers fails there.
 
 ## 2. What a script can say
 
@@ -211,10 +232,20 @@ of the sensors, one degree higher in the hot season. The question is the probabi
 - **The same question on the same data always gets the same steps.** Other data can give other steps, so an *approximate* answer can change in
   its last digits for that reason too. An *exact* one can't.
 
-**The table above is Core's limit.** MEBN's own can be lower: 1,048,576 cells on a computer with little memory.
-
 **When a table is too large,** the question stops before anything is calculated. MEBN counts the cells from the sets and the unknown links, and never takes fewer steps by itself.
-Both limits hold, MEBN's (`unbbayes.mebn.maxTableCells`) and Core's (4,194,304 cells). The message names what can help:
+Each table has one limit, that of the program that calculates it
+([ruling](https://github.com/UnBBayes/unbbayes/issues/2595#issuecomment-8100268969)):
+
+| What | Limit | Property |
+|---|---|---|
+| A table that Core calculates | 4,194,304 cells | `unbbayes.numeric.maxTableCells` |
+| A table that MEBN fills | from the memory | `unbbayes.mebn.maxTableCells` |
+| The junction tree | from the memory | `unbbayes.mebn.maxJunctionTreeCells` |
+
+A table of Core's close to its limit needs memory: with an unknown link and three candidates (3,145,728 cells), Java ran out of memory with 128 MB, and took 4.3 s with
+256 MB, as with 2 GB. Part C measures this again with a real model.
+
+The message names the limit that stopped the question, its property, and what can help:
 
 > **Room(R1) can't be calculated.** Its formula uses the value of 4 temperatures that nobody observed: S3, S4, S7 and S9. With 32 steps each, its table
 > would have 33,554,432 cells, and the limit is 4,194,304. What helps: observe one of them, or give Temperature 16 steps.
@@ -222,6 +253,9 @@ Both limits hold, MEBN's (`unbbayes.mebn.maxTableCells`) and Core's (4,194,304 c
 If a link isn't known, the message names it first, because a finding for the link helps most:
 
 > **Delay(F1) can't be calculated.** Nobody said where F1 flies to, so its table needs the wind of all 4 airports. What helps: a finding for Destination(F1).
+
+**A third case stays small too:** comparisons with about 20 numbers that nobody observed. The helper nodes are small, but the table of the node that reads them
+doubles with each one. The message says how many numbers aren't observed, and that observing one halves the table.
 
 It offers a number of steps only if that number is enough. The compile report has the route `bins` for these nodes, as the language's design says.
 
@@ -246,6 +280,9 @@ We tried this with PowerLoom:
 - `INTEGER` as the range accepts 7.5 without a word. So MEBN checks the type itself, and uses `NUMBER` for whole numbers too.
 
 **When a file is loaded,** a line whose value isn't a number, or is outside the limits, is left out and listed with its reason, as other lines are today.
+
+**A finding can make a formula impossible,** such as a standard deviation of 0 or a division by 0. The question then stops, and the message names the finding and the
+node with the formula.
 
 **An uncertain finding** (probabilities for each state) can't be given to a number, as in Core. The message suggests a node for the reading, such as
 `normal(mean: Temperature(s), sd: 1)`. In this release it is also refused for a node with states if the network has a number.
@@ -320,13 +357,13 @@ context.
 
 ## 7. The parts, and their order
 
-No part merges before Core 4.53.0 is on Maven Central.
+Core 4.53.0, which all parts need, is on Maven Central.
 
 | Part | What | After | Done when |
 |---|---|---|---|
-| **A** | Core 4.53.0 as the minimum, with the update of `NewProbabilitiesTest`. The type of a node, `.ubf` 0.05, the PR-OWL 2 notice. A question to a model with a number says that it can't be answered yet | #3946, which changes the same reader | Files open again with the same numbers; a model without numbers is saved byte for byte as before |
-| **B** | The language: the checker knows numbers, distributions, `bins` and the sets | A | Every form of section 2 is accepted or refused with its message |
-| **C** | The network and the answer without a window: the three rules, contexts, the size check, labels | B | The tables of this note come out of real models; the comparison below passes |
+| **A** | Core 4.53.0 as the minimum (`NewProbabilitiesTest` needed no change). The type of a node, `.ubf` 0.05, the mark in `.owl`, the refusal in PR-OWL 2, the other readers and builders, the new editor. A question to a model with a number says that it can't be answered yet | #3946, which changes the same reader | Files open again with the same numbers; a model without numbers is saved byte for byte as before |
+| **B** | The language: the checker knows numbers, distributions, `bins` and the sets | A | Every form of section 2 is accepted or refused with its message, also a formula with the value of a number with `bins`, in the same MFrag or in another |
+| **C** | The network and the answer without a window: the three rules, contexts, the size check, labels | B | The tables of this note come out of real models; the comparison below passes; a finding that makes a formula impossible is named; one table close to Core's limit is measured from a real model |
 | **D** | Findings: `.plm`, the list of problems, the knowledge base | A, #3498 and #3264, which change the same code | A file with numbers is saved and loaded without a change |
 | **E** | The window: the type, the finding, the answer | C, D | The Product designer has approved it |
 | **F** | A guide page, a tutorial step and an example, in English and Portuguese | E | They are on `main` |

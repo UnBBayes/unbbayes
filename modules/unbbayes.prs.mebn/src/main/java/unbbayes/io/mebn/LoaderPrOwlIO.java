@@ -5,6 +5,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -71,6 +72,7 @@ import edu.stanford.smi.protegex.owl.model.OWLNamedClass;
 import edu.stanford.smi.protegex.owl.model.OWLObjectProperty;
 import edu.stanford.smi.protegex.owl.model.RDFIndividual;
 import edu.stanford.smi.protegex.owl.model.RDFResource;
+import edu.stanford.smi.protegex.owl.model.RDFSLiteral;
 
 /**
  * Make the loader from a file pr-owl for the mebn structure.
@@ -1082,6 +1084,12 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		}
 	}
 
+	/** For the loaders that read resident nodes: whether the node stands for a number (#2595). Its type is in the .ubf file. */
+	protected void readNumberMark(RDFIndividual individual, ResidentNode node) {
+		OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(SaverPrOwlIO.IS_NUMBER);
+		node.setNumberWithoutType(isNumber != null && Boolean.TRUE.equals(individual.getPropertyValue(isNumber)));
+	}
+
 	protected void loadDomainResidentNode() throws IOMebnException {
 
 		MFrag domainMFrag;
@@ -1224,6 +1232,8 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 						+ objectProperty.getBrowserText() + " = "
 						+ individualTwo.getBrowserText());
 			}
+
+			readNumberMark(individualOne, domainResidentNode);
 
 			/* -> hasPossibleValues */
 			{
@@ -2120,50 +2130,90 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 	protected void loadObjectEntityIndividuals() throws TypeException {
 		OWLNamedClass objectEntityClass = owlModel
 				.getOWLNamedClass(OBJECT_ENTITY);
-		ObjectEntity mebnEntity = null;
+		// the instances that have the name of their individual go first: another one can't take it then
+		List<Runnable> renamed = new ArrayList<Runnable>();
 		// TODO the for below has a dangerous unchecked class cast - solve it
 		// using more charming way
 		for (OWLNamedClass subClass : (Collection<OWLNamedClass>) objectEntityClass
 				.getSubclasses(true)) {
-			mebnEntity = this.mebn.getObjectEntityContainer()
+			ObjectEntity mebnEntity = this.mebn.getObjectEntityContainer()
 					.getObjectEntityByName(subClass.getName());
 			// TODO the for below has a dangerous unchecked class cast - solve
 			// it using more charming way
 			for (RDFIndividual individual : (Collection<RDFIndividual>) subClass
 					.getInstances(false)) {
-				// creates a object entity instance and adds it into the mebn
-				// entity container
-				try {
-					String individualName = individual.getName();
-					try {
-						if (!mebnEntity.isValidInstanceName(individualName)) {
-							// individual name is not valid. Try using UID instead
-							String uid = individual.getPropertyValueLiteral(owlModel.getOWLDatatypeProperty("hasUID")).getString();
-							// remove the ! from UID
-							if (uid != null && (uid.trim().length() > 0)) {
-								individualName = uid.substring(uid.lastIndexOf("!") + 1);
-							}
-						}
-					} catch (Exception e) {
-						Debug.println(getClass(), e.getMessage(), e);
+				for (String name : instanceNames(individual, mebnEntity)) {
+					if (name.equals(individual.getName())) {
+						addInstance(individual, mebnEntity, name);
+					} else {
+						renamed.add(() -> addInstance(individual, mebnEntity,
+								mebn.getObjectEntityContainer().getEntityInstanceByName(name) == null ? name : individual.getName()));
 					}
-
-					ObjectEntityInstance instance = mebnEntity.addInstance(individualName);
-					this.mebn.getObjectEntityContainer().addEntityInstance(instance);
-					mapEntityInstances.put(individual.getBrowserText(), instance);
-
-					// the explanation (description and alternative label)
-					instance.setDescription(getDescription(individual));
-					instance.setLabel(getLabel(individual));
-
-				} catch (EntityInstanceAlreadyExistsException eiaee) {
-					mapEntityInstances.putIfAbsent(individual.getBrowserText(),
-							mebn.getObjectEntityContainer().getEntityInstanceByName(individual.getName()));
-					// Duplicated instance/individuals are not a major problem
-					// for now
-					Debug.println("Duplicated instance/individual declaration found at OWL Loader");
 				}
 			}
+		}
+		renamed.forEach(Runnable::run);
+	}
+
+	/**
+	 * The name that the user gave an instance. It is in hasUID, after a "!": the individual has another one if XML doesn't allow
+	 * this one, such as _9 for 9 (#3264). A hasUID that doesn't fit the individual's name is what is left of an older name.
+	 *
+	 * @return the names. Older versions wrote 9 and _9 so that they are read as one individual; it has both names in hasUID.
+	 */
+	private List<String> instanceNames(RDFIndividual individual, ObjectEntity entity) {
+		List<String> names = new ArrayList<String>();
+		String last = null;
+		try {
+			for (Object value : individual.getPropertyValueLiterals(owlModel.getOWLDatatypeProperty("hasUID"))) {
+				String uid = ((RDFSLiteral) value).getString();
+				if (uid == null || uid.trim().isEmpty()) {
+					continue;
+				}
+				last = uid.startsWith("!") ? uid.substring(1) : uid;
+				if (SaverPrOwlIO.isIndividualOf(individual.getName(), last) && !names.contains(last)) {
+					names.add(last);
+				}
+			}
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), e.getMessage(), e);
+		}
+		if (names.size() > 1) {
+			boolean oneEntity = individual.getRDFTypes().size() == 1;
+			String notice = MessageFormat.format(resource.getString(oneEntity ? "InstancesSavedAsOne" : "InstancesOfTwoEntitiesSavedAsOne"),
+					String.join(", ", names), individual.getName());
+			if (!mebn.getOpeningNotices().contains(notice)) { // it comes once for each entity
+				mebn.addOpeningNotice(notice);
+			}
+			if (!oneEntity) {
+				names.clear(); // nobody can tell which name belongs to which entity
+			}
+		}
+		if (names.isEmpty()) {
+			names.add(last == null || entity.isValidInstanceName(individual.getName()) ? individual.getName() : last);
+		}
+		return names;
+	}
+
+	/** Makes an instance of an entity for an individual of the file, with its explanation. */
+	private void addInstance(RDFIndividual individual, ObjectEntity entity, String name) {
+		try {
+			ObjectEntityInstance instance = entity.addInstance(name);
+			this.mebn.getObjectEntityContainer().addEntityInstance(instance);
+			mapEntityInstances.putIfAbsent(individual.getBrowserText(), instance);
+
+			// the explanation (description and alternative label)
+			instance.setDescription(getDescription(individual));
+			instance.setLabel(getLabel(individual));
+
+		} catch (EntityInstanceAlreadyExistsException eiaee) {
+			mapEntityInstances.putIfAbsent(individual.getBrowserText(),
+					mebn.getObjectEntityContainer().getEntityInstanceByName(name));
+			// Duplicated instance/individuals are not a major problem
+			// for now
+			Debug.println("Duplicated instance/individual declaration found at OWL Loader");
+		} catch (TypeException e) {
+			throw new IllegalStateException(e); // addInstance only declares it
 		}
 	}
 

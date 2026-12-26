@@ -21,6 +21,7 @@ import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -109,6 +110,8 @@ final class NodeClipboard {
 		List<Ref> arguments;
 		final List<StateLink> states = new ArrayList<>();
 		int typeOfStates;
+		NodeNumber number;
+		boolean numberWithoutType;
 		String table, tableSyntax;
 		boolean limitParents;
 		Use use;
@@ -127,6 +130,8 @@ final class NodeClipboard {
 				arguments = Ref.all(resident.getOrdinaryVariableList());
 				states.addAll(copies(resident.getPossibleValueLinkList()));
 				typeOfStates = resident.getTypeOfStates();
+				number = resident.getNumber();
+				numberWithoutType = resident.isNumberWithoutType();
 				table = resident.getTableFunction();
 				tableSyntax = resident.getTableFunctionSyntax();
 				limitParents = resident.isToLimitQuantityOfParentsInstances();
@@ -343,6 +348,8 @@ final class NodeClipboard {
 				state.getState().addNodeToListIsPossibleValueOf(resident);
 			}
 			resident.setTypeOfStates(copy.typeOfStates);
+			resident.setNumber(copy.number);
+			resident.setNumberWithoutType(copy.numberWithoutType);
 			resident.setTableFunctionSyntax(copy.tableSyntax);
 			resident.setToLimitQuantityOfParentsInstances(copy.limitParents);
 		}

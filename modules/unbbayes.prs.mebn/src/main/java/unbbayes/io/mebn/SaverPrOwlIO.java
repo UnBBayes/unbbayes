@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.HashSet;
 import java.text.MessageFormat;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -86,6 +87,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	
 	/* Constants */
 	public static final String SCOPE_SEPARATOR = ".";
+
+	/** The mark of a resident node that stands for a number (#2595); its type is in the .ubf file. */
+	static final String IS_NUMBER = "isNumber";
 	public static final String NUMBER_SEPARATOR = "_"; 
 	public static final String META_ENTITY_SUFIX = "_Label"; 
 	public static final String DECLARATIVE_DISTRO_SUFIX = "_Table"; 
@@ -701,6 +705,11 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			/* has possible values */
     			Debug.println("Verifying possible values");
     			saveResidentPossibleValues(domainResIndividual, residentNode); 	        
+    			if (residentNode.getNumber() != null || residentNode.isNumberWithoutType()) {
+    				// no states: MEBN 1.25.0 and older then refuse a question, and never answer it wrongly (#2595)
+    				OWLDatatypeProperty isNumber = owlModel.getOWLDatatypeProperty(IS_NUMBER);
+    				domainResIndividual.setPropertyValue(isNumber != null ? isNumber : owlModel.createOWLDatatypeProperty(IS_NUMBER), Boolean.TRUE);
+    			}
     			
     			/* has Input Instance */
     			Debug.println("Verifying input instances");
@@ -1308,13 +1317,14 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	protected void saveEntityIndividuals() {
 		OWLIndividual individual = null;
 		OWLNamedClass currentOWLEntity = null;
+		Map<ObjectEntityInstance, String> names = individualNames();
 		// extracts all entities found inside this MTheory
 		for (ObjectEntity entity : this.mebn.getObjectEntityContainer().getListEntity()) {
 			currentOWLEntity = this.mapObjectEntityClasses.get(entity);
 			 if (currentOWLEntity != null) {
 				 // create OWL individuals for each object entity instance found for that entity
 				 for ( ObjectEntityInstance entityInstance : entity.getInstanceList()) {
-					individual = currentOWLEntity.createOWLIndividual(entityInstance.getName()); 
+					individual = currentOWLEntity.createOWLIndividual(names.get(entityInstance)); 
 					mapEntityInstances.put(entityInstance.getName(), individual);
 					// fill required properties (hasType and hasUID)
 					individual.addPropertyValue( owlModel.getOWLObjectProperty("hasType"),
@@ -1331,6 +1341,57 @@ public class SaverPrOwlIO extends PROWLModelUser{
 				}
 			 }
 		}
+	}
+
+	/**
+	 * The name in the file of an entity's instance. It is the instance's own name if XML allows that. XML allows no digit at the start,
+	 * no space and few signs, and the library that reads the file changed such names by itself: 9 came back as _9 (#3264). The name
+	 * that the user typed is in hasUID, after a "!".
+	 *
+	 * @param name the instance's name
+	 * @return a name that is read as it was written; two instances can have the same one, see {@link #individualNames()}
+	 */
+	static String individualName(String name) {
+		String allowed = name.replaceAll("[^\\p{L}\\p{N}_.\\-]", "_");
+		boolean canStart = !allowed.isEmpty() && (allowed.charAt(0) == '_' || Character.isLetter(allowed.charAt(0)));
+		return canStart ? allowed : "_" + allowed;
+	}
+
+	/**
+	 * @param individual the name of an individual in a file
+	 * @param name       the name that its hasUID has
+	 * @return whether the individual got its name from this one, so that hasUID isn't what is left of an older name
+	 */
+	static boolean isIndividualOf(String individual, String name) {
+		String expected = individualName(name);
+		return individual.equals(expected) || !expected.equals(name) // only a changed name can get a number
+				&& individual.startsWith(expected + NUMBER_SEPARATOR) && individual.substring(expected.length() + 1).matches("[0-9]+");
+	}
+
+	/** Gives each instance a name of its own in the file: 9 and _9 became one instance, without a message (#3264). */
+	private Map<ObjectEntityInstance, String> individualNames() {
+		Map<ObjectEntityInstance, String> names = new IdentityHashMap<ObjectEntityInstance, String>();
+		Set<String> used = new HashSet<String>();
+		List<ObjectEntityInstance> others = new ArrayList<ObjectEntityInstance>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				if (individualName(instance.getName()).equals(instance.getName())) { // these keep their name, wherever they are in the list
+					names.put(instance, instance.getName());
+					used.add(instance.getName());
+				} else {
+					others.add(instance);
+				}
+			}
+		}
+		for (ObjectEntityInstance instance : others) {
+			String first = individualName(instance.getName()), name = first;
+			for (int i = 2; used.contains(name) || owlModel.getRDFResource(name) != null; i++) {
+				name = first + NUMBER_SEPARATOR + i;
+			}
+			names.put(instance, name);
+			used.add(name);
+		}
+		return names;
 	}
 
 	/* (non-Javadoc)

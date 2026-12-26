@@ -361,6 +361,8 @@ public class ModelController {
 				return newQueryService().generateSSBN(queries, getKnowledgeBase(), generator, cancelled);
 			} catch (QueryCancelledException e) {
 				throw e; // a stop, not a failure
+			} catch (unbbayes.prs.mebn.ssbn.NumberNotAnsweredException e) {
+				throw e; // its message is for the user
 			} catch (Exception e) {
 				throw new MEBNException(e);
 			}
