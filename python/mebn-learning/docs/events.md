@@ -28,7 +28,7 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `copy` | – |
 | `sample` | `ground_nodes`, `sampled_nodes` |
 | `import` | `tables`, `rows`, `columns` |
-| `estimate` (in `learn` and `learn-data`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`, and `jobs`: how many processes learn at once. `seconds` and `bytes` are those of all of them together. `over_with` has the limits that each of these numbers would pass, and `computer_memory` the computer's memory in bytes, or `null`. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
+| `estimate` (in `learn` and `learn-data`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`, and `jobs`: how many processes learn at once. `seconds` and `bytes` are those of all of them together. `over_with` has the limits that each of these numbers would pass, and `computer_memory` the computer's memory in bytes, or `null`. In `learn-data`, `most_common_links` counts the pairs of a link and a column at its end where [the most common value](learn-data.md#the-most-common-value) can be tried, also when it is turned off. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
 | `learn` | `arcs`. While the command `learn` runs: `column`, `of`, `seconds_left` |
 | `export` | – |
 | `record` | – |

@@ -587,7 +587,7 @@ public class OwnTablesTest extends OwnTablesCase {
 	@Test
 	public void everyTextTakesTheSameValuesInBothLanguages() {
 		ResourceBundle pt = new Resources_pt();
-		Object[] values = { 2, 2, 2, 2, 2, 2 };
+		Object[] values = { 2, 2, 2, 2, 2, 2, 2, 2 };
 		for (String key : words.keySet()) {
 			String en = words.getString(key), other = pt.getString(key);
 			if (en.contains("{0")) {

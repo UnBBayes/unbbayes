@@ -1,0 +1,728 @@
+{
+  "format": "mebn-learning-theory/1",
+  "min_support": 20,
+  "schema": {
+    "types": [
+      "Town",
+      "House",
+      "Visit"
+    ],
+    "fks": [
+      {
+        "name": "House.town",
+        "src": "House",
+        "dst": "Town"
+      },
+      {
+        "name": "Visit.town",
+        "src": "Visit",
+        "dst": "Town"
+      }
+    ],
+    "attrs": [
+      {
+        "name": "Town.Climate",
+        "etype": "Town",
+        "r": 2
+      },
+      {
+        "name": "Town.Style",
+        "etype": "Town",
+        "r": 3
+      },
+      {
+        "name": "Town.Festival",
+        "etype": "Town",
+        "r": 2
+      },
+      {
+        "name": "House.Paint",
+        "etype": "House",
+        "r": 3
+      },
+      {
+        "name": "House.Door",
+        "etype": "House",
+        "r": 3
+      },
+      {
+        "name": "Visit.Season",
+        "etype": "Visit",
+        "r": 4
+      }
+    ],
+    "subs": {},
+    "order": [
+      "House.Paint",
+      "House.Door",
+      "Visit.Season",
+      "Town.Climate",
+      "Town.Style",
+      "Town.Festival"
+    ]
+  },
+  "subclass_shares": {},
+  "families": {
+    "House.Paint": {
+      "entity_type": "House",
+      "states": 3,
+      "arcs": [],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.34727845254161044,
+            0.3243364822312191,
+            0.3283850652271705
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 740,
+            "probabilities": [
+              0.34727845254161044,
+              0.3243364822312191,
+              0.3283850652271705
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": 0.0,
+      "local_distribution": "table"
+    },
+    "House.Door": {
+      "entity_type": "House",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": true
+            },
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Paint",
+          "description": "House.Paint via House.town . ~House.town",
+          "probability": 1.0,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "House.Paint",
+          "description": "House.Paint via same entity",
+          "probability": 6.24827393471888e-17,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "House.town",
+                "fwd": true
+              },
+              {
+                "fk": "House.town",
+                "fwd": false
+              }
+            ],
+            "attr": "House.Paint",
+            "agg": [
+              "MODE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.9630548662806727,
+            0.003584229390681003,
+            0.03336090432864627
+          ],
+          [
+            0.031871016122984624,
+            0.9452568428946382,
+            0.022872140982377203
+          ],
+          [
+            0.025133910177173462,
+            0.04491141326740833,
+            0.9299546765554183
+          ],
+          [
+            0.3567251461988304,
+            0.21637426900584797,
+            0.4269005847953216
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "most common House.Paint via House.town . ~House.town = 0",
+            "cases": 302,
+            "probabilities": [
+              0.9630548662806727,
+              0.003584229390681003,
+              0.03336090432864627
+            ],
+            "low": false
+          },
+          {
+            "label": "most common House.Paint via House.town . ~House.town = 1",
+            "cases": 222,
+            "probabilities": [
+              0.031871016122984624,
+              0.9452568428946382,
+              0.022872140982377203
+            ],
+            "low": false
+          },
+          {
+            "label": "most common House.Paint via House.town . ~House.town = 2",
+            "cases": 202,
+            "probabilities": [
+              0.025133910177173462,
+              0.04491141326740833,
+              0.9299546765554183
+            ],
+            "low": false
+          },
+          {
+            "label": "no House.Paint via House.town . ~House.town instance",
+            "cases": 14,
+            "probabilities": [
+              0.3567251461988304,
+              0.21637426900584797,
+              0.4269005847953216
+            ],
+            "low": true
+          }
+        ],
+        "related": [
+          {
+            "attr": "House.Paint",
+            "path": [
+              {
+                "fk": "House.town",
+                "fwd": true
+              },
+              {
+                "fk": "House.town",
+                "fwd": false
+              }
+            ],
+            "min": 0,
+            "max": 10,
+            "mean": 4.708108108108108
+          }
+        ]
+      },
+      "log_evidence": -207.77017306069754,
+      "local_distribution": "table"
+    },
+    "Visit.Season": {
+      "entity_type": "Visit",
+      "states": 4,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Visit.town",
+              "fwd": true
+            },
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Paint",
+          "description": "House.Paint via Visit.town . ~House.town",
+          "probability": 2.3251047908489697e-05,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Visit.town",
+              "fwd": true
+            },
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Door",
+          "description": "House.Door via Visit.town . ~House.town",
+          "probability": 1.0365392361340044e-05,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9999663835597165,
+        "table": [
+          [
+            0.24613402061855671,
+            0.2650343642611684,
+            0.23238831615120276,
+            0.25644329896907214
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 581,
+            "probabilities": [
+              0.24613402061855671,
+              0.2650343642611684,
+              0.23238831615120276,
+              0.25644329896907214
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": -816.1088456913112,
+      "local_distribution": "table"
+    },
+    "Town.Climate": {
+      "entity_type": "Town",
+      "states": 2,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Door",
+          "description": "House.Door via ~House.town",
+          "probability": 0.03242319603916076,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Visit.town",
+              "fwd": false
+            }
+          ],
+          "attr": "Visit.Season",
+          "description": "Visit.Season via ~Visit.town",
+          "probability": 0.02464322165397587,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Paint",
+          "description": "House.Paint via ~House.town",
+          "probability": 0.011929531701948883,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9311461607498538,
+        "table": [
+          [
+            0.531055900621118,
+            0.468944099378882
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 160,
+            "probabilities": [
+              0.531055900621118,
+              0.468944099378882
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": -114.13174879499097,
+      "local_distribution": "table"
+    },
+    "Town.Style": {
+      "entity_type": "Town",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [],
+          "attr": "Town.Climate",
+          "description": "Town.Climate via same entity",
+          "probability": 1.0,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Paint",
+          "description": "House.Paint via ~House.town",
+          "probability": 1.0,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Door",
+          "description": "House.Door via ~House.town",
+          "probability": 2.5244335591579766e-17,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Visit.town",
+              "fwd": false
+            }
+          ],
+          "attr": "Visit.Season",
+          "description": "Visit.Season via ~Visit.town",
+          "probability": 8.392439936721966e-36,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [],
+            "attr": "Town.Climate",
+            "agg": [
+              "VALUE"
+            ]
+          },
+          {
+            "path": [
+              {
+                "fk": "House.town",
+                "fwd": false
+              }
+            ],
+            "attr": "House.Paint",
+            "agg": [
+              "MODE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.965194109772423,
+            0.0013386880856760374,
+            0.03346720214190094
+          ],
+          [
+            0.06559571619812583,
+            0.9330655957161982,
+            0.0013386880856760374
+          ],
+          [
+            0.0018018018018018016,
+            0.0018018018018018016,
+            0.9963963963963964
+          ],
+          [
+            0.3333333333333333,
+            0.3333333333333333,
+            0.3333333333333333
+          ],
+          [
+            0.0011862396204033213,
+            0.0011862396204033213,
+            0.9976275207591933
+          ],
+          [
+            0.0024330900243309003,
+            0.0024330900243309003,
+            0.9951338199513383
+          ],
+          [
+            0.0018018018018018016,
+            0.0018018018018018016,
+            0.9963963963963964
+          ],
+          [
+            0.3333333333333333,
+            0.3333333333333333,
+            0.3333333333333333
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Town.Climate via same entity = 0, most common House.Paint via ~House.town = 0",
+            "cases": 31,
+            "probabilities": [
+              0.965194109772423,
+              0.0013386880856760374,
+              0.03346720214190094
+            ],
+            "low": false
+          },
+          {
+            "label": "Town.Climate via same entity = 0, most common House.Paint via ~House.town = 1",
+            "cases": 31,
+            "probabilities": [
+              0.06559571619812583,
+              0.9330655957161982,
+              0.0013386880856760374
+            ],
+            "low": false
+          },
+          {
+            "label": "Town.Climate via same entity = 0, most common House.Paint via ~House.town = 2",
+            "cases": 23,
+            "probabilities": [
+              0.0018018018018018016,
+              0.0018018018018018016,
+              0.9963963963963964
+            ],
+            "low": false
+          },
+          {
+            "label": "Town.Climate via same entity = 0, no House.Paint via ~House.town instance",
+            "cases": 0,
+            "probabilities": [
+              0.3333333333333333,
+              0.3333333333333333,
+              0.3333333333333333
+            ],
+            "low": true
+          },
+          {
+            "label": "Town.Climate via same entity = 1, most common House.Paint via ~House.town = 0",
+            "cases": 35,
+            "probabilities": [
+              0.0011862396204033213,
+              0.0011862396204033213,
+              0.9976275207591933
+            ],
+            "low": false
+          },
+          {
+            "label": "Town.Climate via same entity = 1, most common House.Paint via ~House.town = 1",
+            "cases": 17,
+            "probabilities": [
+              0.0024330900243309003,
+              0.0024330900243309003,
+              0.9951338199513383
+            ],
+            "low": true
+          },
+          {
+            "label": "Town.Climate via same entity = 1, most common House.Paint via ~House.town = 2",
+            "cases": 23,
+            "probabilities": [
+              0.0018018018018018016,
+              0.0018018018018018016,
+              0.9963963963963964
+            ],
+            "low": false
+          },
+          {
+            "label": "Town.Climate via same entity = 1, no House.Paint via ~House.town instance",
+            "cases": 0,
+            "probabilities": [
+              0.3333333333333333,
+              0.3333333333333333,
+              0.3333333333333333
+            ],
+            "low": true
+          }
+        ],
+        "related": [
+          {
+            "attr": "Town.Climate",
+            "path": [],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          },
+          {
+            "attr": "House.Paint",
+            "path": [
+              {
+                "fk": "House.town",
+                "fwd": false
+              }
+            ],
+            "min": 1,
+            "max": 11,
+            "mean": 4.625
+          }
+        ]
+      },
+      "log_evidence": -29.947937200639267,
+      "local_distribution": "table"
+    },
+    "Town.Festival": {
+      "entity_type": "Town",
+      "states": 2,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Visit.town",
+              "fwd": false
+            }
+          ],
+          "attr": "Visit.Season",
+          "description": "Visit.Season via ~Visit.town",
+          "probability": 1.0000000000000029,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Door",
+          "description": "House.Door via ~House.town",
+          "probability": 0.01500247655951279,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "Town.Climate",
+          "description": "Town.Climate via same entity",
+          "probability": 0.006686906215675622,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Paint",
+          "description": "House.Paint via ~House.town",
+          "probability": 0.0015759625214946077,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "Town.Style",
+          "description": "Town.Style via same entity",
+          "probability": 5.6929577376621946e-05,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Visit.town",
+                "fwd": false
+              }
+            ],
+            "attr": "Visit.Season",
+            "agg": [
+              "ANY",
+              2
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9766777251259434,
+        "table": [
+          [
+            0.95578231292517,
+            0.04421768707482993
+          ],
+          [
+            0.07142857142857142,
+            0.9285714285714286
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "no Visit.Season via ~Visit.town = 2",
+            "cases": 73,
+            "probabilities": [
+              0.95578231292517,
+              0.04421768707482993
+            ],
+            "low": false
+          },
+          {
+            "label": "some Visit.Season via ~Visit.town = 2",
+            "cases": 87,
+            "probabilities": [
+              0.07142857142857142,
+              0.9285714285714286
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Visit.Season",
+            "path": [
+              {
+                "fk": "Visit.town",
+                "fwd": false
+              }
+            ],
+            "min": 1,
+            "max": 12,
+            "mean": 3.63125
+          }
+        ]
+      },
+      "log_evidence": -43.252020417897036,
+      "local_distribution": "table"
+    }
+  },
+  "aggregators": [
+    "ANY",
+    "MODE",
+    "VALUE"
+  ],
+  "mode_as": "helper"
+}

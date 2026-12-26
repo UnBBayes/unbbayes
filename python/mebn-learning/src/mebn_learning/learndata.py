@@ -657,10 +657,17 @@ def _by(c: dict) -> str:
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
 
 
+def _uses_most_common(theory: dict) -> bool:
+    return any("MODE" in f["agg"] for x in theory["families"].values() for f in x["map"]["features"])
+
+
 def _too_large(most_common: dict | None) -> list[str]:
     """Says where the most common value wasn't tried, and why."""
     if not most_common or not most_common["too_large"]:
         return []
+    alike = {}  # the link and the value decide it, whatever column would read it
+    for x in most_common["too_large"]:
+        alike.setdefault((x["table"], *x["links"], x["parent"]), []).append(x)
     return [
         "",
         (
@@ -669,12 +676,18 @@ def _too_large(most_common: dict | None) -> list[str]:
         ),
         "",
         *(
-            f"- {x['parent_column']} to {x['child_column']}, over {' and '.join(s.removeprefix('~') for s in x['links'])}: a {x['table']} has "
-            f"up to {x['most_rows']} linked {x['to']} rows. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
+            f"- {x['parent_column']} to {_all([y['child_column'] for y in of])}, over "
+            f"{' and '.join(dict.fromkeys(s.removeprefix('~') for s in x['links']))}: one row of {x['table']} has "
+            f"up to {x['most_rows']} linked rows of {x['to']}. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
             f"{x['rows_that_fit']} fit."
-            for x in most_common["too_large"]
+            for of in alike.values()
+            for x in of[:1]
         ),
     ]
+
+
+def _all(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 def _over(links: list[str]) -> str:
@@ -886,6 +899,8 @@ def render(r: dict) -> str:
         "## The arcs of the saved model",
         "",
     ]
+    if (r.get("most_common") or {}).get("used"):
+        lines += ["To open this model, you need the MEBN plug-in 1.25.0 or later.", ""]
     lines += _arc_table(r["arcs"], columns, level, r["halves"], unit) if r["arcs"] else ["None."]
     lines += _equal_paths(r["arcs"])
     lines += _too_large(r.get("most_common"))
@@ -921,7 +936,7 @@ def run(
     limits: Limits = Limits(),
     dates: Dates = Dates(),
     go_on: bool = False,
-    most_common: bool = False,
+    most_common: bool = True,
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
@@ -977,31 +992,35 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
     }
 
 
+def _read_links(tables: heldout.Tables) -> list[tuple[str, mode.Link]]:
+    """The links to several rows that a column of this order can read, each with that column."""
+    found = {x.slot: x for x in tables.links_to_many}
+    return [(c, found[s]) for c in tables.whole.order for s in tables.slots(tables.whole, c) if s in found]
+
+
 def _most_common(tables: heldout.Tables) -> dict:
     """Where the most common value was offered, and the links where its table would be too large for UnBBayes: only those that a
     column of this order can read."""
     data, large = tables.whole, []
     column = {f"{x.table}.{x.column}": x for x in data.columns}
-    found = {x.slot: x for x in tables.most_common_links}
-    for c in data.order:
-        for s in tables.slots(data, c):
-            x = found.get(s)
-            if x and not x.fits:
-                large.append(
-                    {
-                        "child": c,
-                        "parent": s.attr,
-                        "table": column[c].table,
-                        "child_column": column[c].column,
-                        "to": column[s.attr].table,
-                        "parent_column": column[s.attr].column,
-                        "links": list(heldout.links_of(s.path)),
-                        "states": x.states,
-                        "grouped": column[s.attr].kind == "numeric",
-                        "most_rows": x.most_rows,
-                        "rows_that_fit": mode.rows_that_fit(x.states),
-                    }
-                )
+    for c, x in _read_links(tables):
+        if not x.fits:
+            s = x.slot
+            large.append(
+                {
+                    "child": c,
+                    "parent": s.attr,
+                    "table": column[c].table,
+                    "child_column": column[c].column,
+                    "to": column[s.attr].table,
+                    "parent_column": column[s.attr].column,
+                    "links": list(heldout.links_of(s.path)),
+                    "states": x.states,
+                    "grouped": column[s.attr].kind == "numeric",
+                    "most_rows": x.most_rows,
+                    "rows_that_fit": mode.rows_that_fit(x.states),
+                }
+            )
     return {"most_cells": mode.MOST_CELLS, "too_large": large}
 
 
@@ -1065,6 +1084,7 @@ def _agreed(
     with steps.progress.step("estimate") as detail:
         est = measure(None if limits.go_ahead or memory is None else limits.memory * memory)
         detail.update(estimate.described(est, memory, limits.minutes, limits.memory))
+        detail["most_common_links"] = sum(x.fits for _, x in _read_links(tables))
         over = detail["over"]
     for k, e in est["parents"].items():
         print(f"With {k} parents: {estimate.words(e)}", flush=True)
@@ -1094,7 +1114,7 @@ def _steps(
     terminal,
     steps,
     pool,
-    most_common=False,
+    most_common=True,
 ) -> str:
     from .learn import learn_theory
     from .report import render_report
@@ -1289,6 +1309,9 @@ def _steps(
             tested, used, again, reversed_order = (
                 _read_json(out / f"{x}.json") for x in ("scores", "uses", "halves", "reversed")
             )
+            if settings.get("most_common"):
+                theory = json.loads((learned / "theory.json").read_text(encoding="utf-8"))
+                settings = settings | {"most_common": settings["most_common"] | {"used": _uses_most_common(theory)}}
             report = build_report(tested, again, settings, checked, reversed_order, used["test_uses"])
             _write_json(out / "report.json", report)
             (out / "report.md").write_text(render(report), encoding="utf-8")

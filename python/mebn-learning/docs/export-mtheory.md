@@ -171,7 +171,7 @@ and the error says why and what to do.
 ## Limits (read these first)
 
 * **`MODE` and noisy-or families are not exported by default.** `MODE` can be written exactly since MEBN 1.25.0, as a node of its own whose table grows with
-  every related instance: the Java side does it with `--mode-as helper`, and `learn-data --most-common` uses that where the table is small enough. `export` and `query` here don't have the option. The exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
+  every related instance: the Java side does it with `--mode-as helper`, and `learn-data` uses that where the table is small enough. `export` and `query` here don't have the option. The exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
   is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
 * **UnBBayes tabulates a node over all its parent instances.** A node with c related instances of an r-state parent has r^c
   columns, and the time of a query doubles with every instance at r = 2 (measured: 24 instances in 117 s; `docs/scaling-related-instances.md`).

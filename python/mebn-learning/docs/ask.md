@@ -179,8 +179,8 @@ is an error with the reason and no answer.
 
 ## Limits
 
-- A theory that `learn` made with the *most frequent value* of linked rows (`MODE`) is refused, because its tables can be too large for UnBBayes
-  ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`. A model of `learn-data --most-common` uses it only where it fits, and can be asked.
+- A theory that `learn` made with the *most common value* of linked rows (`MODE`) is refused, because its tables can be too large for UnBBayes
+  ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`. A model of `learn-data` uses it only where it fits, and can be asked.
 - `theory.json` must have been learned from the same tables, links and columns; another one is refused.
 - The states have the names in the data folder's `labels.json`, which `import` writes. Without that file, a state is its number.
   Groups of numbers are in words when `check-data` or `learn-data` wrote the folder. `import` doesn't write `groups.json`, so its folders give the names in `labels.json`, such as `(711, 1076]`.

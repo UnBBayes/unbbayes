@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -482,9 +483,10 @@ public final class LearningWindow extends JPanel {
 		if (step == null || step != columnsStep()) {
 			return;
 		}
-		askTime(); // the number of parents may have changed meanwhile
-		if (card != null) {
-			card.refresh();
+		if (card == null) {
+			askTime(); // the number of parents may have changed meanwhile
+		} else {
+			card.refresh(); // the settings on it aren't used yet, and may be what the time is for
 		}
 		if (time.isBusy()) {
 			refreshFoot();
@@ -748,6 +750,12 @@ public final class LearningWindow extends JPanel {
 			}
 		}
 		return new ColumnsCard.Settings(say.data(), columnWords(), settings, date, time, new ColumnsCard.Settings.Actions() {
+			public void time(LearnSettings settings) {
+				if (columns.canLearn()) {
+					time.askFor(tables.getReading(), tables.toLearn(), settings);
+				}
+			}
+
 			public void use(LearnSettings settings) {
 				tables.setSettings(settings);
 				closeCard();
@@ -1458,7 +1466,13 @@ public final class LearningWindow extends JPanel {
 				show(ask);
 			}
 		});
-		return foot(Ui.row(8, status, Ui.push(), save, edit, main));
+		JComponent said = status;
+		if (review.opensWith() != null) {
+			JLabel needs = Ui.caption(review.opensWith());
+			needs.setName("opensWith");
+			said = Ui.column(status, Ui.gap(2), needs);
+		}
+		return foot(Ui.row(8, said, Ui.push(), save, edit, main));
 	}
 
 	private void saveModel() {

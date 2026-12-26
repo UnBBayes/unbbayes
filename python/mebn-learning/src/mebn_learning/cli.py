@@ -285,8 +285,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ld.add_argument(
         "--most-common",
         action=argparse.BooleanOptionalAction,
-        default=False,
-        help="also try the most common value of the related rows, where UnBBayes can hold it (default: no)",
+        default=True,
+        help="also try the most common value of the related rows, where UnBBayes can hold it (default: yes)",
     )
     ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
     ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")

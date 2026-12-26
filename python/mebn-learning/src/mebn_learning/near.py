@@ -246,7 +246,7 @@ class Near:
         for attr in sorted({n[0] for n in q.computed}):
             if any(f.agg[0] not in ("VALUE", "ANY") for f in self.features[attr]):
                 raise NotExact(
-                    f"{attr} was learned with the most frequent value of its linked rows (MODE), which UnBBayes can't "
+                    f"{attr} was learned with the most common value of its linked rows (MODE), which UnBBayes can't "
                     "compute exactly: learn again with --aggregators VALUE,ANY"
                 )
 

@@ -344,7 +344,30 @@ A machine has many readings. So an arc from a reading's column to the machine's 
 - **The same column through two links** can be in the model twice, such as an object's own region and the region it was reported in. There is still one arc in the picture. The panel has one sentence, support and mark for each link, and **Remove** is beside each. The arc shows the lower support, and **?** if either of them has it. Through one link the learner takes at most one value of a column.
 - **As the parent chosen in a list,** where a node has two parents, it reads *When a Temperature over 71.6 is in: at least one* or *none*.
 - **The list form** reads *Temperature to Stopped, whether at least one Reading is over 71.6, support 1.00, helps on hidden rows*.
-- **Room for 0.4.0:** the same sentence takes *how many* and *most*. The signs are **#** and **most**, and the table's rows are *0, 1, 2 or more* or the values.
+- **Room for 0.5.0:** the same sentence takes *how many* ([#4048](https://github.com/UnBBayes/unbbayes/issues/4048)). Its sign is **#**, and the table's rows are *0, 1, 2 or more*.
+
+**The most common value** ([#3684](https://github.com/UnBBayes/unbbayes/issues/3684), from 0.4.0). On links with few enough rows, an arc can take the most common value of all linked rows instead:
+
+| Where | English | Português |
+|---|---|---|
+| Sign on the arc, in the place of *≥1* | most | + comum |
+| Legend | **most** looks at many rows, and takes their most common value | **+ comum** olha muitas linhas e usa o valor mais comum delas |
+| What it looks at | The **most common** Paint of the House rows linked to this Town. | O valor **mais comum** de Paint nas linhas de House ligadas a esta linha de Town. |
+| … through another table | … linked to this Town through Street. | … ligadas a esta linha de Town por Street. |
+| … the other rows of the same table | The **most common** Paint of the other House rows with the same town. | O valor **mais comum** de Paint nas outras linhas de House com o mesmo town. |
+| Title of the table | Style for each most common Paint | Style para cada valor mais comum de Paint |
+| Its rows | the values in their order, then *no House* | os valores na sua ordem, depois *sem House*, com *nenhuma linha de House* na dica |
+| Line below it | If several values are equally common, the first of them in this table counts. | Se vários valores forem igualmente comuns, vale o primeiro deles nesta tabela. |
+| As the parent chosen in a list | When the most common Paint is | Quando o valor mais comum de Paint é |
+| Ask, *Cases behind it* | when the most common Paint is red · when there is no House | quando o valor mais comum de Paint é red · quando não há linha de House |
+| Below the arcs, when a link has too many rows for it | The most common value wasn't tried on every link. Show where | O valor mais comum não foi tentado em todas as ligações. Mostrar onde |
+| Under the arcs, beside *Save as…*, when the model uses it | To open this model, you need the MEBN plug-in 1.25.0 or later. | Para abrir este modelo, é preciso o plug-in MEBN 1.25.0 ou mais novo. |
+| Its list, a line for each column at a link's end | Paint to Style, over House.town: one row of Town has up to 12 linked rows of House. With 3 values, at most 11 fit. | Paint para Style, por House.town: uma linha de Town tem até 12 linhas de House ligadas. Com 3 valores, cabem no máximo 11. |
+| Learning settings, below *Most parents*, ticked | Also try the most common value of linked rows | Tentar também o valor mais comum das linhas ligadas |
+| The limits on *Columns*, when it is off | Without the most common value of linked rows | Sem o valor mais comum das linhas ligadas |
+
+- **The line below the arcs opens the reason and the links,** and it is a fact and not a warning, so it has no ⚠.
+- **When the box changes,** the time beside *Most parents* is worked out again. If no link in the data can use it, the box is off and says why: *No link in your data can use it.*
 
 #### The table when a column has several parents
 
@@ -461,7 +484,8 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 |---|---|---|
 | **0.3.0** | More than 19 known rows on one link (#3230) | No control. The note in *Data* counts only rows whose values aren't known. A known row still counts when something else in the answer needs it |
 | **0.4.0** | Learn a column that is part of a link (#3315, Rommel: "Add it") | [Columns](#2-columns) lists it, unticked, with the table that the link points at. If two tables have the same values, a tick moves from one to the other. The note of #3313 sends the user there, and no copy is needed. When the user changes such a value on *Ask*, a note says *Changing hour doesn't change which rows are linked, so the other values stay the same.* |
-| **0.4.0** | Counts, and the most common value | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows). The note in *Data* on too many rows goes away where it no longer holds |
+| **0.4.0** | The most common value ([#3684](https://github.com/UnBBayes/unbbayes/issues/3684)) | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows), and a box in **Learning settings…** |
+| **0.5.0** | Counts, and links with many rows ([#4048](https://github.com/UnBBayes/unbbayes/issues/4048)) | The same places. The note in *Data* on too many rows goes away where it no longer holds |
 | **0.5.0** | Numeric columns ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398), [#3400](https://github.com/UnBBayes/unbbayes/issues/3400)) | *Columns* says that the column becomes a number and shows the learner's groups, which stay as they are, with the first and the last one open. A column with *missing* as a value of its own stays a category. *Review*: the same groups with their limits, and no average, because the outer ones have no end. *Ask* takes a typed number, and says *87 is more than any value in the data (31 to 84)* when it lies beyond the data, and still answers. A short addition to this page comes first |
 | **0.5.0** | The new usual prior, CELL1 ([#3399](https://github.com/UnBBayes/unbbayes/issues/3399), decided in #2002) | *Learn*, in **Learning settings…**: **Prior**, with *CELL1 (usual)* and *The one before 0.5.0*. *Recent* and the report name the prior of a run. Repeating a run made with an older version says that the usual prior has changed and how to get the old one |
 | **0.6.0** | Inside the MEBN 2.0 editor ([#3402](https://github.com/UnBBayes/unbbayes/issues/3402) to [#3405](https://github.com/UnBBayes/unbbayes/issues/3405)) | The six steps open as a tab of that window, and can start from the model that is open there. Support, ✓ and ? and cases stand on its canvas and in its details, read from the run. The result opens as a new model. *Check the learner* draws its differences on the canvas, with a list beside it; one difference at a time can be taken over into the open model, with *Undo*. One question goes to both models, with the answers side by side. It gets a page of its own first (#3402) |

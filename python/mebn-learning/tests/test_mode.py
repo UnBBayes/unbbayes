@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The most common value of the related rows (``mode.py``, #3684): where it is offered, that every part counts it as the learner does,
-and that it stays off, and not exported, where nobody asked for it. ``test_ask_java.py`` asks UnBBayes itself."""
+and what happens without it. ``test_ask_java.py`` asks UnBBayes itself."""
 
+import io
 import json
 import sys
 import tracemalloc
@@ -35,11 +36,13 @@ from mebn_learning.owndata import check_data, read_choices
 
 PAINTS = ["blue", "red", "white"]
 HOUSES = (Step("House.town", False),)
+NEEDS = "\nTo open this model, you need the MEBN plug-in 1.25.0 or later.\n"
 KINDS = frozenset({"VALUE", "ANY", "MODE"})
 
 
-def towns(folder, most: int = 11, n: int = 90):
-    """Towns whose style is the paint that most of their houses have. One town has ``most`` houses, the others fewer."""
+def towns(folder, most: int = 11, n: int = 90, order=("House.Paint", "Town.Style"), more: bool = False):
+    """Towns whose style is the paint that most of their houses have. One town has ``most`` houses, the others fewer. With ``more``, a town
+    also has a climate and a house a door."""
     rng = np.random.default_rng(3)
     town, house = [], []
     for i in range(n):
@@ -48,9 +51,14 @@ def towns(folder, most: int = 11, n: int = 90):
         style = int(np.bincount(paint, minlength=3).argmax()) if rng.random() < 0.95 else int(rng.integers(3))
         town.append({"id": f"t{i}", "Style": PAINTS[style]})
         house += [{"id": f"t{i}h{j}", "town": f"t{i}", "Paint": PAINTS[p]} for j, p in enumerate(paint)]
+    if more:
+        for i, row in enumerate(town):
+            row["Climate"] = ("cold", "hot")[i % 2]
+        for j, row in enumerate(house):
+            row["Door"] = PAINTS[j % 3]
     write(folder, {"Town": town, "House": house}, {"Town": "id", "House": "id"}, [("House", "town", "Town")])
     choices = folder.parent / f"{folder.name}-choices.json"
-    choices.write_text(json.dumps({"v": 1, "choices": [], "order": ["House.Paint", "Town.Style"]}))
+    choices.write_text(json.dumps({"v": 1, "choices": [], "order": list(order)}))
     return folder, choices
 
 
@@ -128,8 +136,10 @@ def test_one_row_above_the_limit_it_isnt_offered_and_the_report_says_why(tmp_pat
     if most == 11:
         assert feature["agg"] == ["MODE"] and report["most_common"]["too_large"] == []
         assert "most common value wasn't tried" not in text
+        assert report["most_common"]["used"] and text.count(NEEDS) == 1
     else:
         assert feature["agg"][0] == "ANY"  # which is still offered there
+        assert not report["most_common"]["used"] and NEEDS not in text
         assert report["most_common"]["too_large"] == [
             {
                 "child": "Town.Style",
@@ -146,9 +156,40 @@ def test_one_row_above_the_limit_it_isnt_offered_and_the_report_says_why(tmp_pat
             }
         ]
         assert (
-            "Paint to Style, over House.town: a Town has up to 12 linked House rows. With 3 values, at most 11 fit."
+            "Paint to Style, over House.town: one row of Town has up to 12 linked rows of House. With 3 values, at most 11 fit."
             in text
         )
+
+
+def test_the_report_names_every_column_and_each_link_once(tmp_path):
+    """The other houses of a town are reached over the same link twice, there and back."""
+    order = ("House.Paint", "House.Door", "Town.Style", "Town.Climate")
+    _, report, _ = learn(*towns(tmp_path / "towns", 13, order=order, more=True), tmp_path / "run")
+    assert ["House.town", "~House.town"] in [x["links"] for x in report["most_common"]["too_large"]]
+    lines = (tmp_path / "run/report.md").read_text().split("\n")
+    assert [x for x in lines if x.endswith("With 3 values, at most 11 fit.")] == [
+        "- Paint to Door, over House.town: one row of House has up to 12 linked rows of House. With 3 values, at most 11 fit.",
+        "- Paint to Style and Climate, over House.town: one row of Town has up to 13 linked rows of House. With 3 values, at most 11 fit.",
+        "- Door to Style and Climate, over House.town: one row of Town has up to 13 linked rows of House. With 3 values, at most 11 fit.",
+    ]
+
+
+@pytest.mark.parametrize("on", [True, False])
+@pytest.mark.parametrize(
+    "most, order, links",
+    [
+        (11, ("House.Paint", "Town.Style"), 1),
+        (12, ("House.Paint", "Town.Style"), 0),  # its table would be too large
+        (11, ("Town.Style", "House.Paint"), 0),  # no column can read it
+    ],
+)
+def test_the_estimate_says_how_many_links_could_use_it(tmp_path, on, most, order, links):
+    """The window turns the choice off when there are none, so the number must not depend on the choice."""
+    source, choices = towns(tmp_path / "towns", most, order=order)
+    events = io.StringIO()
+    assert learndata.run(source, None, choices, events=events, most_common=on) == 0
+    said = [json.loads(x) for x in events.getvalue().splitlines()]
+    assert [x["detail"]["most_common_links"] for x in said if "most_common_links" in x.get("detail", {})] == [links]
 
 
 def test_the_test_and_the_saved_model_use_the_same_links(tmp_path):
@@ -209,19 +250,19 @@ def test_the_choice_is_worth_it_on_hidden_rows_and_the_estimate_counts_it(tmp_pa
     assert sets[True] > sets[False]
 
 
-# --- off, unless somebody asks -----------------------------------------------------------------------------------------
+# --- on, unless somebody turns it off -----------------------------------------------------------------------------------------
 
 
 def test_without_the_choice_nothing_changes(tmp_path):
     source, choices = towns(tmp_path / "towns")
-    theory, report, (call,) = learn(source, choices, tmp_path / "off")
+    theory, report, (call,) = learn(source, choices, tmp_path / "off", ("most_common", False))
     d = tables(source, choices).whole
     assert theory == json.loads(
         json.dumps(learn_theory(d.schema, d.order, d.skeleton, d.values, aggregators=["VALUE", "ANY"]))
     )
     assert "mode_as" not in theory and "most_common" not in report and report["aggregators"] == ["VALUE", "ANY"]
     assert "--mode-as" not in call
-    theory, report, (call,) = learn(source, choices, tmp_path / "on", ("most_common", True))
+    theory, report, (call,) = learn(source, choices, tmp_path / "on")  # as usual
     assert theory["mode_as"] == "helper" and report["aggregators"] == ["VALUE", "ANY", "MODE"]
     assert call[call.index("--mode-as") + 1] == "helper"
 
@@ -256,7 +297,7 @@ def test_a_model_that_was_saved_before_keeps_its_aggregators(tmp_path):
 def test_a_run_goes_on_only_with_the_same_choice(tmp_path):
     source, choices = towns(tmp_path / "towns")
     learn(source, choices, tmp_path / "run", ("most_common", True))
-    assert learndata.run(source, tmp_path / "run", choices, runner=exported, go_on=True) == 2
+    assert learndata.run(source, tmp_path / "run", choices, runner=exported, go_on=True, most_common=False) == 2
 
 
 def test_the_registered_studies_keep_their_settings_and_such_a_column_is_not_exported(tmp_path):
@@ -282,11 +323,16 @@ def test_with_the_choice_it_is_another_use_of_the_test_rows(tmp_path):
 
 
 def test_the_command_has_the_choice(monkeypatch):
-    got = []
-    monkeypatch.setattr(learndata, "run", lambda *a, **k: got.append(k["most_common"]) or 0)
+    """As usual it is on, as in the window. What the window passes with its usual settings (``LearnSettings.plan``, compared in ColumnsPageTest) asks
+    for the same run as no option at all, so both give the same model."""
+    got, all_of_it = [], []
+    monkeypatch.setattr(learndata, "run", lambda *a, **k: got.append(k["most_common"]) or all_of_it.append((a, k)) or 0)
     for more in ([], ["--most-common"], ["--no-most-common"]):
         assert cli.main(["learn-data", "tables", "run", *more]) == 0
-    assert got == [False, True, False]
+    assert got == [True, True, False]
+    window = ["--max-parents", "2", "--most-common", "--seed", "0", "--min-support", "20"]
+    assert cli.main(["learn-data", "tables", "run", *window]) == 0
+    assert all_of_it[-1] == all_of_it[0]
 
 
 # --- counted as the learner counts -------------------------------------------------------------------------------------

@@ -188,7 +188,7 @@ public class LearningWindowTest {
 				}
 			}
 			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "not-ready", "date-to-pick", "over-limit", "cannot-continue", "cannot-write", "step-failed", "unexpected-error",
-					RunModel.OTHER_VERSION, RunModel.CANNOT_START, RunModel.FILES_MISSING }) {
+					RunModel.OTHER_VERSION, RunModel.CANNOT_START, RunModel.FILES_MISSING, RunModel.TOO_OLD }) {
 				for (String key : new String[] { "reason." + reason, "why." + reason, "why." + reason + ".text" }) {
 					assertFalse(b.getString(key).isEmpty());
 				}
@@ -1042,7 +1042,7 @@ public class LearningWindowTest {
 		assertEquals("Update to 0.3.0", textOf(w, "install"));
 		assertTrue(on(w, "chooseMTheory"));
 		assertFalse(on(w, "chooseTables") || on(w, "chooseSqlite"));
-		assertTrue(page, page.contains("Needs mebn-learning 0.3.0 or later"));
+		assertTrue(page, page.contains("Needs mebn-learning 0.4.0 or later"));
 		assertNull(named(w, "tryExample"));
 
 		clickNow(w, "goOnWith");
@@ -1077,16 +1077,54 @@ public class LearningWindowTest {
 		assertTrue("the old one is still there", old.isFile());
 	}
 
+	/** This window sends options that 0.3.1 doesn't know when it learns from tables (#3684). */
 	@Test
 	public void aProgramThatCanLearnFromTablesStillDoes() throws Exception {
 		Assume.assumeFalse("the program is a shell script", WINDOWS);
-		olderProgram("0.3.0");
-		LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
-				new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
-		assertEquals("Update to 0.4.0", textOf(w, "install"));
-		assertFalse("uv is needed", on(w, "install"));
-		assertTrue(on(w, "chooseTables") && on(w, "goOnWith"));
-		assertFalse(page(w).contains("but not learn from your own data"));
+		for (String version : new String[] { "0.3.1", "0.4.0" }) {
+			boolean can = version.equals("0.4.0");
+			olderProgram(version);
+			LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+					new ProgramInstaller(new ProgramFile("0.5.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
+			assertEquals("Update to 0.5.0", textOf(w, "install"));
+			assertFalse("uv is needed", on(w, "install"));
+			assertTrue(on(w, "goOnWith") && on(w, "chooseMTheory"));
+			assertEquals(version, can, on(w, "chooseTables"));
+			assertEquals(version, can, on(w, "chooseSqlite"));
+			String page = page(w);
+			assertEquals(page, !can, page.contains("With 0.3.1 you can check the learner, but not learn from your own data in this window."));
+			assertEquals(page, !can, page.contains("Needs mebn-learning 0.4.0 or later"));
+		}
+	}
+
+	/** A run in the list opens with any program, so <i>Run again</i> and <i>Remove this arc</i> could still start an older one. */
+	@Test
+	public void anOlderProgramIsNotStartedOnTables() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (String version : new String[] { "0.3.1", "0.4.0" }) {
+			olderProgram(version);
+			ProgramInstaller installer = new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS);
+			RunModel m = new RunModel(LearningPaths.OWN_DATA, "tables");
+			LearnRun run = new LearnRun(m, new OwnDataRequest(tmp.newFolder(), tmp.newFile(), LearnSettings.USUAL, true, new File(tmp.getRoot(), "learned-" + version)),
+					new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false), installer);
+			onSwing(new Callable<Void>() {
+				public Void call() {
+					run.start();
+					return null;
+				}
+			});
+			long deadline = System.currentTimeMillis() + 30000;
+			while (LearnRun.going(run.getDir()) != null && System.currentTimeMillis() < deadline) {
+				Thread.sleep(20);
+			}
+			onSwing(new Callable<Void>() {
+				public Void call() {
+					assertEquals(version, version.equals("0.3.1"), RunModel.TOO_OLD.equals(m.getReason()));
+					assertEquals(version + m.getLines(), version.equals("0.3.1"), m.getLines().isEmpty());
+					return null;
+				}
+			});
+		}
 	}
 
 	/** In the folder where uv installs, the old file is replaced: then the card doesn't say that it stays. A failed update leaves the old one usable. */

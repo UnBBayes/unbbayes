@@ -57,6 +57,11 @@ final class TimeCheck {
 			return isOver(parents, "memory");
 		}
 
+		/** @return whether the most common value fits on some link; true while the program hasn't said */
+		boolean isMostCommonPossible() {
+			return detail.optInt("most_common_links", 1) > 0;
+		}
+
 		private JSONObject of(int parents) {
 			JSONObject all = detail.optJSONObject("parents"), one = all == null ? null : all.optJSONObject(Integer.toString(parents));
 			return one == null ? new JSONObject() : one;

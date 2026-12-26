@@ -337,15 +337,15 @@ class Tables:
         return data, _Cached(data.schema, data.skeleton)
 
     @cached_property
-    def most_common_links(self) -> list[Link]:
+    def links_to_many(self) -> list[Link]:
         """Every link to several rows, with the most rows that one row has there: of all the rows, so that every round, half and the
         saved model may use the same."""
-        return links(_Cached(self.whole.schema, self.whole.skeleton)) if self.most_common else []
+        return links(_Cached(self.whole.schema, self.whole.skeleton))
 
     @cached_property
     def mode_slots(self) -> frozenset[Slot]:
         """Where the most common value may be used."""
-        return frozenset(x.slot for x in self.most_common_links if x.fits)
+        return frozenset(x.slot for x in self.links_to_many if x.fits) if self.most_common else frozenset()
 
     @property
     def aggregators(self) -> tuple[str, ...]:

@@ -588,7 +588,8 @@ final class ColumnsPage extends JPanel {
 		}
 		limits.removeAll();
 		JPanel two = Ui.panel(new GridLayout(1, 2, 24, 0));
-		two.add(limit(tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3", "limitLinks"));
+		String parents = tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3";
+		two.add(tables.getSettings().isMostCommon() ? limit(parents, "limitLinks") : limit(parents, "limitLinks", "limitNoMost"));
 		two.add(limit("limitSelf", "limitSupport"));
 		limits.add(Ui.card(false, Ui.text(say.get("limitsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(8), two));
 		dates.revalidate();

@@ -308,6 +308,74 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertNull(on(() -> Ui.named(w, "settingsCard")));
 	}
 
+	/** #3684: the box is ticked, and the times beside the numbers of parents are for what it says. */
+	@Test
+	public void theMostCommonValueIsTriedUnlessTheUserTurnsItOff() throws Exception {
+		columns("columns", "tables");
+		assertFalse(page().contains("Without the most common value"));
+		click("learningSettings");
+		assertHas("Also try the most common value of linked rows", "2 \u00b7 takes at least 4 minutes");
+		assertTrue(picked("mostCommon") && canClick("mostCommon"));
+		assertEquals("For example, the most common Paint of the houses in a town. Only on links with few enough rows.", tip("mostCommon"));
+		click("mostCommon");
+		until(() -> texts(w, new StringBuilder()).toString().contains("2 \u00b7 takes at least 2 minutes"));
+		click("cancelSettings");
+		assertEquals("as before", "5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		assertFalse("Cancel keeps nothing", new File(place(), "my-settings.json").exists());
+		click("learningSettings");
+		assertTrue(picked("mostCommon"));
+		click("mostCommon");
+		click("main");
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 2 minutes.", text("status"));
+		assertHas("\u2022 Without the most common value of linked rows");
+		columns("columns", "tables"); // opened again
+		assertHas("\u2022 Without the most common value of linked rows");
+		click("learningSettings");
+		assertFalse(picked("mostCommon"));
+		click("cancelSettings");
+		click("main");
+		ended();
+		assertTrue(command(), command().contains("--max-parents 2 --no-most-common --"));
+	}
+
+	@Test
+	public void withoutALinkForTheMostCommonValueTheBoxSaysSo() throws Exception {
+		columns("columns", "tables-no-links");
+		click("learningSettings");
+		assertFalse(picked("mostCommon") || canClick("mostCommon"));
+		assertEquals("No link in your data can use it.", tip("mostCommon"));
+		click("parents3");
+		click("main");
+		assertTrue("what the user wants stays, for tables that have such a link", settings().isMostCommon());
+		assertFalse(page().contains("Without the most common value"));
+	}
+
+	/** Settings that were saved before there was the choice (#3684) are for the next run, which has it. A finished run's own settings say how it was learned. */
+	@Test
+	public void settingsFromBeforeTheChoice() throws Exception {
+		columns("columns", "tables");
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		File file = new File(place(), "my-settings.json");
+		JSONObject saved = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+		assertTrue(saved.getBoolean("most_common"));
+		saved.remove("most_common");
+		Files.write(file.toPath(), saved.toString().getBytes(StandardCharsets.UTF_8));
+		assertFalse(LearnSettings.fromJson(saved).isMostCommon());
+		columns("columns", "tables");
+		click("learningSettings");
+		assertTrue(picked("mostCommon") && picked("parents3"));
+	}
+
+	private LearnSettings settings() throws Exception {
+		return LearnSettings.fromJson(new JSONObject(new String(Files.readAllBytes(new File(place(), "my-settings.json").toPath()), StandardCharsets.UTF_8)));
+	}
+
+	private String tip(final String name) throws Exception {
+		return on(() -> ((JComponent) Ui.named(w, name)).getToolTipText());
+	}
+
 	@Test
 	public void withSeveralDatesTheUserPicksOne() throws Exception {
 		columns("dates", "tables");
@@ -327,12 +395,12 @@ public class ColumnsPageTest extends OwnTablesCase {
 		click("main");
 		click("main"); // Learn
 		ended();
-		assertTrue(command(), command().contains("--max-parents 2 --date Sale.Day --period week --test-periods 3 --seed 0 --min-support 20 --go-ahead"));
+		assertTrue(command(), command().contains("--max-parents 2 --most-common --date Sale.Day --period week --test-periods 3 --seed 0 --min-support 20 --go-ahead"));
 		columns("dates", "tables");
 		assertHas("The latest dates are the test, and learning sees none of their rows.");
 		pick("date", "None: test on random rows");
 		assertHas("The test rows are picked at random. The dates aren't used.");
-		assertEquals("random rows have no periods", Arrays.asList("--max-parents", "2", "--date", "none"),
+		assertEquals("random rows have no periods", Arrays.asList("--max-parents", "2", "--most-common", "--date", "none"),
 				LearnSettings.fromJson(new JSONObject(new String(Files.readAllBytes(new File(place(), "my-settings.json").toPath()), StandardCharsets.UTF_8))).plan());
 	}
 
@@ -613,6 +681,17 @@ public class ColumnsPageTest extends OwnTablesCase {
 		click("main");
 		ended();
 		assertFalse("nor those of no date: " + command(), command().contains("--period"));
+	}
+
+	/** An unticked box stays unticked whatever else changes (#3684). */
+	@Test
+	public void theOtherSettingsKeepTheMostCommonValue() {
+		for (boolean tried : new boolean[] { true, false }) {
+			LearnSettings s = LearnSettings.USUAL.withMostCommon(tried), day = s.withDate("Sale.Day");
+			for (LearnSettings changed : new LearnSettings[] { day, day.withDate("Shop.Opened"), day.withDate(null), day.withPeriods("week", 3), s.withParents(3), s.withCasesAndSeed(5, 7) }) {
+				assertEquals(changed.toJson().toString(), tried, changed.isMostCommon());
+			}
+		}
 	}
 
 	@Test

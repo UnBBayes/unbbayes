@@ -492,6 +492,17 @@ public class AskPageTest {
 		assertEquals("one is enough", "Leaves out 1 linked row, because the question got too large. The answer can differ.", words(answered(json("known"), answer), Locale.US).status());
 	}
 
+	/** #3684: the program says {@code most} and the value, or {@code empty} when no row is linked. */
+	@Test
+	public void casesOfAMostCommonValue() throws Exception {
+		JSONObject answer = json("answer");
+		answer.put("cases", new JSONArray("[{'node': 'Machine.Kind', 'when': [{'node': 'Reading.Part', 'is': 'most', 'state': 'b'}], 'cases': 90, 'low': false}, {'node': 'Machine.Kind', 'when': [{'node': 'Reading.Part', 'is': 'empty', 'state': null}], 'cases': 40, 'low': false}]"
+				.replace('\'', '"')));
+		String en = words(answered(json("known"), answer), Locale.US).copy("x"), pt = words(answered(json("known"), answer), PT).copy("x");
+		assertTrue(en, en.contains("- Kind, when the most common Part is b: 90\n- Kind, when there is no Reading: 40\n"));
+		assertTrue(pt, pt.contains("- Kind, quando o valor mais comum de Part é b: 90\n- Kind, quando não há linha de Reading: 40\n"));
+	}
+
 	@Test
 	public void numbersAreReadAsTheyAreWrittenInEachLanguage() throws Exception {
 		AskModel m = listed(json("known"));

@@ -34,8 +34,8 @@ public class MebnLearningOwnData {
 			"flights.sched_dep_time", "flights.sched_arr_time", "flights.minute", "flights.flight", "flights.month", "flights.day", "weather.month",
 			"weather.day", "weather.hour", "weather.wind_gust", "planes.speed" };
 
-	private static JInternalFrame window;
-	private static File out;
+	static JInternalFrame window;
+	static File out;
 	static final StringBuilder WORDS = new StringBuilder();
 
 	public static void main(String[] args) throws Exception {
@@ -92,6 +92,9 @@ public class MebnLearningOwnData {
 			press("step.own.review");
 			arc("carrier", "model");
 			words("07-review");
+			press("notTried");
+			shoot("07-review-not-tried");
+			press("notTried");
 			press("asPicture");
 			shoot("07-review-picture");
 			press("asList");
@@ -123,10 +126,14 @@ public class MebnLearningOwnData {
 
 	/** Asks whether the flight was late, as a reader does: the column, the key, Enter, then <i>Ask</i>. */
 	private static void ask(String flight) throws Exception {
-		pick("askColumn", "late");
+		ask("late", flight);
+	}
+
+	static void ask(String column, String row) throws Exception {
+		pick("askColumn", column);
 		Shots.onEdt(() -> {
 			JTextComponent key = (JTextComponent) MebnLearningWindow.named(window, "askKey0");
-			key.setText(flight);
+			key.setText(row);
 			((javax.swing.JTextField) key).postActionEvent();
 		});
 		Shots.settle();
@@ -145,7 +152,7 @@ public class MebnLearningOwnData {
 	}
 
 	/** Chooses an arc in the list, as the reader does. */
-	private static void arc(String child, String parent) throws Exception {
+	static void arc(String child, String parent) throws Exception {
 		Shots.onEdt(() -> {
 			JTable list = (JTable) MebnLearningWindow.named(window, "reviewList");
 			for (int i = 0; i < list.getRowCount(); i++) {
@@ -175,13 +182,13 @@ public class MebnLearningOwnData {
 		throw new IllegalStateException(button + " is off");
 	}
 
-	private static void press(String name) throws Exception {
+	static void press(String name) throws Exception {
 		MebnLearningWindow.press(window, name);
 		MebnLearningColumns.read(window);
 	}
 
 	/** Scrolls its page until a control is in sight. */
-	private static void show(String name) throws Exception {
+	static void show(String name) throws Exception {
 		Shots.onEdt(() -> {
 			JComponent c = (JComponent) MebnLearningWindow.named(window, name);
 			c.scrollRectToVisible(new Rectangle(0, 0, c.getWidth(), c.getHeight() + 30));
@@ -214,7 +221,7 @@ public class MebnLearningOwnData {
 		}
 	}
 
-	private static void pick(String combo, String start) throws Exception {
+	static void pick(String combo, String start) throws Exception {
 		Shots.onEdt(() -> {
 			JComboBox<?> box = (JComboBox<?>) MebnLearningWindow.named(window, combo);
 			for (int i = 0; i < box.getItemCount(); i++) {
@@ -228,12 +235,12 @@ public class MebnLearningOwnData {
 		MebnLearningColumns.read(window);
 	}
 
-	private static void shoot(String name) throws Exception {
+	static void shoot(String name) throws Exception {
 		MebnLearningWindow.shoot(window, out, name);
 		words(name);
 	}
 
-	private static void words(String name) throws Exception {
+	static void words(String name) throws Exception {
 		WORDS.append("== ").append(name).append('\n');
 		Shots.onEdt(() -> words(window));
 	}
