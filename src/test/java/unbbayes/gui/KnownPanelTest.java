@@ -10,6 +10,8 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -220,6 +222,73 @@ public class KnownPanelTest extends NumbersInWindow {
 		assertNull(text("knownRefusal"));
 		assertNull(text("knownSwap"));
 		assertNull(onEdt(() -> KnownPanelTest.this.<JComponent>part("knownFrom").getClientProperty("JComponent.outline")));
+	}
+
+	/** Enter tries a text again, and a reason that came from other evidence goes away with that evidence. */
+	@Test
+	public void afterARefusalItCanBeTriedAgain() throws Throwable {
+		machine();
+		EdtTestSupport.runOnEdt(() -> alarm.addFinding(0));
+		EdtTestSupport.runOnEdt(() -> window.getController().getSENController().propagate());
+		see(heat);
+		type("knownIs", "50");
+		enter("knownIs");
+		assertNotNull("the alarm is on from 90", text("knownRefusal"));
+		assertNull(answer().getObserved(heat));
+
+		EdtTestSupport.runOnEdt(() -> window.getController().getSENController().initialize()); // takes all evidence back
+		assertNull("it isn't true any more", text("knownRefusal"));
+		assertEquals("50", onEdt(() -> KnownPanelTest.this.<JTextField>part("knownIs").getText()));
+		assertNull("only Enter or leaving the field uses it", answer().getObserved(heat));
+		enter("knownIs");
+		assertObserved(heat, 50, 50);
+
+		type("knownIs", "250");
+		enter("knownIs");
+		String outside = text("knownRefusal");
+		assertNotNull(outside);
+		EdtTestSupport.runOnEdt(() -> window.getController().getSENController().propagate());
+		assertEquals("that is true with any evidence", outside, text("knownRefusal"));
+	}
+
+	/** Java takes the focus away from a field that is removed, after the window was closed. */
+	@Test
+	public void closingUsesNothing() throws Throwable {
+		machine();
+		for (boolean isEdited : new boolean[] { false, true }) {
+			see(heat);
+			type("knownIs", "88");
+			JTextField field = part("knownIs");
+			KnownPanel closed = panel();
+			EdtTestSupport.runOnEdt(() -> {
+				if (isEdited) {
+					window.changeToPNEditionPane();
+				} else {
+					closed.getActionMap().get("close").actionPerformed(null);
+				}
+				leave(field);
+			});
+			assertNull(panel());
+			assertNull(answer().getObserved(heat));
+		}
+	}
+
+	/** A click on another number uses what was typed, as leaving the field does. */
+	@Test
+	public void anotherNumberUsesWhatWasTyped() throws Throwable {
+		machine();
+		see(heat);
+		type("knownIs", "88");
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().selectNode(load));
+		assertSame(load, panel().getNode());
+		assertObserved(heat, 88, 88);
+		assertNull(answer().getObserved(load));
+	}
+
+	private static void leave(JTextField field) {
+		for (FocusListener each : field.getFocusListeners()) {
+			each.focusLost(new FocusEvent(field, FocusEvent.FOCUS_LOST));
+		}
 	}
 
 	/** If other ends of the steps make a table too large, the ends that are there already can be used. */

@@ -119,6 +119,11 @@ final class KnownPanel extends JPanel {
 	private transient NumericFinding shown;
 	/** the choice and the texts that were used last, so that they aren't tried twice, for example when the focus leaves after Enter */
 	private String tried;
+	/** what the calculation refused last, and for which answer of the window; null if nothing was, or after that */
+	private transient NumericFinding refusedFinding;
+	private int refusedFor;
+	/** after that, a field that loses the focus because it is removed changes nothing */
+	private boolean closed;
 	/** while the program fills the fields */
 	private boolean filling;
 
@@ -151,7 +156,7 @@ final class KnownPanel extends JPanel {
 		one.add(nothing);
 		one.add(value);
 		one.add(range);
-		nothing.addActionListener(e -> commit());
+		nothing.addActionListener(e -> commit(true));
 		value.addActionListener(e -> chosen(is));
 		range.addActionListener(e -> chosen(from));
 		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
@@ -190,6 +195,14 @@ final class KnownPanel extends JPanel {
 	void refresh() {
 		if (shown != getAnswer().getObserved(node)) {
 			fill();
+		} else if (refusedFinding != null && refusedFor != getAnswer().getRenewals()) {
+			// the reason came from the evidence of another answer. The text isn't used, so it stays marked; Enter tries it again
+			String still = controller.whyNever(node, refusedFinding);
+			refusedFinding = null;
+			tried = null;
+			refusal.say(still == null ? "" : "! " + withUnits(still));
+			refusal.setVisible(still != null);
+			wider.setVisible(false);
 		}
 		showAnswer();
 	}
@@ -312,14 +325,14 @@ final class KnownPanel extends JPanel {
 		};
 		field.setName(name);
 		field.setMinimumSize(field.getPreferredSize());
-		field.addActionListener(e -> used(field));
+		field.addActionListener(e -> used(field, true));
 		field.addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusLost(FocusEvent e) {
 				// from one end to the other, the range isn't complete yet
 				boolean between = field == from && e.getOppositeComponent() == to || field == to && e.getOppositeComponent() == from;
 				if (!e.isTemporary() && !between) {
-					used(field);
+					used(field, false);
 				}
 			}
 		});
@@ -356,7 +369,7 @@ final class KnownPanel extends JPanel {
 			if (!filling) {
 				keepOrder(list);
 				typed(list);
-				used(list);
+				used(list, true);
 			}
 		});
 		return list;
@@ -457,17 +470,23 @@ final class KnownPanel extends JPanel {
 	private void chosen(JComponent field) {
 		field.requestFocusInWindow();
 		if (!textOf(field).isEmpty()) {
-			commit();
+			commit(true);
 		}
 	}
 
-	/** <i>Enter</i>, or the field was left. */
-	private void used(JComponent field) {
+	/**
+	 * <i>Enter</i>, or the field was left.
+	 * @param again whether something that was refused is tried again
+	 */
+	private void used(JComponent field, boolean again) {
+		if (closed) {
+			return;
+		}
 		if (field == limit) {
 			asked.put(node, textOf(limit));
 			showChance();
 		} else {
-			commit();
+			commit(again);
 		}
 	}
 
@@ -477,9 +496,23 @@ final class KnownPanel extends JPanel {
 
 	// ---- observing
 
-	private void commit() {
+	/** Uses what was typed and not used yet, as if its field was left. Call it before the panel shows something else. */
+	void leave() {
+		if (node != null) {
+			asked.put(node, textOf(limit));
+			commit(false);
+		}
+	}
+
+	/** From now on nothing is used, also when a field loses the focus because it is removed. */
+	void close() {
+		closed = true;
+	}
+
+	/** @param again whether something that was refused is tried again: other evidence may have changed, or it was only canceled */
+	private void commit(boolean again) {
 		String now = present();
-		if (now.equals(tried)) {
+		if (closed || now.equals(tried) && !(again && refusal.isVisible())) {
 			return;
 		}
 		tried = now;
@@ -524,6 +557,8 @@ final class KnownPanel extends JPanel {
 		String refused = controller.observe(node, finding);
 		if (refused != null) {
 			say(refused, fields);
+			refusedFinding = finding;
+			refusedFor = getAnswer().getRenewals();
 			fits = controller.isRefusedAsTooLarge() ? ofWholeSteps(finding) : null;
 			if (fits != null && (fits.getLow() != finding.getLow() || fits.getHigh() != finding.getHigh())) {
 				wider.setText(GraphPane.text("knownUse", NumberTexts.observed(fits, getType())));
@@ -545,10 +580,10 @@ final class KnownPanel extends JPanel {
 		int more = getType().isWhole() ? 1 : 0;
 		int first = 0;
 		int last = steps.getBinCount();
-		while (steps.getEdge(first + 1) <= finding.getLow()) {
+		while (first < last - 1 && steps.getEdge(first + 1) <= finding.getLow()) {
 			first++;
 		}
-		while (steps.getEdge(last - 1) >= finding.getHigh() + more) {
+		while (last > first + 1 && steps.getEdge(last - 1) >= finding.getHigh() + more) {
 			last--;
 		}
 		return first == 0 && last == steps.getBinCount() ? null : NumericFinding.range(first == 0 ? Double.NEGATIVE_INFINITY : steps.getEdge(first),
@@ -561,11 +596,12 @@ final class KnownPanel extends JPanel {
 		setText(from, textOf(to));
 		setText(to, first);
 		filling = false;
-		commit();
+		commit(true);
 	}
 
 	/** @param refused why it isn't used, or null. The fields get an outline */
 	private void say(String refused, JComponent... fields) {
+		refusedFinding = null;
 		for (JComponent each : new JComponent[] { is, from, to }) {
 			boolean wrong = refused != null && java.util.Arrays.asList(fields).contains(each);
 			each.putClientProperty("JComponent.outline", wrong ? CanvasPalette.current().warning() : null);
