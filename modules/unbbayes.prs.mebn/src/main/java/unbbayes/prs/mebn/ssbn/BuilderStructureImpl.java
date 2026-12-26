@@ -128,6 +128,9 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	                                              SSBNNodeGeneralException {
 		
 		filterIsolatedFindings(_ssbn);
+		searched = false;
+		openLinks.clear();
+		entitiesOfType.clear();
 		
 		notFinishedNodeList = new ArrayList<SimpleSSBNNode>();
 		
@@ -444,6 +447,19 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		return cases;
 	}
 
+	private boolean searching = true;
+	private boolean searched;
+
+	/** @return whether the last network has parents that a search through unknown links found (#4183) */
+	public boolean hasSearched() {
+		return searched;
+	}
+
+	/** @param searching false to leave out what is behind a searched link that nobody knows, with a warning, because the network gets too large otherwise */
+	public void setSearching(boolean searching) {
+		this.searching = searching;
+	}
+
 	/** The most questions about a search that the knowledge base is asked for one node. */
 	private static final long MAX_SEARCH = 100000;
 	private final Map<LinkCases.Link, Boolean> openLinks = new java.util.HashMap<LinkCases.Link, Boolean>();
@@ -491,7 +507,11 @@ public class BuilderStructureImpl implements IBuilderStructure{
 						.add(java.util.Arrays.asList(input.getResidentNodePointer().getOrdinaryVariableArray()));
 			}
 		}
-		if (wanted.isEmpty() || wanted.keySet().stream().anyMatch(parent -> parent.getNumber() != null)) {
+		if (wanted.isEmpty() && before == null) {
+			node.setSearchComplete(true); // without parents the script gives its last else, whoever is found
+			return false;
+		}
+		if (wanted.keySet().stream().anyMatch(parent -> parent.getNumber() != null)) {
 			return false;
 		}
 		List<SearchedLinks.Found> found;
@@ -504,6 +524,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			return false;
 		}
 		if (found.stream().allMatch(SearchedLinks.Found::isSure)) {
+			node.setSearchComplete(true);
 			return false;
 		}
 		for (SearchedLinks.Found each : found) {
@@ -513,6 +534,10 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				}
 			}
 		}
+		if (!searching) {
+			return false;
+		}
+		searched = true;
 		setFinding(node);
 		MFragInstance instance = newMFragInstance(node);
 		instance.setEvaluated(true);
@@ -671,7 +696,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	}
 
 	private boolean hasLinks(SimpleSSBNNode node) {
-		if (node.getSearch() != null || isSearchOpen(node)) {
+		if (searching && (node.getSearch() != null || isSearchOpen(node))) {
 			return true;
 		}
 		return LinkCases.has(node.getResidentNode().getMFrag(), getArguments(node), kb);

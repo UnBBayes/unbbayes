@@ -170,6 +170,27 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 			throws SSBNNodeGeneralException,
 			ImplementationRestrictionException, MEBNException,
 			OVInstanceFaultException, InvalidParentException {
+		try {
+			return generate(queryList, knowledgeBase);
+		} catch (SSBNTableTooLargeException | OutOfMemoryError e) {
+			if (!(getBuilderStructure() instanceof BuilderStructureImpl) || !((BuilderStructureImpl) getBuilderStructure()).hasSearched()) {
+				throw e;
+			}
+		}
+		// too large with every entity that a search could find: leave out those with unknown links, and warn (#4183)
+		BuilderStructureImpl builder = (BuilderStructureImpl) getBuilderStructure();
+		builder.setSearching(false);
+		try {
+			return generate(queryList, knowledgeBase);
+		} finally {
+			builder.setSearching(true);
+		}
+	}
+
+	private SSBN generate(List<Query> queryList, KnowledgeBase knowledgeBase)
+			throws SSBNNodeGeneralException,
+			ImplementationRestrictionException, MEBNException,
+			OVInstanceFaultException, InvalidParentException {
 		
 		long initialTime = System.currentTimeMillis(); 
 		long time0 = System.currentTimeMillis(); 

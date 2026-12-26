@@ -72,6 +72,7 @@ public class SimpleSSBNNode implements INode {
 
 	private List<LinkCases.Case> linkCases;
 	private NodeSearch search;
+	private boolean searchComplete;
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
@@ -320,6 +321,16 @@ public class SimpleSSBNNode implements INode {
 
 	void setSearch(NodeSearch search) {
 		this.search = search;
+		this.searchComplete = true;
+	}
+
+	/** @return whether the search for its parents left nothing out, though there are unknown links */
+	boolean isSearchComplete() {
+		return searchComplete;
+	}
+
+	void setSearchComplete(boolean searchComplete) {
+		this.searchComplete = searchComplete;
 	}
 
 	void setLinkCases(List<LinkCases.Case> linkCases) {
