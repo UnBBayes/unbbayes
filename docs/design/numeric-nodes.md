@@ -411,6 +411,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | — | A limit that would change a table you filled in: *Alarm has its own table with a column for each step, so the steps can't change. Edit the table of Alarm first.* |
 | — | A limit that isn't an end of your own shares: *Load has steps that end at 20, 50 and 80 only. Use one of them.* The same for evidence that ends inside such a step |
 | — | Evidence that is impossible: Core's own page and words |
+| — | A value outside a scale with one end only: *This isn't used. Load has no value below 0 kW.* |
 | — | Evidence too extreme to calculate: *These observations are so unlikely together that UnBBayes can't calculate a reliable answer.* The beliefs from before stay |
 | — | Evidence whose ends make a table too large: *With ends at 80 and 92, Temperature is too large to calculate.* **Use 24 steps** |
 | — | A value while a decision above it is open: *Decide Cool? first.* |
@@ -502,6 +503,12 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Temperature is too large to calculate: 33.6 million numbers. The limit is 4.2 million. | Temperatura é grande demais para calcular: 33,6 milhões de números. O limite é 4,2 milhões. |
 | ! A name in the formula isn't known · Use Load | ! Um nome na fórmula é desconhecido · Usar Carga |
 | This isn't used. Temperature goes from 0 to 200 °C. · Change the highest value | Isto não é usado. Temperatura vai de 0 a 200 °C. · Mudar o valor máximo |
+| This isn't used. Load has no value below 0 kW. · … no value above 100 kW. | Isto não é usado. Carga não tem valor abaixo de 0 kW. · … não tem valor acima de 100 kW. |
+| Load has steps that end at 20, 50 and 80 only. Use one of them. | Carga tem passos que terminam só em 20, 50 e 80. Use um deles. |
+| With ends at 80 and 92, Temperature is too large to calculate. · With an end at 90, … | Com extremos em 80 e 92, Temperatura é grande demais para calcular. · Com um extremo em 90, … |
+| These observations are so unlikely together that UnBBayes can't calculate a reliable answer. | Estas observações são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta confiável. |
+| Decide Cool? first. | Decida Resfriar? primeiro. |
+| observed · from 80 to 92 °C · 90 °C or more · 92 °C or less | observado · de 80 a 92 °C · 90 °C ou mais · 92 °C ou menos |
 | Most likely 5 to 10 years: 40.0%. | O mais provável é 5 a 10 anos: 40,0%. |
 | There is no average, because you filled in the chance of each step and nothing inside it. | Não há média, porque você preencheu a chance de cada passo e nada dentro dele. |
 | ! one wide step | ! um passo largo |
@@ -661,7 +668,8 @@ classDiagram
     NumericSummary ..> NumericPart : rows, steps and beliefs
     CalculatedNumbers ..> NumericSummary : makes
     WindowAnswer --> CalculatedNumbers : nothing observed of a number
-    WindowAnswer ..> NumericEvidence : a value or a range was observed
+    WindowAnswer --> ObservedNumbers : a value or a range was observed
+    ObservedNumbers --> NumericEvidence : a copy, with all other evidence too
     NumericEvidence ..> NumericSummary : makes, from a copy
     WindowAnswer --> NumberAnswer : one for each number
     NumberAnswer ..> NumericSummary : reads
@@ -671,7 +679,9 @@ classDiagram
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
-- **`WindowAnswer` holds the window's present answer,** so that the card, the tree and the small window always say the same. `SENController` renews it after every calculation, also one that the assistant asked for. While nothing is observed of a number, `CalculatedNumbers` reads the beliefs from the window's own junction tree, so nothing is calculated twice. An observed value or range (A2 of #4031) is calculated on the copy of `NumericEvidence`.
+- **`WindowAnswer` holds the window's present answer,** so that the card, the tree and the small window always say the same. `SENController` renews it after every calculation, also one that the assistant asked for. While nothing is observed of a number, `CalculatedNumbers` reads the beliefs from the window's own junction tree, so nothing is calculated twice. It also keeps what was observed of numbers, because a node can't: a value isn't a state.
+- **`ObservedNumbers` calculates an observed value or range** on the copy of `NumericEvidence`, together with all other evidence of the window: states, likelihoods and new probabilities, which are fitted again. Then it writes the beliefs into the nodes, where the window reads them. If there is no answer, the window goes on showing what it showed.
+- **`EnteredEvidence` is all evidence of the window at one moment.** `SENController` keeps one for each answer, so *Undo* and *Redo* in a compiled window go from answer to answer, for states as for numbers. Compiling starts this list again. `NumberRefusals` has the words for what can't be observed.
 - **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.

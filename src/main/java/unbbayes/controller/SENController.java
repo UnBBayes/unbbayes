@@ -289,7 +289,13 @@ public class SENController {
 		impossibleOptionsStatus = screen.getEvidenceTree().getImpossibleOptionsText();
 		if (impossibleOptionsStatus != null) {
 			screen.setStatus(impossibleOptionsStatus);
+		} else if (shown && !answer.getObserved().isEmpty() && answer.isAnyApproximate()) {
+			screen.setStatus(screen.getStatus().getText() + closeNote());
 		}
+	}
+
+	private static String closeNote() {
+		return " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact");
 	}
 
 	/** Takes back the status texts about the findings: no answer (#2923), or impossible options (#3490). */
@@ -823,7 +829,7 @@ public class SENController {
 		screen.setStatus(resource.getString("statusTotalTime")
 				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
 				+ resource.getString("statusSeconds")
-				+ (answer.isAnyApproximate() ? " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact") : ""));
+				+ (answer.isAnyApproximate() ? closeNote() : ""));
 	}
 	
 	/**
