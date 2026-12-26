@@ -269,6 +269,7 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 - **It is** a value, or **From … to** two values. One end may stay empty: *From 90* means 90 or more.
 - **Evidence stays as typed.** If 92 isn't the end of a calculation step, the steps are split there for this answer only, on a copy. The network, its file and the tables stay as they are, also when another node has a table of its own for these steps. The panel says that this happened.
 - **If the split makes a table too large,** the evidence isn't used, and the panel says so: *With ends at 80 and 92, Temperature is too large to calculate.* **Use 24 steps** is the way out. When another node has a table of its own for these steps, their number can't change. Then the way out is the nearest ends that exist: **Use 79 to 94**. The answer never gets less close without a word.
+- **In 4.x the small window never changes the network.** Steps and the ends of the scale are changed in edit mode. The one exception is **Add steps there** ([When one step holds nearly everything](#when-one-step-holds-nearly-everything)), which keeps the evidence.
 - **With *Whole numbers only*,** both ends count: *From 3 to 5* is 3, 4 or 5. The same holds for *between* in a line.
 - **Not a value** (*not this state*, which Core has for states) isn't there for a number. *From … to* with one empty end says most of it.
 - **While a decision above it is open,** a number can't be observed, as for nodes with states: *Decide Cool? first.*
@@ -413,7 +414,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | — | A name that isn't known, in a formula ([When something is wrong](#when-something-is-wrong)), with a button if one name is close |
 | — | Lowest above highest: *The lowest value must be below the highest.* Both fields get the outline |
 | — | A value outside the lowest and the highest ([When something is wrong](#when-something-is-wrong)). Nothing is observed, and the evidence from before stays |
-| — | *From* above *to*: *The first number must be the smaller one.* **Swap them** |
+| — | *From* above *to*: *This isn't used. The first number must be the smaller one.* **Swap them** |
 | — | A table that is too large ([Accuracy](#accuracy)). UnBBayes never takes fewer steps by itself: you press the button |
 | — | A limit that would change a table you filled in: *Alarm has its own table with a column for each step, so the steps can't change. Edit the table of Alarm first.* |
 | — | A limit that isn't an end of your own shares: *Load has steps that end at 20, 50 and 80 only. Use one of them.* The same for evidence that ends inside such a step |
@@ -504,6 +505,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | It is 88 °C. Before any evidence, the average was 72.1 °C. | É 88 °C. Antes de qualquer evidência, a média era 72,1 °C. |
 | - - - before any evidence · The curve shows only 40 to 130 °C. | - - - antes de qualquer evidência · A curva mostra só de 40 a 130 °C. |
 | Temperature uses the value of Load in a formula. UnBBayes calculates it in 32 steps. · UnBBayes calculates Load in 32 steps. | Temperatura usa o valor de Carga em uma fórmula. O UnBBayes o calcula em 32 passos. · O UnBBayes calcula Carga em 32 passos. |
+| This isn't used. The first number must be the smaller one. | Isto não é usado. O primeiro número deve ser o menor. |
 | Swap them · Use 79 to 94 °C | Trocar os dois · Usar 79 a 94 °C |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
@@ -512,6 +514,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Hardly any value falls between 84 and 109 °C, so this end could be anywhere in there. 9 of 10 cases fall between the two ends either way. | Quase nenhum valor fica entre 84 e 109 °C, por isso este extremo pode estar em qualquer ponto dali. De qualquer forma, 9 de cada 10 casos ficam entre os dois extremos. |
 | This end could be 3 or 4: a tiny change in a probability decides which. 9 of 10 cases fall between the two ends either way. | Este extremo pode ser 3 ou 4: uma mudança mínima em uma probabilidade decide qual. De qualquer forma, 9 de cada 10 casos ficam entre os dois extremos. |
 | The average is 63.5 °C. In 9 of 10 cases it is between 52 and ≈ 96 °C. | A média é 63,5 °C. Em 9 de cada 10 casos, fica entre 52 e ≈ 96 °C. |
+| Temperature uses the value of Load in a formula. UnBBayes calculates it in 32 steps. For this answer, a calculation step also ends at 80 and at 92. Your network didn't change. | Temperatura usa o valor de Carga em uma fórmula. O UnBBayes o calcula em 32 passos. Para esta resposta, um passo de cálculo também termina em 80 e em 92. Sua rede não mudou. |
 | For this answer, a calculation step also ends at 80 and at 92. Your network didn't change. | Para esta resposta, um passo de cálculo também termina em 80 e em 92. Sua rede não mudou. |
 | 32,768 numbers to calculate · 1 number to calculate | 32.768 números para calcular · 1 número para calcular |
 | UnBBayes calculates with numbers in steps, like a ruler. With more steps, the answers are closer and take longer. | O UnBBayes calcula números em passos, como em uma régua. Com mais passos, o resultado fica mais próximo e demora mais. |
