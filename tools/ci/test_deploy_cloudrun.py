@@ -310,7 +310,7 @@ class DeployScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         deploy = [c for c in calls.splitlines() if c.startswith("gcloud run deploy")][0]
         self.assertIn("--concurrency %s " % concurrency, deploy)
-        for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT"):
+        for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT", "UNBBAYES_WEB_LIMITS_NETWORKS"):
             value = settings(text)[name][len("value: "):].strip('"')
             self.assertRegex(deploy, r"[|^]%s=%s(\||\s)" % (name, re.escape(value)))
 
