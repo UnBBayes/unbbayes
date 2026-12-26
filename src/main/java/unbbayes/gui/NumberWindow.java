@@ -85,13 +85,16 @@ final class NumberWindow {
 		place();
 	}
 
-	/** @return null, or why no steps were added, or only some */
+	/** @return null, or why no steps were added */
 	private String addSteps(ProbabilisticNode number) {
 		AddedSteps[] added = { null };
 		try {
 			String refused = window.getGraphPane().recordNumberChange(refresh -> added[0] = window.getController().getSENController()
 					.addStepsThere(number, DistributionPanel.word("knownAddSteps"), refresh));
-			return added[0] != null && added[0].isCanceled() ? DistributionPanel.word("knownSomeSteps") : refused;
+			if (added[0] != null && added[0].isCanceled()) {
+				panel.saySomeSteps();
+			}
+			return refused;
 		} catch (CancellationException e) {
 			return e.getMessage();
 		}

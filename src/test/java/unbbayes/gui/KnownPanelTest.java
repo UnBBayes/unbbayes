@@ -567,12 +567,13 @@ public class KnownPanelTest extends NumbersInWindow {
 						})));
 		click("knownAddSteps");
 		assertEquals("it was canceled", -1, first[0]);
-		assertEquals("! Canceled. Some steps were added already. Undo takes them back.", text("knownRefusal"));
+		assertEquals("Canceled. Some steps were added already. Undo takes them back.", text("knownSomeSteps"));
+		assertNull("nothing went wrong", text("knownRefusal"));
 		assertTrue(heat.getNumericPart().getWantedBins() > before.getWantedBins());
 		assertObserved(reading, 130, 130);
 		EdtTestSupport.runOnEdt(evidence::undoEvidence);
 		assertEquals(before, heat.getNumericPart());
-		assertNull("it is about the last answer only", text("knownRefusal"));
+		assertNull("it is about the last answer only", text("knownSomeSteps"));
 	}
 
 	/** If a round fails, the network, the evidence and the answer are as before, and the window says why. */

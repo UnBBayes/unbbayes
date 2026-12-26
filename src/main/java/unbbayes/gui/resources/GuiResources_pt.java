@@ -515,7 +515,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"numberWideStep","! um passo largo"},
         {"knownFarOff","! Pode estar longe do certo"},
         {"knownFarOffWhy","A maior parte da resposta está em um só passo, de {0}. Com mais passos ali, ela fica mais próxima."},
-        {"knownSomeSteps","Cancelado. Alguns passos já foram adicionados. Desfazer os retira."},
+        {"knownSomeSteps","Cancelado. Alguns passos já foram acrescentados. Desfazer os retira."},
         {"knownAddSteps","Acrescentar passos ali"},
         {"knownClose","\u2248 Próximo, não exato"},
         {"knownCloseOf","{0} usa o valor de {1} em uma fórmula. O UnBBayes o calcula em {2} passos."},

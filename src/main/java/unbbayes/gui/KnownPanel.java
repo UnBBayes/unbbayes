@@ -97,6 +97,10 @@ final class KnownPanel extends JPanel {
 	private final JLabel farOff = new JLabel(DistributionPanel.word("knownFarOff"));
 	private final Text farOffWhy = new Text("knownFarOffWhy", false);
 	private final JButton addSteps = DistributionPanel.link("knownAddSteps", "knownAddSteps");
+	/** below that button if a later round was canceled, until the next answer */
+	private final Text someSteps = new Text("knownSomeSteps", false);
+	private int someStepsFor;
+	private transient ProbabilisticNode someStepsOf;
 	private final JPanel chanceRow = row();
 	private final JLabel chance = new JLabel();
 	private final JRadioButton nothing = radio("knownNothing");
@@ -172,7 +176,7 @@ final class KnownPanel extends JPanel {
 		nothing.addActionListener(e -> commit(true));
 		value.addActionListener(e -> chosen(is));
 		range.addActionListener(e -> chosen(from));
-		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, addSteps, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
+		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, addSteps, someSteps, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			int above = each == asks || each == closeTitle ? 10 : each == picture || each == question || each == note ? 2 : 6;
 			if (each != top && each != picture) {
@@ -224,6 +228,15 @@ final class KnownPanel extends JPanel {
 
 	void focusFirst() {
 		is.requestFocusInWindow();
+	}
+
+	/** The user canceled <i>Add steps there</i> when some steps were in place already. Nothing went wrong, so it is ordinary text. */
+	void saySomeSteps() {
+		someSteps.say(DistributionPanel.word("knownSomeSteps"));
+		someSteps.setVisible(true);
+		someStepsFor = getAnswer().getRenewals();
+		someStepsOf = node;
+		resized.run();
 	}
 
 	private WindowAnswer getAnswer() {
@@ -707,6 +720,7 @@ final class KnownPanel extends JPanel {
 		farOff.setFont(getFont().deriveFont(Font.BOLD));
 		farOff.setForeground(CanvasPalette.current().warning());
 		farOffWhy.setVisible(wide);
+		someSteps.setVisible(someSteps.isVisible() && wide && someStepsFor == getAnswer().getRenewals() && someStepsOf == node);
 		addSteps.setVisible(wide && controller.canAddStepsThere(node));
 		farOffWhy.say(wide ? withUnits(NumberTexts.wideStepWhy(now)) : "");
 	}
