@@ -217,13 +217,13 @@ public class UbfIO implements MebnIO {
 		}
 	}
 	
-	/** @return what the line has after its declarator, in quotation marks or a whole number; null if it has nothing */
+	/** @return what the line has after its declarator, in quotation marks or a number; null if it has nothing */
 	private static String readValue(StreamTokenizer st) throws IOException {
 		if (!nextInLine(st)) {
 			st.pushBack();
 			return null;
 		}
-		return st.ttype == StreamTokenizer.TT_NUMBER ? Long.toString((long) st.nval) : st.sval;
+		return st.ttype == StreamTokenizer.TT_NUMBER ? st.nval == Math.rint(st.nval) ? Long.toString((long) st.nval) : Double.toString(st.nval) : st.sval;
 	}
 	
 	/** @return the name as {@link #readNames(StreamTokenizer)} reads it; the versions before 1.26.0 skip one in quotation marks */
@@ -796,7 +796,7 @@ public class UbfIO implements MebnIO {
 			if (NumberLines.isDeclarator(st.sval)) {
 				String declarator = st.sval;
 				String value = readValue(st);
-				if (node instanceof ResidentNode && value != null) {
+				if (node instanceof ResidentNode) {
 					numbers.add((ResidentNode) node, declarator, value);
 				}
 			}

@@ -116,7 +116,7 @@ public class NumberFileTest {
 		File file = save(withNumber(new NodeNumber(NumericType.parse("Real[0..10]"), 8, Arrays.asList(5.0))), "broken");
 		String good = text(file);
 		for (String[] change : new String[][] {{"Real[0..10]", "Rael[0..10]"}, {"Number_Type=\"Real[0..10]\"", ""}, {"Edges=\"5\"", "Edges=\"x\""},
-				{"Edges=\"5\"", "Edges=\"50\""}, {"Bins=8", "Bins=0"}}) {
+				{"Edges=\"5\"", "Edges=\"50\""}, {"Bins=8", "Bins=0"}, {"Bins=8", "Bins=8.5"}, {"Bins=8", "Bins="}, {"Bins=8", "Bins=\"\""}}) {
 			assertTrue(change[0], good.contains(change[0]));
 			Files.write(file.toPath(), good.replace(change[0], change[1]).getBytes(StandardCharsets.ISO_8859_1));
 			MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(file);
