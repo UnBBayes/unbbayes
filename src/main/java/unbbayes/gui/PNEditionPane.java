@@ -112,6 +112,10 @@ public class PNEditionPane extends JPanel {
 //	private final JScrollPane jspTable;
 
 	private final JSplitPane centerPanel;
+	/** how high the fields of the node wanted to be when somebody last moved the divider, or 0 since {@link #makeRoom} did */
+	private int heightAtDivider;
+	/** whether the divider is moved by {@link #makeRoom} */
+	private boolean makingRoom;
 
 	private Node tableOwner;
 
@@ -224,6 +228,11 @@ public class PNEditionPane extends JPanel {
 		};
 		jtbEdition = new JToolBar();
 		centerPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
+		centerPanel.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
+			if (!makingRoom) {
+				heightAtDivider = cpfPane == null ? 0 : cpfPane.getPreferredSize().height;
+			}
+		});
 		bottomPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
 		status = new JLabel(resource.getString("statusReadyLabel"));
 
@@ -995,8 +1004,24 @@ public class PNEditionPane extends JPanel {
 	void makeRoom() {
 		if (cpfPane != null && numbers.isEditable(tableOwner)) {
 			int height = Math.max(centerPanel.getDividerLocation(), Math.min(cpfPane.getPreferredSize().height, netWindow.getHeight() / 2));
-			centerPanel.setDividerLocation(height);
+			makingRoom = true;
+			try {
+				centerPanel.setDividerLocation(height);
+			} finally {
+				makingRoom = false;
+			}
 			centerPanel.setLastDividerLocation(height);
+			heightAtDivider = 0;
+		}
+	}
+
+	/**
+	 * Makes room, but only if the fields of the node are taller than when somebody last moved the divider (#4086). So who made
+	 * them small to see the network keeps that while typing, also when a sentence goes away and comes back.
+	 */
+	void makeRoomIfTaller() {
+		if (cpfPane != null && cpfPane.getPreferredSize().height > heightAtDivider) {
+			makeRoom();
 		}
 	}
 

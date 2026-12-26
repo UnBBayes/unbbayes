@@ -113,7 +113,7 @@ class DistributionPanel extends JPanel {
 		/** The user typed another name for a state. */
 		void stateRenamed(int state, String name);
 
-		/** The fields have other places now, or there are more or fewer lines, so the panel may need more room. */
+		/** The fields have other places now, or there are other lines or sentences, so the panel may need more room. */
 		void arranged();
 	}
 
@@ -332,6 +332,7 @@ class DistributionPanel extends JPanel {
 			@Override
 			public void componentResized(ComponentEvent e) {
 				says.revalidate();
+				listener.arranged(); // it can have more lines now
 			}
 		});
 		curves.setName("curves");
@@ -1132,6 +1133,7 @@ class DistributionPanel extends JPanel {
 		sentence.setText(names != null ? names : goesOnWithoutMarked() ? word("distributionWithoutMarked")
 				: wrong ? word("distributionUnused") : states ? aboutLimits() : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
+		listener.arranged();
 	}
 
 	/** @return what lines with limits mean, or that one of them changes nothing: the one the user is in, or else the first */
@@ -1243,6 +1245,7 @@ class DistributionPanel extends JPanel {
 		curvesSome.setVisible(!some.isEmpty());
 		curvesPart.setText(part);
 		curvesPart.setVisible(!part.isEmpty());
+		listener.arranged();
 	}
 
 	/** The limits of the case that the user is in, in the curves of the number above, which is what was found for this node. */
@@ -1273,6 +1276,7 @@ class DistributionPanel extends JPanel {
 		curvesPart.setVisible(possible && !found.isEverything());
 		curvesPart.setText(!curvesPart.isVisible() ? " "
 				: GraphPane.text("curvePart", used.write(found.getLow()), used.write(found.getHigh()) + unit));
+		listener.arranged();
 	}
 
 	static String values(CaseLines used, Map<String, Double> values) {

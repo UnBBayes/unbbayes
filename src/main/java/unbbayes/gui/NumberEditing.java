@@ -284,7 +284,7 @@ class NumberEditing {
 
 			@Override
 			public void arranged() {
-				SwingUtilities.invokeLater(window.getNetWindowEdition()::makeRoom); // when the new fields have their texts
+				SwingUtilities.invokeLater(window.getNetWindowEdition()::makeRoomIfTaller); // when the new fields have their texts
 			}
 		});
 		lineWays = NumericNodes.isNumber(shown) ? null : ways(shown, false);
