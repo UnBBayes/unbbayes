@@ -42,8 +42,9 @@ jobs:
             Xvfb :$2 -screen 0 1400x1000x24 >/dev/null 2>&1 & sleep 1
             DISPLAY=:$2 openbox >/dev/null 2>&1 & sleep 1
             [ "$1" = dead ] && { DISPLAY=:$2 xmodmap -e "keycode 49 = grave dead_tilde"; DISPLAY=:$2 LC_ALL=C.UTF-8 XMODIFIERS=@im=none java -cp cls Dead > out/plain-field.log 2>&1; }
-            mkdir -p home$2; cp -r "$H" home$2/app; ( cd home$2/app; DISPLAY=:$2 LC_ALL=C.UTF-8 XMODIFIERS=@im=none timeout 240 java -Duser.home=$PWD/.. -Dunbbayes.home=$PWD -cp "$GITHUB_WORKSPACE/cls:unbbayes.jar:lib/*" unbbayes.gui.Rob ${{ matrix.lang }} $GITHUB_WORKSPACE/out/$1 1300 $1 > $GITHUB_WORKSPACE/out/$1.log 2>&1 ); echo "exit $?" >> out/$1.log; }
+            mkdir -p home$2; cp -r "$H" home$2/app; ( cd home$2/app; DISPLAY=:$2 LC_ALL=C.UTF-8 XMODIFIERS=@im=none timeout 280 java -Duser.home=$PWD/.. -Dunbbayes.home=$PWD -cp "$GITHUB_WORKSPACE/cls:unbbayes.jar:lib/*" unbbayes.gui.Rob ${{ matrix.lang }} $GITHUB_WORKSPACE/out/$1 1300 $1 > $GITHUB_WORKSPACE/out/$1.log 2>&1 ); echo "exit $?" >> out/$1.log; }
           run checks 91 & run dead 92 & wait %1 %2 || true
+          run nine 96
           run quit-one 93 & run quit-marked 94 & run quit-two 95 & sleep 1; for i in $(seq 1 100); do [ "$(grep -l '^exit' out/quit-*.log 2>/dev/null | wc -l)" = 3 ] && break; sleep 2; done
           for f in out/*.log; do echo "== $f"; grep -v '^	at' $f | cut -c1-600; done
       - if: always()
