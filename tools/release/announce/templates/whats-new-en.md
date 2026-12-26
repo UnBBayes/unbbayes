@@ -1,90 +1,73 @@
 # What's new in {{core}}
 
-UnBBayes {{core}} (December 2026) follows 4.52.2 (December 2026). Download it from the
+UnBBayes {{core}} (December 2026) follows 4.53.0 (December 2026). Download it from the
 [{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) and follow
 [Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
 [What's new](index.md).
 
-![A compiled network in {{core}}: a temperature of 88 °C is observed, and the chance of a fault is now about 37 %](../../assets/whats-new/{{core}}/after/light/88-degrees.png#only-light)
-![A compiled network in {{core}}: a temperature of 88 °C is observed, and the chance of a fault is now about 37 %](../../assets/whats-new/{{core}}/after/dark/88-degrees.png#only-dark)
+![The network window of {{core}} after Compile: the positive test comes from the Netica file, and the chance of being sick is 15.38 %](../../assets/whats-new/{{core}}/after/light/netica-evidence.png#only-light)
+![The network window of {{core}} after Compile: the positive test comes from the Netica file, and the chance of being sick is 15.38 %](../../assets/whats-new/{{core}}/after/dark/netica-evidence.png#only-dark)
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
 ## What changed
 
-A node can now be a number, such as a temperature, and you no longer cut it into states by hand. Influence diagrams with
-decisions that are still open give right numbers, so **some of their answers change**.
+Netica files (`.dne`) give the right answers. UnBBayes now enters the evidence that such a file was saved with, and it no
+longer takes a saved result for a table, so **some answers change**.
 
 ## Check your own work
 
-- **Influence diagrams:** with several decisions, or with evidence while a decision is open, compile again and look at the
-  expected utilities. They could be wrong before, also without a message.
-- **New probabilities on a node** (*Use soft evidence instead of likelihood evidence*): with several such nodes, or with
-  other evidence added later, the answers change. The nodes now end on the numbers you typed.
-- **Netica files (`.dne`) with number ranges** (`levels`): if a node also has names for its states, or a limit written
-  like `1e+06`, open the original file again and look at the nodes below it. Their answers could be wrong before, without
-  a message. A network that you saved from such a file in another format keeps the wrong table (#4118).
-- **Files saved after likelihood evidence:** look for nodes named `V_…` and delete them. Earlier versions could write them
-  into the file (#3972).
-- **Java programs that compile the same network again** after likelihood evidence: check their answers (#3967).
+- **Netica files (`.dne`) with a node that has no table:** open the original file again. Earlier versions took the
+  result that Netica had saved beside the node (`belief`) as its table, without a message, and the answers could be
+  wrong. A network that you saved from such a file in another format keeps the wrong table (#4140).
+- **Such a node with an equation:** UnBBayes doesn't read equations. A message names the node, and you fill in its table
+  (#4140).
+- **Netica files saved with evidence:** the first **Compile** now enters it, so the numbers are not those of 4.53.0. For
+  the numbers without evidence, use **Undo** or **Reset** (#4119).
 
 ## New
 
-- **A node can be a number** (#2804). *Values*, beside the name, changes a node with states into a number and back. You say
-  how it is spread with an average and a standard deviation, one line for each case, and a formula can use the numbers above
-  it. After **Compile**, its card shows a curve and the average. Follow the tutorial
-  [Build a network with a number in it](../../tutorials/numeric-nodes.md), or read the guide,
-  [Numeric nodes](../../user-guide/numeric-nodes.md).
-- **Enter what you measured** (#2804). Double-click a number in the compiled window, and say that it is 88, or from 80
-  to 92. The sign ≈ stands wherever an answer is close and not exact.
-- **An example to start with** (#3600). **File > Open Example** has *Machine temperature*, the network of the tutorial.
-- **Undo in the compiled window** (#2804). **Undo** and **Redo** also take back and repeat changes of the evidence.
-- **Calculated tables stay right while you edit** (#3483). If you rename a state or invert an arc, the tables that depend on
-  it are calculated again in the same step, or the window refuses the change and says why.
-- **Only the junction tree calculates a number** (#3847). The other algorithms refuse such a network with a message.
-- **A network learned from a file keeps a note of it** (#3408): the names of the columns and a random number, never the
-  file's name or its data.
+- **The evidence of a Netica file counts** (#4119). The first **Compile** after opening enters the states, the options
+  of decisions, the likelihoods and the measured values that the file was saved with. The line below the network says
+  how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The assistant enters it when
+  it opens the file. The guide lists the forms: [Netica DNE](../../reference/file-formats.md#netica-dne).
+- **More Netica files open** (#4119): nodes made from templates, states that have only numbers, the lines of a node in
+  any order, and `@imposs` and `@undef` in a table.
+- **Decisions that don't depend on each other** (#4120). An influence diagram no longer needs an arc between two
+  decisions when their order makes no difference. When it can make one, the message names the two decisions and says
+  which arc gives their order.
+- **Text mode shows the messages about the file** beside its output, on the error stream (#4119).
 
 ## Fixed
 
-- **Influence diagrams with several decisions** (#3531, #3528, #3520, #3490, #3488). A utility could be left out, an
-  impossible option could look like the best one, and the probabilities of a node could add up to less than 100 %. When a
-  number can't be right yet, the window shows `?` and says what to do.
-- **Netica files whose nodes have names and number ranges** open with the right states (#4118). Each state was added
-  twice, and the nodes below could show wrong answers. A message now says that the ranges are left out, and another one
-  names evidence in the file that UnBBayes doesn't read.
-- **You can rule out one option of a decision** and leave the others open (#3675). A utility with no connection to a decision
-  counts now (#3491).
-- **New probabilities on several nodes** end on the numbers you typed, also after other evidence changes (#3494, #3804). If
-  no probabilities fit all of them, a message names them.
-- **Adding or removing a state or an option** keeps the numbers in the tables below (#4015).
-- **Back in edit mode, the panel shows the selected node** (#4084). The name of one node could stand above the table of
-  another, so typed numbers changed the wrong node.
-- **The keyboard stays where you type** when the drawing area below scrolls or gets another height (#4130). It went to the
-  drawing area, and the next *Backspace* or *Delete* deleted the selected node.
-- **The node that likelihood evidence adds** is gone in edit mode and never saved (#3972).
-- **The newest version of a plug-in loads,** whichever plug-ins folder it is in (#3421).
-- **Bounds** change together with the probabilities, with **Propagate evidence** (#2867).
-- **Networks with a node that has very many children** compile faster (#2617).
+- **A Netica node without a table** gets the same probability for every state, as in Netica, and a message names it
+  (#4140).
+- **A Netica table with too few or too many values** is refused, and the message names the node and the line (#4119).
+  Before, the file opened with zeros in the table, or ended in a Java error.
+- **The messages about Netica files** are in Portuguese too (#4119).
 
 ## For developers
 
 - **On Maven Central shortly after this release:** `org.unbbayes:unbbayes:{{core}}`.
-- The new package `unbbayes.prs.bn.numeric` has the types, distributions and formulas of numeric nodes (#2803). See
-  [Ask about a number with the API](../../tutorials/numeric-nodes-api.md).
-- An algorithm says with `IInferenceAlgorithm.canCalculateDistributions()` whether it is right for a network with a
-  number. The default is `false` (#3847).
-- `JunctionTreeAlgorithm.run()` removes the nodes that likelihood evidence added, so you no longer have to call
-  `clearVirtualNodes()` first (#3967).
-- With `JeffreyRuleLikelihoodExtractor`, `propagate()` fits the new probabilities of all nodes together, and throws
-  `NewProbabilitiesException` if they don't fit (#3494).
-- The new action `set_distribution` makes a node a number (#2803). AI assistants get it with the MCP server's next release.
+- `BaseIO.getEvidence()` gives the evidence that the last file has beside its network. A reader enters nothing itself:
+  call `FileEvidence.enter(network)` after you have compiled the network, then `propagate()` (#4119).
+- `LoadWarning.DNE_PROBS_MISSING` is now one warning for all nodes without a table, with other arguments.
+  `DNE_EQUATION_ONLY` and `DNE_PROBS_UNDEFINED` are new (#4140, #4119).
+- `unbbayes.prs.id.DecisionOrder` gives the order of the decisions, or the two whose order is missing (#4120).
+- **For influence diagrams, call `JunctionTreeAlgorithm.run()`.** The deprecated `ProbabilisticNetwork.compile()` can
+  give wrong expected utilities, without a message (#4148).
 
 Every change, and all the API changes, are in [`RELEASE.txt`](../../../RELEASE.txt).
 
 ## Known limits
 
-- **Files with numbers in an older version.** An UnBBayes before {{core}} opens such a file as a network with states, and
+- **Netica files that don't open,** each with a message: a network over time (`delays`, #1178), a number that has no
+  ranges, a table of more than 10 million values, and more than 10,000 states without names (`numstates`) (#4119).
+- **Who enters the evidence of a Netica file:** the network window and the assistant. MCP clients get it with the next
+  MCP release, 1.4.0. Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
+- **Likelihood Weighting** doesn't notice evidence that is impossible, also when it comes from a file. It then shows
+  numbers, or `NaN`, without a message (#4153).
+- **Files with numbers in an older version.** An UnBBayes before 4.53.0 opens such a file as a network with states, and
   loses the numbers if it saves it.
 - **The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) accept a network with a
   number, while the other algorithms refuse it. They write a number as the calculation step it falls in, such as

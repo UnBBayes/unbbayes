@@ -4,22 +4,21 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: a node can be a number
+**Subject:** UnBBayes {{core}} released: Netica files give the right answers
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.52.2 (December 2026).
+It follows 4.53.0 (December 2026).
 
 What is new:
 
-- A node can be a number, such as a temperature. You give it an average and a standard deviation, and a formula can use the
-  numbers above it. UnBBayes shows the curve, and you enter what you measured.
-- File > Open Example has a network with numbers, and a tutorial builds it step by step.
-- Influence diagrams with several decisions give right numbers while a decision is still open. Some answers change, so
-  please look at yours again.
-- New probabilities on several nodes end on the numbers you typed.
+- UnBBayes enters the evidence that a Netica file (.dne) was saved with, when you compile it the first time.
+- A node without a table no longer gets a result that Netica had saved as its table. Some answers change, so please open such
+  files again from the original.
+- More Netica files open. When one can't be read, the message names the node and says why.
+- Influence diagrams no longer need an order between decisions that don't depend on each other.
 
 On Maven Central shortly after this release: org.unbbayes:unbbayes:{{core}}.
 
@@ -43,14 +42,14 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: a node can now be a number, such as a temperature, with a curve instead of states you cut by hand. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: Netica files open with the evidence they were saved with, and give the right answers. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] A node can now be a number, such as a
-temperature: you describe it with an average and a spread, enter what you measured, and see the curve.
+[Optional personal line from Rommel.] Netica files now open with the evidence
+they were saved with, and give the right answers.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

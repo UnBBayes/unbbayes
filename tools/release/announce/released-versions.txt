@@ -14,37 +14,38 @@
 # feature raises the minor instead. The counts in the comments below are those of the released numbers.
 #
 # core: 4.22.18 + features 23-48 + bugs 19-85 (released as 4.48.85)
-unbbayes                                                  4.53.0
+unbbayes                                                  4.54.0
 unbbayes.modules                                          @core
 
 # plug-ins with changes since the SVN import
-unbbayes.learning                                         1.18.0  # learning-v1.18.0
-unbbayes.learning.incrementalLearning                     1.3.2   # learning-v1.18.0
-unbbayes.datamining                                       1.3.2
-unbbayes.metaphor                                         1.3.2
-unbbayes.metaphor.afin                                    1.3.2
-unbbayes.prs.mebn                                         1.25.0
-unbbayes.gui.mebn.prowl2rl                                1.0.12
-unbbayes.prs.mebn.ontology.prowl2.textmode                1.1.2
-unbbayes.gui.mebn.ontology.protege                        1.2.17
-unbbayes.prs.prm2                                         0.3.1
-unbbayes.prs.prm                                          0.2.1
-unbbayes.model.umpst                                      1.2.2
-unbbayes.prs.sbn.plugin                                   0.2.1
+unbbayes.learning                                         1.18.0  # 1.18.0 (released, learning-v1.18.0); nothing of its own yet
+unbbayes.learning.mebn                                    0.4.0   # 0.4.0 (cut, release/mebn-learning-0.4.0); nothing of its own yet
+unbbayes.learning.incrementalLearning                     1.3.2   # 1.3.2 (released, learning-v1.18.0); nothing of its own yet
+unbbayes.datamining                                       1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#2617)
+unbbayes.metaphor                                         1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#3116)
+unbbayes.metaphor.afin                                    1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#3116)
+unbbayes.prs.mebn                                         1.25.0  # 1.25.0 (released, mebn-v1.25.0); nothing of its own yet
+unbbayes.gui.mebn.prowl2rl                                1.0.12  # 1.0.11 (released) + 8 bugs (#3564, #3598, #3767, #2217, #2217, #3838, #3583, #3263)
+unbbayes.prs.mebn.ontology.prowl2.textmode                1.1.2   # 1.1.1 (released) + 15 bugs (#3333, #3333, #3564, #3598, #3256, #2217, #3564, #3502, #3767, #2217, #2217, #3838, #3817, #3583, #252)
+unbbayes.gui.mebn.ontology.protege                        1.2.17  # 1.2.16 (released) + 23 bugs (#3068, #3333, #3333, #3628, #3564, #3628, #3628, #3628, #3598, #3564, #3502, #3767, #2217, #2217, #2217, #2217, #3807, #3838, #3817, #3583, #3583, #252, #3263)
+unbbayes.prs.prm2                                         0.3.1   # 0.3.0 (released) + 4 bugs (#2694, #2543, #2384, #3002)
+unbbayes.prs.prm                                          0.2.1   # 0.2.0 (released) + 1 bug (#2543)
+unbbayes.model.umpst                                      1.2.2   # 1.2.1 (released with v4.50.0) + 1 bug (#2544)
+unbbayes.prs.sbn.plugin                                   0.2.1   # 0.2.0 (v4.50.0) + 2 bugs (#2719, #2543)
 unbbayes.prs.sbn                                          0.2.1   # parent of the SBN plug-in, CLI and server
 unbbayes.prs.sbn.cli                                      0.2.1   # inherits it; the SBN server names it
-unbbayes.prs.mln                                          1.0.8
-unbbayes.prs.msbn                                         1.2.2
-unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.1.6
-unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.6
-unbbayes.simulation.montecarlo.sampling                   1.2.1
-unbbayes.prs.bn.incrementalJT                             1.0.7
-unbbayes.simulation.sampling.GibbsSampling                1.4.1
-unbbayes.prs.bn.inference.extension.NoisyMax              0.2.1
-unbbayes.prs.mebn.ssbn.noisymax                           0.0.6
-unbbayes.prs.oobn                                         1.4.1
-unbbayes.prs.medg                                         0.1.3
-unbbayes.simulation.likelihoodweighting.inference         1.3.1
+unbbayes.prs.mln                                          1.0.8   # 1.0.7 (released, plugins-v4.49.0-p2) + 1 bug (#3002)
+unbbayes.prs.msbn                                         1.2.2   # 1.2.1 (released, plugins-v4.50.0-p3) + 1 bug (#3047)
+unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.1.6   # 0.1.5 (released with v4.49.0) + 2 bugs (#2544, #2745)
+unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.6   # 2.0.5 (released, plugins-v4.50.0-p3) + 1 bug (#531)
+unbbayes.simulation.montecarlo.sampling                   1.2.1   # 1.2.0 (released) + 4 bugs (#2694, #2620, #2543, #2958)
+unbbayes.prs.bn.incrementalJT                             1.0.7   # 1.0.6 (released) + 2 bugs (#3738, #3851)
+unbbayes.simulation.sampling.GibbsSampling                1.4.1   # 1.4.0 (released) + 4 bugs (#2694, #2745, #2620, #2543)
+unbbayes.prs.bn.inference.extension.NoisyMax              0.2.1   # 0.2.0 (released) + 1 bug (#2543)
+unbbayes.prs.mebn.ssbn.noisymax                           0.0.6   # 0.0.5 (released with v4.50.0) + 1 bug (#2544)
+unbbayes.prs.oobn                                         1.4.1   # 1.4.0 (released) + 1 bug (#2543)
+unbbayes.prs.medg                                         0.1.3   # 0.1.2 (never published; it is in the tags of 4.52.0 and 4.52.1) + 1 bug (#3564)
+unbbayes.simulation.likelihoodweighting.inference         1.3.1   # 1.3.0 (released) + 2 bugs (#2620, #2543)
 
 # plug-ins without counted changes: their base
-unbbayes.oobn.resources.ja                                1.1.2
+unbbayes.oobn.resources.ja                                1.1.2   # 1.1.1 (released) + 2 bugs (#2543, #520)
