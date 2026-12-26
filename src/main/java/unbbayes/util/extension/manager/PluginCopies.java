@@ -35,12 +35,22 @@ final class PluginCopies {
 	static final class Copy {
 
 		private final PluginLocation location;
+		private final URL manifest;
 		private final String path;
 		private final Version version;
 
 		Copy(PluginLocation location, String path, Version version) {
 			this.location = location;
+			this.manifest = location.getManifestLocation();
 			this.path = path;
+			this.version = version;
+		}
+
+		/** One that is running. It is only there for what needs it. */
+		Copy(URL manifest, Version version) {
+			this.location = null;
+			this.manifest = manifest;
+			this.path = manifest.getPath();
 			this.version = version;
 		}
 
@@ -63,7 +73,7 @@ final class PluginCopies {
 		private final List<Copy> copies;
 		private int index;
 		private boolean noneFits;
-		/** the first prerequisite that isn't met, for each copy above the chosen one */
+		/** the first prerequisite that isn't met, for each copy above the chosen one; null if the framework refuses its manifest */
 		private final List<PluginPrerequisite> missing = new ArrayList<PluginPrerequisite>();
 
 		private Chosen(List<Copy> copies) {
@@ -75,7 +85,10 @@ final class PluginCopies {
 			return copies.get(index);
 		}
 
-		/** @return the newer copies that can't be used, with the first thing that each one needs and doesn't get */
+		/**
+		 * @return the newer copies that can't be used, with the first thing that each one needs and doesn't get, or null if the
+		 * framework refuses the manifest itself
+		 */
 		Map<Copy, PluginPrerequisite> getUnusable() {
 			Map<Copy, PluginPrerequisite> unusable = new LinkedHashMap<Copy, PluginPrerequisite>();
 			for (int i = 0; i < index; i++) {
@@ -111,9 +124,19 @@ final class PluginCopies {
 
 	private final Map<String, List<Copy>> copies = new LinkedHashMap<String, List<Copy>>();
 
+	/** @return whether there is a copy of this plug-in */
+	boolean has(String id) {
+		return copies.containsKey(id);
+	}
+
 	/** Adds a copy. Of two with the same version, the one that was added first counts. */
 	void add(String id, Copy copy) {
 		copies.computeIfAbsent(id, key -> new ArrayList<Copy>()).add(copy);
+	}
+
+	/** From now on this is the only copy of the plug-in, because it is running. */
+	void setOnly(String id, Copy copy) {
+		copies.put(id, new ArrayList<Copy>(Collections.singletonList(copy)));
 	}
 
 	/**
@@ -149,9 +172,19 @@ final class PluginCopies {
 	private static boolean replaceUnusable(Map<String, Chosen> chosen, PluginRegistry registry) throws ManifestProcessingException {
 		List<URL> manifests = new ArrayList<URL>();
 		for (Chosen each : chosen.values()) {
-			manifests.add(each.getCopy().getLocation().getManifestLocation());
+			manifests.add(each.getCopy().manifest);
 		}
 		registry.register(manifests.toArray(new URL[0]));
+		boolean refused = false;
+		for (Map.Entry<String, Chosen> each : chosen.entrySet()) {
+			if (each.getValue().hasOthers() && !isRegistered(registry, each.getKey())) {
+				each.getValue().next(null);
+				refused = true;
+			}
+		}
+		if (refused) {
+			return true; // what needs one of these is looked at with its next copy
+		}
 		Map<String, PluginPrerequisite> unmet = findUnmet(registry.getPluginDescriptors());
 		unmet.keySet().removeIf(id -> !chosen.containsKey(id) || !chosen.get(id).hasOthers());
 		if (unmet.isEmpty()) {
@@ -167,6 +200,12 @@ final class PluginCopies {
 			chosen.get(id).next(unmet.get(id));
 		}
 		return true;
+	}
+
+	/** The framework leaves out a manifest with a mistake, such as the same import twice, without an error. */
+	private static boolean isRegistered(PluginRegistry registry, String id) {
+		return registry.isPluginDescriptorAvailable(id)
+				|| registry.getPluginFragments().stream().anyMatch(fragment -> fragment.getId().equals(id));
 	}
 
 	/** @return each plug-in that can't be used, with the first plug-in that it needs and that is missing, doesn't fit or can't be used either */

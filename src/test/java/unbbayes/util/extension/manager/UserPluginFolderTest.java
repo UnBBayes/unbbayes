@@ -165,6 +165,61 @@ public class UserPluginFolderTest {
 		assertTrue(said, said.contains("p-1.0.0 (version 1.0.0) was not loaded") && !said.contains("p-2.0.0 (version"));
 	}
 
+	/** Somebody copied the whole folder of UnBBayes 5 into their own: the core there doesn't make this one an UnBBayes 5. */
+	@Test
+	public void aCoreInTheUsersFolderNeverCounts() throws IOException {
+		File app = tmp.newFolder("app");
+		File user = tmp.newFolder("user");
+		plugin(app, "core", CORE, "4.53.0");
+		plugin(app, "p1", "test.p", "1.0.0", CORE + " 4.0.0");
+		plugin(user, "core5", CORE, "5.0.0");
+		plugin(user, "p2", "test.p", "2.0.0", CORE + " 5.0.0");
+		UnBBayesPluginContextHolder h = holder(app, user);
+		String said = publish(h);
+		assertEquals("4.53.0 core", loaded(h, CORE));
+		assertEquals("1.0.0 p1", loaded(h, "test.p"));
+		assertTrue(said, said.contains("core5 (version 5.0.0) was not loaded: it is the core of an UnBBayes"));
+		String notice = h.takeUnshownPluginProblems().toString();
+		assertTrue(notice, notice.startsWith("[version 2.0.0 of the plug-in test.p is not used: it needs UnBBayes 5.0.0 or newer"));
+	}
+
+	/** Its id and version can be read, but the framework refuses the file: here the same import is there twice. */
+	@Test
+	public void aCopyWithAMistakeInItsManifestGivesWay() throws IOException {
+		File app = tmp.newFolder("app");
+		File user = tmp.newFolder("user");
+		plugin(app, "core", CORE, "4.53.0");
+		plugin(app, "p1", "test.p", "1.0.0", CORE + " 4.0.0");
+		plugin(user, "p2", "test.p", "1.1.0", CORE + " 4.0.0", CORE + " 4.0.0");
+		plugin(app, "q", "test.q", "1.0.0", "test.p 1.0.0");
+		UnBBayesPluginContextHolder h = holder(app, user);
+		publish(h);
+		assertEquals("1.0.0 p1", loaded(h, "test.p"));
+		assertEquals(Collections.singletonList("version 1.1.0 of the plug-in test.p is not used: there is a mistake in its plugin.xml, or it"
+				+ " extends a plug-in that is not there. Version 1.0.0 is used instead."), h.takeUnshownPluginProblems());
+	}
+
+	/** What a reload adds has to fit what is running, and not what comes with the next start. */
+	@Test
+	public void aReloadTakesTheCopyThatFitsWhatRuns() throws IOException {
+		File app = tmp.newFolder("app");
+		File user = tmp.newFolder("user");
+		plugin(app, "base1", "test.base", "1.0.0");
+		UnBBayesPluginContextHolder h = holder(app, user);
+		publish(h);
+		plugin(user, "base2", "test.base", "2.0.0");
+		plugin(user, "q1", "test.q", "1.0.0", "test.base 1.0.0");
+		plugin(user, "q2", "test.q", "2.0.0", "test.base 2.0.0");
+		publish(h);
+		assertEquals("1.0.0 base1", loaded(h, "test.base"));
+		assertEquals("1.0.0 q1", loaded(h, "test.q"));
+		assertEquals(Collections.emptyList(), h.findPluginProblems());
+		assertTrue(h.takeUnshownPluginProblems().get(0).startsWith("version 2.0.0 of the plug-in test.base is not used yet"));
+		UnBBayesPluginContextHolder next = holder(app, user);
+		publish(next);
+		assertEquals("2.0.0 q2", loaded(next, "test.q"));
+	}
+
 	/** As if there was only one: the newest is there, and the notice says why it doesn't work. */
 	@Test
 	public void ifNoCopyCanBeUsedTheNoticeNamesTheNewest() throws IOException {

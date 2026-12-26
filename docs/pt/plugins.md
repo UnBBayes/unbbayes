@@ -66,7 +66,8 @@ encontrar ali (`UnBBayesPluginContextHolder`). Por isso:
 - se houver várias cópias de um plug-in, **a mais nova é carregada**, esteja em qual das duas pastas estiver. Se a versão
   for a mesma, vale a de `plugins/`. Se a mais nova não puder ser usada, por exemplo porque precisa de um UnBBayes mais
   novo, é carregada a mais nova que puder, e um aviso na abertura diz isso. A saída de erro cita cada cópia que ficou de
-  fora (desde a versão 4.53.0; antes, uma cópia na sua pasta era recusada, mesmo se fosse mais nova);
+  fora (desde a versão 4.53.0; antes, uma cópia na sua pasta era recusada, mesmo se fosse mais nova).
+  Uma cópia do núcleo do UnBBayes (`unbbayes.util.extension.core`) na sua pasta nunca é carregada;
 - **Plugins > Recarregar Plugins** carrega plug-ins acrescentados com o UnBBayes aberto.
 
 Quando um plug-in é carregado, seus itens de menu e botões aparecem: com o exemplo hello-world descompactado em

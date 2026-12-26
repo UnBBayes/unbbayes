@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.java.plugin.ObjectFactory;
 import org.java.plugin.PluginLifecycleException;
@@ -173,11 +174,10 @@ public class UnBBayesPluginContextHolder {
 				PluginCopies copies = new PluginCopies();
 				if (plugins != null) {
 					Arrays.sort(plugins); // same order on every machine, so which of two copies of the same version loads is stable
-					addPlugins(plugins, copies, locations);
+					addPlugins(plugins, copies, locations, false);
 				}
-				addPlugins(userPlugins, copies, locations); // after the installed ones, which win if the version is the same
-				Map<String, PluginCopies.Chosen> chosen = copies.choose(() -> ObjectFactory.newInstance().createRegistry());
-				keepRunning(chosen);
+				addPlugins(userPlugins, copies, locations, copies.has(getPluginCoreID())); // after the installed ones, which win if the version is the same
+				Map<String, PluginCopies.Chosen> chosen = choose(copies);
 				for (PluginCopies.Chosen each : chosen.values()) {
 					locations.add(each.getCopy().getLocation());
 				}
@@ -211,8 +211,11 @@ public class UnBBayesPluginContextHolder {
 	/** Folders whose plug-in another copy replaces, and that the console has named in this session. */
 	private final Set<String> reportedCopies = new HashSet<String>();
 
-	/** Reads which plug-in each file holds. One whose id can't be read (a broken manifest) is passed on as it is. */
-	private void addPlugins(File[] files, PluginCopies copies, Set<PluginLocation> unread) {
+	/**
+	 * Reads which plug-in each file holds. One whose id can't be read (a broken manifest) is passed on as it is.
+	 * @param hasCore whether the core is known already. Its version says which UnBBayes is running, so another copy never counts.
+	 */
+	private void addPlugins(File[] files, PluginCopies copies, Set<PluginLocation> unread, boolean hasCore) {
 		for (File file : files) {
 			try {
 				PluginLocation location = StandardPluginLocation.create(file);
@@ -222,6 +225,11 @@ public class UnBBayesPluginContextHolder {
 				ManifestInfo manifest = readManifest(location);
 				if (manifest == null || manifest.getId() == null || manifest.getVersion() == null) {
 					unread.add(location);
+				} else if (hasCore && manifest.getId().equals(getPluginCoreID())) {
+					if (reportedCopies.add(file.getAbsolutePath())) {
+						System.err.println("[WARNING] The plug-in " + file.getAbsolutePath() + " (version " + manifest.getVersion()
+								+ ") was not loaded: it is the core of an UnBBayes, and this one has its own. Remove it.");
+					}
 				} else {
 					copies.add(manifest.getId(), new PluginCopies.Copy(location, file.getAbsolutePath(), manifest.getVersion()));
 				}
@@ -231,21 +239,31 @@ public class UnBBayesPluginContextHolder {
 		}
 	}
 
-	/** A reload can't replace a plug-in that is loaded already, so another copy of it waits for the next start, and the notice says so. */
-	private void keepRunning(Map<String, PluginCopies.Chosen> chosen) {
-		PluginRegistry registry = getPluginManager().getRegistry();
-		for (Iterator<Map.Entry<String, PluginCopies.Chosen>> all = chosen.entrySet().iterator(); all.hasNext();) {
-			Map.Entry<String, PluginCopies.Chosen> each = all.next();
-			if (registry.isPluginDescriptorAvailable(each.getKey())) {
-				Version running = registry.getPluginDescriptor(each.getKey()).getVersion();
-				Version next = each.getValue().getCopy().getVersion();
-				if (!running.equals(next)) {
-					reportPluginProblem("version " + next + " of the plug-in " + each.getKey() + " is not used yet: version " + running
-							+ " is running. Close UnBBayes and start it again to use version " + next + ".");
-					all.remove();
-				}
-			}
+	/**
+	 * Chooses a copy of each plug-in. A reload can't replace what is loaded already, so another copy of it waits for the next
+	 * start, and the notice says so. The other plug-ins then have to fit what is running.
+	 */
+	private Map<String, PluginCopies.Chosen> choose(PluginCopies copies) {
+		Supplier<PluginRegistry> registries = () -> ObjectFactory.newInstance().createRegistry();
+		Map<String, PluginCopies.Chosen> atNextStart = copies.choose(registries);
+		Collection<PluginDescriptor> running = getPluginManager().getRegistry().getPluginDescriptors();
+		if (running.isEmpty()) {
+			return atNextStart;
 		}
+		for (PluginDescriptor each : running) {
+			String id = each.getId();
+			Version next = atNextStart.containsKey(id) ? atNextStart.get(id).getCopy().getVersion() : each.getVersion();
+			if (!next.equals(each.getVersion())) {
+				reportPluginProblem("version " + next + " of the plug-in " + id + " is not used yet: version " + each.getVersion()
+						+ " is running. Close UnBBayes and start it again to use version " + next + ".");
+			}
+			copies.setOnly(id, new PluginCopies.Copy(each.getLocation(), each.getVersion()));
+		}
+		Map<String, PluginCopies.Chosen> now = copies.choose(registries);
+		for (PluginDescriptor each : running) {
+			now.remove(each.getId());
+		}
+		return now;
 	}
 
 	/**
@@ -257,7 +275,8 @@ public class UnBBayesPluginContextHolder {
 			PluginCopies.Copy used = each.getValue().getCopy();
 			for (Map.Entry<PluginCopies.Copy, PluginPrerequisite> newer : each.getValue().getUnusable().entrySet()) {
 				PluginPrerequisite needed = newer.getValue();
-				String why = needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
+				String why = needed == null ? "there is a mistake in its plugin.xml, or it extends a plug-in that is not there."
+						: needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
 						: explainUnsatisfied(needed);
 				reportPluginProblem("version " + newer.getKey().getVersion() + " of the plug-in " + each.getKey() + " is not used: "
 						+ why + " Version " + used.getVersion() + " is used instead.");
