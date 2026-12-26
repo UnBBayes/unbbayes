@@ -102,6 +102,15 @@ public interface BaseIO {
 	}
 
 	/**
+	 * Gets the evidence that the last file of {@link #load(File)} has beside its network (#4119). The reader doesn't enter it, and
+	 * {@link #getLoadWarnings()} says so; see {@link FileEvidence} for how a program does.
+	 * @return the evidence; empty for a format without it, and for readers that don't read it. Never null.
+	 */
+	public default FileEvidence getEvidence() {
+		return FileEvidence.none();
+	}
+
+	/**
 	 * Says which files {@link #save(File, Graph)} writes for the file the user chose, so that UnBBayes can ask before it
 	 * replaces one of them (issue #3047). A format that adds an extension to the name, or writes another file beside it,
 	 * overrides this method.

@@ -114,7 +114,7 @@ public final class McpOutputSchemas {
 				list(obj("given,probability,expectedUtilities,best", "given", map(), "probability", num(),
 						"expectedUtilities", list(orNull("number")), "best", list(str()))),
 				"assumes", map(), "assumesBestOf", str(), "decision", str());
-		return obj("firstOpenDecision,nodes", "firstOpenDecision", str(), "nodes", list(node))
+		return obj("firstOpenDecision,nodes", "firstOpenDecision", str(), "order", str(), "nodes", list(node))
 				.put("type", new JSONArray().put("object").put("null"));
 	}
 

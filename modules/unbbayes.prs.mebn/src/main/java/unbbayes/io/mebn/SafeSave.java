@@ -35,7 +35,7 @@ import unbbayes.util.ResourceController;
  * replaced, for example because another program has it open on Windows, those that were are put back, and the message names
  * the file in the way. An old file that can't be put back stays in the new folder, and the message says where. The core's AtomicFileWrite does this for one file, and isn't public.
  */
-final class SafeSave {
+public final class SafeSave {
 
 	/** Writes the target, and any other file beside it, into the folder of the file it is given. */
 	interface Writer {
@@ -108,6 +108,28 @@ final class SafeSave {
 		if (out.checkError()) { // after the close, because a network drive can report a full disk only there
 			throw notWritten(file.getName(), new IOException()); // the PrintStream doesn't tell the reason
 		}
+	}
+
+	/**
+	 * Creates or replaces one file. If that fails, the old file is as it was (#3865).
+	 *
+	 * @param target  the file
+	 * @param content all its bytes
+	 * @throws IOException if the file can't be written, for example because the disk is full; the message is for the user
+	 */
+	public static void write(File target, byte[] content) throws IOException {
+		write(target, content, FileOutputStream::new);
+	}
+
+	/** The same, with another way to open the new file, for the tests. */
+	static void write(File target, byte[] content, Opener opener) throws IOException {
+		write(target, file -> {
+			try (OutputStream out = opener.open(file)) {
+				out.write(content);
+			} catch (IOException e) {
+				throw notWritten(target.getName(), e);
+			}
+		});
 	}
 
 	static Throwable firstCause(Throwable error) {

@@ -19,6 +19,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.stream.IntStream;
 
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
@@ -26,6 +27,7 @@ import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONObject;
 
+import unbbayes.io.FileEvidence;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
@@ -127,6 +129,8 @@ public class NetworkSession {
 	private long callStart;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
+	/** Those of {@link #evidence} that came with the file and were in no calculation yet (#4119). */
+	private final List<Finding> fromFile = new ArrayList<Finding>();
 	/** see {@link #takeNotes()} */
 	private final List<String> notes = new ArrayList<String>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
@@ -144,6 +148,8 @@ public class NetworkSession {
 	private int cliqueCount;
 	/** Notes on findings dropped by the last compiles, until {@link #takeCompileNotes()}. */
 	private final List<String> compileNotes = new ArrayList<String>();
+	/** The evidence of the file that was found possible since the last {@link #takeCompileNotes()}, which says that it counts. */
+	private final Map<String, Finding> checkedFromFile = new LinkedHashMap<String, Finding>();
 
 	private CompoundEdit group;
 	private String groupName;
@@ -412,6 +418,7 @@ public class NetworkSession {
 		this.network = network;
 		this.file = file;
 		evidence.clear();
+		fromFile.clear();
 		defaultTables.clear();
 		provenance.clear();
 		invalidate();
@@ -422,12 +429,14 @@ public class NetworkSession {
 		private final ProbabilisticNetwork network;
 		private final File file;
 		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Finding> fromFile;
 		private final List<Node> defaultTables;
 
 		private Saved(NetworkSession session) {
 			network = session.network;
 			file = session.file;
 			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			fromFile = new ArrayList<Finding>(session.fromFile);
 			defaultTables = new ArrayList<Node>(session.defaultTables);
 		}
 	}
@@ -446,6 +455,8 @@ public class NetworkSession {
 		file = saved.file;
 		evidence.clear();
 		evidence.putAll(saved.evidence);
+		fromFile.clear();
+		fromFile.addAll(saved.fromFile);
 		defaultTables.clear();
 		defaultTables.addAll(saved.defaultTables);
 		invalidate();
@@ -1121,6 +1132,55 @@ public class NetworkSession {
 		evidence.put(node, on == null ? finding : finding.on(on));
 	}
 
+	/** Enters the evidence that a file was saved with, right after its network was opened (#4119). */
+	void enterFileEvidence(FileEvidence found) {
+		for (Node node : found.getNodes()) {
+			int state = found.getState(node);
+			float[] likelihoods = found.getLikelihoods(node);
+			putEvidence(node.getName(), state >= 0 ? Finding.state(node.getStateAt(state))
+					: Finding.likelihood(IntStream.range(0, likelihoods.length).mapToDouble(i -> decimal(likelihoods[i])).toArray()));
+		}
+		fromFile.addAll(evidence.values());
+	}
+
+	/**
+	 * Before the first calculation: checks the evidence that came with the file, or what is left of it. If its findings are
+	 * impossible together, none stays. {@link #takeCompileNotes()} then says that, or what the answers count.
+	 */
+	private void checkFileEvidence() throws ActionException {
+		Map<String, Finding> left = new LinkedHashMap<String, Finding>(evidence);
+		left.values().removeIf(finding -> fromFile.stream().noneMatch(each -> each == finding));
+		List<Finding> all = new ArrayList<Finding>(fromFile);
+		fromFile.clear(); // the calculation below comes here too
+		if (left.isEmpty()) {
+			return;
+		}
+		String text = InferenceActions.describeEvidence(left);
+		try {
+			withFindings(left, () -> null);
+			checkedFromFile.putAll(left);
+		} catch (ActionException e) {
+			if (!ActionException.IMPOSSIBLE_EVIDENCE.equals(e.getCode())) {
+				fromFile.addAll(all);
+				throw e;
+			}
+			evidence.keySet().removeAll(left.keySet());
+			compileNotes.add("The evidence of the file was not entered (" + text + "): " + e.getMessage() + ".");
+		}
+	}
+
+	/** @return puts back the evidence as it is now, and what of the file's evidence wasn't checked yet */
+	Runnable rememberEvidence() {
+		Map<String, Finding> before = new LinkedHashMap<String, Finding>(evidence);
+		List<Finding> fromFileBefore = new ArrayList<Finding>(fromFile);
+		return () -> {
+			clearEvidence();
+			before.forEach(this::putEvidence);
+			fromFile.clear();
+			fromFile.addAll(fromFileBefore);
+		};
+	}
+
 	/** Removes the finding on a node; true if there was one. */
 	boolean removeEvidence(String node) {
 		return evidence.remove(node) != null;
@@ -1241,11 +1301,14 @@ public class NetworkSession {
 	 *                         {@link ActionException#TOO_LARGE}
 	 */
 	public boolean ensureCompiled() throws ActionException {
-		if (isCompiled()) {
-			return false;
+		boolean compiles = !isCompiled();
+		if (compiles) {
+			compile();
 		}
-		compile();
-		return true;
+		if (!fromFile.isEmpty()) {
+			checkFileEvidence();
+		}
+		return compiles;
 	}
 
 	/**
@@ -1401,10 +1464,21 @@ public class NetworkSession {
 		}
 	}
 
-	/** The notes about findings dropped by compiles since the last call; the list is then emptied. */
+	/** The notes about findings dropped by compiles since the last call, and about the evidence of the file; the list is then emptied. */
 	List<String> takeCompileNotes() {
+		return takeCompileNotes(Collections.<String>emptySet());
+	}
+
+	/** @param replaced the nodes for which this answer counts another finding than {@link #getEvidence()} */
+	List<String> takeCompileNotes(Set<String> replaced) {
 		List<String> ret = new ArrayList<String>(compileNotes);
 		compileNotes.clear();
+		checkedFromFile.entrySet().removeIf(each -> replaced.contains(each.getKey()) || evidence.get(each.getKey()) != each.getValue());
+		if (!checkedFromFile.isEmpty()) {
+			ret.add("The evidence of the file counts in the answers: " + InferenceActions.describeEvidence(checkedFromFile)
+					+ ". clear_evidence removes it.");
+			checkedFromFile.clear();
+		}
 		return ret;
 	}
 
@@ -1868,19 +1942,21 @@ public class NetworkSession {
 	}
 
 	/**
-	 * Refuses an influence diagram whose decisions are not in one order (#908), unless it makes no
-	 * difference (#4120): the junction tree otherwise fails with a message in the resource bundle's
+	 * Refuses an influence diagram whose decisions are not in one order (#908), unless the arcs show
+	 * that it makes no difference (#4120): the junction tree otherwise fails with a message in the resource bundle's
 	 * words. Checked here by structure, so the message and hint don't depend on the locale.
 	 */
 	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
 		DecisionOrder order = DecisionOrder.of(net.getNodes());
 		if (!order.isFound()) {
+			String first = order.getFirst().getName();
+			String second = order.getSecond().getName();
+			// the web editor shows the message without the hint
 			throw new ActionException(ActionException.COMPILE_FAILED,
-					"could not compile: the decisions " + order.getFirst().getName() + " and " + order.getSecond().getName()
-							+ " are not in one order",
-					"An influence diagram decides one decision after another: add an arc from "
-							+ "each decision to the next (an informational arc), so every decision is "
-							+ "an ancestor of the later ones.");
+					"could not compile: the order of the decisions " + first + " and " + second + " can make a difference here, and no arc "
+							+ "gives it. Add an arc from the one that is made first to the other: an arc from " + first + " to " + second
+							+ " means that " + second + " knows what " + first + " knew",
+					"Settle which of the two is made first. After that, other decisions can still need an order.");
 		}
 	}
 

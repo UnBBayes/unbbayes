@@ -906,8 +906,14 @@ public class MEBNEditionPane extends JPanel {
 	    			if (option == JFileChooser.APPROVE_OPTION) {
 	    				File file = chooser.getSelectedFile();
 	    				if (file != null) {
-	    						mebnController.saveGenerativeMTheory(file);
-	    						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), resource.getString("FileSaveOK"));
+	    						String message = resource.getString("FileSaveOK");
+	    						try {
+	    							mebnController.saveGenerativeMTheory(file);
+	    						} catch (java.io.UncheckedIOException e) { // the file couldn't be written (#3865)
+	    							e.printStackTrace();
+	    							message = e.getMessage();
+	    						}
+	    						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), message);
 
 	    				}
 	    			}

@@ -206,6 +206,21 @@ The other nodes count both options of `Test`, as if she had tossed a coin and no
 even any more: a closed result is more likely without the test (33 %) than with it (24 %), so *not tested* counts more. To see
 the probabilities for one option, choose it.
 
+### Two decisions without an order
+
+This diagram has one decision after the other: `Test` leads to `Drill`, so the test comes first. Your own diagram can have
+two decisions, A and B, with no arcs from one to the other. From UnBBayes 4.54.0:
+
+- **Often the order makes no difference, and UnBBayes calculates the diagram.** That is so if A and B are in separate parts of
+  the network (a utility that depends on both joins them), or if the same chance nodes are known at both. No arc is added
+  to your network.
+- **Otherwise the order can matter, and Compile asks for it.** Say you see a forecast before A, and what you earn depends on the
+  forecast and on B. If A comes first, you know the forecast when you decide B. If B comes first, you don't. The message
+  names the two decisions. Add an arc from the one you make first to the other. An arc from A to B means that B knows
+  what A knew. If other decisions have no order either, the next message names them.
+  UnBBayes looks only at the arcs, not at the numbers in the tables. So it also asks in some diagrams where the order would make
+  no difference.
+
 ## Known issues
 
 - [#625](https://github.com/UnBBayes/unbbayes/issues/625): the drawing cuts names of six letters or more

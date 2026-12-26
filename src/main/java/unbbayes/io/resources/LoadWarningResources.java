@@ -46,8 +46,12 @@ public class LoadWarningResources extends ListResourceBundle {
 		{"dne.ranges.leftOut", "{0,choice,1#Node {1} has names for its states and also number ranges.|1<{0} nodes have names for"
 				+ " their states and also number ranges: {1}.} UnBBayes uses the names and leaves the ranges out. Saving the file does"
 				+ " not write them.{2,choice,0#|0< The number of names and the number of ranges differ in: {3}.}"},
-		{"dne.evidence.leftOut", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes does not read it, so the"
-				+ " answers do not count it. Saving the file does not write it."},
+		{"dne.evidence.leftOut", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. Opening the file does not enter"
+				+ " it, so the answers do not count it. Saving the file does not write it."},
+		{"dne.evidence.entered", "The file has evidence for {0,choice,1#node {1}|1<{0} nodes: {1}}. UnBBayes enters it when the network"
+				+ " is compiled for the first time, so the answers count it. Saving the file does not write it."},
+		{"dne.evidence.notUsed", "UnBBayes cannot use this evidence of the file: {1}. It is not a state of the node, a number in one of"
+				+ " its ranges, or a likelihood for each state, so the answers do not count it. Saving the file does not write it."},
 
 		// .net
 		{"net.hierarchyLabels.repaired", "The node hierarchy was written by an older version without escapes:"

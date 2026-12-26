@@ -78,14 +78,17 @@ final class EvidenceImpact extends AbstractAction {
 		final TreeVariable target = StructureActions.chanceNode(session, args.string("target"));
 		String stateName = args.optString("state");
 		final int state = stateName == null ? 0 : stateIndex(target, stateName);
+		final boolean compiledNow = !session.isCompiled();
+		session.ensureCompiled(); // first: it can take back evidence that doesn't fit, or that is impossible
+		Map<String, Finding> extra = InferenceActions.parseEvidence(session, args.optObject("evidence"));
+		List<String> notes = session.takeCompileNotes(extra.keySet());
 		final Map<String, Finding> all = new LinkedHashMap<String, Finding>(session.getEvidence());
-		all.putAll(InferenceActions.parseEvidence(session, args.optObject("evidence")));
+		all.putAll(extra);
 		if (all.containsKey(target.getName())) {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS,
 					"the target " + target.getName() + " has evidence itself, so its probability is fixed",
 					"Pick a target without evidence, or leave its finding out with 'evidence'.");
 		}
-		final boolean compiledNow = !session.isCompiled();
 		final AnswerPrecision[] precision = new AnswerPrecision[1]; // only in a network with a number (#2803)
 		NetworkSession.Work<Double> read = new NetworkSession.Work<Double>() {
 			public Double call() throws ActionException {
@@ -172,12 +175,12 @@ final class EvidenceImpact extends AbstractAction {
 				.put("impacts", new JSONArray(impacts))
 				.put("biggest", biggest == null ? JSONObject.NULL : (Object) biggest.getString("node"))
 				.put("pathNodes", new JSONArray(pathNodes)).put("algorithm", InferenceActions.ALGORITHM)
-				.put("compiledNow", compiledNow);
+				.put("compiledNow", compiledNow).put("notes", new JSONArray(notes));
 		if (both != null) {
 			InferenceActions.putPrecision(data, both);
 		}
 		return ok(summary(target.getName() + " = " + target.getStateAt(state), all, with, prior, biggest)
-				+ (onlyJustFit == null ? "" : " " + onlyJustFit), data, false);
+				+ (onlyJustFit == null ? "" : " " + onlyJustFit) + (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, false);
 	}
 
 	/** "P(L = yes | S = yes, X = yes) = 0.6 (prior 0.055). Biggest mover: X = yes (without it ...), via X <- E <- L." */

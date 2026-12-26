@@ -2,13 +2,15 @@ package unbbayes.prs.mebn.kb.powerloom;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -25,6 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import unbbayes.io.exception.UBIOException;
+import unbbayes.io.mebn.SafeSave;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
@@ -58,6 +61,7 @@ import edu.isi.powerloom.logic.TruthValue;
 import edu.isi.stella.InputStringStream;
 import edu.isi.stella.KeyValueList;
 import edu.isi.stella.Module;
+import edu.isi.stella.OutputStream;
 import edu.isi.stella.Stella;
 import edu.isi.stella.Stella_Object;
 
@@ -208,8 +212,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file) {
 		requireAlive();
 		Debug.println("Saving generative module...");
-		PLI.sSaveModule(moduleGenerativeName, file.getAbsolutePath(),
-				"REPLACE", environment);
+		save(moduleGenerative, "", file);
 		Debug.println("...File save sucefull");
 	}
 
@@ -219,10 +222,51 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
 		requireAlive();
 		Debug.println("Saving finding module...");
-		PLI.sSaveModule(moduleFindingName, file.getAbsolutePath(), "REPLACE",
-				environment);
-		writeSpellings(mebn, file);
+		save(moduleFinding, spellingComments(mebn), file);
 		Debug.println("...File save sucefull");
+	}
+
+	/**
+	 * Writes a module to a file. PowerLoom's own way empties the old file first, and says nothing if the disk is full (#3865), so it
+	 * writes to the memory here.
+	 *
+	 * @throws UncheckedIOException if the file can't be written; the message is for the user, and the old file is as it was
+	 */
+	private static void save(Module module, String comments, File file) {
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		byte[] facts = contentOf(module), rest = comments.getBytes(Charset.defaultCharset());
+		content.write(facts, 0, facts.length);
+		content.write(rest, 0, rest.length);
+		try {
+			SafeSave.write(file, content.toByteArray());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e.getMessage(), e);
+		}
+	}
+
+	/** @return the module with the model, or the one with the findings; for the tests */
+	Module getModule(boolean generative) {
+		return generative ? moduleGenerative : moduleFinding;
+	}
+
+	/** @return the bytes that {@code PLI.saveModule} writes to a file, by the same steps */
+	static byte[] contentOf(Module module) {
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		Object moduleBefore = Stella.$MODULE$.get(), contextBefore = Stella.$CONTEXT$.get();
+		try {
+			Stella.$MODULE$.set(module);
+			Stella.$CONTEXT$.set(module);
+			synchronized (Logic.$POWERLOOM_LOCK$) {
+				OutputStream out = OutputStream.newOutputStream();
+				out.nativeStream = new PrintStream(content);
+				Logic.doSaveModule(module, out);
+				out.nativeStream.flush();
+			}
+		} finally {
+			Stella.$CONTEXT$.set(contextBefore);
+			Stella.$MODULE$.set(moduleBefore);
+		}
+		return content.toByteArray();
 	}
 
 	/** Starts a comment line of a file of findings with the name of an instance as the user typed it (#3264). */
@@ -234,10 +278,10 @@ public class PowerLoomKB implements KnowledgeBase {
 	private final Map<String, String> spellings = new LinkedHashMap<String, String>();
 
 	/**
-	 * Adds the names that PowerLoom has written in capitals, such as 1ABC for 1abc, as they were typed. They are comments at the end
-	 * of the file, so that PowerLoom and older versions read the file as before.
+	 * The names that PowerLoom writes in capitals, such as 1ABC for 1abc, as they were typed. They are comments for the end of the
+	 * file, so that PowerLoom and older versions read it as before.
 	 */
-	private static void writeSpellings(MultiEntityBayesianNetwork mebn, File file) {
+	private static String spellingComments(MultiEntityBayesianNetwork mebn) {
 		StringBuilder comments = new StringBuilder();
 		if (mebn != null) {
 			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
@@ -247,15 +291,7 @@ public class PowerLoomKB implements KnowledgeBase {
 				}
 			}
 		}
-		if (comments.length() == 0) {
-			return;
-		}
-		try {
-			Files.write(file.toPath(), (System.lineSeparator() + comments).getBytes(Charset.defaultCharset()), StandardOpenOption.APPEND);
-		} catch (IOException e) {
-			// the findings are saved; what is missing is only how the names were typed
-			System.err.println("The names' small letters weren't saved in " + file + ": " + e);
-		}
+		return comments.length() == 0 ? "" : System.lineSeparator() + comments;
 	}
 
 	/** @return the names that a file of findings gives as they were typed, by the name in small letters */
@@ -1380,15 +1416,6 @@ public class PowerLoomKB implements KnowledgeBase {
 		});
 	}
 
-	/*
-	 * Save the definitions file (content of current KB)
-	 * 
-	 * @param name Name of the file
-	 */
-	private void saveDefinitionsFile(String name){
-		PLI.sSaveModule(moduleGenerativeName, name, "REPLACE", environment); 
-	}
-	
 	/*
 	 * Load the definitions file (content of current KB)
 	 * 
