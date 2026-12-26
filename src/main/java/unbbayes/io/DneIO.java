@@ -992,8 +992,8 @@ public class DneIO implements BaseIO {
 					}
 					throw new LoadException(refusal(getLine(st), "dneParentNotBefore", st.sval, node.getName()));
 				}
-				cells *= Math.max(1, parent.getStatesSize());
-				if (cells > MAX_TABLE_CELLS) {
+				cells = Math.min(cells * Math.max(1, parent.getStatesSize()), Integer.MAX_VALUE); // stays far from an overflow
+				if (cells > MAX_TABLE_CELLS && node.getType() != Node.DECISION_NODE_TYPE) { // a decision has no table
 					throw new LoadException(refusal(getLine(st), "dneTableTooLarge", node.getName(), MAX_TABLE_CELLS));
 				}
 				edge = new Edge(parent, node);

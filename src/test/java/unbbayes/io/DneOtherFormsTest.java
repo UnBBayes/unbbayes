@@ -71,6 +71,21 @@ public class DneOtherFormsTest {
 		assertTable(load(node("A", CHANCE + YES_NO + "inputs = (states, probs);\nprobs = (0.2, 0.8);\n")), "A", .2, .8);
 	}
 
+	/** What is known before a decision needs no table, however much it is. */
+	@Test(timeout = 20000)
+	public void aDecisionThatKnowsMuch() throws Exception {
+		StringBuilder nodes = new StringBuilder();
+		StringBuilder names = new StringBuilder();
+		for (int i = 0; i < 70; i++) { // 2^70 cases
+			nodes.append(node("A" + i, CHANCE + YES_NO + "parents = ();\nprobs = (0.2, 0.8);\n"));
+			names.append(i == 0 ? "" : ", ").append("A" + i);
+		}
+		ProbabilisticNetwork network = load(nodes + node("D", "kind = DECISION;\ndiscrete = TRUE;\n" + YES_NO + "parents = (" + names + ");\n")
+				+ node("U", "kind = UTILITY;\ndiscrete = FALSE;\nparents = (D);\nfunctable = (3, 7);\n"));
+		assertEquals(70, network.getNode("D").getParents().size());
+		assertAnswer(network, "D", 3, 7);
+	}
+
 	/** A few bytes must not keep UnBBayes busy or take all memory. */
 	@Test(timeout = 20000)
 	public void tooLarge() throws Exception {
