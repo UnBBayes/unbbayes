@@ -69,6 +69,8 @@ public class SimpleSSBNNode implements INode {
 	private int stepsForChainNodeToReachMainNode = 0;	// values <= 0 indicate that this node does not belong to a chain
 	
 	private Collection<ResidentNodePointer> predicateContextNodeParents;
+
+	private List<LinkCases.Case> linkCases;
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
@@ -303,6 +305,15 @@ public class SimpleSSBNNode implements INode {
 
 	public void setEvaluatedForHomeMFrag(boolean evaluatedForHomeMFrag) {
 		this.evaluatedForHomeMFrag = evaluatedForHomeMFrag;
+	}
+
+	/** @return what the parents are for each combination of the unknown links (#4173); null if no link is unknown */
+	List<LinkCases.Case> getLinkCases() {
+		return linkCases;
+	}
+
+	void setLinkCases(List<LinkCases.Case> linkCases) {
+		this.linkCases = linkCases;
 	}
 
 	public List<SimpleContextNodeFatherSSBNNode> getContextParents() {

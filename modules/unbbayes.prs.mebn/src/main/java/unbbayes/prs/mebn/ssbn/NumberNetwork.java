@@ -107,7 +107,7 @@ public final class NumberNetwork {
 		return false;
 	}
 
-	private static String text(String key, Object... arguments) {
+	public static String text(String key, Object... arguments) {
 		return MessageFormat.format(ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName())
 				.getString(key), arguments);
 	}
@@ -137,14 +137,6 @@ public final class NumberNetwork {
 		if (node.isWithoutInfluence()) {
 			setPart(node, around(((NumberEntity) node.getValue()).getValue(), node.getResident().getNumber().getType()));
 			return true;
-		}
-		ContextFatherSSBNNode link = node.getContextFatherSSBNNode();
-		if (link != null && !link.isCptGenerated()) {
-			try {
-				link.generateCPT();
-			} catch (unbbayes.prs.mebn.ssbn.exception.InvalidOperationException e) {
-				throw new SSBNNodeGeneralException(e.getMessage(), e);
-			}
 		}
 		String script = node.getTableFunction();
 		boolean empty = script == null || script.trim().isEmpty();
@@ -338,10 +330,14 @@ public final class NumberNetwork {
 		String property = script.isForCore() ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY;
 		List<SSBNNode> numbers = script.getValued();
 		String message;
-		if (node.getContextFatherSSBNNode() != null) {
-			message = text("LinkTableTooLarge", label, String.valueOf(node.getContextFatherSSBNNode().getProbNode().getStatesSize()),
-					node.getContextFatherSSBNNode().getOvProblematic().getName(), whole(cells), whole(limit), property,
-					String.valueOf(node.getContextFatherSSBNNode().getContextNode()));
+		if (node.getLinkCases() != null) {
+			java.util.Set<String> links = new java.util.LinkedHashSet<String>();
+			for (LinkCase each : node.getLinkCases()) {
+				for (SSBNNode link : each.getLinks().keySet()) {
+					links.add(Lpd2Numbers.label(link));
+				}
+			}
+			message = text("LinkTableTooLarge", label, String.join(", ", links), whole(cells), whole(limit), property);
 		} else if (!numbers.isEmpty()) {
 			message = text("ValuesTableTooLarge", label, String.valueOf(numbers.size()), labels(numbers), whole(cells), whole(limit), property)
 					+ fewerSteps(node, numbers, cells, limit);

@@ -1,11 +1,15 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
@@ -33,10 +37,13 @@ final class LinkCases {
 		final ResidentNode node;
 		/** in the order of the node's arguments */
 		final List<String> arguments;
+		/** what the conditions call the arguments */
+		final OrdinaryVariable[] variables;
 
-		Link(ResidentNode node, List<String> arguments) {
+		Link(ResidentNode node, List<String> arguments, OrdinaryVariable[] variables) {
 			this.node = node;
 			this.arguments = arguments;
+			this.variables = variables;
 		}
 
 		@Override
@@ -61,10 +68,53 @@ final class LinkCases {
 		final Map<Link, Entity> links;
 		/** the conditions of the MFrag with these entities */
 		final List<ContextNode> conditions;
+		/** the MFrag with these conditions, when they are evaluated; if they don't hold, it uses the default distribution */
+		MFragInstance instance;
+		/** the parents that the node has in this case, each with the variables that name it in the MFrag; none for a node of the same MFrag */
+		final Map<SimpleSSBNNode, List<OrdinaryVariable[]>> parents = new LinkedHashMap<SimpleSSBNNode, List<OrdinaryVariable[]>>();
+		/** the parents that belong to the same MFrag */
+		final Set<SimpleSSBNNode> sameMFrag = new LinkedHashSet<SimpleSSBNNode>();
+		/** the nodes of the network for the links */
+		final Map<SimpleSSBNNode, Entity> nodes = new LinkedHashMap<SimpleSSBNNode, Entity>();
 
 		Case(Map<Link, Entity> links, List<ContextNode> conditions) {
 			this.links = links;
 			this.conditions = conditions;
+		}
+
+		void addParent(SimpleSSBNNode parent) {
+			if (!parents.containsKey(parent)) {
+				parents.put(parent, new ArrayList<OrdinaryVariable[]>());
+			}
+		}
+
+		void addName(SimpleSSBNNode parent, OrdinaryVariable[] variables) {
+			for (OrdinaryVariable[] each : parents.get(parent)) {
+				if (Arrays.equals(each, variables)) {
+					return;
+				}
+			}
+			parents.get(parent).add(variables.clone());
+		}
+
+		private boolean isLike(Case other) {
+			if (instance.isUsingDefaultDistribution() != other.instance.isUsingDefaultDistribution() || !parents.keySet().equals(other.parents.keySet())) {
+				return false;
+			}
+			for (SimpleSSBNNode parent : parents.keySet()) {
+				if (!names(parent).equals(other.names(parent))) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private Set<List<OrdinaryVariable>> names(SimpleSSBNNode parent) {
+			Set<List<OrdinaryVariable>> out = new HashSet<List<OrdinaryVariable>>();
+			for (OrdinaryVariable[] each : parents.get(parent)) {
+				out.add(Arrays.asList(each));
+			}
+			return out;
 		}
 	}
 
@@ -91,19 +141,76 @@ final class LinkCases {
 	}
 
 	/**
-	 * @param known the arguments of the node that is built
+	 * @param known the arguments of the node that is built, and other variables with a single entity
+	 * @param links links that have an entity already
 	 * @param most  the largest number of combinations
 	 * @return the cases; a single one without links if every link is known
 	 * @throws TooManyException if there are more
 	 */
-	static List<Case> of(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, int most) {
+	static List<Case> of(MFrag mfrag, List<OVInstance> known, Map<Link, Entity> links, KnowledgeBase kb, int most) {
 		LinkCases all = new LinkCases(mfrag, kb, most);
 		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
 		for (OVInstance each : known) {
 			values.put(each.getOv(), each.getEntity().getInstanceName());
 		}
-		all.split(values, new LinkedHashMap<Link, Entity>());
+		all.split(values, new LinkedHashMap<Link, Entity>(links));
 		return all.cases;
+	}
+
+	/** @return whether a link is unknown for a node with these arguments */
+	static boolean has(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb) {
+		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
+		for (OVInstance each : known) {
+			values.put(each.getOv(), each.getEntity().getInstanceName());
+		}
+		return new LinkCases(mfrag, kb, 0).next(values, Collections.<Link, Entity>emptyMap()) != null;
+	}
+
+	/**
+	 * Leaves out the links that make no difference to the parents, such as one that only another node of the MFrag needs.
+	 * @param cases with their parents
+	 */
+	static List<Case> reduced(List<Case> cases) {
+		Set<Link> all = new LinkedHashSet<Link>();
+		for (Case each : cases) {
+			all.addAll(each.links.keySet());
+		}
+		List<Link> links = new ArrayList<Link>(all);
+		Collections.reverse(links); // a link that depends on another one comes first
+		List<Case> out = cases;
+		for (Link link : links) {
+			out = without(link, out);
+		}
+		return out;
+	}
+
+	/** @return the cases without the link, or the same cases if it makes a difference */
+	private static List<Case> without(Link link, List<Case> cases) {
+		Map<Map<Link, Entity>, List<Case>> groups = new LinkedHashMap<Map<Link, Entity>, List<Case>>();
+		List<Case> out = new ArrayList<Case>();
+		for (Case each : cases) {
+			if (!each.links.containsKey(link)) {
+				out.add(each);
+				continue;
+			}
+			Map<Link, Entity> others = new LinkedHashMap<Link, Entity>(each.links);
+			others.remove(link);
+			groups.computeIfAbsent(others, key -> new ArrayList<Case>()).add(each);
+		}
+		int entities = link.node.getPossibleValueListIncludingEntityInstances().size();
+		for (Map.Entry<Map<Link, Entity>, List<Case>> group : groups.entrySet()) {
+			Case first = group.getValue().get(0);
+			for (Case each : group.getValue()) {
+				if (group.getValue().size() != entities || !first.isLike(each)) {
+					return cases;
+				}
+			}
+			Case one = new Case(group.getKey(), first.conditions);
+			one.instance = first.instance;
+			one.parents.putAll(first.parents);
+			out.add(one);
+		}
+		return out;
 	}
 
 	private void split(Map<OrdinaryVariable, String> known, Map<Link, Entity> links) {
@@ -186,7 +293,7 @@ final class LinkCases {
 			}
 			arguments.add(value);
 		}
-		return new Link(node, Collections.unmodifiableList(arguments));
+		return new Link(node, Collections.unmodifiableList(arguments), pointer.getOrdinaryVariableArray());
 	}
 
 	private String value(NodeFormulaTree part, Map<OrdinaryVariable, String> values, Map<Link, Entity> links) {

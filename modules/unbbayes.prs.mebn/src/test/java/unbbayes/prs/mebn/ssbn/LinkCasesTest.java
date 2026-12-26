@@ -53,7 +53,7 @@ public class LinkCasesTest extends NumberTestModel {
 			return null;
 		});
 		List<String> out = new ArrayList<String>();
-		for (LinkCases.Case each : LinkCases.of(fragment.mfrag, values, kb, most)) {
+		for (LinkCases.Case each : LinkCases.of(fragment.mfrag, values, java.util.Collections.<LinkCases.Link, unbbayes.prs.mebn.entity.Entity>emptyMap(), kb, most)) {
 			List<String> links = new ArrayList<String>();
 			each.links.forEach((link, entity) -> links.add(link + "=" + entity.getName()));
 			out.add(links + " " + each.conditions);

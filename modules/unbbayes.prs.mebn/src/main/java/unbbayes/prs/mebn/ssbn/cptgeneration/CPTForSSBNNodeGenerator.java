@@ -21,6 +21,7 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.LinkCase;
 import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
@@ -155,8 +156,10 @@ public class CPTForSSBNNodeGenerator {
 		
 		ssbnNode.changeArgumentsToResidentMFrag(); 
 		
-		for(SSBNNode parent: ssbnNode.getParents()){
-			parent.turnArgumentsForMFrag(ssbnNode.getResident().getMFrag());
+		if (ssbnNode.getLinkCases() == null) { // else each case has its own names for them
+			for(SSBNNode parent: ssbnNode.getParents()){
+				parent.turnArgumentsForMFrag(ssbnNode.getResident().getMFrag());
+			}
 		}
 		
 		if (logManager != null) {
@@ -179,6 +182,10 @@ public class CPTForSSBNNodeGenerator {
 			return;
 		}
 		
+		if (ssbnNode.getLinkCases() != null) {
+			generateCPTForLinks(ssbnNode);
+			return;
+		}
 		if(ssbnNode.isPermanent()){
 			//Generate the cpt of the context father ssbnnode
 			if(ssbnNode.getContextFatherSSBNNode()!=null){ 
@@ -208,6 +215,104 @@ public class CPTForSSBNNodeGenerator {
 		
 	}
 	
+
+	/** Fills the table of a node with unknown links: for each combination of them, the table that the node has when they are known (#4173). */
+	private void generateCPTForLinks(SSBNNode node) throws MEBNException, SSBNNodeGeneralException {
+		PotentialTable table = node.getProbNode().getProbabilityFunction();
+		int variables = table.getVariablesSize();
+		Set<LpdTableWarning> warnings = new LinkedHashSet<LpdTableWarning>();
+		List<LinkCase> cases = node.getLinkCases();
+		int[][] wanted = new int[cases.size()][]; // for each variable the state that the case needs, or -1
+		PotentialTable[] parts = new PotentialTable[cases.size()];
+		int[][] steps = new int[cases.size()][]; // for each variable how far its next state is in the case's own table
+		for (int i = 0; i < parts.length; i++) {
+			if (cancelled != null && cancelled.getAsBoolean()) {
+				throw new QueryCancelledException();
+			}
+			LinkCase each = cases.get(i);
+			wanted[i] = new int[variables];
+			java.util.Arrays.fill(wanted[i], -1);
+			for (Map.Entry<SSBNNode, String> link : each.getLinks().entrySet()) {
+				ProbabilisticNode parent = link.getKey().getProbNode();
+				int state = 0;
+				while (!parent.getStateAt(state).equalsIgnoreCase(link.getValue())) {
+					state++;
+				}
+				wanted[i][table.getVariableIndex(parent)] = state;
+			}
+			SSBNNode part = SSBNNode.getInstance(node.getResident());
+			parts[i] = part(node, each, part);
+			warnings.addAll(part.getTableWarnings());
+			steps[i] = new int[variables];
+			int step = 1;
+			for (int k = 0; k < parts[i].getVariablesSize(); k++) {
+				steps[i][k == 0 ? 0 : table.getVariableIndex((unbbayes.prs.Node) parts[i].getVariableAt(k))] = step;
+				step *= parts[i].getVariableAt(k).getStatesSize();
+			}
+		}
+		node.setTableWarnings(new ArrayList<LpdTableWarning>(warnings));
+		int states = node.getProbNode().getStatesSize();
+		int[] column = new int[variables];
+		int now = 0;
+		for (int cell = 0; cell < table.tableSize(); cell += states) {
+			if (cell % 1024 == 0 && cancelled != null && cancelled.getAsBoolean()) {
+				throw new QueryCancelledException();
+			}
+			if (!fits(wanted[now], column)) {
+				now = 0;
+				while (!fits(wanted[now], column)) {
+					now++;
+				}
+			}
+			int from = 0;
+			for (int k = 1; k < variables; k++) {
+				from += column[k] * steps[now][k];
+			}
+			for (int state = 0; state < states; state++) {
+				table.setValue(cell + state, parts[now].getValue(from + state));
+			}
+			for (int k = 1; k < variables && ++column[k] == table.getVariableAt(k).getStatesSize(); k++) {
+				column[k] = 0;
+			}
+		}
+	}
+
+	private static boolean fits(int[] wanted, int[] column) {
+		for (int k = 1; k < wanted.length; k++) {
+			if (wanted[k] >= 0 && wanted[k] != column[k]) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return the table that the node has in this case */
+	private PotentialTable part(SSBNNode node, LinkCase links, SSBNNode part) throws MEBNException, SSBNNodeGeneralException {
+		part.setArguments(new ArrayList<OVInstance>(node.getArgumentsAsList()));
+		part.setUsingDefaultCPT(links.isUsingDefaultDistribution());
+		links.enter(node.getResident().getMFrag());
+		ICompiler compiler = part.getCompiler();
+		try {
+			for (SSBNNode parent : links.getParents()) {
+				part.addParent(parent, false);
+			}
+			if (compiler instanceof Compiler) {
+				((Compiler) compiler).setCancelled(cancelled);
+			}
+			return compiler.generateCPT(part);
+		} catch (unbbayes.prs.mebn.exception.ScriptException e) {
+			throw new unbbayes.prs.mebn.exception.ScriptException(NumberNetwork.text("InLinkCase", links, e.getMessage()));
+		} finally {
+			if (compiler instanceof Compiler) {
+				((Compiler) compiler).setCancelled(null);
+			}
+			links.leave(node.getResident().getMFrag());
+			for (SSBNNode parent : links.getParents()) {
+				parent.getProbNode().removeChildNode(part.getProbNode());
+				parent.removeChildNode(part);
+			}
+		}
+	}
 
 	/**
 	 * Generate the CPT of a note that have a context father. 

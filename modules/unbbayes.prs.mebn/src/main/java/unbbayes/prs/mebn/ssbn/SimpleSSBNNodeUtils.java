@@ -281,10 +281,38 @@ public class SimpleSSBNNodeUtils {
 				}
 				ssbnNode.addParent(parentSSBNNode, false); 
 			}
+			if (simple.getLinkCases() != null && !simple.isWithoutInfluence()) { // else its table is uniform, and a link may have been pruned
+				List<LinkCase> cases = new ArrayList<LinkCase>();
+				for (LinkCases.Case each : simple.getLinkCases()) {
+					cases.add(translate(each));
+				}
+				ssbnNode.setLinkCases(cases);
+			}
 			
 		}
 		
 		return listSSBNNodes; 
+	}
+
+	/** @return one combination of unknown links with the nodes of the network (#4173) */
+	private static LinkCase translate(LinkCases.Case simple) {
+		Map<SSBNNode, String> links = new java.util.LinkedHashMap<SSBNNode, String>();
+		for (Map.Entry<SimpleSSBNNode, unbbayes.prs.mebn.entity.Entity> link : simple.nodes.entrySet()) {
+			links.put(correspondencyMap.get(link.getKey()), link.getValue().getName());
+		}
+		Map<SSBNNode, List<List<OVInstance>>> parents = new java.util.LinkedHashMap<SSBNNode, List<List<OVInstance>>>();
+		for (Map.Entry<SimpleSSBNNode, List<OrdinaryVariable[]>> parent : simple.parents.entrySet()) {
+			List<List<OVInstance>> names = new ArrayList<List<OVInstance>>();
+			for (OrdinaryVariable[] variables : parent.getValue()) {
+				List<OVInstance> arguments = new ArrayList<OVInstance>();
+				for (int i = 0; i < variables.length; i++) {
+					arguments.add(OVInstance.getInstance(variables[i], parent.getKey().getEntityArray()[i]));
+				}
+				names.add(arguments);
+			}
+			parents.put(correspondencyMap.get(parent.getKey()), names);
+		}
+		return new LinkCase(links, parents, simple.instance.isUsingDefaultDistribution());
 	}
 	
 	/**
