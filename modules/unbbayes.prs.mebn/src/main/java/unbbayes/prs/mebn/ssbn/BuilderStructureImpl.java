@@ -457,6 +457,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	private boolean isSearchOpen(SimpleSSBNNode node) {
 		java.util.Set<LinkCases.Link> open = new java.util.LinkedHashSet<LinkCases.Link>();
 		LinkCases.searched(node.getResidentNode().getMFrag(), getArguments(node), kb, this::entities, openLinks, open);
+		LinkCases.removeCovered(open, node.getResidentNode().getMFrag(), getArguments(node), kb, MAX_LINK_CASES);
 		return !open.isEmpty();
 	}
 

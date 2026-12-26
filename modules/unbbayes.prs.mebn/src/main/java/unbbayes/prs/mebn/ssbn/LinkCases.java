@@ -441,6 +441,19 @@ final class LinkCases {
 	}
 
 	/** @return the node of a link that this part of a condition is, or null */
+	static void removeCovered(Set<Link> open, MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, int most) {
+		if (open.isEmpty()) {
+			return;
+		}
+		try {
+			for (Case each : of(mfrag, known, Collections.<Link, Entity>emptyMap(), kb, most)) {
+				open.removeAll(each.links.keySet());
+			}
+		} catch (TooManyException e) {
+			return; // the node is refused for it later
+		}
+	}
+
 	static ResidentNodePointer pointer(NodeFormulaTree part) {
 		if (part.getTypeNode() != EnumType.OPERAND || !(part.getNodeVariable() instanceof ResidentNodePointer)) {
 			return null;

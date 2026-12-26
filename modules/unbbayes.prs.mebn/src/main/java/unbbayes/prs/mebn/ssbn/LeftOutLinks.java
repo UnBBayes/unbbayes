@@ -73,6 +73,7 @@ final class LeftOutLinks {
 			Set<LinkCases.Link> own = new LinkedHashSet<LinkCases.Link>();
 			Map<OrdinaryVariable, String> known = LinkCases.searched(node.getResidentNode().getMFrag(), arguments, kb,
 					type -> entities.computeIfAbsent(type, kb::getEntityByType), isOpen, own);
+			LinkCases.removeCovered(own, node.getResidentNode().getMFrag(), arguments, kb, BuilderStructureImpl.MAX_LINK_CASES);
 			if (own.isEmpty()) {
 				continue;
 			}
