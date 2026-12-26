@@ -95,6 +95,8 @@ public final class Lpd2Compiler {
 		final int[] states = new int[parents.size()];
 		/** the comparisons of numbers that were decided on the way to this place of the distribution */
 		final Map<String, Boolean> decided = new HashMap<String, Boolean>();
+		/** whether a comparison that isn't decided yet has to be, instead of becoming a part of the text */
+		boolean deciding;
 	}
 
 	/** A number in one column: its value or, if it depends on a number that nobody observed, a formula for the core. */
@@ -793,24 +795,57 @@ public final class Lpd2Compiler {
 			@Override
 			public String in(Column column) {
 				String[] when = new String[guards.length];
-				for (int i = 0; i < when.length; i++) {
-					when[i] = guards[i].in(column); // all of them first: writing a body changes the number of the column
+				int certain = guards.length; // the first arm that holds for sure
+				for (int i = 0; i < certain; i++) { // all of them first: writing a body changes the number of the column
+					try {
+						when[i] = guards[i].in(column);
+					} catch (Stop stop) {
+						throw decideOr(stop, column, i);
+					}
+					if (when[i].equals(TRUE)) {
+						certain = i;
+					}
 				}
 				StringBuilder arms = new StringBuilder();
 				Set<String> different = new HashSet<String>();
-				for (int i = 0; i < when.length; i++) {
+				for (int i = 0; i < certain; i++) {
 					if (!when[i].equals(FALSE)) {
-						String text = write(bodies[i], column);
+						String text = body(bodies[i], column, i + 1);
 						different.add(text);
-						if (when[i].equals(TRUE)) {
-							return arms(arms, different, text);
-						}
 						arms.append(when[i]).append(" -> ").append(text).append("; ");
 					}
 				}
-				String text = write(otherwise, column);
+				String text = body(certain < guards.length ? bodies[certain] : otherwise, column, certain);
 				different.add(text);
 				return arms(arms, different, text);
+			}
+
+			private String body(Distribution body, Column column, int asked) {
+				try {
+					return write(body, column);
+				} catch (Stop stop) {
+					throw decideOr(stop, column, asked);
+				}
+			}
+
+			/**
+			 * A body can stop for a case that its condition rules out, such as an average over a set that "any" has found something in (#4180). So the
+			 * comparisons in the conditions up to there are decided first, one by one, and the body is written again for each case that is left.
+			 *
+			 * @param asked how many conditions lead to the place
+			 * @return the stop, if all of them are decided already
+			 */
+			private Stop decideOr(Stop stop, Column column, int asked) {
+				column.number = ++writings;
+				column.deciding = true;
+				try {
+					for (int i = 0; i < asked; i++) {
+						guards[i].in(column);
+					}
+				} finally {
+					column.deciding = false;
+				}
+				return stop;
 			}
 		};
 	}
@@ -1165,25 +1200,32 @@ public final class Lpd2Compiler {
 			Set<String> different = new HashSet<String>();
 			String last = null;
 			if (open.comparison != null) {
-				column.decided.put(open.comparison, true);
-				String yes = write(distribution, column);
-				column.decided.put(open.comparison, false);
-				last = write(distribution, column);
-				column.decided.remove(open.comparison);
+				String yes;
+				try {
+					column.decided.put(open.comparison, true);
+					yes = write(distribution, column);
+					column.decided.put(open.comparison, false);
+					last = write(distribution, column);
+				} finally {
+					column.decided.remove(open.comparison);
+				}
 				different.addAll(Arrays.asList(yes, last));
 				arms.append(open.comparison).append(" -> ").append(yes).append("; ");
 			} else {
 				GroundParent parent = parents.get(open.parent);
-				for (int i = 0; i < parent.states.length; i++) {
-					if (last != null) {
-						arms.append(quoted(parent.inNetwork.getName())).append(" = ").append(quoted(parent.inNetwork.getStateAt(i - 1))).append(" -> ")
-								.append(last).append("; ");
+				try {
+					for (int i = 0; i < parent.states.length; i++) {
+						if (last != null) {
+							arms.append(quoted(parent.inNetwork.getName())).append(" = ").append(quoted(parent.inNetwork.getStateAt(i - 1))).append(" -> ")
+									.append(last).append("; ");
+						}
+						column.states[open.parent] = i;
+						last = write(distribution, column);
+						different.add(last);
 					}
-					column.states[open.parent] = i;
-					last = write(distribution, column);
-					different.add(last);
+				} finally {
+					column.states[open.parent] = OPEN;
 				}
-				column.states[open.parent] = OPEN;
 			}
 			return arms(arms, different, last);
 		}
@@ -1497,6 +1539,12 @@ public final class Lpd2Compiler {
 			return members.length > 0 && Arrays.asList(where).stream().allMatch(each -> each == null);
 		}
 
+		/** @return whether each member is a parent with whole numbers */
+		boolean isWhole() {
+			return Arrays.asList(members).stream()
+					.allMatch(each -> each instanceof NumberParent && parents.get(((NumberParent) each).place).number().getType().isWhole());
+		}
+
 		@Override
 		double known(List<Formula> values) {
 			double best = values.get(0).value;
@@ -1716,6 +1764,11 @@ public final class Lpd2Compiler {
 			return compare(right, mirrored(op), left);
 		}
 		boolean equality = op == Comparison.EQUAL || op == Comparison.NOT_EQUAL;
+		if (constant != null && left instanceof Extreme && equality && ((Extreme) left).isCertain() && ((Extreme) left).isWhole()) {
+			boolean same = op == Comparison.EQUAL; // then the comparisons are those of the members, as for the other operators
+			return new Joined(!same, compare(left, same ? Comparison.AT_LEAST : Comparison.GREATER, right),
+					compare(left, same ? Comparison.AT_MOST : Comparison.LESS, right));
+		}
 		if (constant != null && left instanceof Extreme && !equality && ((Extreme) left).isCertain()) {
 			Num[] members = ((Extreme) left).members;
 			Test[] tests = new Test[members.length];
@@ -1751,14 +1804,35 @@ public final class Lpd2Compiler {
 				if (a.isKnown() && b.isKnown()) {
 					return numbers(x -> a.value, op, x -> b.value).at(column) ? TRUE : FALSE;
 				}
-				return decided(a + " " + op.symbol + " " + b, column);
+				Boolean opposite = column.decided.get(a + " " + opposite(op).symbol + " " + b);
+				return opposite != null ? opposite ? FALSE : TRUE : decided(a + " " + op.symbol + " " + b, column);
 			}
 		};
 	}
 
 	private static String decided(String comparison, Column column) {
 		Boolean known = column.decided.get(comparison);
+		if (known == null && column.deciding) {
+			throw new Undecided(OPEN, comparison);
+		}
 		return known == null ? comparison : known ? TRUE : FALSE;
+	}
+
+	private static Comparison opposite(Comparison op) {
+		switch (op) {
+		case LESS:
+			return Comparison.AT_LEAST;
+		case AT_MOST:
+			return Comparison.GREATER;
+		case GREATER:
+			return Comparison.AT_MOST;
+		case AT_LEAST:
+			return Comparison.LESS;
+		case EQUAL:
+			return Comparison.NOT_EQUAL;
+		default:
+			return Comparison.EQUAL;
+		}
 	}
 
 	private static unbbayes.prs.bn.numeric.Comparison core(Comparison op) {
@@ -1784,6 +1858,9 @@ public final class Lpd2Compiler {
 			return op;
 		}
 	}
+
+	/** the comparisons with constants, by their text */
+	private final Map<String, Range> ranges = new HashMap<String, Range>();
 
 	/** Whether a number that nobody observed is on one side of a constant. */
 	private final class Range implements Test {
@@ -1823,7 +1900,64 @@ public final class Lpd2Compiler {
 			if (parent.ranges != null) {
 				return at(column) ? TRUE : FALSE;
 			}
-			return decided(quoted(parent.inNetwork.getName()) + " " + op.symbol + " " + Formula.of(constant), column);
+			String comparison = quoted(parent.inNetwork.getName()) + " " + op.symbol + " " + Formula.of(constant);
+			ranges.put(comparison, this);
+			Boolean implied = implied(column);
+			return implied == null ? decided(comparison, column) : implied ? TRUE : FALSE;
+		}
+
+		/** @return what the type and the comparisons that are decided already say about this one, such as "above 3" about "at most 2"; null for nothing */
+		private Boolean implied(Column column) {
+			NumericType type = parents.get(place).number().getType();
+			double from = type.getLow(); // the number is at least this
+			double to = type.isWhole() ? type.getHigh() + 1 : type.getHigh(); // and below this; for a real number, the limit itself has no probability
+			Set<Double> not = new HashSet<Double>(); // only whole numbers are compared with "=" here
+			for (Map.Entry<String, Boolean> each : column.decided.entrySet()) {
+				Range other = ranges.get(each.getKey());
+				if (other == null || other.place != place) {
+					continue;
+				}
+				if (other.isEquality()) {
+					if (each.getValue() == (other.op == Comparison.EQUAL)) {
+						from = Math.max(from, other.constant);
+						to = Math.min(to, other.constant + 1);
+					} else {
+						not.add(other.constant);
+					}
+				} else if (each.getValue() == other.isAbove()) {
+					from = Math.max(from, other.limit());
+				} else {
+					to = Math.min(to, other.limit());
+				}
+			}
+			while (from < to && not.contains(from)) {
+				from++;
+			}
+			while (from < to && not.contains(to - 1)) {
+				to--;
+			}
+			if (isEquality()) {
+				if (not.contains(constant)) {
+					return op != Comparison.EQUAL;
+				}
+				boolean same = from >= constant && to <= constant + 1;
+				return same || from > constant || to <= constant ? (Boolean) (same == (op == Comparison.EQUAL)) : null;
+			}
+			return from >= limit() ? (Boolean) isAbove() : to <= limit() ? (Boolean) !isAbove() : null;
+		}
+
+		private boolean isEquality() {
+			return op == Comparison.EQUAL || op == Comparison.NOT_EQUAL;
+		}
+
+		private boolean isAbove() {
+			return op == Comparison.GREATER || op == Comparison.AT_LEAST;
+		}
+
+		/** @return the first number on the upper side */
+		private double limit() {
+			return !parents.get(place).number().getType().isWhole() ? constant
+					: op == Comparison.GREATER || op == Comparison.AT_MOST ? Math.floor(constant) + 1 : Math.ceil(constant);
 		}
 	}
 

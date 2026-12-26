@@ -220,6 +220,7 @@ nav:
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.54.0.md
               - pt/novidades/4.53.0.md
               - pt/novidades/4.52.0.md
               - pt/novidades/4.51.1.md
@@ -383,6 +384,7 @@ nav:
       - Design deep dives:
           - The action layer: research/design/action-layer.md
           - Numbers in a MEBN model: research/design/mebn-numeric-nodes.md
+          - Unknown links in a MEBN model: research/design/mebn-unknown-links.md
       - "Template: design deep dive": research/template-design.md
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
@@ -405,6 +407,7 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.54.0.md
           - project/whats-new/4.53.0.md
           - project/whats-new/4.52.0.md
           - project/whats-new/4.51.1.md

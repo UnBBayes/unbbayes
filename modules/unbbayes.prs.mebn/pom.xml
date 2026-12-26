@@ -330,7 +330,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core, because the pages that it checks are this checkout's. The release profile excludes exactly this artifact. -->
-			<version>4.54.0-SNAPSHOT</version>
+			<version>4.55.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
