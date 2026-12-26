@@ -1,92 +1,78 @@
 # Novidades: versão {{core}}
 
-O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.52.2 (dezembro de 2026). Baixe-o na
+O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.53.0 (dezembro de 2026). Baixe-o na
 [página da versão {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
 e siga [Instalar e executar](../instalar.md). As versões anteriores têm página própria, na lista de
 [Novidades](index.md).
 
-![Uma rede compilada na versão {{core}}: a temperatura observada é de 88 °C, e a chance de defeito agora é de cerca de 37%](../../assets/whats-new/{{core}}/after-pt/light/88-degrees.png#only-light)
-![Uma rede compilada na versão {{core}}: a temperatura observada é de 88 °C, e a chance de defeito agora é de cerca de 37%](../../assets/whats-new/{{core}}/after-pt/dark/88-degrees.png#only-dark)
+![A janela da rede na versão {{core}} depois de Compilar: o exame positivo vem do arquivo do Netica, e a chance de gripe é de 15,38%](../../assets/whats-new/{{core}}/after-pt/light/netica-evidence.png#only-light)
+![A janela da rede na versão {{core}} depois de Compilar: o exame positivo vem do arquivo do Netica, e a chance de gripe é de 15,38%](../../assets/whats-new/{{core}}/after-pt/dark/netica-evidence.png#only-dark)
 
 *In English: [What's new in {{core}}](../../project/whats-new/{{core}}.md).*
 
 ## O que mudou
 
-Um nó agora pode ser um número, por exemplo uma temperatura, e você não precisa mais dividi-lo em estados à mão. Diagramas de
-influência com decisões ainda em aberto dão os números certos, e por isso **algumas respostas deles mudam**.
+Arquivos do Netica (`.dne`) dão as respostas certas. O UnBBayes agora insere as evidências com que um arquivo assim foi
+salvo, e não usa mais um resultado salvo como tabela. Por isso **algumas respostas mudam**.
 
 ## Confira o seu trabalho
 
-- **Diagramas de influência:** com várias decisões, ou com evidências enquanto uma decisão está em aberto, compile de novo e
-  veja as utilidades esperadas. Antes elas podiam estar erradas, também sem nenhuma mensagem.
-- **Novas probabilidades em um nó** (*Use soft evidence instead of likelihood evidence*): com vários nós assim, ou com outra
-  evidência informada depois, as respostas mudam. Os nós agora terminam nos números que você digitou.
-- **Arquivos do Netica (`.dne`) com faixas de números** (`levels`): se um nó também tem nomes para os estados, ou um
-  limite escrito como `1e+06`, abra de novo o arquivo original e veja os nós abaixo dele. Antes, as respostas deles podiam
-  estar erradas, sem nenhuma mensagem. Uma rede que você salvou de um arquivo assim em outro formato continua com a tabela
-  errada (#4118).
-- **Arquivos salvos depois de uma evidência de verossimilhança:** procure nós com nome `V_…` e exclua-os. As versões
-  anteriores podiam gravá-los no arquivo (#3972).
-- **Programas Java que compilam a mesma rede de novo** depois de uma evidência de verossimilhança: confira as respostas
-  (#3967).
+- **Arquivos do Netica (`.dne`) com um nó sem tabela:** abra de novo o arquivo original. As versões anteriores usavam
+  como tabela o resultado que o Netica tinha salvado junto do nó (`belief`), sem nenhuma mensagem, e as respostas podiam
+  estar erradas. Uma rede que você salvou de um arquivo assim com uma versão anterior continua com a tabela errada,
+  também como `.dne`. Comece de novo do arquivo que o Netica salvou (#4140).
+- **Um nó assim com uma equação:** o UnBBayes não lê equações. Uma mensagem diz qual é o nó, e você preenche a tabela
+  dele (#4140).
+- **Arquivos do Netica salvos com evidências:** agora o primeiro **Compilar** as insere, e por isso os números não são
+  os da 4.53.0. Para ver os números sem evidências, use **Desfazer** ou **Reiniciar** (#4119).
 
 ## Novo
 
-- **Um nó pode ser um número** (#2804). *Valores*, ao lado do nome, transforma um nó com estados em um número, e o contrário.
-  Você diz como ele se distribui com uma média e um desvio padrão, uma linha para cada caso, e uma fórmula pode usar os
-  números acima dele. Depois de **Compilar**, o cartão mostra uma curva e a média. Siga o tutorial
-  [Montar uma rede com um número](../nos-numericos-na-janela.md) ou leia o guia, [Nós numéricos](../nos-numericos.md).
-- **Informe o que você mediu** (#2804). Dê um duplo clique em um número na janela compilada e diga que ele é 88, ou que está
-  entre 80 e 92. O sinal ≈ aparece onde uma resposta é próxima e não exata.
-- **Um exemplo para começar** (#3600). **Arquivo > Abrir exemplo** tem *Temperatura de uma máquina*, a rede do tutorial.
-- **Desfazer na janela compilada** (#2804). **Desfazer** e **Refazer** também valem para as mudanças das evidências.
-- **As tabelas calculadas continuam certas enquanto você edita** (#3483). Se você renomeia um estado ou inverte um arco, as
-  tabelas que dependem dele são calculadas de novo no mesmo passo, ou a janela recusa a mudança e diz por quê.
-- **Só a árvore de junção calcula um número** (#3847). Os outros algoritmos recusam uma rede assim com uma mensagem.
-- **Uma rede aprendida de um arquivo guarda uma nota sobre isso** (#3408): os nomes das colunas e um número aleatório, nunca o
-  nome do arquivo nem os dados.
+- **As evidências de um arquivo do Netica contam** (#4119). O primeiro **Compilar** depois de abrir insere os estados,
+  as opções de decisões, as verossimilhanças e os valores medidos com que o arquivo foi salvo. A linha abaixo da rede
+  diz quantas são. Depois disso elas são como qualquer outra evidência: **Desfazer** e **Reiniciar** as retiram. O guia
+  lista as formas: [Netica DNE](../referencia-formatos.md#netica-dne).
+- **Mais arquivos do Netica abrem** (#4119): nós feitos a partir de modelos, estados que só têm números, as linhas de um
+  nó em qualquer ordem, e `@imposs` e `@undef` em uma tabela.
+- **Decisões que não dependem uma da outra** (#4120). Um diagrama de influência não precisa mais de um arco entre duas
+  decisões quando a ordem delas não faz diferença. Quando pode fazer, a mensagem diz quais são as duas decisões e qual
+  arco dá a ordem.
+- **O modo texto mostra as mensagens sobre o arquivo** ao lado da saída, no fluxo de erros (#4119).
 
 ## Corrigido
 
-- **Diagramas de influência com várias decisões** (#3531, #3528, #3520, #3490, #3488). Uma utilidade podia ficar de fora, uma
-  opção impossível podia parecer a melhor, e as probabilidades de um nó podiam somar menos de 100%. Quando um número ainda não
-  pode estar certo, a janela mostra `?` e diz o que fazer.
-- **Arquivos do Netica cujos nós têm nomes e faixas de números** abrem com os estados certos (#4118). Cada estado entrava
-  duas vezes, e os nós abaixo podiam mostrar respostas erradas. Uma mensagem agora diz que as faixas ficam de fora, e
-  outra diz em quais nós o arquivo tem evidências que o UnBBayes não lê.
-- **Você pode descartar uma opção de uma decisão** e deixar as outras em aberto (#3675). Uma utilidade sem ligação com uma
-  decisão agora conta (#3491).
-- **Novas probabilidades em vários nós** terminam nos números que você digitou, também depois que outra evidência muda (#3494,
-  #3804). Se nenhuma probabilidade serve para todos, uma mensagem diz quais são.
-- **Acrescentar ou remover um estado ou uma opção** mantém os números das tabelas abaixo (#4015).
-- **De volta ao modo de edição, o painel mostra o nó selecionado** (#4084). O nome de um nó podia aparecer sobre a tabela de
-  outro, e os números digitados mudavam o nó errado.
-- **O teclado fica onde você digita** quando a área de desenho abaixo rola ou muda de altura (#4130). Ele ia para a área de
-  desenho, e a próxima tecla *Backspace* ou *Delete* excluía o nó selecionado.
-- **O nó que a evidência de verossimilhança acrescenta** some no modo de edição e nunca é salvo (#3972).
-- **A versão mais nova de um plug-in é carregada,** em qualquer das pastas de plug-ins (#3421).
-- **Os limites** mudam junto com as probabilidades, ao propagar as evidências (#2867).
-- **Redes com um nó que tem muitos filhos** compilam mais rápido (#2617).
+- **Um nó do Netica sem tabela** recebe a mesma probabilidade para cada estado, como no Netica, e uma mensagem diz qual
+  é o nó (#4140).
+- **Uma tabela do Netica com valores de menos ou de mais** é recusada, e a mensagem diz o nó e a linha (#4119). Antes, o
+  arquivo abria com zeros na tabela, ou terminava em um erro do Java.
+- **As mensagens sobre arquivos do Netica** também estão em português (#4119).
 
 ## Para desenvolvedores
 
-- **No Maven Central pouco depois desta versão:** `org.unbbayes:unbbayes:{{core}}`.
-- O pacote novo `unbbayes.prs.bn.numeric` tem os tipos, as distribuições e as fórmulas dos nós numéricos (#2803). Veja
-  [Perguntar sobre um número com a API](../nos-numericos-api.md).
-- Um algoritmo diz com `IInferenceAlgorithm.canCalculateDistributions()` se está certo para uma rede com um número. O padrão
-  é `false` (#3847).
-- `JunctionTreeAlgorithm.run()` remove os nós que a evidência de verossimilhança acrescentou, então não é mais preciso chamar
-  antes `clearVirtualNodes()` (#3967).
-- Com `JeffreyRuleLikelihoodExtractor`, `propagate()` ajusta juntas as novas probabilidades de todos os nós, e lança
-  `NewProbabilitiesException` se elas não servem (#3494).
-- A ação nova `set_distribution` faz de um nó um número (#2803). Os assistentes de IA a recebem com a próxima versão do
-  servidor MCP.
+- `BaseIO.getEvidence()` dá as evidências que o último arquivo tem junto da rede. O leitor não insere nada: chame
+  `FileEvidence.enter(network)` depois de compilar a rede, e então `propagate()` (#4119).
+- `LoadWarning.DNE_PROBS_MISSING` agora é um só aviso para todos os nós sem tabela, com outros argumentos.
+  `DNE_EQUATION_ONLY` e `DNE_PROBS_UNDEFINED` são novos (#4140, #4119).
+- `unbbayes.prs.id.DecisionOrder` dá a ordem das decisões, ou as duas cuja ordem falta (#4120).
+- **Para diagramas de influência, chame `JunctionTreeAlgorithm.run()`.** O método obsoleto
+  `ProbabilisticNetwork.compile()` pode dar utilidades esperadas erradas, sem nenhuma mensagem (#4148).
 
 Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEASE.txt) (em inglês).
 
 ## Limites conhecidos
 
-- **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao {{core}} abre um arquivo com números como uma rede
+- **Arquivos do Netica que não abrem,** cada um com uma mensagem: uma rede ao longo do tempo (`delays`, #1178), um
+  número sem faixas, uma tabela com mais de 10 milhões de valores, e mais de 10.000 estados sem nome (`numstates`)
+  (#4119).
+- **Quem insere as evidências de um arquivo do Netica:** a janela da rede. Os clientes MCP as recebem com a próxima
+  versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
+- **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela
+  então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
+- **MEBN, quando não se sabe a qual objeto algo está ligado,** por exemplo o destino de um voo: o MEBN trata todos os
+  candidatos como igualmente prováveis, mesmo que o modelo diga outra coisa, e pode não contar o que foi observado
+  depois da ligação. Essas respostas podem estar erradas, sem nenhuma mensagem. Se você sabe qual é a ligação, insira-a
+  como evidência (#4172).
+- **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede
   com estados, e perde os números se o salvar.
 - **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam
   uma rede com um número, ao contrário dos outros algoritmos. Elas escrevem um número como o passo de cálculo em que ele
