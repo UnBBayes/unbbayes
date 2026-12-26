@@ -57,8 +57,8 @@ public class LoadWarning implements Serializable {
 	 * Arguments: node, kind. */
 	public static final String DNE_KIND_READ_AS_CHANCE = "dne.kind.readAsChance";
 
-	/** {@link #getCode()}: a chance node of a .dne file has no "probs", its table is not filled in (#120).
-	 * Arguments: node. */
+	/** {@link #getCode()}: chance nodes of a .dne file have no table: their states got equal probabilities (#120, #4140).
+	 * Arguments: number of nodes, the nodes (joined), how many of them have an equation, those nodes (joined). */
 	public static final String DNE_PROBS_MISSING = "dne.probs.missing";
 
 	/** {@link #getCode()}: nodes of a .dne file have names for their states and also number ranges ("levels"): the names are used (#4118).

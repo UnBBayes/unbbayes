@@ -76,7 +76,7 @@ opens with this one:
 |---|---|
 | `.net` | Hugin's own declarations (`HR_...`) were left out; a table is empty; a hierarchy or a quote written by an older version was repaired or cut |
 | `.xml` | the file was read as another version than the one it declares |
-| `.dne` | a `user` block or a solved decision's policy was left out; a node has no `probs`; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know; a node has names for its states and also number ranges (`levels`), and the ranges were left out; a node has `evidence`, which isn't read |
+| `.dne` | a `user` block or a solved decision's policy was left out; a node has no table, so its states are equally likely; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know; a node has names for its states and also number ranges (`levels`), and the ranges were left out; a node has `evidence`, which isn't read |
 
 A table reported as empty has to be filled in before you compile the network.
 
@@ -151,6 +151,9 @@ with decision and utility nodes. The rest is ignored, for example comments, font
   `constant`, and are saved that way in every format.
 - **Number ranges** (`levels`) become the states of a node with `discrete = FALSE` that has no names for its states, for
   example `0To2`. If the node has names, they are used and the ranges are left out, with a message.
+- **A node without `probs` and `functable`** gets the same probability for every state, as in Netica, and a message names it.
+  Its `belief` isn't used: it is the result that Netica last showed, with the evidence of that moment. An `equation` isn't
+  read either, so fill in the table of such a node.
 - **Evidence isn't read.** A message names the nodes that have some.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.

@@ -35,8 +35,9 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 		{"dne.kind.readAsChance", "O nó {0} tem kind = {1}, que o UnBBayes não conhece (versões antigas do"
 				+ " Netica gravam ASSUME): foi carregado como nó de probabilidade, e salvar o arquivo o grava"
 				+ " assim (kind = NATURE)."},
-		{"dne.probs.missing", "O nó {0} não tem tabela de probabilidades no arquivo (sem \"probs\"): sua"
-				+ " tabela ficou vazia, preencha-a antes de compilar a rede."},
+		{"dne.probs.missing", "O arquivo não tem tabela de probabilidades para {0,choice,1#o nó {1}|1<{0} nós: {1}}. Como no"
+				+ " Netica, todos os estados de um nó assim são igualmente prováveis.{2,choice,0#|0< O UnBBayes não lê equações, então"
+				+ " preencha a tabela de {3} antes de usar as respostas.}"},
 		{"dne.ranges.leftOut", "{0,choice,1#O nó {1} tem nomes para os estados e também faixas de números.|1<{0} nós têm nomes para"
 				+ " os estados e também faixas de números: {1}.} O UnBBayes usa os nomes e deixa as faixas de fora. Salvar o arquivo"
 				+ " não as grava.{2,choice,0#|0< O número de nomes e o número de faixas são diferentes em: {3}.}"},

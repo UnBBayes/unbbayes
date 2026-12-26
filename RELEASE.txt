@@ -7,9 +7,11 @@ Number	Request ID	Summary
 
 BUG LIST
 Number	Request ID	Summary
+1	4140		A Netica file (.dne) with a node without a probability table gives the right answers. Such a node gets the same probability for every state, as in Netica, and a message names it. Before, UnBBayes took the result that Netica had saved beside it ("belief") as its table. If the file was saved with evidence, that evidence then counted twice once you entered it, without a message. All earlier versions are affected. Open such a file again from the original: a network that was saved from it with an earlier version keeps the wrong table. If the node has an equation, the message asks you to fill in its table, because UnBBayes doesn't read equations.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
+1	4140		LoadWarning.DNE_PROBS_MISSING is now one warning for all nodes of the file without a table, and its arguments are new: the number of nodes, their names, how many of them have an equation, and the names of those.
 
 UNBBAYES VERSION 4.53.0
 -----------------------------
