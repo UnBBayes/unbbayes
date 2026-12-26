@@ -8,6 +8,9 @@
 	</properties>
 	<body>
 	
+		<release version="4.54.0" date="unreleased" description="Changes after 4.53.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		</release>
+
 		<release version="4.53.0" date="unreleased" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="update" issue="2617">
 				Plug-in MEBN 1.24.0: a query with many findings is faster, because comparing names that aren't numbers no longer raises an error inside each time. (2617)
