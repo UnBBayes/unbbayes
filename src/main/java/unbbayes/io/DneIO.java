@@ -112,6 +112,15 @@ public class DneIO implements BaseIO {
 	/** Line of the first skipped block of each kind of {@link #nodesWithIgnoredBlocks} (#120). */
 	private Map<String, Integer> ignoredBlockLines = new HashMap<String, Integer>();
 
+	/** Nodes with names and also number ranges, whose ranges were left out (#4118), and those with another number of names than ranges. */
+	private final List<String> nodesWithRangesLeftOut = new ArrayList<String>();
+	private final List<String> nodesWithOtherCount = new ArrayList<String>();
+	private int rangesLine;
+
+	/** Nodes whose evidence was left out (#4118). */
+	private final List<String> nodesWithEvidence = new ArrayList<String>();
+	private int evidenceLine;
+
 	/** Line of the "node" declaration being loaded, for its warnings (#120). */
 	private int nodeDeclarationLine = 0;
 	
@@ -259,6 +268,9 @@ public class DneIO implements BaseIO {
 		this.fileExplanationRGB = null;
 		this.nodesWithIgnoredBlocks.clear();
 		this.ignoredBlockLines.clear();
+		this.nodesWithRangesLeftOut.clear();
+		this.nodesWithOtherCount.clear();
+		this.nodesWithEvidence.clear();
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
 		this.lineno = 1;
 		Reader r = new StringReader(this.normalizeStrings(this.readText(input)));
@@ -325,6 +337,7 @@ public class DneIO implements BaseIO {
 		ProbabilisticNode.setNetworkColors(net, this.fileDescriptionRGB, this.fileExplanationRGB);
 		
 		this.reportIgnoredBlocks();
+		this.reportLeftOut();
 	}	
 
 	/**
@@ -358,6 +371,21 @@ public class DneIO implements BaseIO {
 			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_BLOCK_IGNORED,
 					(nodes.size() == 1) ? nodes.get(0) : null, (line == null) ? 0 : line.intValue(),
 					kind, nodes.size(), String.join(", ", nodes), kind.equals("user") ? 1 : 0));
+		}
+	}
+
+	/** Adds one warning for all nodes whose number ranges were left out, and one for all whose evidence was (#4118). */
+	private void reportLeftOut() {
+		int ranges = this.nodesWithRangesLeftOut.size();
+		if (ranges > 0) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_RANGES_LEFT_OUT, ranges == 1 ? this.nodesWithRangesLeftOut.get(0) : null,
+					this.rangesLine, ranges, String.join(", ", this.nodesWithRangesLeftOut), this.nodesWithOtherCount.size(),
+					String.join(", ", this.nodesWithOtherCount)));
+		}
+		int evidence = this.nodesWithEvidence.size();
+		if (evidence > 0) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_LEFT_OUT, evidence == 1 ? this.nodesWithEvidence.get(0) : null,
+					this.evidenceLine, evidence, String.join(", ", this.nodesWithEvidence)));
 		}
 	}
 
@@ -643,6 +671,7 @@ public class DneIO implements BaseIO {
 		st.wordChars('\u00A0', '\u00FF'); // characters with accents
 		st.wordChars('_', '_');
 		st.wordChars('-', '-');
+		st.wordChars('+', '+'); // Netica writes 1e+006 (#4118)
 		st.wordChars('0', '9');
 		st.wordChars('.', '.');
 		st.wordChars('%', '%');
@@ -982,6 +1011,13 @@ public class DneIO implements BaseIO {
 		List<String> stateIds = null;
 		List<String> stateTitles = null;
 		
+		// the limits of "levels", which are the states only if the node has no names (#4118). They wait until the parents or the
+		// table, which need the states; names that come after the parents take the place of the ranges.
+		List<String> limits = new ArrayList<String>();
+		int limitsLine = 0;
+		int rangeStates = 0;	// how many states are ranges
+		boolean isTableOfRanges = false;	// if true, the table was read with them, so names come too late
+		
 		// the words of the current attribute that is not read, e.g. "user U1" before a block (#116)
 		List<String> ignoredWords = new ArrayList<String>();
 		
@@ -1012,6 +1048,11 @@ public class DneIO implements BaseIO {
 				ignoredWords.clear();
 				this.skipBlock(st, node.getName());
 				continue;
+			}
+			boolean isTable = st.sval.equals("probs") || st.sval.equals("functable") || st.sval.equals("belief");
+			if ((isTable || st.sval.equals("parents")) && !isStateHandled.isPresent() && !isDiscreteNode) {
+				rangeStates = (rangeStates == 0) ? appendRanges(node, limits) : rangeStates;
+				isTableOfRanges |= isTable && rangeStates > 0 && node.getType() != Node.DECISION_NODE_TYPE;
 			}
 			if (st.sval.equals("whenchanged")) {
 				// ignore
@@ -1059,20 +1100,25 @@ public class DneIO implements BaseIO {
 						isStateHandled = Optional.of(false);
 					}
 				}
+				if (isToUpdateNode && isTableOfRanges) {
+					throw new LoadException(ERROR_NET + " l." + getLine(st) + ": the states of node " + node.getName()
+							+ " must be declared before its table");
+				}
 				int numStates = 0;
+				int named = 0;	// how many states of the node have a name
 				// read states until we find ';'
 				// getNext shall not skip ',' and ';'
 				String lastStateBeforeSplitter = null; // last state read until ','
 				for (int token = getNext(st, ',',';'); token != ';'; token = getNext(st, ',', ';')) {
 					if (token == ',') {
 						if (lastStateBeforeSplitter == null && isToUpdateNode) {
-							node.appendState("unknownState" + numStates);
+							nameState(node, named++, rangeStates, "unknownState" + numStates);
 						}
 						entries.add(lastStateBeforeSplitter);
 						lastStateBeforeSplitter = null;
 					} else {
 						if (isToUpdateNode) {
-							node.appendState(st.sval);
+							nameState(node, named++, rangeStates, st.sval);
 						}
 						lastStateBeforeSplitter = st.sval;
 					}
@@ -1082,6 +1128,12 @@ public class DneIO implements BaseIO {
 					throw new IOException("Found node with 0 states: " + node);
 				}
 				entries.add(lastStateBeforeSplitter);
+				if (isToUpdateNode) {
+					for (; rangeStates > named; rangeStates--) {
+						node.removeLastState();
+					}
+					rangeStates = 0;
+				}
 				if (numStates == 1 && isToUpdateNode) {
 					// nodes with only 1 state is actually a constant
 					// (not if the list is ignored: "statetitles" with 1 entry after 2 "states" (#116))
@@ -1108,19 +1160,27 @@ public class DneIO implements BaseIO {
 				}
 				// If continuous, but in a discrete way
 			} else if (st.sval.equals("levels")) {
-				getNext(st);
-				if (!isDiscreteNode) {
-					String stateBeginValue = st.sval;
-					while (getNext(st) != ';') {
-						node.appendState(stateBeginValue + "To" + st.sval);
-						stateBeginValue = st.sval;
+				limitsLine = getLine(st);
+				limits.clear();
+				while (getNext(st) != ';') {
+					limits.add(st.sval);
+				}
+				if (isDiscreteNode && isToAppendLevelsToState()) {
+					limits.forEach(node::appendState);
+					limits.clear();
+				}
+			} else if (st.sval.equals("evidence") && ignoredWords.isEmpty()) { // not a name in another attribute, such as "inputs"
+				// UnBBayes doesn't set the evidence of a file yet, so it says so (#4118)
+				int line = getLine(st);
+				boolean isThere = false;
+				while (getNext(st) != ';') {
+					isThere = true;
+				}
+				if (isThere) {
+					if (this.nodesWithEvidence.isEmpty()) {
+						this.evidenceLine = line;
 					}
-				} else {
-					do {
-						if (isToAppendLevelsToState()) {
-							node.appendState(st.sval);
-						}
-					} while (getNext(st) != ';');
+					this.nodesWithEvidence.add(node.getName());
 				}
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
@@ -1260,6 +1320,13 @@ public class DneIO implements BaseIO {
 				getNext(st);
 			}
 		}
+		if (!isStateHandled.isPresent()) {
+			if (rangeStates == 0 && !isDiscreteNode) {
+				appendRanges(node, limits);
+			}
+		} else {
+			checkRangesLeftOut(node, stateIds != null ? stateIds.size() : stateTitles.size(), limits, limitsLine);
+		}
 		if (stateIds != null && stateTitles != null) {
 			// after the whole node, because a "functable" names the states by their identifiers
 			this.applyStateTitles(node, stateIds, stateTitles, stateTitlesLine);
@@ -1279,6 +1346,41 @@ public class DneIO implements BaseIO {
 		net.addNode(node);
 	}
 	
+	/** Makes a state of each range between two limits. @return how many */
+	private static int appendRanges(Node node, List<String> limits) {
+		for (int i = 1; i < limits.size(); i++) {
+			node.appendState(limits.get(i - 1) + "To" + limits.get(i));
+		}
+		return Math.max(0, limits.size() - 1);
+	}
+
+	/** Gives the name to the state at the index if that one is still a range, else adds a state with this name. */
+	private static void nameState(Node node, int index, int rangeStates, String name) {
+		if (index < rangeStates) {
+			node.setStateAt(name, index);
+		} else {
+			node.appendState(name);
+		}
+	}
+
+	/**
+	 * Remembers a node with names whose number ranges aren't used, for {@link #reportLeftOut()}. A discrete node has a value for
+	 * each state there, not ranges; but one more limit than names can only be ranges, also without "discrete = FALSE".
+	 */
+	private void checkRangesLeftOut(Node node, int names, List<String> limits, int line) {
+		int ranges = limits.size() - 1;
+		if (ranges < 1 || isDiscreteNode && ranges != names) {
+			return;
+		}
+		if (this.nodesWithRangesLeftOut.isEmpty()) {
+			this.rangesLine = line;
+		}
+		this.nodesWithRangesLeftOut.add(node.getName());
+		if (ranges != names) {
+			this.nodesWithOtherCount.add(node.getName());
+		}
+	}
+
 	/**
 	 * Names the states of a node that has both "states" and "statetitles" (issue #113): a state is
 	 * named by its title, as when there is no "states" line (so the names UnBBayes writes in

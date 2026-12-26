@@ -45,6 +45,8 @@ Number	Request ID	Summary
 24	3421		The newest version of a plug-in loads, whether it is in plugins/ or in ~/.unbbayes/plugins. Before, somebody who put a new version into their own folder and left an older one there, or in plugins/, could keep the older one, and only the console said so. If the newest copy can't be used, for example because it needs a newer UnBBayes, the newest one that can be used loads, and the notice at start-up says which one and why.
 25	2804		Links, such as "All examples..." on the start screen, are easier to read, in the light and the dark theme: their blue now has a contrast of at least 4.5 to 1.
 26	4084		Back in edit mode after Compile, the panel shows the node that is selected. Before, if another node was clicked in the compiled window, its name stood above the table of the node from before, so numbers typed there changed the wrong node. Clicking the node again didn't help.
+27	4118		A Netica file (.dne) whose node has both names for its states and number ranges opens with the right states and answers. Before, such a node got its states twice, and the answers of the nodes below it could be wrong, without a warning. All earlier versions are affected: 4.52.2 and 4.49.0 were tried, and the fault is probably there since 2009. Open such a file again from the original: a network that was saved from it in another format keeps the wrong table. A message names the nodes whose ranges are left out. Limits such as 1e+06 are read as one number; before, the + cut them in two. So a node with ranges only could also get too many states, and the answers of the nodes below it could be wrong.
+28	4118		When a Netica file has evidence, a message names its nodes. UnBBayes doesn't read this evidence, and it didn't say so.
 
 KNOWN LIMITS
 - 2803: an UnBBayes before 4.53.0 opens a file with numbers as a network with states, and loses the numbers if it saves it.
@@ -72,6 +74,7 @@ Number	Request ID	Summary
 13	4015		removeLastState() of ProbabilisticNode and DecisionNode no longer averages the tables of the children: the columns that are left keep their numbers. appendState(String) of DecisionNode, and of ProbabilisticNode above a payoff, keeps the numbers too and gives the new columns the average of the others. setKeepOriginalCPTonAppendState(boolean) has no effect any more.
 14	3972		NetIO, XMLBIFIO, DneIO and LibDAIFactorGraphIO leave out the nodes that likelihood evidence added to the network. New: SingleEntityNetwork.isEvidenceNode(INode), SingleEntityNetwork.getOwnNodes(), and NetIO.setToSaveEvidenceNodes(true) for a copy that has to keep the evidence. JunctionTreeOptionPanel no longer shows getRemoveVirtualNodeCheckBox(), which is always selected, and its getClearVirtualNodesAncestorListener() is null unless a subclass sets one.
 15	2867		EvidenceTree.addUpdateListener no longer runs its listeners when a double-click sets a finding, only when the beliefs are updated.
+16	4118		New: LoadWarning has the codes DNE_RANGES_LEFT_OUT and DNE_EVIDENCE_LEFT_OUT.
 
 UNBBAYES VERSION 4.52.2
 -----------------------------

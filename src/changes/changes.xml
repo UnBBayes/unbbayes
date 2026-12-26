@@ -444,6 +444,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="3483">
 				The network window keeps calculated tables up to date after each edit, or refuses the edit and says why. (3483)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4118">
+				A Netica file whose node has state names and number ranges opens with the right states and answers; a message names the ranges and the evidence that are left out. (4118)
+			</action>
 		</release>
 		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3938">
