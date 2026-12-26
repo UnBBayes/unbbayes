@@ -119,7 +119,7 @@ public class ModeSizeTest {
 				rows[i] = node(net, "Row" + i, r);
 				PotentialTable t = rows[i].getProbabilityFunction();
 				for (int v = 0; v < r; v++) {
-					t.setValue(v, 1f / r);
+					t.setValue(v, (float) prior(v, r));
 				}
 			}
 			ProbabilisticNode last = rows[0];
@@ -168,6 +168,11 @@ public class ModeSizeTest {
 		}
 	}
 
+	/** @return how likely a row has the state: not equally, so that mixed-up states show */
+	private static double prior(int state, int r) {
+		return 2.0 * (state + 1) / (r * (r + 1));
+	}
+
 	/** @return every way to spread n rows over r states */
 	private static List<int[]> vectors(int n, int r) {
 		List<int[]> all = new ArrayList<int[]>();
@@ -190,7 +195,7 @@ public class ModeSizeTest {
 	private static long code(int[] counts) {
 		long code = 0;
 		for (int c : counts) {
-			code = code * 64 + c;
+			code = Math.addExact(Math.multiplyExact(code, 128), c); // up to 100 rows are tried
 		}
 		return code;
 	}
@@ -235,6 +240,13 @@ public class ModeSizeTest {
 		ex.anyHelpers = false; // Y reads the rows itself
 		MultiEntityBayesianNetwork mebn = ex.export(new JSONObject(AnyChainTest.theory(r)), "S");
 		mebn.getDomainResidentNode("Y").setTableFunction(script(r));
+		List<String> states = new ArrayList<String>();
+		double[] priors = new double[r];
+		for (int v = 0; v < r; v++) {
+			states.add("Cause_s" + v);
+			priors[v] = prior(v, r);
+		}
+		mebn.getDomainResidentNode("Cause").setTableFunction(LpdScript.table(states, priors));
 		Findings.load(mebn, AnyChainTest.findings(new int[n]), Collections.<String>emptyList()); // the rows are there, and their values aren't known
 		RoundTrip.Result found = RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGates(ex), "Y", "p1");
 		largest[0] = found.largestCliqueCells;
@@ -245,12 +257,13 @@ public class ModeSizeTest {
 	private static double[] right(int n, int r) {
 		double first = 0;
 		for (int[] counts : vectors(n, r)) {
-			double log = -n * Math.log(r);
+			double log = 0;
 			for (int k = 2; k <= n; k++) {
 				log += Math.log(k);
 			}
-			for (int c : counts) {
-				for (int k = 2; k <= c; k++) {
+			for (int v = 0; v < r; v++) {
+				log += counts[v] * Math.log(prior(v, r));
+				for (int k = 2; k <= counts[v]; k++) {
 					log -= Math.log(k);
 				}
 			}
@@ -287,6 +300,7 @@ public class ModeSizeTest {
 		for (int i = 0; i < counts.sizes.length; i++) {
 			assertTrue(smallest.sizes[i] <= counts.sizes[i]);
 		}
+		assertEquals("more than 64 rows", 1482624, new Chain(66, 3, true).largestTable());
 		// of two states, one is ahead for good with 3 of 5 rows: the second state needs 3, the first one 3 as well
 		assertArrayEquals(new int[] { 1, 2, 3, 4, 3, 2 }, new Chain(5, 2, true).sizes);
 	}

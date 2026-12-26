@@ -125,7 +125,7 @@ Every answer that was calculated is within 2e-7 of the right one.
 | States | Table, 2 GB | Table, 8 GB | All counts, 2 GB | All counts, 8 GB | Smallest, 2 GB | Smallest, 8 GB |
 |---|---|---|---|---|---|---|
 | 2 | 19 | 21 | 100 or more | 100 or more | 100 or more | 100 or more |
-| 3 | 11 | 13 | 34 | 48 | 60 | 85 |
+| 3 | 11 | 13 | 34 | 48 | 60 | 86 |
 | 4 | 9 | 10 | 14 | 17 | 21 | 27 |
 | 5 | 8 | 9 | 9 | 11 | 12 | 15 |
 
