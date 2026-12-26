@@ -857,6 +857,7 @@ public class GraphPane extends UCanvas {
 		shape.setState(UShape.STATE_SELECTED, null);
 		if (controller != null) {
 			controller.selectNode(n);
+			followSelection();
 		}
 	}
 
@@ -1200,6 +1201,23 @@ public class GraphPane extends UCanvas {
 				shape.setState(UShape.STATE_SELECTED, null);
 			}
 		}
+	}
+
+	/** In a compiled network, a number opens its small window (#4031). */
+	@Override
+	protected boolean onShapeOpened(UShape shape) {
+		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
+	}
+
+	/** <i>Enter</i> opens the small window of the selected number, as a double-click does. */
+	@Override
+	protected boolean processKeyBinding(javax.swing.KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
+				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
+				&& controller.getScreen().openNumber(controller.getSelectedNode())) {
+			return true;
+		}
+		return super.processKeyBinding(stroke, e, condition, pressed);
 	}
 
 	static public int iUpdate = 0;
@@ -1587,6 +1605,14 @@ public class GraphPane extends UCanvas {
 					controller.getScreen().getEvidenceTree()
 							.selectTreeItemByNode(shape.getNode());
 			}
+		}
+		followSelection();
+	}
+
+	/** The small window of a number, if it is open, goes to the selected number. */
+	private void followSelection() {
+		if (controller.getScreen() != null) {
+			controller.getScreen().followNumber(controller.getSelectedNode());
 		}
 	}
 

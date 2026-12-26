@@ -106,7 +106,10 @@ public final class BinEdges {
 		}
 	}
 
-	/** @return these edges and more, which split bins; one that is there already, or an end of the range, changes nothing */
+	/**
+	 * @return these edges and more, which split bins. One that was filled in there already is wanted now, so nothing is drawn as if
+	 *         it went on smoothly beyond it. Any other that is there, or an end of the range, changes nothing
+	 */
 	BinEdges with(Collection<Double> more) {
 		TreeMap<Double, Origin> all = new TreeMap<Double, Origin>();
 		for (int i = 0; i < edges.length; i++) {
@@ -114,6 +117,7 @@ public final class BinEdges {
 		}
 		for (double edge : more) {
 			if (edge > edges[0] && edge < edges[edges.length - 1]) {
+				all.remove(edge + 0.0, Origin.AUTOMATIC);
 				add(type, all, edge, Origin.USER);
 			}
 		}

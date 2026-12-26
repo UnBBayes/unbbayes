@@ -6,7 +6,9 @@ import java.math.RoundingMode;
 import java.text.DecimalFormatSymbols;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.stream.DoubleStream;
 
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.bn.numeric.NumericSummary.End;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -41,6 +43,7 @@ public final class NumberAnswer {
 	/** for a curve, the values; else where each bar or step begins, and at last where the last one ends */
 	private final double[] at;
 	private final double[] heights;
+	private final double top;
 	/** the ends of the most likely step, and how probable it is; null if there is an average */
 	private final double[] likely;
 
@@ -53,7 +56,8 @@ public final class NumberAnswer {
 		this.average = average;
 		this.ends = ends;
 		this.at = at;
-		this.heights = heights;
+		this.top = Arrays.stream(heights).max().orElse(0);
+		this.heights = highestIsOne(heights, top);
 		this.likely = likely;
 	}
 
@@ -68,13 +72,22 @@ public final class NumberAnswer {
 	 * @param usual the part of the scale to show, from {@link #shownBy}
 	 */
 	public static NumberAnswer of(NumericSummary summary, NumericType type, double[] usual) {
+		return of(summary, type, usual, null);
+	}
+
+	/**
+	 * @param range what was observed of this number, or null. A group of whole numbers ends where the range does: else its bar would
+	 *            stand on numbers that can't be, and be too low
+	 * @see #of(NumericSummary, NumericType, double[])
+	 */
+	public static NumberAnswer of(NumericSummary summary, NumericType type, double[] usual, NumericFinding range) {
 		End[] ends = summary.between(0.9);
 		double[] shown = usual;
 		if (ends[0].getValue() < usual[0] || ends[1].getValue() > usual[1]) { // else the picture would leave out what is most likely
 			double[] now = shownBy(summary, type);
 			shown = new double[] { Math.min(usual[0], now[0]), Math.max(usual[1], now[1]) };
 		}
-		double[] at = type.isWhole() ? bars(shown) : new double[PIECES + 1];
+		double[] at = type.isWhole() ? cut(bars(shown), range) : new double[PIECES + 1];
 		double[] heights = new double[type.isWhole() ? at.length - 1 : at.length];
 		for (int i = 0; i < at.length && !type.isWhole(); i++) {
 			at[i] = i == PIECES ? shown[1] : shown[0] + (shown[1] - shown[0]) * i / PIECES;
@@ -86,7 +99,7 @@ public final class NumberAnswer {
 			heights[i] = Arrays.stream(between, from, to).sum() / (at[to] - at[from]);
 		}
 		return new NumberAnswer(type, type.isWhole() ? Kind.BARS : Kind.CURVE, summary.getPrecision().isExact(), shown, summary.average(),
-				ends, at, highestIsOne(heights), null);
+				ends, at, heights, null);
 	}
 
 	/**
@@ -123,7 +136,7 @@ public final class NumberAnswer {
 			most = chances[i] > chances[most] ? i : most;
 		}
 		return new NumberAnswer(type, Kind.STEPS, exact, new double[] { at[0], type.isWhole() ? at[last] - 1 : at[last] }, Double.NaN, null,
-				at, highestIsOne(heights), new double[] { edges[most], edges[most + 1], chances[most] });
+				at, heights, new double[] { edges[most], edges[most + 1], chances[most] });
 	}
 
 	/**
@@ -166,8 +179,12 @@ public final class NumberAnswer {
 		return at;
 	}
 
-	private static double[] highestIsOne(double[] heights) {
-		double top = Arrays.stream(heights).max().orElse(0);
+	private static double[] cut(double[] at, NumericFinding range) {
+		return range == null ? at : DoubleStream.concat(Arrays.stream(at), DoubleStream.of(Math.ceil(range.getLow()), Math.floor(range.getHigh()) + 1)
+				.filter(end -> end > at[0] && end < at[at.length - 1])).sorted().distinct().toArray();
+	}
+
+	private static double[] highestIsOne(double[] heights, double top) {
 		return top > 0 ? Arrays.stream(heights).map(each -> Math.max(0, each) / top).toArray() : heights;
 	}
 
@@ -217,6 +234,27 @@ public final class NumberAnswer {
 	/** @return the height at each value, or of each bar or step; the highest one is 1 */
 	public double[] getHeights() {
 		return heights.clone();
+	}
+
+	/** @return how probable a stretch of length 1 is where the picture is highest: with it, two pictures can have the same scale */
+	public double getTop() {
+		return top;
+	}
+
+	/** @return whether another answer says the same, as far as a person can see */
+	public boolean isLike(NumberAnswer other) {
+		if (other == this) {
+			return true;
+		}
+		if (!isComplete() || !other.isComplete() || !Arrays.equals(at, other.at) || Math.abs(top - other.top) > 0.002 * top) {
+			return false;
+		}
+		for (int i = 0; i < heights.length; i++) {
+			if (Math.abs(heights[i] - other.heights[i]) > 0.002) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** @return where the most likely step begins and ends; for whole numbers, the second isn't in the step. Null if there is an average */
