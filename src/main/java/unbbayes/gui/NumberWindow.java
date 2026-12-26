@@ -64,8 +64,7 @@ final class NumberWindow {
 			window.getLayeredPane().add(frame, JLayeredPane.PALETTE_LAYER);
 			listen();
 		}
-		panel.show((ProbabilisticNode) node);
-		place();
+		leaveAndShow(node);
 		panel.focusFirst();
 		return true;
 	}
@@ -73,9 +72,15 @@ final class NumberWindow {
 	/** Goes to another number. Another kind of node changes nothing. */
 	void follow(Node node) {
 		if (panel != null && node != panel.getNode() && NumericNodes.isNumber(node)) {
-			panel.show((ProbabilisticNode) node);
-			place();
+			leaveAndShow(node);
 		}
+	}
+
+	/** A click on another number comes before the field loses the focus, and what was typed there counts. */
+	private void leaveAndShow(Node node) {
+		panel.leave();
+		panel.show((ProbabilisticNode) node);
+		place();
 	}
 
 	/** The answer has changed. */
@@ -93,6 +98,7 @@ final class NumberWindow {
 
 	void close() {
 		if (panel != null) {
+			panel.close(); // removing the field that has the focus takes it away, and that must not observe anything
 			window.getLayeredPane().remove(frame);
 			window.getLayeredPane().repaint(frame.getBounds());
 			panel = null;

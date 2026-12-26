@@ -64,6 +64,7 @@ public final class WindowAnswer {
 
 	private CalculatedNumbers calculated;
 	private Network network;
+	private int renewals;
 	/** what a picture shows without evidence; it stays while evidence is added */
 	private Map<Node, double[]> usual;
 	private volatile Map<Node, NumberAnswer> numbers = Collections.emptyMap();
@@ -184,6 +185,7 @@ public final class WindowAnswer {
 	 */
 	synchronized void renew(Network network, boolean counts) {
 		this.network = network;
+		renewals++;
 		if (!counts) {
 			onCopy = null;
 			numbers = numbersBefore;
@@ -329,6 +331,11 @@ public final class WindowAnswer {
 	public synchronized double getChanceFrom(Node number, double value) {
 		NumericSummary summary = summaries.get(number);
 		return summary == null ? Double.NaN : summary.chanceFrom(value);
+	}
+
+	/** @return another number for each answer; it stays the same while a curve of the present answer is added */
+	public synchronized int getRenewals() {
+		return renewals;
 	}
 
 	/** @return which node uses the value of which number, so that the belief about this one is close, not exact */

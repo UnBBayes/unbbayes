@@ -416,6 +416,11 @@ public class SENController {
 		}
 	}
 
+	/** @return why this can't be observed of the number, whatever else is known; null if only a calculation can tell */
+	public String whyNever(ProbabilisticNode number, NumericFinding finding) {
+		return NumberRefusals.check(number, finding, answer);
+	}
+
 	/** @return whether the last {@link #observe} was refused because the ends of the range would make a table too large */
 	public boolean isRefusedAsTooLarge() {
 		return refusedAsTooLarge;
