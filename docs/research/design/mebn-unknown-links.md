@@ -1,6 +1,6 @@
 # Unknown links in a MEBN model
 
-**Status:** Proposed, waiting for the Research lead's review — **Issue:** [#4173](https://github.com/UnBBayes/unbbayes/issues/4173) — **Updated:** 2026-12-26 —
+**Status:** Design agreed with the Research lead; the code comes next — **Issue:** [#4173](https://github.com/UnBBayes/unbbayes/issues/4173) — **Updated:** 2026-12-26 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** A MEBN model can say that a flight's delay depends on the weather at its destination: the condition `a = Goal(f)` picks the airport. If
@@ -39,7 +39,8 @@ With wind at A1 and not at A2, `Delay(F1)` is 0.9 × 0.8 + 0.1 × 0.1 = 0.73. ME
 
 ## 2. What goes wrong today
 
-We asked MEBN's code of 26 December, with wind at A1 and not at A2. `Big(a)` says which airports are big, and it is observed.
+We asked MEBN's code of 26 December, with wind at A1 and not at A2. `Big(a)` says which airports are big, and it is observed. `Alt(f)`, a
+second airport, has the same table as `Goal(f)`, and the script of `Delay` doesn't use it.
 
 | Conditions | Right | Today | A message? |
 |---|---:|---:|---|
@@ -56,7 +57,7 @@ We asked MEBN's code of 26 December, with wind at A1 and not at A2. `Big(a)` say
 
 1. **The separate node** has no connection to `Goal(F1)`, so its table and causes don't count, and pruning removes findings behind it.
 2. **Two flights share one separate node,** so MEBN calculates as if they always had the same destination. With 20 delayed flights and two airports,
-   `Windy(A1)` is 0.75 today, and 0.99999 is right.
+   `Windy(A1)` is 0.75 today, and 0.99999 is right if both airports are equally likely.
 3. **One link can get two nodes,** if one MFrag says `a = Goal(f)` and another `Goal(f) = a`.
 4. **Any other condition with an unknown link counts as false.** The node then uses its default distribution. We found this while writing this note.
 
@@ -105,11 +106,22 @@ airports, for example if its type is *Place*: a place that is no airport doesn't
 | Several unknown links, also one behind another | Right; stops if the tables get too large |
 | The flight itself is searched: `a = Goal(f)`, asked about the airport | **Warns.** Flights without a known destination aren't counted, as today. No such answer is *exact* |
 | *For all* and *exists* over a variable inside the link | **Warns,** for the same reason |
-| A Boolean condition that nobody observed, such as `Big(a)` | As today: it counts as false, unless the user turns on the existing option. It isn't about links, so it isn't part of this repair |
+| A Boolean condition that nobody observed, such as `Big(a)`, beside an unknown link | As today: it counts as false. A message names the condition, because the network shows only the default distribution |
+| The same, with the option for uncertain conditions turned on | **Stops** with a message. `Big(A1)` and `Big(A2)` would each be a parent for one airport only, and that isn't part of this repair |
 | `Goal(F1)` depends on `Delay(F1)` itself | **Stops,** because the network would have a cycle. Today MEBN answers, and the answer has no meaning |
+| A link between things of the same kind, such as `Late(f)` with `Late(q)` and `q = Previous(f)` | **Stops,** as today, but with a clear message. See below |
+
+**Why does a link between things of the same kind stop?** If `Previous(F2)` is unknown, F2 itself is a candidate, so `Late(F2)` would be its own parent. That holds even if the table of `Previous`
+gives F2 the probability 0. Then a right answer exists, but MEBN can't calculate it yet. Today's code stops there too, with *Cycle found at …*. The new message names the link and says to enter it
+as a finding. Leaving out candidates with probability 0 would repair many of these cases later.
+
+**An uncertain finding on the link itself,** such as *probably A1*, counts. The link is still unknown, and its node now exists, so the finding goes there as for any other node.
+
+**If the script fails for one airport,** for example a `mean` over nothing, the whole question stops, even if that airport is improbable: there is no answer for that part. The message names the airport.
 
 **Why only a warning for the searched flight?** Each flight without a destination would be a parent with its own link, so ten flights already make a table of
-more than a million cells. Many models also list only the known links on purpose. The warning names the unknown ones.
+more than a million cells. Many models also list only the known links on purpose. The warning names the unknown ones. It appears
+whenever such a node is still in the network after pruning, also if the question is about another node.
 
 **Size.** The table is as large as today, because the real node has as many states as the separate one. We measured a question about the wind, with a delay observed for each flight:
 
@@ -152,15 +164,18 @@ A throwaway version has the first part of the design: the real node for a condit
 | Situation 5 | 8 of 34, also `DangerToSelf`, by 0.0001 | 0.046 |
 | Situation 6 | 2 of 34: `ItExists` | 0.012 |
 
-**We haven't checked these 18 against a calculation without MEBN yet.** That comes with the code, with old, new and right for each.
+**We haven't checked these 18 against a calculation without MEBN yet.** That comes before the code is merged.
 
 ## 6. How it will be tested
 
 - **The random models get every kind of condition from the first table,** several links, links behind links, and entities that don't fit. The sum over all cases stays the reference.
-- **The mixture of section 1 is a second test:** MEBN's own answers for each known link, weighted, must give the answer for the unknown one.
-- **By hand:** the issue's five rows, the garden and price example, two flights, both ways to write a condition, a cycle, a number behind a link.
+- **The mixture of section 1 is a second test:** MEBN's own answers for each known link, weighted, must give the answer for the unknown one. The weights
+  come from the calculation without MEBN. If they came from MEBN's answer about the link, a wrong weight would be on both sides.
+- **By hand:** the issue's five rows, the garden and price example, two flights, both ways to write a condition, both kinds of cycle, an uncertain finding on a link, a script that fails for one airport, a number behind a link.
 - **Both languages,** the old one and LPD 2, each plug-in of the table above, and all four knowledge bases.
-- **The messages** for the searched flight, the cycle and the two older methods, in English and Portuguese.
+- **The 18 StarTrek answers:** old, new and right for each, with *right* from a calculation without MEBN. The Research lead sees them before the code is merged.
+- **MEBN Learning:** a learned model whose link has no table gives the same answers as before, unless two rows share a link. With a learned table for the link, the answers change, and the new ones are right.
+- **The messages** for the searched flight, the cycles, the unobserved condition and the two older methods, in English and Portuguese.
 
 ## 7. What changes for users
 
@@ -169,11 +184,13 @@ A throwaway version has the first part of the design: the real node for a condit
 - **Some questions stop now that gave an answer before:** a cycle, and the two older methods.
 - **Files don't change.**
 
-## 8. Decisions for the review
+## 8. Decisions
+
+The Research lead agreed to all five on 26 December 2026 ([comment](https://github.com/UnBBayes/unbbayes/pull/4181)).
 
 - **D1. The mixture is what *right* means,** with the default distribution for an entity that doesn't fit.
 - **D2. The repair covers every condition with unknown links whose flight is known,** not only `a = Goal(f)`. Without it, five more rows of section 2 would need a
   warning or stay wrong. If several links turn out to be too much for 1.26.0, they stop with a message.
 - **D3. The searched flight gets a warning, not a stop,** and stays as a known limit.
-- **D4. A cycle stops,** and the message names the link.
+- **D4. A cycle stops,** and the message names the link. This includes links between things of the same kind.
 - **D5. The older methods stop** at an unknown link.
