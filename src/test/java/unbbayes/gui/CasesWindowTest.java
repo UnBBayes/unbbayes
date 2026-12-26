@@ -23,6 +23,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 
@@ -174,7 +175,8 @@ public class CasesWindowTest {
 	}
 
 	private String text(String name) {
-		return ((JLabel) find(name)).getText();
+		Component found = find(name);
+		return found instanceof JTextArea ? ((JTextArea) found).getText() : ((JLabel) found).getText();
 	}
 
 	@Test

@@ -19,6 +19,8 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -45,6 +47,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.DocumentEvent;
@@ -112,7 +115,7 @@ class CasesWindow extends JInternalFrame {
 	private final JLabel title = new JLabel();
 	private final JLabel state = new JLabel();
 	private final JLabel noTable = new JLabel();
-	private final JLabel hint = new JLabel();
+	private final JTextArea hint = new JTextArea();
 	private final JLabel page = new JLabel();
 	private final JPanel pages = new JPanel(new FlowLayout(FlowLayout.LEADING, UIScale.scale(4), 0));
 	private final JButton before = pageButton("casesBefore", "\u2039", "casesPrevious", -1);
@@ -152,6 +155,24 @@ class CasesWindow extends JInternalFrame {
 		noTable.setName("casesNone");
 		noTable.setHorizontalAlignment(JLabel.CENTER);
 		hint.setName("casesHint");
+		hint.setEditable(false);
+		hint.setFocusable(false);
+		hint.setOpaque(false);
+		hint.setLineWrap(true);
+		hint.setWrapStyleWord(true);
+		hint.setBorder(null);
+		hint.setFont(state.getFont());
+		hint.addComponentListener(new ComponentAdapter() {
+			private int width;
+
+			@Override
+			public void componentResized(ComponentEvent e) {
+				if (hint.getWidth() != width) { // it may need another line now
+					width = hint.getWidth();
+					hint.revalidate();
+				}
+			}
+		});
 		page.setName("casesPage");
 		JButton join = new JButton(DistributionPanel.word("casesJoin"));
 		join.setName("casesJoin");
@@ -516,13 +537,14 @@ class CasesWindow extends JInternalFrame {
 
 		void fitColumns() {
 			for (int i = 0; i < getColumnCount(); i++) {
-				int wide = i < parents() ? 120 : i == parents() ? 110 : i == parents() + 1 ? 190 : i == parents() + 2 ? 90 : 260;
+				// what a narrow window needs; a wide one gives each column more, in the same proportions
+				int wide = i < parents() ? 80 : i == parents() ? 95 : i == parents() + 1 ? 140 : i == parents() + 2 ? 80 : 170;
 				if (i < parents()) {
 					int names = getFontMetrics(getFont()).stringWidth(cases.getParents().get(i).getName());
 					for (String each : cases.getParents().get(i).getStates()) {
 						names = Math.max(names, getFontMetrics(getFont()).stringWidth(each));
 					}
-					wide = Math.max(wide, Math.min(300, names + 50));
+					wide = Math.max(wide, Math.min(300, UIScale.unscale(names) + 30));
 				}
 				getColumnModel().getColumn(i).setPreferredWidth(UIScale.scale(wide));
 			}
