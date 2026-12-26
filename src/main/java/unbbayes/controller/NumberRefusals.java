@@ -57,7 +57,7 @@ final class NumberRefusals {
 		if (!finding.isValue() && before != null && before.getLikelyStep() != null) { // nothing is known inside its steps
 			double end = type.isWhole() ? high + 1 : high;
 			if (low > type.getLow() && !isEdge(number, low) || high < type.getHigh() && !isEdge(number, end)) {
-				return word("observeStepsOnly", number.getLabel(), edges(number, type));
+				return stepsOnly(number, type);
 			}
 		}
 		return null;
@@ -83,18 +83,36 @@ final class NumberRefusals {
 		return type.getUnit() == null ? "" : " " + type.getUnit();
 	}
 
-	/** @return where the steps of a number begin or end, without the ends of its scale: <i>20, 50 and 80</i> */
-	private static String edges(ProbabilisticNode number, NumericType type) {
+	/** @return which ends a range can have in a number that has only the probability of each of its steps */
+	private static String stepsOnly(ProbabilisticNode number, NumericType type) {
+		List<String> begins = edges(number, type, 0);
+		if (begins.isEmpty()) {
+			return word("observeOneStep", number.getLabel());
+		}
+		if (type.isWhole()) { // the next step begins at 20, so this one ends with 19
+			return word(begins.size() == 1 ? "observeWholeStepsOne" : "observeWholeSteps", number.getLabel(), together("observeOr", begins),
+					together("observeOr", edges(number, type, 1)));
+		}
+		return word(begins.size() == 1 ? "observeStepsOne" : "observeStepsOnly", number.getLabel(), together("observeAnd", begins));
+	}
+
+	/** @return <i>20, 50 and 80</i> */
+	private static String together(String key, List<String> all) {
+		int last = all.size() - 1;
+		return last == 0 ? all.get(0) : word(key, String.join(", ", all.subList(0, last)), all.get(last));
+	}
+
+	/** @return where the steps of a number begin or end, without the ends of its scale, less so much */
+	private static List<String> edges(ProbabilisticNode number, NumericType type, int less) {
 		List<String> all = new ArrayList<String>();
 		BinEdges steps = number.getNumericPart().getEdges();
 		for (int i = 0; i <= steps.getBinCount(); i++) {
 			double edge = steps.getEdge(i);
 			if (!Double.isInfinite(edge) && edge > type.getLow() && edge < type.getHigh()) {
-				all.add(written(edge));
+				all.add(written(edge - less));
 			}
 		}
-		int last = all.size() - 1;
-		return last < 1 ? String.join("", all) : word("observeAnd", String.join(", ", all.subList(0, last)), all.get(last));
+		return all;
 	}
 
 	/**

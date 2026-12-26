@@ -377,10 +377,9 @@ public class SENController {
 			calculate(() -> false);
 		}
 		if (!answer.getObserved().isEmpty()) {
-			double log = answer.getLogProbability(); // the status line has the probability of the other evidence alone
-			screen.setStatus(Double.isNaN(log) ? JunctionTreeAlgorithm.getResource().getString("statusReady")
-					: JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
-							+ JunctionTreeAlgorithmGUIListener.percentText((float) Math.exp(log), log));
+			String probability = answer.writeProbability(Locale.getDefault()); // the status line has the one of the other evidence alone
+			screen.setStatus(probability == null ? JunctionTreeAlgorithm.getResource().getString("statusReady")
+					: JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic") + probability);
 		}
 	}
 

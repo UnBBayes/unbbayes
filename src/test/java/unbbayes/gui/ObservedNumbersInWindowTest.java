@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -146,7 +147,16 @@ public class ObservedNumbersInWindowTest extends NumbersInWindow {
 		assertEquals("the network has its own steps", steps, heat.getNumericPart().getEdges());
 		assertFalse("and doesn't hold the finding", heat.hasEvidence());
 		assertTrue(window.getEvidenceTree().hasEvidence(heat));
-		assertTrue(window.getStatus().getText(), window.getStatus().getText().contains("%"));
+		String status = window.getStatus().getText();
+		assertTrue(status, status.matches(".*: \u2248 1\\d\\.\\d\\d% \u00b7 \u2248 is close, not exact"));
+		Locale.setDefault(new Locale("pt", "BR"));
+		assertNull(observe(heat, NumericFinding.range(80, 92)));
+		status = window.getStatus().getText();
+		assertTrue(status, status.matches(".*: \u2248 1\\d,\\d\\d% .*"));
+		assertNull(observe(heat, NumericFinding.range(199, 200)));
+		status = window.getStatus().getText();
+		assertTrue("a very small one keeps its size: " + status, status.matches(".*: \u2248 \\d,\\d\\dE-\\d+% .*"));
+		Locale.setDefault(Locale.ENGLISH);
 
 		EdtTestSupport.runOnEdt(() -> window.getController().removeEvidence(heat));
 		assertNull(answer().getObserved(heat));
@@ -371,6 +381,21 @@ public class ObservedNumbersInWindowTest extends NumbersInWindow {
 		assertNull(observe(age, NumericFinding.range(5, 10)));
 		assertNull(observe(age, NumericFinding.value(8.4)));
 		assertEquals(Arrays.asList("observed: 8.4 years"), rows("Age"));
+	}
+
+	@Test
+	public void whatFitsTheStepsThatWereFilledIn() throws Throwable {
+		ProbabilisticNode one = number("One", NumericType.real(0, 100), "bins { 0..50: 0.3, 50..100: 0.7 }", 32);
+		ProbabilisticNode none = number("None", NumericType.real(0, 100), "bins { 0..100: 1 }", 32);
+		ProbabilisticNode whole = number("Whole", NumericType.whole(0, 99), "bins { 0..20: 0.1, 20..50: 0.2, 50..80: 0.3, 80..99: 0.4 }", 32);
+		ProbabilisticNode two = number("Two", NumericType.whole(0, 99), "bins { 0..20: 0.1, 20..99: 0.9 }", 32);
+		open();
+		assertEquals("One has steps that end at 50 only. Use 50, or leave that end empty.", observe(one, NumericFinding.range(20, 50)));
+		assertEquals("None has only one step, so a part of it can't be observed.", observe(none, NumericFinding.range(20, 50)));
+		assertEquals("20 begins the next step", "In Whole, use from 20, 50 or 80, and to 19, 49 or 79.", observe(whole, NumericFinding.range(0, 20)));
+		assertNull(observe(whole, NumericFinding.range(20, 49)));
+		assertEquals("In Two, use from 20, or to 19.", observe(two, NumericFinding.range(5, 19)));
+		assertNull(observe(two, NumericFinding.range(Double.NEGATIVE_INFINITY, 19)));
 	}
 
 	@Test

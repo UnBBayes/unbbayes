@@ -1,8 +1,10 @@
 package unbbayes.controller;
 
+import java.text.DecimalFormatSymbols;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -16,6 +18,8 @@ import javax.swing.SwingUtilities;
 
 import unbbayes.actions.NumberAnswer;
 import unbbayes.actions.NumericNodes;
+import unbbayes.gui.NumberTexts;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -34,6 +38,7 @@ import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
+import unbbayes.util.PercentText;
 
 /**
  * The present answer of a network window, as far as numbers need more than the probabilities in the nodes (#4031,
@@ -139,6 +144,18 @@ public final class WindowAnswer {
 	double getLogProbability() {
 		ObservedNumbers calculation = onCopy;
 		return calculation == null ? Double.NaN : calculation.getLogProbability(observed);
+	}
+
+	/** @return the probability of all evidence, as <i>14.29%</i>, <i>\u2248 14.29%</i> or <i>1.29E-60%</i>; null if it has none */
+	String writeProbability(Locale locale) {
+		double log = getLogProbability();
+		if (Double.isNaN(log)) {
+			return null;
+		}
+		double probability = Math.exp(log);
+		String text = probability >= 0.0001 ? new PercentText(2, locale).format(probability)
+				: JunctionTreeAlgorithmGUIListener.percentText(0, log).replace('.', DecimalFormatSymbols.getInstance(locale).getDecimalSeparator());
+		return (onCopy.isProbabilityExact() ? "" : NumberTexts.CLOSE + " ") + text;
 	}
 
 	/**

@@ -157,6 +157,11 @@ final class ObservedNumbers {
 		return evidence;
 	}
 
+	/** @return whether the probability of the evidence is exact */
+	boolean isProbabilityExact() {
+		return evidence.precisionOfEvidence().isExact();
+	}
+
 	/**
 	 * @return the probability of the evidence as a natural logarithm; NaN if it has none, because a real number was observed at a value,
 	 *         or because of new probabilities

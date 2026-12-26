@@ -522,6 +522,9 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | This isn't used. Temperature goes from 0 to 200 °C. · Change the highest value | Isto não é usado. Temperatura vai de 0 a 200 °C. · Mudar o valor máximo |
 | This isn't used. Load has no value below 0 kW. · … no value above 100 kW. | Isto não é usado. Carga não tem valor abaixo de 0 kW. · … não tem valor acima de 100 kW. |
 | Load has steps that end at 20, 50 and 80 only. Use one of them. | Carga tem passos que terminam só em 20, 50 e 80. Use um deles. |
+| Load has steps that end at 50 only. Use 50, or leave that end empty. | Carga tem passos que terminam só em 50. Use 50 ou deixe esse extremo vazio. |
+| Load has only one step, so a part of it can't be observed. | Carga tem um passo só, então não dá para observar só uma parte. |
+| In Load, use from 20, 50 or 80, and to 19, 49 or 79. · In Load, use from 20, or to 19. | Em Carga, use de 20, 50 ou 80, e até 19, 49 ou 79. · Em Carga, use de 20, ou até 19. |
 | With ends at 80 and 92, Temperature is too large to calculate. · With an end at 90, … | Com extremos em 80 e 92, Temperatura é grande demais para calcular. · Com um extremo em 90, … |
 | These observations are so unlikely together that UnBBayes can't calculate a reliable answer. | Estas observações são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta confiável. |
 | Decide Cool? first. | Decida Resfriar? primeiro. |
