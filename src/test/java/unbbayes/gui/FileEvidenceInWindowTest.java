@@ -85,6 +85,7 @@ public class FileEvidenceInWindowTest {
 			sen.undoEvidence();
 			assertAnswer("Sick", .1, .9);
 			assertFalse(sen.canUndoEvidence());
+			assertFalse(window.getStatus().getText(), window.getStatus().getText().contains("findings"));
 			sen.redoEvidence();
 			assertAnswer("Sick", 4 / 13., 9 / 13.);
 			window.changeToPNEditionPane();

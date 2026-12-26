@@ -560,6 +560,9 @@ public class SENController {
 	/** The evidence of the file that was opened, until the network is compiled for the first time (#4119). */
 	private FileEvidence fileEvidence = FileEvidence.none();
 
+	/** What the status line says after {@link #enterFileEvidence()}, and what it said before, which <i>Undo</i> puts back. */
+	private String enteredStatus, compiledStatus;
+
 	/** @return the evidence that {@link #enterFileEvidence()} will enter; empty after it, and if the file had none */
 	public FileEvidence getFileEvidence() {
 		return fileEvidence;
@@ -632,7 +635,9 @@ public class SENController {
 		}
 		showFindings(problem == null);
 		if (problem == null && impossibleOptionsStatus == null) {
-			screen.setStatus(MessageFormat.format(resource.getString("fileEvidenceEntered"), entered) + " " + screen.getStatus().getText());
+			compiledStatus = screen.getStatus().getText();
+			enteredStatus = MessageFormat.format(resource.getString("fileEvidenceEntered"), entered) + " " + compiledStatus;
+			screen.setStatus(enteredStatus);
 		}
 		remember();
 		screen.getEvidenceTree().updateTree(problem != null);
@@ -883,6 +888,9 @@ public class SENController {
 		}
 		step = index;
 		failed = false;
+		if (enteredStatus != null && enteredStatus.equals(screen.getStatus().getText())) {
+			screen.setStatus(compiledStatus);
+		}
 		showFindings(!there.isEmpty());
 		screen.getEvidenceTree().updateTree(false); // draws the canvas anew
 		screen.getGraphPane().selectAgain(selected);
