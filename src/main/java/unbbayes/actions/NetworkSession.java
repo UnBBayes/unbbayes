@@ -1472,11 +1472,13 @@ public class NetworkSession {
 	List<String> takeCompileNotes(Set<String> replaced) {
 		List<String> ret = new ArrayList<String>(compileNotes);
 		compileNotes.clear();
-		checkedFromFile.entrySet().removeIf(each -> replaced.contains(each.getKey()) || evidence.get(each.getKey()) != each.getValue());
-		if (!checkedFromFile.isEmpty()) {
-			ret.add("The evidence of the file counts in the answers: " + InferenceActions.describeEvidence(checkedFromFile)
+		checkedFromFile.entrySet().removeIf(each -> evidence.get(each.getKey()) != each.getValue());
+		Map<String, Finding> counted = new LinkedHashMap<String, Finding>(checkedFromFile);
+		counted.keySet().removeAll(replaced); // the first answer that counts them names them
+		if (!counted.isEmpty()) {
+			ret.add("The evidence of the file counts in the answers: " + InferenceActions.describeEvidence(counted)
 					+ ". clear_evidence removes it.");
-			checkedFromFile.clear();
+			checkedFromFile.keySet().removeAll(counted.keySet());
 		}
 		return ret;
 	}

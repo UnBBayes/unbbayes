@@ -1051,8 +1051,7 @@ public class DneIO implements BaseIO {
 	 * <li>ASSUME (old Netica files): a chance node;</li>
 	 * <li>DISCONNECTED, ADVERSARY: not supported, a {@link LoadException} is thrown.</li>
 	 * </ul>
-	 * Netica writes "kind" first in a node. A DECISION or UTILITY kind after the "parents" of the
-	 * node cannot be applied, so a {@link LoadException} is thrown then.
+	 * The attributes can be in any order in the file: the {@link DneTokenizer} puts "kind" and the states first, and the table last.
 	 * @param st
 	 * @param node: node to be filled. It is replaced by a node built by networkBuilder if its kind is DECISION or UTILITY.
 	 * @param net : network where node will be inserted.
@@ -1061,7 +1060,6 @@ public class DneIO implements BaseIO {
 	 */
 	protected void loadNodeDeclarationBody(StreamTokenizer st , Node node, SingleEntityNetwork net,
 			IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
-		boolean isParentsDeclared = false;	// if true, the "parents" were read (so the node cannot be replaced anymore)
 		boolean isConstantNode = false;	// if true, this node is a constant (i.e. do not represent random variable)
 		boolean isTableRead = false;	// if true, the table of the node was read ("probs" or "functable") (#120)
 		boolean hasEquation = false;	// if true, the node has an "equation", which isn't read (#4140)
@@ -1171,7 +1169,6 @@ public class DneIO implements BaseIO {
 				finding = readFinding(st);
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
-				isParentsDeclared = true;
 			} else if (st.sval.equals("delays")) {
 				// the time delay of each link from a parent (dynamic networks, issue #113): all must be 0
 				while (getNext(st) != ';') {
@@ -1257,12 +1254,6 @@ public class DneIO implements BaseIO {
 					boolean isDecision = kind.equalsIgnoreCase("DECISION");
 					int type = isDecision ? Node.DECISION_NODE_TYPE : Node.UTILITY_NODE_TYPE;
 					if (node.getType() != type) {
-						if (isParentsDeclared) {
-							throw new LoadException(ERROR_NET + " l."
-									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-									+ ": the kind " + kind + " of node " + node.getName()
-									+ " must be declared before its parents");
-						}
 						Node built = (isDecision ? networkBuilder.getDecisionNodeBuilder()
 								: networkBuilder.getUtilityNodeBuilder()).buildNode();
 						built.setName(node.getName());
