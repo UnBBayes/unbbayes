@@ -32,5 +32,9 @@ public class Resources_pt extends ListResourceBundle {
 		{"IdentityNode","Identity node"},
 		{"IdentityNodeInputInstanceError","Por favor, inclua um novo nó de indentidade ao invés de usar nós de input como referência."},
 		{"CouldNotExtractTypeEntity","Não foi possível extrair a entidade associada ao tipo desta variável ordinária."},
+		{"NumberForStates","{0} tem estados, por isso n\u00e3o pode ter o n\u00famero {1}."},
+		{"UncertainNumber","{0} \u00e9 um n\u00famero, por isso n\u00e3o pode ter um achado incerto. Em vez disso, crie um n\u00f3 para a leitura, como Leitura com normal(mean: {0}, sd: 1)."},
+		{"NotANumber","{0} \u00e9 um n\u00famero, por isso n\u00e3o pode ser {1}."},
+		{"NumberNotInType","{0} n\u00e3o pode ser {1}: seu tipo \u00e9 {2}."},
 	};
 }

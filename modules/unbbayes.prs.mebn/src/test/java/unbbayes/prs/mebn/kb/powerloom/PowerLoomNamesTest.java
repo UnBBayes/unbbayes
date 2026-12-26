@@ -81,4 +81,18 @@ public class PowerLoomNamesTest {
 		assertEquals("/PL-KERNEL-KB/PL-USER/G/F/ST4", PowerLoomNames.fromPowerLoom("/PL-KERNEL-KB/PL-USER/G/F/ST4"));
 		assertNull(PowerLoomNames.fromPowerLoom(null));
 	}
+
+	/** PowerLoom reads a whole number with more than 32 bits only with a point (#2595). */
+	@Test
+	public void longWholeNumbersGetAPoint() {
+		assertEquals("(= (F A) 3000000000.0) (= (F B) -2147483649.0)",
+				PowerLoomNames.withPoints("(= (F A) 3000000000) (= (F B) -2147483649)"));
+		for (String same : new String[] { "", "(= (F A) 2147483647)", "(= (F A) 3000000000.5)", "(= (F A) 1.0E10)", "(= (F X3000000000) 1)",
+				"(= (F |A 3000000000 |) \"b \\\" 3000000000 \")", "; 3000000000 (it's a \"comment)" }) {
+			assertEquals(same, PowerLoomNames.withPoints(same));
+		}
+		assertEquals("30", PowerLoomNames.number(30));
+		assertEquals("28.4", PowerLoomNames.number(28.4));
+		assertEquals("2.147483648E9", PowerLoomNames.number(2147483648L));
+	}
 }

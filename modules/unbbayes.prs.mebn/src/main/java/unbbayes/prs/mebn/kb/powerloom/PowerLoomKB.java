@@ -34,11 +34,13 @@ import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -325,7 +327,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
 			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());
 			spellings.putAll(spellingsIn(text));
-			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withCodes(text)), environment);
+			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(text))), environment);
 		} catch (IOException e) {
 			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
 		} finally {
@@ -788,7 +790,9 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		Debug.println("Analising node " + resident);
 		
-		switch(resident.getTypeOfStates()){
+		if (NumberFindings.isNumber(resident)) {
+			range = "(?range NUMBER)"; // also for whole numbers: INTEGER accepts 7.5 all the same (#2595)
+		} else switch(resident.getTypeOfStates()){
 		
 		// this is now a default case
 //		case IResidentNode.OBJECT_ENTITY:
@@ -869,7 +873,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			i++; 
 		}
 
-		if (resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if (hasTrueAndFalse(resident)
 				&& !arguments.isEmpty()) {
 			Stella_Object result = null;
 			try {
@@ -968,7 +972,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		// stores wildcards found in arguments
 		List<ObjectEntityInstance> wildCardArgs = new ArrayList<ObjectEntityInstance>();
 		
-		if(randonVariableFinding.getNode().getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if(hasTrueAndFalse(randonVariableFinding.getNode())
 				&& (randonVariableFinding.getArguments().length > 0)){
 		
 			finding+= "(";
@@ -1003,7 +1007,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	        	 }
 			}
 			finding+= ") "; 
-			finding+= PowerLoomNames.symbol(randonVariableFinding.getState().getName());  
+			finding+= randonVariableFinding.getState() instanceof NumberEntity
+					? PowerLoomNames.number(((NumberEntity) randonVariableFinding.getState()).getValue())
+					: PowerLoomNames.symbol(randonVariableFinding.getState().getName());
 			finding+= ")";	
 		}
 
@@ -1325,7 +1331,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		String finding = "";
 		
-		if(randomVariable.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if(hasTrueAndFalse(randomVariable)
 				&& !listArguments.isEmpty()){
 			finding+= PowerLoomNames.symbol(randomVariable.getName()) + " ";
 			for(OVInstance argument: listArguments){
@@ -1367,6 +1373,10 @@ public class PowerLoomKB implements KnowledgeBase {
 				//TODO throw a exception when the search return more than one result...
 				if (iterator.nextP()) {
 					String state = PowerLoomNames.fromPowerLoom(PLI.getNthString(iterator, 0, moduleFinding, environment));
+					if (NumberFindings.isNumber(randomVariable)) {
+						NumberEntity number = NumberEntity.read(state);
+						return number == null || !NumberFindings.fits(randomVariable, number.getValue()) ? null : new StateLink(number);
+					}
 					return randomVariable.getPossibleValueByName(state);
 				}
 				return null;
@@ -1473,7 +1483,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		String queryString = "";
 		int argcount = 0;
-		if(resident.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES){
+		if(!hasTrueAndFalse(resident)){
 			
 			// filling ordinary; the name is not upper-cased: a barred name is case-sensitive (#342)
 			
@@ -1624,7 +1634,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			String possibleValue = null;
 			// let's extract the possible value, if necessary
 			if (!isBool) {
-				possibleValue = asTyped(names.next());
+				possibleValue = NumberFindings.isNumber(resident) ? names.next() : asTyped(names.next());
 				Debug.println(this.getClass(), "Possible Value = " + possibleValue);
 			}
 			try {
@@ -1636,7 +1646,14 @@ public class PowerLoomKB implements KnowledgeBase {
 				} else {
 					StateLink possibleValueStateLink = resident.getPossibleValueByName(possibleValue);
 					Entity possibleValueEntity = null;
-					if (possibleValueStateLink != null) {
+					if (NumberFindings.isNumber(resident)) {
+						NumberEntity number = NumberEntity.read(possibleValue);
+						if (number == null || !NumberFindings.fits(resident, number.getValue())) {
+							System.err.println(skippedFindingMessage(resident, argumentInstances, possibleValue));
+							continue;
+						}
+						possibleValueEntity = number;
+					} else if (possibleValueStateLink != null) {
 						possibleValueEntity = possibleValueStateLink.getState();
 					} else if (resident.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
 						// the state concept is open (#2517): the situation may give a value that is not a state
@@ -1664,6 +1681,11 @@ public class PowerLoomKB implements KnowledgeBase {
 		return resident.getRandomVariableFindingList();
 	}
 
+	/** A node that was made a number can still have the type of the states that it had (#2595). */
+	private static boolean hasTrueAndFalse(ResidentNode resident) {
+		return resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES && !NumberFindings.isNumber(resident);
+	}
+
 	/**
 	 * The console line when PowerLoom refuses to declare a state of a node (#2731): a name such as UNKNOWN is a STELLA class,
 	 * which PowerLoom cannot use as a value. The node's other states are declared; a situation fact or a finding that gives
@@ -1686,6 +1708,10 @@ public class PowerLoomKB implements KnowledgeBase {
 				names.append(", ");
 			}
 			names.append(argument == null ? "?" : argument.getInstanceName());
+		}
+		if (NumberFindings.isNumber(resident)) {
+			return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value + " isn't a number of the node's type "
+					+ NumberFindings.typeOf(resident);
 		}
 		return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value
 				+ " is not one of the node's states " + resident.getPossibleValueList();

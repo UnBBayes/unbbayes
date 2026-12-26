@@ -47,6 +47,10 @@ public final class PowerLoomNames {
 	/** A character in the form that {@link #withCodes(String)} gives it. */
 	private static final Pattern CODE = Pattern.compile("~[uU]([0-9a-fA-F]{4})~");
 
+	/** A whole number with 10 digits or more, as group 1; or a string, a barred name or a comment, which can have one inside. */
+	private static final Pattern LONG_WHOLE = Pattern.compile("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|\\|[^|\\\\]*+(?:\\\\.[^|\\\\]*+)*+\\||;[^\\n]*+"
+			+ "|(?<![^\\s()])([-+]?\\d{10,}+)(?![^\\s()])", Pattern.DOTALL);
+
 	private PowerLoomNames() {
 		// static helpers only
 	}
@@ -84,6 +88,31 @@ public final class PowerLoomNames {
 			quoted.append(c);
 		}
 		return quoted.append('|').toString();
+	}
+
+	/**
+	 * A number in a PowerLoom command (#2595). It reads back as the same number.
+	 *
+	 * @param value a finite number
+	 * @return {@code 30}, {@code 28.4} or {@code 2.147483648E9}: PowerLoom fails on a whole number with more than 32 bits
+	 */
+	static String number(double value) {
+		return value == (int) value ? Integer.toString((int) value) : Double.toString(value);
+	}
+
+	/**
+	 * Gives a decimal point to each whole number that PowerLoom can't read, so that one line with 3000000000 doesn't stop the load of
+	 * a whole file (#2595).
+	 */
+	static String withPoints(String text) {
+		Matcher found = LONG_WHOLE.matcher(text);
+		StringBuffer changed = new StringBuffer(text.length() + 16);
+		while (found.find()) {
+			String number = found.group(1);
+			boolean tooLong = number != null && Double.parseDouble(number) != (int) Double.parseDouble(number);
+			found.appendReplacement(changed, Matcher.quoteReplacement(tooLong ? number + ".0" : found.group()));
+		}
+		return found.appendTail(changed).toString();
 	}
 
 	/**
