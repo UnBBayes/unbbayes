@@ -88,10 +88,12 @@ screen reader.**
 - **On Windows and macOS,** with the window's own buttons: the install, the update from 0.3.1 (in English), the tutorial on your own data in English and Portuguese with the
   towns and houses of part 7, and a column of a link: ticked, learned, and asked about with another value.
 - **On Windows** (Windows Server 2025, a screen 1,024 pixels wide, at 100%, 125% and 150%, a user folder with a space and an accent), a program also pressed the real keys,
-  followed the tutorial that checks the learner, stopped runs with Ctrl+C, and ended UnBBayes by force during a run and during a question.
+  followed the tutorial that checks the learner, stopped runs with Ctrl+C, and ended UnBBayes by force while it read the tables and during a question.
+  For a learning run, a small program that had started it in the same way was ended instead, at several steps.
 - **On macOS,** also the tutorial without a window: all 52 results on the page are the same. There the window's controls were started from inside UnBBayes.
 
 The first try on Windows showed that a long text could push *Ask a question* out of a small window. That is repaired, and all these tries were repeated with the new packages.
+Only at 150% on that screen does the button still lose its right edge in Portuguese; it works, and its text is whole.
 
 If something doesn't work for you, please [tell us](https://github.com/UnBBayes/unbbayes/issues).
 
@@ -166,10 +168,11 @@ Programas testaram esta versão a partir dos seus pacotes, com o UnBBayes 4.52.2
 - **No Windows e no macOS,** com os botões da própria janela: a instalação, a atualização da 0.3.1 (em inglês), o tutorial com os seus dados em inglês e em português, com as cidades e
   casas da parte 7, e uma coluna de ligação: marcada, aprendida e usada em uma pergunta com outro valor.
 - **No Windows** (Windows Server 2025, uma tela com 1.024 pixels de largura, em 100%, 125% e 150%, uma pasta de usuário com espaço e acento), um programa também apertou as teclas reais,
-  seguiu o tutorial que testa o aprendiz, parou execuções com Ctrl+C e encerrou o UnBBayes à força durante uma execução e durante uma pergunta.
+  seguiu o tutorial que testa o aprendiz, parou execuções com Ctrl+C e encerrou o UnBBayes à força enquanto ele lia as tabelas e durante uma pergunta.
+  Para uma execução do aprendizado, foi encerrado, em várias etapas, um pequeno programa que a tinha iniciado do mesmo modo.
 - **No macOS,** também o tutorial sem janela: todos os 52 resultados da página são iguais. Lá, os controles da janela foram acionados de dentro do UnBBayes.
 
 O primeiro teste no Windows mostrou que um texto longo podia empurrar *Fazer uma pergunta* para fora de uma janela pequena. Isso foi corrigido, e todos esses testes foram repetidos com os
-novos pacotes.
+novos pacotes. Só em 150% nessa tela o botão ainda perde a borda direita em português; ele funciona, e o texto aparece inteiro.
 
 Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).
