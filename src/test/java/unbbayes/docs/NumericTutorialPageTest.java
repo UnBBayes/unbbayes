@@ -7,8 +7,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -28,7 +30,7 @@ import unbbayes.prs.bn.numeric.ParentTypes;
 
 /**
  * Checks the tutorial on a number in the network window and its Portuguese version (#3600): Temperature gets the distribution that the
- * page shows as text, each number of the table in section 8 is calculated again, and the exact values beside it are calculated without
+ * page shows as text, each number of the tables in section 8 is calculated again, and the exact values beside it are calculated without
  * the engine. The steps in the window are done by tools/docs-screenshots/NumericNodesTutorial.java, which also paints the pictures.
  */
 public class NumericTutorialPageTest {
@@ -91,8 +93,8 @@ public class NumericTutorialPageTest {
 		NumericTables.compute(network);
 	}
 
-	private NumericEvidence ask(boolean isAlarmOn) throws Exception {
-		NumericEvidence question = NumericEvidence.of(network, Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+	private NumericEvidence ask(boolean isAlarmOn, Map<ProbabilisticNode, NumericFinding> observed) throws Exception {
+		NumericEvidence question = NumericEvidence.of(network, observed);
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(question.getNetwork());
 		algorithm.run();
 		question.enter();
@@ -113,7 +115,7 @@ public class NumericTutorialPageTest {
 	}
 
 	private static String percent(double chance, Locale locale) {
-		return String.format(locale, "%.2f", 100 * chance).replaceFirst("[.,]00$", "") + " %";
+		return String.format(locale, "%.2f", 100 * chance).replaceFirst("[.,]?0+$", "") + " %";
 	}
 
 	private static String average(NumericEvidence question, ProbabilisticNode node, String unit, Locale locale) {
@@ -126,14 +128,41 @@ public class NumericTutorialPageTest {
 	}
 
 	private void assertTable(TutorialPage page, String column, String to, Locale locale) throws Exception {
-		NumericEvidence before = ask(false);
-		NumericEvidence after = ask(true);
+		Map<ProbabilisticNode, NumericFinding> nothing = Collections.emptyMap();
+		NumericEvidence before = ask(false, nothing);
+		NumericEvidence after = ask(true, nothing);
 		List<List<String>> expected = new ArrayList<List<String>>();
 		expected.add(Arrays.asList(chance(before, faulty, locale), chance(after, faulty, locale)));
 		expected.add(Arrays.asList(average(before, load, " kW", locale), average(after, load, " kW", locale)));
 		expected.add(Arrays.asList(average(before, temperature, " \u00b0C", locale), average(after, temperature, " \u00b0C", locale)));
 		expected.add(Arrays.asList(nineOfTen(before, temperature, to), nineOfTen(after, temperature, to)));
 		expected.add(Arrays.asList(chance(before, alarm, locale), chance(after, alarm, locale)));
+		assertRows(expected, page, column);
+	}
+
+	/** The second table: 88 °C, and then 60 kW too. */
+	private void assertObserved(TutorialPage page, String column, Locale locale) throws Exception {
+		Map<ProbabilisticNode, NumericFinding> observed = new HashMap<ProbabilisticNode, NumericFinding>();
+		observed.put(temperature, NumericFinding.value(88));
+		NumericEvidence hot = ask(false, observed);
+		observed.put(load, NumericFinding.value(60));
+		NumericEvidence both = ask(false, observed);
+		List<List<String>> expected = new ArrayList<List<String>>();
+		expected.add(Arrays.asList(chance(hot, faulty, locale), chance(both, faulty, locale)));
+		expected.add(Arrays.asList(average(hot, load, " kW", locale), "60 kW"));
+		assertRows(expected, page, column);
+
+		double fault = 0.1 * density(88, 95, 10);
+		double none = 0.9 * density(88, 70, 5);
+		assertEquals("by hand", percent(fault / (fault + none), locale), chance(both, faulty, locale));
+		String text = String.join(" ", page.lines());
+		for (String each : Arrays.asList(String.format(locale, "%.6f", fault * 10), String.format(locale, "%.7f", fault),
+				String.format(locale, "%.8f", none / 0.9), String.format(locale, "%.8f", none))) {
+			assertTrue(page + " must say " + each, text.contains(" " + each));
+		}
+	}
+
+	private static void assertRows(List<List<String>> expected, TutorialPage page, String column) {
 		List<List<String>> found = new ArrayList<List<String>>();
 		for (List<String> row : page.tableWithColumn(column).rows()) {
 			found.add(row.subList(1, row.size()));
@@ -186,6 +215,7 @@ public class NumericTutorialPageTest {
 		TutorialPage page = TutorialPage.read("docs/tutorials/numeric-nodes.md");
 		machine(page, "Faulty", "yes", "no", "Load");
 		assertTable(page, "The alarm is on", " to ", Locale.ENGLISH);
+		assertObserved(page, "Temperature is 88 \u00b0C", Locale.ENGLISH);
 		assertExactValues(page, Locale.ENGLISH);
 	}
 
@@ -195,6 +225,7 @@ public class NumericTutorialPageTest {
 		TutorialPage page = TutorialPage.read("docs/pt/nos-numericos-na-janela.md");
 		machine(page, "Defeito", "sim", "n\u00e3o", "Carga");
 		assertTable(page, "O alarme est\u00e1 ligado", " a ", portuguese);
+		assertObserved(page, "A temperatura \u00e9 88 \u00b0C", portuguese);
 		assertExactValues(page, portuguese);
 	}
 }

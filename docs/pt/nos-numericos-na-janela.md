@@ -162,9 +162,33 @@ que ninguém observou; por isso, dentro de um passo, ele usa uma carga só para 
 87,72 % para um defeito quando ele está ligado. Com mais passos, a resposta em geral fica mais próxima: é o campo **Passos**, na aba **Precisão** de
 um número. [O guia](nos-numericos.md#precisão) diz mais.
 
-!!! failure "Lacuna: espera #4063"
-    **O que significam 88 °C?** A pequena janela sobre um número: *É* 88 °C. Uma máquina com defeito tem então 36,90 %, aproximadamente. Com
-    uma carga de 60 kW também, tem 96,59 %, exatamente, e essa resposta é conferida aqui à mão. Com figuras.
+**O que significam 88 °C?** É pouco para um alarme, mas a máquina está bem?
+
+1. Escolha **Editar > Desfazer**. O alarme deixa de estar observado.
+2. Dê um duplo clique em `Temperatura`, no cartão ou na lista. Uma pequena janela mostra a curva, a média e a chance de um valor ou mais:
+   90 °C ou mais tem 7,8 %. Em **≈ Próximo, não exato** você lê o motivo.
+3. Escolha **É**, digite `88` e tecle **Enter**. As respostas mudam na hora.
+
+![A pequena janela sobre Temperatura com 88 °C observados: Defeito é sim com 36,9 %, e a carga média é 75,2 kW](../assets/tutorials/numeric-nodes-pt/light/09-88-degrees.png#only-light)
+![A pequena janela sobre Temperatura com 88 °C observados: Defeito é sim com 36,9 %, e a carga média é 75,2 kW](../assets/tutorials/numeric-nodes-pt/dark/09-88-degrees.png#only-dark)
+
+88 °C podem vir de um defeito ou de uma carga alta. Agora olhe a carga: dê um duplo clique em `Carga`, escolha **É**, digite `60` e tecle
+**Enter**.
+
+| | A temperatura é 88 °C | A carga também é 60 kW |
+|---|---|---|
+| Defeito é sim | ≈ 36,9 % | 96,59 % |
+| Carga, média | ≈ 75,2 kW | 60 kW |
+
+![Com 88 °C e 60 kW observados, Defeito é sim com 96,59 %, sem o sinal ≈](../assets/tutorials/numeric-nodes-pt/light/10-88-degrees-60-kw.png#only-light)
+![Com 88 °C e 60 kW observados, Defeito é sim com 96,59 %, sem o sinal ≈](../assets/tutorials/numeric-nodes-pt/dark/10-88-degrees-60-kw.png#only-dark)
+
+A carga não explica o calor, então um defeito explica. Agora não há **≈**: todo número que uma fórmula usa foi observado, por isso a
+resposta é exata. Você pode conferir à mão:
+
+- Com defeito, a média é 95 °C e o desvio padrão, 10. A curva em 88 °C tem altura 0,031225, que vezes 10 % dá 0,0031225.
+- Sem defeito, são 70 °C e 5. A curva ali tem altura 0,00012238, que vezes 90 % dá 0,00011014.
+- 0,0031225 / (0,0031225 + 0,00011014) = 96,59 %.
 
 ## 9. Salve
 

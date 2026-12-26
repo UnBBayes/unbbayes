@@ -96,7 +96,7 @@ public final class NumericNodesTutorial {
 		// 4. A line for the faulty machine
 		press("addCase");
 		say("new line", "lineWhen", "lineUsed", "lineUsed1");
-		Shots.onEdt(() -> window.getNetWindowEdition().getCenterPanel().setDividerLocation(230)); // as a reader drags it, to see the links
+		Shots.onEdt(() -> window.getNetWindowEdition().getCenterPanel().setDividerLocation(250)); // as a reader drags it, to see the links
 		type("FIRST", "95");
 		type("SECOND", "10");
 
@@ -154,6 +154,24 @@ public final class NumericNodesTutorial {
 		Shots.settle();
 		beliefs("alarm on");
 		Shots.shoot(frame, out, "07-alarm-on.png");
+
+		// Undo takes the alarm back. Then the small window: Temperature is 88, and the load is 60
+		Shots.onEdt(() -> window.getGraphPane().undo());
+		Shots.settle();
+		beliefs("undone");
+		open(TEMPERATURE);
+		say("Temperature", "knownSentence", "knownLimit", "knownChanceIs", "knownCloseTitle", "knownCloseWhy");
+		press("knownValueChoice");
+		type("knownIs", "88");
+		beliefs("88 degrees");
+		say("88 degrees", "knownSentence");
+		Shots.shoot(frame, out, "09-88-degrees.png");
+		open(LOAD);
+		press("knownValueChoice");
+		type("knownIs", "60");
+		beliefs("88 degrees and 60 kW");
+		say("88 degrees and 60 kW", "knownSentence");
+		Shots.shoot(frame, out, "10-88-degrees-60-kw.png");
 		Shots.quit();
 	}
 
@@ -194,6 +212,20 @@ public final class NumericNodesTutorial {
 			window.getGraphPane().update();
 			window.getGraphPane().selectNode(node(name));
 			window.getGraphPane().onSelectionChanged();
+		});
+		Shots.settle();
+	}
+
+	/** Double-clicks the card of a number, which opens the small window about it. */
+	private static void open(String name) throws Exception {
+		Shots.onEdt(() -> {
+			UShape card = window.getGraphPane().getNodeUShape(node(name));
+			for (int clicks = 1; clicks <= 2; clicks++) {
+				for (int each : new int[] { MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED }) {
+					card.dispatchEvent(new MouseEvent(card, each, System.currentTimeMillis(), MouseEvent.BUTTON1_DOWN_MASK, card.getWidth() / 2, 10,
+							clicks, false, MouseEvent.BUTTON1));
+				}
+			}
 		});
 		Shots.settle();
 	}
@@ -297,7 +329,7 @@ public final class NumericNodesTutorial {
 	}
 
 	private static Component find(String name) {
-		Component found = find(window.getContentPane(), name);
+		Component found = find(frame.getRootPane(), name);
 		if (found == null) {
 			throw new IllegalStateException("the window has no " + name);
 		}

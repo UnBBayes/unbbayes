@@ -168,6 +168,17 @@ After *Compile*, a number shows what is believed about it, not its calculation s
 ![The compiled network: Load and Temperature have curves with an average](../assets/tutorials/numeric-nodes/light/06-compiled.png#only-light)
 ![The compiled network: Load and Temperature have curves with an average](../assets/tutorials/numeric-nodes/dark/06-compiled.png#only-dark)
 
+**To ask or to observe,** double-click the number, on its card or in the list, or select it and press **Enter**. A small window opens:
+
+- **Chance of … or more** gives the chance of a value that you type.
+- **It is** observes a value, and **From … to** a range. One end may stay empty: *from 80* is 80 or more. Press **Enter**, or leave the
+  field, and the answers change at once.
+- **Nothing yet** takes it back.
+- **≈ Close, not exact** says which number makes the answer approximate, and in how many steps it is calculated.
+
+![The small window about Temperature with 88 °C observed: a green line at 88, and a dashed curve from before](../assets/tutorials/numeric-nodes/light/09-88-degrees.png#only-light)
+![The small window about Temperature with 88 °C observed: a green line at 88, and a dashed curve from before](../assets/tutorials/numeric-nodes/dark/09-88-degrees.png#only-dark)
+
 **When a value or a range of a number was observed,** the curve from before stays as a dashed line. A green line stands at the value, or a
 green band over the range. The list has what was observed, as it was typed.
 
@@ -176,9 +187,8 @@ green band over the range. The list has what was observed, as it was typed.
 - **Undo** and **Redo** in the menu **Edit** take evidence back and repeat it, for all kinds of nodes.
 - **The probability of the evidence** isn't shown when a number with decimals was observed at one value, because one exact value has none.
 
-!!! failure "Gap: waits for #4063 and for part A3 of #4031"
-    How to type it: a double-click on the number opens a small window with *It is*, *From … to* and the *Chance of … or more*. And the
-    warning about one wide step. Until then, only the assistant can observe a number.
+!!! failure "Gap: waits for part A3 of #4031"
+    The warning about one wide step.
 
 ### Accuracy
 
@@ -287,6 +297,9 @@ algorithm and a node:
 A program that calls an algorithm's `run()` itself gets no such message. It can call
 `DistributionRefusedException.check(network, algorithm)` first, which throws the exception if the algorithm can't calculate the
 network. The class is in `unbbayes.prs.bn.numeric`.
+
+***Evaluate* doesn't open for a network with a number.** It says which node is the number: *Evaluate works only when every node has
+states.*
 
 ## What isn't possible
 

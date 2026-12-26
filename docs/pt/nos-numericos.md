@@ -173,6 +173,18 @@ Depois de *Compilar*, um número mostra o que se acredita sobre ele, e não os s
 ![A rede compilada: Carga e Temperatura têm curvas com uma média](../assets/tutorials/numeric-nodes-pt/light/06-compiled.png#only-light)
 ![A rede compilada: Carga e Temperatura têm curvas com uma média](../assets/tutorials/numeric-nodes-pt/dark/06-compiled.png#only-dark)
 
+**Para perguntar ou observar,** dê um duplo clique no número, no cartão ou na lista, ou selecione-o e tecle **Enter**. Uma pequena janela se
+abre:
+
+- **Chance de … ou mais** dá a chance de um valor que você digita.
+- **É** observa um valor, e **De … a**, uma faixa. Um extremo pode ficar vazio: *de 80* é 80 ou mais. Tecle **Enter**, ou saia do campo, e
+  as respostas mudam na hora.
+- **Nada ainda** volta atrás.
+- **≈ Próximo, não exato** diz qual número torna a resposta aproximada e em quantos passos ele é calculado.
+
+![A pequena janela sobre Temperatura com 88 °C observados: uma linha verde em 88 e a curva de antes, tracejada](../assets/tutorials/numeric-nodes-pt/light/09-88-degrees.png#only-light)
+![A pequena janela sobre Temperatura com 88 °C observados: uma linha verde em 88 e a curva de antes, tracejada](../assets/tutorials/numeric-nodes-pt/dark/09-88-degrees.png#only-dark)
+
 **Quando um valor ou uma faixa de um número foi observado,** a curva de antes fica como uma linha tracejada. Uma linha verde fica no valor,
 ou uma faixa verde sobre os valores possíveis. A lista tem o que foi observado, como foi digitado.
 
@@ -182,9 +194,8 @@ ou uma faixa verde sobre os valores possíveis. A lista tem o que foi observado,
 - **A probabilidade da evidência** não aparece quando um número com decimais foi observado em um só valor, porque um valor exato não tem
   probabilidade.
 
-!!! failure "Lacuna: espera #4063 e a parte A3 de #4031"
-    Como digitar: um duplo clique no número abre uma pequena janela com *É*, *De … a* e a *Chance de … ou mais*. E o aviso sobre um passo
-    largo. Até lá, só o assistente consegue observar um número.
+!!! failure "Lacuna: espera a parte A3 de #4031"
+    O aviso sobre um passo largo.
 
 ### Precisão
 
@@ -293,6 +304,9 @@ estados comuns, e por isso recusam qualquer rede com uma tabela que vem de uma d
 Um programa que chama ele mesmo o `run()` de um algoritmo não recebe essa mensagem. Ele pode chamar antes
 `DistributionRefusedException.check(network, algorithm)`, que lança a exceção se o algoritmo não puder calcular a rede. A classe está
 em `unbbayes.prs.bn.numeric`.
+
+***Avaliar* não abre para uma rede com um número.** A mensagem diz qual nó é o número: *Avaliar só funciona quando todos os nós têm
+estados.*
 
 ## O que não é possível
 

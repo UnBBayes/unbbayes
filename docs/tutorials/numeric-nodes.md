@@ -161,9 +161,32 @@ which nobody observed, so within a step it takes one load for the whole step. Th
 fault when it is on. More steps usually bring the answer closer: that is the field **Steps**, in the tab **Accuracy** of a number.
 [The guide](../user-guide/numeric-nodes.md#accuracy) says more.
 
-!!! failure "Gap: waits for #4063"
-    **What does 88 °C mean?** The small window about a number: *It is* 88 °C. A faulty machine has 36.90 % then, approximately. With a load
-    of 60 kW as well it has 96.59 %, exactly, and that answer is checked by hand here. With pictures.
+**What does 88 °C mean?** That is too cool for an alarm, but is the machine all right?
+
+1. Choose **Edit > Undo**. The alarm isn't observed any more.
+2. Double-click `Temperature`, on its card or in the list. A small window shows the curve, the average and the chance of a value or more:
+   90 °C or more has 7.8 %. Under **≈ Close, not exact** you read why.
+3. Choose **It is**, type `88` and press **Enter**. The answers change at once.
+
+![The small window about Temperature with 88 °C observed: Faulty is yes with 36.9 %, and the average load is 75.2 kW](../assets/tutorials/numeric-nodes/light/09-88-degrees.png#only-light)
+![The small window about Temperature with 88 °C observed: Faulty is yes with 36.9 %, and the average load is 75.2 kW](../assets/tutorials/numeric-nodes/dark/09-88-degrees.png#only-dark)
+
+88 °C can come from a fault or from a high load. Now look at the load: double-click `Load`, choose **It is**, type `60` and press **Enter**.
+
+| | Temperature is 88 °C | The load is 60 kW too |
+|---|---|---|
+| Faulty is yes | ≈ 36.9 % | 96.59 % |
+| Load, average | ≈ 75.2 kW | 60 kW |
+
+![With 88 °C and 60 kW observed, Faulty is yes with 96.59 %, without the sign ≈](../assets/tutorials/numeric-nodes/light/10-88-degrees-60-kw.png#only-light)
+![With 88 °C and 60 kW observed, Faulty is yes with 96.59 %, without the sign ≈](../assets/tutorials/numeric-nodes/dark/10-88-degrees-60-kw.png#only-dark)
+
+The load doesn't explain the heat, so a fault does. Now there is no **≈**: every number that a formula uses was observed, so the answer is
+exact. You can check it by hand:
+
+- With a fault, the average is 95 °C and the standard deviation 10. The curve at 88 °C is 0.031225 high, times 10 % is 0.0031225.
+- Without one, they are 70 °C and 5. The curve there is 0.00012238 high, times 90 % is 0.00011014.
+- 0.0031225 / (0.0031225 + 0.00011014) = 96.59 %.
 
 ## 9. Save it
 
