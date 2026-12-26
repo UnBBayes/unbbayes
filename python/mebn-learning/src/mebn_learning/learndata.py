@@ -664,13 +664,14 @@ def _too_large(most_common: dict | None) -> list[str]:
     return [
         "",
         (
-            "**The most common value wasn't tried on every link.** Where a row has many related rows, its table would be too large for "
-            "UnBBayes. *Any* was tried there:"
+            "**The most common value wasn't tried on every link.** It needs a table with a place for every linked row, and with many rows "
+            "that table is too large for UnBBayes. On these links, the learner only tried whether at least one row has a value:"
         ),
         "",
         *(
-            f"- {x['parent']} → {x['child']}{_over(x['links'])}: up to {_count(x['most_rows'], 'related row')}; with {x['states']} "
-            f"possible values, the most is {x['rows_that_fit']}."
+            f"- {x['parent_column']} to {x['child_column']}, over {' and '.join(s.removeprefix('~') for s in x['links'])}: a {x['table']} has "
+            f"up to {x['most_rows']} linked {x['to']} rows. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
+            f"{x['rows_that_fit']} fit."
             for x in most_common["too_large"]
         ),
     ]
@@ -980,6 +981,7 @@ def _most_common(tables: heldout.Tables) -> dict:
     """Where the most common value was offered, and the links where its table would be too large for UnBBayes: only those that a
     column of this order can read."""
     data, large = tables.whole, []
+    column = {f"{x.table}.{x.column}": x for x in data.columns}
     found = {x.slot: x for x in tables.most_common_links}
     for c in data.order:
         for s in tables.slots(data, c):
@@ -989,8 +991,13 @@ def _most_common(tables: heldout.Tables) -> dict:
                     {
                         "child": c,
                         "parent": s.attr,
+                        "table": column[c].table,
+                        "child_column": column[c].column,
+                        "to": column[s.attr].table,
+                        "parent_column": column[s.attr].column,
                         "links": list(heldout.links_of(s.path)),
                         "states": x.states,
+                        "grouped": column[s.attr].kind == "numeric",
                         "most_rows": x.most_rows,
                         "rows_that_fit": mode.rows_that_fit(x.states),
                     }

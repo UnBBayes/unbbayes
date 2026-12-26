@@ -53,7 +53,9 @@ on the paint that *most* of the houses have:
 - **On the other links, *any* is still tried,** and the report names each of them with its numbers. In `report.json` they are in `most_common.too_large`.
 - **It takes longer,** because there are more parents to try. The estimate counts them.
 
-Without the option, nothing changes. A model with such a parent needs the MEBN plug-in 1.25.0 or later to be opened.
+Without the option, nothing changes. **With it, a new model of the same tables can differ from one that 0.3.0 or 0.3.1 learned.** A model that you saved before stays as it is, also
+when you ask it. On made-up tables, the choice finds a cause that the learner missed before; on the tutorials' tables it changes nothing
+([how that was measured](evidence/most-common-3684/README.md)). A model with such a parent needs the MEBN plug-in 1.25.0 or later to be opened.
 
 ## Going on after a stop
 

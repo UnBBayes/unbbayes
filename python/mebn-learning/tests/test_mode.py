@@ -4,6 +4,7 @@ and that it stays off, and not exported, where nobody asked for it. ``test_ask_j
 
 import json
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,7 +12,7 @@ from test_given import joint, random_models
 from test_learn_data import exported, write
 from test_near import _answer, _theory
 
-from mebn_learning import cli, e2e, estimate, heldout, learndata, mode, mtheory, ve
+from mebn_learning import ask, cli, e2e, estimate, heldout, learndata, mode, mtheory, ve
 from mebn_learning.core import (
     FK,
     Attr,
@@ -106,13 +107,21 @@ def test_one_row_above_the_limit_it_isnt_offered_and_the_report_says_why(tmp_pat
             {
                 "child": "Town.Style",
                 "parent": "House.Paint",
+                "table": "Town",
+                "child_column": "Style",
+                "to": "House",
+                "parent_column": "Paint",
                 "links": ["~House.town"],
                 "states": 3,
+                "grouped": False,
                 "most_rows": 12,
                 "rows_that_fit": 11,
             }
         ]
-        assert "up to 12 related rows; with 3 possible values, the most is 11." in text
+        assert (
+            "Paint to Style, over House.town: a Town has up to 12 linked House rows. With 3 values, at most 11 fit."
+            in text
+        )
 
 
 def test_the_test_and_the_saved_model_use_the_same_links(tmp_path):
@@ -156,6 +165,31 @@ def test_without_the_choice_nothing_changes(tmp_path):
     theory, report, (call,) = learn(source, choices, tmp_path / "on", ("most_common", True))
     assert theory["mode_as"] == "helper" and report["aggregators"] == ["VALUE", "ANY", "MODE"]
     assert call[call.index("--mode-as") + 1] == "helper"
+
+
+def test_a_model_that_was_saved_before_keeps_its_aggregators(tmp_path):
+    """What release 0.3.1 learned from these towns. Today's learner takes the most common value there; the saved file still reads
+    whether *any* house is blue, in the export and in *Ask*."""
+    source, choices = towns(tmp_path / "towns")
+    new = learn(source, choices, tmp_path / "run", ("most_common", True))[0]
+    assert new["families"]["Town.Style"]["map"]["features"][0]["agg"] == ["MODE"]
+    file = Path(__file__).parent / "fixtures/saved-0.3.1/theory.json"
+    saved = json.loads(file.read_text())
+    (feature,), table = (saved["families"]["Town.Style"]["map"][k] for k in ("features", "table"))
+    assert feature["agg"] == ["ANY", 0]
+    assert "--mode-as" not in mtheory.export_args(file, tmp_path / "t.ubf", None, None, saved.get("mode_as"))
+    t = ask.Tables(tmp_path / "run/check/data", file)
+    houses, seen = t.near.skel.fk["House.town"], set()
+    for town in range(90):
+        q = t.near.question(("Town.Style", town), t.known(["House.Paint"]))
+        t.near.check_exact(q)
+        blue = int((t.values["House.Paint"][houses == town] == 0).any())
+        got = _answer(t.schema, saved, t.near.world(q), "Town.Style", t.near.name("Town", town))
+        np.testing.assert_allclose(got, table[blue])
+        (style,) = [c for c in t.cases(q, 0) if c["node"] == "Town.Style"]
+        assert [(w["is"], w["state"]) for w in style["when"]] == [("some" if blue else "none", "blue")]
+        seen.add(blue)
+    assert seen == {0, 1}
 
 
 def test_a_run_goes_on_only_with_the_same_choice(tmp_path):
