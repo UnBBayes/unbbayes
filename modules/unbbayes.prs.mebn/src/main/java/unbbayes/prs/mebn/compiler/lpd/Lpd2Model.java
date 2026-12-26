@@ -18,6 +18,7 @@ import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.MultiEntityNode;
+import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -33,8 +34,11 @@ public final class Lpd2Model {
 
 	/** What a value is: a number, an entity of a type, or one of the states of a node. */
 	public static final class ValueType {
-		/** any number */
+		/** any number, such as the value of a formula */
 		public static final ValueType NUMBER = new ValueType(null, Collections.<String>emptyList(), Collections.<String>emptySet());
+
+		/** the type of a node that stands for a number; null for states, entities and {@link #NUMBER}, so also for a node whose type isn't known */
+		public final NodeNumber number;
 
 		/** the entity type; null for a number or states */
 		public final String entity;
@@ -44,9 +48,19 @@ public final class Lpd2Model {
 		private final Set<String> kinds;
 
 		private ValueType(String entity, Collection<String> values, Set<String> kinds) {
+			this(entity, values, kinds, null);
+		}
+
+		private ValueType(String entity, Collection<String> values, Set<String> kinds, NodeNumber number) {
+			this.number = number;
 			this.entity = entity;
 			this.values = Collections.unmodifiableList(new ArrayList<String>(values));
 			this.kinds = kinds;
+		}
+
+		/** @return the type of a node that stands for a number */
+		public static ValueType number(NodeNumber number) {
+			return new ValueType(null, Collections.<String>emptyList(), Collections.<String>emptySet(), number);
 		}
 
 		/** @return the type of a node with these states */
@@ -61,7 +75,7 @@ public final class Lpd2Model {
 
 		/** @return whether it is a number */
 		public boolean isNumber() {
-			return this == NUMBER;
+			return this == NUMBER || number != null;
 		}
 
 		/** @return whether it has the states {@code true} and {@code false}; it may have {@code absurd} too */
@@ -77,7 +91,7 @@ public final class Lpd2Model {
 		/** @return whether values of the two types can be equal: both numbers, one entity type within the other, or a state in common */
 		boolean canEqual(ValueType other) {
 			if (isNumber() || other.isNumber() || entity == null != (other.entity == null)) {
-				return this == other;
+				return isNumber() && other.isNumber();
 			}
 			return entity != null ? kinds.contains(other.entity) || other.kinds.contains(entity)
 					: !Collections.disjoint(values, other.values);
@@ -92,9 +106,17 @@ public final class Lpd2Model {
 		public final ValueType type;
 		/** its arguments, in order; a variable can be there twice */
 		public final List<String> arguments;
+		/** the edges of each {@code bins { ... }} in its own script; empty if it has none */
+		final List<List<Double>> bins;
 
 		/** @param arguments the names of its arguments, which are variables of the MFrag */
 		public Parent(String name, ValueType type, List<String> arguments) {
+			this(name, type, arguments, Collections.<List<Double>>emptyList());
+		}
+
+		/** @param bins the edges of each {@code bins { ... }} in its own script */
+		Parent(String name, ValueType type, List<String> arguments, List<List<Double>> bins) {
+			this.bins = bins;
 			this.name = name;
 			this.type = type;
 			this.arguments = Collections.unmodifiableList(new ArrayList<String>(arguments));
@@ -209,7 +231,39 @@ public final class Lpd2Model {
 				arguments.add(variable.getName());
 			}
 		}
-		return new Parent(withoutPrefix(node.getName()), typeOf(mebn, node), arguments);
+		return new Parent(withoutPrefix(node.getName()), typeOf(mebn, node), arguments,
+				node.getNumber() == null ? Collections.<List<Double>>emptyList() : bins(node.getTableFunction()));
+	}
+
+	/** @return the edges of each {@code bins} in a script; empty if it has none or can't be read */
+	static List<List<Double>> bins(String script) {
+		List<List<Double>> bins = new ArrayList<List<Double>>();
+		Lpd2Tree.Script tree = Lpd2Parser.isLpd2(script) ? Lpd2Parser.parse(script).getScript() : null;
+		if (tree != null) {
+			addBins(tree.body, bins);
+		}
+		return bins;
+	}
+
+	/** Adds the edges of each {@code bins} in a part of a script. */
+	static void addBins(LpdTree.Body body, List<List<Double>> bins) {
+		if (body instanceof Lpd2Tree.Block) {
+			addBins(((Lpd2Tree.Block) body).distribution, bins);
+		} else if (body instanceof Lpd2Tree.Case) {
+			for (Lpd2Tree.Arm arm : ((Lpd2Tree.Case) body).arms) {
+				addBins(arm.body, bins);
+			}
+			addBins(((Lpd2Tree.Case) body).otherwise, bins);
+		} else if (body instanceof Lpd2Tree.Bins) {
+			List<Double> edges = new ArrayList<Double>();
+			for (Lpd2Tree.Bin bin : ((Lpd2Tree.Bins) body).bins) {
+				if (edges.isEmpty()) {
+					edges.add(Lpd2Checker.limit(bin.low));
+				}
+				edges.add(Lpd2Checker.limit(bin.high));
+			}
+			bins.add(edges);
+		}
 	}
 
 	private static Map<String, ValueType> variables(MultiEntityBayesianNetwork mebn, List<OrdinaryVariable> variables) {
@@ -225,6 +279,12 @@ public final class Lpd2Model {
 	}
 
 	private static ValueType typeOf(MultiEntityBayesianNetwork mebn, ResidentNode node) {
+		if (node.getNumber() != null) {
+			return ValueType.number(node.getNumber());
+		}
+		if (node.isNumberWithoutType()) {
+			return ValueType.NUMBER; // only the .owl file was opened, so nobody knows its limits
+		}
 		if (node.getTypeOfStates() == IResidentNode.OBJECT_ENTITY) {
 			for (Entity value : node.getPossibleValueList()) {
 				if (value instanceof ObjectEntity) {

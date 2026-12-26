@@ -584,6 +584,7 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
   `any`, `all`, `and`, `or`, `not`, `true`, `false` and `parent_count` need back-quotes when they are names. The states
   `true` and `false` don't.
 - **Numbers have no exponent.** Write `0.00001`, not `1e-5`.
+- **An open end.** The limits of `truncate` can be `inf` and `-inf`, as in `truncate(normal(85, 10), 0, inf)`. Nowhere else is `inf` a number.
 - **Aggregate names aren't reserved.** `count`, `sum`, `mean`, `min`, `max` and `mode` are special only before `{`. So
   `normal(mean: 85, …)`, `min(a, b)` and a node called `count` all work.
 - **Two notes for the parser.** After `(`, the text may be a condition or an expression, as in `(a or b)` and

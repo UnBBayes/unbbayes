@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import unbbayes.prs.bn.numeric.NumericModelException.Reason;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Model.Parent;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Model.ValueType;
@@ -214,7 +216,7 @@ public final class Lpd2Checker {
 	static final double TOLERANCE = 1e-6 + 1e-12;
 	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
 	/** the named distributions, with their arguments */
-	private static final Map<String, List<String>> FAMILIES = new HashMap<String, List<String>>();
+	static final Map<String, List<String>> FAMILIES = new HashMap<String, List<String>>();
 	static {
 		FAMILIES.put("bernoulli", Arrays.asList("p"));
 		FAMILIES.put("categorical", Arrays.asList("p"));
@@ -278,6 +280,9 @@ public final class Lpd2Checker {
 		for (Let let : checker.unused) {
 			checker.warn(Code.UNUSED_VARIABLE, let, "UnusedLet", let.name);
 		}
+		if (checker.errors.isEmpty()) {
+			checker.askCore(parsed.getScript());
+		}
 		Result result = new Result(parsed.getScript(), checker.errors, checker.warnings);
 		result.literals.addAll(checker.literals);
 		result.parents.putAll(checker.parentsOf);
@@ -288,6 +293,55 @@ public final class Lpd2Checker {
 		result.lets.addAll(checker.lets);
 		result.namedValues.addAll(checker.namedValues);
 		return result;
+	}
+
+	/** A script that belongs to a number, or reads one, must be one that the core can calculate, whatever is observed later (#2595). */
+	private void askCore(Script script) {
+		for (Lpd2CoreCheck.Refusal refusal : Lpd2CoreCheck.check(script, model, parentsOf)) {
+			String type = model.type.number == null ? "" : model.type.number.getType().toString();
+			Reason reason = refusal.reason.getReason();
+			String at = text(refusal.at);
+			if (refusal.equal) {
+				error(Code.WRONG_TYPE, refusal.at, "RealIsNeverEqual", refusal.number);
+			} else if (reason == Reason.VALUE_IN_BINS && refusal.number != null) {
+				error(Code.NOT_A_NUMBER, refusal.at, "ValueInBins", refusal.number);
+			} else if (reason == Reason.LIMIT_IN_BIN && refusal.number != null) {
+				Object edge = refusal.reason.getAbout().get(1);
+				error(Code.OUT_OF_RANGE, refusal.at, "LimitInBin", refusal.number, number((Double) edge));
+			} else if (reason == Reason.ONE_VALUE) {
+				error(Code.NOT_A_DISTRIBUTION, refusal.at, "OneValue", at, model.name);
+			} else if (reason == Reason.FAR_AWAY) {
+				error(Code.OUT_OF_RANGE, refusal.at, "FarAway", at);
+			} else if (reason == Reason.BINS_OUTSIDE) {
+				error(Code.OUT_OF_RANGE, refusal.at, "BinsOutside", model.name, type);
+			} else if (refusal.together) {
+				error(Code.OUT_OF_RANGE, refusal.at, "BinsDiffer", model.name);
+			} else if (refusal.needsReal) {
+				error(Code.WRONG_TYPE, refusal.at, "NeedsReal", at, model.name, type);
+			} else if (refusal.leavesRange && at.startsWith("normal")) {
+				NumericType range = model.type.number.getType();
+				error(Code.OUT_OF_RANGE, refusal.at, "NormalLeavesRange", at, type,
+						"truncate(" + at + ", " + end(range.getLow()) + ", " + end(range.getHigh()) + ")");
+			} else if (refusal.leavesRange) {
+				error(Code.OUT_OF_RANGE, refusal.at, "LeavesRange", at, type);
+			} else {
+				error(Code.OUT_OF_RANGE, refusal.at, "CoreRefuses", refusal.message());
+			}
+		}
+	}
+
+	/** @return whether it is {@code inf} or {@code -inf}, which only a limit of {@code truncate} can be */
+	static boolean isOpen(Expression limit) {
+		Expression name = limit instanceof Negate ? ((Negate) limit).operand : limit;
+		return name instanceof NameValue && ((NameValue) name).name.equals("inf");
+	}
+
+	private static double open(Expression limit) {
+		return limit instanceof Negate ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+	}
+
+	private static String end(double limit) {
+		return Double.isInfinite(limit) ? limit < 0 ? "-inf" : "inf" : number(limit);
 	}
 
 	// ---- messages
@@ -465,7 +519,9 @@ public final class Lpd2Checker {
 		if (errors.size() > before) {
 			return;
 		}
-		if (!model.type.isNumber() || !determined) {
+		if (model.type.number != null && type != null && type.isNumber() && !determined) {
+			error(Code.NOT_A_DISTRIBUTION, e, "OneValue", text(e), model.name); // the core would say so too, but it needs a value first
+		} else if (!model.type.isNumber() || !determined) {
 			notADistribution(e);
 		} else if (type != null && !type.isNumber()) {
 			error(Code.NOT_A_NUMBER, e, "ANumberIsNeeded", text(e), describe(type));
@@ -498,8 +554,10 @@ public final class Lpd2Checker {
 				error(Code.NOT_A_DISTRIBUTION, inner, "NotANumericDistribution", model.name);
 			}
 		}
-		for (Expression value : values.values()) {
-			number(value, scope);
+		for (Map.Entry<String, Expression> value : values.entrySet()) {
+			if (inner == null || !isOpen(value.getValue())) {
+				number(value.getValue(), scope);
+			}
 		}
 		if (family.name.equals("bernoulli")) {
 			probability(values.get("p"), scope);
@@ -508,10 +566,10 @@ public final class Lpd2Checker {
 		if (sd != null && !(sd > 0)) {
 			error(Code.OUT_OF_RANGE, values.get("sd"), "NotPositive", text(values.get("sd")));
 		}
-		Double low = constant(values.get("low"), scope);
-		Double high = constant(values.get("high"), scope);
+		Double low = inner != null && isOpen(values.get("low")) ? (Double) open(values.get("low")) : constant(values.get("low"), scope);
+		Double high = inner != null && isOpen(values.get("high")) ? (Double) open(values.get("high")) : constant(values.get("high"), scope);
 		if (low != null && high != null && !(low < high)) {
-			error(Code.OUT_OF_RANGE, family, "WrongLimits", number(low), number(high));
+			error(Code.OUT_OF_RANGE, family, "WrongLimits", end(low), end(high));
 		}
 	}
 
@@ -621,7 +679,7 @@ public final class Lpd2Checker {
 		sum(bins, values, false, scope);
 	}
 
-	private static double limit(String text) {
+	static double limit(String text) {
 		return Double.parseDouble(text.replace("inf", "Infinity"));
 	}
 
@@ -904,7 +962,11 @@ public final class Lpd2Checker {
 		}
 		if (!fitting.isEmpty()) {
 			parentsOf.put(a, same.isEmpty() ? fitting : same);
-			return (same.isEmpty() ? fitting : same).get(0).type;
+			ValueType type = (same.isEmpty() ? fitting : same).get(0).type;
+			if (type.isNumber()) {
+				notBuilt.put(a, a.name); // nothing calculates a table with a number yet (#2595, part C)
+			}
+			return type;
 		}
 		error(Code.WRONG_ARGUMENTS, a.start, a.end, "WrongParentArguments", null, text(a), forms(parents));
 		return parents.get(0).type;
