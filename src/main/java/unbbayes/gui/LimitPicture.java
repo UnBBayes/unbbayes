@@ -30,7 +30,7 @@ import unbbayes.draw.CanvasPalette;
 /**
  * Where the chances of a node with states change (issue #2804, docs/design/numeric-nodes.md): the curves of the number above, with a
  * line at each limit, and the most likely state of each step. The step that the user is in has the accent. A limit outside the
- * values that are shown isn't in the picture; a sentence below it says which values are.
+ * values that are shown stands at that edge, with an arrow.
  */
 class LimitPicture extends JComponent {
 
@@ -52,8 +52,9 @@ class LimitPicture extends JComponent {
 	 * @param names the most likely state of each step, one more than the limits; empty where there is none
 	 * @param step the step that the user is in
 	 * @param text writes a value in the user's language
+	 * @param about what the picture says about that step, for a screen reader
 	 */
-	void show(LineCurves shown, List<Double> limits, List<String> names, int step, DoubleFunction<String> text) {
+	void show(LineCurves shown, List<Double> limits, List<String> names, int step, DoubleFunction<String> text, String about) {
 		this.curves = shown;
 		this.limits = limits;
 		this.names = names;
@@ -62,7 +63,7 @@ class LimitPicture extends JComponent {
 		getAccessibleContext().setAccessibleName(DistributionPanel.word("limitsPicture"));
 		List<String> heard = new ArrayList<String>();
 		limits.forEach(each -> heard.add(text.apply(each)));
-		getAccessibleContext().setAccessibleDescription(String.join("; ", heard));
+		getAccessibleContext().setAccessibleDescription(about + (heard.isEmpty() ? "" : ". " + String.join("; ", heard)));
 		setVisible(shown != null);
 		revalidate();
 		repaint();
@@ -155,10 +156,47 @@ class LimitPicture extends JComponent {
 				g2.draw(new java.awt.geom.Line2D.Double(x(limit), 0, x(limit), bottom + UIScale.scale(3)));
 			}
 		}
+		paintOutside(g2, top + font.getAscent() + UIScale.scale(2), true);
+		paintOutside(g2, top + font.getAscent() + UIScale.scale(2), false);
 		g2.setColor(label);
 		paintNames(g2, font);
 		paintValues(g2, bottom + font.getAscent() + UIScale.scale(2));
 		g2.dispose();
+	}
+
+	/** @return the limits below the values that are shown, or above them, as they stand at that edge; empty for none */
+	String getOutside(boolean below) {
+		List<String> outside = new ArrayList<String>();
+		for (double limit : limits) {
+			if (curves != null && (below ? limit <= curves.getLow() : limit >= curves.getHigh())) {
+				outside.add(text.apply(limit));
+			}
+		}
+		return String.join("; ", outside);
+	}
+
+	/** The limits that are further out, with an arrow that shows where. */
+	private void paintOutside(Graphics2D g2, int baseline, boolean below) {
+		String written = getOutside(below);
+		if (written.isEmpty()) {
+			return;
+		}
+		int arrow = UIScale.scale(12);
+		int head = UIScale.scale(4);
+		int width = g2.getFontMetrics().stringWidth(written);
+		double tip = below ? UIScale.scale(1) : getWidth() - UIScale.scale(1);
+		int out = below ? -1 : 1;
+		double y = baseline - g2.getFontMetrics().getAscent() * 0.36;
+		Path2D.Double path = new Path2D.Double();
+		path.moveTo(tip - out * arrow, y);
+		path.lineTo(tip, y);
+		path.moveTo(tip - out * head, y - head);
+		path.lineTo(tip, y);
+		path.lineTo(tip - out * head, y + head);
+		g2.setStroke(new BasicStroke(UIScale.scale(1.5f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g2.draw(path);
+		float left = (float) (below ? tip + arrow + UIScale.scale(4) : tip - arrow - UIScale.scale(4) - width);
+		g2.drawString(written, left, baseline);
 	}
 
 	/** Each state stands beside the limit where its step begins or ends, if its step has room for it. */

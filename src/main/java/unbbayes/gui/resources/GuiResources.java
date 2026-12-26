@@ -629,6 +629,8 @@ public class GuiResources extends ListResourceBundle {
         {"limitsRemoveCase","Remove this case"},
         {"limitsStateToolTip","Name of the state. Type to change it."},
         {"limitsPicture","Where the chances change"},
+        {"limitsMostLikely","{0}: {1} is most likely"},
+        {"limitsCannotShow","Lines can''t show {0}."},
         {"limitsOff.SEVERAL_NUMBERS","This table changes with more than one number. Lines with limits would be harder to read."},
         {"limitsOff.NOT_FULL","Each column must add up to 1 first."},
         {"limitsOff.TOO_MANY","This table would need more than 40 lines."},

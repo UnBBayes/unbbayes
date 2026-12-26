@@ -133,12 +133,12 @@ Three ways, with a sentence that says what each one means:
 Each line adds up to 100 %, and typing works as in Core's table: with two states the other one fills in. **Add a limit** splits the
 last step and copies its chances, so nothing changes until a number is typed.
 
-- **The names of the states** stand above the chances. Typing there renames a state, and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
+- **The names of the states** stand above the chances. Typing there renames a state (it looks like a field under the mouse and with the focus), and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
 - **With two states,** the other one gets the rest. With more, a line that doesn't add up is marked: *This line adds up to 110%, not 100%.*
 - **A limit** must be above the one before it and inside the scale. For whole numbers, *between* counts both ends.
 - **Other nodes above** go under *When*, and each case has its own limits. **Add a case** is there only if such a node exists.
-- **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side.
-- **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you.
+- **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side, and the sentence below says it for that line. A limit outside the picture stands at that edge with an arrow: *150 →*.
+- **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you. Then no part of the switch is selected, *By limits* is off, and *My own table* asks first.
 - **When a node above goes away,** the lines that name it stay, marked, as for a number.
 
 ![By a curve, from two points](../assets/design/numeric-nodes/light/03-formula.png#only-light)
@@ -483,6 +483,8 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Change the table of Alarm by hand? · Keep the formula | Alterar a tabela de Alarme à mão? · Manter a fórmula |
 | Its formula goes away. The table keeps the numbers that the formula gave. Undo brings the formula back. | A fórmula dela é apagada. A tabela mantém os números que a fórmula deu. Desfazer traz a fórmula de volta. |
 | The lines are off, because they can't show a formula for the chances. | As linhas estão desligadas, porque não podem mostrar uma fórmula para as chances. |
+| Otherwise, 80 to 90 °C: warning is most likely | Senão, 80 a 90 °C: o mais provável é aviso |
+| Lines can't show a formula for the chances. | As linhas não podem mostrar uma fórmula para as chances. |
 | Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
 | The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C. | A média é 72,4 °C. Em 9 de cada 10 casos, fica entre 56 e 95 °C. |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
@@ -558,7 +560,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | 14.125 can be read in two ways. Type 14.1250 or 14125. | 14.125 pode ser lido de duas formas. Digite 14.1250 ou 14125. |
 | The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
 | The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
-| Wear isn't used yet. · Not used yet: Wear, Age. | Desgaste ainda não é usado. · Ainda não são usados: Desgaste, Idade. |
+| Wear isn't used yet. · Not used yet: Wear, Age. | Ainda sem uso: Desgaste. · Ainda sem uso: Desgaste, Idade. |
 | Load isn't a node that Temperature depends on. Compiling waits until this is right. | Temperatura não depende de um nó chamado Carga. A compilação espera até isso estar certo. |
 | Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
 | As text · As lines · The distribution as text | Como texto · Como linhas · A distribuição como texto |

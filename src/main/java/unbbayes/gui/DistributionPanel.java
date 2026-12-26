@@ -1165,6 +1165,13 @@ class DistributionPanel extends JPanel {
 		return CaseLines.write(0.5, Locale.getDefault()).indexOf(',') > 0 ? word("distributionTextPoint") : " ";
 	}
 
+	/** The user can type the name of this state. */
+	void goToState(int state) {
+		if (isOfStates()) {
+			chances.goToState(state);
+		}
+	}
+
 	/** @return the field to correct first; in the text, the caret goes to the place */
 	JComponent getWrongField() {
 		List<Mistake> mistakes = lines.getMistakes();
@@ -1239,12 +1246,11 @@ class DistributionPanel extends JPanel {
 			}
 		}
 		curves.setVisible(false);
-		limits.show(possible ? found : null, at, names, possible ? line - lines.getCaseStart(line) : 0, used::write);
+		String most = possible ? ChanceLines.mostLikely(lines, line) : " ";
+		limits.show(possible ? found : null, at, names, possible ? line - lines.getCaseStart(line) : 0, used::write, most);
 		curvesBox.setVisible(possible);
-		boolean cases = possible && lines.getCaseStart(lines.getLineCount() - 1) > 0;
-		curvesAt.setText(!cases ? " " : lines.getCaseEnd(line) == lines.getLineCount() - 1 ? word("distributionOtherwise")
-				: words(lines, lines.getWhenOfCase(line)));
-		curvesAt.setVisible(cases);
+		curvesAt.setText(most);
+		curvesAt.setVisible(possible);
 		curvesSome.setVisible(false);
 		String unit = !possible || lines.getLimited().getUnit().isEmpty() ? "" : " " + lines.getLimited().getUnit();
 		curvesPart.setVisible(possible && !found.isEverything());

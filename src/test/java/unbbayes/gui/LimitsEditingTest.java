@@ -280,11 +280,14 @@ public class LimitsEditingTest {
 		select(alarm);
 		assertEquals(formula, text("TEXT"));
 		assertEquals("The lines are off, because they can't show a formula for the chances.", text("distributionHint"));
+		assertEquals("it is neither", -1, ways().getSelectedIndex());
+		assertFalse(ways().isEnabledAt(0));
+		assertEquals("Lines can't show a formula for the chances.", ways().getButton(0).getToolTipText());
 		String before = all();
 		answer = false;
 		ways().setSelectedIndex(1);
 		assertEquals(before, all());
-		assertEquals(0, ways().getSelectedIndex());
+		assertEquals(-1, ways().getSelectedIndex());
 		answer = true;
 		ways().setSelectedIndex(1);
 		assertEquals("table", distribution());
@@ -423,5 +426,97 @@ public class LimitsEditingTest {
 		type("stateName0", "off");
 		assertEquals(before, all());
 		assertEquals("on", text("stateName0"));
+		assertEquals(1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).contains("can't have the same name"));
+	}
+
+	/** Design review of E2: the switch says what the text is, while it is typed. */
+	@Test
+	public void theSwitchFollowsTheText() {
+		limitAt90();
+		press("asText");
+		assertEquals("lines can show it", 0, ways().getSelectedIndex());
+		assertTrue(ways().isEnabledAt(0));
+		apply("categorical(softmax([0.2 * Temperature - 19, 0]))");
+		assertEquals(-1, ways().getSelectedIndex());
+		apply("categorical([0.5, ");
+		assertEquals(-1, ways().getSelectedIndex());
+		assertEquals("Correct what is marked first.", ways().getButton(0).getToolTipText());
+		apply("case { Temperature < 80 -> categorical([0, 1]); else -> categorical([1, 0]) }");
+		assertEquals(0, ways().getSelectedIndex());
+		assertNull(ways().getButton(0).getToolTipText());
+		assertTrue(distribution(), distribution().contains("Temperature < 80"));
+	}
+
+	private void apply(String text) {
+		((JTextComponent) find("TEXT")).setText(text);
+		window.applyTypedText();
+	}
+
+	/** Tab goes on from the field, because the panel isn't built again. */
+	@Test
+	public void theFieldsStayAfterANewName() {
+		limitAt90();
+		Component next = find("stateName1");
+		Component chance = find("chance0.0");
+		type("stateName0", "siren");
+		assertEquals("siren", alarm.getStateAt(0));
+		assertTrue(next == find("stateName1") && chance == find("chance0.0"));
+		assertEquals("siren", text("stateName0"));
+		type("stateName0", "");
+		assertEquals("siren", text("stateName0"));
+		type("chance0.0", "30");
+		assertEquals("the lines have the new name", "70%", text("chance0.1"));
+		assertTrue(distribution(), distribution().contains("[0.3, 0.7]"));
+	}
+
+	/** It looks like a field with the focus, and nothing moves. */
+	@Test
+	public void aStateNameLooksLikeAFieldWhenItIsUsed() {
+		select(alarm);
+		JTextField name = (JTextField) find("stateName0");
+		java.awt.Dimension size = name.getPreferredSize();
+		assertFalse(name.isOpaque());
+		tellFocus(name, java.awt.event.FocusEvent.FOCUS_GAINED);
+		assertTrue(name.isOpaque());
+		assertEquals(javax.swing.UIManager.getBorder("TextField.border").getClass(), name.getBorder().getClass());
+		assertEquals(size, name.getPreferredSize());
+		tellFocus(name, java.awt.event.FocusEvent.FOCUS_LOST);
+		assertFalse(name.isOpaque());
+	}
+
+	/** A window of a test never has the focus. */
+	private static void tellFocus(Component part, int what) {
+		java.awt.event.FocusEvent event = new java.awt.event.FocusEvent(part, what);
+		for (java.awt.event.FocusListener each : part.getFocusListeners()) {
+			if (what == java.awt.event.FocusEvent.FOCUS_GAINED) {
+				each.focusGained(event);
+			} else {
+				each.focusLost(event);
+			}
+		}
+	}
+
+	/** What the picture says, also for a screen reader, and a limit that is outside of it. */
+	@Test
+	public void theSentenceBelowThePicture() throws Exception {
+		net.addEdge(new Edge(test, alarm));
+		pane.update();
+		limitAt90();
+		LimitPicture picture = (LimitPicture) find("limits");
+		assertEquals("from 90 \u00b0C up: on is most likely", text("curvesAt"));
+		assertEquals("from 90 \u00b0C up: on is most likely. 90", picture.getAccessibleContext().getAccessibleDescription());
+		assertEquals("Temperature, below", find("limit0").getAccessibleContext().getAccessibleName());
+		type("chance1.0", "50");
+		assertEquals("both are", "from 90 \u00b0C up", text("curvesAt"));
+		press("addCase");
+		assertEquals("Otherwise, from 90 \u00b0C up", text("curvesAt"));
+		press("removeCase0");
+		assertEquals("", picture.getOutside(true) + picture.getOutside(false));
+		press("addLimit");
+		type("limit1", "190");
+		assertEquals("190", picture.getOutside(false));
+		type("limit0", "1");
+		assertEquals("1", picture.getOutside(true));
 	}
 }

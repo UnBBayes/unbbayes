@@ -110,6 +110,8 @@ class NumberEditing {
 	private Question question = this::ask;
 	private Node node;
 	private DistributionPanel panel;
+	/** the switch in the panel, or null */
+	private ViewSwitch lineWays;
 	private boolean following;
 	private boolean showing;
 
@@ -267,22 +269,43 @@ class NumberEditing {
 				NumberEditing.this.stateRenamed(shown, state, name);
 			}
 		});
-		ViewSwitch ways = NumericNodes.isNumber(shown) ? null : ways(shown, false);
-		if (ways != null) {
-			panel.setWays(besides(ways));
+		lineWays = NumericNodes.isNumber(shown) ? null : ways(shown, false);
+		if (lineWays != null) {
+			panel.setWays(besides(lineWays));
 		}
+		showLines(shown);
+		return panel;
+	}
+
+	/** Shows what the node has now in the panel, or what is typed and couldn't be applied. Fields that stay keep the focus. */
+	private void showLines(Node shown) {
 		CaseLines lines = linesOf(shown);
 		Draft draft = unfinished(shown);
 		if (draft != null) {
 			following = draft.following;
-			panel.show(draft.lines.withParents(parentsOf(shown)), following, draft.refusal);
+			show(draft.lines.withParents(parentsOf(shown)), draft.refusal);
 		} else {
 			drafts.remove(shown); // an undo changed the numbers since then
 			following = madeHere.contains(shown) && !confirmed.contains(shown) && lines.hasStartingNumbers();
-			panel.show(asText.contains(shown) ? lines.asText() : lines, following, null);
+			show(asText.contains(shown) ? lines.asText() : lines, null);
 		}
 		showCurves(shown, lines);
-		return panel;
+	}
+
+	/** Shows these lines, and in the switch whether they are lines at all: a text can be more than they can show. */
+	private void show(CaseLines lines, String refusal) {
+		panel.show(lines, following, refusal);
+		if (lineWays == null) {
+			return;
+		}
+		boolean limits = !lines.isText() || lines.asLines() != null;
+		lineWays.setEnabledAt(0, limits, limits ? null : lines.getObstacle() == null ? resource.getString("distributionAsNeedsRight")
+				: GraphPane.text("limitsCannotShow", resource.getString("obstacle." + lines.getObstacle())));
+		if (!limits) {
+			lineWays.selectNone();
+		} else if (lineWays.getSelectedIndex() < 0) {
+			lineWays.setSelectedIndex(0);
+		}
 	}
 
 	/** The curves are of the network's lines. If its last one only stands in for the user's own, there are none. */
@@ -317,7 +340,7 @@ class NumberEditing {
 			drafts.put(shown, new Draft(lines, draft.following, draft.refusal, draft.instead, draft.marked));
 		}
 		if (panel != null && node == shown) {
-			panel.show(lines, following, draft == null ? null : draft.refusal);
+			show(lines, draft == null ? null : draft.refusal);
 		}
 	}
 
@@ -356,7 +379,7 @@ class NumberEditing {
 			tellMarked();
 		}
 		if (panel != null && node == changed) {
-			panel.show(lines, following, refusal);
+			show(lines, refusal);
 			CaseLines used = linesOf(changed); // of wrong text there is no picture
 			showCurves(changed, used);
 		}
@@ -769,13 +792,16 @@ class NumberEditing {
 		window.getGraphPane().refreshTablePanel();
 	}
 
-	/** An empty name isn't one, as in a table. */
+	/** An empty name isn't one, as in a table. The panel stays, so that Tab goes on from the field. */
 	private void stateRenamed(Node node, int state, String name) {
 		if (!name.isEmpty()) {
 			window.getGraphPane().recordingNodeEdit(node, "renameStateEdit", () -> node.setStateAt(name, state));
 		}
-		if (this.node == node) {
-			SwingUtilities.invokeLater(() -> window.getGraphPane().refreshTablePanel()); // the field that says it is still in use
+		if (panel != null && this.node == node) {
+			showLines(node);
+			if (!name.equals(node.getStateAt(state))) {
+				panel.goToState(state); // the message about the name had the focus, and the panel is another one
+			}
 		}
 	}
 

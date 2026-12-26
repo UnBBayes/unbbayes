@@ -25,8 +25,8 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.border.Border;
 
-import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Field;
@@ -77,6 +77,8 @@ class ChanceLines extends JPanel {
 			this.limit = limit;
 		}
 	}
+
+	private static final int COLUMNS = 6;
 
 	private final JLabel usedHeader = new JLabel();
 	private final transient Owner owner;
@@ -182,15 +184,64 @@ class ChanceLines extends JPanel {
 
 	/** The name of a state looks like a heading, and can be typed over as in the first column of a table. */
 	private JTextField stateName(int state) {
-		JTextField name = field("stateName" + state, 6);
+		JTextField name = field("stateName" + state, new HeadingField());
 		name.setToolTipText(DistributionPanel.word("limitsStateToolTip"));
-		name.setOpaque(false);
-		name.setBorder(BorderFactory.createEmptyBorder(1, UIScale.scale(4), 1, 0));
 		return name;
 	}
 
-	private JTextField field(String name, int columns) {
-		JTextField field = new JTextField(columns);
+	/** It looks like a field only under the mouse and with the focus, in the same space. */
+	private static final class HeadingField extends JTextField {
+		private static final long serialVersionUID = 1L;
+		private boolean isUnderMouse;
+
+		HeadingField() {
+			super(COLUMNS);
+			addMouseListener(new MouseAdapter() {
+				@Override
+				public void mouseEntered(MouseEvent e) {
+					isUnderMouse = true;
+					dress();
+				}
+
+				@Override
+				public void mouseExited(MouseEvent e) {
+					isUnderMouse = false;
+					dress();
+				}
+			});
+			addFocusListener(new FocusAdapter() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					dress(true);
+				}
+
+				@Override
+				public void focusLost(FocusEvent e) {
+					dress(false);
+				}
+			});
+			dress();
+		}
+
+		private void dress() {
+			dress(isFocusOwner());
+		}
+
+		private void dress(boolean focused) {
+			Border full = UIManager.getBorder("TextField.border");
+			Insets space = full.getBorderInsets(this);
+			setBorder(focused || isUnderMouse ? full : BorderFactory.createEmptyBorder(space.top, space.left, space.bottom, space.right));
+			setOpaque(focused || isUnderMouse);
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			dress(); // the border has the colours of the theme
+		}
+	}
+
+	private JTextField field(String name, JTextField field) {
 		field.setName(name);
 		field.setMinimumSize(field.getPreferredSize());
 		field.addActionListener(e -> owner.commit());
@@ -213,9 +264,9 @@ class ChanceLines extends JPanel {
 	}
 
 	private Row row(int line) {
-		Row row = new Row(field("limit" + line, 6));
+		Row row = new Row(field("limit" + line, new JTextField(COLUMNS)));
 		for (int state = 0; state < lines.getOwnStates().size(); state++) {
-			row.chances.add(field("chance" + line + "." + state, 6));
+			row.chances.add(field("chance" + line + "." + state, new JTextField(COLUMNS)));
 		}
 		row.handle.setName("caseHandle" + line);
 		row.handle.setToolTipText(DistributionPanel.word("distributionMoveToolTip"));
@@ -292,7 +343,8 @@ class ChanceLines extends JPanel {
 					put(row.limit, end);
 				}
 				String when = when(lines, i);
-				row.limit.getAccessibleContext().setAccessibleName(when + row.before.getText().trim());
+				row.limit.getAccessibleContext().setAccessibleName(
+						when + (number == null ? "" : number.getName() + ", ") + row.before.getText().trim());
 				for (int state = 0; state < row.chances.size(); state++) {
 					put(row.chances.get(state), shown(lines.getChance(i, state)));
 					row.chances.get(state).getAccessibleContext().setAccessibleName(
@@ -339,9 +391,16 @@ class ChanceLines extends JPanel {
 				: (start == null ? DistributionPanel.word("limitsBelow") : GraphPane.text("limitsTo", start)) + " " + end + unit;
 	}
 
+	/** @return the case and the step of a line, and the most likely state there if it is one: from 90 °C up: on is most likely */
+	static String mostLikely(CaseLines lines, int line) {
+		String place = when(lines, line) + step(lines, line);
+		int most = lines.getMostLikely(line);
+		return most < 0 ? place : GraphPane.text("limitsMostLikely", place, lines.getOwnStates().get(most));
+	}
+
 	/** @return the conditions of a line's case and a comma, if there are several cases */
-	private String when(CaseLines of, int line) {
-		return !hasCases() ? "" : (of.getCaseEnd(line) == of.getLineCount() - 1 ? DistributionPanel.word("distributionOtherwise")
+	private static String when(CaseLines of, int line) {
+		return of.getCaseStart(of.getLineCount() - 1) == 0 ? "" : (of.getCaseEnd(line) == of.getLineCount() - 1 ? DistributionPanel.word("distributionOtherwise")
 				: DistributionPanel.words(of, of.getWhenOfCase(line))) + ", ";
 	}
 
@@ -353,8 +412,9 @@ class ChanceLines extends JPanel {
 		for (int state = 0; state < states.size(); state++) {
 			String name = states.get(state).getText().trim();
 			if (!name.equals(lines.getOwnStates().get(state))) {
+				put(states.get(state), lines.getOwnStates().get(state)); // so that a refused name isn't applied again when the panel closes
 				owner.renamed(state, name);
-				return; // the panel is built again with the new name
+				return; // the owner has shown the new name
 			}
 		}
 		for (int i = 0; i < rows.size(); i++) {
@@ -382,6 +442,10 @@ class ChanceLines extends JPanel {
 		int line = lines.getCaseStart(lines.getLineCount() - 1);
 		owner.changed(lines.withNewCase(), null);
 		rows.get(line).when.requestFocusInWindow();
+	}
+
+	void goToState(int state) {
+		states.get(state).requestFocusInWindow();
 	}
 
 	private void focusChance(int line) {
