@@ -453,10 +453,6 @@ public final class LearningWindow extends JPanel {
 			}
 			data.refresh();
 			refreshFoot();
-		} else if (!keys.refresh()) {
-			keys = null;
-			deciding = null;
-			show(dataStep());
 		}
 	}
 
@@ -1209,14 +1205,14 @@ public final class LearningWindow extends JPanel {
 		return keys != null ? keys : data;
 	}
 
-	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, {@link QualityPage} and {@link ComparePage} the results, and {@link AskPage} asks. */
+	/** In place of a page whose tables, MTheory or run can't be found. */
 	private JPanel stepPage() {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
 				Ui.text(words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
 		String gone = !isOwn("data") && !isOwn("columns") ? isSetup() ? words.getString("sourceUnknown") : null : run != null && run.getRequest() instanceof OwnDataRequest
 				? say.data().format("sourceGone", ((OwnDataRequest) run.getRequest()).getSource().getPath()) : words.getString("sourceUnknown");
-		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("pageLater"), 380, Ui.BODY, Ui.palette().text()));
+		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("why.files-missing") + ".", 380, Ui.BODY, Ui.palette().text()));
 		JPanel top = Ui.panel(new BorderLayout());
 		top.add(card, BorderLayout.NORTH);
 		p.add(top);

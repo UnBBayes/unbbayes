@@ -931,6 +931,34 @@ public class AskPageTest {
 		});
 	}
 
+	/** Another value of a column that finds the rows of another table doesn't find other rows (#3315). */
+	@Test
+	public void aChangedPartOfAKeySaysThatTheLinksStay() throws Exception {
+		JSONObject part = new JSONObject().put("table", "Machine").put("column", "Kind").put("part", new JSONObject().put("of", "key"));
+		Files.write(new File(dir, "check/check.json").toPath(), new JSONObject().put("columns", new org.json.JSONArray().put(part)).toString().getBytes(StandardCharsets.UTF_8));
+		final LearningWindow w = open();
+		onSwing(new Callable<Void>() {
+			public Void call() throws Exception {
+				((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(1);
+				type(w, "rqx7");
+				((JTextField) Ui.named(w, "askKey0")).postActionEvent(); // Enter
+				program.says(json("known"));
+				JTable known = (JTable) Ui.named(w, "askKnown");
+				edit(known, 0, "yes".equals(known.getValueAt(0, 1)) ? "no" : "yes");
+				program.says(json("known"));
+				assertFalse("Stopped finds no row", Ui.named(w, "askOnlyValue").isVisible());
+				edit(known, 1, "Saw");
+				program.says(json("known"));
+				assertTrue(Ui.named(w, "askOnlyValue").isVisible());
+				assertEquals("Only this value changes. The rows stay linked as they are.", said(w, "askOnlyValue"));
+				button(w, "resetKnown").doClick(0);
+				program.says(json("known"));
+				assertFalse(Ui.named(w, "askOnlyValue").isVisible());
+				return null;
+			}
+		});
+	}
+
 	private static void edit(JTable known, int row, String text) {
 		known.setRowSelectionInterval(row, row);
 		press(known, "F2");
