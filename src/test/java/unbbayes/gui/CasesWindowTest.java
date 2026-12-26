@@ -299,6 +299,18 @@ public class CasesWindowTest {
 		messages.clear();
 	}
 
+	/** Two copied cells, 5 and an empty one, aren't one 5 for all selected rows (review of #4034). */
+	@Test
+	public void anEmptyLastCellIsACell() {
+		JTable table = open();
+		select(table, 3, 4, 4, 4);
+		cases().paste("6\r\n\r\n");
+		assertEquals("6", table.getValueAt(3, 4));
+		assertEquals("", table.getValueAt(4, 4));
+		cases().paste("7\r\n");
+		assertEquals("one cell goes into both", "7", table.getValueAt(4, 4));
+	}
+
 	/** The buttons beside a mistake stay whole in a narrow window: they go to a row of their own. */
 	@Test
 	public void theButtonsOfAMistakeAreNotCutOff() {

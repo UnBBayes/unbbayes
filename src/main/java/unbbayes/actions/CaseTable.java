@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.IntPredicate;
 import java.util.function.UnaryOperator;
 
@@ -157,20 +159,14 @@ public final class CaseTable {
 	 * @param shapes the new shape of each case that gets one
 	 */
 	public CaseLines with(Map<Integer, Map<Field, String>> cells, Map<Integer, Shape> shapes) {
-		CaseLines shaped = lines;
-		for (Shape shape : Shape.values()) {
-			List<Integer> those = new ArrayList<Integer>();
-			shapes.forEach((which, one) -> {
-				if (one == shape) {
-					those.add(which);
-				}
-			});
-			shaped = those.isEmpty() ? shaped : new CaseTable(shaped, parents).withShape(those, shape);
-		}
-		CaseTable table = shaped == lines ? this : new CaseTable(shaped, parents);
-		return table.change(cells.keySet(), which -> {
-			Line line = table.lines.getLines().get(table.lineOf[which]);
-			for (Map.Entry<Field, String> each : cells.get(which).entrySet()) {
+		Set<Integer> cases = new TreeSet<Integer>(cells.keySet());
+		cases.addAll(shapes.keySet());
+		Map<List<Object>, Line> shaped = new HashMap<List<Object>, Line>(); // for each line and its new shape
+		return change(cases, which -> {
+			int from = lineOf[which];
+			Shape shape = shapes.getOrDefault(which, lines.getShape(from));
+			Line line = shaped.computeIfAbsent(Arrays.<Object>asList(from, shape), each -> lines.withShape(from, shape).getLines().get(from));
+			for (Map.Entry<Field, String> each : cells.getOrDefault(which, Collections.<Field, String>emptyMap()).entrySet()) {
 				line = line.with(each.getKey(), each.getValue().trim());
 			}
 			return line;
