@@ -2100,10 +2100,15 @@ public final class CaseLines {
 				String low = Double.isInfinite(number.type.getLow()) ? "\u2212\u221e" : write(number.type.getLow(), locale);
 				String high = Double.isInfinite(number.type.getHigh()) ? "\u221e" : write(number.type.getHigh(), locale);
 				outside.add(new Mistake(line, Field.LIMIT, Problem.LIMIT_OUTSIDE, number.name, low, high
-						+ (number.getUnit().isEmpty() ? "" : " " + number.getUnit())));
+						+ (number.getUnit().isEmpty() ? "" : " " + number.getUnit()), getStepEnd(line)));
 			}
 		}
 		return outside;
+	}
+
+	/** @return whether the number above has a value in the step of this line; its scale can end before it */
+	public boolean isStepPossible(int line) {
+		return !(getStepStart(line) != null && isAboveAll(getLimitValue(line - 1))) && !(getLimitValue(line) <= getLimited().type.getLow());
 	}
 
 	/** @return whether all values of the number above are below this one */

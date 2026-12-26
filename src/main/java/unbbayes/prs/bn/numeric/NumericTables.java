@@ -725,8 +725,8 @@ public final class NumericTables {
 			wide *= size(parent);
 		}
 		if (wide > getMaxCells()) {
-			throw new Refusal(String.format(Locale.ROOT, "%s: its table would have %,.0f cells. The limit for one"
-					+ " table is %,d.", node.getName(), wide, getMaxCells()));
+			throw new TableTooLargeException(node.getName(), String.format(Locale.ROOT, "its table would have %,.0f cells. The limit"
+					+ " for one table is %,d.", wide, getMaxCells()), wide, getMaxCells());
 		}
 		Row row = new Row(node);
 		float[] result = new float[row.cellCount()];
