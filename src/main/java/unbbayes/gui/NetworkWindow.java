@@ -603,10 +603,13 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			//by young
 			graphPane.update();
 			graphPane.resizeAllToFitText();
-			if (isTableOld) {
-				isTableOld = false;
+			Node selected = controller.getSelectedNode();
+			if (selected != null && selected != getTableOwner()) {
+				graphPane.showPanelOf(selected); // it was selected while the table of another node stayed (#4084)
+			} else if (isTableOld) {
 				graphPane.refreshTablePanel();
 			}
+			isTableOld = false;
 			
 			card.show(getContentPane(), "pnEditionPane");
 		}
