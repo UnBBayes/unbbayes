@@ -105,7 +105,7 @@ c) Zip the remain files again (without the '-dist' part).
 checklist in docs/developer/docs-on-release.md; nothing is deployed with Maven. (Steps 7 to 10 were about the old
 SourceForge site.)
 
--> AFTER THE RELEASE (merge back and open the next version)
+-> AFTER THE RELEASE (bring the release's pages to main and open the next version)
 11. The release is tagged on a release branch (release/<version>), and that branch is not merged back into main. After
 the tag nothing more goes into it: the upload to Maven Central (step 13 on) needs the tag to be the tip of the branch.
 Main gets what it lacks in pull requests: each fix by itself, the final release notes before the tag (steps 2a and 2e),
