@@ -1,4 +1,4 @@
-**In UnBBayes {{core}}, a node can be a number,** such as a temperature: you no longer cut it into states by hand. Influence diagrams with decisions that are still open give right numbers, so **some of their answers change**. It follows 4.52.2 (December 2026). **It is not yet on Maven Central: the upload is held to 2027-01-01 (UTC).**
+**In UnBBayes {{core}}, a node can be a number,** such as a temperature: you no longer cut it into states by hand. Influence diagrams with decisions that are still open give right numbers, so **some of their answers change**. It follows 4.52.2 (December 2026).
 
 - **What's new, in full:** [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/{{core}}/) (English) and [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/{{core}}/) (Português).
 - **Start here:** the tutorial [Build a network with a number in it](https://unbbayes.org/unbbayes/tutorials/numeric-nodes/) ([em português](https://unbbayes.org/unbbayes/pt/nos-numericos-na-janela/)).
@@ -47,6 +47,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## For developers
 
+- **On Maven Central shortly after this release:** `org.unbbayes:unbbayes:{{core}}`.
 - The new package `unbbayes.prs.bn.numeric` has the types, distributions and formulas of numeric nodes (#2803). See [Ask about a number with the API](https://unbbayes.org/unbbayes/tutorials/numeric-nodes-api/).
 - An algorithm says with `IInferenceAlgorithm.canCalculateDistributions()` whether it is right for a network with a number. The default is `false` (#3847).
 - `JunctionTreeAlgorithm.run()` removes the nodes that likelihood evidence added, so you no longer have to call `clearVirtualNodes()` first (#3967).
@@ -63,7 +64,6 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 
 ## Known limits
 
-- **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions, until 2027-01-01 (UTC). Until then, use the download.
 - **Files with numbers in an older version.** An UnBBayes before {{core}} opens such a file as a network with states, and loses the numbers if it saves it.
 - **The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) accept a network with a number, while the other algorithms refuse it. They write a number as the calculation step it falls in, such as `65..67.05`, and not as a single value (#4061).
 - **Small hills in a curve.** Before any evidence, the curve of a number below another number can show a small hill at each end that isn't there. The average and the range of 9 of 10 cases are not read from the curve (#4077).
@@ -85,7 +85,6 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 
 ### Limites conhecidos
 
-- **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
 - **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao {{core}} abre um arquivo com números como uma rede com estados, e perde os números se o salvar.
 - **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam uma rede com um número, ao contrário dos outros algoritmos. Elas escrevem um número como o passo de cálculo em que ele cai, por exemplo `65..67.05`, e não como um valor único (#4061).
 - **Pequenos morros em uma curva.** Antes de qualquer evidência, a curva de um número abaixo de outro número pode mostrar em cada extremo um pequeno morro que não existe. A média e o intervalo de 9 de 10 casos não são lidos da curva (#4077).

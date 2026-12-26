@@ -21,7 +21,7 @@ What is new:
   please look at yours again.
 - New probabilities on several nodes end on the numbers you typed.
 
-Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
+On Maven Central shortly after this release: org.unbbayes:unbbayes:{{core}}.
 
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 

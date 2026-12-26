@@ -21,7 +21,7 @@ O que há de novo:
   respostas mudam, então veja as suas de novo.
 - Novas probabilidades em vários nós terminam nos números que você digitou.
 
-Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
+No Maven Central pouco depois desta versão: org.unbbayes:unbbayes:{{core}}.
 
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 

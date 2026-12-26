@@ -61,6 +61,7 @@ influência com decisões ainda em aberto dão os números certos, e por isso **
 
 ## Para desenvolvedores
 
+- **No Maven Central pouco depois desta versão:** `org.unbbayes:unbbayes:{{core}}`.
 - O pacote novo `unbbayes.prs.bn.numeric` tem os tipos, as distribuições e as fórmulas dos nós numéricos (#2803). Veja
   [Perguntar sobre um número com a API](../nos-numericos-api.md).
 - Um algoritmo diz com `IInferenceAlgorithm.canCalculateDistributions()` se está certo para uma rede com um número. O padrão
@@ -76,8 +77,6 @@ Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEAS
 
 ## Limites conhecidos
 
-- **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de
-  artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
 - **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao {{core}} abre um arquivo com números como uma rede
   com estados, e perde os números se o salvar.
 - **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam

@@ -61,6 +61,7 @@ decisions that are still open give right numbers, so **some of their answers cha
 
 ## For developers
 
+- **On Maven Central shortly after this release:** `org.unbbayes:unbbayes:{{core}}`.
 - The new package `unbbayes.prs.bn.numeric` has the types, distributions and formulas of numeric nodes (#2803). See
   [Ask about a number with the API](../../tutorials/numeric-nodes-api.md).
 - An algorithm says with `IInferenceAlgorithm.canCalculateDistributions()` whether it is right for a network with a
@@ -75,8 +76,6 @@ Every change, and all the API changes, are in [`RELEASE.txt`](../../../RELEASE.t
 
 ## Known limits
 
-- **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
-  until 2027-01-01 (UTC). Until then, use the download.
 - **Files with numbers in an older version.** An UnBBayes before {{core}} opens such a file as a network with states, and
   loses the numbers if it saves it.
 - **The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) accept a network with a
