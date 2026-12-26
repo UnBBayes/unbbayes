@@ -147,6 +147,7 @@ nav:
           - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Nós numéricos: pt/nos-numericos.md
           - Tabelas MEBN em LPD 2: pt/lpd2.md
+          - Montar uma rede com um número: pt/nos-numericos-na-janela.md
           - Perguntar sobre um número com a API: pt/nos-numericos-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
@@ -237,6 +238,7 @@ nav:
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
       - Make a decision with the API: tutorials/influence-diagrams-api.md
       - See how sure an answer is: tutorials/interval-answers.md
+      - Build a network with a number in it: tutorials/numeric-nodes.md
       - Ask about a number with the API: tutorials/numeric-nodes-api.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
