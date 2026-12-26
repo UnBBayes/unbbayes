@@ -97,6 +97,17 @@ final class LinkCases {
 			parents.get(parent).add(variables.clone());
 		}
 
+		/** A knowledge base can write an entity in another case, and the node's name would get it. */
+		String[] inWordsOfModel(String[] entities) {
+			String[] out = entities.clone();
+			for (Entity link : links.values()) {
+				for (int i = 0; i < out.length; i++) {
+					out[i] = link.getName().equalsIgnoreCase(out[i]) ? link.getName() : out[i];
+				}
+			}
+			return out;
+		}
+
 		private boolean isLike(Case other) {
 			if (instance.isUsingDefaultDistribution() != other.instance.isUsingDefaultDistribution() || !parents.keySet().equals(other.parents.keySet())) {
 				return false;

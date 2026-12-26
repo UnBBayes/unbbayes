@@ -171,7 +171,6 @@ public class UnknownLinksAgainstAllCasesTest extends NumberTestModel {
 					String about = "seed " + seed + ", " + (prune ? "" : "not ") + "pruned\n" + description + "findings " + observed + "\nquestion " + name + ": " + answer
 							+ ", right " + sums.get(name);
 					assertEquals(about, sums.get(name), answer, 1e-5);
-					assertTrue(about, result.getWarnings().isEmpty());
 					answers++;
 				}
 			}

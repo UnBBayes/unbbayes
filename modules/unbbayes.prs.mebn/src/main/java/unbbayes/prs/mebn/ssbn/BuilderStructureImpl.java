@@ -1004,7 +1004,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			ssbn.stopIfCancelled(); // one parent for each combination of entities
 			// using iterator instead of for(T obj : iterable), because there 
 			//is a place where we need to call iterator.hasNext() inside the loop
-			String[] possibleCombination = iterator.next();
+			String[] possibleCombination = building == null ? iterator.next() : building.inWordsOfModel(iterator.next());
 			
 			SimpleSSBNNode newNode = SimpleSSBNNode.getInstance(
 					nodeParent.getResidentNode()); 
