@@ -161,7 +161,7 @@ for each sensor without a reading, a node with two states, *30 or less* and *abo
 **Rule 3: a largest or smallest value compared with a constant is an *any* or an *all*.** `max { s : Temperature(s) } > 30` means the same as
 `any { s : Temperature(s) > 30 }`, and `max { … } <= 30` the same as `all { s : Temperature(s) <= 30 }`. With `min` it is the other way round. As it
 stands, it would be approximate: 0.0615 with two sensors, where 0.0579 is right. **Over an empty set** nothing changes: `max` over nothing is
-still an error. `max { … } = c` stays as it is. The rule is used only if the members of the set don't depend on the state of another node.
+still an error. For whole numbers, `max { … } = c` is written as `>= c` and `<= c`; for real numbers it stays as it is. The rule is used only if the members of the set don't depend on the state of another node.
 
 **Asking whether a set is empty** works with `any`, `all`, `max`, `min` and `count` alike. An arm such as
 `any { s : Temperature(s) > 30 } -> normal(mean { s where Temperature(s) > 30 : Temperature(s) }, 1)` can't be written for the case that no sensor is
