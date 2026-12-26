@@ -14,6 +14,7 @@ import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
 import javax.swing.table.DefaultTableModel;
 
+import unbbayes.gui.StepNames;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -150,6 +151,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			 * 
 			 */
 			column[0] = firstHeaderNode.getName();
+			List<String> names = StepNames.of(firstHeaderNode);
 			for (int i = 0; i < data[0].length - 1; i++) {
 				if (nVariables > 1) {
 					// Reapeats all states in the node until there are cells to
@@ -162,7 +164,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 					 * ----------------------------------------| 
 					 * 
 					 */
-					column[i + 1] = firstHeaderNode.getStateAt(i % firstHeaderNode.getStatesSize());
+					column[i + 1] = names.get(i % names.size());
 				}
 			}
 		}
@@ -287,9 +289,10 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			}
 			columnIndex = 1;
 			cGroup = null;
+			List<String> names = StepNames.of(parent);
 			while (columnIndex <= nStates) {
 				for (int i = 0; i < parent.getStatesSize(); i++) {
-					cGroup = new ColumnGroup(parent.getStateAt(i));
+					cGroup = new ColumnGroup(names.get(i));
 					if (!firstNode) {
 						for (int j = 0; j < nPreviousParentStates; j++) {
 							ColumnGroup group = previousCGroupList.get(columnIndex-1);

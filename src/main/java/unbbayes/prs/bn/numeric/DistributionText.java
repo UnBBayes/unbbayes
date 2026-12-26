@@ -3,6 +3,7 @@ package unbbayes.prs.bn.numeric;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 import unbbayes.prs.bn.numeric.Tokens.Kind;
 import unbbayes.prs.bn.numeric.Tokens.Token;
@@ -26,6 +27,8 @@ public final class DistributionText {
 		PROBABILITIES,
 		/** a <code>truncate</code> that isn't a normal kept between the ends of the scale */
 		TRUNCATE,
+		/** a formula in the chances of a node with states */
+		FORMULA,
 		/** any other condition than the ones of {@link DistributionLine.Relation} */
 		CONDITION
 	}
@@ -67,6 +70,13 @@ public final class DistributionText {
 
 	/** A longer case has its distribution on the next line, so that its numbers are seen without scrolling. */
 	public static final int WIDTH = 60;
+
+	/** @return whether a line has <code>bins { ... }</code>: steps that somebody wrote, so that UnBBayes doesn't choose them */
+	public static boolean hasBins(NodeDistribution distribution) {
+		boolean[] found = new boolean[1];
+		distribution.eachBody(body -> found[0] |= body instanceof NodeDistribution.Bins);
+		return found[0];
+	}
 
 	/** @return whether it is a word of the language itself, such as <code>or</code>, and not the name of a distribution or function */
 	public static boolean isKeyword(String word) {
@@ -131,9 +141,18 @@ public final class DistributionText {
 
 	/** @return the first thing in the text that lines can't show, or null if they can show all of it */
 	public static Obstacle obstacle(NodeDistribution distribution, NumericType type) {
-		if (DistributionLine.of(distribution, type) != null) {
-			return null;
-		}
+		return DistributionLine.of(distribution, type) != null ? null : obstacle(distribution, body ->
+				DistributionLine.line(Collections.<DistributionLine.Part>emptyList(), body, type) != null ? null
+						: body instanceof NodeDistribution.Bins ? Obstacle.PROBABILITIES : Obstacle.TRUNCATE);
+	}
+
+	/** As {@link #obstacle(NodeDistribution, NumericType)}, for a node with these states. */
+	public static Obstacle obstacle(NodeDistribution distribution, List<String> states) {
+		return DistributionLine.of(distribution, states) != null ? null : obstacle(distribution, body -> body.getParents().isEmpty() ? null
+				: Obstacle.FORMULA);
+	}
+
+	private static Obstacle obstacle(NodeDistribution distribution, Function<NodeDistribution, Obstacle> inBody) {
 		List<Condition> conditions = Collections.emptyList();
 		List<NodeDistribution> bodies = Collections.singletonList(distribution);
 		if (distribution instanceof NodeDistribution.Case) {
@@ -145,9 +164,9 @@ public final class DistributionText {
 				return hasOr(conditions.get(i)) ? Obstacle.OR : Obstacle.CONDITION;
 			}
 			NodeDistribution body = bodies.get(i);
-			if (DistributionLine.line(Collections.<DistributionLine.Part>emptyList(), body, type) == null) {
-				return body instanceof NodeDistribution.Case ? Obstacle.CASE_INSIDE
-						: body instanceof NodeDistribution.Bins ? Obstacle.PROBABILITIES : Obstacle.TRUNCATE;
+			Obstacle obstacle = body instanceof NodeDistribution.Case ? Obstacle.CASE_INSIDE : inBody.apply(body);
+			if (obstacle != null) {
+				return obstacle;
 			}
 		}
 		throw new IllegalStateException(distribution.toString()); // of() looks at the same parts

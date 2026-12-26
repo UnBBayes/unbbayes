@@ -30,12 +30,15 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 
+import unbbayes.actions.NumericNodes;
+import unbbayes.controller.NetworkController;
+import unbbayes.controller.WindowAnswer;
 import unbbayes.controller.IconController;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
-import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.ArrayMap;
@@ -390,7 +393,7 @@ public class EvidenceTree extends JTree {
 		}
 		// rows without a network node (none in practice) stay at the end, as they are
 		List<DefaultMutableTreeNode> sorted = new ArrayList<DefaultMutableTreeNode>();
-		for (Node node : getOrder().sort(nodes)) {
+		for (Node node : getOrder().sort(nodes, this::hasEvidence)) {
 			sorted.add(rows.get(nodes.indexOf(node)));
 		}
 		for (int i = 0; i < root.getChildCount(); i++) {
@@ -502,7 +505,7 @@ public class EvidenceTree extends JTree {
 		root.removeAllChildren();
 		
 		// node rows in the order chosen by the user (issue #57); file order before that
-		List<Node> nodes = getOrder().sort(net.getNodesCopy());
+		List<Node> nodes = getOrder().sort(net.getNodesCopy(), this::hasEvidence);
 		int size = nodes.size();
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
@@ -540,6 +543,13 @@ public class EvidenceTree extends JTree {
 			int statesSize = node.getStatesSize();
 
 			Debug.println("new tree node " + treeNode.toString());
+
+			if (NumericNodes.isNumber(node)) { // not its calculation steps (#4031)
+				for (String row : rowsOf((ProbabilisticNode) node)) {
+					treeNode.add(new DefaultMutableTreeNode(row));
+				}
+				continue;
+			}
 
 			for (int j = 0; j < statesSize; j++) {
 				String stateLabel;
@@ -584,6 +594,49 @@ public class EvidenceTree extends JTree {
 		fireUpdateListeners();
 	}
 
+	/** @return the window's present answer; an empty one in a window of a plug-in that has no such controller */
+	private WindowAnswer answer() {
+		NetworkController controller = netWindow == null ? null : netWindow.getController();
+		return controller == null || controller.getSENController() == null ? new WindowAnswer() : controller.getSENController().getAnswer();
+	}
+
+	private String[] rowsOf(ProbabilisticNode number) {
+		NumericFinding observed = answer().getObserved(number);
+		return observed == null ? NumberTexts.rows(answer().getNumber(number))
+				: NumberTexts.observedRows(observed, number.getNumericPart().getType(), answer().getNumber(number));
+	}
+
+	/** @return whether a node has evidence of any kind, also on the value of a number, which the node itself doesn't know (#4031) */
+	boolean hasEvidence(Node node) {
+		return EvidenceTreeCellRenderer.hasEvidence(node) || answer().getObserved(node) != null;
+	}
+
+	/** Shows the numbers that took longer to calculate; the rest of the tree stays as it is (#4031). */
+	public void updateNumbers() {
+		DefaultTreeModel model = (DefaultTreeModel) getModel();
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) model.getRoot();
+		for (int i = 0; i < root.getChildCount(); i++) {
+			DefaultMutableTreeNode row = (DefaultMutableTreeNode) root.getChildAt(i);
+			Node node = getNodeMap(row);
+			if (node != null && NumericNodes.isNumber(node)) {
+				String[] rows = rowsOf((ProbabilisticNode) node);
+				for (int j = 0; j < rows.length && j < row.getChildCount(); j++) {
+					((DefaultMutableTreeNode) row.getChildAt(j)).setUserObject(rows[j]);
+					model.nodeChanged(row.getChildAt(j));
+				}
+			}
+		}
+	}
+
+	boolean isAnyApproximate() {
+		return answer().isAnyApproximate();
+	}
+
+	/** @return whether what a row says about its node is close and not exact */
+	boolean isApproximate(Node node) {
+		return answer().isApproximate(node);
+	}
+
 	/**
 	 * Says whether the numbers of the network include its findings. Call it after a propagation or a reset, before
 	 * {@link #updateTree}: only then is it known which options of the decisions have no expected utility (#3490). A finding
@@ -592,7 +645,7 @@ public class EvidenceTree extends JTree {
 	 * @param shown true after a propagation that gave an answer; false if the numbers are the ones without findings
 	 */
 	public void setFindingsShown(boolean shown) {
-		impossibleOptions = shown ? OptionWeights.impossible(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
+		impossibleOptions = shown ? answer().getImpossibleOptions(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
 		missingUtilities = shown ? MissingUtilities.of(net) : Collections.<DecisionNode, MissingUtilities>emptyMap();
 		choices = new HashMap<Node, Integer>();
 		if (shown) {
@@ -707,6 +760,9 @@ public class EvidenceTree extends JTree {
 					"Unable to find an entry in this tree associated with the node "
 							+ node);
 		}
+		if (NumericNodes.isNumber(node)) {
+			return; // its rows aren't its states (#4031)
+		}
 		for (int i = 0; i < parent.getChildCount(); i++) {
 			DefaultMutableTreeNode auxNode = (DefaultMutableTreeNode) parent
 					.getChildAt(i);
@@ -793,7 +849,7 @@ public class EvidenceTree extends JTree {
 		DefaultMutableTreeNode parent =
 			(DefaultMutableTreeNode) ((treeNode).getParent());
 		Object obj = objectsMap.get((DefaultMutableTreeNode) parent);
-		if (obj != null) {
+		if (obj != null && !NumericNodes.isNumber((Node) obj)) { // the rows of a number aren't states
 			TreeVariable node = (TreeVariable) obj;
 
 			if ((node.getInformationType() == Node.DESCRIPTION_TYPE) || (node.getInformationType() == Node.EXPLANATION_TYPE)) {
@@ -828,10 +884,10 @@ public class EvidenceTree extends JTree {
 	 * utility node of an influence diagram.
 	 *
 	 * @param mapped the node a tree row stands for, or null when the row has none
-	 * @return true when {@code mapped} is a chance node
+	 * @return true when {@code mapped} is a chance node and not a number, for which the engine has no uncertain evidence
 	 */
 	static boolean takesLikelihood(Object mapped) {
-		return mapped instanceof ProbabilisticNode;
+		return mapped instanceof ProbabilisticNode && !NumericNodes.isNumber((Node) mapped);
 	}
 
 	/**

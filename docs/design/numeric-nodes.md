@@ -133,6 +133,14 @@ Three ways, with a sentence that says what each one means:
 Each line adds up to 100 %, and typing works as in Core's table: with two states the other one fills in. **Add a limit** splits the
 last step and copies its chances, so nothing changes until a number is typed.
 
+- **The names of the states** stand above the chances. Typing there renames a state (it looks like a field under the mouse and with the focus), and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
+- **With two states,** the other one gets the rest. With more, a line that doesn't add up is marked: *This line adds up to 110%, not 100%.*
+- **A limit** must be above the one before it. One outside the scale is right, but does nothing, and a sentence says so. That happens when the number above gets another scale, for example. **Add a limit** is off when no value is left for one. For whole numbers, *between* counts both ends.
+- **Other nodes above** go under *When*, and each case has its own limits. **Add a case** is there only if such a node exists.
+- **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side, and the sentence below says it for that line. A limit outside the picture stands at that edge with an arrow: *150 →*.
+- **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you. Then no part of the switch is selected, *By limits* is off, and *My own table* asks first.
+- **When a node above goes away,** the lines that name it stay, marked, as for a number.
+
 ![By a curve, from two points](../assets/design/numeric-nodes/light/03-formula.png#only-light)
 ![By a curve, from two points](../assets/design/numeric-nodes/dark/03-formula.png#only-dark)
 
@@ -149,7 +157,13 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 - **Both values equal** is refused: *The two values must be different.*
 - **From text back to points:** the two forms above, and `bernoulli(logistic(…))` for states called *true* and *false*, with one number and a slope that isn't 0. Any other text stays a text.
 
+**The headings** of one's own table have short ends, *54 to 56.2*: less than a tenth of a step from the real end. An end that somebody typed, such as the limit 1013.25, stays as it is. So does an end that has no other end beside it.
+
 **My own table** fixes the steps of the number above it. The title line says so: *Temperature keeps these 8 steps while this table is here.*
+
+- **From limits to a table and back** no chance changes: the table starts with the numbers of the lines, and columns with the same numbers become one line again. Only a formula asks first, because a table can't bring it back.
+- **By limits is off** when the table changes with more than one number, when a column doesn't add up to 1, or when it would need more than 40 lines. Its tooltip says which.
+- **A table that is the same for every value** keeps no steps. It opens as one line with *any value*.
 
 ## Beliefs
 
@@ -160,8 +174,8 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 ![The same in UnBBayes 4.x, with a small window](../assets/design/numeric-nodes/dark/21-today-beliefs.png#only-dark)
 
 - **The card** has the curve, a mark at the average, the average in words, and both ends of what is shown.
-- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60.
-- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. A value observed outside it stands as a green arrow at that edge, with the value in words.
+- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60. Bars of groups touch each other, so an equal chance looks like one even area.
+- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. Only if an end of the *9 of 10 cases* falls outside does it grow, so that a card never shows an empty scale. A value observed outside it stands as a green arrow at that edge, with the value in words.
 - **The panel** has the average, where 9 of 10 cases fall, and **Chance of … or more** for a value the person types. It starts with the first limit, if there is one.
 - **In 4.x** a double-click on the node, in the tree or on the canvas, opens a small window with the same content, or *Enter*. It stays open and follows the selected number. It never covers the node it belongs to. The tree has the average and the 9 of 10 cases.
 
@@ -177,22 +191,24 @@ below(v)   = Σ p[k] for the steps before v
              p[r, k]: the belief that row r and step k hold together, with the evidence
              P_r: row r's own distribution, the one the table was filled with
 
-curve      height at v = (below(v + h) − below(v − h)) / 2h     h: 1/240 of what is shown
+curve      height at v = Σ over the rows r:  w_r(v) · P_r(v − h ≤ X < v + h) / 2h     h: 1/240 of what is shown
+             w_r: the straight line through w[r, k] = p[r, k] / P_r(e[k] ≤ X < e[k+1]) at m_r[k], never below 0
 average    Σ p[r, k] · m_r[k]                                   m_r[k]: the average of row r inside step k
 9 of 10    from the v with below(v) = 0.05 to the one with 0.95
 chance ≥ v 1 − below(v)
 shown      from the v with below(v) = 0.001 to the one with 0.999, without evidence
 
 whole numbers only
-bar        at n = below(n + 1) − below(n)
+bar        at n = Σ over the rows r:  w_r(n) · P_r(n)
 9 of 10    from the smallest n with below(n + 1) ≥ 0.05 to the smallest with below(n + 1) ≥ 0.95
 ```
 
 - **The fraction uses the engine's `probability(low, high)`,** not a difference of two cumulative values. Far out, that difference is 0 and the fraction can't be calculated: for example, a machine that isn't faulty, with a load of 60 and *From 115* observed.
+- **The curve and the bars have a rule of their own,** because `below(v)` gives a row one weight in a whole step and another in the next. With evidence, a curve from it jumps where two steps meet, and can show a hill that isn't there. So the weight follows a straight line from step to step, and goes on beyond the first and the last. It stops at a limit that somebody wrote, in a formula or as a step, and at the ends of an observed range, and starts again behind it: there a jump is real. In the machine with the alarm on, the curve of Load is then at most 5 % of its height away from the right one. If one wide step holds most of the belief, the curve can be further away, as the average is too: then *one wide step* says so. Only the picture uses this rule. Without evidence it changes nothing.
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.
-- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So from some 2,000 combinations on, all this is calculated outside the window's thread, and the average comes first.
+- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So above 1,024 combinations, all this is calculated outside the window's thread, and the average comes first.
 
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/light/30-whole-numbers.png#only-light)
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/dark/30-whole-numbers.png#only-dark)
@@ -282,6 +298,9 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 ![The same in UnBBayes 4.x, in a tab](../assets/design/numeric-nodes/dark/26-today-accuracy.png#only-dark)
 
 - **Nobody has to open it.** The panel has only one line, *32 calculation steps*.
+- **In 4.53.0** the tab has the size, **Steps** and one sentence. The picture and one's own ends come with piece 5 of the [plan](#plan).
+- **Steps** goes from 1 to 1,000. A number that doesn't fit stays in the field, marked, and the network keeps the steps it had. The tab stays open after *Undo*, and another node opens with its distribution.
+- **Steps is off** when another node has its own table for them, or when the person filled in shares. The sentence says which, and that *By limits* in that node frees the steps, if it can be chosen.
 - **Steps** is the number to fill up to. **A step always ends at** lists the values: the person's own with ×, and those that another node needs without it, with the name of that node.
 - **The title line has the size of the table,** so the price of more steps is visible before it is paid.
 
@@ -291,7 +310,9 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 ![The same in UnBBayes 4.x](../assets/design/numeric-nodes/light/27-today-too-large.png#only-light)
 ![The same in UnBBayes 4.x](../assets/design/numeric-nodes/dark/27-today-too-large.png#only-dark)
 
-**Too large.** The line above the network names the node, its size and the limit. The panel has two ways out, and the button does the first for all nodes involved. It offers the largest of 24, 16, 12 or 8 steps that fits. UnBBayes never takes fewer steps by itself. The network can be saved like this. A network whose tables all fit can still be too large together: then Core's own message for that comes.
+**Too large, in 4.53.0.** A change that makes a table too large isn't done: another number of steps, or a new arc. The message names the node, its size and the limit. For an arc it also names the numbers whose *Steps* can change. For another number of steps it says how many fit. The button that gives all nodes involved fewer steps can come later.
+
+**Too large, in the new window.** The line above the network names the node, its size and the limit. The panel has two ways out, and the button does the first for all nodes involved. It offers the largest of 24, 16, 12 or 8 steps that fits. UnBBayes never takes fewer steps by itself. The network can be saved like this. A network whose tables all fit can still be too large together: then Core's own message for that comes.
 
 ## When something is wrong
 
@@ -319,7 +340,7 @@ stays in the model and opens this place. In 4.x, *Compile* does the same. The va
 
 **While something is marked,** the network goes on with the lines that are right. If *Otherwise* is marked, or a text, it has the starting numbers of the scale until then, and there is no picture. *Compile* waits. Undoing the change above takes the marks away, and doing it again brings them back. The status line says which distributions need correcting, with **Show**.
 
-**A saved file has what the network has,** so marked lines and a text with a mistake aren't in it. *Save* and *Save as…* ask first (piece 4), and name for each node what the file gets: the lines that are left, starting numbers, or the last numbers that were right. **Correct first** is the main button; it saves nothing and opens the place. After **Save anyway** the question comes again only when the marks have changed. Closing the window asks too, if only the marks aren't in the file.
+**A saved file has what the network has,** so marked lines and a text with a mistake aren't in it. *Save* and *Save as…* ask first (piece 4), and name for each node what the file gets: the lines that are left, starting numbers, the last state with the chance that is missing to 100 %, or else the last numbers that the network could use. The count of lines is only for lines that nobody changed since: while something is marked, no other change reaches the network either. **Correct first** is the main button; it saves nothing and opens the place. After **Save anyway** the question comes again only when the marks have changed, or when the window closes after saving. Closing the window asks too, if only the marks aren't in the file. Quitting names such a window in its question, without a box to tick, because saving wouldn't keep the marks either; then *Keep working* is the main button. *Correct first* ends the quit. A text without *Enter* counts as typed in all three.
 
 ## Where every function goes
 
@@ -375,7 +396,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 
 | Today | New design |
 |---|---|
-| `.xml` keeps everything. `.net` and `.dne` refuse to save a continuous node | A numeric node is saved in `.net` and `.xml` as states with extra lines. An older UnBBayes opens it as states, and **loses the numbers if it saves the file**. The documentation says so. `.dne` keeps the states only, and asks first. |
+| `.xml` keeps everything. `.net` and `.dne` refuse to save a continuous node | A numeric node is saved in `.net` and `.xml` as states with extra lines. An older UnBBayes opens it as states, and **loses the numbers if it saves the file**. The documentation says so. `.dne` keeps the states only. The desktop doesn't offer to save it (that waits for a check in Netica, #83), so it has no question; `save_network` refuses, naming the node. |
 | Name, description, colour, size, alignment, distribution on the canvas | The same as for every chance node |
 | *Print table* prints only the words *Mean* and *Variance* | It prints the lines of the distribution, as in [The distribution](#the-distribution) |
 | The web editor shows the distribution, read-only, and says that beliefs need the desktop program | The same for old nodes. New ones wait for #3361, and a web release doesn't take Core 4.53.0 before that is decided. |
@@ -397,6 +418,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | — | A limit that would change a table you filled in: *Alarm has its own table with a column for each step, so the steps can't change. Edit the table of Alarm first.* |
 | — | A limit that isn't an end of your own shares: *Load has steps that end at 20, 50 and 80 only. Use one of them.* The same for evidence that ends inside such a step |
 | — | Evidence that is impossible: Core's own page and words |
+| — | A value outside a scale with one end only: *This isn't used. Load has no value below 0 kW.* |
 | — | Evidence too extreme to calculate: *These observations are so unlikely together that UnBBayes can't calculate a reliable answer.* The beliefs from before stay |
 | — | Evidence whose ends make a table too large: *With ends at 80 and 92, Temperature is too large to calculate.* **Use 24 steps** |
 | — | A value while a decision above it is open: *Decide Cool? first.* |
@@ -436,15 +458,46 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | When · Shape · Average · Std. dev. · Otherwise | Quando · Forma · Média · Desvio · Senão |
 | Normal · Uniform · Shares you fill in | Normal · Uniforme · Parcelas que você preenche |
 | Add a case · Show all 12 cases · Join equal cases into lines | Adicionar um caso · Mostrar os 12 casos · Juntar casos iguais em linhas |
+| Distribution of Temperature · 12 cases, all filled in · All · When Load is 60 kW | Distribuição de Temperatura · 12 casos, todos preenchidos · Todos · Quando Carga é 60 kW |
+| Select several cases to change them together. Copy and paste work with a spreadsheet. The curves show 40 to 130 °C. | Selecione vários casos para alterá-los juntos. Copiar e colar funcionam com uma planilha. As curvas mostram de 40 a 130 °C. |
+| 4 of 12 cases · Curve | 4 de 12 casos · Curva |
+| Cases 1 to 200 of 2,025 · Previous cases · Next cases | Casos 1 a 200 de 2.025 · Casos anteriores · Próximos casos |
+| A line has a condition on a number. A table can't show that. | Uma linha tem uma condição sobre um número. Uma tabela não mostra isso. |
+| A table shows up to 20,000 cases. | Uma tabela mostra até 20.000 casos. |
+| Lines can't show this distribution, and a table can't either. | As linhas não mostram esta distribuição, e uma tabela também não. |
+| Nothing was pasted · Row 3 has drill, but the table has saw there. Copy the cases in the order of the table. | Nada foi colado · A linha 3 tem furadeira, mas a tabela tem serra ali. Copie os casos na ordem da tabela. |
+| Row 3 has Gamma, which isn't a shape here. Use Normal or Uniform. | A linha 3 tem Gamma, que não é uma forma daqui. Use Normal ou Uniforme. |
+| You copied 14 rows, but there are only 12 from the selected cell on. | Você copiou 14 linhas, mas só há 12 a partir da célula selecionada. |
+| You copied more columns than there are from the selected cell on. | Você copiou mais colunas do que há a partir da célula selecionada. |
 | Used for · 1 case · 6 cases · never used | Vale para · 1 caso · 6 casos · nunca usada |
 | The first line that matches is used. Drag a line to move it. | Vale a primeira linha que combina. Arraste uma linha para movê-la. |
 | Std. dev. 10: about 2 in 3 values fall between 85 and 105. | Desvio 10: cerca de 2 em cada 3 valores ficam entre 85 e 105. |
 | These are starting numbers. They follow the lowest and the highest until you type your own. | Estes são números iniciais. Eles acompanham o mínimo e o máximo até você digitar os seus. |
 | ✓ Kept between 0 and 200 °C | ✓ Mantida entre 0 e 200 °C |
 | By limits · By a curve · My own table | Por limites · Por uma curva · Minha própria tabela |
-| The chances change at a value of Temperature. | As chances mudam em um valor da Temperatura. |
+| The chances change at a value of Temperature. | As chances mudam em um valor de Temperatura. |
 | The chance grows little by little with Temperature. | A chance cresce aos poucos com a Temperatura. |
 | below · from 90 °C up · any value · Add a limit | abaixo de · de 90 °C para cima · qualquer valor · Adicionar um limite |
+| ✓ Every line adds up to 100% | ✓ Cada linha soma 100% |
+| 80 to · Remove this limit · Remove this case | 80 a · Remover este limite · Remover este caso |
+| How the chances are given · How likely each state is · Where the chances change | Como as chances são dadas · Quão provável é cada estado · Onde as chances mudam |
+| Name of the state. Type to change it. | Nome do estado. Digite para alterá-lo. |
+| The last value that counts | O último valor que conta |
+| A chance is from 0% to 100%. · This line adds up to 110%, not 100%. | Uma chance vai de 0% a 100%. · Esta linha soma 110%, e não 100%. |
+| No value is left for another limit here. | Não sobra valor para mais um limite aqui. |
+| This limit must be above the one before it. | Este limite precisa ser maior que o anterior. |
+| Temperature goes from 0 to 200 °C, so the limit 300 changes nothing. | Temperatura vai de 0 a 200 °C, então o limite 300 não muda nada. |
+| This table changes with more than one number. Lines with limits would be harder to read. | Esta tabela muda com mais de um número. Linhas com limites seriam mais difíceis de ler. |
+| Each column must add up to 1 first. · This table would need more than 40 lines. | Primeiro, cada coluna precisa somar 1. · Esta tabela precisaria de mais de 40 linhas. |
+| Temperature keeps these 8 steps while this table is here. | Temperatura mantém estes 8 passos enquanto esta tabela existir. |
+| Temperature and Load keep their steps while this table is here. | Temperatura e Carga mantêm seus passos enquanto esta tabela existir. |
+| Change the table of Alarm by hand? · Keep the formula | Alterar a tabela de Alarme à mão? · Manter a fórmula |
+| Its formula goes away. The table keeps the numbers that the formula gave. Undo brings the formula back. | A fórmula dela é apagada. A tabela mantém os números que a fórmula deu. Desfazer traz a fórmula de volta. |
+| The lines are off, because they can't show a formula for the chances. | As linhas estão desligadas, porque não podem mostrar uma fórmula para as chances. |
+| from 300 °C up: Temperature never gets there | de 300 °C para cima: Temperatura nunca chega lá |
+| Otherwise, 80 to 90 °C: warning is most likely | Senão, 80 a 90 °C: o mais provável é aviso |
+| Lines can't show a formula for the chances. | As linhas não podem mostrar uma fórmula para as chances. |
+| Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
 | The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C. | A média é 72,4 °C. Em 9 de cada 10 casos, fica entre 56 e 95 °C. |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
@@ -454,10 +507,28 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | This end could be 3 or 4: a tiny change in a probability decides which. 9 of 10 cases fall between the two ends either way. | Este extremo pode ser 3 ou 4: uma mudança mínima em uma probabilidade decide qual. De qualquer forma, 9 de cada 10 casos ficam entre os dois extremos. |
 | The average is 63.5 °C. In 9 of 10 cases it is between 52 and ≈ 96 °C. | A média é 63,5 °C. Em 9 de cada 10 casos, fica entre 52 e ≈ 96 °C. |
 | For this answer, a calculation step also ends at 80 and at 92. Your network didn't change. | Para esta resposta, um passo de cálculo também termina em 80 e em 92. Sua rede não mudou. |
+| 32,768 numbers to calculate · 1 number to calculate | 32.768 números para calcular · 1 número para calcular |
+| UnBBayes calculates with numbers in steps, like a ruler. With more steps, the answers are closer and take longer. | O UnBBayes calcula números em passos, como em uma régua. Com mais passos, o resultado fica mais próximo e demora mais. |
+| Temperature has 34 steps now, because a step must also end at each limit that is used. | Temperatura tem 34 passos agora, porque um passo também precisa terminar em cada limite usado. |
+| Age has 11 steps now. There are no more to make. | Idade tem 11 passos agora. Não há como fazer mais. |
+| Alarm has its own table with a column for each step, so the steps can't change. They can if you choose By limits in Alarm. | Alarme tem uma tabela própria com uma coluna para cada passo, então os passos não podem mudar. Eles podem se você escolher Por limites em Alarme. |
+| Alarm and Stops have their own tables with a column for each step, so the steps can't change. They can if you choose By limits in each of them. | Alarme e Paradas têm tabelas próprias com uma coluna para cada passo, então os passos não podem mudar. Eles podem se você escolher Por limites em cada uma delas. |
+| Age has steps of its own, each with its chance, so their number can't change here. | Idade tem passos próprios, cada um com sua chance, então o número deles não pode mudar aqui. |
+| Type a whole number from 1 to 1000. · Temperature still has 32 steps. Up to 976 fit. | Digite um número inteiro de 1 a 1000. · Temperatura ainda tem 32 passos. Cabem até 976. |
+| Fewer steps make it smaller. Change Steps under Accuracy, in Load, Pressure or Temperature, and try again. | Com menos passos, o tamanho diminui. Mude Passos em Precisão, em Carga, Pressão ou Temperatura, e tente de novo. |
 | Accuracy · 32 calculation steps · A step always ends at | Precisão · 32 passos de cálculo · Um passo sempre termina em |
 | Temperature is too large to calculate: 33.6 million numbers. The limit is 4.2 million. | Temperatura é grande demais para calcular: 33,6 milhões de números. O limite é 4,2 milhões. |
 | ! A name in the formula isn't known · Use Load | ! Um nome na fórmula é desconhecido · Usar Carga |
 | This isn't used. Temperature goes from 0 to 200 °C. · Change the highest value | Isto não é usado. Temperatura vai de 0 a 200 °C. · Mudar o valor máximo |
+| This isn't used. Load has no value below 0 kW. · … no value above 100 kW. | Isto não é usado. Carga não tem valor abaixo de 0 kW. · … não tem valor acima de 100 kW. |
+| Load has steps that end at 20, 50 and 80 only. Use one of them. | Carga tem passos que terminam só em 20, 50 e 80. Use um deles. |
+| Load has steps that end at 50 only. Use 50, or leave that end empty. | Carga tem passos que terminam só em 50. Use 50 ou deixe esse extremo vazio. |
+| Load has only one step, so a part of it can't be observed. | Carga tem um passo só, então não dá para observar só uma parte. |
+| In Load, use from 20, 50 or 80, and to 19, 49 or 79. · In Load, use from 20, or to 19. | Em Carga, use de 20, 50 ou 80, e até 19, 49 ou 79. · Em Carga, use de 20, ou até 19. |
+| With ends at 80 and 92, Temperature is too large to calculate. · With an end at 90, … | Com extremos em 80 e 92, Temperatura é grande demais para calcular. · Com um extremo em 90, … |
+| These observations are so unlikely together that UnBBayes can't calculate a reliable answer. | Estas observações são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta confiável. |
+| Decide Cool? first. | Decida Resfriar? primeiro. |
+| observed · from 80 to 92 °C · 90 °C or more · 92 °C or less | observado · de 80 a 92 °C · 90 °C ou mais · 92 °C ou menos |
 | Most likely 5 to 10 years: 40.0%. | O mais provável é 5 a 10 anos: 40,0%. |
 | There is no average, because you filled in the chance of each step and nothing inside it. | Não há média, porque você preencheu a chance de cada passo e nada dentro dele. |
 | ! one wide step | ! um passo largo |
@@ -469,6 +540,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
 | part of 3 cases | parte de 3 casos |
 | is · is not · below · from … up · between … and | é · não é · abaixo de · de … para cima · entre … e |
+| The last value that counts | O último valor que conta |
 | Add a condition · Done · Remove this line · Remove this condition | Adicionar uma condição · Pronto · Remover esta linha · Remover esta condição |
 | Load below 50 kW · Load from 50 kW up · Load between 20 and 50 kW | Carga abaixo de 50 kW · Carga de 50 kW para cima · Carga entre 20 e 50 kW |
 | Laod isn't a node that Temperature depends on. A formula can use: Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. A compilação espera até ela estar certa. |
@@ -503,11 +575,15 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Removes the line “Type = press and Age = old”. | Remove a linha “Tipo = prensa e Idade = velha”. |
 | Save what the network uses now? | Salvar o que a rede usa agora? |
 | A file can't keep lines or texts that still need correcting. It gets what the network uses now: | Um arquivo não guarda linhas nem textos que ainda precisam ser corrigidos. Ele recebe o que a rede usa agora: |
-| Temperature: without 2 of its 4 lines · Temperature: starting numbers, not yours · Temperature: the last numbers that were right | Temperatura: sem 2 das suas 4 linhas · Temperatura: números iniciais, não os seus · Temperatura: os últimos números que estavam certos |
+| Temperature: without 2 of its 4 lines · Temperature: starting numbers, not yours · Temperature: the last numbers that the network could use | Temperatura: sem 2 das suas 4 linhas · Temperatura: números iniciais, não os seus · Temperatura: os últimos números que a rede pôde usar |
+| Alarm: the missing chance goes to its last state, warning | Alarme: a chance que falta vai para o último estado, aviso |
 | What you typed stays in this window until you close it. | O que você digitou fica nesta janela até você fechá-la. |
-| Correct first · Save anyway | Corrigir antes · Salvar assim mesmo |
-| The file doesn't have the lines of Temperature that need correcting. | O arquivo não tem as linhas de Temperatura que precisam ser corrigidas. |
-| Correct them · Close anyway · Cancel | Corrigir · Fechar assim mesmo · Cancelar |
+| Then the window closes, and what needs correcting is lost. | Depois a janela fecha, e o que precisa ser corrigido se perde. |
+| Correct first · Save anyway | Corrigir antes · Salvar mesmo assim |
+| Close without correcting? | Fechar sem corrigir? |
+| What still needs correcting in Temperature isn't saved. A file can't keep it. | O que ainda precisa ser corrigido em Temperatura não está salvo. Um arquivo não guarda isso. |
+| Correct first · Close anyway · Cancel | Corrigir antes · Fechar mesmo assim · Cancelar |
+| Keep working · Quit anyway | Continuar trabalhando · Sair mesmo assim |
 | Two states of Faulty? can't have the same name, because the distribution of Temperature names them. | Dois estados de Defeito? não podem ter o mesmo nome, porque a distribuição de Temperatura usa os nomes deles. |
 | Alarm wasn't pasted: with the calculation steps of Temperature that its table was filled in for, the table of Load couldn't be calculated. | Alarme não foi colado: com os passos de cálculo de Temperatura para os quais a tabela dele foi preenchida, não dá para calcular a tabela de Carga. |
 | in Alarm, the different numbers for each value of Faulty?: their average stays | em Alarme, os números diferentes para cada valor de Defeito?: fica a média deles |
@@ -518,7 +594,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | 14.125 can be read in two ways. Type 14.1250 or 14125. | 14.125 pode ser lido de duas formas. Digite 14.1250 ou 14125. |
 | The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
 | The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
-| Wear isn't used yet. · Not used yet: Wear, Age. | Desgaste ainda não é usado. · Ainda não são usados: Desgaste, Idade. |
+| Wear isn't used yet. · Not used yet: Wear, Age. | Ainda sem uso: Desgaste. · Ainda sem uso: Desgaste, Idade. |
 | Load isn't a node that Temperature depends on. Compiling waits until this is right. | Temperatura não depende de um nó chamado Carga. A compilação espera até isso estar certo. |
 | Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
 | As text · As lines · The distribution as text | Como texto · Como linhas · A distribuição como texto |
@@ -581,7 +657,24 @@ classDiagram
         +isKnownInside() boolean
         +getWideStep() double[]
     }
+    class CalculatedNumbers {
+        <<engine>>
+        +of(network) CalculatedNumbers
+        +summary(node) NumericSummary
+    }
+    class WindowAnswer {
+        <<one for each window>>
+        +getNumber(node) NumberAnswer
+        +isApproximate(node) boolean
+    }
+    class NumberAnswer {
+        <<value>>
+        average, 9 of 10, picture
+    }
     class NumberCard {
+        <<view>>
+    }
+    class EvidenceTree {
         <<view>>
     }
     class KnownPanel {
@@ -597,17 +690,29 @@ classDiagram
     DistributionPanel --> EditNumericNode : on leaving a field
     EditNumericNode --> NumericPart : replaces
     NumericSummary ..> NumericPart : rows, steps and beliefs
-    NumberCard --> NumericSummary
-    KnownPanel --> NumericSummary
+    CalculatedNumbers ..> NumericSummary : makes
+    WindowAnswer --> CalculatedNumbers : nothing observed of a number
+    WindowAnswer --> ObservedNumbers : a value or a range was observed
+    ObservedNumbers --> NumericEvidence : a copy, with all other evidence too
+    NumericEvidence ..> NumericSummary : makes, from a copy
+    WindowAnswer --> NumberAnswer : one for each number
+    NumberAnswer ..> NumericSummary : reads
+    NumberCard --> WindowAnswer
+    EvidenceTree --> WindowAnswer
+    KnownPanel --> WindowAnswer
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
+- **`WindowAnswer` holds the window's present answer,** so that the card, the tree and the small window always say the same. `SENController` renews it after every calculation, also one that the assistant asked for. While nothing is observed of a number, `CalculatedNumbers` reads the beliefs from the window's own junction tree, so nothing is calculated twice. It also keeps what was observed of numbers, because a node can't: a value isn't a state.
+- **`ObservedNumbers` calculates an observed value or range** on the copy of `NumericEvidence`, together with all other evidence of the window: states, likelihoods and new probabilities, which are fitted again. Then it writes the beliefs into the nodes, where the window reads them. If there is no answer, the window goes on showing what it showed.
+- **`EnteredEvidence` is all evidence of the window at one moment.** `SENController` keeps one for each answer, so *Undo* and *Redo* in a compiled window go from answer to answer, for states as for numbers. Compiling starts this list again. `NumberRefusals` has the words for what can't be observed.
+- **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
 - **`NumberEditing` is between them in the window of 4.x:** it decides what is asked and refused, and keeps a wrong text with its node. `NumberOrStates` changes states to a number and back. Text that was typed and not applied yet is applied before another node is shown, and before *Compile*, *Undo* and *Save*.
 - **A child with its own table,** when the node above changes from states to a number or back: its columns don't fit the new values, so it keeps their average, the same for all. The question names it if the columns differ.
-- **A child with states whose distribution names the node** has no lines to mark until piece 3. Until then the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it. The same holds without the start-up setting.
+- **A child with states whose distribution names the node** has marked lines too, as a number has. Without the start-up setting, the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it.
 - **1,000 or 1.000** is refused where that sign separates thousands, because it could be 1 or 1000.
 - **The old form** (`ContinuousNormalDistributionPane`) stays for old nodes and for those of Naive Bayes.
 
@@ -622,7 +727,7 @@ For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses e
 | 1 | *Values*, the scale, one line without *When*, and the change from states, with their refusals: not a number, the ends, the standard deviation, a decision or a utility node under a number | A new node becomes a number and back; the question comes only when typed numbers would go away; Undo restores the network exactly |
 | 2 | Four parts. First all lines, and what is wrong in a formula. Then the picture. Then *As text*, and the names offered while a formula is typed. Then lines marked when a node above goes away, and *All cases*, in two pull requests | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
 | 3 | States that depend on a number, the three ways, with their refusals | The example gives the numbers of the pictures within 0.5 points; the curve keeps its two points through a file, also at 2000 and 3000 |
-| 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *one wide step*, *too large* with its button and the field *Steps*, *Shares you fill in*; the question before saving `.dne`; the questions before saving or closing with something marked | A card is ready in 0.1 s for a node with three numbers above it, or draws its curve later. Saving or closing never loses marked lines or a wrong text without a question. Saving as `.dne` never loses a distribution without a word; `save_network` refuses it, naming the node. Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
+| 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *one wide step*, *too large* with its button and the field *Steps*, *Shares you fill in*; the questions before saving or closing with something marked | A card is ready in 0.1 s for a node with three numbers above it, or draws its curve later. Saving or closing never loses marked lines or a wrong text without a question. `save_network` refuses `.dne`, naming the node. Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
 | 5 | The rest of the tab *Accuracy*: the picture and one's own ends | A limit of another node can't be removed; the size in the title line is the real one |
 | 6 | *Print table*, text mode, and what is shown when *Evaluate*, sampling, sensitivity, interval answers, *MPE* or *LPE* is refused | Each has a test with a numeric node. The refusal itself is in Core (#2803, part 4), and its test uses the LPE plug-in as published |
 | 7 | Tutorial and user guide, English and Portuguese | A new user builds the machine and observes 88 °C from the tutorial alone |

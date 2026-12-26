@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.beans.PropertyVetoException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -10,9 +13,18 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
+import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JDesktopPane;
+import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.UndoableEdit;
 
@@ -22,6 +34,7 @@ import unbbayes.actions.CaseLines.Parent;
 import unbbayes.actions.LineCurves;
 import unbbayes.actions.NumberOrStates;
 import unbbayes.actions.NumericNodes;
+import unbbayes.actions.TableLines;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -91,15 +104,31 @@ class NumberEditing {
 	private final Set<Node> confirmed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** nodes whose distribution the user looks at as a text */
 	private final Set<Node> asText = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** nodes with states whose table the user fills in, although lines could show it */
+	private final Set<Node> ownTable = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** how many steps the node of {@link #panel} has, or null */
+	private AccuracyPanel accuracy;
+	/** the number whose <i>Accuracy</i> is open and not its distribution, or null */
+	private Node accuracyOf;
+	/** the open tables with all cases */
+	private final Map<Node, CasesWindow> tables = new IdentityHashMap<Node, CasesWindow>();
 	private Question question = this::ask;
 	private Node node;
 	private DistributionPanel panel;
+	/** the switch in the panel, or null */
+	private ViewSwitch lineWays;
 	private boolean following;
 	private boolean showing;
 
 	NumberEditing(NetworkWindow window) {
 		this.window = window;
 		values.setName("values");
+		window.addInternalFrameListener(new InternalFrameAdapter() {
+			@Override
+			public void internalFrameClosed(InternalFrameEvent e) {
+				closeTables();
+			}
+		});
 		values.addChangeListener(e -> {
 			if (!showing) {
 				chosen();
@@ -136,11 +165,40 @@ class NumberEditing {
 
 	/** @return whether the panel shows the distribution of this node; if not, its table is shown */
 	boolean isEditable(Node candidate) {
+		if (!isFor(candidate)) {
+			return false;
+		}
+		return NumericNodes.isCalculated(candidate) || hasNumberAbove(candidate) && !ownTable.contains(candidate)
+				&& TableLines.numbersIn(candidate).isEmpty() && linesOf(candidate) != null;
+	}
+
+	/** @return whether this node is a number that this window can change */
+	boolean isEditableNumber(Node candidate) {
 		return isFor(candidate) && NumericNodes.isNumber(candidate);
 	}
 
-	private static CaseLines linesOf(Node number) {
-		return CaseLines.from(((ProbabilisticNode) number).getNumericPart(), parentsOf(number), Locale.getDefault());
+	private static boolean hasNumberAbove(Node node) {
+		return node.getParents().stream().anyMatch(NumericNodes::isNumber);
+	}
+
+	/** @return the lines that say what the node has; null for a typed table that lines can't show */
+	private static CaseLines linesOf(Node node) {
+		ProbabilisticNode shown = (ProbabilisticNode) node;
+		return shown.getNumericPart() == null ? TableLines.of(shown, parentsOf(node), Locale.getDefault()).getLines()
+				: linesOf(shown.getNumericPart(), statesOf(node), parentsOf(node));
+	}
+
+	private static CaseLines linesOf(NumericPart part, List<String> states, List<Parent> parents) {
+		return part.isNumeric() ? CaseLines.from(part, parents, Locale.getDefault())
+				: CaseLines.from(part.getDistribution(), states, parents, Locale.getDefault());
+	}
+
+	private static List<String> statesOf(Node node) {
+		List<String> states = new ArrayList<String>();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			states.add(node.getStateAt(i));
+		}
+		return states;
 	}
 
 	/** @return the nodes that the lines can name */
@@ -157,11 +215,7 @@ class NumberEditing {
 			if (NumericNodes.isNumber(parent)) {
 				parents.add(Parent.number(parent.getName(), parent.getDescription(), ((ProbabilisticNode) parent).getNumericPart().getType()));
 			} else if (parent.getStatesSize() > 0) {
-				List<String> states = new ArrayList<String>();
-				for (int i = 0; i < parent.getStatesSize(); i++) {
-					states.add(parent.getStateAt(i));
-				}
-				parents.add(Parent.withStates(parent.getName(), parent.getDescription(), states));
+				parents.add(Parent.withStates(parent.getName(), parent.getDescription(), statesOf(parent)));
 			}
 		}
 		return parents;
@@ -172,6 +226,10 @@ class NumberEditing {
 		if (panel != null) {
 			panel.commit();
 		}
+		if (accuracy != null) {
+			accuracy.commit();
+		}
+		new ArrayList<CasesWindow>(tables.values()).forEach(CasesWindow::commit);
 	}
 
 	/** Another node, or none, is shown from now on. */
@@ -180,6 +238,14 @@ class NumberEditing {
 			DistributionPanel old = panel;
 			panel = null;
 			old.close();
+		}
+		if (accuracy != null) {
+			AccuracyPanel old = accuracy;
+			accuracy = null;
+			old.commit();
+		}
+		if (next != null && next != accuracyOf) {
+			accuracyOf = null; // another node opens with its distribution; an undo shows no node for a moment
 		}
 		node = next;
 		values.setVisible(isFor(next));
@@ -208,23 +274,97 @@ class NumberEditing {
 			public void shownAs(CaseLines lines) {
 				NumberEditing.this.shownAs(shown, lines);
 			}
+
+			@Override
+			public void showCases() {
+				NumberEditing.this.showCases(shown);
+			}
+
+			@Override
+			public void stateRenamed(int state, String name) {
+				NumberEditing.this.stateRenamed(shown, state, name);
+			}
 		});
+		lineWays = NumericNodes.isNumber(shown) ? null : ways(shown, false);
+		if (lineWays != null) {
+			panel.setWays(besides(lineWays));
+		}
+		showLines(shown);
+		return panel;
+	}
+
+	/** @return the tab <i>Accuracy</i> for the node of {@link #setNode}, which must be {@link #isEditableNumber} */
+	JComponent buildAccuracy() {
+		final ProbabilisticNode shown = (ProbabilisticNode) node;
+		accuracy = new AccuracyPanel(shown, steps -> changeSteps(shown, steps), this::canHaveLimits);
+		return accuracy;
+	}
+
+	/** @return whether <i>By limits</i> can be chosen for this node with a table of its own */
+	private boolean canHaveLimits(Node node) {
+		return isFor(node) && TableLines.of((ProbabilisticNode) node, parentsOf(node), Locale.getDefault()).getObstacle() == null;
+	}
+
+	/** The panels are built again for each tab, so this remembers which one the user looks at. */
+	void setAccuracyOpen(Node shown, boolean open) {
+		accuracyOf = open ? shown : null;
+	}
+
+	boolean isAccuracyOpen(Node shown) {
+		return shown != null && shown == accuracyOf && isEditableNumber(shown);
+	}
+
+	/** @return null, or why the steps are as they were */
+	private String changeSteps(ProbabilisticNode number, int steps) {
+		Network network = network();
+		if (network == null || !isEditableNumber(number) || network.getNodes().stream().noneMatch(each -> each == number)) {
+			return null; // it went away with what was typed
+		}
+		NumericPart part = number.getNumericPart();
+		return part.getWantedBins() == steps ? null : window.getGraphPane().recordNumberChange(refresh -> NumericEdit.change(network,
+				Collections.singletonMap(number, NumericPart.numeric(part.getType(), part.getDistribution(), part.getUserEdges(), steps)),
+				resource.getString("accuracyEdit"), refresh));
+	}
+
+	/** Shows what the node has now in the panel, or what is typed and couldn't be applied. Fields that stay keep the focus. */
+	private void showLines(Node shown) {
 		CaseLines lines = linesOf(shown);
 		Draft draft = unfinished(shown);
 		if (draft != null) {
 			following = draft.following;
-			panel.show(draft.lines.withParents(parentsOf(shown)), following, draft.refusal);
+			show(draft.lines.withParents(parentsOf(shown)), draft.refusal);
 		} else {
 			drafts.remove(shown); // an undo changed the numbers since then
 			following = madeHere.contains(shown) && !confirmed.contains(shown) && lines.hasStartingNumbers();
-			panel.show(asText.contains(shown) ? lines.asText() : lines, following, null);
+			show(asText.contains(shown) ? lines.asText() : lines, null);
 		}
 		showCurves(shown, lines);
-		return panel;
+	}
+
+	/** Shows these lines, and in the switch whether they are lines at all: a text can be more than they can show. */
+	private void show(CaseLines lines, String refusal) {
+		panel.show(lines, following, refusal);
+		if (lineWays == null) {
+			return;
+		}
+		boolean limits = !lines.isText() || lines.asLines() != null;
+		lineWays.setEnabledAt(0, limits, limits ? null : lines.getObstacle() == null ? resource.getString("distributionAsNeedsRight")
+				: GraphPane.text("limitsCannotShow", resource.getString("obstacle." + lines.getObstacle())));
+		if (!limits) {
+			lineWays.selectNone();
+		} else if (lineWays.getSelectedIndex() < 0) {
+			lineWays.setSelectedIndex(0);
+		}
 	}
 
 	/** The curves are of the network's lines. If its last one only stands in for the user's own, there are none. */
 	private void showCurves(Node shown, CaseLines used) {
+		if (used.getOwnStates() != null) {
+			Node above = used.getLimited() == null ? null : shown.getParents().stream()
+					.filter(each -> each.getName().equals(used.getLimited().getName())).findFirst().orElse(null);
+			panel.showCurves(above == null ? null : LineCurves.of(linesOf(above), above), used);
+			return;
+		}
 		Draft draft = drafts.get(shown);
 		boolean standIn = draft != null && draft.marked && !used.endsLike(draft.lines);
 		panel.showCurves(standIn ? null : LineCurves.of(used, shown), used);
@@ -249,14 +389,14 @@ class NumberEditing {
 			drafts.put(shown, new Draft(lines, draft.following, draft.refusal, draft.instead, draft.marked));
 		}
 		if (panel != null && node == shown) {
-			panel.show(lines, following, draft == null ? null : draft.refusal);
+			show(lines, draft == null ? null : draft.refusal);
 		}
 	}
 
 	/** The user typed or chose something in the panel of this node. */
 	private void changed(Node changed, CaseLines typed, Field field) {
 		Network network = network();
-		if (network == null || !(changed instanceof ProbabilisticNode) || !NumericNodes.isNumber(changed)
+		if (network == null || !(changed instanceof ProbabilisticNode) || !isEditable(changed)
 				|| network.getNodes().stream().noneMatch(each -> each == changed)) {
 			return; // it went away with its text
 		}
@@ -288,10 +428,120 @@ class NumberEditing {
 			tellMarked();
 		}
 		if (panel != null && node == changed) {
-			panel.show(lines, following, refusal);
+			show(lines, refusal);
 			CaseLines used = linesOf(changed); // of wrong text there is no picture
 			showCurves(changed, used);
 		}
+		showInTable(changed);
+	}
+
+	// ---- all cases in a table
+
+	/** Opens the table with all cases of this number, or brings it to the front. */
+	private void showCases(Node number) {
+		CasesWindow table = tables.get(number);
+		JDesktopPane desktop = window.getDesktopPane();
+		if (table == null) {
+			table = new CasesWindow(number::getName, new CasesWindow.Listener() {
+				@Override
+				public void changed(CaseLines lines, Field field) {
+					changedInTable(number, lines, field);
+				}
+
+				@Override
+				public void undo() {
+					window.getGraphPane().undo();
+				}
+
+				@Override
+				public void redo() {
+					window.getGraphPane().redo();
+				}
+
+				@Override
+				public void join() {
+					tables.get(number).dispose();
+					select(window);
+					window.getGraphPane().selectAndShow(number);
+				}
+
+				@Override
+				public void toNetwork() {
+					select(window);
+				}
+
+				@Override
+				public void pasteRefused(String message) {
+					window.getGraphPane().tellRefused("casesPasteTitle", message);
+				}
+			});
+			table.addInternalFrameListener(new InternalFrameAdapter() {
+				@Override
+				public void internalFrameClosed(InternalFrameEvent e) {
+					tables.remove(number);
+				}
+			});
+			tables.put(number, table);
+			showInTable(number);
+			if (desktop != null) {
+				if (desktop instanceof MDIDesktopPane) {
+					((MDIDesktopPane) desktop).add(table); // with its icon
+				} else {
+					desktop.add(table);
+				}
+				table.place(desktop.getSize());
+			}
+			table.setVisible(true);
+		}
+		select(table);
+	}
+
+	private static void select(JInternalFrame frame) {
+		try {
+			frame.setSelected(true);
+		} catch (PropertyVetoException e) {
+			Debug.println(NumberEditing.class, frame.getTitle() + " doesn't come to the front now", e);
+		}
+	}
+
+	/** As {@link #changed}, for a node that needn't be the one in the panel. */
+	private void changedInTable(Node changed, CaseLines typed, Field field) {
+		boolean inPanel = panel != null && node == changed;
+		boolean ofPanel = following;
+		following = inPanel && following;
+		changed(changed, asText.contains(changed) ? typed.asText() : typed, field);
+		following = inPanel ? following : ofPanel;
+	}
+
+	/** Shows in the table, if there is one, what the node has now. */
+	private void showInTable(Node number) {
+		CasesWindow table = tables.get(number);
+		if (table == null) {
+			return;
+		}
+		Network network = network();
+		if (network == null || !isEditable(number) || network.getNodes().stream().noneMatch(each -> each == number)
+				|| linesOf(number).getCaseCount() < 2) {
+			table.dispose(); // it went away, or has no cases any more
+			return;
+		}
+		CaseLines used = linesOf(number);
+		Draft draft = unfinished(number);
+		boolean standIn = draft != null && draft.marked && !used.endsLike(draft.lines);
+		String file = window.getFileName() == null ? network.getName() : window.getFileName();
+		table.show(draft == null ? used : draft.lines.withParents(parentsOf(number)), used, standIn ? null : LineCurves.of(used, number),
+				draft == null ? null : draft.refusal, file);
+	}
+
+	/** The network was compiled, or its window goes away. */
+	void closeTables() {
+		new ArrayList<CasesWindow>(tables.values()).forEach(CasesWindow::dispose);
+	}
+
+	/** The network has changed, by an edit, an undo or a redo. */
+	void networkChanged() {
+		new ArrayList<Node>(tables.keySet()).forEach(this::showInTable);
+		tellMarked();
 	}
 
 	/** @param marks lines that were marked and are right now, or null */
@@ -346,14 +596,14 @@ class NumberEditing {
 	/** @return what is unfinished in this node of the network, or null; an edit or an undo may have changed its numbers since then */
 	private Draft unfinished(Node number) {
 		Draft draft = drafts.get(number);
-		return draft != null && NumericNodes.isNumber(number) && draft.instead.equals(linesOf(number)) ? draft : null;
+		return draft != null && isEditable(number) && draft.instead.equals(linesOf(number)) ? draft : null;
 	}
 
 	/**
 	 * Says in the status line which distributions an edit elsewhere has marked, because their nodes needn't be selected. Each
 	 * edit, undo and redo can change that: a marked node goes away, comes back, or gets another name or states.
 	 */
-	void tellMarked() {
+	private void tellMarked() {
 		Network network = network();
 		if (network == null || drafts.isEmpty() && !window.getNetWindowEdition().isOffering()) {
 			return;
@@ -367,21 +617,30 @@ class NumberEditing {
 		}
 		if (!marked.isEmpty()) {
 			window.getNetWindowEdition().setStatus(GraphPane.text(marked.size() == 1 ? "distributionMarked" : "distributionsMarked",
-					together(marked)), this::showsUnfinished);
+					namesOf(marked)), this::showsUnfinished);
 		} else if (window.getNetWindowEdition().isOffering()) {
 			window.getNetWindowEdition().setStatus(resource.getString("statusReadyLabel"));
 		}
 	}
 
 	/** @return the first few names: A, B and C */
-	private static String together(List<Node> nodes) {
-		List<String> names = new ArrayList<String>();
-		nodes.stream().limit(NAMED_CHILDREN).forEach(each -> names.add(each.getName()));
-		if (nodes.size() > NAMED_CHILDREN) {
+	private static String namesOf(List<Node> nodes) {
+		return together(nodes.stream().map(Node::getName).collect(Collectors.toList()));
+	}
+
+	/** @return the first few of these names: A, B and C */
+	static String together(List<String> all) {
+		return together(all, "conditionAnd", NAMED_CHILDREN);
+	}
+
+	/** @param word the key of the word before the last name */
+	static String together(List<String> all, String word, int most) {
+		List<String> names = new ArrayList<String>(all.subList(0, Math.min(all.size(), most)));
+		if (all.size() > most) {
 			return String.join(", ", names) + " \u2026";
 		}
 		String last = names.remove(names.size() - 1);
-		return names.isEmpty() ? last : String.join(", ", names) + " " + resource.getString("conditionAnd") + " " + last;
+		return names.isEmpty() ? last : String.join(", ", names) + " " + resource.getString(word) + " " + last;
 	}
 
 	/** The marks change before and after the edit, because the panel is built again in the middle of it. */
@@ -404,8 +663,10 @@ class NumberEditing {
 		 * @param changed the distributions that the edit changes already
 		 * @param other a node that changes between states and a number, or null
 		 * @param renaming what the edit does to the names in lines that aren't finished
+		 * @param statesBefore a node whose states the edit changes, with the ones it had; or nothing
 		 */
-		private Below(Map<ProbabilisticNode, NumericPart> changed, Node other, UnaryOperator<CaseLines> renaming) {
+		private Below(Map<ProbabilisticNode, NumericPart> changed, Node other, UnaryOperator<CaseLines> renaming,
+				Map<Node, List<String>> statesBefore) {
 			parts.putAll(changed);
 			if (other != null && unfinished(other) != null) {
 				before.put(other, unfinished(other)); // it goes away with the node's numbers, and comes back with them
@@ -417,15 +678,34 @@ class NumberEditing {
 				ProbabilisticNode number = (ProbabilisticNode) each;
 				Draft draft = unfinished(each);
 				NumericPart part = changed.getOrDefault(number, number.getNumericPart());
-				CaseLines lines = CaseLines.from(part, parentsOf(each, other), Locale.getDefault());
+				if (part == null) { // a typed table, which the edit has already changed itself
+					if (draft != null) {
+						before.put(each, draft);
+						shown.put(each, renaming.apply(draft.lines).withOwnStates(statesOf(each), false));
+					}
+					continue;
+				}
+				List<String> had = statesBefore.get(each);
+				if (had != null && had.size() != each.getStatesSize() && !part.isNumeric()) {
+					CaseLines lines = linesOf(part, had, parentsOf(each, other));
+					if (!lines.isText()) { // else the edit is refused, because nobody can tell what the formulas would be
+						parts.put(number, lines.withOwnStates(statesOf(each), true).toPart(part));
+						before.put(each, draft);
+						shown.put(each, (draft != null ? draft.lines : lines).withOwnStates(statesOf(each), false));
+					}
+					continue;
+				}
+				CaseLines lines = linesOf(part, statesOf(each), parentsOf(each, other));
 				CaseLines left = lines.withoutWhatIsGone();
 				if (left != lines) {
 					parts.put(number, left.toPart(part));
 				}
 				if (left != lines || draft != null) {
 					before.put(each, draft);
-					shown.put(each, draft != null ? renaming.apply(draft.lines) : !asText.contains(each) ? lines
-							: CaseLines.textFrom(part, parentsOf(each, other), Locale.getDefault()));
+					shown.put(each, draft != null ? renaming.apply(draft.lines).withOwnStates(statesOf(each), false)
+							: !asText.contains(each) ? lines : part.isNumeric()
+							? CaseLines.textFrom(part, parentsOf(each, other), Locale.getDefault())
+							: CaseLines.textFrom(part.getDistribution(), statesOf(each), parentsOf(each, other), Locale.getDefault()));
 				}
 			}
 		}
@@ -453,6 +733,10 @@ class NumberEditing {
 			for (Map.Entry<Node, CaseLines> each : shown.entrySet()) {
 				ProbabilisticNode number = (ProbabilisticNode) each.getKey();
 				Draft old = before.get(number);
+				if (!isEditable(number)) { // its table is an ordinary one again
+					after.put(number, null);
+					continue;
+				}
 				CaseLines lines = each.getValue().withParents(parentsOf(number));
 				if (lines.getMistakes().isEmpty()) {
 					try {
@@ -481,8 +765,102 @@ class NumberEditing {
 	}
 
 	/** As the constructor of {@link Below} says; null if this window can't change numbers. */
-	Below below(Map<ProbabilisticNode, NumericPart> changed, Node other, UnaryOperator<CaseLines> renaming) {
-		return isEnabled() && network() != null ? new Below(changed, other, renaming) : null;
+	Below below(Map<ProbabilisticNode, NumericPart> changed, Node other, UnaryOperator<CaseLines> renaming,
+			Map<Node, List<String>> statesBefore) {
+		return isEnabled() && network() != null ? new Below(changed, other, renaming, statesBefore) : null;
+	}
+
+	// ---- the ways to say the chances of a node with states
+
+	/**
+	 * @param own whether the table is shown
+	 * @return the choice between lines with limits and a table; null if the node has neither a number above nor a distribution
+	 */
+	private ViewSwitch ways(Node node, boolean own) {
+		if (!isFor(node) || NumericNodes.isNumber(node) || !NumericNodes.isCalculated(node) && !hasNumberAbove(node)) {
+			return null;
+		}
+		ViewSwitch ways = new ViewSwitch(resource.getString("limitsWays"), resource.getString("limitsWay"), resource.getString("ownTableWay"));
+		ways.setName("ways");
+		ways.setSelectedIndex(own ? 1 : 0);
+		if (own) {
+			TableLines.Obstacle obstacle = TableLines.of((ProbabilisticNode) node, parentsOf(node), Locale.getDefault()).getObstacle();
+			ways.setEnabledAt(0, obstacle == null, obstacle == null ? null : resource.getString("limitsOff." + obstacle));
+		}
+		ways.addChangeListener(e -> wayChosen(node, ways));
+		return ways;
+	}
+
+	/** The switch, at the start of a row of its own. */
+	private static JComponent besides(ViewSwitch ways) {
+		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+		row.add(ways);
+		return row;
+	}
+
+	/**
+	 * What stands above the table of a node with states below a number.
+	 * @return the switch, and that the number keeps its steps for the table; null for any other node
+	 */
+	JComponent buildTableHeader(Node node) {
+		ViewSwitch ways = NumericNodes.isCalculated(node) ? null : ways(node, true);
+		if (ways == null) {
+			return null;
+		}
+		ownTable.add(node); // it stays a table, also when all its columns are the same for a while
+		JPanel header = new JPanel(new BorderLayout());
+		List<Node> numbers = TableLines.numbersIn(node);
+		JLabel kept = new JLabel(numbers.isEmpty() ? " " : numbers.size() > 1 ? GraphPane.text("ownTableSeveral", namesOf(numbers))
+				: GraphPane.text("ownTableKeeps", numbers.get(0).getName(), numbers.get(0).getStatesSize()));
+		kept.setName("ownTableKeeps");
+		kept.setBorder(BorderFactory.createEmptyBorder(3, 8, 0, 8));
+		header.add(kept, BorderLayout.PAGE_START);
+		header.add(besides(ways), BorderLayout.CENTER);
+		return header;
+	}
+
+	private void wayChosen(Node chosen, ViewSwitch ways) {
+		boolean own = ways.getSelectedIndex() == 1;
+		applyTypedText();
+		Network network = network();
+		ProbabilisticNode node = (ProbabilisticNode) chosen;
+		if (network == null || own != isEditable(node)) {
+			return;
+		}
+		if (own && unfinished(node) != null) {
+			window.getGraphPane().tellRefused("nothingChangedTitle", resource.getString("distributionAsNeedsRight"));
+		} else if (own && NumericNodes.isCalculated(node) && linesOf(node).isText() && !question.goesOn(
+				GraphPane.text("ownTableTitle", node.getName()), resource.getString("ownTableFormula"),
+				resource.getString("ownTableKeep"), resource.getString("ownTableWay"))) {
+			Debug.println(NumberEditing.class, "The formula stays");
+		} else {
+			NumericPart part = own ? null : TableLines.numbersIn(node).isEmpty() ? node.getNumericPart()
+					: TableLines.of(node, parentsOf(node), Locale.getDefault()).getLines().toPart(null);
+			String refusal = window.getGraphPane().recordNumberChange(refresh -> NumericEdit.change(network,
+					Collections.singletonMap(node, part), resource.getString(own ? "ownTableEdit" : "limitsEdit"), refresh));
+			if (refusal != null) {
+				window.getGraphPane().tellRefused("nothingChangedTitle", refusal);
+			} else if (own) {
+				ownTable.add(node);
+				asText.remove(node);
+			} else {
+				ownTable.remove(node);
+			}
+		}
+		window.getGraphPane().refreshTablePanel();
+	}
+
+	/** An empty name isn't one, as in a table. The panel stays, so that Tab goes on from the field. */
+	private void stateRenamed(Node node, int state, String name) {
+		if (!name.isEmpty()) {
+			window.getGraphPane().recordingNodeEdit(node, "renameStateEdit", () -> node.setStateAt(name, state));
+		}
+		if (panel != null && this.node == node) {
+			showLines(node);
+			if (!name.equals(node.getStateAt(state))) {
+				panel.goToState(state); // the message about the name had the focus, and the panel is another one
+			}
+		}
 	}
 
 	/**
@@ -497,6 +875,7 @@ class NumberEditing {
 		}
 		for (Node each : new ArrayList<Node>(network.getNodes())) {
 			if (unfinished(each) != null) {
+				accuracyOf = null; // what is wrong stands in the other tab
 				window.getGraphPane().selectAndShow(each);
 				if (panel != null) {
 					panel.getWrongField().requestFocusInWindow();
@@ -533,7 +912,8 @@ class NumberEditing {
 	private String toNumber(ProbabilisticNode changed) {
 		CaseLines lines = CaseLines.starting(Locale.getDefault());
 		String refusal = window.getGraphPane().recordNumberChange(refresh -> {
-			Below below = new Below(Collections.<ProbabilisticNode, NumericPart>emptyMap(), changed, UnaryOperator.identity());
+			Below below = new Below(Collections.<ProbabilisticNode, NumericPart>emptyMap(), changed, UnaryOperator.identity(),
+					Collections.<Node, List<String>>emptyMap());
 			return below.mark(NumberOrStates.toNumber(network(), changed, lines.toPart(null), below.getParts(),
 					resource.getString("makeNumberEdit"), refresh), refresh);
 		});
@@ -550,7 +930,8 @@ class NumberEditing {
 				.getBundle(unbbayes.controller.resources.ControllerResources.class.getName());
 		List<String> states = Arrays.asList(names.getString("firstStateProbabilisticName"), names.getString("secondStateProbabilisticName"));
 		String refusal = window.getGraphPane().recordNumberChange(refresh -> {
-			Below below = new Below(Collections.<ProbabilisticNode, NumericPart>emptyMap(), changed, UnaryOperator.identity());
+			Below below = new Below(Collections.<ProbabilisticNode, NumericPart>emptyMap(), changed, UnaryOperator.identity(),
+					Collections.<Node, List<String>>emptyMap());
 			return below.mark(NumberOrStates.toStates(network(), changed, states, below.getParts(),
 					resource.getString("makeStatesEdit"), refresh), refresh);
 		});
@@ -628,7 +1009,7 @@ class NumberEditing {
 		lines.add(0, resource.getString("goesAway"));
 		lines.add("");
 		if (!marked.isEmpty()) {
-			lines.add(GraphPane.text("linesStayMarked", together(marked), changed.getName()));
+			lines.add(GraphPane.text("linesStayMarked", namesOf(marked), changed.getName()));
 		}
 		lines.add(resource.getString("goesAwayUndo"));
 		return String.join("\n", lines);
@@ -661,5 +1042,21 @@ class NumberEditing {
 		// Esc and the button that closes the window keep everything too
 		return JOptionPane.showOptionDialog(window, message, title, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
 				new Object[] { keep, change }, keep) == 1;
+	}
+
+	/** @return what still needs correcting in each node, in the order of the nodes; a file doesn't get it (issue #4031) */
+	List<MarkedLines> getMarkedLines() {
+		List<MarkedLines> marked = new ArrayList<MarkedLines>();
+		Network network = network();
+		if (network == null || drafts.isEmpty()) {
+			return marked;
+		}
+		for (Node each : network.getNodes()) {
+			Draft draft = unfinished(each);
+			if (draft != null) {
+				marked.add(new MarkedLines(each, draft.lines, linesOf(each)));
+			}
+		}
+		return marked;
 	}
 }

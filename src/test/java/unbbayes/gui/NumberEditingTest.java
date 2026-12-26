@@ -524,15 +524,27 @@ public class NumberEditingTest {
 		assertRefused("A utility node can't use a number yet. Put a node with states between them.");
 	}
 
+	/** Until piece 3 this was refused, because only the lines of a number could be marked. */
 	@Test
-	public void aNodeThatADistributionUsesStays() {
+	public void theLinesOfANodeWithStatesAreMarkedToo() {
 		ProbabilisticNode alarm = (ProbabilisticNode) net.getNode("Alarm");
 		ParentTypes types = ParentTypes.of(Collections.<String, NumericType>emptyMap(),
 				Collections.singletonMap("Hot", Arrays.asList("yes", "no")));
 		alarm.setNumericPart(NumericPart.discrete(
 				NumericParser.discrete("case { Hot = yes -> on; else -> off }", Arrays.asList("on", "off"), types)));
 		NumericEdit.update(net, "Build", null);
-		assertRefused("Hot can't change: the distribution of Alarm uses it.");
+		pane.update();
+		select("Hot");
+		String before = all();
+		choose(1);
+		assertEquals(1, questions.size());
+		assertEquals(Collections.emptyList(), messages);
+		assertTrue(numbers().showsUnfinished());
+		select("Alarm");
+		assertEquals("! The values of Hot have changed. Choose its condition again.", text("distributionTitle"));
+		pane.undo();
+		assertEquals(before, all());
+		assertFalse(numbers().showsUnfinished());
 	}
 
 	private void assertRefused(String why) {
@@ -1547,5 +1559,88 @@ public class NumberEditingTest {
 		pane.undo();
 		pane.undo();
 		assertEquals(before, all());
+	}
+
+	// ---- what a file gets while something is marked (#4031)
+
+	private static final String FOUR = "case { Type = press and Hot = yes -> normal(80, 5); Type = press -> normal(60, 5); "
+			+ "Hot = no -> normal(40, 5); else -> normal(20, 5) }";
+
+	/** Load, below Hot and Type, with four lines, of which two name Hot; then Hot goes away. */
+	private ProbabilisticNode loadWithoutHot(Runnable before) throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		Node type = add(new ProbabilisticNode(), "Type", "press", "lathe");
+		fill(type, 0.5f, 0.5f);
+		net.addEdge(new Edge(type, load));
+		java.util.Map<String, List<String>> above = new java.util.HashMap<String, List<String>>();
+		above.put("Hot", Arrays.asList("yes", "no"));
+		above.put("Type", Arrays.asList("press", "lathe"));
+		load.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric(FOUR, NumericType.REAL,
+				ParentTypes.of(Collections.<String, NumericType>emptyMap(), above)), Collections.<Double>emptyList(), 4));
+		NumericEdit.update(net, "Build", null);
+		pane.update();
+		select("Load");
+		before.run();
+		select("Hot");
+		pane.deleteSelection();
+		select("Load");
+		return load;
+	}
+
+	/** @return what the question before saving says, and what is then in the file */
+	private String saved() throws Exception {
+		assertEquals(1, window.getMarkedLines().size());
+		java.io.File file = java.io.File.createTempFile("marked", ".net");
+		try {
+			new unbbayes.io.NetIO().save(file, net);
+			return window.getMarkedLines().get(0).getWhatIsSaved() + " | "
+					+ type(((ProbabilisticNetwork) new unbbayes.io.NetIO().load(file)).getNode("Load"));
+		} finally {
+			file.delete();
+		}
+	}
+
+	private static final String LEFT = "Real case { Type = press -> normal(mean: 60, sd: 5); else -> normal(mean: 20, sd: 5) }";
+	private static final String LAST = "Load: the last numbers that the network could use | ";
+
+	/** While something is marked, no other change reaches the network: the count of lines alone would hide that. */
+	@Test
+	public void aFileDoesNotGetWhatWasTypedNextToMarkedLines() throws Exception {
+		loadWithoutHot(() -> { });
+		assertEquals("Load: without 2 of its 4 lines | " + LEFT, saved());
+		type("FIRST1", "65");
+		assertEquals(LAST + LEFT, saved());
+		type("FIRST1", "60");
+		assertEquals("Load: without 2 of its 4 lines | " + LEFT, saved());
+		type("UNIT", "kg");
+		assertEquals(LAST + LEFT, saved());
+		type("UNIT", "");
+		press("removeLine1");
+		assertEquals("the line is still in the network", LAST + LEFT, saved());
+	}
+
+	@Test
+	public void aLineThatWasWrongBeforeIsNotCounted() throws Exception {
+		loadWithoutHot(() -> type("SECOND1", "-5"));
+		assertEquals(LAST + LEFT, saved());
+	}
+
+	/** Lines that are only shown as a text leave the user's own numbers in the network. */
+	@Test
+	public void linesShownAsATextAreNotStartingNumbers() throws Exception {
+		loadWithoutHot(() -> press("asText"));
+		assertNotNull(area());
+		assertEquals(LAST + LEFT, saved());
+	}
+
+	/** A text that lines can't show can't be left out in part. */
+	@Test
+	public void aTextHasStartingNumbers() throws Exception {
+		loadWithoutHot(() -> {
+			press("asText");
+			typeText("case { Hot = yes or Type = press -> normal(80, 5); else -> normal(20, 5) }");
+		});
+		assertNotNull(area());
+		assertTrue(saved(), saved().startsWith("Load: starting numbers, not yours | Real normal("));
 	}
 }

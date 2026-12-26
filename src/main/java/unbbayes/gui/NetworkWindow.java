@@ -426,6 +426,16 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
+	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
+	List<MarkedLines> getMarkedLines() {
+		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();
+	}
+
+	/** Shows the first place that needs correcting. */
+	void showMarkedLines() {
+		pnEditionPane.getNumbers().showsUnfinished();
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}
@@ -465,6 +475,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 
 			rememberEditDividerLocation();
@@ -491,6 +502,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 			
 			rememberEditDividerLocation();
@@ -536,6 +548,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void changeToPNEditionPane() {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			if (controller.getSENController() != null) {
+				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+			}
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
@@ -907,7 +922,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	
 	public void setAddRemoveStateButtonVisible(boolean visible) {
 		// the steps of a number that is edited here aren't states to add or remove (issue #2804)
-		boolean shown = visible && !pnEditionPane.getNumbers().isEditable(pnEditionPane.getTableOwner());
+		boolean shown = visible && !pnEditionPane.getNumbers().isEditableNumber(pnEditionPane.getTableOwner());
 		pnEditionPane.getBtnAddState().setVisible(shown);
 		pnEditionPane.getBtnRemoveState().setVisible(shown);
 	}

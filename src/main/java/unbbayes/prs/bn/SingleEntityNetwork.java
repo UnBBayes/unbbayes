@@ -14,6 +14,7 @@ import unbbayes.gui.HierarchicTree;
 import unbbayes.io.NetworkCompilationLogManager;
 import unbbayes.io.log.TextLogManager;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
@@ -1401,6 +1402,25 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 		return copiaNos;
 	}
 	
+	/**
+	 * @return true if an algorithm added the node to this network for likelihood evidence: it leaves with the evidence, and it
+	 * isn't part of the network that the user made (#3972). False for every node of a network that has no such nodes
+	 */
+	public boolean isEvidenceNode(INode node) {
+		return false;
+	}
+
+	/**
+	 * The nodes without those that likelihood evidence added. This is what a file keeps (#3972).
+	 * @return a new list, in the order of {@link #getNodes()}
+	 * @see #isEvidenceNode(INode)
+	 */
+	public List<Node> getOwnNodes() {
+		List<Node> own = new ArrayList<Node>(getNodes());
+		own.removeIf(this::isEvidenceNode);
+		return own;
+	}
+
 	/**
 	 * Reset the copy of the nodes. It is usually due to changes 
 	 * in the network.

@@ -7,6 +7,8 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -56,6 +58,8 @@ import javax.swing.event.TableModelListener;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
+
+import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.CompilationThread;
@@ -777,6 +781,7 @@ public class PNEditionPane extends JPanel {
 			if (line != null) { // it stands above the table
 				location += line.getPreferredSize().height;
 			}
+			location += tableHeader == null ? 0 : tableHeader.getPreferredSize().height;
 		}
 		// ignore configuration if height is not set
 		// (some GUI initializes height with zero until updated)
@@ -911,6 +916,11 @@ public class PNEditionPane extends JPanel {
 		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
 		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
 		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(names.getPreferredWidth());
+		    } else if (tableOwner.getParents().stream().anyMatch(NumericNodes::isNumber)) { // the other headings aren't cut either
+		    	TableColumn names = frozenTable.getColumnModel().getColumn(0);
+		    	fitNodeNames(names, headerValues, cornerTable);
+		    	names.setWidth(names.getPreferredWidth()); // it is read below, before the first layout
+		    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(names.getPreferredWidth());
 		    }
 	
 //	    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(10);
@@ -951,7 +961,14 @@ public class PNEditionPane extends JPanel {
 //			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
 			if (NumericNodes.isNumber(tableOwner)) {
 				fitFirstColumn(table.getTable());
+			} else if (tableOwner.getParents().stream().anyMatch(NumericNodes::isNumber)) {
+				TableColumn names = table.getTable().getColumnModel().getColumn(0);
+				fitNodeNames(names, Collections.singletonList(names.getHeaderValue()), table.getTable().getTableHeader());
 			}
+		}
+		
+		if (tableOwner.getParents().stream().anyMatch(NumericNodes::isNumber)) {
+			fitHeadings(table.getTable());
 		}
 		
 		cpfPane = this.buildCPFPaneFromPlugin(tableOwner);
@@ -1019,8 +1036,15 @@ public class PNEditionPane extends JPanel {
 		final JTabbedPane ret = tabs;
 		final Node tableOwner = node;
 
-		if (numbers.isEditable(node)) { // a number has a distribution where the others have a table (issue #2804)
+		if (numbers.isEditable(node) && !NumericNodes.isNumber(node)) {
+			ret.addTab(resource.getString("CPFTableTitle"), iconController.getTableIcon(), numbers.buildPanel(),
+					resource.getString("limitsTabToolTip"));
+		} else if (numbers.isEditable(node)) { // a number has a distribution where the others have a table (issue #2804)
 			ret.addTab(resource.getString("distributionTab"), null, numbers.buildPanel(), resource.getString("distributionTabToolTip"));
+			ret.addTab(resource.getString("accuracyTab"), null, numbers.buildAccuracy(), resource.getString("accuracyTabToolTip"));
+			if (numbers.isAccuracyOpen(node)) {
+				ret.setSelectedIndex(ACCURACY_TAB); // nobody listens yet
+			}
 		} else {
 			// initializing pane with the basic discrete node's JTable
 			ret.addTab(this.resource.getString("CPFTableTitle"),
@@ -1103,6 +1127,7 @@ public class PNEditionPane extends JPanel {
 						// get what tab is selected
 						int selectedIndex = ret.getSelectedIndex();
 						if (selectedIndex >= 0) {
+							numbers.setAccuracyOpen(tableOwner, selectedIndex == ACCURACY_TAB && numbers.isEditableNumber(tableOwner));
 //							// rebuild tab
 //							resetCPFTabbedPane(ret, tableOwner);
 //							// select the tab which was selected prior to rebuild
@@ -1151,7 +1176,12 @@ public class PNEditionPane extends JPanel {
 			}
 		});}
 
+	/** where the steps of a number are, beside its distribution (issue #2804) */
+	private static final int ACCURACY_TAB = 1;
+
 	private int selectedFunction = 0;
+	/** what stands above the table of a node below a number, or null (issue #2804) */
+	private JComponent tableHeader;
 
 	public JPanel getCPTPane() {
 		final JPanel pane = new JPanel(new BorderLayout());
@@ -1222,6 +1252,10 @@ public class PNEditionPane extends JPanel {
 		if (line != null) {
 			pane.add(line, BorderLayout.NORTH);
 		}
+		tableHeader = numbers.buildTableHeader(getTableOwner());
+		if (tableHeader != null) {
+			pane.add(tableHeader, BorderLayout.NORTH);
+		}
 
 		return pane;
 	}
@@ -1238,6 +1272,26 @@ public class PNEditionPane extends JPanel {
 					+ cells.getColumnModel().getColumnMargin());
 		}
 		names.setPreferredWidth(width);
+	}
+
+	/** Makes the first column wide enough for the names of the nodes above, but at most twice as wide as it was (issue #2804). */
+	private static void fitNodeNames(TableColumn column, List<Object> names, JComponent shownIn) {
+		FontMetrics font = shownIn.getFontMetrics(shownIn.getFont().deriveFont(Font.BOLD));
+		int width = names.stream().mapToInt(name -> font.stringWidth(String.valueOf(name))).max().orElse(0) + UIScale.scale(20);
+		column.setPreferredWidth(Math.max(column.getPreferredWidth(), Math.min(width, 2 * column.getPreferredWidth())));
+	}
+
+	/** Makes the columns wide enough for the ends of a number's step (issue #2804): the same width for all, so that they stay easy to compare. */
+	private static void fitHeadings(JTable cells) {
+		FontMetrics font = cells.getTableHeader().getFontMetrics(cells.getTableHeader().getFont());
+		int width = 0;
+		for (int i = 1; i < cells.getColumnCount(); i++) {
+			width = Math.max(width, font.stringWidth(String.valueOf(cells.getColumnModel().getColumn(i).getHeaderValue())));
+		}
+		for (int i = 1; i < cells.getColumnCount(); i++) {
+			TableColumn column = cells.getColumnModel().getColumn(i);
+			column.setPreferredWidth(Math.max(column.getPreferredWidth(), width + UIScale.scale(20)));
+		}
 	}
 
 	/**

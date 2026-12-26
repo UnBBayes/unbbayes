@@ -78,14 +78,15 @@ class ConditionEditor extends JPanel {
 	private boolean closed;
 
 	/**
+	 * @param when the conditions as they are
 	 * @param result hears the conditions once, when they are changed and the list closes
 	 * @param unchanged hears that the list closes without a change
 	 */
-	ConditionEditor(CaseLines lines, int line, Consumer<List<Condition>> result, Runnable unchanged) {
+	ConditionEditor(CaseLines lines, List<Condition> when, Consumer<List<Condition>> result, Runnable unchanged) {
 		this.lines = lines;
 		this.result = result;
 		this.unchanged = unchanged;
-		this.before = new ArrayList<Condition>(lines.getWhen(line));
+		this.before = new ArrayList<Condition>(when);
 		for (int i = 0; i < before.size(); i++) {
 			before.set(i, withValuesOfNow(before.get(i)));
 		}
@@ -368,7 +369,8 @@ class ConditionEditor extends JPanel {
 					row.add(new JLabel(DistributionPanel.word("conditionBetweenAnd")));
 				}
 				JTextField high = number("conditionHigh" + i, "conditionHighName", condition.getHigh());
-				high.setToolTipText(DistributionPanel.word("conditionHighToolTip"));
+				boolean counts = condition.getRelation() == Relation.BETWEEN && parent.isWhole();
+				high.setToolTipText(DistributionPanel.word(counts ? "conditionLastToolTip" : "conditionHighToolTip"));
 				row.add(high);
 			}
 			String after = (parent.getUnit() + " " + (condition.getRelation() == Relation.FROM ? DistributionPanel.word("conditionUp") : "")).trim();

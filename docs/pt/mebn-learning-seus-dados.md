@@ -377,6 +377,19 @@ nunca que é a causa.
 
 Você pode abrir o `learned.ubf` no UnBBayes, com o plug-in de MEBN. Deixe o `learned.owl` ao lado, porque os dois arquivos andam juntos.
 
+Se você acrescentar uma linha ali à mão, **dê a ela todas as ligações.** A janela MEBN não avisa quando falta uma. O que acontece com um voo sem avião depende
+do que o modelo usa:
+
+| O modelo usa | Um voo sem avião |
+|---|---|
+| os outros voos do avião, por exemplo se algum deles atrasou | não tem outros voos |
+| um valor do avião, como o ano | tem um valor desconhecido: a resposta é uma média de todos os aviões |
+| um valor a duas ligações de distância, como o país do fabricante do avião | recebe uma resposta fixa, que não quer dizer nada |
+
+Se você não sabe qual é o avião, pergunte uma vez para cada avião possível.
+
+A primeira linha é nova na versão 0.4.0. Um modelo salvo por uma versão anterior também responde com uma média nesse caso, até você aprender ou exportar de novo.
+
 ## 8. Deixe de fora o que não faz sentido
 
 O teste não sabe dizer se um arco faz sentido. Só você sabe. Este recebeu um ✓:

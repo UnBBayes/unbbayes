@@ -20,7 +20,8 @@ The package `unbbayes.learning.mebn.sample` goes the other way: it samples relat
 | `VALUE`, `ANY(v)` | exact tables; an `ANY` over the children of a hub (up-down or down path) is written as shared count nodes (an indicator per child, a hub count of zero/one/many per hub type, relation, attribute and state, an own-in node when the entity is one of the children), the default (R28, #2175); `--any-as parents` is the direct form |
 | gate | `gate_as: context_node` (default): context node `Sub(t)` (or `not`) in the family's MFrag, the gate-false row is the script's default (last `else`). `gate_as: input_node`: only for an `ANY` first feature, which the first form cannot write: an input node and an `if` branch |
 | subclass `Sub` | boolean resident node without parents; its table is `subclass_shares` of `theory.json`, "added by the exporter, not learned" |
-| `MODE`, `noisy-or` | not exported yet; listed in `getNotExported()` and in the report as `not_exported` (`approximated: true`) |
+| `MODE` | with `--mode-as helper` (#3684) exact: a helper node `<family>_mode<j>` with the parent's states and *none*, whose table in the new table language (LPD 2, so the file needs MEBN 1.25.0) compares the counts. A tie gives the first state in the learner's order, no related instance gives *none*. The table has (states + 1) x states^c cells for c related instances; `mode_table_cells_log2` in the report. By default it is not exported, as the registered studies say |
+| `noisy-or`, and `MODE` by default | not exported; listed in `getNotExported()` and in the report as `not_exported` (`approximated: true`) |
 
 `TheoryExporter.getReport()` is the export report (fidelity class, gate route, related instances and table size per family, notes).
 

@@ -45,7 +45,6 @@ Gibbs sampling, learning and others are in [plug-ins](#in-plug-ins).
 In a network window, click **Global Option**. The **Inference Algorithm** tab lists the algorithms under
 **Available algorithms**. Without plug-ins the list has one entry, **Junction tree**, with these parameters:
 
-- **Delete virtual nodes when returning to edit mode**
 - **Use soft evidence instead of likelihood evidence**
 - **Show Junction Tree structure (beta)**
 

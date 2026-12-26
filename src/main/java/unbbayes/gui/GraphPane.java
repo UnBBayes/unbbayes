@@ -25,6 +25,7 @@ import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.Arrays;
 import java.text.NumberFormat;
 import javax.swing.undo.CannotRedoException;
@@ -69,9 +70,11 @@ import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
 import unbbayes.actions.BinsFromCopy;
 import unbbayes.actions.CaseLines;
+import unbbayes.actions.NumberOrStates;
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.draw.IEdgeHolderShape;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UCanvas;
@@ -1166,6 +1169,10 @@ public class GraphPane extends UCanvas {
 
 		}
 
+		if (controller != null && controller.getGraph() instanceof SingleEntityNetwork) {
+			EvidenceNodePlaces.arrange((SingleEntityNetwork) controller.getGraph(), getComponents());
+		}
+
 		// Load all Edges
 		for (int i = 0; i < edgeList.size(); i++) {
 			Edge e = edgeList.get(i);
@@ -2011,10 +2018,12 @@ public class GraphPane extends UCanvas {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
-	/** Undoes the last recorded edit, if any; does nothing in compiled mode. */
+	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. */
 	public void undo() {
 		applyTypedText(); // it is the last thing the user did
-		if (canUndo()) {
+		if (evidence() != null) {
+			evidence().undoEvidence();
+		} else if (canUndo()) {
 			try {
 				undoManager.undo();
 			} catch (CannotUndoException e) {
@@ -2023,8 +2032,13 @@ public class GraphPane extends UCanvas {
 				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
-			tellMarked();
+			showInNumbers();
 		}
+	}
+
+	/** @return who takes evidence back in a compiled window, where the network can't be edited (#4031); else null */
+	private SENController evidence() {
+		return controller == null || controller.getScreen() == null || !controller.getScreen().isCompiled() ? null : controller.getSENController();
 	}
 
 	private void applyTypedText() {
@@ -2034,17 +2048,19 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** Redoes the last undone edit, if any; does nothing in compiled mode. */
+	/** Redoes the last undone edit, if any; in compiled mode, the last change of the evidence that was undone. */
 	public void redo() {
 		applyTypedText();
-		if (canRedo()) {
+		if (evidence() != null) {
+			evidence().redoEvidence();
+		} else if (canRedo()) {
 			try {
 				undoManager.redo();
 			} catch (CannotRedoException e) {
 				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
-			tellMarked();
+			showInNumbers();
 		}
 	}
 
@@ -2147,29 +2163,40 @@ public class GraphPane extends UCanvas {
 	 * @return whether the edit stays
 	 */
 	private boolean record(UndoableEdit edit) {
-		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap, UnaryOperator.identity());
+		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap, UnaryOperator.identity(),
+				Collections.<Node, List<String>>emptyMap());
 	}
 
 	/**
 	 * @param burstKey see {@link #recordNodeEdit}
 	 * @param parts gives the nodes that get another distribution with the edit
 	 * @param renaming what the edit does to the names in lines that aren't finished
+	 * @param statesBefore a node whose states the edit changes, with the ones it had; or nothing
 	 */
 	private boolean record(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
-			UnaryOperator<CaseLines> renaming) {
-		boolean stays = addToHistory(edit, burstKey, parts, renaming);
-		tellMarked(); // a marked node may have gone away, or have another name
+			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
+		boolean stays = addToHistory(edit, burstKey, parts, renaming, statesBefore);
+		showInNumbers(); // a marked node may have gone away, or have another name
 		return stays;
 	}
 
-	private void tellMarked() {
+	private void showInNumbers() {
 		if (numbers != null) {
-			numbers.tellMarked();
+			numbers.networkChanged();
 		}
 	}
 
+	/** @return in which numbers fewer steps would make the table of this node smaller, as a line of its own; empty if in none */
+	private String wayWithFewerSteps(String tooLarge, Map<String, List<Node>> above) {
+		List<Node> numbersInTable = new ArrayList<Node>(above.getOrDefault(tooLarge, Collections.<Node>emptyList()));
+		controller.getGraph().getNodes().stream().filter(node -> node.getName().equals(tooLarge)).forEach(numbersInTable::add);
+		List<String> names = numbersInTable.stream().filter(node -> numbers != null && numbers.isEditableNumber(node)
+				&& NumberOrStates.canChangeSteps(node)).map(Node::getName).collect(Collectors.toList());
+		return names.isEmpty() ? "" : "\n" + text("tableTooLargeWay", NumberEditing.together(names, "conditionOr", names.size()));
+	}
+
 	private boolean addToHistory(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
-			UnaryOperator<CaseLines> renaming) {
+			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (!(graph instanceof Network) || !NumericNodes.anyIn((Network) graph)) {
 			undoManager.addEdit(edit);
@@ -2179,7 +2206,7 @@ public class GraphPane extends UCanvas {
 		NumberEditing.Below below;
 		try {
 			changed = parts.get();
-			below = numbers == null ? null : numbers.below(changed, null, renaming);
+			below = numbers == null ? null : numbers.below(changed, null, renaming, statesBefore);
 			changed = below == null ? changed : below.getParts();
 		} catch (NumericModelException e) {
 			String why = notCalculated(e, graph.getNodes());
@@ -2188,13 +2215,16 @@ public class GraphPane extends UCanvas {
 			return false;
 		}
 		List<Node> nodes = new ArrayList<Node>(graph.getNodes());
+		Map<String, List<Node>> above = new HashMap<String, List<Node>>(); // with the new arc, which goes away if it is refused
+		nodes.forEach(node -> above.put(node.getName(), new ArrayList<Node>(node.getParents())));
 		try {
 			UndoableEdit step = NumericNodes.follow((Network) graph, edit, changed, afterUndoOrRedo);
 			step = below == null ? step : below.mark(step, afterUndoOrRedo);
 			undoManager.addEdit(burstKey == null ? step : new CellEdits(step, burstKey));
 			return true;
 		} catch (NumericModelException e) {
-			tellRefused("nothingChangedTitle", notCalculated(e, nodes));
+			String why = notCalculated(e, nodes);
+			tellRefused("nothingChangedTitle", e instanceof TableTooLargeException ? why + wayWithFewerSteps(failed(e, nodes), above) : why);
 			return false;
 		}
 	}
@@ -2209,7 +2239,7 @@ public class GraphPane extends UCanvas {
 			UndoableEdit edit = change.apply(afterUndoOrRedo);
 			if (edit != null) {
 				undoManager.addEdit(edit);
-				tellMarked();
+				showInNumbers();
 			}
 			return null;
 		} catch (NumericModelException e) {
@@ -2542,7 +2572,7 @@ public class GraphPane extends UCanvas {
 			}
 			update();
 			refreshTablePanel();
-			tellMarked(); // the assistant undoes steps without this canvas
+			showInNumbers(); // the assistant undoes steps without this canvas
 			repaint();
 		}
 	};
@@ -2641,7 +2671,8 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
-				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)));
+				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)),
+				Collections.singletonMap(node, before.getStates()));
 	}
 
 	/** The edits that change numbers in a node's table, by the key of their name. */

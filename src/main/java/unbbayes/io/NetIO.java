@@ -88,6 +88,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	private boolean isToDisableDirection = false;
 
 	private boolean forceTableSizeJointState = false;
+
+	private boolean isToSaveEvidenceNodes = false;
 	
 	/** Non-fatal problems found by the last load (issue #116). */
 	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
@@ -174,7 +176,23 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
-	 * Saves a network in basic NET file format.
+	 * @param isToSaveEvidenceNodes true to write the nodes that likelihood evidence added to the network too. It is for a copy
+	 * that has to give the same answers as the network with its evidence. The default is false: a file that the user keeps has
+	 * only the user's nodes (#3972).
+	 * @see SingleEntityNetwork#isEvidenceNode(unbbayes.prs.INode)
+	 */
+	public void setToSaveEvidenceNodes(boolean isToSaveEvidenceNodes) {
+		this.isToSaveEvidenceNodes = isToSaveEvidenceNodes;
+	}
+
+	/** @return see {@link #setToSaveEvidenceNodes(boolean)} */
+	public boolean isToSaveEvidenceNodes() {
+		return isToSaveEvidenceNodes;
+	}
+
+	/**
+	 * Saves a network in basic NET file format. The nodes that likelihood evidence added are left out, unless
+	 * {@link #setToSaveEvidenceNodes(boolean)} was called.
 	 * If you need to save it to a stream other than
 	 * a file, then change {@link #setPrintStreamBuilder(IPrintStreamBuilder)}
 	 * @param  output file where the net should be saved.
@@ -225,22 +243,16 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		// start filling node/decision/utility declaration
 		
-		int nodeSize = net.getNodeCount();
-		Node auxNode1;
-		for (int c1 = 0; c1 < nodeSize; c1++) {
-			auxNode1 =  net.getNodeAt(c1);
-			
-			this.saveNodeDeclaration(stream, auxNode1, net);
-			
+		List<Node> nodes = isToSaveEvidenceNodes() ? net.getNodes() : net.getOwnNodes();
+		for (Node node : nodes) {
+			this.saveNodeDeclaration(stream, node, net);
 		}
 		/* 
 		 * end of variable writing
 		 * let's start writing potenciais!
 		 */
-		for (int c1 = 0; c1 < net.getNodeCount(); c1++) {
-			auxNode1 = (Node) net.getNodeAt(c1);
-
-			this.savePotentialDeclaration(stream, auxNode1, net);
+		for (Node node : nodes) {
+			this.savePotentialDeclaration(stream, node, net);
 		}
 	}
 	

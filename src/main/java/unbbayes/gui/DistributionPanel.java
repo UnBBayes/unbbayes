@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
@@ -105,6 +106,12 @@ class DistributionPanel extends JPanel {
 
 		/** @param lines the same distribution, now as a text or as lines */
 		void shownAs(CaseLines lines);
+
+		/** The user wants to see every case in a table. */
+		void showCases();
+
+		/** The user typed another name for a state. */
+		void stateRenamed(int state, String name);
 	}
 
 	/** The parts of one line. */
@@ -138,17 +145,23 @@ class DistributionPanel extends JPanel {
 	private final JLabel shapeHeader = new JLabel(resource.getString("distributionShape"));
 	private final JLabel firstHeader = new JLabel();
 	private final JLabel secondHeader = new JLabel();
-	private final JLabel usedHeader = new JLabel(resource.getString("distributionUsedFor"));
+	private final JLabel usedHeader = new JLabel();
 	private final JButton add = link("addCase", "distributionAdd");
+	private final JButton allCases = link("allCases", "casesShow");
 	private final JButton asText = link("asText", "distributionAsText");
 	private final JButton asLines = link("asLines", "distributionAsLines");
 	private final JTextArea area = new JTextArea(LEAST_TEXT_ROWS, DistributionText.WIDTH);
 	private final JScrollPane areaBox = new JScrollPane(area);
 	private final CurvePicture curves = new CurvePicture();
+	private final LimitPicture limits = new LimitPicture();
+	/** the lines of a node with states; the rows are of a number */
+	private final ChanceLines chances;
+	private final JButton addLimit = link("addLimit", "limitsAdd");
 	private final JLabel curvesAt = quiet("curvesAt");
 	private final JLabel curvesSome = quiet("curvesSome");
 	private final JLabel curvesPart = quiet("curvesPart");
 	private final JPanel curvesBox = new JPanel();
+	private final JPanel says;
 	private final Grid grid = new Grid();
 	/** what can be taken back in the text before it is used */
 	private final transient TypingSteps steps;
@@ -179,6 +192,34 @@ class DistributionPanel extends JPanel {
 		this.room = width;
 		this.owner = owner;
 		this.listener = listener;
+		this.chances = new ChanceLines(new ChanceLines.Owner() {
+			@Override
+			public void commit() {
+				DistributionPanel.this.commit();
+			}
+
+			@Override
+			public void changed(CaseLines lines, Field field) {
+				DistributionPanel.this.changed(lines, field);
+			}
+
+			@Override
+			public void renamed(int state, String name) {
+				listener.stateRenamed(state, name);
+			}
+
+			@Override
+			public void entered(Component part) {
+				showPicture();
+				showSentences();
+				showWhole(part);
+			}
+
+			@Override
+			public void openEditor(int line, JComponent opener) {
+				DistributionPanel.this.openEditor(opener, () -> lines.getWhenOfCase(line), when -> lines.withWhenOfCase(line, when));
+			}
+		});
 		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST, Field.UNIT }) {
 			scale.put(field, field(field.name(), 6));
 		}
@@ -193,10 +234,21 @@ class DistributionPanel extends JPanel {
 		correct.addActionListener(e -> correct());
 		add.addActionListener(e -> {
 			commit();
+			if (isOfStates()) {
+				chances.addCase();
+				return;
+			}
 			changed(lines.withNewLine(), null);
 			rows.get(rows.size() - 2).when.requestFocusInWindow();
 		});
-
+		addLimit.addActionListener(e -> {
+			commit();
+			chances.addLimit();
+		});
+		allCases.addActionListener(e -> {
+			commit();
+			listener.showCases();
+		});
 		asText.addActionListener(e -> {
 			commit();
 			if (lines.asText() != lines) {
@@ -208,7 +260,7 @@ class DistributionPanel extends JPanel {
 			commit();
 			if (lines.asLines() != null) {
 				listener.shownAs(lines.asLines());
-				rows.get(0).fields.get(Field.FIRST).requestFocusInWindow();
+				getWrongField().requestFocusInWindow();
 			}
 		});
 		area.setName("TEXT");
@@ -259,9 +311,9 @@ class DistributionPanel extends JPanel {
 		rest.gridx = 2;
 		rest.weightx = 1;
 		top.add(new JLabel(), rest);
-		JPanel says = new JPanel(new BorderLayout());
+		says = new JPanel(new BorderLayout());
 		says.add(top, BorderLayout.PAGE_START);
-		says.add(sentence, BorderLayout.CENTER);
+		says.add(sentence, BorderLayout.PAGE_END);
 		add(says, BorderLayout.PAGE_START);
 		sentence.setName("distributionSentence");
 		sentence.setEditable(false);
@@ -281,7 +333,9 @@ class DistributionPanel extends JPanel {
 		});
 		curves.setName("curves");
 		curvesBox.setLayout(new BoxLayout(curvesBox, BoxLayout.PAGE_AXIS));
-		for (JComponent each : new JComponent[] { curves, curvesAt, curvesSome, curvesPart }) {
+		limits.setName("limits");
+		limits.setVisible(false);
+		for (JComponent each : new JComponent[] { curves, limits, curvesAt, curvesSome, curvesPart }) {
 			each.setAlignmentX(CENTER_ALIGNMENT);
 			curvesBox.add(each);
 		}
@@ -310,9 +364,23 @@ class DistributionPanel extends JPanel {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				moveLine(current, current + by);
+				if (isOfStates()) {
+					chances.moveCase(by);
+				} else {
+					moveLine(current, current + by);
+				}
 			}
 		});
+	}
+
+	/** Shows the choice between the ways to say the chances, under the title line. */
+	void setWays(JComponent ways) {
+		says.add(ways, BorderLayout.CENTER);
+	}
+
+	/** @return whether the lines have the chances of states, and not the values of a number */
+	private boolean isOfStates() {
+		return lines.getOwnStates() != null && !lines.isText();
 	}
 
 	static String word(String key) {
@@ -452,6 +520,17 @@ class DistributionPanel extends JPanel {
 			}
 			return;
 		}
+		if (isOfStates()) {
+			boolean addBefore = add.isVisible();
+			boolean limitBefore = addLimit.isVisible();
+			chances.show(lines);
+			add.setVisible(lines.withNewCase() != lines);
+			addLimit.setVisible(lines.getLimited() != null);
+			if (chances.getParent() == null || addBefore != add.isVisible() || limitBefore != addLimit.isVisible()) {
+				grid.build();
+			}
+			return;
+		}
 		boolean cases = !lines.getParents().isEmpty() || lines.getLineCount() > 1;
 		if (firstColumns == 0) {
 			boolean formula = lines.getParents().stream().anyMatch(Parent::isNumber);
@@ -547,7 +626,7 @@ class DistributionPanel extends JPanel {
 	}
 
 	/** Looks like a list that can be opened: the text at the start, and an arrow at the end. */
-	private static final class WhenButton extends JButton {
+	static final class WhenButton extends JButton {
 
 		private static final long serialVersionUID = 1L;
 
@@ -559,26 +638,31 @@ class DistributionPanel extends JPanel {
 		@Override
 		protected void paintComponent(Graphics g) {
 			super.paintComponent(g);
-			Graphics2D arrow = (Graphics2D) g.create(); // the arrow of the list beside it
-			arrow.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			arrow.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-			Color colour = UIManager.getColor("ComboBox.buttonArrowColor");
-			arrow.setColor(colour == null ? getForeground() : colour);
-			arrow.setStroke(new BasicStroke(UIScale.scale(1f)));
-			float half = UIScale.scale(4f);
-			float right = getWidth() - UIScale.scale(7f);
-			float top = (getHeight() - half) / 2;
-			Path2D.Float path = new Path2D.Float();
-			path.moveTo(right - 2 * half, top);
-			path.lineTo(right - half, top + half);
-			path.lineTo(right, top);
-			arrow.draw(path);
-			arrow.dispose();
+			paintArrow(g, this);
 		}
 	}
 
+	/** Paints the arrow of a list at the end of this part. */
+	static void paintArrow(Graphics g, Component on) {
+		Graphics2D arrow = (Graphics2D) g.create();
+		arrow.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		arrow.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		Color colour = UIManager.getColor("ComboBox.buttonArrowColor");
+		arrow.setColor(colour == null ? on.getForeground() : colour);
+		arrow.setStroke(new BasicStroke(UIScale.scale(1f)));
+		float half = UIScale.scale(4f);
+		float right = on.getWidth() - UIScale.scale(7f);
+		float top = (on.getHeight() - half) / 2;
+		Path2D.Float path = new Path2D.Float();
+		path.moveTo(right - 2 * half, top);
+		path.lineTo(right - half, top + half);
+		path.lineTo(right, top);
+		arrow.draw(path);
+		arrow.dispose();
+	}
+
 	/** Six dots, where a line can be taken with the mouse. */
-	private static final class HandleIcon implements Icon {
+	static final class HandleIcon implements Icon {
 		@Override
 		public void paintIcon(Component c, Graphics g, int x, int y) {
 			g.setColor(UIManager.getColor("Label.disabledForeground"));
@@ -639,7 +723,7 @@ class DistributionPanel extends JPanel {
 		private void find(int width) {
 			setPictureBelow(false); // as it is measured
 			int between = UIScale.scale(20);
-			int picture = curves.isVisible() ? curvesBox.getPreferredSize().width + between : 0;
+			int picture = curves.isVisible() || limits.isVisible() ? curvesBox.getPreferredSize().width + between : 0;
 			int middle = right.getPreferredSize().width;
 			boolean beside = scaleWidth + between + middle <= width;
 			boolean all = scaleWidth + between + middle + picture <= width;
@@ -653,7 +737,7 @@ class DistributionPanel extends JPanel {
 			curves.setNamesBeside(below);
 			for (Component each : curvesBox.getComponents()) {
 				((JComponent) each).setAlignmentX(below ? LEFT_ALIGNMENT : CENTER_ALIGNMENT);
-				if (each != curves) {
+				if (each != curves && each != limits) {
 					((JComponent) each).setBorder(below ? BorderFactory.createEmptyBorder(0, UIScale.scale(14), 0, 0) : null);
 				}
 			}
@@ -662,6 +746,9 @@ class DistributionPanel extends JPanel {
 
 		private JPanel left(boolean row) {
 			JPanel left = new JPanel(new GridBagLayout());
+			if (lines.getOwnStates() != null) {
+				return left; // it has no scale
+			}
 			int column = 0;
 			for (Map.Entry<Field, JTextField> each : scale.entrySet()) {
 				JLabel label = new JLabel(word(each.getKey() == Field.LOWEST ? "numberLowest"
@@ -697,7 +784,7 @@ class DistributionPanel extends JPanel {
 			place.gridx = stacked ? 0 : 1;
 			place.gridy = stacked ? 1 : 0;
 			Insets apart = new Insets(0, UIScale.scale(20), 0, 0); // the scale, the lines and the picture stand apart
-			place.insets = stacked ? new Insets(0, 0, 0, 0) : apart;
+			place.insets = stacked || lines.getOwnStates() != null ? new Insets(0, 0, 0, 0) : apart;
 			add(right, place);
 			place.insets = pictureBelow ? place.insets : apart;
 			place.gridx += pictureBelow ? 0 : 1;
@@ -716,13 +803,18 @@ class DistributionPanel extends JPanel {
 
 		private JPanel right() {
 			JPanel right = new JPanel(new GridBagLayout());
-			if (rows.isEmpty()) {
+			if (lines.isText()) {
 				JPanel above = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0)); // seen also when the text is long
 				above.add(asLines);
 				above.add(Box.createHorizontalStrut(UIScale.scale(12)));
 				above.add(hint);
 				put(right, above, 0, 0, 1, 4);
 				put(right, areaBox, 0, 1, 1, 8);
+				return right;
+			}
+			if (isOfStates()) {
+				put(right, chances, 0, 0, 7, 0);
+				putLinks(right, 1);
 				return right;
 			}
 			boolean several = rows.size() > 1;
@@ -751,16 +843,20 @@ class DistributionPanel extends JPanel {
 					put(right, row.used, 6, i + 1, 1, 12);
 				}
 			}
-			int y = rows.size() + 1;
+			putLinks(right, rows.size() + 1);
+			return right;
+		}
+
+		private void putLinks(JPanel right, int y) {
 			JPanel links = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-			links.add(add);
-			if (add.isVisible()) {
-				links.add(Box.createHorizontalStrut(UIScale.scale(12)));
+			for (JButton link : isOfStates() ? new JButton[] { addLimit, add, asText } : new JButton[] { add, allCases, asText }) {
+				links.add(link);
+				if (link != asText && (link == allCases || link.isVisible())) {
+					links.add(Box.createHorizontalStrut(UIScale.scale(12)));
+				}
 			}
-			links.add(asText);
 			put(right, links, 0, y, 7, 4);
 			put(right, hint, 0, y + 1, 7, 8);
-			return right;
 		}
 
 		void showTarget(int line) {
@@ -813,16 +909,24 @@ class DistributionPanel extends JPanel {
 	}
 
 	private void openEditor(int line) {
+		openEditor(rows.get(line).when, () -> lines.getWhen(line), when -> lines.withWhen(line, when));
+	}
+
+	/**
+	 * @param before gives the conditions, after what is typed was applied
+	 * @param changing makes the lines with the conditions that the user has chosen
+	 */
+	private void openEditor(JComponent opener, Supplier<List<Condition>> before, Function<List<Condition>, CaseLines> changing) {
 		if (editor != null) {
 			closeEditor(true);
 			return;
 		}
 		commit();
-		editor = new ConditionEditor(lines, line, when -> {
+		editor = new ConditionEditor(lines, before.get(), when -> {
 			editor = null;
-			changed(lines.withWhen(line, when), null);
+			changed(changing.apply(when), null);
 		}, () -> editor = null);
-		editor.open(rows.get(line).when);
+		editor.open(opener);
 	}
 
 	private void closeEditor(boolean apply) {
@@ -860,10 +964,15 @@ class DistributionPanel extends JPanel {
 		}
 		closeEditor(true);
 		for (Map.Entry<Field, JTextField> each : scale.entrySet()) {
-			commit(0, each.getKey(), each.getValue());
+			if (lines.getOwnStates() == null) {
+				commit(0, each.getKey(), each.getValue());
+			}
 		}
 		if (lines.isText() && !area.getText().trim().equals(lines.getText(Field.TEXT))) {
 			changed(lines.with(Field.TEXT, area.getText()), Field.TEXT);
+		}
+		if (isOfStates()) {
+			chances.commit();
 		}
 		for (int i = 0; i < rows.size(); i++) {
 			for (Map.Entry<Field, JTextField> each : rows.get(i).fields.entrySet()) {
@@ -898,7 +1007,7 @@ class DistributionPanel extends JPanel {
 		}
 		Mistake mistake = mistakes.get(0);
 		if (mistake.getCorrected() == null && canRemove(mistake)) {
-			changed(lines.withoutLine(mistake.getLine()), null);
+			changed(isOfStates() ? lines.withoutCase(mistake.getLine()) : lines.withoutLine(mistake.getLine()), null);
 			getWrongField().requestFocusInWindow();
 		} else if (mistake.getCorrected() != null) {
 			changed(lines.with(mistake.getLine(), mistake.getField(), mistake.getCorrected()), mistake.getField());
@@ -926,7 +1035,14 @@ class DistributionPanel extends JPanel {
 			mark(row.when, null);
 		}
 		List<Mistake> mistakes = lines.getMistakes();
+		if (isOfStates()) {
+			chances.parts().forEach(part -> mark(part, null));
+		}
 		for (Mistake mistake : mistakes) {
+			if (isOfStates()) {
+				chances.parts(mistake).forEach(part -> mark(part, text(mistake)));
+				continue;
+			}
 			JComponent wrong = part(mistake.getLine(), mistake.getField());
 			mark(wrong, text(mistake));
 			if (mistake.getField() == Field.TEXT) {
@@ -948,6 +1064,11 @@ class DistributionPanel extends JPanel {
 		asLines.setEnabled(linesPossible);
 		asLines.setToolTipText(linesPossible || lines.getObstacle() != null ? null : word("distributionAsNeedsRight"));
 		asText.setEnabled(mistakes.isEmpty());
+		String noCases = lines.getOwnStates() != null ? null : mistakes.isEmpty() ? CasesWindow.whyNot(lines) : word("distributionAsNeedsRight");
+		allCases.setVisible(lines.getOwnStates() == null && lines.getCaseCount() > 1);
+		allCases.setText(GraphPane.text("casesShow", lines.getCaseCount()));
+		allCases.setEnabled(noCases == null);
+		allCases.setToolTipText(noCases);
 		asText.setToolTipText(mistakes.isEmpty() ? word("distributionAsTextToolTip") : word("distributionAsNeedsRight"));
 		showTips();
 		showSentences();
@@ -981,25 +1102,42 @@ class DistributionPanel extends JPanel {
 	void showSentences() {
 		List<Mistake> mistakes = lines.getMistakes();
 		int about = current >= 0 ? current : 0;
-		boolean unknown = lines.getLineCount() == 0; // there is only a text
-		for (int i = 0; i < lines.getLineCount() && current < 0 && !lines.hasPlainNumbers(about); i++) {
+		boolean states = lines.getOwnStates() != null;
+		boolean unknown = states || lines.getLineCount() == 0; // there is only a text
+		for (int i = 0; i < lines.getLineCount() && !states && current < 0 && !lines.hasPlainNumbers(about); i++) {
 			about = i;
 		}
 		boolean wrong = !mistakes.isEmpty() || refusal != null;
-		title.setText(!mistakes.isEmpty() ? "! " + text(mistakes.get(0)) : refusal != null ? "! " + refusal : kept(about));
+		if (isOfStates()) {
+			boolean room = chances.hasRoomForLimit();
+			addLimit.setEnabled(room);
+			addLimit.setToolTipText(room ? null : word("limitsNoRoom"));
+		}
+		title.setText(!mistakes.isEmpty() ? "! " + text(mistakes.get(0)) : refusal != null ? "! " + refusal
+				: !states ? kept(about) : lines.isText() ? " " : word("limitsFull"));
 		title.getAccessibleContext().setAccessibleName(title.getText().replaceFirst("^[!\u2713] ", ""));
 		title.setForeground(wrong ? CanvasPalette.current().warning() : null); // null is the colour of the panel
 		title.setFont(getFont().deriveFont(wrong ? Font.BOLD : Font.PLAIN));
 		String unused = aboutUnused();
-		String first = rows.size() > 1 ? word("distributionFirstMatch") : following ? word("distributionStarting")
+		String first = rows.size() > 1 || isOfStates() && lines.getCaseStart(lines.getLineCount() - 1) > 0 ? word("distributionFirstMatch") : following ? word("distributionStarting")
 				: lines.isText() ? aboutText() : " ";
 		hint.setText((unused + " " + first).trim().isEmpty() ? " " : (unused + " " + first).trim());
 		hint.setToolTipText(unused.isEmpty() ? null : hint.getText()); // it can be longer than a narrow window
-		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
+		String names = mistakes.isEmpty() ? null : aboutNames(lines, owner.get(), mistakes.get(0));
 		String[] most = unknown ? null : lines.getTwoInThree(about);
 		sentence.setText(names != null ? names : goesOnWithoutMarked() ? word("distributionWithoutMarked")
-				: wrong ? word("distributionUnused") : most == null ? " "
+				: wrong ? word("distributionUnused") : states ? aboutLimits() : most == null ? " "
 				: GraphPane.text("distributionTwoInThree", lines.getText(about, Field.SECOND), most[0], most[1]));
+	}
+
+	/** @return what lines with limits mean, or that one of them changes nothing: the one the user is in, or else the first */
+	private String aboutLimits() {
+		if (lines.isText() || lines.getLimited() == null) {
+			return " ";
+		}
+		List<Mistake> outside = lines.getLimitsOutside();
+		return outside.isEmpty() ? GraphPane.text("limitsSentence", lines.getLimited().getName())
+				: text(outside.stream().filter(each -> each.getLine() == chances.getCurrent()).findFirst().orElse(outside.get(0)));
 	}
 
 	/** @return whether only lines are marked that name something that went away, and the network has all others */
@@ -1017,16 +1155,16 @@ class DistributionPanel extends JPanel {
 	}
 
 	/** @return which name in a formula is wrong, and which ones it can use, if there are any; else null */
-	private String aboutNames(Mistake mistake) {
+	static String aboutNames(CaseLines lines, String owner, Mistake mistake) {
 		if (mistake.getProblem() != Problem.UNKNOWN_NAME) {
 			return null;
 		}
 		List<String> names = new ArrayList<String>();
 		lines.getParents().stream().filter(each -> lines.isText() || each.isNumber()).limit(NAMED_NODES)
 				.forEach(each -> names.add(each.getName()));
-		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner.get())
+		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner)
 				: GraphPane.text(lines.isText() ? "distributionNamesText" : "distributionNames",
-				mistake.getAbout().get(0), owner.get(), String.join(", ", names));
+				mistake.getAbout().get(0), owner, String.join(", ", names));
 	}
 
 	/** @return why there are no lines for the text, or how its numbers are written where that is another way than in the lines */
@@ -1037,15 +1175,22 @@ class DistributionPanel extends JPanel {
 		return CaseLines.write(0.5, Locale.getDefault()).indexOf(',') > 0 ? word("distributionTextPoint") : " ";
 	}
 
+	/** The user can type the name of this state. */
+	void goToState(int state) {
+		if (isOfStates()) {
+			chances.goToState(state);
+		}
+	}
+
 	/** @return the field to correct first; in the text, the caret goes to the place */
 	JComponent getWrongField() {
 		List<Mistake> mistakes = lines.getMistakes();
-		return !mistakes.isEmpty() ? getWrongField(mistakes.get(0)) : lines.isText() ? area : rows.get(0).fields.get(Field.FIRST);
+		return !mistakes.isEmpty() ? getWrongField(mistakes.get(0)) : lines.isText() ? area : isOfStates() ? chances.getFirst() : rows.get(0).fields.get(Field.FIRST);
 	}
 
 	private JComponent getWrongField(Mistake mistake) {
 		if (mistake.getField() != Field.TEXT) {
-			return part(mistake.getLine(), mistake.getField());
+			return isOfStates() ? chances.part(mistake) : part(mistake.getLine(), mistake.getField());
 		}
 		if (mistake.getPosition() >= 0) {
 			area.setCaretPosition(inArea(mistake.getPosition()));
@@ -1066,6 +1211,10 @@ class DistributionPanel extends JPanel {
 	/** The line that the user is in has its curve. */
 	private void showPicture() {
 		if (used == null) {
+			return;
+		}
+		if (used.getOwnStates() != null) {
+			showLimits();
 			return;
 		}
 		LineCurves shown = found == null ? null : found.at(used.getLineCount() == rows.size() ? current : -1);
@@ -1092,7 +1241,37 @@ class DistributionPanel extends JPanel {
 		curvesPart.setVisible(!part.isEmpty());
 	}
 
-	private static String values(CaseLines used, Map<String, Double> values) {
+	/** The limits of the case that the user is in, in the curves of the number above, which is what was found for this node. */
+	private void showLimits() {
+		boolean possible = found != null && lines.getMistakes().isEmpty() && lines.getLineCount() > 0 && lines.getLimited() != null;
+		int current = chances.getCurrent();
+		int line = !possible ? 0 : current < 0 || current >= lines.getLineCount() ? lines.getLineCount() - 1 : current;
+		while (line != current && line > 0 && possible && !lines.isStepPossible(line)) {
+			line--; // the user is in no line, so this is about the last one that can happen
+		}
+		List<Double> at = new ArrayList<Double>();
+		List<String> names = new ArrayList<String>();
+		for (int i = possible ? lines.getCaseStart(line) : 1; possible && i <= lines.getCaseEnd(line); i++) {
+			int most = lines.getMostLikely(i);
+			names.add(most < 0 ? "" : lines.getOwnStates().get(most));
+			if (i < lines.getCaseEnd(line)) {
+				at.add(lines.getLimitValue(i));
+			}
+		}
+		curves.setVisible(false);
+		String most = possible ? ChanceLines.mostLikely(lines, line) : " ";
+		limits.show(possible ? found : null, at, names, possible ? line - lines.getCaseStart(line) : 0, used::write, most);
+		curvesBox.setVisible(possible);
+		curvesAt.setText(most);
+		curvesAt.setVisible(possible);
+		curvesSome.setVisible(false);
+		String unit = !possible || lines.getLimited().getUnit().isEmpty() ? "" : " " + lines.getLimited().getUnit();
+		curvesPart.setVisible(possible && !found.isEverything());
+		curvesPart.setText(!curvesPart.isVisible() ? " "
+				: GraphPane.text("curvePart", used.write(found.getLow()), used.write(found.getHigh()) + unit));
+	}
+
+	static String values(CaseLines used, Map<String, Double> values) {
 		List<String> texts = new ArrayList<String>();
 		values.forEach((name, value) -> {
 			String unit = used.getParents().stream().filter(each -> each.getName().equals(name)).map(Parent::getUnit).findFirst().orElse("");
@@ -1113,7 +1292,9 @@ class DistributionPanel extends JPanel {
 	private void fill() {
 		filling = true;
 		try {
-			scale.forEach((field, text) -> fill(text, lines.getText(field)));
+			if (lines.getOwnStates() == null) {
+				scale.forEach((field, text) -> fill(text, lines.getText(field)));
+			}
 			if (lines.isText()) {
 				boolean first = area.getText().isEmpty() && !steps.canUndo();
 				if (!area.getText().trim().equals(lines.getText(Field.TEXT))) {
@@ -1126,8 +1307,13 @@ class DistributionPanel extends JPanel {
 				area.setRows(Math.max(LEAST_TEXT_ROWS, Math.min(MOST_TEXT_ROWS, area.getLineCount())));
 				areaBox.setMinimumSize(areaBox.getPreferredSize());
 				areaBox.revalidate();
-				fillWhole(lines.hasNormal());
+				if (lines.getOwnStates() == null) {
+					fillWhole(lines.hasNormal());
+				}
 				return;
+			}
+			if (isOfStates()) {
+				return; // they show themselves
 			}
 			boolean normal = false;
 			boolean uniform = false;
@@ -1145,13 +1331,14 @@ class DistributionPanel extends JPanel {
 					each.getValue().getAccessibleContext().setAccessibleName(header(each.getKey(), isNormal) + place);
 				}
 				if (i < rows.size() - 1) {
-					showWhen(row, words(i));
+					showWhen(row.when, words(i));
 				}
 				showUse(row.used, uses == null ? null : uses.get(i));
 				String heard = rows.size() == 1 ? null : place(i, uses == null ? null : uses.get(i));
 				row.when.getAccessibleContext().setAccessibleDescription(heard);
 				row.shape.getAccessibleContext().setAccessibleDescription(heard);
 			}
+			showUsedHeader(usedHeader, uses);
 			for (Field field : new Field[] { Field.FIRST, Field.SECOND }) {
 				JLabel header = field == Field.FIRST ? firstHeader : secondHeader;
 				header.setText(normal && uniform ? header(field, true) + " / " + header(field, false) : header(field, normal));
@@ -1177,22 +1364,27 @@ class DistributionPanel extends JPanel {
 		}
 	}
 
-	private static String header(Field field, boolean normal) {
+	static String header(Field field, boolean normal) {
 		return word(field == Field.FIRST ? normal ? "distributionAverage" : "distributionFrom"
 				: normal ? "distributionDeviation" : "distributionTo");
 	}
 
-	private static void showWhen(Row row, String words) {
-		row.when.setText(words);
-		row.when.setPreferredSize(null);
-		Dimension size = row.when.getPreferredSize();
-		row.when.setPreferredSize(new Dimension(Math.max(UIScale.scale(130), Math.min(size.width, UIScale.scale(WIDEST_WHEN))), size.height));
-		row.when.setMinimumSize(row.when.getPreferredSize());
-		row.when.setToolTipText(words);
-		row.when.getAccessibleContext().setAccessibleName(word("distributionWhen") + " " + words);
+	static void showWhen(JButton when, String words) {
+		when.setText(words);
+		when.setPreferredSize(null);
+		Dimension size = when.getPreferredSize();
+		when.setPreferredSize(new Dimension(Math.max(UIScale.scale(130), Math.min(size.width, UIScale.scale(WIDEST_WHEN))), size.height));
+		when.setMinimumSize(when.getPreferredSize());
+		when.setToolTipText(words);
+		when.getAccessibleContext().setAccessibleName(word("distributionWhen") + " " + words);
 	}
 
-	private static void showUse(JLabel label, Use use) {
+	/** Nothing is counted while something is marked; then the heading is empty too, but keeps its place. */
+	static void showUsedHeader(JLabel header, List<Use> uses) {
+		header.setText(uses == null ? " " : word("distributionUsedFor"));
+	}
+
+	static void showUse(JLabel label, Use use) {
 		boolean never = use != null && use.getCases() == 0;
 		label.setText(use == null ? " " : never ? word("usedNever")
 				: GraphPane.text((use.isPart() ? "usedPart" : "used") + (use.getCases() == 1 ? "One" : "Many"), use.getCases()));
@@ -1212,8 +1404,12 @@ class DistributionPanel extends JPanel {
 	}
 
 	private static String words(CaseLines lines, int line) {
+		return words(lines, lines.getWhen(line));
+	}
+
+	static String words(CaseLines lines, List<Condition> when) {
 		List<String> words = new ArrayList<String>();
-		for (Condition each : lines.getWhen(line)) {
+		for (Condition each : when) {
 			String unit = lines.getParents().stream().filter(parent -> parent.getName().equals(each.getParent())).map(Parent::getUnit)
 					.findFirst().orElse("");
 			String after = unit.isEmpty() ? "" : " " + unit;
@@ -1236,7 +1432,7 @@ class DistributionPanel extends JPanel {
 		return String.join(" " + word("conditionAnd") + " ", words);
 	}
 
-	private String text(Mistake mistake) {
+	static String text(Mistake mistake) {
 		String key = "numberProblem." + mistake.getProblem();
 		List<String> about = mistake.getAbout();
 		if (mistake.getProblem() == Problem.NOT_A_FORMULA) {

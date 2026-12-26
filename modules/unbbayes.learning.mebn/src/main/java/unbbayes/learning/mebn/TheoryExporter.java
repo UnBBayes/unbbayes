@@ -100,6 +100,11 @@ public class TheoryExporter {
 	void setTwoStateHelpers(boolean twoState) {
 		this.twoStateHelpers = twoState;
 	}
+	/**
+	 * The most common value of related instances (MODE) gets a helper node of its own, in the new table language (#3684). Off by default: such a family
+	 * is then listed as not exported, as the registered studies say.
+	 */
+	private boolean modeHelpers = false;
 	private boolean hubCounts = !"false".equals(System.getProperty("h9.hubcounts"));
 	private final Map<String, ResidentNode> sharedNodes = new java.util.LinkedHashMap<String, ResidentNode>();
 	private JSONArray hubReport = new JSONArray();
@@ -138,6 +143,11 @@ public class TheoryExporter {
 
 	public void setHubCounts(boolean hubCounts) {
 		this.hubCounts = hubCounts;
+	}
+
+	/** Whether the most common value of related instances is written, exactly, through a helper node; it needs MEBN 1.25.0 to be read. */
+	public void setModeHelpers(boolean modeHelpers) {
+		this.modeHelpers = modeHelpers;
 	}
 
 	/** The features written as hub counts in the last export, one object each: family, feature, shape, and the keys of the nodes. */
@@ -190,8 +200,9 @@ public class TheoryExporter {
 	 */
 	public List<String> getExportNotes() {
 		List<String> notes = new ArrayList<String>(addedByExporter);
-		notes.add("A relation (foreign key) with no finding for an entity is read by UnBBayes as unknown, not as none; the learner never has a null key, "
-				+ "so every family stays exact, but a query that leaves a relation finding out gets the open-world answer. RoundTrip warns (#2118).");
+		notes.add("Give every entity a finding for each of its relations (foreign keys). Without one, 'any' and the most common value of related rows count "
+				+ "as no related row (#4050), but UnBBayes reads a value of the linked entity itself as unknown and averages over every entity it could be, "
+				+ "and a value two relations away gets a fixed answer. The learner never has a null key. RoundTrip warns (#2118).");
 		if (gateAs.containsValue(GATE_AS_CONTEXT_NODE)) {
 			notes.add("Native gates (gate_as: context_node) need the subclass observed for every queried entity: when it is not, UnBBayes "
 					+ "cannot prove the context node and silently uses the gate-false (default) row. Gates written as input nodes "
@@ -546,6 +557,7 @@ public class TheoryExporter {
 				double bits = Math.log(fam.getInt("states")) / Math.log(2);
 				int most = 0;
 				double hubBits = 0;
+				double modeBits = 0;
 				JSONArray features = map.getJSONArray("features");
 				for (int j = 0; j < features.length(); j++) {
 					JSONObject f = features.getJSONObject(j);
@@ -569,10 +581,20 @@ public class TheoryExporter {
 						hubBits = Math.max(hubBits, cellsLog2(countTable));
 						continue;
 					}
+					if ("MODE".equals(f.getJSONArray("agg").getString(0))) {
+						// the family reads the helper: the parent's states and "none". The helper's own table has a parent per related instance
+						int states = parentStates(schema, f.getString("attr"));
+						bits += cellsLog2(states + 1);
+						modeBits = Math.max(modeBits, cellsLog2(states + 1) + c * log2(states));
+						continue;
+					}
 					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance
 					bits += chained ? cellsLog2(helperStateNames("", true).size()) /* the chain helper stays Boolean, with its absurd state */ : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
 				}
-				boolean buildable = withinCellLimit(bits) && withinCellLimit(hubBits);
+				boolean buildable = withinCellLimit(bits) && withinCellLimit(hubBits) && withinCellLimit(modeBits);
+				if (modeBits > 0) {
+					entry.put("mode_table_cells_log2", modeBits);
+				}
 				if (hubBits > 0) {
 					entry.put("hub_count_table_cells_log2", hubBits);
 				}
@@ -610,7 +632,7 @@ public class TheoryExporter {
 		for (int i = 0; i < features.length(); i++) {
 			JSONObject f = features.getJSONObject(i);
 			String kind = f.getJSONArray("agg").getString(0);
-			if (!"VALUE".equals(kind) && !"ANY".equals(kind)) {
+			if (!"VALUE".equals(kind) && !"ANY".equals(kind) && !("MODE".equals(kind) && modeHelpers)) {
 				return "aggregator " + kind;
 			}
 			JSONArray path = f.getJSONArray("path");
@@ -701,6 +723,16 @@ public class TheoryExporter {
 					}
 				}
 				values.add(trueAt);
+				continue;
+			}
+			if ("MODE".equals(kind0)) {
+				// the helper has one state per row of the table: the parent's states, then "none"
+				ResidentNode helper = addModeHelper(mebn, schema, residents, name, j, fam.getString("entity_type"), f);
+				addInput(mebn, mfrag, node, helper, own, name + "_in" + j);
+				vars.add(own);
+				parents.add(helper);
+				kinds.add("VALUE");
+				values.add(-1);
 				continue;
 			}
 			ResidentNode parent = residents.get(f.getString("attr"));
@@ -972,6 +1004,11 @@ public class TheoryExporter {
 			h = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.hubType), entity(mebn, shape.hubType).getType(), mfrag);
 			mfrag.addOrdinaryVariable(h);
 			addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
+			// The same condition again, on purpose (#4050). When the entity has no finding for its relation, UnBBayes averages over every hub
+			// if one condition alone gives the hub, and uses the default distribution, here false, if there are two. False is the learner's
+			// answer for an entity with no related instance. With a finding, the second condition changes nothing. It is right only while a
+			// missing finding means that there is no link: for a link that can be uncertain, the average is the right answer, with one condition
+			addEqualToContext(mebn, mfrag, name, 1, h, residentOf(mebn, shape.fkA), x);
 		}
 		addInput(mebn, mfrag, node, hubCount, h, name + "_hub");
 		if (own != null) {
@@ -1109,6 +1146,46 @@ public class TheoryExporter {
 		String note = name + ": added by the exporter, deterministic, not learned: true when any related " + parent.getName() + " is " + state
 				+ ", false otherwise (also with no related instance; its default distribution is false), so that an entity with none keeps the other parents of "
 				+ family + " (#1756)";
+		addedByExporter.add(note);
+		helper.setDescription(note);
+		return helper;
+	}
+
+	/**
+	 * The helper of a MODE feature (#3684): on the entity type, in its own MFrag with the path's context nodes, the state that most of the related
+	 * instances have, as the learner's column has it. A tie gives the first state in the learner's order. With no related instance the state is "none",
+	 * which is the last arm, so also the default distribution.
+	 */
+	private ResidentNode addModeHelper(MultiEntityBayesianNetwork mebn, JSONObject schema, Map<String, ResidentNode> residents,
+			String family, int j, String ownType, JSONObject feature) throws JSONException {
+		String name = family + "_mode" + j;
+		ResidentNode parent = residents.get(feature.getString("attr"));
+		if (parent == null) {
+			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
+		}
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode helper = addResident(mebn, mfrag, name, entity(mebn, ownType));
+		helper.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		List<String> parentStates = stateNames(parent);
+		int r = parentStates.size();
+		List<String> states = new ArrayList<String>();
+		for (int s = 0; s <= r; s++) {
+			String state = s == r ? name + "_none" : namedStates.containsKey(parent.getName()) ? parentStates.get(s) : name + "_s" + s;
+			if ((s == r || !namedStates.containsKey(parent.getName())) && mebn.getNamesUsed().contains(state)) {
+				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
+			}
+			states.add(state);
+		}
+		addStates(mebn, helper, name, r + 1, states);
+		OrdinaryVariable own = helper.getOrdinaryVariableList().get(0);
+		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
+		byPath.put("", own);
+		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, own, ownType, feature.getJSONArray("path"), byPath);
+		addInput(mebn, mfrag, helper, parent, end, name + "_in");
+		helper.setTableFunction(LpdScript.mostCommon(parent.getName(), end.getName(), parentStates, states));
+		String note = name + ": added by the exporter, deterministic, not learned: the most common " + parent.getName()
+				+ " of the related instances, the first in the column's order when several are equally common, and " + states.get(r)
+				+ " when there is no related instance (#3684)";
 		addedByExporter.add(note);
 		helper.setDescription(note);
 		return helper;

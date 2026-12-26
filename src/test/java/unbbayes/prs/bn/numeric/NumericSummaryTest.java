@@ -122,6 +122,19 @@ public class NumericSummaryTest {
 		return summary;
 	}
 
+	/** Without evidence, or with evidence that changes only at edges somebody wrote, the picture is the same as {@link NumericSummary#below}. */
+	private static void drawnAsBelow(String what, NumericSummary summary, double low, double step, int pieces) {
+		double[] at = new double[pieces + 1];
+		for (int i = 0; i <= pieces; i++) {
+			at[i] = low + i * step;
+		}
+		double[] drawn = summary.drawnBetween(at);
+		assertEquals(pieces, drawn.length);
+		for (int i = 0; i < pieces; i++) {
+			assertEquals(what + ": from " + at[i], summary.below(at[i + 1]) - summary.below(at[i]), drawn[i], 2e-5);
+		}
+	}
+
 	private static double normal(double x, double mean, double sd) {
 		return Math.exp(-0.5 * (x - mean) * (x - mean) / sd / sd) / sd / Math.sqrt(2 * Math.PI);
 	}
@@ -163,6 +176,9 @@ public class NumericSummaryTest {
 			ProbabilisticNode alarm = child("Alarm", "case { Heat >= 90 -> true; else -> false }", heat);
 			NumericTables.compute(network);
 			DoubleUnaryOperator density = x -> 0.1 * normal(x, 85, 10) + 0.9 * normal(x, 60, 5);
+			drawnAsBelow("nothing observed", summary(heat, NOTHING), 20, 0.7, 160);
+			drawnAsBelow("alarm", summary(heat, NOTHING, alarm, 0), 20, 0.7, 160);
+			drawnAsBelow("range", summary(heat, Collections.singletonMap(heat, NumericFinding.range(80, 92))), 20, 0.7, 160);
 			check("nothing observed", summary(heat, NOTHING), 0, 200, density, 0.002, 1e-5, 20, 58, 90, 110, 130);
 			check("alarm", summary(heat, NOTHING, alarm, 0), 0, 200, x -> x < 90 ? 0 : density.applyAsDouble(x), 0.002, 1e-5, 85, 95, 110);
 			check("range", summary(heat, Collections.singletonMap(heat, NumericFinding.range(80, 92))), 0, 200,
@@ -174,9 +190,68 @@ public class NumericSummaryTest {
 			NumericSummary far = summary(heat, Collections.singletonMap(heat, NumericFinding.range(360, Double.POSITIVE_INFINITY)), faulty, 1);
 			assertEquals(60 + 5 * (60 + 1 / 60.0 - 2 / 216000.0), far.average(), 1e-3);
 			assertEquals(1 - Math.exp(-60 * 0.02 - 0.0002), far.below(360.1), 1e-3);
+			drawnAsBelow("60 standard deviations out", far, 359.8, 0.1, 20);
 			far = summary(heat, Collections.singletonMap(heat, NumericFinding.range(Double.NEGATIVE_INFINITY, -240)), faulty, 1);
 			assertEquals(60 - 5 * (60 + 1 / 60.0 - 2 / 216000.0), far.average(), 1e-3);
 		}
+	}
+
+	/** Evidence below a number changes from step to step. Then the picture has no jumps, and {@link NumericSummary#below} has (#4037). */
+	@Test
+	public void thePictureHasNoJumps() {
+		ProbabilisticNode load = real("Load", "normal(60, 15)", 32);
+		ProbabilisticNode heat = real("Heat", "normal(0.5 * Load + 40, 5)", 32, load);
+		ProbabilisticNode alarm = child("Alarm", "case { Heat >= 80 -> true; else -> false }", heat);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(load, NOTHING, alarm, 0);
+		org.apache.commons.math3.distribution.NormalDistribution one = new org.apache.commons.math3.distribution.NormalDistribution(null, 0, 1);
+		double[] at = new double[241];
+		double[] right = new double[240];
+		double sum = 0;
+		for (int i = 0; i <= 240; i++) {
+			at[i] = 30 + i * 0.5;
+			double middle = at[i] + 0.25;
+			if (i < 240) {
+				right[i] = normal(middle, 60, 15) * one.cumulativeProbability((0.5 * middle - 40) / 5);
+				sum += right[i];
+			}
+		}
+		double top = Arrays.stream(right).max().getAsDouble() / sum;
+		double[] drawn = summary.drawnBetween(at);
+		double worst = 0;
+		double worstBelow = 0;
+		for (int i = 0; i < 240; i++) {
+			worst = Math.max(worst, Math.abs(drawn[i] - right[i] / sum) / top);
+			worstBelow = Math.max(worstBelow, Math.abs(summary.below(at[i + 1]) - summary.below(at[i]) - right[i] / sum) / top);
+		}
+		assertTrue("largest error, in parts of the highest point: " + worst + ", with below: " + worstBelow, worst < 0.03 && worstBelow > 0.08);
+	}
+
+	/** Far from its average, the belief in a step of a narrow distribution is too small for a float to keep its digits. */
+	@Test
+	public void thePictureOfANarrowDistribution() {
+		ProbabilisticNode load = real("Load", "normal(60, 15)", 32);
+		ProbabilisticNode heat = real("Heat", "normal(40 + 0.5 * Load, 0.047)", 32, load);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(heat, NOTHING);
+		double[] at = new double[241];
+		for (int i = 0; i <= 240; i++) {
+			at[i] = 45 + i * 0.2;
+		}
+		double[] drawn = summary.drawnBetween(at);
+		for (int i = 0; i < 240; i++) {
+			assertEquals("from " + at[i], summary.below(at[i + 1]) - summary.below(at[i]), drawn[i], 1e-6);
+		}
+	}
+
+	@Test
+	public void thePictureOfAnObservedValueAndOfShares() {
+		ProbabilisticNode x = real("X", "normal(0, 1)", 8);
+		ProbabilisticNode age = real("Age", "bins { 0..5: 0.3, 5..10: 0.7 }", 8);
+		NumericTables.compute(network);
+		double[] at = { 0, 1, 2, 3 };
+		assertArrayEquals(new double[] { 0, 1, 0 }, summary(x, Collections.singletonMap(x, NumericFinding.value(1))).drawnBetween(at), 0);
+		assertTrue(Double.isNaN(summary(age, NOTHING).drawnBetween(at)[0]));
 	}
 
 	/** A small chance keeps its digits: it isn't 1 minus something. */
@@ -201,6 +276,8 @@ public class NumericSummaryTest {
 					Collections.<Double>emptyList(), bins, late);
 			NumericTables.compute(network);
 			NumericSummary summary = summary(count, NOTHING);
+			drawnAsBelow("one bar for each", summary, 0, 1, 40);
+			drawnAsBelow("one bar for three", summary, 0, 3, 13);
 			double sum = 0;
 			double average = 0;
 			for (int n = 0; n < 40; n++) {
