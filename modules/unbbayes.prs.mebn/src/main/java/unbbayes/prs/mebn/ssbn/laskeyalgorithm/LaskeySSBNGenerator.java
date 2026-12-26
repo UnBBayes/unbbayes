@@ -32,6 +32,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.resources.ResourcesSSBNAlgorithmLog;
+import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
 import unbbayes.prs.mebn.ssbn.BuilderLocalDistributionImpl;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
@@ -467,7 +468,10 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		//We assume that all the queries is referent to the same MEBN
 		MultiEntityBayesianNetwork mebn = queryList.get(0).getMebn(); 
 		
-		NumberNotAnsweredException.check(mebn); // not in the sanity check, which can be turned off
+		if (!isAnsweringNumbers() || !Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION))) {
+			NumberNotAnsweredException.check(mebn);
+		}
+		NumberNotAnsweredException.checkTypes(mebn); // not in the sanity check, which can be turned off
 		
 		// run basic sanity check
 		if (isRunSanityCheck()) {
@@ -623,7 +627,7 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 				}
 
 				// All nodes must have states
-				if (resident.getPossibleValueListIncludingEntityInstances().isEmpty()) {
+				if (resident.getNumber() == null && resident.getPossibleValueListIncludingEntityInstances().isEmpty()) {
 					throw new IllegalArgumentException("Resident node " + resident + " has no possible states.");
 				}
 
@@ -754,10 +758,22 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		}
 		checkTables(ssbn, chains);
 		ssbn.setCountingChains(chains);
+		NumberNetwork numbers = null;
+		if (NumberNetwork.isNeededBy(ssbn)) {
+			if (!isExactly(ssbn.getAlgorithm(), JunctionTreeAlgorithm.class)) {
+				NumberNotAnsweredException.check(ssbn.getQueryList());
+			}
+			numbers = new NumberNetwork(ssbn, getMaxTableCells());
+			ssbn.setNumbers(numbers);
+		}
 		try {
 			getBuildLocalDistribution().buildLocalDistribution(ssbn); 
 			if (chains != null) {
 				ssbn.setHelperNodes(chains.getHelperNodes());
+			}
+			if (numbers != null) {
+				ssbn.stopIfCancelled();
+				numbers.calculate();
 			}
 		} finally {
 			ssbn.setCountingChains(null); // they hold the simple nodes, which the clean-up lets go
@@ -799,6 +815,14 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	 */
 	protected boolean isAbleToUseCountingChains() {
 		return getClass() == LaskeySSBNGenerator.class && isUsingOwnTableStep();
+	}
+
+	/**
+	 * @return whether this generator can answer questions to a model with numbers (#2595). A plug-in that extends this class may make tables or
+	 *         propagate findings in its own way, so by default it can't.
+	 */
+	public boolean isAnsweringNumbers() {
+		return isAbleToUseCountingChains(); // for the same reasons
 	}
 
 	/** @return whether the tables are filled by this module's own classes, not by those of a plug-in */

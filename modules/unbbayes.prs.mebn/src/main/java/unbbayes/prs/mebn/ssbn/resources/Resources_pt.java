@@ -100,7 +100,17 @@ public class Resources_pt extends ListResourceBundle {
 		{"IncompleteConditionsRepair","Escreva o que falta e salve o modelo. Até lá, uma pergunta que precise de uma dessas condições não pode ser respondida."},
 		{"IncompleteConditionInQuestion","Esta pergunta não pode ser respondida, porque falta uma parte da condição {0} em {1}: {2}. Escreva o que falta e pergunte de novo."},
 		{"IncompleteConditionsTitle","Condições incompletas"},
-		{"NumbersNotAnswered","Esta pergunta ainda não pode ser respondida, porque estes nós são números: {0}. O modelo pode ser salvo, mas ainda não é possível montar redes com números."},
+		{"NumbersNotAnswered","Esta pergunta não pode ser respondida desta forma, porque estes nós são números: {0}. Só a forma usual de montar a rede, o algoritmo de Laskey com árvore de junção, conhece números."},
+		{"NumbersWithoutType","Esta pergunta não pode ser respondida, porque o modelo não diz se estes números são inteiros ou reais: {0}. Escolha um tipo para cada um."},
+		{"NumberWithoutTable","{0} não pode ser calculado. Ele não tem tabela, e um número sem limites não pode ter a mesma probabilidade em toda parte. Escreva uma tabela para ele ou dê limites a ele."},
+		{"NumberTableTooLarge","{0} não pode ser calculado. Sua tabela teria {1} células, e o limite é {2} (propriedade de sistema {3}). O que ajuda: uma evidência para um dos pais, ou uma tabela que leia menos pais."},
+		{"LinkTableTooLarge","{0} não pode ser calculado. Ninguém disse qual de {1} entidades {2} representa, então sua tabela precisa dos pais de todas elas. Ela teria {3} células, e o limite é {4} (propriedade de sistema {5}). O que mais ajuda: uma evidência que decida isso."},
+		{"ValuesTableTooLarge","{0} não pode ser calculado. Sua fórmula usa o valor de {1} números que ninguém observou: {2}. Sua tabela teria {3} células, e o limite é {4} (propriedade de sistema {5}). O que ajuda: observar um deles."},
+		{"RangesTableTooLarge","{0} não pode ser calculado. Ele compara {1} números que ninguém observou, e sua tabela teria {2} células. O limite é {3} (propriedade de sistema {4}). O que ajuda: observar alguns deles. Cada um deixa a tabela com no máximo metade do tamanho."},
+		{"GiveFewerSteps","Ou dê {1} passos a {0}."},
+		{"UncertainFindingWithNumbers","Esta pergunta não pode ser respondida. A evidência de {0} dá probabilidades, e isso não é possível em uma rede com um número. O que ajuda: um nó para a leitura, com uma tabela que diga com que frequência ela erra."},
+		{"NumberRefused","{0} não pode ser calculado. {1}"},
+		{"UsesTheValue","{0} usa o valor de {1}"},
 		{"IncompleteConditionCut","(e mais)"},
 	};
 }

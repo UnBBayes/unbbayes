@@ -123,11 +123,21 @@ public final class SSBNTableBudget {
 	 * @throws SSBNTableTooLargeException naming the first node over the budget without a chain, its ground parents and the budget
 	 */
 	public static void checkTables(SSBN ssbn, long budget, CountingChains chains) throws SSBNTableTooLargeException {
+		if (ssbn != null && ssbn.getSimpleSsbnNodeList() != null) {
+			for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+				if (NumberNetwork.usesNumbers(node)) {
+					NumberNetwork.checkSize(node, budget);
+				}
+			}
+		}
 		if (budget <= 0 || ssbn == null || ssbn.getSimpleSsbnNodeList() == null) {
 			return;
 		}
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
 			long cells = cells(node);
+			if (NumberNetwork.usesNumbers(node)) {
+				continue; // see above
+			}
 			if (cells > budget && (chains == null || chains.getChain(node) == null)) {
 				List<SimpleContextNodeFatherSSBNNode> contextParents = node.getContextParents();
 				int parents = node.getParents().size() + (contextParents == null ? 0 : contextParents.size());

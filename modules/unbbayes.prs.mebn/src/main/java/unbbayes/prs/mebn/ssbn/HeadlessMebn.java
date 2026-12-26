@@ -897,12 +897,15 @@ public final class HeadlessMebn {
 	 */
 	static void checkEveryNodeHasStates(MultiEntityBayesianNetwork mebn) throws HeadlessMebnException {
 		try {
-			NumberNotAnsweredException.check(mebn);
+			NumberNotAnsweredException.checkTypes(mebn);
 		} catch (NumberNotAnsweredException e) {
 			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, e.getMessage());
 		}
 		List<String> names = new ArrayList<String>();
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			if (node.getNumber() != null) {
+				continue;
+			}
 			if (node.getPossibleValueLinkList() == null || node.getPossibleValueLinkList().isEmpty()) {
 				names.add(node.getName());
 			}

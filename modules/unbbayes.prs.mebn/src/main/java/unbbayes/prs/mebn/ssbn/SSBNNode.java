@@ -577,6 +577,22 @@ public class SSBNNode implements INode {
 	}
 		
 	/**
+	 * Adds a parent that stands for a number, without an edge: {@link NumberNetwork} decides what the network needs of it (#2595).
+	 */
+	void addNumberParent(SSBNNode parent) {
+		if (!getParents().contains(parent)) {
+			getParents().add(parent);
+			parent.getChildren().add(this);
+		}
+	}
+
+	/** Points to another node in another network that is the same as this one's, without changing either (#2595). */
+	void setNodeInNetwork(ProbabilisticNode node, ProbabilisticNetwork network) {
+		this.probabilisticNode = node;
+		this.probabilisticNetwork = network;
+	}
+
+	/**
 	 * Remove all parents of the ssbnnode. 
 	 * The references of the probabilistic nodes will be updated. 
 	 *
@@ -1508,6 +1524,9 @@ public class SSBNNode implements INode {
 			return;
 		}
 		
+		if (stateList.isEmpty() && this.getResident() != null && this.getResident().getNumber() != null) {
+			this.getProbNode().appendState("number"); // until its steps are known: a table needs a state (#2595)
+		}
 		for(String state: stateList){
 			this.getProbNode().appendState(state);
 		}

@@ -99,6 +99,9 @@ public final class CountingChains {
 		}
 		CountingChains found = new CountingChains();
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			if (NumberNetwork.usesNumbers(node)) {
+				continue; // a number has no states to count (#2595)
+			}
 			if (node.getParents().isEmpty() || mode == Mode.OVER_BUDGET && SSBNTableBudget.cells(node) <= budget) {
 				continue;
 			}

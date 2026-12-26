@@ -97,6 +97,7 @@ public class SSBN {
 	private CountingChains countingChains;
 
 	/** The nodes that the chains added to the network (#2593). */
+	private NumberNetwork numbers;
 	private java.util.Set<unbbayes.prs.Node> helperNodes = java.util.Collections.emptySet();
 
 	
@@ -140,6 +141,16 @@ public class SSBN {
 	 */
 	public java.util.Set<unbbayes.prs.Node> getHelperNodes() {
 		return helperNodes;
+	}
+
+	/** @return what the core knows about the numbers in this network, such as their averages; null if it has none (#2595) */
+	public NumberNetwork getNumbers() {
+		return numbers;
+	}
+
+	/** @param numbers see {@link #getNumbers()} */
+	public void setNumbers(NumberNetwork numbers) {
+		this.numbers = numbers;
 	}
 
 	/** @param helperNodes see {@link #getHelperNodes()} */
@@ -246,6 +257,9 @@ public class SSBN {
 		IInferenceAlgorithm algorithm = this.getAlgorithm();
 		if (algorithm != null) {
 			algorithm.propagate();;
+			if (numbers != null && algorithm instanceof JunctionTreeAlgorithm) {
+				numbers.check((JunctionTreeAlgorithm) algorithm);
+			}
 			setState(State.FINDINGS_PROPAGATED); 
 		}
 	}
@@ -318,8 +332,14 @@ public class SSBN {
 	private void enter(Map<? extends TreeVariable, Integer> more, Set<SimpleSSBNNode> leftOut, Map<SimpleSSBNNode, float[]> ratios)
 			throws SSBNNodeGeneralException {
 		
+		if (numbers != null) {
+			numbers.enter();
+		}
 		for(SimpleSSBNNode findingNode: findingList){
 			
+			if (numbers != null && findingNode.getResidentNode().getNumber() != null) {
+				continue; // entered above
+			}
 			//Not all findings nodes are at the network. 
 			if(findingNode.getProbNode()!=null && !leftOut.contains(findingNode) && !more.containsKey(findingNode.getProbNode())){
 				TreeVariable node = findingNode.getProbNode();

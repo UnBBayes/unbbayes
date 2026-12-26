@@ -102,7 +102,17 @@ public class Resources extends ListResourceBundle {
 		{"IncompleteConditionsRepair","Write what is missing and save the model. Until then, a question that needs such a condition can't be answered."},
 		{"IncompleteConditionInQuestion","This question can''t be answered, because a part of the condition {0} in {1} is missing: {2}. Write what is missing and ask again."},
 		{"IncompleteConditionsTitle","Incomplete conditions"},
-		{"NumbersNotAnswered","This question can''t be answered yet, because these nodes are numbers: {0}. The model can be saved, but networks with numbers can''t be built yet."},
+		{"NumbersNotAnswered","This question can''t be answered in this way, because these nodes are numbers: {0}. Only the usual way of building the network, Laskey''s algorithm with a junction tree, knows numbers."},
+		{"NumbersWithoutType","This question can''t be answered, because the model doesn''t say whether these numbers are whole or real: {0}. Choose a type for each."},
+		{"NumberWithoutTable","{0} can''t be calculated. It has no table, and a number without limits can''t have the same probability everywhere. Write a table for it, or give it limits."},
+		{"NumberTableTooLarge","{0} can''t be calculated. Its table would have {1} cells, and the limit is {2} (system property {3}). What helps: a finding for one of its parents, or a table that reads fewer."},
+		{"LinkTableTooLarge","{0} can''t be calculated. Nobody said which of {1} entities {2} stands for, so its table needs the parents of all of them. It would have {3} cells, and the limit is {4} (system property {5}). What helps most: a finding that decides it."},
+		{"ValuesTableTooLarge","{0} can''t be calculated. Its formula uses the value of {1} numbers that nobody observed: {2}. Its table would have {3} cells, and the limit is {4} (system property {5}). What helps: observe one of them."},
+		{"RangesTableTooLarge","{0} can''t be calculated. It compares {1} numbers that nobody observed, and its table would have {2} cells. The limit is {3} (system property {4}). What helps: observe some of them. Each one makes the table at most half as large."},
+		{"GiveFewerSteps","Or give {0} {1} steps."},
+		{"UncertainFindingWithNumbers","This question can''t be answered. The finding of {0} gives probabilities, and that isn''t possible in a network with a number. What helps: a node for the reading, with a table that says how often it is wrong."},
+		{"NumberRefused","{0} can''t be calculated. {1}"},
+		{"UsesTheValue","{0} uses the value of {1}"},
 		{"IncompleteConditionCut","(and more)"},
 	};
 }

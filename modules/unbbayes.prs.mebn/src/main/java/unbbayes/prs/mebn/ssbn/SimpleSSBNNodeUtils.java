@@ -274,6 +274,10 @@ public class SimpleSSBNNodeUtils {
 			
 			for(SimpleSSBNNode parent: simple.getParents()){
 				SSBNNode parentSSBNNode = correspondencyMap.get(parent); 
+				if (parent.getResidentNode().getNumber() != null) {
+					ssbnNode.addNumberParent(parentSSBNNode);
+					continue;
+				}
 				ssbnNode.addParent(parentSSBNNode, false); 
 			}
 			

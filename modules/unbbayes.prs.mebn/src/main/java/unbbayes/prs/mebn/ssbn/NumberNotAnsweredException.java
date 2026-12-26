@@ -3,6 +3,7 @@ package unbbayes.prs.mebn.ssbn;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
@@ -32,15 +33,27 @@ public class NumberNotAnsweredException extends MEBNException {
 	 * @throws NumberNotAnsweredException if a node of the model stands for a number; the message names all of them
 	 */
 	public static void check(MultiEntityBayesianNetwork mebn) throws NumberNotAnsweredException {
+		check(mebn, "NumbersNotAnswered", node -> node.getNumber() != null || node.isNumberWithoutType());
+	}
+
+	/**
+	 * For the way of building networks that knows numbers.
+	 * @throws NumberNotAnsweredException if it isn't known what kind of number a node stands for; the message names all of them
+	 */
+	public static void checkTypes(MultiEntityBayesianNetwork mebn) throws NumberNotAnsweredException {
+		check(mebn, "NumbersWithoutType", ResidentNode::isNumberWithoutType);
+	}
+
+	private static void check(MultiEntityBayesianNetwork mebn, String message, Predicate<ResidentNode> isRefused) throws NumberNotAnsweredException {
 		List<String> names = new ArrayList<String>();
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
-			if (node.getNumber() != null || node.isNumberWithoutType()) {
+			if (isRefused.test(node)) {
 				names.add(node.getName());
 			}
 		}
 		if (!names.isEmpty()) {
 			throw new NumberNotAnsweredException(MessageFormat.format(ResourceController.newInstance().getBundle(
-					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString("NumbersNotAnswered"), String.join(", ", names)));
+					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString(message), String.join(", ", names)));
 		}
 	}
 }
