@@ -39,6 +39,7 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -251,6 +252,33 @@ final class Ui {
 
 	static JLabel caption(String s) {
 		return text(s, Font.PLAIN, CAPTION, palette().mutedText());
+	}
+
+	/** The line left of a page's buttons. Where there is little room, it is shortened and its tooltip has the whole text: it must not push a button out of the window (#3994). */
+	static JLabel status() {
+		JLabel l = new JLabel(" ") {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getMinimumSize() {
+				return new Dimension(0, getPreferredSize().height);
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return getPreferredSize();
+			}
+
+			@Override
+			public String getToolTipText() {
+				return getWidth() < getPreferredSize().width ? escaped(getText()) : null;
+			}
+		};
+		l.putClientProperty("html.disable", Boolean.TRUE);
+		l.setFont(font(Font.PLAIN, 12.5f));
+		l.setForeground(palette().mutedText());
+		ToolTipManager.sharedInstance().registerComponent(l);
+		return l;
 	}
 
 	/** Text that wraps at a width in Swing's HTML pixels. */

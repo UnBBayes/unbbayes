@@ -94,7 +94,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	private boolean filling;
 
 	/** The parts of the window's bottom line. */
-	final JLabel status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
+	final JLabel status = Ui.status();
 	final JButton cancel, copy, ask;
 
 	AskPage(final AskWords say, final AskModel model, final Actions actions, final String source) {
@@ -404,7 +404,6 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		boolean busy = model.getDoing() != Doing.NOTHING, onAsk = ask.isFocusOwner() || copy.isFocusOwner(), onCancel = cancel.isFocusOwner();
 		status.setForeground(model.getAnswer() != null && model.getAnswer().leftOut > 0 ? Ui.palette().warning() : Ui.palette().mutedText());
 		status.setText(say.status());
-		status.setToolTipText(status.getText());
 		cancel.setVisible(busy);
 		if (busy && onAsk) {
 			cancel.requestFocusInWindow(); // a button that is off or gone would keep the keyboard from the window
