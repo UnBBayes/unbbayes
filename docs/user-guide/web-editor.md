@@ -42,7 +42,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ### Known limits of 1.2.0
 
-Web 1.1.0 has these limits too. The next Web release on Core 4.53.0 is planned to repair them.
+Web 1.1.0 has these limits too. The next Web release on Core 4.53.0 is planned to repair them, except the last two.
 
 - **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
 - **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
@@ -51,6 +51,8 @@ Web 1.1.0 has these limits too. The next Web release on Core 4.53.0 is planned t
 - **Ruling out one option of a decision** is refused with a message that the evidence is too improbable (#3675), although other options are left. No wrong number is shown. Choose an option instead.
 - **A utility with no connection to a decision** isn't counted (#3491). The best option stays the same.
 - **Evaluation:** a target state that can't happen counts as never recognized, so the PCC is too low, and the exact method fails (#3803). Remove that state first.
+- **Moving a node with the arrow keys** isn't saved (#4038): others see it in its old place, and so do you after the next change or a reload. After using the keys, drag the node a little with the mouse, and its new place is saved.
+- **A connection that hangs** (#3809). The page can go on saying *Connected* although your last changes are still waiting in it. They are sent once the connection works again, but reloading or closing the page before that loses them. If *Updating beliefs…* stays in the status line after a change, wait until it goes away.
 
 ## What's new in 1.1.0
 
