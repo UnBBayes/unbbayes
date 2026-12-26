@@ -213,21 +213,20 @@ public class LoadWarningMessagesTest {
 		assertMessages(warning, "it was loaded as a chance node", "foi carregado como nó de probabilidade");
 	}
 
-	/** A chance node without "probs" gets a table of zeros, with a warning (#120). */
+	/** A chance node without "probs" gets equal probabilities, with a warning (#120, #4140). */
 	@Test
 	public void testDneMissingProbs() throws Exception {
 		String content = text(DneConstructsTest.STATE_TITLES).replace(
 				"\tprobs = \n\t\t// visited      not visited  \n\t\t  (0.4,         0.6);\n", "");
 		DneIO io = new DneIO();
 		ProbabilisticNetwork net = io.load(write(".dne", content));
-		// the values of the table depend on the table factory (zeros, or not with proxy tables)
-		assertEquals(2, net.getNode("A").getStatesSize());
+		assertEquals("0.5 0.5", DneConstructsTest.values(net.getNode("A")));
 		List<LoadWarning> warnings = io.getLoadWarnings();
-		assertEquals("[dne.probs.missing/A, dne.stateTitles.duplicate/C]", describe(warnings));
-		LoadWarning warning = warnings.get(0);
+		assertEquals("[dne.stateTitles.duplicate/C, dne.probs.missing/A]", describe(warnings));
+		LoadWarning warning = warnings.get(1);
 		assertEquals(9, warning.getLine());
-		assertMessages(warning, "Node A has no probability table in the file",
-				"O nó A não tem tabela de probabilidades no arquivo");
+		assertMessages(warning, "The file has no probability table for node A.",
+				"O arquivo não tem tabela de probabilidades para o nó A.");
 
 		// decision nodes have no table, and utility nodes read theirs: no warning
 		io.load(resource("/testCases/dne/oil-wildcatter.dne"));
