@@ -211,10 +211,9 @@ def test_the_tables_of_the_design_page_get_their_keys_back(tmp_path):
 def test_the_report_says_that_a_links_columns_are_not_learned(tmp_path):
     """Only for a link of several columns that is used, or that waits to be confirmed (#3313)."""
     said = (
-        "**The columns airport, day and hour are used to find the row in Weather, so they aren't learned themselves.** If one of "
-        "them matters, add a copy of the matching column to Weather under another name, then check the tables again. Columns of "
-        "Flight can then depend on the copy. It isn't learned if it is a date, or if it is used as a link itself. If a link is "
-        "proposed for the copy, say that it isn't one."
+        "**The columns airport, day and hour are used to find the row in Weather, so they aren't learned at first.** If one of "
+        "them matters, tick it on *Columns*, where it is listed with Weather, or name it under `columns` in `choices.json`. "
+        "A date, or a column that is a link by itself, can't be learned."
     )
     for at in ("stated", "proposed", "dropped", "one"):
         (tmp_path / at).mkdir()

@@ -1113,7 +1113,7 @@ def _steps(
         record = {
             "command": "learn-data",
             "inputs": dict(sorted(done.source.db.inputs.items())),
-            "choices": uses.fingerprint([done.choices, sorted(done.choices.treat.items()), done.choices.order]),
+            "choices": uses.fingerprint([done.choices, sorted(done.choices.treat.items()), data.order]),
             "settings": settings,
             "versions": {"mebn_learning": __version__, "numpy": np.__version__},
             "java_side": java_side,

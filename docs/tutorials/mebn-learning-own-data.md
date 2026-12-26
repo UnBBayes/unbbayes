@@ -222,15 +222,15 @@ The model works with a few values for each column, not with every number. The re
 | weather | precip | number | yes | 2 groups: up to 0, over 0. |
 | flights | arr_delay | leave out | no | You chose it. |
 | flights | carrier | category | yes | Keeps B6, DL, EV, UA and US. The 10 other values, in 1,024 rows, become "other". |
-| flights | origin | leave out | no | It is a link to another table, so it isn't learned. |
+| flights | origin | leave out | no | It finds the row in weather. It can be learned as weather.origin. |
 | flights | hour | number | yes | 3 groups: up to 10, 10 to 16, over 16. |
 | flights | late | category | yes | 2 different values, and each is a state. Empty in 97 rows, which is the state "missing". |
 
 - **A number** is cut into up to three groups with about as many rows each.
 - **A category with many values** keeps the five most frequent, and the rest become *other*. The model can't tell the values in *other* apart.
 - **An empty cell** can be a value of its own, *missing*. The 97 flights without a value for `late` never left, or have no recorded arrival delay.
-- **`origin` isn't learned,** because it is part of the link to the weather. If you want the model to use the airport, add a copy
-  of the column to `weather.csv` under another name, such as `airport`.
+- **`origin` isn't learned at first,** because it is part of the link to the weather. If you want the model to use the airport, add
+  `{"table": "weather", "column": "origin", "treat": "category"}` to your `columns`. Columns of `flights` can then depend on it too.
 
 The order counts too: **a column can only depend on those above it.** `late` is last, so it can depend on everything else. That's
 what we want.

@@ -226,7 +226,7 @@ Algumas das suas linhas:
 | weather | precip | number | yes | 2 groups: up to 0, over 0. |
 | flights | arr_delay | leave out | no | You chose it. |
 | flights | carrier | category | yes | Keeps B6, DL, EV, UA and US. The 10 other values, in 1,024 rows, become "other". |
-| flights | origin | leave out | no | It is a link to another table, so it isn't learned. |
+| flights | origin | leave out | no | It finds the row in weather. It can be learned as weather.origin. |
 | flights | hour | number | yes | 3 groups: up to 10, 10 to 16, over 16. |
 | flights | late | category | yes | 2 different values, and each is a state. Empty in 97 rows, which is the state "missing". |
 
@@ -235,8 +235,8 @@ Algumas das suas linhas:
   valores que estão em *other*.
 - **Uma célula vazia** pode ser um valor próprio, *missing* (ausente). Os 97 voos sem valor em `late` não partiram ou não têm
   um atraso de chegada registrado.
-- **`origin` não é aprendida,** porque faz parte da ligação com o clima. Se você quer que o modelo use o aeroporto, acrescente ao
-  `weather.csv` uma cópia da coluna com outro nome, como `airport`.
+- **`origin` não é aprendida no início,** porque faz parte da ligação com o clima. Se você quer que o modelo use o aeroporto, acrescente
+  `{"table": "weather", "column": "origin", "treat": "category"}` às suas `columns`. As colunas de `flights` também podem depender dela.
 
 A ordem também conta: **uma coluna só pode depender das que estão acima dela.** `late` é a última, então pode depender de todas as
 outras. É o que queremos.
