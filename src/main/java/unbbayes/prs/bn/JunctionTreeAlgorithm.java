@@ -3635,6 +3635,27 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
+	 * For a program that calculates on a copy of the network with the same evidence (#4031). The added node, or in a network with
+	 * decisions the vector, holds only what followed from the numbers and the other evidence.
+	 * <p>
+	 * <b>Not yet public API.</b>
+	 *
+	 * @param node a node that this algorithm added for evidence, or one with a {@link TreeVariable#getVectorFinding()}
+	 * @return the new probabilities that were given, for each state of the node, and of its conditions if it has any; null if the
+	 *         evidence is a likelihood, or no such evidence
+	 */
+	public float[] getNewProbabilities(INode node) {
+		if (!getVirtualNodesToCliquesAndSeparatorsMap().containsKey(node)) {
+			return newProbabilities.containsKey(node) ? newProbabilities.get(node).clone() : null;
+		}
+		INode about = node.getParentNodes().get(0);
+		if (node.getParentNodes().size() == 1) {
+			return newProbabilities.containsKey(about) ? newProbabilities.get(about).clone() : null;
+		}
+		return numbersWithCondition.containsKey(about) ? numbersWithCondition.get(about).numbers.clone() : null;
+	}
+
+	/**
 	 * @return true if the next propagation has to fit new probabilities on more than one node, which can take a while (#3494):
 	 *         ask {@link #setFitCanceled(BooleanSupplier)} for a way out
 	 */
