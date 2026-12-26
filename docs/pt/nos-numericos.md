@@ -270,7 +270,7 @@ nenhum valor é provável perto dele: então uma diferença mínima o leva para 
 
 O assistente do UnBBayes e qualquer programa conectado ao [servidor MCP](guia-mcp.md) (1.4.0 ou mais novo) podem fazer de um nó um
 número, mudá-lo e perguntar sobre ele. Diga o que você sabe com as suas palavras, como *um forno bom fica em torno de 60 °C, 5 para mais
-ou para menos*.
+ou para menos*. A 1.4.0 é a próxima versão do servidor MCP, e o tutorial dela monta este forno.
 
 | Ferramenta | O que faz aqui |
 |---|---|

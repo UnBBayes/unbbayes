@@ -264,6 +264,7 @@ value is probable near it: then a tiny difference moves it far, and more steps d
 
 The assistant in UnBBayes and any program connected to the [MCP server](mcp.md) (1.4.0 or later) can make a node a number, change it and
 ask about it. Say what you know in your own words, such as *a good oven is around 60 °C, give or take 5*.
+MCP 1.4.0 is the next release of the MCP server, and its tutorial builds this oven.
 
 | Tool | What it does here |
 |---|---|
