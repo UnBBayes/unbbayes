@@ -44,7 +44,7 @@ import math
 import re
 import sqlite3
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from itertools import pairwise
@@ -169,6 +169,7 @@ def _why(reason: str | None) -> dict:
     return {"why": reason.why} if isinstance(reason, Reason) else {}
 
 
+NO_KEY_YET = Reason("not checked: one of its tables has no key yet", "no-key-yet")
 ONLY_PROPOSED = Reason("it is only proposed; name it in the table's links to use it", "only-proposed")
 
 
@@ -407,13 +408,24 @@ class Choices(list):
     """The user's choices for the problems, and what they decided in *Columns*: how columns are treated, and their order."""
 
     def __init__(
-        self, problems=(), treat: dict[tuple[str, str], str] | None = None, order: list[str] | None = None, arcs=()
+        self,
+        problems=(),
+        treat: dict[tuple[str, str], str] | None = None,
+        order: list[str] | None = None,
+        arcs=(),
+        order_v: int | None = None,
     ):
         super().__init__(problems)
         self.treat, self.order = treat or {}, order
         self.arcs: list[dict] = list(arcs)  # about the learned model, so check-data only passes them on
+        self.order_v = order_v  # ORDER_V: the user saw the columns of keys in it. Only the window reads it
+
+    def of(self, problems) -> Choices:
+        """The same decisions about columns and arcs, with other ``problems``."""
+        return Choices(problems, self.treat, self.order, self.arcs, self.order_v)
 
 
+ORDER_V = 2  # "order_v" of an order that was made where the columns of keys are listed too (#3315)
 ARC_CHOICES = ("remove", "use")  # heldout.ArcChoice
 
 
@@ -427,6 +439,7 @@ def read_choices(path: str | Path) -> Choices:
 
     Two more, if the user decided them: ``"columns": [{table, column, treat}]``, where ``treat`` is one of :data:`TREATMENTS` and a column
     that isn't there has its usual one, and ``"order"``, the columns to learn as ``table.column``, a column only after those it can depend on.
+    ``"order_v": 2`` beside it says that the user saw the columns of keys in that order. It is kept for the window, and changes nothing here.
     And ``"arcs": [{child, parent, links, choice}]``, for ``learn-data``: ``remove`` an arc, or ``use`` one of several equal paths.
     An arc can have its ``same_rows`` from the report: the paths that were equal when the user decided.
     """
@@ -454,6 +467,9 @@ def read_choices(path: str | Path) -> Choices:
     order = d.get("order")
     if order is not None and (not _names(order) or len(set(order)) < len(order)):
         raise DataCheckError(f"{where}: 'order' isn't a list of different columns")
+    order_v = d.get("order_v")
+    if order_v is not None and (type(order_v) is not int or order_v != ORDER_V):
+        raise DataCheckError(f"{where}: 'order_v' can only be {ORDER_V}")
     arcs = d.get("arcs") or []
     if not isinstance(arcs, list):
         raise DataCheckError(f"{where}: 'arcs' isn't a list")
@@ -471,7 +487,7 @@ def read_choices(path: str | Path) -> Choices:
             raise DataCheckError(f"{where}: arc {i}: 'same_rows' isn't a list of paths, as in the run's report.json")
     keys = "child", "parent", "links", "choice", "same_rows"
     arcs = [{k: a[k] for k in keys if a.get(k) is not None} for a in arcs]
-    return Choices(check_choices(d["choices"], where), treat, order, arcs)
+    return Choices(check_choices(d["choices"], where), treat, order, arcs, order_v)
 
 
 def _are_links(v) -> bool:
@@ -515,6 +531,17 @@ def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
 # --------------------------------------------------------------------------------------
 
 
+ColumnOf = tuple[str, str]  # table, column
+
+
+def _name(at: Iterable[str]) -> str:
+    return ".".join(at)
+
+
+def _at(at: ColumnOf) -> dict:
+    return dict(zip(("table", "column"), at, strict=True))
+
+
 @dataclass
 class _Link:
     fk: ForeignKey
@@ -537,6 +564,17 @@ class _Link:
             for i, (v, words) in enumerate(zip(cells, self.words, strict=True))
             if blank(v) or (_is_missing(v) and key_part(v) not in words)
         ]
+
+
+@dataclass(frozen=True)
+class _Part:
+    """A column of a key or a link of several columns that the user can choose to learn (#3315)."""
+
+    of: str  # "key", or "link" for one that isn't used
+    points_here: tuple[ColumnOf, ...] = ()  # the columns that point at it through used links, directly or not
+    same_values: tuple[
+        ColumnOf, ...
+    ] = ()  # columns of other tables that one of those points at too: only one of them is learned
 
 
 @dataclass
@@ -590,6 +628,8 @@ class _Checker:
         self.out: dict[str, np.ndarray] = {}  # table -> mask of the rows left out
         self.why: dict[str, dict[int, str]] = {t: {} for t in self.db.tables}
         self.through: dict[str, Counter] = {t: Counter() for t in self.db.tables}
+        self.parts: dict[ColumnOf, _Part] = {}  # the columns of keys and links that can be learned
+        self.ends: dict[ColumnOf, list[ColumnOf]] = {}  # a column of a used link -> where its values can be learned
 
     def problem(self, kind: str, table: str, columns, rows: int, **more) -> dict:
         """Record a problem with the choice in force: the user's, or the default (none for ``no-key``)."""
@@ -737,7 +777,7 @@ class _Checker:
             elif f.references not in self.db.tables:
                 link.unused = Reason(f"table {f.references} couldn't be read", "table-not-read", table=f.references)
             elif f.table not in self.key or f.references not in self.key:
-                link.unused = Reason("not checked: one of its tables has no key yet", "no-key-yet")
+                link.unused = NO_KEY_YET
             elif len(f.columns) != len(there):
                 text = f"it has {_columns(len(f.columns))}, and the key {' + '.join(there)} has {len(there)}"
                 link.unused = Reason(text, "other-key", columns=len(f.columns), key=list(there))
@@ -824,6 +864,89 @@ class _Checker:
                 reason = Reason(text, "belongs", table=k.fk.references)
                 again |= self._leave(k.fk.table, np.flatnonzero(goes).tolist(), reason, k.fk.references) > 0
 
+    # --- the columns of keys and links that can be learned (#3315)
+
+    def find_parts(self, links: list[_Link]) -> None:
+        """Which columns of a key or a link of **several** columns can be learned, and where.
+
+        The two columns of a used link have the same values, so they are learned once: in the table that the link points at, and
+        in the last one when that points on. In a circle of tables, that is the first one in the file. A column that is a key or a link
+        by itself only names a row, and one of a link that waits for the user isn't known yet, so neither can be learned."""
+        tables = list(self.db.tables)
+        stated = [*self.db.foreign_keys, *(f for f, _ in self.fks)]
+        fixed = {(f.table, f.columns[0]) for f in stated if len(f.columns) == 1} | self.later
+        fixed |= {(t, key[0]) for t, key in self.key.items() if len(key) == 1}
+        fixed |= {(k.fk.table, c) for k in links if _waits(k) or k.unused == NO_KEY_YET for c in k.fk.columns}
+        to: dict[ColumnOf, set[ColumnOf]] = {}
+        used: set[ColumnOf] = set()
+        for k in links:
+            if k.unused is None:
+                for c, there in zip(k.fk.columns, k.there, strict=True):
+                    a, b = (k.fk.table, c), (k.fk.references, there)
+                    used.add(a)
+                    if a != b:
+                        to.setdefault(a, set()).add(b)
+
+        def reached(a: ColumnOf) -> set[ColumnOf]:
+            found, left = set(), [a]
+            while left:
+                new = to.get(left.pop(), set()) - found
+                found |= new
+                left += new
+            return found
+
+        def place(a: ColumnOf) -> tuple[int, int]:
+            return tables.index(a[0]), self.db.tables[a[0]].columns.index(a[1])
+
+        def ends(a: ColumnOf) -> list[ColumnOf]:
+            found = set()
+            for b in reached(a) | {a}:
+                on = reached(b)
+                if all(b in reached(x) for x in on):  # nothing further: the last one, or a circle
+                    found.add(min(on | {b}, key=place))
+            return sorted(found, key=place)
+
+        last = {a: ends(a) for a in to}
+        listed = {}
+        for t in tables:
+            if t in self.no_table:
+                continue
+            for c in self.db.tables[t].columns:
+                at = t, c
+                if c not in self.identifiers(t) or at in fixed or last.get(at, [at]) != [at]:
+                    continue
+                if c in self.key.get(t, self.db.tables[t].primary_key):
+                    listed[at] = "key"
+                elif at not in used:
+                    listed[at] = "link"
+        for a, found in last.items():
+            can = [b for b in found if b != a and (b in listed or b[1] not in self.identifiers(b[0]))]
+            if can and a not in listed:  # also a column that is a link by itself, beside the larger one
+                self.ends[a] = can
+        for at, of in listed.items():
+            here = sorted((a for a, found in self.ends.items() if at in found), key=place)
+            same = {b for a in here for b in self.ends[a] if b[0] != at[0]}
+            self.parts[at] = _Part(of, tuple(here), tuple(sorted(same, key=place)))
+
+    def learned_parts(self, t: str) -> frozenset[str]:
+        """The columns of the keys and links of ``t`` that the user chose to learn."""
+        return frozenset(c for tt, c in self.parts if tt == t and self.treat.get((t, c)) in (NUMBER, CATEGORY))
+
+    def one_of_the_same(self, dropped: set[ColumnOf]) -> None:
+        """Refuse to learn the same values in two tables: the support would be split between them. Two columns that aren't part of a key
+        or a link are both learned, as always."""
+        if not any(self.learned_parts(t) for t in self.db.tables):
+            return
+        learned = {(t, c) for t in self.db.tables if t not in self.no_table for c in self.learnable(t)} - dropped
+        learned -= {at for at, treat in self.treat.items() if treat == LEAVE_OUT}
+        for a, found in self.ends.items():
+            both = [b for b in found if b in learned]
+            if len({t for t, _ in both}) > 1 and any(b in self.parts for b in both):
+                raise DataCheckError(
+                    f"choices: {_listed([_name(b) for b in both])} have the same values, because {_name(a)} finds a row in "
+                    f"{'both' if len(both) == 2 else 'each'}. Learn only one of them"
+                )
+
     # --- the other columns
 
     def identifiers(self, t: str) -> set[str]:
@@ -845,7 +968,13 @@ class _Checker:
                 raise DataCheckError(f"choices: there is no column {name}")
             if t in self.no_table or treat == LEAVE_OUT:
                 continue
-            if c in self.identifiers(t):
+            if c in self.identifiers(t) and (t, c) not in self.parts:
+                if (t, c) in self.ends:
+                    there = self.ends[t, c]
+                    raise DataCheckError(
+                        f"choices: {name} finds the row in {_listed(list(dict.fromkeys(x for x, _ in there)))}, so it is learned as "
+                        f"{' or '.join(map(_name, there))}. Name {'that one' if len(there) == 1 else 'one of those'}"
+                    )
                 raise DataCheckError(f"choices: {name} is part of a key or a link, so it can't be learned")
             cells = [v for v in self.db.tables[t].data[c] if not _is_missing(v)]
             fits = {NUMBER: lambda v: _to_float(v) is not None, DATE: lambda v: bool(_DATE.match(str(v).strip()))}
@@ -857,7 +986,7 @@ class _Checker:
         """The columns that would be learned, judged on all the rows: column -> ``numeric`` or ``categorical``.
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
-        raw, ids = self.db.tables[t], self.identifiers(t)
+        raw, ids = self.db.tables[t], self.identifiers(t) - self.learned_parts(t)
         # A column that the user leaves out keeps its problem in the list, and one that they learn gets it
         kinds = {
             c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0]
@@ -876,6 +1005,8 @@ class _Checker:
                 continue
             for c in self.learnable(t):
                 written = Counter("" if blank(v) else str(v).strip() for v in raw.data[c] if _is_missing(v))
+                if (t, c) in self.parts and self.parts[t, c].of == "key":
+                    written.pop("", None)  # a row with an empty key is left out already
                 if not written:
                     continue
                 spelled = [{"value": v, "rows": k} for v, k in sorted(written.items(), key=lambda x: (-x[1], x[0]))]
@@ -925,7 +1056,7 @@ def _load(
     for t in names:
         raw, keep = ch.db.tables[t], np.flatnonzero(~ch.out[t]).tolist()
         # Every key column is an identifier, also one whose link points at a table that is left out
-        ids = [c for c in raw.columns if c in ch.identifiers(t)]
+        ids = [c for c in raw.columns if c in ch.identifiers(t) - ch.learned_parts(t)]
         kinds, data = dict(raw.kinds), {c: [v[i] for i in keep] for c, v in raw.data.items()}
         for (tt, c), treat in ch.treat.items():
             # The usual treatment isn't a choice: the column keeps its reason, and each round of the test judges it again
@@ -936,7 +1067,7 @@ def _load(
             kinds[c] = _KIND_OF[treat]
             users.add((t, c))
         kinds |= {c: "drop" for tt, c in dropped if tt == t}
-        tables[t] = RawTable(t, raw.columns, data, ids, kinds)
+        tables[t] = RawTable(t, raw.columns, data, ids, kinds, ch.learned_parts(t))
         new_row[t] = np.cumsum(~ch.out[t]) - 1
     # One link a column: a used one wins over one that isn't, whatever their order in the file
     named: dict[str, _Link] = {}
@@ -960,7 +1091,16 @@ def _load(
                     "reason": k.unused,
                 }
             )
+    # The evaluation sorts tables by name when no link decides; the user expects the order of their own file. A part of a key is known
+    # before the rest of its row, so it comes first: at the end it could explain nothing (#3315)
+    in_file = [
+        (t, c)
+        for t in _table_order(db, by_name=False)
+        for c in sorted(tables[t].columns, key=lambda c, t=t: (t, c) not in ch.parts)
+    ]
     order = ch.order or ch.db.order
+    if order and not ch.order:
+        order = _with_parts(order, [at for at in in_file if at in ch.parts and _name(at) in ld.values], in_file)
     if order:
         # A choice can take a column away from the user's list; it can't add one
         gone = [a for a in ld.order if a not in order]
@@ -970,16 +1110,59 @@ def _load(
             )
         ld.order = [a for a in order if a in ld.values]
     else:
-        # The evaluation sorts tables by name when no link decides; the user expects the order of their own file
-        ld.order = [
-            f"{t}.{c}" for t in _table_order(db, by_name=False) for c in tables[t].columns if f"{t}.{c}" in ld.values
-        ]
-    facts = column_facts(ld, db, dropped, users)
+        ld.order = [a for a in map(_name, in_file) if a in ld.values]
+    facts = column_facts(ld, db, dropped, users, in_file)
     for f in facts:
         # A link to a table that is left out was given to ``preprocess`` as a key, to keep it an identifier
         if f["reason"] == "key" and f["column"] not in ch.key.get(f["table"], ch.db.tables[f["table"]].primary_key):
             f["reason"] = "link"
+    _say_parts(ch, ld, db, facts)
     return ld, facts, db, given
+
+
+def _with_parts(order: list[str], parts: list[ColumnOf], in_file: list[ColumnOf]) -> list[str]:
+    """An order that was written for the tables, with the ``parts`` that it doesn't name: each before the other columns of its table."""
+    order, place = list(order), {_name(at): i for i, at in enumerate(in_file)}
+    missing = [at for at in parts if _name(at) not in order]
+    for at in missing:
+        new = {_name(x) for x in missing}
+        mine = [i for i, a in enumerate(order) if a not in new and a in place and in_file[place[a]][0] == at[0]]
+        later = [i for i, a in enumerate(order) if place.get(a, -1) > place[_name(at)]]
+        order.insert((mine or later or [len(order)])[0], _name(at))
+    return order
+
+
+def _say_parts(ch: _Checker, ld: Loaded, db: RawDatabase, facts: list[dict]) -> None:
+    """Add to the facts what the user can do about a column of a key or a link (#3315): its usual treatment if they learn it, or the
+    column that is learned in its place. The notes for the import report say the same."""
+    said, can = {}, set()
+    for f in facts:
+        at = f["table"], f["column"]
+        if part := ch.parts.get(at):
+            cells = db.tables[at[0]].data[at[1]]
+            kind, _, why = _classify(*at, cells, ch.db.tables[at[0]].kinds.get(at[1]), OWN)
+            if kind == "numeric" and len(_encode_numeric(cells, np.ones(len(cells), dtype=bool), OWN)[2]) < 1:
+                kind, why = "drop", "one-group"
+            f["part"] = {
+                "of": part.of,
+                "points_here": list(map(_at, part.points_here)),
+                "same_values": list(map(_at, part.same_values)),
+                "usual": _TREAT.get(kind, LEAVE_OUT),
+                "why": why,
+            }
+            if f["part"]["usual"] in (NUMBER, CATEGORY):
+                can.add(at)
+            if not f["learn"] and ch.treat.get(at, f["part"]["usual"]) == DATE:
+                f["treat"] = DATE  # as any other date: it isn't learned, and can order the rows
+    for f in facts:
+        at = f["table"], f["column"]
+        if there := [b for b in ch.ends.get(at, ()) if b in can or b not in ch.parts]:
+            f["learned_as"] = list(map(_at, there))
+        if not f["learn"] and ("part" in f or "learned_as" in f):
+            said[at] = column_text(f)
+    for n in ld.notes:
+        if n["action"] == "dropped" and (n["table"], n["column"]) in said:
+            n["reason"] = said[n["table"], n["column"]]
 
 
 def _kinds(labels: list[str], kind: str, empty: bool, merged: bool, rules: Rules = OWN) -> list[str]:
@@ -1002,17 +1185,21 @@ def limit(x: float) -> float | None:
 
 
 def column_facts(
-    ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = frozenset(), users: set[tuple[str, str]] = frozenset()
+    ld: Loaded,
+    db: RawDatabase,
+    chosen: set[ColumnOf] = frozenset(),
+    users: set[ColumnOf] = frozenset(),
+    in_file: list[ColumnOf] | None = None,
 ) -> list[dict]:
     """How each column of ``db`` is treated in ``ld``, and why (#3029): the columns to learn in ``ld.order``, and each of the
-    others where its table and the file put it. ``chosen`` are the columns the user left out because of their empty values, and ``users``
+    others where its table and the file put it, or ``in_file``. ``chosen`` are the columns the user left out because of their empty values, and ``users``
     those for which they chose another treatment than the usual one.
 
     Groups, kept values and counts are read off ``ld``. Counts are over all the rows of ``db``, also when ``ld`` was prepared
     from some of them (``train_rows``)."""
     by_name = {(c.table, c.column): c for c in ld.columns}
     template = {f"{t}.{c}": (t, c) for t, c in by_name}
-    in_file = [(t, c) for t in _table_order(db, by_name=False) for c in db.tables[t].columns]
+    in_file = in_file or [(t, c) for t in _table_order(db, by_name=False) for c in db.tables[t].columns]
     to_learn = iter([template[a] for a in ld.order])
     found = []
     for at in in_file:
@@ -1064,16 +1251,18 @@ def check_data(source: str | Path, choices: list[dict] | None = None, reading: R
     give the tables in the learner's data model. Reads the source and writes nothing."""
     src = read_source(source, reading)
     asked = choices if isinstance(choices, Choices) else Choices(choices or ())
-    ch = _Checker(src, Choices(check_choices(asked), asked.treat, asked.order, asked.arcs))
+    ch = _Checker(src, asked.of(check_choices(asked)))
     ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
     if any(f["file"] == "database.json" for f in src.not_read):
         # Its keys can't be trusted, and "no key is stated" about every table would hide the real problem
-        return Check(src, _report(ch, [], [], None, []), Choices((), ch.treat, ch.order, asked.arcs), [], None)
+        return Check(src, _report(ch, [], [], None, []), asked.of(()), [], None)
     ch.table_keys()
     links = ch.links()
     ch.leave_rows_out(links)
+    ch.find_parts(links)
     ch.check_columns()
     dropped = ch.empty_values()
+    ch.one_of_the_same(dropped)
     for t, mask in ch.out.items():
         if len(mask) and mask.all():
             ch.blocked.append(f"{t}: every row would be left out")
@@ -1095,7 +1284,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None, reading: R
             kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
     report = _report(ch, links, ch.who_is_left_out(), loaded, columns)
     report["dates"] = [bytime.facts(c) for c in bytime.date_columns(db)] if db else []
-    return Check(src, report, Choices(kept, ch.treat, ch.order, asked.arcs), left_out, loaded, db, given)
+    return Check(src, report, asked.of(kept), left_out, loaded, db, given)
 
 
 def _seen(column: str, cells: list) -> dict:
@@ -1394,6 +1583,9 @@ _WHY = {
 }
 
 
+_PART = {"key": "Part of the key.", "link": "Part of a link that isn't used."}
+
+
 def _listed(words: list[str]) -> str:
     return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
 
@@ -1429,6 +1621,18 @@ def group_limits(cuts: Sequence[float | None]) -> list[dict]:
 
 def column_text(c: dict) -> str:
     """Why a column is treated as it is, in words; for a number its groups, and for a category what becomes *other*."""
+    if not c["learn"] and (part := c.get("part")):
+        said = [_PART[part["of"]]]
+        if here := [_name(x.values()) for x in part["points_here"]]:
+            said.append(f"{_listed(here)} {'points' if len(here) == 1 else 'point'} here.")
+        if c["reason"] == "chosen" or c["treat"] == DATE or part["usual"] not in (NUMBER, CATEGORY):
+            said.append(_WHY[c["reason"] if c["reason"] == "chosen" else "date" if c["treat"] == DATE else part["why"]])
+        else:
+            said.append(f"It is learned only if you choose it, as a {part['usual']}.")
+        return " ".join(said)
+    if there := c.get("learned_as"):
+        tables = _listed(list(dict.fromkeys(x["table"] for x in there)))
+        return f"It finds the row in {tables}. It can be learned as {' or '.join(_name(x.values()) for x in there)}."
     said = [_WHY[c["reason"]]] if c["reason"] in _WHY else []
     states = c.get("states", [])
     groups = [s for s in states if s["is"] == "group"]
@@ -1549,9 +1753,8 @@ def render_check(r: dict) -> str:
             out += [
                 (
                     f"**The columns {', '.join(first)} and {last} {used} used to find the row in {_cell(k['references'])}, so they aren't learned "
-                    f"themselves.** If one of them matters, add a copy of the matching column to {_cell(k['references'])} under another name, "
-                    f"then check the tables again. Columns of {_cell(k['table'])} can then depend on the copy. It isn't learned if it is a date, or if "
-                    "it is used as a link itself. If a link is proposed for the copy, say that it isn't one."
+                    f"at first.** If one of them matters, tick it on *Columns*, where it is listed with {_cell(k['references'])}, or name it under "
+                    "`columns` in `choices.json`. A date, or a column that is a link by itself, can't be learned."
                 ),
                 "",
             ]
@@ -1718,6 +1921,8 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
         choices["columns"] = [{"table": t, "column": c, "treat": x} for (t, c), x in done.choices.treat.items()]
     if done.choices.order:
         choices["order"] = done.choices.order
+        if done.choices.order_v:
+            choices["order_v"] = done.choices.order_v
     if done.choices.arcs:
         choices["arcs"] = done.choices.arcs
     (folder / CHOICES_FILE).write_text(json.dumps(choices, indent=2) + "\n", encoding="utf-8")

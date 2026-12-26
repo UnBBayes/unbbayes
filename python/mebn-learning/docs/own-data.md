@@ -57,9 +57,9 @@ A table without a key that nothing was proposed for has an entry with an empty `
 ```
 
 - **`treat`** is `category`, `number`, `date` or `leave-out`. A date isn't learned. A column that isn't listed keeps its usual treatment.
-- **`order`** has every column that is learned. A column can only depend on those before it. Columns that aren't learned may be in it too, and are passed over.
+- **`order`** has every column that is learned. A column can only depend on those before it. Columns that aren't learned may be in it too, and are passed over. `"order_v": 2` beside it is the window's own mark, for an order that was made with the columns of keys in the list. It changes nothing here.
 - **`arcs`** is for the learned model: [leaving out an arc, or choosing a path](learn-data.md#leaving-out-an-arc-or-choosing-a-path). `check-data` only passes it on.
-- **What can't be done is said, and nothing is learned:** a number for a column with text, a date for one with something else, or learning a key, a link or a column with only one value.
+- **What can't be done is said, and nothing is learned:** a number for a column with text, a date for one with something else, or learning a column with only one value, or one that is a key or a link by itself. A part of a key or a link of several columns [can be learned](#keys-and-links).
 
 `order` can also be in `database.json`, and the one with your choices wins.
 
@@ -133,19 +133,28 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 
-**The columns of a link aren't learned.** When a flight finds its weather by airport, day and hour, those three columns only connect the two tables. The
-hour is left out of both, so the model can't use it to explain a delay. If one of them matters, add a copy of it under another name to the table that
-the link points at, such as `hour_of_day` in Weather. The copy is treated like any other column, and the link still uses the original.
-Put it first in its table if columns of Weather should be able to depend on it too: a column can only depend on those before it, so a copy at the end
-can explain only columns of Flight. A copy of the day isn't learned when it is a date, because dates aren't.
+**The columns of a link aren't learned at first, but you can choose them.** When a flight finds its weather by airport, day and hour, those three columns
+connect the two tables. If the hour matters in its own right, name it under `columns`, in the table that the link **points at**:
 
-**Don't add the copy to Flight,** although the window and the report of 0.3.0 said so. Flights with the same weather all have the same hour there, so the
-learner can take the hour of the other flights for the flight's own.
+```json
+{"v": 1, "choices": [], "columns": [{"table": "Weather", "column": "hour", "treat": "category"}]}
+```
 
-**If a link is proposed for the copy,** say that it isn't one, or the copy isn't learned either. That happens when the column names a row by itself, such
-as the airport when there is a table Airport.
+- **It is learned once, in Weather,** and columns of both tables can depend on it. The flight's own hour has the same values, so `Flight.hour` is refused, and the
+  message names `Weather.hour`. Flights with the same weather all have the same hour, so in Flight the learner could take the hour of the other flights
+  for the flight's own.
+- **When Weather points on to a third table** with the same column, it is learned in the last one.
+- **When one column finds a row in two tables,** such as the weather and the staff of an hour, choose one of them. Both together are refused, because they have the same values.
+- **When the link isn't used,** `Flight.hour` can be learned itself.
+- **What can't be learned:** a date, a column with only one value, and a column that is a key or a link **by itself**, because it only names a row. The columns of a link
+  that is only proposed wait for your decision.
+- **It must stand above what it should explain.** Without an `order`, it comes before the other columns of its table. An `order` in your choices is taken as written.
+  One in `database.json` that doesn't name it gets it before the other columns of its table.
 
-`import-report.md` names the columns that aren't learned for each link of several columns, and so does the window, under the link on *Data* and on *Edit keys…*. **Read the tables again** there takes the copy in.
+**Did you add a copy of such a column for version 0.3.0?** Leave the copy out (`"treat": "leave-out"`), or take it out of the file, before you choose the column
+itself. Otherwise the same values are learned twice, and each gets about half of the support.
+
+`import-report.md` says for each of these columns where it can be learned.
 
 **Many rows for one parent.** When many rows point at one row, the learner can still find an arc across the link, and it is scored and shown. But
 UnBBayes builds a table over the rows whose values aren't known to answer a question, so above `ask_limit` such rows Ask may not be able to answer: about 18 rows for a
@@ -204,6 +213,8 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `can_depend_on` | Only for what is learned: the columns that it could depend on, as `Table.column`, at most two links away. The order still decides: only those above it count |
 | `years` | `true` when the numbers are years, so that they are shown without a comma (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |
+| `part` | Only for a part of a key or a link of several columns that you can choose to learn ([how](#keys-and-links)). `of` is `key`, or `link` for a link that isn't used. `points_here` has the columns that point at it, and `same_values` those of other tables that can't be learned beside it. `usual` is how it would be treated, and `why` the reason, as a code |
+| `learned_as` | Only for a column of a used link: the column of the other table that can be learned in its place, or several to choose from |
 
 | `reason` | `treat` | When |
 |---|---|---|
@@ -213,7 +224,7 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `date` | `date` | At least 90% of the values are dates written as `2024-01-31`, with or without a time. See [below](#dates) |
 | `identifier`, `free-text` | `leave-out` | Every row has a different value; or the text is 40 characters long or more on average |
 | `one-value`, `one-group`, `all-empty` | `leave-out` | Nothing to learn: one value, numbers that are nearly all the same, or no value at all |
-| `key`, `link` | `leave-out` | It names the table's rows, or a row of another table |
+| `key`, `link` | `leave-out` | It names the table's rows, or a row of another table, and you didn't choose to learn it |
 | `chosen` | `leave-out` | You chose `leave-column-out` |
 | `declared` | any | `columns` in `database.json` says so |
 
