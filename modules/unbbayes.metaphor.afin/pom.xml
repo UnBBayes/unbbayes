@@ -187,7 +187,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.53.0-SNAPSHOT</version>
+				<version>4.54.0-SNAPSHOT</version>
 			</dependency>
 			<!-- The tree and report are the medical metaphor's (#382); dist.xml puts its jar in lib/ -->
 			<dependency>
@@ -200,7 +200,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.53.0-SNAPSHOT</version>
+			<version>4.54.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
