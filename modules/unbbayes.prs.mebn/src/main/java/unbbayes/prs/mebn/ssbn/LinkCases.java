@@ -27,6 +27,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.SearchResult;
 
 /**
  * The unknown links in the conditions of an MFrag (#4173). With the condition {@code a = Goal(f)} and nobody saying what {@code Goal(F1)} is, there is
@@ -151,6 +152,8 @@ final class LinkCases {
 	private final KnowledgeBase kb;
 	private final int most;
 	private final List<Case> cases = new ArrayList<Case>();
+	/** what is known about each link; null for one that nobody knows */
+	private final Map<Link, String> found = new HashMap<Link, String>();
 
 	private LinkCases(MFrag mfrag, KnowledgeBase kb, int most) {
 		this.mfrag = mfrag;
@@ -483,17 +486,49 @@ final class LinkCases {
 		return link == null ? null : links.containsKey(link) ? links.get(link).getName() : finding(link);
 	}
 
-	/** @return the entity that a finding gives the link, or null */
+	/** @return the entity that a finding or the knowledge base's own reasoning gives the link, or null */
 	private String finding(Link link) {
-		List<OVInstance> arguments = new ArrayList<OVInstance>();
-		List<OrdinaryVariable> variables = link.node.getOrdinaryVariableList();
-		for (int i = 0; i < variables.size(); i++) {
-			arguments.add(OVInstance.getInstance(variables.get(i), LiteralEntityInstance.getInstance(link.arguments.get(i), variables.get(i).getValueType())));
+		if (!found.containsKey(link)) {
+			List<OVInstance> arguments = new ArrayList<OVInstance>();
+			List<OrdinaryVariable> variables = link.node.getOrdinaryVariableList();
+			for (int i = 0; i < variables.size(); i++) {
+				arguments.add(OVInstance.getInstance(variables.get(i), LiteralEntityInstance.getInstance(link.arguments.get(i), variables.get(i).getValueType())));
+			}
+			StateLink state = kb.searchFinding(link.node, arguments);
+			// "probably A1" doesn't say what it is
+			found.put(link, state == null ? concluded(link) : state.getState() instanceof SoftEvidenceEntity ? null : state.getState().getName());
 		}
-		StateLink found = kb.searchFinding(link.node, arguments);
-		return found == null || found.getState() instanceof SoftEvidenceEntity ? null : found.getState().getName(); // "probably A1" doesn't say what it is
+		return found.get(link);
 	}
 
+	/** An ontology's reasoner can know what a link is without a finding. It answers the condition that says what the variable is. */
+	private String concluded(Link link) {
+		for (ContextNode condition : mfrag.getContextNodeList()) {
+			NodeFormulaTree formula = condition.getFormulaTree();
+			if (formula == null || formula.getSubTypeNode() != EnumSubType.EQUALTO || formula.getChildren().size() != 2) {
+				continue;
+			}
+			for (int side = 0; side < 2; side++) {
+				NodeFormulaTree variable = formula.getChildren().get(side);
+				ResidentNodePointer pointer = pointer(formula.getChildren().get(1 - side));
+				if (variable.getSubTypeNode() != EnumSubType.OVARIABLE || pointer == null || pointer.getResidentNode() != link.node
+						|| java.util.Arrays.asList(pointer.getOrdinaryVariableArray()).contains(variable.getNodeVariable())) {
+					continue;
+				}
+				List<OVInstance> arguments = new ArrayList<OVInstance>();
+				for (int i = 0; i < link.arguments.size(); i++) {
+					OrdinaryVariable each = pointer.getOrdinaryVariableArray()[i];
+					arguments.add(OVInstance.getInstance(each, LiteralEntityInstance.getInstance(link.arguments.get(i), each.getValueType())));
+				}
+				SearchResult result = kb.evaluateSearchContextNodeFormula(condition, arguments);
+				if (result != null && result.getValuesResultList() != null && result.getValuesResultList().size() == 1) {
+					int place = java.util.Arrays.asList(result.getOrdinaryVariableSequence()).indexOf(variable.getNodeVariable());
+					return place < 0 ? null : result.getValuesResultList().get(0)[place];
+				}
+			}
+		}
+		return null;
+	}
 	private List<ContextNode> conditions(Map<OrdinaryVariable, String> values, Map<Link, Entity> links) {
 		List<ContextNode> out = new ArrayList<ContextNode>();
 		for (ContextNode condition : mfrag.getContextNodeList()) {

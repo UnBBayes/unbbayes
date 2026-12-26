@@ -67,6 +67,13 @@ public class Resources_pt extends ListResourceBundle {
 		{"tableWarnings", "Algumas condições das tabelas citam algo que não existe no momento. A resposta foi calculada sem isso.\nSe você não esperava isso, confira os nomes."},
 		{"missedNumbers", "{0} não ficou com os seus números. Você deu: {1}. Na resposta: {2}."},
 		{"missedNumbersWhy", "Você deu probabilidades para vários nós. Cada um recebeu os seus números separadamente e, juntos, eles alteram uns aos outros. Um nó fica com os seus números quando só ele tem probabilidades dadas por você."},
+		{"unknownLink", "Ninguém sabe {2}, então todos os valores possíveis contaram."},
+		{"unknownLinks", "Ninguém sabe {0} para {1} entidades ({2}), então todos os valores possíveis contaram."},
+		{"unknownLinkWithoutTable", "{0} não tem tabela, então cada valor possível conta com a mesma chance. Isso é uma suposição."},
+		{"unknownLinkAdvice", "Se você souber mais, informe como evidência."},
+		{"linkLeftOut", "O MEBN deixou algo de fora, porque ninguém sabe {2}."},
+		{"linksLeftOut", "O MEBN deixou {1} entidades de fora ({2}), porque ninguém sabe {0} para elas."},
+		{"linkLeftOutAdvice", "A resposta pode estar errada."},
 		{"tableOfNode", "Tabela de {0} em {1}"},
 		
 		//ImpossibleNumbersException (#3482)

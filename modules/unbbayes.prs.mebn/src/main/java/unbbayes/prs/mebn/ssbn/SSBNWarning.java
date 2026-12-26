@@ -3,14 +3,20 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
 
 /**
  * A warning is a situation that don't stop the evaluation of the SSBN algorithm. 
@@ -80,6 +86,78 @@ public class SSBNWarning {
 	 * - String, only with the last of these warnings: why
 	 */
 	public final static int MISSED_NUMBERS = 0x0007; 
+
+	/**
+	 * Nobody observed a link such as Goal(F1), so every entity that it can be counted (#4173). The answer is right. Arguments:
+	 * - String: the link's node
+	 * - Integer: how many such links there are
+	 * - String: the link itself if there is one, else some of their entities
+	 * - Boolean: whether the link's node has no table, so that each entity counts with the same chance
+	 */
+	public final static int UNKNOWN_LINK = 0x0008; 
+
+	/**
+	 * Such links were left out, because a condition would have to search for them, as in all flights to an airport (#4183). The answer can be
+	 * wrong. Arguments: as for {@link #UNKNOWN_LINK}, without the last one
+	 */
+	public final static int LINK_LEFT_OUT = 0x0009; 
+
+	/** More names than this are only counted. */
+	private static final int MOST_NAMES = 5;
+
+	/**
+	 * @param ssbn the network after pruning
+	 * @return at most one warning of each kind for each link's node
+	 */
+	public static List<SSBNWarning> unknownLinks(SSBN ssbn, KnowledgeBase kb) {
+		Set<LinkCases.Link> counted = new LinkedHashSet<LinkCases.Link>(), leftOut = new LinkedHashSet<LinkCases.Link>();
+		Map<LinkCases.Link, Boolean> isOpen = new HashMap<LinkCases.Link, Boolean>();
+		Map<String, List<String>> entities = new HashMap<String, List<String>>();
+		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			if (node.isWithoutInfluence()) {
+				continue;
+			}
+			ssbn.stopIfCancelled();
+			if (node.getLinkCases() != null) {
+				for (LinkCases.Case each : node.getLinkCases()) {
+					counted.addAll(each.links.keySet());
+				}
+			}
+			List<OVInstance> arguments = new ArrayList<OVInstance>();
+			for (int i = 0; i < node.getOvArray().length; i++) {
+				arguments.add(OVInstance.getInstance(node.getOvArray()[i], node.getEntityArray()[i]));
+			}
+			LinkCases.searched(node.getResidentNode().getMFrag(), arguments, kb, type -> entities.computeIfAbsent(type, kb::getEntityByType), isOpen, leftOut);
+		}
+		List<SSBNWarning> out = new ArrayList<SSBNWarning>();
+		add(LINK_LEFT_OUT, leftOut, out);
+		add(UNKNOWN_LINK, counted, out);
+		return out;
+	}
+
+	private static void add(int code, Set<LinkCases.Link> links, List<SSBNWarning> out) {
+		Map<ResidentNode, List<LinkCases.Link>> byNode = new LinkedHashMap<ResidentNode, List<LinkCases.Link>>();
+		for (LinkCases.Link link : links) {
+			byNode.computeIfAbsent(link.node, key -> new ArrayList<LinkCases.Link>()).add(link);
+		}
+		for (Map.Entry<ResidentNode, List<LinkCases.Link>> each : byNode.entrySet()) {
+			List<String> names = new ArrayList<String>();
+			for (LinkCases.Link link : each.getValue()) {
+				names.add(link.arguments.size() == 1 ? link.arguments.get(0) : "(" + String.join(", ", link.arguments) + ")");
+			}
+			names.sort(java.util.Comparator.comparing(String::length).thenComparing(name -> name)); // F2 before F10
+			boolean one = names.size() == 1;
+			String some = one ? each.getValue().get(0).toString() : String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())))
+					+ (names.size() > MOST_NAMES ? ", …" : "");
+			String table = each.getKey().getTableFunction();
+			out.add(new SSBNWarning(code, null, null, each.getKey().getName(), names.size(), some, table == null || table.trim().isEmpty()));
+		}
+	}
+
+	/** @return whether the answer can be wrong because something was left out (#4183), so that nobody may call it exact */
+	public boolean isLeavingOut() {
+		return code == LINK_LEFT_OUT;
+	}
 
 	/** A node with more states than this has only those in its warning that are away from their numbers. */
 	private static final int MOST_STATES = 6;
@@ -167,6 +245,12 @@ public class SSBNWarning {
 
 		case MISSED_NUMBERS:
 			return String.valueOf(arguments[0]);
+
+		case UNKNOWN_LINK:
+			return MessageFormat.format(resource.getString((Integer) arguments[1] == 1 ? "unknownLink" : "unknownLinks"), arguments);
+
+		case LINK_LEFT_OUT:
+			return MessageFormat.format(resource.getString((Integer) arguments[1] == 1 ? "linkLeftOut" : "linksLeftOut"), arguments);
 		default: 
 				return ""; 
 		
@@ -225,6 +309,17 @@ public class SSBNWarning {
 
 		case MISSED_NUMBERS:
 			explanation.append(arguments.length > 1 ? arguments[1] : "");
+			break; 
+
+		case UNKNOWN_LINK:
+			if ((Boolean) arguments[3]) {
+				explanation.append(MessageFormat.format(resource.getString("unknownLinkWithoutTable"), arguments)).append(" ");
+			}
+			explanation.append(resource.getString("unknownLinkAdvice"));
+			break; 
+
+		case LINK_LEFT_OUT:
+			explanation.append(resource.getString("linkLeftOutAdvice")).append(" ").append(resource.getString("unknownLinkAdvice"));
 			break; 
 		default: 
 			break; 

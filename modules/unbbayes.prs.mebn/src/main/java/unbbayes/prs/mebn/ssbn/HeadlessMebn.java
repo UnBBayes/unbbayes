@@ -1474,6 +1474,12 @@ public final class HeadlessMebn {
 		List<String> warnings = new ArrayList<String>();
 		for (SSBNWarning warning : ssbn.getWarningList() == null ? new ArrayList<SSBNWarning>() : ssbn.getWarningList()) {
 			warnings.add(warning.getExplanation() + "\n" + warning.getDetalhedExplanation());
+			for (Answer answer : answers) {
+				if (warning.isLeavingOut() && "exact".equals(answer.label)) {
+					answer.label = "approximate";
+					answer.labelReason = warning.getExplanation();
+				}
+			}
 		}
 		result.warnings = Collections.unmodifiableList(warnings);
 		if (opt.nodeTables) {

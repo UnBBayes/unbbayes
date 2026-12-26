@@ -32,6 +32,9 @@ public class LinkCasesTest extends NumberTestModel {
 		return mfrag("Flight_MFrag", "f:Flight", "a:Airport", "c:City");
 	}
 
+	/** what the knowledge base concludes for a condition by itself */
+	private unbbayes.prs.mebn.kb.SearchResult concluded;
+
 	/** @return each case as {@code [links] variables [conditions]}, or {@code never} for a case whose conditions can't hold */
 	private List<String> cases(MFragOf fragment, int most, String... arguments) {
 		List<OVInstance> values = new ArrayList<OVInstance>();
@@ -41,6 +44,9 @@ public class LinkCasesTest extends NumberTestModel {
 					LiteralEntityInstance.getInstance(parts[1], fragment.variable(parts[0]).getValueType())));
 		}
 		KnowledgeBase kb = (KnowledgeBase) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { KnowledgeBase.class }, (proxy, method, args) -> {
+			if (method.getName().equals("evaluateSearchContextNodeFormula")) {
+				return concluded;
+			}
 			if (!method.getName().equals("searchFinding")) {
 				throw new UnsupportedOperationException(method.getName());
 			}
@@ -94,6 +100,19 @@ public class LinkCasesTest extends NumberTestModel {
 		} catch (LinkCases.TooManyException e) {
 			assertEquals("Goal(F1)", e.links.get(0).toString());
 		}
+	}
+
+	/** An ontology's reasoner can do that (#4173, PR-OWL 2's rdf:type). */
+	@Test
+	public void aLinkThatTheKnowledgeBaseConcludesIsKnown() throws Exception {
+		MFragOf fragment = flights();
+		fragment.link("a", "Goal", "f");
+		concluded = new unbbayes.prs.mebn.kb.SearchResult(new unbbayes.prs.mebn.OrdinaryVariable[] { fragment.variable("a") });
+		assertEquals("it concludes nothing", 2, cases(fragment, 10, "f=F1").size());
+		concluded.addResult(new String[] { "A2" });
+		assertEquals(1, cases(fragment, 10, "f=F1").size());
+		concluded.addResult(new String[] { "A1" });
+		assertEquals("one of two isn't known", 2, cases(fragment, 10, "f=F1").size());
 	}
 
 	@Test

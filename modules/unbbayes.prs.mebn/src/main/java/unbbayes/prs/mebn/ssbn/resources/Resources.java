@@ -67,6 +67,13 @@ public class Resources extends ListResourceBundle {
 		{"tableWarnings", "Some conditions in the tables name something that isn't there at the moment. The answer was calculated without it.\nIf you didn't expect this, check the names."},
 		{"missedNumbers", "{0} didn''t end on your numbers. You gave: {1}. In the answer: {2}."},
 		{"missedNumbersWhy", "You gave probabilities to several nodes. Each was set to your numbers by itself, and together they move each other. A node ends on your numbers when it is the only one with probabilities that you gave."},
+		{"unknownLink", "Nobody knows {2}, so every possible value counted."},
+		{"unknownLinks", "Nobody knows {0} for {1} entities ({2}), so every possible value counted."},
+		{"unknownLinkWithoutTable", "{0} has no table, so each possible value counts with the same chance. That is an assumption."},
+		{"unknownLinkAdvice", "If you know more, enter it as a finding."},
+		{"linkLeftOut", "MEBN left something out, because nobody knows {2}."},
+		{"linksLeftOut", "MEBN left {1} entities out ({2}), because nobody knows {0} for them."},
+		{"linkLeftOutAdvice", "The answer can be wrong."},
 		{"tableOfNode", "Table of {0} in {1}"},
 		
 		//ImpossibleNumbersException (#3482)
