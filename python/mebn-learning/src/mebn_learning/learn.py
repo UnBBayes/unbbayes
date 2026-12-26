@@ -104,6 +104,7 @@ def learn_family(
     min_support: int,
     allowed: frozenset[str] | None,
     prior: str,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> dict:
     """One column of :func:`learn_theory`, as it is in the theory, with ``cand`` as its candidate parents."""
     attr = schema.attr(child)
@@ -114,7 +115,7 @@ def learn_family(
         _add_support(family, schema, g, values, child, [], None, min_support)
         family["local_distribution"] = "table"
         return family
-    m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior)
+    m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior, mode_slots)
     fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
     feats, gate, mask, table = m["feats"], m["gate"], m["mask"], m["table"]
     # Posterior probability that some gating context applies (weight of all gated sets).
@@ -157,6 +158,7 @@ def learn_theory(
     among: Callable[[str], Callable[[Slot], bool] | None] | None = None,
     jobs: int = 1,
     pool: Pool | None = None,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -172,6 +174,9 @@ def learn_theory(
     three, the learner as registered). ``("VALUE", "ANY")`` gives a theory every family of which exports to UnBBayes as an
     exact table (``MODE`` has no exact local-distribution form there). The slots left with no aggregator are not
     candidates, and the theory then carries ``"aggregators": [...]``; without the option the output has no such key.
+    ``mode_slots`` are the only slots where ``MODE`` may be used: those whose table UnBBayes can build (see ``mode.py``). The theory
+    then carries ``"mode_as": "helper"``, which says how it has to be exported. The default, None, is ``MODE`` wherever
+    ``aggregators`` allows it, and such a theory doesn't export.
     ``prior`` is the prior over table cells, in every family's score and fitted table: ``BDeu1`` (default; BDeu with
     equivalent sample size 1, A0's prior) or ``CELL1`` (one imaginary case per cell; evaluation plan 1.7, section 3.1).
     With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
@@ -194,6 +199,7 @@ def learn_theory(
         "min_support": min_support,
         "allowed": allowed,
         "prior": prior,
+        "mode_slots": mode_slots,
     }
 
     def item(child: str) -> tuple[str, dict]:
@@ -225,6 +231,8 @@ def learn_theory(
     }
     if allowed is not None:
         out["aggregators"] = sorted(allowed)
+    if mode_slots is not None and (allowed is None or "MODE" in allowed):
+        out["mode_as"] = "helper"
     if prior != PRIOR_BDEU1:
         out["prior"] = prior
     return out
@@ -336,6 +344,7 @@ def map_family(
     search_gates: bool = True,
     aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> dict:
     """The exact posterior over the parent sets of ``child`` and its most probable (MAP) set with the fitted table.
 
@@ -348,7 +357,16 @@ def map_family(
     gates = candidate_gates(schema, attr.etype, search_gates)
     logit = np.full(len(cand), math.log(1.0 / len(cand)))
     fs = score_family(
-        schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators, prior=prior
+        schema,
+        g,
+        values,
+        child,
+        cand,
+        max_parents=max_parents,
+        gates=gates,
+        aggregators=aggregators,
+        prior=prior,
+        mode_slots=mode_slots,
     )
     w, pip, evidence = posterior(fs, logit)
     best = int(np.argmax(w))

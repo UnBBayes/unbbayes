@@ -12,8 +12,9 @@ import pytest
 from test_ask_page import RARE, made_machines
 from test_given import learned, with_empty_cells
 from test_learn_data import loaded
+from test_mode import towns
 
-from mebn_learning import ask, cli, compare
+from mebn_learning import ask, cli, compare, mode, ve
 from mebn_learning.core import FK, Attr, Feature, Grounder, Schema, Skeleton, Slot, Step
 from mebn_learning.dataio import feature_to_dict, read_dataset, schema_from_dict, schema_to_dict, write_dataset
 from mebn_learning.given import log_given_all
@@ -269,3 +270,70 @@ def test_no_exact_number_or_key_is_in_the_report_or_the_model(tmp_path):
     for file in safe:
         assert not held(file, [*numbers, *(str(float(x)) for x in numbers), *keys, *RARE]), file.name
     assert "Before you share this folder" in (run / "check/import-report.md").read_text()
+
+
+@pytest.mark.parametrize("states", [2, 3, 5])
+def test_the_most_common_value_is_the_learners_own(states, tmp_path):
+    """#3684: towns with no house, with ties and with as many houses as the limit allows. Asked for the town, which reads its houses,
+    and for a house, which the town and the other houses say something about."""
+    rng, most = np.random.default_rng(states), mode.rows_that_fit(states)
+    schema = Schema(
+        ["Town", "House"], [FK("at", "House", "Town")], [Attr("Paint", "House", states), Attr("Style", "Town", states)]
+    )
+    f = Feature(Slot((Step("at", False),), "Paint"), ("MODE",))
+    tables = {
+        "Paint": ([], rng.dirichlet(np.ones(states), 1)),
+        "Style": ([f], rng.dirichlet(np.ones(states), states + 1)),
+    }
+    families = {
+        a.name: {
+            "entity_type": a.etype,
+            "states": states,
+            "arcs": [],
+            "map": {
+                "features": [feature_to_dict(x) for x in tables[a.name][0]],
+                "gate": None,
+                "table": tables[a.name][1].tolist(),
+                "related": [],
+            },
+        }
+        for a in schema.attrs
+    }
+    order = ["Paint", "Style"]
+    theory = {"format": "mebn-learning-theory/1", "mode_as": "helper", "subclass_shares": {}, "min_support": 20}
+    theory |= {"schema": schema_to_dict(schema, order), "families": families}
+    (tmp_path / "theory.json").write_text(json.dumps(theory))
+    houses = [0, 1, 2, 4, most]
+    skel = Skeleton({"Town": 5, "House": sum(houses)}, {"at": np.repeat(np.arange(5), houses)})
+    near, run = Near(schema, skel, theory), ask.engine(tmp_path / "theory.json", mode_as="helper")
+    net = ve.ground(schema, skel, {}, theory, order)
+    tie = {("Paint", 3): 1, ("Paint", 4): 0, ("Paint", 5): 1, ("Paint", 6): 0}  # the town with four houses
+    questions = [(("Style", t), {}) for t in range(5)] + [
+        (("Style", 3), tie),
+        (("Style", 3), {k: v for k, v in tie.items() if k != ("Paint", 6)}),
+        (("Paint", 1), {("Style", 2): 1}),
+        (("Paint", 7), {("Style", 4): 0, ("Paint", 8): 1, ("Paint", 9): 1}),
+    ]
+    for asked, known in questions:
+        answer = ask.ask(near, asked, known, run)
+        assert answer["calculation"] == "exact" and answer["warnings"] == answer["context_failures"] == []
+        assert answer["probabilities"] == pytest.approx(ve.posterior(net, asked, known), abs=1e-6), (asked, known)
+
+
+def test_a_model_learned_with_the_most_common_value_opens_and_answers(tmp_path):
+    source, choices = towns(tmp_path / "towns")
+    out, answer = tmp_path / "run", tmp_path / "answer.json"
+    more = ["--choices", str(choices), "--most-common"]
+    assert cli.main(["learn-data", str(source), str(out), *more]) == 0
+    report = json.loads((out / "learned/export-report.json").read_text())
+    assert [f["exported"] for f in report["families"]] == [True, True] and report["warnings"] == []
+    theory = json.loads((out / "learned/theory.json").read_text())
+    for row in ("0", "1"):  # the first town has 11 houses
+        question = ["--node", "Town.Style", "--row", row, "--out", str(answer)]
+        assert cli.main(["ask", str(out / "check/data"), str(out / "learned/theory.json"), *question]) == 0
+        found = json.loads(answer.read_text())
+        (line,) = found["cases"]
+        assert line["when"][0]["is"] == "most" and found["calculation"] == "exact"
+        state = ["blue", "red", "white"].index(line["when"][0]["state"])
+        table = theory["families"]["Town.Style"]["map"]["table"]
+        assert found["probabilities"] == pytest.approx(table[state], abs=1e-6)

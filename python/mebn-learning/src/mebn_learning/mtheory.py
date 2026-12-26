@@ -172,6 +172,7 @@ def export_args(
     gate_as: str | None,
     data: Path | None = None,
     mapping: Path | None = None,
+    mode_as: str | None = None,
 ) -> list[str]:
     """``data`` and ``mapping`` go together (#3013): the states get the names of the values in the data folder, and the
     mapping file gets the original of each one."""
@@ -184,6 +185,8 @@ def export_args(
         args += ["--report", str(report)]
     if gate_as:
         args += ["--gate-as", gate_as]
+    if mode_as:
+        args += ["--mode-as", mode_as]
     if data is not None:
         labels = data / "labels.json"
         if not labels.is_file():
@@ -215,6 +218,7 @@ def query_args(
     out: Path,
     observe: list[str] | None,
     mapping: Path | None = None,
+    mode_as: str | None = None,
 ) -> list[str]:
     if not nodes or len(nodes) != len(entities):
         raise ValueError("give one --entity for every --node (at least one pair)")
@@ -225,4 +229,6 @@ def query_args(
         args += ["--observe", ",".join(observe)]
     if mapping is not None:
         args += ["--mapping", str(mapping)]
+    if mode_as:
+        args += ["--mode-as", mode_as]
     return [*args, "--out", str(out)]

@@ -95,6 +95,8 @@ def _changed(f: Feature, counts: np.ndarray, x: int, v: int) -> np.ndarray:
         return after.argmax(axis=1)
     if f.agg[0] == "ANY":
         return (after[:, f.agg[1]] > 0).astype(np.int64)
+    if f.agg[0] == "MODE":  # as in ``core.Grounder.column``: the first of several, and one more state for no row
+        return np.where(after.sum(axis=1) > 0, after.argmax(axis=1), after.shape[1])
     raise ValueError(f"{f.agg[0]} isn't one of the summaries that learn-data uses")
 
 
