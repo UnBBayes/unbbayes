@@ -7,10 +7,14 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.ActionListener;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -20,7 +24,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 import javax.swing.JList;
+import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.text.JTextComponent;
@@ -32,6 +38,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
@@ -42,6 +49,7 @@ import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Shape;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
@@ -631,6 +639,79 @@ public class NumberEditingTest {
 		assertEquals("Hto isn't a node that Load depends on. The text can use: Hot. Compiling waits until it is right.", text("distributionSentence"));
 	}
 
+	private int[] underlined() {
+		return Arrays.stream(area().getHighlighter().getHighlights()).flatMapToInt(each -> IntStream.of(each.getStartOffset(), each.getEndOffset()))
+				.toArray();
+	}
+
+	/** What ⌘Z or Ctrl+Z does while the text has the focus: null if it isn't the text's own key now. */
+	private ActionListener inText(EditMenu.Command command) {
+		return area().getActionForKeyStroke(command.getAccelerator());
+	}
+
+	@Test
+	public void theWrongPartOfTheTextIsUnderlined() throws Exception {
+		load("normal(1, 1)");
+		press("asText");
+		assertArrayEquals(new int[0], underlined());
+		typeText("case { Hot = yse -> normal(1, 1); else -> normal(0, 1) }");
+		assertArrayEquals(new int[] {13, 16}, underlined());
+		typeText("normal(1) + ) 1\n+ 2");
+		assertEquals("to the end of the line", 15, underlined()[1]);
+		typeText("\n  normal(1, 1");
+		assertArrayEquals("the last word, also after empty space", new int[] {13, 14}, underlined());
+		typeText("normal(1, 1)");
+		assertArrayEquals(new int[0], underlined());
+	}
+
+	@Test
+	public void typingInTheTextIsTakenBackBeforeTheNetwork() throws Exception {
+		ProbabilisticNode load = load("normal(1, 1)");
+		press("asText");
+		typeText("normal(2, 1)");
+		assertNull("a text that is used has no steps; the key is the network's", inText(EditMenu.Command.UNDO));
+		String used = area().getText();
+		area().setCaretPosition(used.length());
+		write(area(), " one two");
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		assertEquals("a word at once", used + " one ", area().getText());
+		assertNull("nobody typed, so no names", names());
+		area().getActionMap().get("apply").actionPerformed(null);
+		assertEquals("it can't be read, and stays", used + " one ", area().getText());
+		assertTrue(type(load).contains("mean: 2"));
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		assertEquals("also after it was said to be wrong", used, area().getText());
+		assertNull(inText(EditMenu.Command.UNDO));
+		for (int i = 0; i < 3; i++) {
+			inText(EditMenu.Command.REDO).actionPerformed(null);
+		}
+		assertEquals(used + " one two", area().getText());
+		assertNull(inText(EditMenu.Command.REDO));
+		area().select(0, area().getText().length());
+		write(area(), "xy");
+		inText(EditMenu.Command.UNDO).actionPerformed(null);
+		assertEquals("what is replaced comes back in one step", used + " one two", area().getText());
+		assertTrue("the network didn't change", type(load).contains("mean: 2"));
+	}
+
+	@Test
+	public void thePanelFollowsTheCaret() throws Exception {
+		load("case { Hot = yes -> normal(95, 10); else -> normal(70, 5) }");
+		press("asText");
+		JViewport seen = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class,
+				SwingUtilities.getAncestorOfClass(JScrollPane.class, area()));
+		JComponent inside = (JComponent) seen.getView();
+		seen.getParent().setSize(700, 120); // lower than the text
+		layOut(seen.getParent());
+		layOut(seen.getParent());
+		area().setCaretPosition(0);
+		area().setCaretPosition(area().getText().length());
+		Rectangle caret = SwingUtilities.convertRectangle(area(), area().modelToView(area().getCaretPosition()), inside);
+		assertTrue(seen.getViewRect() + " " + caret, seen.getViewRect().y > 0
+				&& caret.y >= seen.getViewRect().y && caret.y + caret.height <= seen.getViewRect().y + seen.getViewRect().height);
+	}
+
 	private JList<?> names() {
 		return (JList<?>) find(window.getRootPane().getLayeredPane(), "names");
 	}
@@ -658,6 +739,7 @@ public class NumberEditingTest {
 		assertNull("only typing opens it", names());
 		write(area(), "case { h");
 		assertEquals(1, names().getModel().getSize());
+		assertEquals("a screen reader hears it from the field", "Names that fit: Hot, 1 of 1", area().getAccessibleContext().getAccessibleDescription());
 		assertTrue("Enter puts the name in", key(area(), KeyEvent.VK_ENTER));
 		assertNull(names());
 		assertEquals("case { Hot", area().getText());
@@ -679,8 +761,42 @@ public class NumberEditingTest {
 		assertNotNull("the next letter opens it again", names());
 		area().setCaretPosition(0);
 		assertNull("the caret went elsewhere", names());
+		area().setText("case { ");
+		write(area(), "hot");
 		typeText("case { Hot = yes -> normal(1, 1); else -> normal(5, 1) }");
 		assertTrue(type(load).contains("mean: 5"));
+	}
+
+	@Test
+	public void theListGoesAwayWithoutAKey() {
+		CaseLines lines = CaseLines.starting(Locale.ENGLISH).withParents(Arrays.asList(CaseLines.Parent.number("Load", null, NumericType.REAL),
+				CaseLines.Parent.number("Load_2", null, NumericType.REAL)));
+		JRootPane root = new JRootPane();
+		JTextArea field = new JTextArea();
+		root.getContentPane().add(field);
+		NamesList.offer(field, (typed, caret) -> lines.getNames(CaseLines.Field.TEXT, typed, caret));
+		write(field, "loa");
+		assertTrue(key(field, KeyEvent.VK_ENTER));
+		assertEquals("Load", field.getText());
+		field.setText("");
+		write(field, "Load");
+		assertNotNull("Load_2 fits too", find(root.getLayeredPane(), "names"));
+		assertFalse("the first one is there, so Enter starts a new line at once", key(field, KeyEvent.VK_ENTER));
+		assertNull(find(root.getLayeredPane(), "names"));
+		write(field, " + l");
+		Component list = find(root.getLayeredPane(), "names");
+		click(list);
+		assertNotNull("a click on the list itself isn't one elsewhere", find(root.getLayeredPane(), "names"));
+		click(root.getContentPane());
+		assertNull("an empty place", find(root.getLayeredPane(), "names"));
+	}
+
+	/** Swing's own listeners for the whole program hear of it, as of a real click; the component doesn't. */
+	private static void click(Component at) {
+		MouseEvent press = new MouseEvent(at, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false);
+		for (AWTEventListener each : Toolkit.getDefaultToolkit().getAWTEventListeners(AWTEvent.MOUSE_EVENT_MASK)) {
+			each.eventDispatched(press);
+		}
 	}
 
 	private void press(String button) {

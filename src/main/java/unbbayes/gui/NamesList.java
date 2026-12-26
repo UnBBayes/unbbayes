@@ -1,9 +1,13 @@
 package unbbayes.gui;
 
+import java.awt.AWTEvent;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.HierarchyBoundsListener;
@@ -54,7 +58,10 @@ final class NamesList {
 	private Rectangle opened;
 	/** where the word ends for which the list is open */
 	private int caret = -1;
+	private final AWTEventListener presses = this::pressed;
 	private boolean putting;
+	/** what a screen reader hears of the field without the list */
+	private String description;
 
 	/** Listens to this field from now on. */
 	static void offer(JTextComponent field, BiFunction<String, Integer, List<Name>> names) {
@@ -127,12 +134,12 @@ final class NamesList {
 		field.addHierarchyBoundsListener(new HierarchyBoundsListener() {
 			@Override
 			public void ancestorMoved(HierarchyEvent e) {
-				closeIfMoved();
+				moved();
 			}
 
 			@Override
 			public void ancestorResized(HierarchyEvent e) {
-				closeIfMoved();
+				moved();
 			}
 		});
 		field.addHierarchyListener(e -> {
@@ -162,11 +169,17 @@ final class NamesList {
 		list.setListData(found.toArray(new Name[0]));
 		list.setSelectedIndex(0);
 		list.setVisibleRowCount(Math.min(MOST_ROWS, found.size()));
+		// what Enter puts in has the colour of a list with the focus, which this one never has
+		list.setSelectionBackground(new Color(UIManager.getColor("List.selectionBackground").getRGB()));
+		list.setSelectionForeground(new Color(UIManager.getColor("List.selectionForeground").getRGB()));
 		box.setBorder(BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor")));
 		if (!isOpen()) {
 			root.getLayeredPane().add(box, JLayeredPane.POPUP_LAYER);
+			Toolkit.getDefaultToolkit().addAWTEventListener(presses, AWTEvent.MOUSE_EVENT_MASK);
+			description = field.getAccessibleContext().getAccessibleDescription();
 			field.setFocusTraversalKeysEnabled(false); // else Tab goes to the next field before a listener hears of it
 		}
+		tell();
 		opened = where();
 		// the text is painted, and the field scrolled, only after this event
 		place(found.get(0).getStart());
@@ -177,15 +190,15 @@ final class NamesList {
 		});
 	}
 
+	/** The focus stays in the field, so a screen reader hears the chosen name from there. */
+	private void tell() {
+		field.getAccessibleContext().setAccessibleDescription(GraphPane.text("namesChosen", list.getSelectedValue().getName(),
+				list.getSelectedIndex() + 1, list.getModel().getSize()));
+	}
+
 	private void place(int start) {
 		JComponent pane = (JComponent) box.getParent();
-		Rectangle word;
-		try {
-			word = field.modelToView(Math.min(start, field.getDocument().getLength()));
-		} catch (BadLocationException e) {
-			word = null;
-		}
-		word = word == null ? new Rectangle(0, 0, 1, field.getHeight()) : word; // it has no size yet
+		Rectangle word = word(start);
 		Point at = SwingUtilities.convertPoint(field, word.x, word.y, pane);
 		Dimension size = box.getPreferredSize();
 		size.width = Math.min(size.width + UIScale.scale(8), pane.getWidth());
@@ -201,10 +214,29 @@ final class NamesList {
 		return new Rectangle(SwingUtilities.convertPoint(field, 0, 0, box.getParent()), box.getParent().getSize());
 	}
 
-	private void closeIfMoved() {
-		if (isOpen() && !where().equals(opened)) {
-			close();
+	/** The list goes along when the panel scrolls, as it does to follow the caret, until the word is out of sight. */
+	private void moved() {
+		if (!isOpen() || where().equals(opened)) {
+			return;
 		}
+		Rectangle now = where();
+		Rectangle word = word(list.getModel().getElementAt(0).getStart());
+		if (!now.getSize().equals(opened.getSize()) || !field.getVisibleRect().intersects(word)) {
+			close();
+			return;
+		}
+		opened = now;
+		place(list.getModel().getElementAt(0).getStart());
+	}
+
+	private Rectangle word(int start) {
+		Rectangle word;
+		try {
+			word = field.modelToView(Math.min(start, field.getDocument().getLength()));
+		} catch (BadLocationException e) {
+			word = null;
+		}
+		return word == null ? new Rectangle(0, 0, 1, field.getHeight()) : word; // it has no size yet
 	}
 
 	/** @return whether the list has used the key */
@@ -225,16 +257,36 @@ final class NamesList {
 		case KeyEvent.VK_UP:
 			list.setSelectedIndex((list.getSelectedIndex() + (code == KeyEvent.VK_DOWN ? 1 : count - 1)) % count);
 			list.ensureIndexIsVisible(list.getSelectedIndex());
+			tell();
 			return true;
 		case KeyEvent.VK_ENTER:
 		case KeyEvent.VK_TAB:
-			put();
-			return true;
+			if (!isThere()) {
+				put();
+				return true;
+			}
+			close(); // the name is there already, so the key does what it does without the list
+			if (code == KeyEvent.VK_TAB) {
+				field.transferFocus();
+			}
+			return code == KeyEvent.VK_TAB;
 		case KeyEvent.VK_ESCAPE:
 			close();
 			return true;
 		default:
 			return false;
+		}
+	}
+
+	private boolean isThere() {
+		Name name = list.getSelectedValue();
+		return field.getText().substring(name.getStart(), caret).equals(name.getWritten());
+	}
+
+	/** A sentence or an empty place doesn't take the focus, so a click there is heard here. */
+	private void pressed(AWTEvent event) {
+		if (event.getID() == MouseEvent.MOUSE_PRESSED && !SwingUtilities.isDescendingFrom(((MouseEvent) event).getComponent(), box)) {
+			close();
 		}
 	}
 
@@ -256,7 +308,9 @@ final class NamesList {
 		JComponent pane = (JComponent) box.getParent();
 		if (pane != null) {
 			pane.remove(box);
+			Toolkit.getDefaultToolkit().removeAWTEventListener(presses);
 			field.setFocusTraversalKeysEnabled(true);
+			field.getAccessibleContext().setAccessibleDescription(description);
 			pane.repaint();
 		}
 	}

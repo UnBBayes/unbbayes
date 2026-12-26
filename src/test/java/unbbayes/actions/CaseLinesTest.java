@@ -466,9 +466,9 @@ public class CaseLinesTest {
 				text(en, "case { Age = usde -> uniform(0, 5); else -> uniform(1, 5) }"));
 		assertWrongText("-1 TEXT DEVIATION_NOT_POSITIVE[]", null, text(en, "normal(40, 0)"));
 		assertWrongText("-1 TEXT OUTSIDE_THE_ENDS[]", null, text(en, "uniform(40, 500)"));
-		assertWrongText("-1 TEXT TWO_WAYS[]", null, text(en, "normal(1,000, 5)"));
-		assertWrongText("-1 TEXT DECIMAL_COMMA[] use 72.5", "normal(72.5, 5)", text(PT, "normal(72,5, 5)"));
-		assertWrongText("-1 TEXT POINT_TWO_WAYS[14.125, 14125, 14.1250]", null, text(PT, "normal(14.125, 5)"));
+		assertWrongText("7 TEXT TWO_WAYS[]", null, text(en, "normal(1,000, 5)"));
+		assertWrongText("7 TEXT DECIMAL_COMMA[] use 72.5", "normal(72.5, 5)", text(PT, "normal(72,5, 5)"));
+		assertWrongText("7 TEXT POINT_TWO_WAYS[14.125, 14125, 14.1250]", null, text(PT, "normal(14.125, 5)"));
 		CaseLines whole = CaseLines.starting(en).withShape(Shape.UNIFORM).withWhole(true).asText();
 		assertWrongText("0 TEXT NORMAL_NOT_WHOLE[]", null, whole.with(Field.TEXT, "normal(40, 5)"));
 	}
@@ -547,6 +547,14 @@ public class CaseLinesTest {
 		for (String nothing : new String[] { "|", "2|", "2e|", "Load + |", "Lo|ad", "x|", "`Load 2`|" }) {
 			assertEquals(nothing, "[]", names(Field.FIRST, nothing));
 		}
+		CaseLines order = start.withParents(Arrays.asList(Parent.number("Order", "Minimum order", NumericType.REAL),
+				Parent.number("Normal_load", null, NumericType.REAL)));
+		for (String word : new String[] { "or", "min", "normal" }) { // else Enter would put the node in its place
+			assertEquals(word, "[]", order.getNames(Field.TEXT, "case { Order < 5 " + word, 17 + word.length()).toString());
+			assertEquals(word, 1, order.getNames(Field.TEXT, "case { Order < 5 " + word.substring(0, word.length() - 1), 16 + word.length()).size());
+		}
+		assertEquals("one more letter", 1, order.getNames(Field.TEXT, "case { ord", 10).size());
+		assertEquals("in quotes it is a name", 1, order.getNames(Field.TEXT, "case { `or", 10).size());
 		assertEquals("nothing is left to offer", "[]", start.withParents(Arrays.asList(LOAD)).getNames(Field.FIRST, "Load", 4).toString());
 	}
 

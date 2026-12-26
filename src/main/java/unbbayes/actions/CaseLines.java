@@ -222,6 +222,8 @@ public final class CaseLines {
 		private final String use;
 		private final String corrected;
 		private int position = -1;
+		private int start = -1;
+		private int end = -1;
 
 		private Mistake(int line, Field field, Problem problem, List<String> about, String use, String corrected) {
 			this.line = line;
@@ -236,14 +238,40 @@ public final class CaseLines {
 			this(line, field, problem, Arrays.asList(about), null, null);
 		}
 
-		private Mistake at(int place) {
-			this.position = place;
+		private Mistake at(int from, int to) {
+			this.position = from;
+			this.start = from;
+			this.end = to;
+			return this;
+		}
+
+		/** The text can't be read from here on: the rest of the line is marked, or the last word if something is missing after it. */
+		private Mistake from(int place, String text) {
+			int newLine = text.indexOf('\n', place);
+			int to = newLine < 0 ? text.length() : newLine;
+			int from = place;
+			if (from == text.length()) {
+				while (from > 0 && !Character.isWhitespace(text.charAt(from - 1))) {
+					from--;
+				}
+			}
+			at(from, to).position = place;
 			return this;
 		}
 
 		/** @return where in the text it is wrong, or -1 if that isn't known or it isn't in the text */
 		public int getPosition() {
 			return position;
+		}
+
+		/** @return where the wrong part of the text starts, or -1 if it isn't known or there is no text */
+		public int getStart() {
+			return start;
+		}
+
+		/** @return where it ends */
+		public int getEnd() {
+			return end;
 		}
 
 		/** @return the line, from 0; for a field of the scale, -1 */
@@ -855,7 +883,11 @@ public final class CaseLines {
 	private Mistake mistakeInText() {
 		String asked = pointForThousands(text.typed, numbersIn(text.read));
 		if (asked != null) {
-			return mistakeOfPoint(-1, Field.TEXT, asked);
+			Matcher number = WORDS.matcher(text.typed);
+			while (number.find() && !number.group().equals(asked)) {
+				continue;
+			}
+			return mistakeOfPoint(-1, Field.TEXT, asked).at(number.start(), number.end());
 		}
 		if (text.wrong == null) { // the lines know more than the parser: a standard deviation of 0, for example
 			List<Mistake> inLines = lines.isEmpty() ? Collections.<Mistake>emptyList()
@@ -865,7 +897,11 @@ public final class CaseLines {
 		int at = text.wrong.getPosition() < 0 ? text.typed.length() : Math.min(text.wrong.getPosition(), text.typed.length());
 		Mistake name = mistakeInName(DistributionText.place(text.typed, at), at);
 		Mistake comma = name != null ? name : mistakeOfComma(-1, Field.TEXT, text.typed);
-		return comma != null ? comma : new Mistake(-1, Field.TEXT, Problem.NOT_A_FORMULA, text.typed.substring(at)).at(at);
+		if (name == null && comma != null) {
+			Matcher number = Pattern.compile("[0-9]+(?:,[0-9]+)+").matcher(text.typed);
+			return number.find() ? comma.at(number.start(), number.end()) : comma;
+		}
+		return comma != null ? comma : new Mistake(-1, Field.TEXT, Problem.NOT_A_FORMULA, text.typed.substring(at)).from(at, text.typed);
 	}
 
 	/** @return what is wrong with the name at which the text can't be read any more, or null if it isn't a name that is wrong */
@@ -875,7 +911,7 @@ public final class CaseLines {
 			return null;
 		}
 		if (place.isDistribution()) {
-			return name.equals("normal") && whole ? new Mistake(-1, Field.TEXT, Problem.NORMAL_NOT_WHOLE).at(at)
+			return name.equals("normal") && whole ? new Mistake(-1, Field.TEXT, Problem.NORMAL_NOT_WHOLE).at(at, place.getEnd())
 					: DISTRIBUTIONS.contains(name) ? null
 							: wrongName(Problem.UNKNOWN_DISTRIBUTION, Arrays.asList(name), closestDistribution(name), place, at);
 		}
@@ -886,7 +922,7 @@ public final class CaseLines {
 		}
 		Parent parent = parent(name);
 		if (parent != null) {
-			return parent.isNumber() ? null : new Mistake(-1, Field.TEXT, Problem.HAS_STATES, name, parent.states.get(0)).at(at);
+			return parent.isNumber() ? null : new Mistake(-1, Field.TEXT, Problem.HAS_STATES, name, parent.states.get(0)).at(at, place.getEnd());
 		}
 		if (FUNCTIONS.contains(name) || DISTRIBUTIONS.contains(name)) {
 			return null; // something is wrong around it
@@ -895,7 +931,8 @@ public final class CaseLines {
 			String longName = each.description;
 			if (longName != null && !longName.trim().isEmpty() && !longName.equals(each.name) && text.typed.startsWith(longName, at)) {
 				return new Mistake(-1, Field.TEXT, Problem.UNKNOWN_NAME, Collections.singletonList(longName), each.name,
-						text.typed.substring(0, at) + written(each.name) + text.typed.substring(at + longName.length())).at(at);
+						text.typed.substring(0, at) + written(each.name) + text.typed.substring(at + longName.length()))
+								.at(at, at + longName.length());
 			}
 		}
 		List<String> names = new ArrayList<String>();
@@ -907,7 +944,7 @@ public final class CaseLines {
 	 * The names that a field can use and that begin like the word before the caret, or whose long name does. A formula can use the
 	 * numbers above; the text all nodes above, and after <code>Type =</code> the states of Type.
 	 * @param field {@link Field#FIRST}, {@link Field#SECOND} or {@link Field#TEXT}
-	 * @return none if there is no word, or if it is already the only name
+	 * @return none if there is no word, if it is one of the language, such as <code>or</code>, or if it is already the only name
 	 */
 	public List<Name> getNames(Field field, String typed, int caret) {
 		String before = typed.substring(0, caret);
@@ -922,6 +959,9 @@ public final class CaseLines {
 		Matcher comparison = field == Field.TEXT ? COMPARED.matcher(before.substring(0, start)) : null;
 		Parent compared = comparison == null || !comparison.find() ? null
 				: parent(comparison.group(1) != null ? comparison.group(1) : comparison.group(2));
+		if (compared == null && !quoted && (DistributionText.isKeyword(begin) || DISTRIBUTIONS.contains(begin) || FUNCTIONS.contains(begin))) {
+			return Collections.emptyList(); // Enter after it goes to the next line, and mustn't put in a name
+		}
 		List<Name> names = new ArrayList<Name>();
 		if (compared != null && !compared.isNumber()) {
 			compared.states.stream().filter(each -> begins(each, begin))
@@ -953,7 +993,7 @@ public final class CaseLines {
 	private Mistake wrongName(Problem problem, List<String> about, String close, Place place, int at) {
 		return new Mistake(-1, Field.TEXT, problem, about, close, close == null ? null
 				: text.typed.substring(0, at) + (problem == Problem.UNKNOWN_DISTRIBUTION ? close : written(close))
-						+ text.typed.substring(place.getEnd())).at(at);
+						+ text.typed.substring(place.getEnd())).at(at, place.getEnd());
 	}
 
 	private Problem problemOfNumber(String text, boolean mustBeWhole) {

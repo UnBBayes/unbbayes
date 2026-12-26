@@ -68,6 +68,11 @@ public final class DistributionText {
 	/** A longer case has its distribution on the next line, so that its numbers are seen without scrolling. */
 	public static final int WIDTH = 60;
 
+	/** @return whether it is a word of the language itself, such as <code>or</code>, and not the name of a distribution or function */
+	public static boolean isKeyword(String word) {
+		return Tokens.isKeyword(word);
+	}
+
 	private DistributionText() {
 	}
 

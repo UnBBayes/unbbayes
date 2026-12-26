@@ -17,12 +17,12 @@ import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -56,6 +56,7 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -72,6 +73,7 @@ import unbbayes.actions.LineCurves;
 import unbbayes.actions.LineCurves.Curve;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.bn.numeric.DistributionLine.Relation;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.bn.numeric.DistributionText;
 
 /**
@@ -145,6 +147,10 @@ class DistributionPanel extends JPanel {
 	private final JLabel curvesPart = quiet("curvesPart");
 	private final JPanel curvesBox = new JPanel();
 	private final Grid grid = new Grid();
+	/** what can be taken back in the text before it is used */
+	private final transient TypingSteps steps;
+	/** the line under what is wrong in the text, or null */
+	private transient Object underline;
 	/** how the text is applied */
 	private final String applyTip;
 	private transient ConditionEditor editor;
@@ -208,8 +214,7 @@ class DistributionPanel extends JPanel {
 		area.getAccessibleContext().setAccessibleName(word("distributionText"));
 		area.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null); // Tab goes on, as in the other fields
 		area.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
-		int command = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
-		KeyStroke apply = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, command);
+		KeyStroke apply = Shortcuts.menuKey(KeyEvent.VK_ENTER);
 		area.getInputMap().put(apply, "apply");
 		area.getActionMap().put("apply", new AbstractAction() {
 			private static final long serialVersionUID = 1L;
@@ -219,8 +224,29 @@ class DistributionPanel extends JPanel {
 				commit();
 			}
 		});
-		applyTip = GraphPane.text("distributionTextToolTip", KeyEvent.getKeyModifiersText(command));
+		applyTip = GraphPane.text("distributionTextToolTip", KeyEvent.getKeyModifiersText(Shortcuts.isMac() ? InputEvent.META_MASK : InputEvent.CTRL_MASK));
 		area.addFocusListener(leaving());
+		area.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				followCaret();
+			}
+		});
+		area.addCaretListener(e -> {
+			if (!filling) {
+				followCaret();
+				SwingUtilities.invokeLater(this::followCaret); // a new line has its place only then
+			}
+		});
+		steps = new TypingSteps(area, change -> {
+			filling = true; // nobody is typing, so no names are offered
+			try {
+				change.run();
+			} finally {
+				filling = false;
+			}
+			followCaret();
+		});
 		offerNames(area, Field.TEXT);
 
 		JPanel top = new JPanel(new GridBagLayout());
@@ -332,6 +358,57 @@ class DistributionPanel extends JPanel {
 				}
 			}
 		};
+	}
+
+	/** The text can be higher than the panel, and its own scroll pane knows nothing of that. */
+	private void followCaret() {
+		try {
+			Rectangle caret = area.modelToView(area.getCaretPosition());
+			if (caret == null || areaBox.getParent() == null) {
+				return; // it isn't shown yet
+			}
+			area.scrollRectToVisible(caret);
+			Rectangle seen = SwingUtilities.convertRectangle(area, caret, grid);
+			seen.grow(0, caret.height / 2);
+			grid.scrollRectToVisible(new Rectangle(0, seen.y, 1, seen.height));
+		} catch (BadLocationException e) {
+			throw new IllegalStateException(e); // the caret is always in the text
+		}
+	}
+
+	/** Draws a line under a part of the text, in the colour of the outline. */
+	private void underline(Mistake mistake) {
+		if (underline != null) {
+			area.getHighlighter().removeHighlight(underline);
+			underline = null;
+		}
+		if (mistake == null || mistake.getStart() < 0) {
+			return;
+		}
+		try {
+			underline = area.getHighlighter().addHighlight(inArea(mistake.getStart()), inArea(mistake.getEnd()), (g, from, to, all, text) -> {
+				try {
+					Rectangle first = text.modelToView(from);
+					Rectangle last = text.modelToView(to);
+					g.setColor(CanvasPalette.current().warning());
+					g.fillRect(first.x, first.y + first.height - UIScale.scale(2), last.x - first.x, UIScale.scale(2));
+				} catch (BadLocationException e) {
+					throw new IllegalStateException(e); // the marks move with the text
+				}
+			});
+		} catch (BadLocationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** @return a place in the text as it stands in the window, where it may still begin with empty lines */
+	private int inArea(int position) {
+		String shown = area.getText();
+		int before = 0;
+		while (before < shown.length() && shown.charAt(before) <= ' ') { // as String.trim() does
+			before++;
+		}
+		return Math.min(before + position, shown.length());
 	}
 
 	private void offerNames(JTextComponent text, Field field) {
@@ -804,6 +881,7 @@ class DistributionPanel extends JPanel {
 		fill();
 		scale.values().forEach(field -> mark(field, null));
 		mark(areaBox, null);
+		underline(null);
 		for (Row row : rows) {
 			row.fields.values().forEach(field -> mark(field, null));
 			mark(row.when, null);
@@ -814,6 +892,7 @@ class DistributionPanel extends JPanel {
 			mark(wrong, text(mistake));
 			if (mistake.getField() == Field.TEXT) {
 				area.setToolTipText(text(mistake));
+				underline(mistake);
 			}
 			if (mistake.getProblem() == Problem.ENDS_ORDER) {
 				mark(scale.get(Field.LOWEST), text(mistake));
@@ -909,7 +988,8 @@ class DistributionPanel extends JPanel {
 			return part(mistake.getLine(), mistake.getField());
 		}
 		if (mistake.getPosition() >= 0) {
-			area.setCaretPosition(Math.min(mistake.getPosition(), area.getDocument().getLength()));
+			area.setCaretPosition(inArea(mistake.getPosition()));
+			followCaret();
 		}
 		return area;
 	}
@@ -974,7 +1054,13 @@ class DistributionPanel extends JPanel {
 		try {
 			scale.forEach((field, text) -> fill(text, lines.getText(field)));
 			if (lines.isText()) {
-				fill(area, lines.getText(Field.TEXT));
+				boolean first = area.getText().isEmpty() && !steps.canUndo();
+				if (!area.getText().trim().equals(lines.getText(Field.TEXT))) {
+					fill(area, lines.getText(Field.TEXT));
+				}
+				if (first || refusal == null && lines.getMistakes().isEmpty()) {
+					steps.discardAllEdits(); // it is used now, and Undo is the one of the network
+				}
 				area.setToolTipText(applyTip);
 				area.setRows(Math.max(LEAST_TEXT_ROWS, Math.min(MOST_TEXT_ROWS, area.getLineCount())));
 				areaBox.setMinimumSize(areaBox.getPreferredSize());

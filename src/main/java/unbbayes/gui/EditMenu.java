@@ -264,10 +264,15 @@ public class EditMenu extends JMenu {
 			entry.getValue().setEnabled(resolveTarget(entry.getKey(), focus, window) != Target.NONE);
 		}
 		GraphPane canvas = editableCanvasOf(window);
-		items.get(Command.UNDO).setText(canvas != null && canvas.canUndo()
+		items.get(Command.UNDO).setText(canvas != null && canvas.canUndo() && !isForFocus(Command.UNDO, focus, window)
 				? canvas.getUndoManager().getUndoPresentationName() : labels.get(Command.UNDO));
-		items.get(Command.REDO).setText(canvas != null && canvas.canRedo()
+		items.get(Command.REDO).setText(canvas != null && canvas.canRedo() && !isForFocus(Command.REDO, focus, window)
 				? canvas.getUndoManager().getRedoPresentationName() : labels.get(Command.REDO));
+	}
+
+	/** The edit of the network isn't named when a text takes back its own typing. */
+	private static boolean isForFocus(Command command, Component focus, JInternalFrame window) {
+		return resolveTarget(command, focus, window) == Target.FOCUSED_COMPONENT;
 	}
 
 	/**
