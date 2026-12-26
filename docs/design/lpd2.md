@@ -872,7 +872,7 @@ Three points matter most to #2602:
 | Now | #2602: the syntax tree on today's grammar, and the wider test set | Golden tables unchanged |
 | Part B approved | LPD 2's parser, checker, formatter and translator | Every test script translates and gives the same table |
 | Next | Counting (#2594); chains if #2593's measurements support them; noisy-or; the compile report | Each has its own issue |
-| Later | The text format's reader and writer (#1213); numeric MEBN nodes (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
+| Later | The text format's reader and writer (#1213); [numeric MEBN nodes](../research/design/mebn-numeric-nodes.md) (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
 
 ## Sources
 
