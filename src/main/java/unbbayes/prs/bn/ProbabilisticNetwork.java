@@ -54,6 +54,12 @@ public class ProbabilisticNetwork
 		return virtualNodes;
 	}
 
+	/** {@inheritDoc} */
+	@Override
+	public boolean isEvidenceNode(INode node) {
+		return virtualNodes != null && virtualNodes.containsKey(node);
+	}
+
 	void setVirtualNodes(Map<INode, Collection<IRandomVariable>> virtualNodes) {
 		this.virtualNodes = virtualNodes;
 	}

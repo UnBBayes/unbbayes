@@ -623,6 +623,7 @@ public class EditorWorkspace implements Workspace {
 		File file = File.createTempFile("unbbayes-assistant-", ".net");
 		try {
 			NetIO io = new NetIO();
+			io.setToSaveEvidenceNodes(true); // or evidence_impact would leave the likelihood evidence out
 			io.save(file, network);
 			return (ProbabilisticNetwork) io.load(file);
 		} catch (IOException e) {

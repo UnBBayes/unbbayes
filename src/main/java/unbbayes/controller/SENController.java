@@ -473,9 +473,10 @@ public class SENController {
 	/**
 	 * Removes the nodes that a junction tree algorithm added to the network for likelihood evidence (#3938). The junction tree
 	 * algorithms do it themselves when they compile (#3967), but another algorithm may be next, and it would take them for nodes
-	 * of the user. The network knows them, so it doesn't matter which algorithm object added them.
+	 * of the user. The network knows them, so it doesn't matter which algorithm object added them. The window also calls it on
+	 * the way back to edit mode, so that they are neither drawn nor saved there (#3972).
 	 */
-	private void clearEvidenceNodes() {
+	public void clearEvidenceNodes() {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).getNet() == singleEntityNetwork) {
 			((JunctionTreeAlgorithm) algorithm).clearVirtualNodes(); // a plug-in's may have more to tidy up

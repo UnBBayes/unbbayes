@@ -303,7 +303,7 @@ public class BoundsPanel extends JPanel {
 	/** Puts the chance nodes in the box, keeping the one chosen; the first one when none was. */
 	private void fillNodes(ProbabilisticNetwork net) {
 		List<String> names = new ArrayList<String>();
-		for (Node node : net.getNodes()) {
+		for (Node node : net.getOwnNodes()) {
 			if (node instanceof ProbabilisticNode) {
 				names.add(node.getName());
 			}
@@ -375,6 +375,7 @@ public class BoundsPanel extends JPanel {
 		File temp = File.createTempFile("unbbayes-bounds-", ".net");
 		try {
 			NetIO io = new NetIO();
+			io.setToSaveEvidenceNodes(true); // or the ranges would leave the likelihood evidence out
 			io.save(temp, network);
 			return (ProbabilisticNetwork) io.load(temp);
 		} finally {
