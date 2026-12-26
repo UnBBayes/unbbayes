@@ -191,6 +191,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"toCheckInBase", "O que conferir na base de conhecimento"},
 			{"observationAndReason", "Observa\u00e7\u00e3o e motivo"},
 			{"notAState", "{0}: n\u00e3o \u00e9 um dos estados do n\u00f3"},
+			{"notANumber", "{0}: n\u00e3o \u00e9 um n\u00famero"},
+			{"notInType", "{0}: n\u00e3o cabe em {1}"},
 			{"wrongType", "{0}: {1} n\u00e3o \u00e9 do tipo {2}"},
 			{"noSuchNode", "{0}: este modelo n\u00e3o tem o n\u00f3 {1}"},
 			{"wrongArgumentsOne", "{0}: {1} recebe 1 argumento, n\u00e3o {3}"},

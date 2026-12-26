@@ -3,8 +3,12 @@ package unbbayes.controller.mebn;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.HashSet;
@@ -35,6 +39,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.TypeContainer;
@@ -47,7 +52,9 @@ import unbbayes.prs.mebn.exception.MEBNConstructionException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.exception.SecondFindingException;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
+import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
@@ -83,6 +90,9 @@ public class ModelController {
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
 
 	private MultiEntityBayesianNetwork model;
+	/** how many of the findings that were left out a message names; more would make it taller than the screen */
+	private static final int MOST_LINES = 10;
+	private final Set<String> leftOut = new LinkedHashSet<String>();
 	/** Words the file format or the knowledge base keeps for itself. */
 	private final List<String> reservedWords = new MEBNFactoryImpl().getReservedWords();
 	private KnowledgeBase knowledgeBase;
@@ -186,8 +196,8 @@ public class ModelController {
 	 * The entities that the file names become part of the model. They are in that file, so a model without unsaved changes
 	 * still has none after it (#3068).
 	 * <p>
-	 * It can't say what the file has that wasn't loaded, or that a node now has two values for the same entities: use
-	 * {@link #readFindings(File)}, which tells (#3388).
+	 * If the model has another value for the same entities, that one stays. {@link #getLeftOut()} says so, also of two values in the file (#3873). It can't
+	 * say what else the file has that wasn't loaded: use {@link #readFindings(File)}, which tells (#3388).
 	 *
 	 * @param file the file, or null for a knowledge base that isn't in a file
 	 * @return true if the findings of every node were read
@@ -195,6 +205,7 @@ public class ModelController {
 	public boolean loadFindings(File file) throws UBIOException, MEBNException {
 		boolean changed = model.hasUnsavedChanges();
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			leftOut.clear();
 			resetKnowledgeBase();
 
 			long initialTime = System.currentTimeMillis();
@@ -211,6 +222,7 @@ public class ModelController {
 					allRead = false;
 				}
 			}
+			keepFirstFindings(linesOf(file));
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
@@ -1033,9 +1045,128 @@ public class ModelController {
 		removeEntityInstance(instance);
 	}
 
-	/** Adds a finding to a resident node: its value for these arguments. */
+	/**
+	 * Adds a finding to a resident node: its value for these arguments. The same finding again changes nothing.
+	 *
+	 * @throws SecondFindingException if the node has another value for these arguments, of whatever kind. It stays, and has to be
+	 *                                removed first (#3873)
+	 */
 	public void addFinding(ResidentNode resident, ObjectEntityInstance[] arguments, Entity state) {
-		resident.addRandomVariableFinding(new RandomVariableFinding(resident, arguments, state, model));
+		RandomVariableFinding finding = new RandomVariableFinding(resident, arguments, state, model);
+		RandomVariableFinding first = findingAbout(resident.getRandomVariableFindingList(), arguments);
+		if (first == null) {
+			resident.addRandomVariableFinding(finding);
+		} else if (!isSameValue(first.getState(), state)) {
+			String about = entitiesOf(first);
+			throw new SecondFindingException(first.getState() instanceof SoftEvidenceEntity
+					? about.isEmpty() ? RESOURCE.getString("findingUncertainAlone") : say("findingUncertain", about)
+					: about.isEmpty() ? say("findingAlreadyAlone", first.getState()) : say("findingAlready", about, first.getState()), first);
+		}
+	}
+
+	/** @return the first of the findings about these arguments; null if there is none */
+	private static RandomVariableFinding findingAbout(List<RandomVariableFinding> findings, ObjectEntityInstance[] arguments) {
+		for (RandomVariableFinding finding : findings) {
+			if (Arrays.equals(finding.getArguments(), arguments)) {
+				return finding;
+			}
+		}
+		return null;
+	}
+
+	/** Uncertain findings are equal if they have the same name, so their numbers and their kind have to be compared, too. */
+	private static boolean isSameValue(Entity one, Entity other) {
+		if (one instanceof SoftEvidenceEntity && other instanceof SoftEvidenceEntity) {
+			SoftEvidenceEntity first = (SoftEvidenceEntity) one, second = (SoftEvidenceEntity) other;
+			return first.getLikelihoodExtractor() == second.getLikelihoodExtractor()
+					&& first.getSoftEvidence().equals(second.getSoftEvidence());
+		}
+		return !(one instanceof SoftEvidenceEntity) && !(other instanceof SoftEvidenceEntity) && one.equals(other);
+	}
+
+	/**
+	 * Leaves each node with one finding about the same entities, the first one, and notes the others for {@link #getLeftOut()}.
+	 *
+	 * @param source the lines of the file that was loaded; null if there are none
+	 */
+	private void keepFirstFindings(FindingsFile source) {
+		for (ResidentNode resident : model.getDomainResidentNodes()) {
+			List<RandomVariableFinding> all = resident.getRandomVariableFindingList();
+			// by the names of the entities, which is how the entities are compared; a file can bring tens of thousands of findings
+			Map<List<String>, RandomVariableFinding> firsts = new LinkedHashMap<List<String>, RandomVariableFinding>();
+			for (RandomVariableFinding finding : all) {
+				RandomVariableFinding first = firsts.putIfAbsent(namesOf(finding), finding);
+				if (first != null && !isSameValue(first.getState(), finding.getState())) {
+					noteLeftOut(first, valueOf(finding));
+				}
+			}
+			if (firsts.size() < all.size()) {
+				all.clear();
+				all.addAll(firsts.values());
+			}
+			if (source != null) { // of two lines, the knowledge base gives only the one that it kept
+				for (Map.Entry<RandomVariableFinding, List<String>> several : FindingsLoad.severalValues(source, all).entrySet()) {
+					for (String value : several.getValue()) {
+						if (!value.equalsIgnoreCase(several.getKey().getState().getName())) {
+							StateLink known = resident.getPossibleValueByName(value);
+							noteLeftOut(several.getKey(), known == null ? value : known.getState().getName());
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private void noteLeftOut(RandomVariableFinding counts, String value) {
+		leftOut.add(say("findingLeftOut", counts.getNode().getName() + "(" + entitiesOf(counts) + ")", valueOf(counts), value));
+	}
+
+	/** @return the lines of the file; null if it has none that can be read. Then it is loaded all the same, as always */
+	private FindingsFile linesOf(File file) {
+		try {
+			return file == null ? null : getKnowledgeBase().readFindings(file);
+		} catch (UBIOException e) {
+			Debug.println(getClass(), "Can't tell whether the file has two values for the same entities", e);
+			return null;
+		}
+	}
+
+	/**
+	 * @return what the last {@link #loadFindings(File)} left out because a node had another value for the same entities, in sentences
+	 *         for the user that say which one counts; empty if nothing
+	 */
+	public List<String> getLeftOut() {
+		return Collections.unmodifiableList(new ArrayList<String>(leftOut));
+	}
+
+	/** @return what {@link #getLeftOut()} says, for a message: at most ten lines, and how many more there are; empty if nothing was left out */
+	public String describeLeftOut() {
+		List<String> all = getLeftOut();
+		List<String> lines = new ArrayList<String>(all.subList(0, Math.min(MOST_LINES, all.size())));
+		if (all.size() > MOST_LINES) {
+			lines.add(say("findingsLeftOutMore", all.size() - MOST_LINES));
+		}
+		return String.join("\n", lines);
+	}
+
+	private static String valueOf(RandomVariableFinding finding) {
+		return finding.getState() instanceof SoftEvidenceEntity ? RESOURCE.getString("findingUncertainValue") : finding.getState().getName();
+	}
+
+	private static String entitiesOf(RandomVariableFinding finding) {
+		return String.join(", ", namesOf(finding));
+	}
+
+	private static List<String> namesOf(RandomVariableFinding finding) {
+		List<String> names = new ArrayList<String>();
+		for (ObjectEntityInstance entity : finding.getArguments()) {
+			names.add(entity.getName());
+		}
+		return names;
+	}
+
+	private static String say(String key, Object... words) {
+		return MessageFormat.format(RESOURCE.getString(key), words);
 	}
 
 	private MFrag currentMFrag() throws MFragDoesNotExistException {

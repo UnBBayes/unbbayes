@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -18,11 +19,13 @@ import java.util.Set;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -60,6 +63,10 @@ public final class FindingsLoad {
 	public enum Reason {
 		/** The value isn't one of the node's states. No details. */
 		NOT_A_STATE,
+		/** The node stands for a number and the value isn't one (#2595). No details. */
+		NOT_A_NUMBER,
+		/** The value is a number that the node's type doesn't have. Details: the type, such as Real[-50..150] with its unit. */
+		NOT_IN_TYPE,
 		/** An entity is of another type. Details: the entity, the type it should have. */
 		WRONG_TYPE,
 		/** The model has no such node. Details: the node. */
@@ -128,6 +135,10 @@ public final class FindingsLoad {
 			switch (reason) {
 			case NOT_A_STATE:
 				return observation + ": not one of its states";
+			case NOT_A_NUMBER:
+				return observation + ": not a number";
+			case NOT_IN_TYPE:
+				return observation + ": doesn't fit " + details.get(0);
 			case WRONG_TYPE:
 				return observation + ": " + details.get(0) + " isn't a " + details.get(1);
 			case NO_NODE:
@@ -278,6 +289,41 @@ public final class FindingsLoad {
 			load.before.putBack(); // also when it stopped halfway
 		}
 		return load;
+	}
+
+	/**
+	 * Finds the findings for which a file has more than one value. A knowledge base keeps one of them without a word (#3873).
+	 *
+	 * @param source   the file, as {@link KnowledgeBase#readFindings(File)} gave it
+	 * @param findings the findings of a model, with one for each node and entities
+	 * @return those with several values in the file, in the order given; each with these values, in the file's order and each once
+	 */
+	public static Map<RandomVariableFinding, List<String>> severalValues(FindingsFile source, Collection<RandomVariableFinding> findings) {
+		Map<String, ResidentNode> nodes = new HashMap<String, ResidentNode>();
+		for (RandomVariableFinding finding : findings) {
+			nodes.put(key(finding.getNode().getName()), finding.getNode());
+		}
+		// one pass over the lines and one over the findings: a file can have tens of thousands of each
+		Map<String, List<String>> values = new HashMap<String, List<String>>();
+		for (Statement statement : source.getStatements()) {
+			ResidentNode node = statement.getName() == null ? null : nodes.get(key(statement.getName()));
+			Statement line = node == null ? null : withNodesWords(statement, node);
+			if (line == null || line.getValue() == null) {
+				continue;
+			}
+			List<String> known = values.computeIfAbsent(key(line.getName(), line.getArguments()), any -> new ArrayList<String>(1));
+			if (known.stream().noneMatch(line.getValue()::equalsIgnoreCase)) {
+				known.add(line.getValue());
+			}
+		}
+		Map<RandomVariableFinding, List<String>> several = new LinkedHashMap<RandomVariableFinding, List<String>>();
+		for (RandomVariableFinding finding : findings) {
+			List<String> found = values.get(key(finding));
+			if (found != null && found.size() > 1) {
+				several.put(finding, found);
+			}
+		}
+		return several;
 	}
 
 	private void read(KnowledgeBase base, File file, FindingsFile source) throws UBIOException {
@@ -451,9 +497,13 @@ public final class FindingsLoad {
 		List<String> arguments = statement.getArguments();
 		String value = statement.getValue();
 		int wanted = node.getArgumentList().size();
-		if (node.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES && "true".equals(value) && arguments.size() == wanted + 1) {
+		boolean number = NumberFindings.isNumber(node);
+		if ((number || node.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES) && "true".equals(value) && arguments.size() == wanted + 1) {
 			value = arguments.get(wanted);
 			arguments = arguments.subList(0, wanted);
+		}
+		if (number && NumberEntity.read(value) != null) {
+			value = NumberEntity.read(value).getName(); // 28.40 is 28.4, so two such lines don't contradict each other
 		}
 		return new Statement(statement.getLine(), node.getName(), arguments, value);
 	}
@@ -475,6 +525,11 @@ public final class FindingsLoad {
 			}
 		}
 		String value = statement.getValue();
+		if (NumberFindings.isNumber(node)) {
+			NumberEntity number = NumberEntity.read(value);
+			return number == null ? problem(Reason.NOT_A_NUMBER, statement)
+					: NumberFindings.fits(node, number.getValue()) ? null : problem(Reason.NOT_IN_TYPE, statement, NumberFindings.typeOf(node));
+		}
 		ObjectEntity type = typeOfValue(node);
 		if (type != null) {
 			return fits(value, type) ? null : problem(Reason.WRONG_TYPE, statement, value, type.getName());
@@ -490,7 +545,7 @@ public final class FindingsLoad {
 
 	/** @return the type whose entities are the node's values; null if it has states */
 	private static ObjectEntity typeOfValue(ResidentNode node) {
-		if (node.getTypeOfStates() != IResidentNode.OBJECT_ENTITY || node.getPossibleValueLinkList().isEmpty()) {
+		if (node.getTypeOfStates() != IResidentNode.OBJECT_ENTITY || node.getPossibleValueLinkList().isEmpty()) { // a number has none
 			return null;
 		}
 		Entity state = node.getPossibleValueLinkList().get(0).getState();

@@ -20,6 +20,7 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 
@@ -242,7 +243,7 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		for (String ship : new String[] { "ST0", "ST1", "ST2", "ST3" }) {
 			age.addRandomVariableFinding(new RandomVariableFinding(age,
 					new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName(ship) },
-					mebn.getCategoricalStatesEntityContainer().createCategoricalEntity("70"), mebn));
+					NumberEntity.of(70), mebn));
 		}
 		assertEquals(4, age.getRandomVariableFindingList().size());
 		assertEquals(before, errors("Alarm", script));
