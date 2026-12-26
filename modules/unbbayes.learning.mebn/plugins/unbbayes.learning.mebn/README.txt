@@ -1,4 +1,4 @@
-MEBN Learning plug-in for UnBBayes - PREVIEW (release mebn-learning 0.4.0)
+MEBN Learning plug-in for UnBBayes - PREVIEW (release mebn-learning 0.5.0)
 
 This is a preview. It adds Tools > "MEBN Learning...", a window with two ways to learn:
 
@@ -16,8 +16,8 @@ needs uv.
 Needs:
 - UnBBayes 4.50.0 or later, with the MEBN plug-in 1.25.0 or later.
 - The mebn-learning program. Install it with uv or pipx:
-    uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl
-    pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl
+    uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.5.0/mebn_learning-0.5.0-py3-none-any.whl
+    pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.5.0/mebn_learning-0.5.0-py3-none-any.whl
   The plug-in first uses the one that its Install button got, then looks on
   the PATH.
 
