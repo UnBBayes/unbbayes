@@ -423,9 +423,9 @@ uma pergunta que precisava de uma condição assim parava com um erro interno, e
 - **Um modelo de uma versão anterior** pode ter condições em que falta uma parte. Quando você o abre, uma mensagem as lista, e `…`
   mostra cada lacuna. Escreva o que falta e salve o modelo. Até lá, uma pergunta que precisa de uma dessas condições para e diz
   qual é.
-- **Algumas entidades podem ficar de fora.** Quando uma condição tem uma variável cujas entidades o UnBBayes precisa procurar, a
-  busca pode deixar algumas de fora, sem aviso, se a condição tiver "=" junto com ∨, →, ↔ ou ¬. A resposta usa então menos pais do
-  que deveria. O MEBN 1.25.0 corrigirá isso ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
+- **O MEBN 1.24.0 pode deixar algumas entidades de fora.** Quando uma condição tem uma variável cujas entidades o UnBBayes precisa
+  procurar, a busca da 1.24.0 pode deixar algumas de fora, sem aviso, se a condição tiver "=" junto com ∨, →, ↔ ou ¬. A resposta usa
+  então menos pais do que deveria. O MEBN 1.25.0 encontra todas ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **Um estado chamado `Unknown` não pode ser comparado.** O nome tem um sentido próprio no PowerLoom, e por isso uma condição assim
   nunca é conhecida.
 - **Modelos PR-OWL 2** ainda podem perder partes de uma condição quando você os salva ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).

@@ -201,11 +201,11 @@ public class DneRangesTest {
 		assertEquals(-2500f, ((UtilityNode) network.getNode("Gain")).getProbabilityFunction().getValue(1), 0);
 	}
 
-	/** Without "probs", the table comes from "belief"; and an empty name gets one from UnBBayes. */
+	/** Without a table, the states are equally likely, whatever "belief" says (#4140); and an empty name gets one from UnBBayes. */
 	@Test
 	public void otherTablesAndNames() throws Exception {
 		for (String lines : new String[] { STATES + LEVELS, LEVELS + STATES, LEVELS }) {
-			ProbabilisticNetwork network = load(network(FALSE + lines + PARENTS + "belief = (0.5, 0.5);\n", false));
+			ProbabilisticNetwork network = load(network(FALSE + lines + PARENTS + "belief = (0.9, 0.1);\n", false));
 			assertEquals(2, network.getNode("Age").getStatesSize());
 			checkAnswers("belief", network);
 		}
