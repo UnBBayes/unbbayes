@@ -17,8 +17,10 @@ import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 
 /**
@@ -228,6 +230,29 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		accepts("Alarm", "case { any { st : Heat(st) > 30 } -> true; else -> false }");
 		String old = "if any st have ( Heat = true ) [ true = 1, false = 0 ] else [ true = 0, false = 1 ]";
 		assertTrue(LpdChecker.check(old, mebn.getDomainResidentNode("Alarm"), Arrays.<String>asList()).get(0).getMessage().contains("only a script that starts"));
+	}
+
+	/** With 70 in place of Age, 70 > 65 would be right, and the model would work with the finding and fail without it. */
+	@Test
+	public void aFindingDoesNotMakeAWrongScriptRight() throws Exception {
+		String script = "case { any { st : Age(st) > 65 } -> true; else -> false }";
+		ResidentNode age = mebn.getDomainResidentNode("Age"), alarm = mebn.getDomainResidentNode("Alarm");
+		String before = errors("Alarm", script);
+		assertTrue(before, before.contains("needs a limit at 66"));
+		for (String ship : new String[] { "ST0", "ST1", "ST2", "ST3" }) {
+			age.addRandomVariableFinding(new RandomVariableFinding(age,
+					new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName(ship) },
+					mebn.getCategoricalStatesEntityContainer().createCategoricalEntity("70"), mebn));
+		}
+		assertEquals(4, age.getRandomVariableFindingList().size());
+		assertEquals(before, errors("Alarm", script));
+		assertEquals("a question", before, Lpd2Compiler.check("lpd2 " + script, alarm).getErrors().get(0).getMessage());
+		try {
+			Compiler.getInstance(alarm).parse("lpd2 " + script);
+			fail("the compiler took it");
+		} catch (MEBNException e) {
+			assertEquals(before, e.getMessage());
+		}
 	}
 
 	// ---- until numbers are calculated

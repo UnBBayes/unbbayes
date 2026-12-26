@@ -115,8 +115,8 @@ time work too: `normal(mean: Temperature(s, tprev), sd: 1)`.
 **New in this release:** `bins`, the named distributions, and `sum`, `mean`, `min` and `max` over a set. They exist in the language, but
 nothing calculates them yet. `mode` and `noisy_or` stay for later.
 
-**A script is right or wrong whatever is observed.** MEBN checks it when the model is read, with no finding in mind, and refuses what Core would refuse
-then:
+**A script is right or wrong whatever is observed.** MEBN checks it in the table window, and when a question is asked, before any finding is
+used. It refuses what Core would refuse then:
 
 - a comparison with a number between the edges of `bins { … }`, such as `Age > 65` where 65 isn't an edge;
 - `=` or `!=` between a `Real` and a number, such as `Temperature(s) = 30`;
@@ -369,7 +369,8 @@ Core 4.53.0, which all parts need, is on Maven Central.
 | **F** | A guide page, a tutorial step and an example, in English and Portuguese | E | They are on `main` |
 
 - **B and D can be built at the same time.** MEBN Learning can start with C and D; it doesn't need E.
-- **The checks of section 2 belong to B:** a script that Core refuses without findings is refused when the model is read.
+- **The checks of section 2 belong to B:** a script that Core refuses without findings is refused in the table window, and when a question is
+  asked, before any finding is used. A model with a wrong script still opens, so that its author can repair it.
 - **The main test of C** builds random small models, writes each one's network a second time with **all** numbers as parents, and compares. Exact answers must
   agree within 0.000001. This tests the three rules and not only the examples.
     - The models have `Int` too, all of `>`, `>=`, `<` and `<=`, and findings exactly on a limit.
