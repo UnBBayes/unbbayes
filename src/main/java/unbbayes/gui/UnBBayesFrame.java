@@ -1184,7 +1184,7 @@ public class UnBBayesFrame extends JFrame {
 		}
 		setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
-			showSaveResult(saveModule((UnBBayesModule) selected, saveAs));
+			showSaveResult(saveModule((UnBBayesModule) selected, saveAs, false));
 		} finally {
 			setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		}
@@ -1217,11 +1217,12 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * Saves a window to its file, or to the one the user chooses. If that fails, the window keeps the file it had, so that
 	 * its title does not name a file that was never written and saving again asks again.
+	 * @param closes whether the window closes once it is saved
 	 * @return as {@link #writeModule(UnBBayesModule, File, List)}
 	 */
-	private String saveModule(UnBBayesModule module, boolean saveAs) {
+	private String saveModule(UnBBayesModule module, boolean saveAs, boolean closes) {
 		applyTypedText(module);
-		if (module instanceof NetworkWindow && !saveQuestions.savesWithMarks((NetworkWindow) module)) {
+		if (module instanceof NetworkWindow && !saveQuestions.savesWithMarks((NetworkWindow) module, closes)) {
 			return "";
 		}
 		File before = module.getFile();
@@ -1473,7 +1474,7 @@ public class UnBBayesFrame extends JFrame {
 			if (answer != 0) { // Cancel, Esc or the close button of the question
 				return false;
 			}
-			String problem = saveModule(module, notKept != null);
+			String problem = saveModule(module, notKept != null, true);
 			if (problem != null) {
 				showSaveResult(problem);
 				return false; // not saved, so the window stays
@@ -1537,7 +1538,7 @@ public class UnBBayesFrame extends JFrame {
 			for (QuitDialog.Line line : lines.values()) {
 				if (line.save) {
 					bringToFront(line.module);
-					String problem = saveModule(line.module, notKept(line.module) != null);
+					String problem = saveModule(line.module, notKept(line.module) != null, true);
 					if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
 						return false; // the user sees the place to correct now
 					}

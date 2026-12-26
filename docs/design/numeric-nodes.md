@@ -340,7 +340,7 @@ stays in the model and opens this place. In 4.x, *Compile* does the same. The va
 
 **While something is marked,** the network goes on with the lines that are right. If *Otherwise* is marked, or a text, it has the starting numbers of the scale until then, and there is no picture. *Compile* waits. Undoing the change above takes the marks away, and doing it again brings them back. The status line says which distributions need correcting, with **Show**.
 
-**A saved file has what the network has,** so marked lines and a text with a mistake aren't in it. *Save* and *Save as…* ask first (piece 4), and name for each node what the file gets: the lines that are left, starting numbers, the last numbers that were right, or the last state with the chance that is missing to 100 %. **Correct first** is the main button; it saves nothing and opens the place. After **Save anyway** the question comes again only when the marks have changed. Closing the window asks too, if only the marks aren't in the file. Quitting names such a window in its question, without a box to tick, because saving wouldn't keep the marks either; *Correct first* ends the quit. A text without *Enter* counts as typed in all three.
+**A saved file has what the network has,** so marked lines and a text with a mistake aren't in it. *Save* and *Save as…* ask first (piece 4), and name for each node what the file gets: the lines that are left, starting numbers, the last numbers that were right, or the last state with the chance that is missing to 100 %. **Correct first** is the main button; it saves nothing and opens the place. After **Save anyway** the question comes again only when the marks have changed, or when the window closes after saving. Closing the window asks too, if only the marks aren't in the file. Quitting names such a window in its question, without a box to tick, because saving wouldn't keep the marks either; then *Keep working* is the main button. *Correct first* ends the quit. A text without *Enter* counts as typed in all three.
 
 ## Where every function goes
 
@@ -566,12 +566,14 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Save what the network uses now? | Salvar o que a rede usa agora? |
 | A file can't keep lines or texts that still need correcting. It gets what the network uses now: | Um arquivo não guarda linhas nem textos que ainda precisam ser corrigidos. Ele recebe o que a rede usa agora: |
 | Temperature: without 2 of its 4 lines · Temperature: starting numbers, not yours · Temperature: the last numbers that were right | Temperatura: sem 2 das suas 4 linhas · Temperatura: números iniciais, não os seus · Temperatura: os últimos números que estavam certos |
-| Alarm: the missing chance goes to warning | Alarme: a chance que falta vai para aviso |
+| Alarm: the missing chance goes to its last state, warning | Alarme: a chance que falta vai para o último estado, aviso |
 | What you typed stays in this window until you close it. | O que você digitou fica nesta janela até você fechá-la. |
+| Then the window closes, and what needs correcting is lost. | Depois a janela fecha, e o que precisa ser corrigido se perde. |
 | Correct first · Save anyway | Corrigir antes · Salvar mesmo assim |
-| Close without these lines? | Fechar sem estas linhas? |
-| The file doesn't have the lines of Temperature that need correcting. | O arquivo não tem as linhas de Temperatura que precisam ser corrigidas. |
-| Correct them · Close anyway · Cancel | Corrigir · Fechar mesmo assim · Cancelar |
+| Close without correcting? | Fechar sem corrigir? |
+| What still needs correcting in Temperature isn't saved. A file can't keep it. | O que ainda precisa ser corrigido em Temperatura não está salvo. Um arquivo não guarda isso. |
+| Correct first · Close anyway · Cancel | Corrigir antes · Fechar mesmo assim · Cancelar |
+| Keep working · Quit anyway | Continuar trabalhando · Sair mesmo assim |
 | Two states of Faulty? can't have the same name, because the distribution of Temperature names them. | Dois estados de Defeito? não podem ter o mesmo nome, porque a distribuição de Temperatura usa os nomes deles. |
 | Alarm wasn't pasted: with the calculation steps of Temperature that its table was filled in for, the table of Load couldn't be calculated. | Alarme não foi colado: com os passos de cálculo de Temperatura para os quais a tabela dele foi preenchida, não dá para calcular a tabela de Carga. |
 | in Alarm, the different numbers for each value of Faulty?: their average stays | em Alarme, os números diferentes para cada valor de Defeito?: fica a média deles |

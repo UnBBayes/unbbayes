@@ -78,7 +78,7 @@ public class MarkedLinesTest {
 		CaseLines lines = CaseLines.ofStates(states, new double[] { 0.2, 0.3, 0.5 }, Collections.<Parent>emptyList(), Locale.ENGLISH);
 		List<String> two = states.subList(0, 2);
 		CaseLines typed = lines.withOwnStates(two, false);
-		assertEquals("Load: the missing chance goes to off", saved(typed, lines.withOwnStates(two, true), false));
+		assertEquals("Load: the missing chance goes to its last state, off", saved(typed, lines.withOwnStates(two, true), false));
 		assertEquals("Load: the last numbers that were right",
 				saved(typed.withChance(0, 1, "x"), lines.withOwnStates(two, true), false));
 	}

@@ -66,6 +66,8 @@ class QuitDialog extends JDialog {
 	private final JButton quit = new JButton();
 	private final JButton keepWorking;
 	private boolean quitting = false;
+	/** whether quitting loses something that can't be saved */
+	private boolean loses = false;
 
 	/**
 	 * Builds the dialog; it is not shown.
@@ -110,7 +112,7 @@ class QuitDialog extends JDialog {
 		content.add(scroll, BorderLayout.CENTER);
 		content.add(buttons, BorderLayout.SOUTH);
 		setContentPane(content);
-		getRootPane().setDefaultButton(quit);
+		getRootPane().setDefaultButton(loses ? keepWorking : quit); // Enter must not lose what no file has
 		getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
 				JComponent.WHEN_IN_FOCUSED_WINDOW);
 		pack();
@@ -140,6 +142,7 @@ class QuitDialog extends JDialog {
 
 		if (!line.canSave) {
 			line.save = false;
+			loses = true;
 			return;
 		}
 		String action = resource.getString(line.needsAnotherFile ? "closeSaveAs" : "quitSaveIt");
@@ -165,7 +168,7 @@ class QuitDialog extends JDialog {
 		for (JCheckBox check : checks) {
 			any |= check.isSelected();
 		}
-		quit.setText(resource.getString(any ? "quitSaveAndQuit" : "quitWithoutSaving"));
+		quit.setText(resource.getString(any ? "quitSaveAndQuit" : checks.isEmpty() ? "quitAnyway" : "quitWithoutSaving"));
 	}
 
 	/** Shows the question and waits. @return whether to quit, after saving the checked lines */

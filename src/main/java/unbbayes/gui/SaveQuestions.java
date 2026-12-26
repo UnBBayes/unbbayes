@@ -38,13 +38,14 @@ final class SaveQuestions {
 
 	/**
 	 * Asks before a file gets less than the user sees. After <i>Save anyway</i> the question comes again only when what is marked
-	 * has changed.
+	 * has changed, or when the window closes after saving, because then it is lost.
+	 * @param closes whether the window closes once it is saved
 	 * @return whether to save; if not, the first place to correct is shown
 	 */
-	boolean savesWithMarks(NetworkWindow window) {
+	boolean savesWithMarks(NetworkWindow window, boolean closes) {
 		correcting = false;
 		List<MarkedLines> marked = window.getMarkedLines();
-		if (marked.isEmpty() || isSame(marked, savedAnyway.get(window))) {
+		if (marked.isEmpty() || !closes && isSame(marked, savedAnyway.get(window))) {
 			return true;
 		}
 		StringBuilder message = new StringBuilder(resource.getString("saveMarked")).append("\n\n");
@@ -54,7 +55,7 @@ final class SaveQuestions {
 		if (marked.size() > NAMED) {
 			message.append("    ").append(GraphPane.text("pasteMore", marked.size() - NAMED)).append('\n');
 		}
-		message.append('\n').append(resource.getString("saveMarkedStays"));
+		message.append('\n').append(resource.getString(closes ? "saveMarkedLost" : "saveMarkedStays"));
 		// Esc and the button that closes the question save nothing, but only the button goes to the place
 		int answer = ask("saveMarkedTitle", message.toString(), "saveCorrectFirst", "saveAnyway");
 		if (answer == 0) {
@@ -80,14 +81,14 @@ final class SaveQuestions {
 		if (lacks == null) {
 			return true;
 		}
-		int answer = ask("closeMarkedTitle", lacks, "closeMarkedCorrect", "closeAnyway", "closeCancel");
+		int answer = ask("closeMarkedTitle", lacks, "saveCorrectFirst", "closeAnyway", "closeCancel");
 		if (answer == 0) {
 			window.showMarkedLines();
 		}
 		return answer == 1;
 	}
 
-	/** @return a sentence about the marked lines, which no file has; null if nothing is marked */
+	/** @return a sentence about what is marked, which no file has; null if nothing is marked */
 	String getWhatFileLacks(NetworkWindow window) {
 		List<MarkedLines> marked = window.getMarkedLines();
 		return marked.isEmpty() ? null

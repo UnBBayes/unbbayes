@@ -500,7 +500,7 @@ public class UnsavedChangesTest {
 
 			FutureTask<Boolean> closing = close(window);
 			JDialog close = question("closeMarkedTitle");
-			assertEquals("The file doesn't have the lines of Load that need correcting.", message(close));
+			assertEquals("What still needs correcting in Load isn't saved. A file can't keep it.", message(close));
 			press(close, "closeCancel");
 			assertFalse(result(closing));
 			closing = close(window);
@@ -516,15 +516,17 @@ public class UnsavedChangesTest {
 			NetworkWindow window = openNumber("n.net");
 			type(window, "SECOND", "-5");
 			FutureTask<Boolean> closing = close(window);
-			press(question("closeMarkedTitle"), "closeMarkedCorrect");
+			press(question("closeMarkedTitle"), "saveCorrectFirst");
 			assertFalse(result(closing));
 			assertEquals("Load", onEdt(() -> window.getTableOwner().getName()));
 
 			FutureTask<Boolean> quitting = quit();
 			JDialog quit = quitQuestion(JTextArea.class);
-			assertEquals("[The file doesn't have the lines of Load that need correcting.]", messages(quit).toString());
+			assertEquals("[What still needs correcting in Load isn't saved. A file can't keep it.]", messages(quit).toString());
 			assertTrue("nothing to save", onEdt(() -> all(quit, JCheckBox.class, new ArrayList<>())).isEmpty());
-			press(quit, "quitWithoutSaving");
+			assertEquals("Enter keeps the text", TEXT.getString("quitKeepWorking"),
+					onEdt(() -> quit.getRootPane().getDefaultButton().getText()));
+			press(quit, "quitAnyway");
 			assertTrue(result(quitting));
 		});
 	}
@@ -547,6 +549,46 @@ public class UnsavedChangesTest {
 			press(question("closeQuestionTitle"), "closeSave");
 			press(question("saveMarkedTitle"), "saveAnyway");
 			assertTrue(result(closing));
+		});
+	}
+
+	/** Save anyway is remembered only while the window stays: closing or quitting after it loses what is marked, so it asks again. */
+	@Test(timeout = 120000)
+	public void closingAsksAgainAfterSaveAnyway() throws Exception {
+		withNumbers(() -> {
+			NetworkWindow window = openNumber("n.net");
+			type(window, "SECOND", "-5");
+			save(false);
+			press(question("saveMarkedTitle"), "saveAnyway");
+			saved();
+			change(window);
+
+			FutureTask<Boolean> quitting = quit();
+			press(quitQuestion(), "quitSaveAndQuit");
+			press(question("saveMarkedTitle"), "saveCorrectFirst");
+			assertFalse(result(quitting));
+
+			FutureTask<Boolean> closing = close(window);
+			press(question("closeQuestionTitle"), "closeSave");
+			JDialog question = question("saveMarkedTitle");
+			assertTrue(message(question), message(question).endsWith("\n\nThen the window closes, and what needs correcting is lost."));
+			press(question, "saveAnyway");
+			assertTrue(result(closing));
+		});
+	}
+
+	/** One window can be saved and another one has only something marked: Enter still keeps working. */
+	@Test(timeout = 120000)
+	public void quittingWithBothKindsKeepsWorkingOnEnter() throws Exception {
+		withNumbers(() -> {
+			type(openNumber("n.net"), "SECOND", "-5");
+			change(open("a.net"));
+			FutureTask<Boolean> quitting = quit();
+			JDialog quit = quitQuestion();
+			assertEquals(1, onEdt(() -> all(quit, JCheckBox.class, new ArrayList<>())).size());
+			assertEquals(TEXT.getString("quitKeepWorking"), onEdt(() -> quit.getRootPane().getDefaultButton().getText()));
+			press(quit, "quitKeepWorking");
+			assertFalse(result(quitting));
 		});
 	}
 
