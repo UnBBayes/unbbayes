@@ -1006,7 +1006,8 @@ public class TheoryExporter {
 			addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
 			// The same condition again, on purpose (#4050). When the entity has no finding for its relation, UnBBayes averages over every hub
 			// if one condition alone gives the hub, and uses the default distribution, here false, if there are two. False is the learner's
-			// answer for an entity with no related instance. With a finding, the second condition changes nothing
+			// answer for an entity with no related instance. With a finding, the second condition changes nothing. It is right only while a
+			// missing finding means that there is no link: for a link that can be uncertain, the average is the right answer, with one condition
 			addEqualToContext(mebn, mfrag, name, 1, h, residentOf(mebn, shape.fkA), x);
 		}
 		addInput(mebn, mfrag, node, hubCount, h, name + "_hub");

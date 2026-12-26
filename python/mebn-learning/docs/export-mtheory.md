@@ -216,7 +216,8 @@ and the error says why and what to do.
   exported script is right, the compiled table has `[0.5, 0.5]` where the learner has `[0.9, 0.1]`). The copy is listed in the export
   report as "added by the exporter, deterministic, not learned" and adds one node per entity. Cost, measured on the h9-01 case with the structure (`SameParentCaseTest`): the one affected query went from 9 to 11 SSBN nodes and 4 to 6 cliques, the largest clique stayed at 729 cells. It is the default export, behind no option (the plain export gives a wrong answer without saying so). Why: UnBBayes issue [#2086](https://github.com/UnBBayes/unbbayes/issues/2086); the copy comes out once the engine is fixed and released.
 * **A missing relation counts as "no related rows" only for the aggregators** (#4050, since 0.4.0). `ANY` and `MODE` over the rows of a hub then have
-  their value for no related row, in the count form as in the direct one. The feature's MFrag has the condition that gives the hub twice for this: with one alone,
+  their value for no related row, in the count form as in the direct one. `MODE` has a node of its own that
+  already does this. For `ANY` in the count form, the feature's MFrag has the condition that gives the hub twice: with one alone,
   UnBBayes averages over every hub; with two, it uses the default distribution when the relation has no finding. With a finding, both name the same hub.
   A file exported by 0.3 or earlier averages until it is exported again. A value of the hub itself is still an average (next point), and a value two relations away
   gives a fixed answer, the last row of its table.
