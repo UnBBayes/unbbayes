@@ -21,6 +21,8 @@ decisions that are still open give right numbers, so **some of their answers cha
   expected utilities. They could be wrong before, also without a message.
 - **New probabilities on a node** (*Use soft evidence instead of likelihood evidence*): with several such nodes, or with
   other evidence added later, the answers change. The nodes now end on the numbers you typed.
+- **Netica files (`.dne`) with number ranges:** if a node has names for its states and also ranges (`levels`), open the
+  file again and look at the nodes below it. Their answers could be wrong before, without a message (#4118).
 - **Files saved after likelihood evidence:** look for nodes named `V_…` and delete them. Earlier versions could write them
   into the file (#3972).
 - **Java programs that compile the same network again** after likelihood evidence: check their answers (#3967).
@@ -47,6 +49,9 @@ decisions that are still open give right numbers, so **some of their answers cha
 - **Influence diagrams with several decisions** (#3531, #3528, #3520, #3490, #3488). A utility could be left out, an
   impossible option could look like the best one, and the probabilities of a node could add up to less than 100 %. When a
   number can't be right yet, the window shows `?` and says what to do.
+- **Netica files whose nodes have names and number ranges** open with the right states (#4118). Each state was added
+  twice, and the nodes below could show wrong answers. A message now says that the ranges are left out, and another one
+  names evidence in the file that UnBBayes doesn't read.
 - **You can rule out one option of a decision** and leave the others open (#3675). A utility with no connection to a decision
   counts now (#3491).
 - **New probabilities on several nodes** end on the numbers you typed, also after other evidence changes (#3494, #3804). If

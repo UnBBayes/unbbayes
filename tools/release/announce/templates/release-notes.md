@@ -7,6 +7,7 @@
 
 - **Influence diagrams:** with several decisions, or with evidence while a decision is open, compile again and look at the expected utilities. They could be wrong before, also without a message.
 - **New probabilities on a node** (*Use soft evidence instead of likelihood evidence*): with several such nodes, or with other evidence added later, the answers change. The nodes now end on the numbers you typed.
+- **Netica files (`.dne`) with number ranges:** if a node has names for its states and also ranges (`levels`), open the file again and look at the nodes below it. Their answers could be wrong before, without a message (#4118).
 - **Files saved after likelihood evidence:** look for nodes named `V_…` and delete them. Earlier versions could write them into the file (#3972).
 - **Java programs that compile the same network again** after likelihood evidence: check their answers (#3967).
 
@@ -36,6 +37,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 ## Fixed
 
 - **Influence diagrams with several decisions** (#3531, #3528, #3520, #3490, #3488). A utility could be left out, an impossible option could look like the best one, and the probabilities of a node could add up to less than 100 %. When a number can't be right yet, the window shows `?` and says what to do.
+- **Netica files whose nodes have names and number ranges** open with the right states (#4118). Each state was added twice, and the nodes below could show wrong answers. A message now says that the ranges are left out, and another one names evidence in the file that UnBBayes doesn't read.
 - **You can rule out one option of a decision** and leave the others open (#3675). A utility with no connection to a decision counts now (#3491).
 - **New probabilities on several nodes** end on the numbers you typed, also after other evidence changes (#3494, #3804). If no probabilities fit all of them, a message names them.
 - **Adding or removing a state or an option** keeps the numbers in the tables below (#4015).
@@ -80,6 +82,7 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 
 - **Diagramas de influência:** com várias decisões, ou com evidências enquanto uma decisão está em aberto, compile de novo e veja as utilidades esperadas. Antes elas podiam estar erradas, também sem nenhuma mensagem.
 - **Novas probabilidades em um nó** (*Use soft evidence instead of likelihood evidence*): com vários nós assim, ou com outra evidência informada depois, as respostas mudam. Os nós agora terminam nos números que você digitou.
+- **Arquivos do Netica (`.dne`) com faixas de números:** se um nó tem nomes para os estados e também faixas (`levels`), abra o arquivo de novo e veja os nós abaixo dele. Antes, as respostas deles podiam estar erradas, sem nenhuma mensagem (#4118).
 - **Arquivos salvos depois de uma evidência de verossimilhança:** procure nós com nome `V_…` e exclua-os. As versões anteriores podiam gravá-los no arquivo (#3972).
 - **Programas Java que compilam a mesma rede de novo** depois de uma evidência de verossimilhança: confira as respostas (#3967).
 

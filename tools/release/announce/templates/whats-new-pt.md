@@ -21,6 +21,9 @@ influência com decisões ainda em aberto dão os números certos, e por isso **
   veja as utilidades esperadas. Antes elas podiam estar erradas, também sem nenhuma mensagem.
 - **Novas probabilidades em um nó** (*Use soft evidence instead of likelihood evidence*): com vários nós assim, ou com outra
   evidência informada depois, as respostas mudam. Os nós agora terminam nos números que você digitou.
+- **Arquivos do Netica (`.dne`) com faixas de números:** se um nó tem nomes para os estados e também faixas (`levels`),
+  abra o arquivo de novo e veja os nós abaixo dele. Antes, as respostas deles podiam estar erradas, sem nenhuma mensagem
+  (#4118).
 - **Arquivos salvos depois de uma evidência de verossimilhança:** procure nós com nome `V_…` e exclua-os. As versões
   anteriores podiam gravá-los no arquivo (#3972).
 - **Programas Java que compilam a mesma rede de novo** depois de uma evidência de verossimilhança: confira as respostas
@@ -47,6 +50,9 @@ influência com decisões ainda em aberto dão os números certos, e por isso **
 - **Diagramas de influência com várias decisões** (#3531, #3528, #3520, #3490, #3488). Uma utilidade podia ficar de fora, uma
   opção impossível podia parecer a melhor, e as probabilidades de um nó podiam somar menos de 100%. Quando um número ainda não
   pode estar certo, a janela mostra `?` e diz o que fazer.
+- **Arquivos do Netica cujos nós têm nomes e faixas de números** abrem com os estados certos (#4118). Cada estado entrava
+  duas vezes, e os nós abaixo podiam mostrar respostas erradas. Uma mensagem agora diz que as faixas ficam de fora, e
+  outra diz em quais nós o arquivo tem evidências que o UnBBayes não lê.
 - **Você pode descartar uma opção de uma decisão** e deixar as outras em aberto (#3675). Uma utilidade sem ligação com uma
   decisão agora conta (#3491).
 - **Novas probabilidades em vários nós** terminam nos números que você digitou, também depois que outra evidência muda (#3494,
