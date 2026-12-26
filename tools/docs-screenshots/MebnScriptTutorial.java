@@ -65,7 +65,7 @@ public final class MebnScriptTutorial {
 	}
 
 	/** @return the first button under {@code root} whose tooltip is one of these, one for each language */
-	private static AbstractButton withTip(Container root, String... tips) {
+	static AbstractButton withTip(Container root, String... tips) {
 		StringBuilder seen = new StringBuilder();
 		for (AbstractButton b : MebnTutorial.buttons(root)) {
 			for (String tip : tips) {
