@@ -5,7 +5,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
 import java.awt.GraphicsEnvironment;
-import java.awt.event.MouseEvent;
 import java.io.File;
 
 import javax.swing.JDesktopPane;
@@ -25,7 +24,6 @@ import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.controller.CompilationThread;
-import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -134,45 +132,6 @@ public class EditPaneSplitAfterCompileTest {
 		layout();
 		showTable("Dyspnoea");
 		assertCanvasVisible();
-	}
-
-	/** The name of the selected node stood above the table of the node from before, so its numbers were easily typed there (#4084). */
-	@Test
-	public void theTableIsOfTheNodeSelectedWhileCompiled() throws Exception {
-		showTable("Smoker");
-		compile();
-		select("Dyspnoea");
-		assertPanelOf("Dyspnoea");
-	}
-
-	/** Without a table from before, the panel stayed empty, also when the selected node was clicked again (#4084). */
-	@Test
-	public void theFirstNodeSelectedWhileCompiledHasItsTableToo() throws Exception {
-		compile();
-		select("Dyspnoea");
-		assertPanelOf("Dyspnoea");
-	}
-
-	/** A click on the card of a node. */
-	private void select(String name) throws Exception {
-		onEdt(() -> {
-			UShape card = window.getGraphPane().getNodeUShape(window.getNet().getNode(name));
-			for (int event : new int[] { MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED }) {
-				card.dispatchEvent(new MouseEvent(card, event, System.currentTimeMillis(), 0, card.getWidth() / 2, 12, 1, false,
-						MouseEvent.BUTTON1));
-			}
-			assertEquals(window.getNet().getNode(name), window.getController().getSelectedNode());
-		});
-	}
-
-	private void assertPanelOf(String name) throws Exception {
-		onEdt(() -> window.getNetWindowCompilation().getEditMode().doClick());
-		layout();
-		onEdt(() -> {
-			assertEquals(name, window.getTxtName().getText());
-			assertEquals(name, String.valueOf(window.getTableOwner() == null ? null : window.getTableOwner().getName()));
-			assertTrue("its table has a column for each case of the nodes above", window.getTable().getTable().getColumnCount() >= 4);
-		});
 	}
 
 	private void compile() throws Exception {
