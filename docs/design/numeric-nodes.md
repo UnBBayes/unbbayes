@@ -133,6 +133,14 @@ Three ways, with a sentence that says what each one means:
 Each line adds up to 100 %, and typing works as in Core's table: with two states the other one fills in. **Add a limit** splits the
 last step and copies its chances, so nothing changes until a number is typed.
 
+- **The names of the states** stand above the chances. Typing there renames a state (it looks like a field under the mouse and with the focus), and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
+- **With two states,** the other one gets the rest. With more, a line that doesn't add up is marked: *This line adds up to 110%, not 100%.*
+- **A limit** must be above the one before it. One outside the scale is right, but does nothing, and a sentence says so. That happens when the number above gets another scale, for example. **Add a limit** is off when no value is left for one. For whole numbers, *between* counts both ends.
+- **Other nodes above** go under *When*, and each case has its own limits. **Add a case** is there only if such a node exists.
+- **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side, and the sentence below says it for that line. A limit outside the picture stands at that edge with an arrow: *150 →*.
+- **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you. Then no part of the switch is selected, *By limits* is off, and *My own table* asks first.
+- **When a node above goes away,** the lines that name it stay, marked, as for a number.
+
 ![By a curve, from two points](../assets/design/numeric-nodes/light/03-formula.png#only-light)
 ![By a curve, from two points](../assets/design/numeric-nodes/dark/03-formula.png#only-dark)
 
@@ -150,6 +158,10 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 - **From text back to points:** the two forms above, and `bernoulli(logistic(…))` for states called *true* and *false*, with one number and a slope that isn't 0. Any other text stays a text.
 
 **My own table** fixes the steps of the number above it. The title line says so: *Temperature keeps these 8 steps while this table is here.*
+
+- **From limits to a table and back** no chance changes: the table starts with the numbers of the lines, and columns with the same numbers become one line again. Only a formula asks first, because a table can't bring it back.
+- **By limits is off** when the table changes with more than one number, when a column doesn't add up to 1, or when it would need more than 40 lines. Its tooltip says which.
+- **A table that is the same for every value** keeps no steps. It opens as one line with *any value*.
 
 ## Beliefs
 
@@ -455,9 +467,28 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | These are starting numbers. They follow the lowest and the highest until you type your own. | Estes são números iniciais. Eles acompanham o mínimo e o máximo até você digitar os seus. |
 | ✓ Kept between 0 and 200 °C | ✓ Mantida entre 0 e 200 °C |
 | By limits · By a curve · My own table | Por limites · Por uma curva · Minha própria tabela |
-| The chances change at a value of Temperature. | As chances mudam em um valor da Temperatura. |
+| The chances change at a value of Temperature. | As chances mudam em um valor de Temperatura. |
 | The chance grows little by little with Temperature. | A chance cresce aos poucos com a Temperatura. |
 | below · from 90 °C up · any value · Add a limit | abaixo de · de 90 °C para cima · qualquer valor · Adicionar um limite |
+| ✓ Every line adds up to 100% | ✓ Cada linha soma 100% |
+| 80 to · Remove this limit · Remove this case | 80 a · Remover este limite · Remover este caso |
+| How the chances are given · How likely each state is · Where the chances change | Como as chances são dadas · Quão provável é cada estado · Onde as chances mudam |
+| Name of the state. Type to change it. | Nome do estado. Digite para alterá-lo. |
+| The last value that counts | O último valor que conta |
+| A chance is from 0% to 100%. · This line adds up to 110%, not 100%. | Uma chance vai de 0% a 100%. · Esta linha soma 110%, e não 100%. |
+| No value is left for another limit here. | Não sobra valor para mais um limite aqui. |
+| This limit must be above the one before it. | Este limite precisa ser maior que o anterior. |
+| Temperature goes from 0 to 200 °C, so this limit changes nothing. | Temperatura vai de 0 a 200 °C, então este limite não muda nada. |
+| This table changes with more than one number. Lines with limits would be harder to read. | Esta tabela muda com mais de um número. Linhas com limites seriam mais difíceis de ler. |
+| Each column must add up to 1 first. · This table would need more than 40 lines. | Primeiro, cada coluna precisa somar 1. · Esta tabela precisaria de mais de 40 linhas. |
+| Temperature keeps these 8 steps while this table is here. | Temperatura mantém estes 8 passos enquanto esta tabela existir. |
+| Temperature and Load keep their steps while this table is here. | Temperatura e Carga mantêm seus passos enquanto esta tabela existir. |
+| Change the table of Alarm by hand? · Keep the formula | Alterar a tabela de Alarme à mão? · Manter a fórmula |
+| Its formula goes away. The table keeps the numbers that the formula gave. Undo brings the formula back. | A fórmula dela é apagada. A tabela mantém os números que a fórmula deu. Desfazer traz a fórmula de volta. |
+| The lines are off, because they can't show a formula for the chances. | As linhas estão desligadas, porque não podem mostrar uma fórmula para as chances. |
+| Otherwise, 80 to 90 °C: warning is most likely | Senão, 80 a 90 °C: o mais provável é aviso |
+| Lines can't show a formula for the chances. | As linhas não podem mostrar uma fórmula para as chances. |
+| Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
 | The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C. | A média é 72,4 °C. Em 9 de cada 10 casos, fica entre 56 e 95 °C. |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
@@ -482,6 +513,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
 | part of 3 cases | parte de 3 casos |
 | is · is not · below · from … up · between … and | é · não é · abaixo de · de … para cima · entre … e |
+| The last value that counts | O último valor que conta |
 | Add a condition · Done · Remove this line · Remove this condition | Adicionar uma condição · Pronto · Remover esta linha · Remover esta condição |
 | Load below 50 kW · Load from 50 kW up · Load between 20 and 50 kW | Carga abaixo de 50 kW · Carga de 50 kW para cima · Carga entre 20 e 50 kW |
 | Laod isn't a node that Temperature depends on. A formula can use: Load. Compiling waits until it is right. | Temperatura não depende de um nó chamado Crga. Uma fórmula pode usar: Carga. A compilação espera até ela estar certa. |
@@ -531,7 +563,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | 14.125 can be read in two ways. Type 14.1250 or 14125. | 14.125 pode ser lido de duas formas. Digite 14.1250 ou 14125. |
 | The lowest value must be below the highest. · The standard deviation must be above 0. | O valor mínimo deve ser menor que o máximo. · O desvio padrão deve ser maior que 0. |
 | The first number must be the smaller one. · This number can't be below the lowest or above the highest. | O primeiro número deve ser o menor. · Este número não pode ficar abaixo do mínimo nem acima do máximo. |
-| Wear isn't used yet. · Not used yet: Wear, Age. | Desgaste ainda não é usado. · Ainda não são usados: Desgaste, Idade. |
+| Wear isn't used yet. · Not used yet: Wear, Age. | Ainda sem uso: Desgaste. · Ainda sem uso: Desgaste, Idade. |
 | Load isn't a node that Temperature depends on. Compiling waits until this is right. | Temperatura não depende de um nó chamado Carga. A compilação espera até isso estar certo. |
 | Your text stays here, but it isn't used yet. Compiling waits until it is right. | Seu texto fica aqui, mas ainda não é usado. A compilação espera até ele estar certo. |
 | As text · As lines · The distribution as text | Como texto · Como linhas · A distribuição como texto |
@@ -646,7 +678,7 @@ classDiagram
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
 - **`NumberEditing` is between them in the window of 4.x:** it decides what is asked and refused, and keeps a wrong text with its node. `NumberOrStates` changes states to a number and back. Text that was typed and not applied yet is applied before another node is shown, and before *Compile*, *Undo* and *Save*.
 - **A child with its own table,** when the node above changes from states to a number or back: its columns don't fit the new values, so it keeps their average, the same for all. The question names it if the columns differ.
-- **A child with states whose distribution names the node** has no lines to mark until piece 3. Until then the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it. The same holds without the start-up setting.
+- **A child with states whose distribution names the node** has marked lines too, as a number has. Without the start-up setting, the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it.
 - **1,000 or 1.000** is refused where that sign separates thousands, because it could be 1 or 1000.
 - **The old form** (`ContinuousNormalDistributionPane`) stays for old nodes and for those of Naive Bayes.
 

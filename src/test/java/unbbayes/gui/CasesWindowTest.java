@@ -266,6 +266,34 @@ public class CasesWindowTest {
 		assertTrue(distribution(), distribution().contains("Load * 2"));
 	}
 
+	/** Found at the gate: the button first takes over what is being typed, and that may be right already. */
+	@Test
+	public void theButtonDoesNotReplaceWhatWasJustTyped() {
+		JTable table = open();
+		table.setValueAt("Lod * 2", 5, 3);
+		AbstractButton use = (AbstractButton) find("casesCorrect");
+		assertTrue(table.editCellAt(5, 3));
+		((JTextField) table.getEditorComponent()).setText("Load * 3");
+		use.doClick();
+		assertEquals("Load * 3", table.getValueAt(5, 3));
+		assertEquals("12 cases, all filled in", text("casesState"));
+		assertTrue(distribution(), distribution().contains("Load * 3"));
+	}
+
+	/** With the mouse, the cell loses the focus before the click arrives. */
+	@Test
+	public void theButtonHasNothingToDoAfterTheTextIsRight() {
+		JTable table = open();
+		table.setValueAt("Lod * 2", 5, 3);
+		AbstractButton use = (AbstractButton) find("casesCorrect");
+		table.setValueAt("Load * 3", 5, 3);
+		String right = distribution();
+		for (java.awt.event.ActionListener each : use.getActionListeners()) {
+			each.actionPerformed(new java.awt.event.ActionEvent(use, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+		}
+		assertEquals(right, distribution());
+	}
+
 	/** Nothing in it is written wrong, but no spread can be below zero. */
 	@Test
 	public void whatTheNetworkRefusesIsSaid() {
