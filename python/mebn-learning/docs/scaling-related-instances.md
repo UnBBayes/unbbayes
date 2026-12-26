@@ -134,7 +134,7 @@ How to read it:
 
 * **The times can't be compared across the columns.** The table's is a whole question to UnBBayes, building the table included. The chains' is
   only the compiling of a finished network; a real chain would also have to be built.
-* **The sizes are for a `MODE` parent alone.** Each other parent of the same node multiplies the *table* by its number of states. In a chain it
+* **The sizes are for a `MODE` parent alone** (this point and the next are reasoned, not measured). Each other parent of the same node multiplies the *table* by its number of states. In a chain it
   only enters the last step. A variable that all the rows depend on multiplies the chain's cliques, too.
 * **A known value costs a chain almost nothing,** because it only adds to a count. In the table a known row still takes its full place.
 * The times are from an Apple M5 Max; the sizes are the same everywhere.
@@ -150,5 +150,5 @@ To measure again: `mvn test -f modules/pom.xml -pl unbbayes.learning.mebn -am -D
   no chain for it: the chain option is for a Boolean OR, and a count is not a Boolean OR, and (c) for r > 2 the script is a comparison
   of r counts per state. An exact `MODE` for r = 2 up to about 20 instances is possible (the "MODE" rows); beyond that it is not.
 * **What would change it.** A function plug-in for UnBBayes' compiler (a `MODE` over the instances computed without tabulating them), or a
-  counting helper chain (a node per instance that adds a count, with a bounded count). The chain has been measured since, for 0.4.0, but UnBBayes doesn't have it: see the section above. `MODE` is not in the
-  hypotheses H1 to H9 as supported, so nothing blocks 0.2.0.
+  counting helper chain (a node per instance that adds a count, with a bounded count). The chain's size has been measured since, for 0.4.0,
+  but UnBBayes doesn't have it yet: see the section above. `MODE` is not in the hypotheses H1 to H9 as supported, so nothing blocks 0.2.0.
