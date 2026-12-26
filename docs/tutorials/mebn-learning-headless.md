@@ -25,7 +25,7 @@ Clone the release's tag, not `main`: `setup-java` downloads the jar of the versi
 versions have one. Git's note about a "detached HEAD" is normal.
 
 ```sh
-git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.1 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
 ```
 
@@ -57,7 +57,7 @@ TimeStep: 2, which gives 2 rows
 ```
 
 So two of the original's eight arcs can't be found, however much data there is: the learner has no way to express them. The report in step 3 compares the
-other six. The rows are those of the tables that the run will draw. [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#before-a-run) explains each reason.
+other six. The rows are those of the tables that the run will draw. [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/e2e.md#before-a-run) explains each reason.
 
 ## 1. Run the cycle
 
@@ -85,7 +85,7 @@ uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/Veh
 ```
 
 It keeps the steps that were finished and goes on from there, and the results are the same as without the stop. The inputs, the seed and the options have to
-be the same, otherwise it says what differs and stops ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md#going-on-after-a-stop)).
+be the same, otherwise it says what differs and stops ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/e2e.md#going-on-after-a-stop)).
 
 ## 2. What it made
 
@@ -194,7 +194,7 @@ ObjectType of o1: 4.2% apart with only the links known, 5.9% apart with 4 values
 
 With only the links known, this is the question about `o1` in step 3. Then both are also told four values that the run drew: the terrain and the weather
 of the object's region, and the two things that the report about it says. One is *Tracked*, and both MTheories agree: 98% in the original, 93% in the learned one.
-`both.json` has the four values and all the answers ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask-both.md)).
+`both.json` has the four values and all the answers ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/ask-both.md)).
 
 The state names in the file are the learned ones (`Region__TerrainType_s0` and so on); `learned/data/labels.json`
 gives their original names in the same order.
@@ -202,8 +202,8 @@ gives their original names in the same order.
 ## 5. Your own MTheory
 
 Give `e2e` another MTheory and a population for it. The population names each entity type's instances and gives
-the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/sampling.md)
-has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/e2e.md) every
+the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/sampling.md)
+has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/e2e.md) every
 option and exit code. Keep the population small at first: the questions ground the whole MTheory on it.
 
 ## Next steps

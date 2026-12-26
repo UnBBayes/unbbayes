@@ -20,7 +20,7 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 - UnBBayes' repository at the tag of this release, which has the program and the example's tables. Git's note about a "detached HEAD" is normal:
 
 ```text
-git clone --depth 1 --branch mebn-learning-v0.3.0 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.3.1 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes/python/mebn-learning
 ```
 
@@ -288,7 +288,7 @@ Nothing was learned or written.
 ```
 
 A column may depend on at most 2 others, its *parents*, unless you allow 3 with `--max-parents 3`. The time and the memory are those of your computer. The
-program also asks you before it learns when it would take more than 10 minutes or half of the memory ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/estimate.md)).
+program also asks you before it learns when it would take more than 10 minutes or half of the memory ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/estimate.md)).
 
 **Did it stop before the end?** After Ctrl+C, a crash or a restart, give the same command again with `--continue`:
 
@@ -465,7 +465,7 @@ flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated e
 
 With rain, its chance of being late goes from 33% to 66%. Your tables don't change. This is what the model expects of a flight with rain, not proof that
 the rain causes the delay. With `null` as the `state_number`, the model answers as if the value were unknown
-([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md#what-if)).
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/ask.md#what-if)).
 
 ??? info "The warning about Ask in import-report.md"
     The report of step 4 says that Ask may not be able to answer questions that use `carrier`, because one plane has 13 flights.
@@ -483,6 +483,6 @@ the rain causes the delay. With `null` as the `state_number`, the model answers 
    the same ones.
 
 More about each step:
-[your tables](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/own-data.md),
-[learning and the report](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/learn-data.md) and
-[asking](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.0/python/mebn-learning/docs/ask.md).
+[your tables](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/own-data.md),
+[learning and the report](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/learn-data.md) and
+[asking](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/ask.md).
