@@ -20,6 +20,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * A Netica node with names for its states and also number ranges ({@code levels}): it got its states twice, and a node below it
@@ -184,6 +185,22 @@ public class DneRangesTest {
 		}
 	}
 
+	/** In tables too, where such a number was refused; but in quotation marks a "+" was always read right. */
+	@Test
+	public void tablesWithAPlus() throws Exception {
+		ProbabilisticNetwork network = load(network(FALSE + STATES + "title = \"1e+006 + more\";\n" + TABLE, false)
+				.replace("(1.0, 0.0,", "(1e+00, 0.0e+000,").replace("(yes, no)", "(yes, no);\nstatetitles = (\"a+b\", \"no + no\")"));
+		checkAnswers("probabilities", network);
+		assertEquals("1e+006 + more", network.getNode("Age").getDescription());
+		assertEquals("a+b", network.getNode("Works").getStateAt(0));
+		assertEquals("no + no", network.getNode("Works").getStateAt(1));
+
+		network = load("// ~->[DNET-1]->~\nbnet shop {\nnode Age {\nkind = DECISION;\ndiscrete = TRUE;\n" + STATES + PARENTS
+				+ "};\nnode Gain {\nkind = UTILITY;\n" + FALSE + "parents = (Age);\nfunctable = (1e+006, -2.5e+003);\n};\n};\n");
+		assertEquals(1e6f, ((UtilityNode) network.getNode("Gain")).getProbabilityFunction().getValue(0), 0);
+		assertEquals(-2500f, ((UtilityNode) network.getNode("Gain")).getProbabilityFunction().getValue(1), 0);
+	}
+
 	/** Without "probs", the table comes from "belief"; and an empty name gets one from UnBBayes. */
 	@Test
 	public void otherTablesAndNames() throws Exception {
@@ -222,6 +239,8 @@ public class DneRangesTest {
 				+ " does not write it.",
 				"O arquivo tem evidência para o nó Age. O UnBBayes não a lê, então as respostas não a levam em conta. Salvar o"
 				+ " arquivo não a grava.");
+		load(network("discrete = TRUE;\n" + STATES + "inputs = (evidence, other);\n" + TABLE, false));
+		assertEquals("a link with this name is no evidence", "[]", codes());
 		load(network("discrete = TRUE;\n" + STATES + TABLE + "evidence = young;\n", false).replace("states = (good, cheap);\n",
 				"states = (good, cheap);\nevidence = #1;\n"));
 		assertMessages("The file has evidence for 2 nodes: Age, Brand. UnBBayes does not read it, so the answers do not count it. Saving"

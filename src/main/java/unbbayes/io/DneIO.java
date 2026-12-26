@@ -1169,7 +1169,7 @@ public class DneIO implements BaseIO {
 					limits.forEach(node::appendState);
 					limits.clear();
 				}
-			} else if (st.sval.equals("evidence")) {
+			} else if (st.sval.equals("evidence") && ignoredWords.isEmpty()) { // not a name in another attribute, such as "inputs"
 				// UnBBayes doesn't set the evidence of a file yet, so it says so (#4118)
 				int line = getLine(st);
 				boolean isThere = false;
