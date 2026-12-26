@@ -501,9 +501,10 @@ in_file() {
   echo "$value"
 }
 if [ -n "$PREVIEW" ]; then
-  # How many people fit belongs to the release, not to the revision that is live now (#3592): from service.yaml each time.
+  # How many people (#3592) and networks (#4056) fit belongs to the release, not to the revision that is live now: from
+  # service.yaml each time.
   concurrency="$(awk '$1 == "containerConcurrency:" { print $2; exit }' deploy/cloudrun/service.yaml)"
-  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT; do
+  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT UNBBAYES_WEB_LIMITS_NETWORKS; do
     value="$(in_file "$name")"
     set_to "$name" "$value"
   done
