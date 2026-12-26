@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24",
+  "updated": "2026-12-26",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -45,18 +45,6 @@
   ],
   "releases": [
     {
-      "id": "learning-1.18.0",
-      "project": "learning",
-      "name": "Learning 1.18.0 · The new learning API, as a preview",
-      "column": "Now"
-    },
-    {
-      "id": "mebn-learning-0.3.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.3.0 · Learn from your own data",
-      "column": "Now"
-    },
-    {
       "id": "ci-10x",
       "project": "core",
       "name": "CI 10x · Build time",
@@ -91,9 +79,15 @@
       "column": "Now"
     },
     {
-      "id": "mebn-1.25.0",
+      "id": "core-netica",
+      "project": "core",
+      "name": "Core 4.54.0 · Netica files give the right answers",
+      "column": "Now"
+    },
+    {
+      "id": "mebn-1.26.0",
       "project": "mebn",
-      "name": "MEBN 1.25.0 · The new table language",
+      "name": "MEBN 1.26.0 · Numeric nodes",
       "column": "Now"
     },
     {
@@ -109,35 +103,10 @@
       "column": "Now"
     },
     {
-      "id": "web-1.2.0",
-      "project": "web",
-      "name": "Web 1.2.0 · Sign-in",
-      "column": "Now",
-      "tracking": 1246
-    },
-    {
-      "id": "plugins-p5",
-      "project": "plugins",
-      "name": "Plug-ins p5 · PR-OWL 2 keeps your models",
-      "column": "Now"
-    },
-    {
-      "id": "core-bounded-bins",
-      "project": "core",
-      "name": "Core 4.53.0 · Numeric nodes",
-      "column": "Now"
-    },
-    {
-      "id": "mebn-1.26.0",
-      "project": "mebn",
-      "name": "MEBN 1.26.0 · Numeric nodes",
-      "column": "Next"
-    },
-    {
       "id": "mebn-1.27.0",
       "project": "mebn",
       "name": "MEBN 1.27.0 · One PR-OWL reader, and models as text",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "core-5.0",
@@ -158,9 +127,27 @@
       "column": "Later"
     },
     {
+      "id": "core-5.2",
+      "project": "core",
+      "name": "Core 5.2 · Sensitivity analysis, and models from other programs",
+      "column": "Later"
+    },
+    {
       "id": "core-new-queries",
       "project": "core",
-      "name": "Core 5.2 · Query actions",
+      "name": "Core 5.3 · Query actions",
+      "column": "Later"
+    },
+    {
+      "id": "core-5.4",
+      "project": "core",
+      "name": "Core 5.4 · Easier tables, and rules that a model must obey",
+      "column": "Later"
+    },
+    {
+      "id": "core-over-time",
+      "project": "core",
+      "name": "Core 5.5 · Networks over time",
       "column": "Later"
     },
     {
@@ -168,6 +155,12 @@
       "project": "web",
       "name": "Web 1.3.0 · Model gallery",
       "column": "Next"
+    },
+    {
+      "id": "web-1.4.0",
+      "project": "web",
+      "name": "Web 1.4.0 · Homework for a class",
+      "column": "Later"
     },
     {
       "id": "assistant-beta2",
@@ -182,22 +175,28 @@
       "column": "Next"
     },
     {
+      "id": "learning-1.18.1",
+      "project": "learning",
+      "name": "Learning 1.18.1, Incremental Learning 1.3.3 and Monte Carlo 1.2.2 · Built on Core 4.53.0",
+      "column": "Next"
+    },
+    {
       "id": "learning-2.0.0",
       "project": "learning",
       "name": "Learning 2.0.0 · Learning as a page with steps",
-      "column": "Next",
+      "column": "Later",
       "tracking": 1160
-    },
-    {
-      "id": "plugin-manager",
-      "project": "docs-infra",
-      "name": "Desktop 2 · Plug-in manager",
-      "column": "Next"
     },
     {
       "id": "desktop-editions",
       "project": "docs-infra",
-      "name": "Desktop 3 · Editions",
+      "name": "Desktop 2 · Editions",
+      "column": "Next"
+    },
+    {
+      "id": "docs-gallery-3",
+      "project": "docs-infra",
+      "name": "Docs gallery 3 · Published models from researchers",
       "column": "Later"
     },
     {
@@ -207,21 +206,21 @@
       "column": "Later"
     },
     {
-      "id": "mebn-learning-0.4.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.4.0 · Counts and MODE that scale",
-      "column": "Next"
-    },
-    {
       "id": "mebn-learning-0.5.0",
       "project": "mebn-learning",
       "name": "MEBN Learning 0.5.0 · Numeric columns",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "mebn-learning-0.6.0",
       "project": "mebn-learning",
       "name": "MEBN Learning 0.6.0 · Inside the MEBN 2.0 editor",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-more-learner",
+      "project": "mebn-learning",
+      "name": "MEBN Learning · More work on the learner",
       "column": "Later"
     },
     {
@@ -247,6 +246,104 @@
       "project": "mebn-learning",
       "name": "MEBN Learning 0.10.0 · Agents and the web",
       "column": "Later"
+    },
+    {
+      "id": "mebn-learning-research",
+      "project": "mebn-learning",
+      "name": "MEBN Learning · Research beside the releases",
+      "column": "Later"
+    },
+    {
+      "id": "docs-4.53.0.1",
+      "project": "docs-infra",
+      "name": "Docs 4.53.0.1 · The site of Core 4.53.0",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-bounded-bins",
+      "project": "core",
+      "name": "Core 4.53.0 · Numeric nodes",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-learning-0.4.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.4.0 · Most common values and link columns",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "docs-4.52.2.2",
+      "project": "docs-infra",
+      "name": "Docs 4.52.2.2 · Two known limits of Web 1.2.0",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "web-1.2.0",
+      "project": "web",
+      "name": "Web 1.2.0 · Sign-in",
+      "column": "Shipped",
+      "tracking": 1246,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-learning-0.3.1",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.3.1 · Where to put the copy of a link's column",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "docs-4.52.2.1",
+      "project": "docs-infra",
+      "name": "Docs 4.52.2.1 · Where to put the copy of a link's column",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-learning-0.3.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.3.0 · Learn from your own data",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "plugins-p5",
+      "project": "plugins",
+      "name": "Plug-ins p5 · PR-OWL 2 keeps your models",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-4.52.2",
+      "project": "core",
+      "name": "Core 4.52.2 · Evidence, then editing",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-1.25.0",
+      "project": "mebn",
+      "name": "MEBN 1.25.0 · The new table language",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "learning-1.18.0",
+      "project": "learning",
+      "name": "Learning 1.18.0 · The new learning API, as a preview",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-soft-evidence-patch",
+      "project": "core",
+      "name": "Core 4.52.1 · Likelihood evidence keeps counting",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "mebn-1.24.0",
