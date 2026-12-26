@@ -19,7 +19,6 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.id.DecisionNode;
-import unbbayes.prs.id.DecisionOrder;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
@@ -1318,15 +1317,9 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 * Sub method of {@link #verifyConsistency()}.
 	 * This method checks if decision nodes follow a linear (total) order.
 	 * That is, if there is a directed path through decision nodes.
-	 * If not, {@link DecisionOrder} chooses an order where it makes no difference (#4120).
 	 */
 	public void sortDecisions() throws Exception {
 		clearAdjacents();
-		DecisionOrder order = DecisionOrder.of(nodeList);
-		if (order.isChosen()) {
-			decisionNodes = new ArrayList<Node>(order.getDecisions());
-			return;
-		}
 		decisionNodes = new ArrayList<Node>();
 		int sizeNos = nodeList.size();
 		for (int i = 0; i < sizeNos; i++) {

@@ -358,13 +358,16 @@ public class DecisionOrderTest {
 		}
 	}
 
-	/** {@link ProbabilisticNetwork#compile()}, the older way to calculate, has a check of its own. */
+	/** {@link ProbabilisticNetwork#compile()}, the older way to calculate, can be wrong for several decisions (#4148), so it still refuses. */
 	@Test
-	public void theOlderWayToCompile() throws Exception {
+	public void theOlderWayToCompileStillRefuses() throws Exception {
 		ProbabilisticNetwork net = new Diagram("A", "B").utility("A B", 10, 0, 0, 9).build();
-		net.compile();
-		assertEquals(10, ((DecisionNode) net.getNode("A")).getMarginalAt(0), 1e-4);
-		assertEquals(9, ((DecisionNode) net.getNode("A")).getMarginalAt(1), 1e-4);
+		try {
+			net.compile();
+			fail("No arc gives the order");
+		} catch (Exception expected) {
+			assertFalse(String.valueOf(expected.getMessage()).isEmpty());
+		}
 	}
 
 	// ---- helpers ----
