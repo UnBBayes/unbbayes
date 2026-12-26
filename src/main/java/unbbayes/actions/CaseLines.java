@@ -68,6 +68,10 @@ public final class CaseLines {
 		FIRST,
 		/** the standard deviation of a normal, or where a uniform ends: a number or a formula */
 		SECOND,
+		/** where the chances of a node with states change: a value of the number above */
+		LIMIT,
+		/** the chance of a state, in percent */
+		CHANCE,
 		/** the whole distribution, as a text */
 		TEXT;
 
@@ -84,6 +88,14 @@ public final class CaseLines {
 		TWO_WAYS,
 		/** 14.125 in a formula where a point separates thousands: it could be 14125 or have decimals */
 		POINT_TWO_WAYS, NOT_WHOLE, ENDS_ORDER, DEVIATION_NOT_POSITIVE, UNIFORM_ORDER, OUTSIDE_THE_ENDS,
+		/** below 0 % or above 100 % */
+		NOT_A_CHANCE,
+		/** the chances of a line don't add up to 100 % */
+		CHANCES_SUM,
+		/** a limit that isn't above the one before it */
+		LIMIT_ORDER,
+		/** a limit that the number above can't reach */
+		LIMIT_OUTSIDE,
 		/** a formula has a name that isn't a node above */
 		UNKNOWN_NAME,
 		/** a formula has a node with states */
@@ -236,6 +248,7 @@ public final class CaseLines {
 		private final List<String> about;
 		private final String use;
 		private final String corrected;
+		private int state = -1;
 		private int position = -1;
 		private int start = -1;
 		private int end = -1;
@@ -251,6 +264,16 @@ public final class CaseLines {
 
 		private Mistake(int line, Field field, Problem problem, String... about) {
 			this(line, field, problem, Arrays.asList(about), null, null);
+		}
+
+		private Mistake of(int which) {
+			this.state = which;
+			return this;
+		}
+
+		/** @return the state whose chance is wrong, from 0; else -1 */
+		public int getState() {
+			return state;
 		}
 
 		private Mistake at(int from, int to) {
@@ -394,11 +417,23 @@ public final class CaseLines {
 		final Shape shape;
 		final String first;
 		final String second;
+		/** the chance of each state in percent, for a node with states; empty for a number */
+		final List<String> chances;
 		/** the formulas as the engine wrote them: a number in them is one with a decimal point, also 1.125 in Portuguese */
 		final String read;
 
 		Line(List<Condition> when, Shape shape, String first, String second, String read) {
+			this(when, shape, first, second, Collections.<String>emptyList(), read);
+		}
+
+		/** Of a node with states. */
+		Line(List<Condition> when, List<String> chances) {
+			this(when, null, "", "", chances, "");
+		}
+
+		private Line(List<Condition> when, Shape shape, String first, String second, List<String> chances, String read) {
 			this.when = Collections.unmodifiableList(new ArrayList<Condition>(when));
+			this.chances = Collections.unmodifiableList(new ArrayList<String>(chances));
 			this.shape = shape;
 			this.first = first;
 			this.second = second;
@@ -409,6 +444,10 @@ public final class CaseLines {
 			return field == Field.FIRST ? first : second;
 		}
 
+		Line with(List<Condition> other) {
+			return new Line(other, shape, first, second, chances, read);
+		}
+
 		Line with(Field field, String text) {
 			return field == Field.FIRST ? new Line(when, shape, text, second, read) : new Line(when, shape, first, text, read);
 		}
@@ -416,12 +455,12 @@ public final class CaseLines {
 		@Override
 		public boolean equals(Object other) {
 			return other instanceof Line && when.equals(((Line) other).when) && shape == ((Line) other).shape
-					&& first.equals(((Line) other).first) && second.equals(((Line) other).second);
+					&& first.equals(((Line) other).first) && second.equals(((Line) other).second) && chances.equals(((Line) other).chances);
 		}
 
 		@Override
 		public int hashCode() {
-			return Objects.hash(when, shape, first, second);
+			return Objects.hash(when, shape, first, second, chances);
 		}
 	}
 
@@ -456,7 +495,9 @@ public final class CaseLines {
 	private static final Pattern NORMAL = Pattern.compile("(?<![\\p{L}\\p{Nd}_`])normal\\s*\\(");
 	/** The distributions that a number can have, as they are written. */
 	private static final List<String> DISTRIBUTIONS = Arrays.asList("normal", "uniform", "truncate", "bins", "case");
-	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
+	/** The ones that a node with states can have. */
+	private static final List<String> DISTRIBUTIONS_OF_STATES = Arrays.asList("bernoulli", "categorical", "case");
+	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit", "softmax");
 	/** With more combinations than this among the nodes that the lines name, nobody counts cases. */
 	static final int MOST_COUNTED = 20000;
 
@@ -472,6 +513,9 @@ public final class CaseLines {
 		}
 	};
 
+	/** the states of the node; null for a number */
+	private final List<String> own;
+	/** empty texts for a node with states */
 	private final Map<Field, String> scale;
 	private final boolean whole;
 	private final List<Line> lines;
@@ -480,11 +524,12 @@ public final class CaseLines {
 	/** null while there are lines to type in */
 	private final Text text;
 
-	private CaseLines(Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale) {
-		this(scale, whole, lines, parents, locale, null);
+	private CaseLines(List<String> own, Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale) {
+		this(own, scale, whole, lines, parents, locale, null);
 	}
 
-	private CaseLines(Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale, Text text) {
+	private CaseLines(List<String> own, Map<Field, String> scale, boolean whole, List<Line> lines, List<Parent> parents, Locale locale, Text text) {
+		this.own = own;
 		this.text = text;
 		this.scale = scale;
 		this.whole = whole;
@@ -495,7 +540,7 @@ public final class CaseLines {
 
 	/** @return what a node starts with when it becomes a number: 0 to 100, normal, average 50, standard deviation 20 */
 	public static CaseLines starting(Locale locale) {
-		return new CaseLines(scale(NumericType.real(0, 100), locale), false,
+		return new CaseLines(null, scale(NumericType.real(0, 100), locale), false,
 				Collections.singletonList(new Line(Collections.<Condition>emptyList(), Shape.NORMAL, "50", "20", "")),
 				Collections.<Parent>emptyList(), locale);
 	}
@@ -503,21 +548,60 @@ public final class CaseLines {
 	/** @return what the user sees of this number: its lines, or a text if lines can't show its distribution; null for a node with states */
 	public static CaseLines from(NumericPart part, List<Parent> parents, Locale locale) {
 		if (!part.isNumeric()) {
-			return null; // a node with states has a table
+			throw new IllegalArgumentException("A node with states needs its states");
 		}
 		List<Line> lines = lines(part.getDistribution(), part.getType(), locale);
 		Map<Field, String> scale = scale(part.getType(), locale);
 		if (lines.isEmpty()) {
 			String text = DistributionText.write(part.getDistribution());
-			return ofText(scale, part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
+			return ofText(null, scale, part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
 		}
-		return new CaseLines(scale, part.getType().isWhole(), asShown(lines, wholeOnes(parents), locale), copy(parents), locale);
+		return new CaseLines(null, scale, part.getType().isWhole(), asShown(lines, wholeOnes(parents), locale), copy(parents), locale);
+	}
+
+	/**
+	 * @param states the states of a node that isn't a number
+	 * @return what the user sees of its distribution: lines with the chances of the states, or a text if lines can't show it
+	 */
+	public static CaseLines from(NodeDistribution distribution, List<String> states, List<Parent> parents, Locale locale) {
+		List<String> own = Collections.unmodifiableList(new ArrayList<String>(states));
+		String text = DistributionText.write(distribution);
+		CaseLines read = ofText(own, scale(NumericType.REAL, locale), false, text, text, NumericType.REAL, copy(parents), locale);
+		return read.lines.isEmpty() ? read : read.withoutText();
+	}
+
+	/** As {@link #from(NodeDistribution, List, List, Locale)}, but always as a text, also if it names something that isn't above any more. */
+	public static CaseLines textFrom(NodeDistribution distribution, List<String> states, List<Parent> parents, Locale locale) {
+		String text = DistributionText.write(distribution);
+		return ofText(Collections.unmodifiableList(new ArrayList<String>(states)), scale(NumericType.REAL, locale), false, text, text,
+				NumericType.REAL, copy(parents), locale);
+	}
+
+	/**
+	 * @param chances the probability of each state
+	 * @return one line with these chances, for every value of the nodes above
+	 */
+	public static CaseLines ofStates(List<String> states, double[] chances, List<Parent> parents, Locale locale) {
+		return new CaseLines(Collections.unmodifiableList(new ArrayList<String>(states)), scale(NumericType.REAL, locale), false,
+				Collections.singletonList(new Line(Collections.<Condition>emptyList(), percents(chances, locale))), copy(parents), locale);
+	}
+
+	private static List<String> percents(double[] chances, Locale locale) {
+		List<String> texts = new ArrayList<String>();
+		for (double each : chances) {
+			texts.add(write(BigDecimal.valueOf(each).movePointRight(2).doubleValue(), locale)); // 0.07 is 7, not 7.000000000000001
+		}
+		return texts;
+	}
+
+	private CaseLines withoutText() {
+		return new CaseLines(own, scale, whole, lines, parents, locale);
 	}
 
 	/** @return the same as {@link #from}, but always as a text, also if it names something that isn't above the number any more */
 	public static CaseLines textFrom(NumericPart part, List<Parent> parents, Locale locale) {
 		String text = DistributionText.write(part.getDistribution());
-		return ofText(scale(part.getType(), locale), part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
+		return ofText(null, scale(part.getType(), locale), part.getType().isWhole(), text, text, part.getType(), copy(parents), locale);
 	}
 
 	/** @return the lines of a distribution; empty if lines can't show it */
@@ -528,13 +612,33 @@ public final class CaseLines {
 		}
 		List<Line> lines = new ArrayList<Line>();
 		for (DistributionLine each : shown) {
-			List<Condition> when = new ArrayList<Condition>();
-			for (Part condition : each.getWhen()) {
-				when.add(new Condition(condition.getParent(), condition.getRelation(), condition.getState() == null ? "" : condition.getState(),
-						writeOrNothing(condition.getLow(), locale), writeOrNothing(condition.getHigh(), locale)));
-			}
-			lines.add(new Line(when, each.isUniform() ? Shape.UNIFORM : Shape.NORMAL, formula(each.getFirst(), locale),
+			lines.add(new Line(conditions(each, locale), each.isUniform() ? Shape.UNIFORM : Shape.NORMAL, formula(each.getFirst(), locale),
 					formula(each.getSecond(), locale), each.getFirst() + " " + each.getSecond()));
+		}
+		return lines;
+	}
+
+	private static List<Condition> conditions(DistributionLine line, Locale locale) {
+		List<Condition> when = new ArrayList<Condition>();
+		for (Part condition : line.getWhen()) {
+			when.add(new Condition(condition.getParent(), condition.getRelation(), condition.getState() == null ? "" : condition.getState(),
+					writeOrNothing(condition.getLow(), locale), writeOrNothing(condition.getHigh(), locale)));
+		}
+		return when;
+	}
+
+	/** As {@link #lines}, for a node with these states. */
+	private static List<Line> linesOfStates(NodeDistribution distribution, List<String> states, Locale locale) {
+		List<Line> lines = new ArrayList<Line>();
+		List<DistributionLine> shown;
+		try {
+			shown = DistributionLine.of(distribution, states);
+		} catch (NumericModelException e) { // chances that don't add up, for example; the text stays
+			return lines;
+		}
+		for (DistributionLine each : shown == null ? Collections.<DistributionLine>emptyList() : shown) {
+			double[] chances = each.getChances().stream().mapToDouble(Double::doubleValue).toArray();
+			lines.add(new Line(conditions(each, locale), percents(chances, locale)));
 		}
 		return lines;
 	}
@@ -545,28 +649,30 @@ public final class CaseLines {
 	 * @param read what the engine wrote last
 	 * @param written the scale whose ends the text has
 	 */
-	private static CaseLines ofText(Map<Field, String> scale, boolean whole, String typed, String read, NumericType written,
+	private static CaseLines ofText(List<String> own, Map<Field, String> scale, boolean whole, String typed, String read, NumericType written,
 			List<Parent> parents, Locale locale) {
-		CaseLines empty = new CaseLines(scale, whole, Collections.<Line>emptyList(), parents, locale);
+		CaseLines empty = new CaseLines(own, scale, whole, Collections.<Line>emptyList(), parents, locale);
 		NumericType now = empty.getMistakesOfScale().isEmpty() ? empty.type() : null;
 		NodeDistribution distribution;
 		try {
-			distribution = NumericParser.numeric(typed, now == null ? written : now, empty.types());
+			distribution = own != null ? NumericParser.discrete(typed, own, empty.types())
+					: NumericParser.numeric(typed, now == null ? written : now, empty.types());
 		} catch (NumericModelException e) {
-			return new CaseLines(scale, whole, empty.lines, parents, locale, new Text(typed, read, written, null, e));
+			return new CaseLines(own, scale, whole, empty.lines, parents, locale, new Text(typed, read, written, null, e));
 		}
 		if (now == null || empty.pointForThousands(typed, numbersIn(read)) != null) {
-			return new CaseLines(scale, whole, empty.lines, parents, locale, new Text(typed, read, written, distribution, null));
+			return new CaseLines(own, scale, whole, empty.lines, parents, locale, new Text(typed, read, written, distribution, null));
 		}
 		distribution = DistributionText.withEnds(distribution, written, now);
 		String again = DistributionText.write(distribution);
-		return new CaseLines(scale, whole, asShown(lines(distribution, now, locale), wholeOnes(parents), locale), parents, locale,
+		List<Line> shown = own == null ? lines(distribution, now, locale) : empty.inSteps(linesOfStates(distribution, own, locale));
+		return new CaseLines(own, scale, whole, asShown(shown, wholeOnes(parents), locale), parents, locale,
 				new Text(again, again, now, distribution, null));
 	}
 
 	/** @return this text with another scale, or below other nodes */
 	private CaseLines textWith(Map<Field, String> otherScale, boolean onlyWhole, List<Parent> now) {
-		return ofText(otherScale, onlyWhole, text.typed, text.read, text.scale, now, locale);
+		return ofText(own, otherScale, onlyWhole, text.typed, text.read, text.scale, now, locale);
 	}
 
 	/** @return whether the distribution is shown as a text and not as lines */
@@ -581,18 +687,18 @@ public final class CaseLines {
 		}
 		NumericPart part = toPart(null);
 		String written = DistributionText.write(part.getDistribution());
-		return ofText(scale, whole, written, written, part.getType(), parents, locale);
+		return ofText(own, scale, whole, written, written, part.getType(), parents, locale);
 	}
 
 	/** @return the same distribution as lines, or null if lines can't show it or something is wrong in the text */
 	public CaseLines asLines() {
-		return !isText() ? this : lines.isEmpty() || !getMistakes().isEmpty() ? null : new CaseLines(scale, whole, lines, parents, locale);
+		return !isText() ? this : lines.isEmpty() || !getMistakes().isEmpty() ? null : new CaseLines(own, scale, whole, lines, parents, locale);
 	}
 
 	/** @return why lines can't show the text, or null if they can, or if the text can't be read */
 	public Obstacle getObstacle() {
 		return !isText() || text.distribution == null || !getMistakesOfScale().isEmpty() ? null
-				: DistributionText.obstacle(DistributionText.withEnds(text.distribution, text.scale, type()), type());
+				: own != null ? lines.isEmpty() ? DistributionText.obstacle(text.distribution, own) : null : DistributionText.obstacle(DistributionText.withEnds(text.distribution, text.scale, type()), type());
 	}
 
 	private static List<Parent> copy(List<Parent> parents) {
@@ -692,7 +798,7 @@ public final class CaseLines {
 		both.retainAll(after);
 		before.removeIf(each -> both.contains(each) || now.stream().noneMatch(one -> one.name.equals(each) && one.isNumber()));
 		after.removeIf(each -> both.contains(each) || parents.stream().noneMatch(one -> one.name.equals(each) && one.isNumber()));
-		return new CaseLines(scale, whole, asShown(asWritten(lines, before, locale), after, locale), copy(now), locale);
+		return new CaseLines(own, scale, whole, asShown(asWritten(lines, before, locale), after, locale), copy(now), locale);
 	}
 
 	/**
@@ -732,7 +838,7 @@ public final class CaseLines {
 				when.add(Double.isNaN(high) || now == high ? each
 						: new Condition(each.parent, each.relation, each.state, each.low, write(now, locale)));
 			}
-			changed.add(new Line(when, line.shape, line.first, line.second, line.read));
+			changed.add(line.with(when));
 		}
 		return changed;
 	}
@@ -754,6 +860,11 @@ public final class CaseLines {
 			if (!isText() && !wrong.contains(i)) {
 				left.add(lines.get(i));
 			}
+		}
+		if (isText() && own != null) {
+			double[] same = new double[own.size()]; // nobody can tell what the chances are now
+			Arrays.fill(same, 1.0 / own.size());
+			return ofStates(own, same, parents, locale);
 		}
 		left.add(isText() || wrong.contains(lines.size() - 1) ? startingLine() : lines.get(lines.size() - 1));
 		return withLines(left);
@@ -783,7 +894,7 @@ public final class CaseLines {
 	public CaseLines renamed(String oldName, String newName, Map<String, String> states) {
 		if (isText()) {
 			String typed = renamed(text.typed, oldName, newName, states);
-			return ofText(scale, whole, typed, renamed(text.read, oldName, newName, states), text.scale, parents, locale);
+			return ofText(own, scale, whole, typed, renamed(text.read, oldName, newName, states), text.scale, parents, locale);
 		}
 		List<Line> changed = new ArrayList<Line>();
 		for (Line line : lines) {
@@ -792,7 +903,7 @@ public final class CaseLines {
 				when.add(!each.parent.equals(oldName) ? each
 						: new Condition(newName, each.relation, states.getOrDefault(each.state, each.state), each.low, each.high));
 			}
-			changed.add(new Line(when, line.shape, renamed(line.first, oldName, newName, states),
+			changed.add(!line.chances.isEmpty() ? line.with(when) : new Line(when, line.shape, renamed(line.first, oldName, newName, states),
 					renamed(line.second, oldName, newName, states), renamed(line.read, oldName, newName, states)));
 		}
 		return withLines(changed);
@@ -825,7 +936,7 @@ public final class CaseLines {
 	}
 
 	CaseLines withLines(List<Line> changed) {
-		return new CaseLines(scale, whole, Collections.unmodifiableList(changed), parents, locale);
+		return new CaseLines(own, scale, whole, Collections.unmodifiableList(changed), parents, locale);
 	}
 
 	private CaseLines withLine(int line, Line changed) {
@@ -842,14 +953,14 @@ public final class CaseLines {
 	/** @return these lines with another text in this field */
 	public CaseLines with(int line, Field field, String typed) {
 		if (field == Field.TEXT) {
-			return ofText(scale, whole, typed.trim(), text.read, text.scale, parents, locale);
+			return ofText(own, scale, whole, typed.trim(), text.read, text.scale, parents, locale);
 		}
 		if (!field.isScale()) {
 			return withLine(line, lines.get(line).with(field, typed.trim()));
 		}
 		Map<Field, String> changed = new EnumMap<Field, String>(scale);
 		changed.put(field, typed.trim());
-		return isText() ? textWith(changed, whole, parents) : new CaseLines(changed, whole, lines, parents, locale);
+		return isText() ? textWith(changed, whole, parents) : new CaseLines(own, changed, whole, lines, parents, locale);
 	}
 
 	/** @return these lines with other conditions in this one, which isn't the last; they can't be empty */
@@ -857,8 +968,7 @@ public final class CaseLines {
 		if (line == lines.size() - 1 || when.isEmpty()) {
 			throw new IllegalArgumentException("Only the last line has no conditions");
 		}
-		Line old = lines.get(line);
-		return withLine(line, new Line(when, old.shape, old.first, old.second, old.read));
+		return withLine(line, lines.get(line).with(when));
 	}
 
 	/**
@@ -929,7 +1039,7 @@ public final class CaseLines {
 	/** @return these lines for whole numbers only, or not; a normal distribution has none */
 	public CaseLines withWhole(boolean only) {
 		boolean now = only && !hasNormal();
-		return isText() ? textWith(scale, now, parents) : new CaseLines(scale, now, lines, parents, locale);
+		return isText() ? textWith(scale, now, parents) : new CaseLines(own, scale, now, lines, parents, locale);
 	}
 
 	public CaseLines withShape(Shape other) {
@@ -1020,7 +1130,7 @@ public final class CaseLines {
 		}
 		for (int line = 0; line < lines.size(); line++) {
 			for (Condition condition : lines.get(line).when) {
-				Mistake mistake = mistakeIn(line, condition);
+				Mistake mistake = condition == limitOf(line) ? mistakeInLimit(line) : mistakeIn(line, condition);
 				if (mistake != null) {
 					mistakes.add(mistake);
 					break;
@@ -1056,7 +1166,7 @@ public final class CaseLines {
 		}
 		if (text.wrong == null) { // the lines know more than the parser: a standard deviation of 0, for example
 			List<Mistake> inLines = lines.isEmpty() ? Collections.<Mistake>emptyList()
-					: new CaseLines(scale, whole, lines, parents, locale).getMistakes();
+					: new CaseLines(own, scale, whole, lines, parents, locale).getMistakes();
 			return inLines.isEmpty() ? null : new Mistake(-1, Field.TEXT, inLines.get(0).problem, inLines.get(0).about, null, null);
 		}
 		int at = text.wrong.getPosition() < 0 ? text.typed.length() : Math.min(text.wrong.getPosition(), text.typed.length());
@@ -1077,8 +1187,8 @@ public final class CaseLines {
 		}
 		if (place.isDistribution()) {
 			return name.equals("normal") && whole ? new Mistake(-1, Field.TEXT, Problem.NORMAL_NOT_WHOLE).at(at, place.getEnd())
-					: DISTRIBUTIONS.contains(name) ? null
-							: wrongName(Problem.UNKNOWN_DISTRIBUTION, Arrays.asList(name), closestDistribution(name), place, at);
+					: distributions().contains(name) ? null
+							: wrongName(Problem.UNKNOWN_DISTRIBUTION, Arrays.asList(name), closestDistribution(name, distributions()), place, at);
 		}
 		Parent compared = place.getCompared() == null ? null : parent(place.getCompared());
 		if (compared != null && !compared.isNumber()) {
@@ -1089,7 +1199,7 @@ public final class CaseLines {
 		if (parent != null) {
 			return parent.isNumber() ? null : new Mistake(-1, Field.TEXT, Problem.HAS_STATES, name, parent.states.get(0)).at(at, place.getEnd());
 		}
-		if (FUNCTIONS.contains(name) || DISTRIBUTIONS.contains(name)) {
+		if (FUNCTIONS.contains(name) || distributions().contains(name)) {
 			return null; // something is wrong around it
 		}
 		for (Parent each : parents) { // the long name instead of the short one
@@ -1124,7 +1234,7 @@ public final class CaseLines {
 		Matcher comparison = field == Field.TEXT ? COMPARED.matcher(before.substring(0, start)) : null;
 		Parent compared = comparison == null || !comparison.find() ? null
 				: parent(comparison.group(1) != null ? comparison.group(1) : comparison.group(2));
-		if (compared == null && !quoted && (DistributionText.isKeyword(begin) || DISTRIBUTIONS.contains(begin) || FUNCTIONS.contains(begin))) {
+		if (compared == null && !quoted && (DistributionText.isKeyword(begin) || distributions().contains(begin) || FUNCTIONS.contains(begin))) {
 			return Collections.emptyList(); // Enter after it goes to the next line, and mustn't put in a name
 		}
 		List<Name> names = new ArrayList<Name>();
@@ -1145,13 +1255,17 @@ public final class CaseLines {
 		return names.size() == 1 && names.get(0).written.equals(before.substring(start)) ? Collections.<Name>emptyList() : names;
 	}
 
+	private List<String> distributions() {
+		return own == null ? DISTRIBUTIONS : DISTRIBUTIONS_OF_STATES;
+	}
+
 	private static boolean begins(String name, String begin) {
 		return name.regionMatches(true, 0, begin, 0, begin.length());
 	}
 
 	/** A lognormal isn't a normal that was typed wrong. */
-	private static String closestDistribution(String name) {
-		String close = closest(name, DISTRIBUTIONS);
+	private static String closestDistribution(String name, List<String> distributions) {
+		String close = closest(name, distributions);
 		return close == null || name.contains(close) ? null : close;
 	}
 
@@ -1172,6 +1286,10 @@ public final class CaseLines {
 
 	private void addMistakes(int line, List<Mistake> mistakes) {
 		Line checked = lines.get(line);
+		if (own != null) {
+			addMistakesOfChances(line, mistakes);
+			return;
+		}
 		Mistake inFirst = mistakeInFormula(line, Field.FIRST, checked.first);
 		Mistake inSecond = mistakeInFormula(line, Field.SECOND, checked.second);
 		double first = number(checked.first); // NaN for a formula, for which nothing below is true
@@ -1324,7 +1442,11 @@ public final class CaseLines {
 	private boolean canBeRead(Field field, String formula) {
 		try {
 			if (field == Field.TEXT) {
-				NumericParser.numeric(formula, whole ? NumericType.INT : NumericType.REAL, types());
+				if (own != null) {
+					NumericParser.discrete(formula, own, types());
+				} else {
+					NumericParser.numeric(formula, whole ? NumericType.INT : NumericType.REAL, types());
+				}
 			} else {
 				expression(formula);
 			}
@@ -1554,7 +1676,7 @@ public final class CaseLines {
 		List<Double> edges = before == null ? Collections.<Double>emptyList() : before.getUserEdges();
 		int bins = before == null ? NumericPart.DEFAULT_BINS : before.getWantedBins();
 		if (isText()) {
-			return NumericPart.numeric(type, text.distribution, edges, bins);
+			return own != null ? NumericPart.discrete(text.distribution) : NumericPart.numeric(type, text.distribution, edges, bins);
 		}
 		StringBuilder written = new StringBuilder(lines.size() == 1 ? "" : "case { ");
 		List<Line> all = asWritten(lines, wholeOnes(parents), locale);
@@ -1569,7 +1691,8 @@ public final class CaseLines {
 				written.append(i == 0 ? "" : "else -> ").append(body(line, type)).append(i == 0 ? "" : " }");
 			}
 		}
-		return NumericPart.numeric(type, NumericParser.numeric(written.toString(), type, types()), edges, bins);
+		return own != null ? NumericPart.discrete(NumericParser.discrete(written.toString(), own, types()))
+				: NumericPart.numeric(type, NumericParser.numeric(written.toString(), type, types()), edges, bins);
 	}
 
 	private Part part(Condition condition) {
@@ -1602,6 +1725,10 @@ public final class CaseLines {
 
 	/** The distribution of a line, in the language. A formula is written again from what was read, so nothing else comes in with it. */
 	private String body(Line line, NumericType type) {
+		if (own != null) {
+			return line.chances.stream().map(each -> new BigDecimal(plain(each).replace(',', '.')).movePointLeft(2).toPlainString())
+					.collect(Collectors.joining(", ", "categorical([", "])"));
+		}
 		String numbers = "(" + argument(line.first) + ", " + argument(line.second) + ")";
 		return line.shape == Shape.UNIFORM ? "uniform" + numbers
 				: Double.isInfinite(type.getLow()) && Double.isInfinite(type.getHigh()) ? "normal" + numbers
@@ -1777,5 +1904,357 @@ public final class CaseLines {
 	private String round(double value, double distance) {
 		int places = distance > 0 ? (int) Math.max(0, Math.ceil(-Math.log10(distance))) : 0; // 0 for 1e30 with 5
 		return write(new BigDecimal(value).setScale(places, RoundingMode.HALF_EVEN).doubleValue(), locale);
+	}
+
+	// ---- a node with states: chances that change at limits of a number above
+
+	/**
+	 * @return the states of the node, or null if it is a number. Its lines have a chance for each state. Lines that differ only in
+	 *         where a number above is, one after the other, are the steps of one case: below 80, below 90, and the rest. So each limit
+	 *         stands in one line only
+	 */
+	public List<String> getOwnStates() {
+		return own;
+	}
+
+	/** @return the chance of a state in a line, in percent, as it was typed */
+	public String getChance(int line, int state) {
+		return lines.get(line).chances.get(state);
+	}
+
+	/** @return these lines with another chance; of two states, the other one gets the rest */
+	public CaseLines withChance(int line, int state, String typed) {
+		List<String> chances = new ArrayList<String>(lines.get(line).chances);
+		chances.set(state, plain(typed));
+		if (own.size() == 2 && problemOfChance(plain(typed)) == null) {
+			BigDecimal rest = BigDecimal.valueOf(100).subtract(new BigDecimal(plain(typed).replace(',', '.')));
+			chances.set(1 - state, write(rest.doubleValue(), locale));
+		}
+		return withLine(line, new Line(lines.get(line).when, chances));
+	}
+
+	/** Without the sign, which the window writes behind each chance. */
+	private static String plain(String chance) {
+		String text = chance.trim();
+		return text.endsWith("%") ? text.substring(0, text.length() - 1).trim() : text;
+	}
+
+	private Problem problemOfChance(String chance) {
+		Problem problem = problemOfNumber(chance, false);
+		return problem != null ? problem : number(chance) < 0 || number(chance) > 100 ? Problem.NOT_A_CHANCE : null;
+	}
+
+	private void addMistakesOfChances(int line, List<Mistake> mistakes) {
+		BigDecimal sum = BigDecimal.ZERO;
+		for (int state = 0; state < own.size(); state++) {
+			String chance = getChance(line, state);
+			Problem problem = problemOfChance(chance);
+			if (problem != null) {
+				mistakes.add(new Mistake(line, Field.CHANCE, problem).of(state));
+				return;
+			}
+			sum = sum.add(new BigDecimal(chance.replace(',', '.')));
+		}
+		if (sum.subtract(BigDecimal.valueOf(100)).abs().doubleValue() > SUM_TOLERANCE) {
+			mistakes.add(new Mistake(line, Field.CHANCE, Problem.CHANCES_SUM, write(tidy(sum.doubleValue()), locale)));
+		}
+	}
+
+	/** In percent; the engine allows a little more. */
+	private static final double SUM_TOLERANCE = 0.00009;
+
+	/** @return the number above whose values the limits are: the first one that a line names, or else the first one; null without one */
+	public Parent getLimited() {
+		Set<String> named = new HashSet<String>();
+		lines.forEach(line -> line.when.forEach(each -> named.add(each.parent)));
+		return parents.stream().filter(each -> each.isNumber() && named.contains(each.name)).findFirst()
+				.orElse(parents.stream().filter(Parent::isNumber).findFirst().orElse(null));
+	}
+
+	/** @return the conditions of a line, without the ones on this number */
+	private static List<Condition> others(Line line, Parent number) {
+		return line.when.stream().filter(each -> !each.parent.equals(number.name)).collect(Collectors.toList());
+	}
+
+	/** @return the condition with the limit up to which the line is used, if the next line goes on from there; else null */
+	private Condition limitOf(int line) {
+		Parent number = own == null || line >= lines.size() - 1 ? null : getLimited();
+		if (number == null) {
+			return null;
+		}
+		List<Condition> when = lines.get(line).when;
+		List<Condition> others = others(lines.get(line), number);
+		Condition last = when.isEmpty() ? null : when.get(when.size() - 1);
+		if (when.size() != others.size() + 1 || last.relation != Relation.BELOW || !last.parent.equals(number.name)) {
+			return null;
+		}
+		for (int next = line + 1; next < lines.size(); next++) { // up to the line for the rest
+			Line after = lines.get(next);
+			if (!others(after, number).equals(others)) {
+				return null;
+			}
+			if (after.when.size() == others.size()) {
+				return last;
+			}
+			if (after.when.size() > others.size() + 1 || after.when.get(others.size()).relation != Relation.BELOW) {
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/** @return the first line of the case that this line is a step of: the line itself if it has no limit below it */
+	public int getCaseStart(int line) {
+		int first = line;
+		while (first > 0 && limitOf(first - 1) != null) {
+			first--;
+		}
+		return first;
+	}
+
+	/** @return the line for the values above all limits of the case that this line is a step of */
+	public int getCaseEnd(int line) {
+		int last = line;
+		while (limitOf(last) != null) {
+			last++;
+		}
+		return last;
+	}
+
+	/** @return where the step starts, as the user reads it, or null if it has no limit below it */
+	public String getStepStart(int line) {
+		return line == 0 || limitOf(line - 1) == null ? null : limitOf(line - 1).high;
+	}
+
+	/**
+	 * @return where the step ends, or null if no limit is above it. With whole numbers only, a step between two limits ends with the
+	 *         last value that counts: 3 to 5, and then from 6 up. The first one is always <i>below</i> its limit
+	 */
+	public String getStepEnd(int line) {
+		Condition limit = limitOf(line);
+		if (limit == null) {
+			return null;
+		}
+		double value = number(limit.high);
+		return isLastValue(line) && value == Math.rint(value) ? write(value - 1, locale) : limit.high;
+	}
+
+	private boolean isLastValue(int line) {
+		return getStepStart(line) != null && getLimited().isWhole();
+	}
+
+	/** @return these lines with another end of this step, which is where the next one starts */
+	public CaseLines withStepEnd(int line, String typed) {
+		double value = number(typed.trim());
+		String limit = isLastValue(line) && value == Math.rint(value) ? write(value + 1, locale) : typed.trim();
+		return withLine(line, lines.get(line).with(withLimit(lines.get(line).when.subList(0, lines.get(line).when.size() - 1), limit)));
+	}
+
+	private List<Condition> withLimit(List<Condition> others, String limit) {
+		List<Condition> when = new ArrayList<Condition>(others);
+		when.add(Condition.number(getLimited().name, Relation.BELOW, "", limit));
+		return when;
+	}
+
+	private Mistake mistakeInLimit(int line) {
+		String typed = limitOf(line).high;
+		Problem problem = problemOfNumber(typed, false);
+		if (problem != null) {
+			return new Mistake(line, Field.LIMIT, problem);
+		}
+		Parent number = getLimited();
+		double before = line == 0 || limitOf(line - 1) == null ? Double.NaN : number(limitOf(line - 1).high);
+		if (number(typed) <= before) {
+			return new Mistake(line, Field.LIMIT, Problem.LIMIT_ORDER);
+		}
+		if (number(typed) <= number.type.getLow() || number(typed) >= number.type.getHigh() + (number.isWhole() ? 1 : 0)) {
+			String low = Double.isInfinite(number.type.getLow()) ? "\u2212\u221e" : write(number.type.getLow(), locale);
+			String high = Double.isInfinite(number.type.getHigh()) ? "\u221e" : write(number.type.getHigh(), locale);
+			return new Mistake(line, Field.LIMIT, Problem.LIMIT_OUTSIDE, number.name, low, high
+					+ (number.getUnit().isEmpty() ? "" : " " + number.getUnit()));
+		}
+		return null;
+	}
+
+	/** @return the conditions that choose the case of this line, without its limits */
+	public List<Condition> getWhenOfCase(int line) {
+		int end = getCaseEnd(line);
+		return lines.get(end).when;
+	}
+
+	/** @return these lines with other conditions for the case of this line, which isn't the last one */
+	public CaseLines withWhenOfCase(int line, List<Condition> when) {
+		int end = getCaseEnd(line);
+		if (end == lines.size() - 1 || when.isEmpty()) {
+			throw new IllegalArgumentException("Only the last case has no conditions");
+		}
+		List<Line> changed = new ArrayList<Line>(lines);
+		for (int i = getCaseStart(line); i <= end; i++) {
+			changed.set(i, lines.get(i).with(i == end ? when : withLimit(when, limitOf(i).high)));
+		}
+		return withLines(changed);
+	}
+
+	/**
+	 * Splits the last step of the case of this line. Both halves have its chances, so no belief changes until one is typed.
+	 * @return these lines if there is no number above
+	 */
+	public CaseLines withNewLimit(int line) {
+		Parent number = getLimited();
+		if (number == null) {
+			return this;
+		}
+		int end = getCaseEnd(line);
+		double low = getStepStart(end) == null || Double.isNaN(number(getStepStart(end))) ? number.type.getLow() : number(getStepStart(end));
+		double high = number.type.getHigh();
+		double middle = Double.isInfinite(low) ? Double.isInfinite(high) ? 0 : high - 1
+				: Double.isInfinite(high) ? low + 1 : low / 2 + high / 2;
+		middle = number.isWhole() ? Math.ceil(middle) : tidy(middle);
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.add(end, new Line(withLimit(lines.get(end).when, write(middle, locale)), lines.get(end).chances));
+		return withLines(changed);
+	}
+
+	/**
+	 * @return these lines and a new case before the last one, with its steps, so that no belief changes until a number is typed.
+	 *         These lines if only the number of the limits is above
+	 */
+	public CaseLines withNewCase() {
+		Parent number = getLimited();
+		List<Parent> choose = parents.stream().filter(each -> each != number).collect(Collectors.toList());
+		if (choose.isEmpty()) {
+			return this;
+		}
+		Condition condition = null;
+		for (Parent parent : choose) {
+			for (String state : parent.isNumber() ? Collections.<String>emptyList() : parent.states) {
+				Condition each = Condition.state(parent.name, Relation.IS, state);
+				if (condition == null && lines.stream().noneMatch(line -> line.when.contains(each))) {
+					condition = each;
+				}
+			}
+		}
+		List<Condition> when = Collections.singletonList(condition != null ? condition : firstCondition(choose.get(0)));
+		int end = lines.size() - 1;
+		List<Line> added = new ArrayList<Line>();
+		for (int i = getCaseStart(end); i <= end; i++) {
+			added.add(lines.get(i).with(i == end ? when : withLimit(when, limitOf(i).high)));
+		}
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.addAll(getCaseStart(end), added);
+		return withLines(changed);
+	}
+
+	/** @return these lines without the case of this line, which isn't the last one */
+	public CaseLines withoutCase(int line) {
+		int end = getCaseEnd(line);
+		if (end == lines.size() - 1) {
+			throw new IllegalArgumentException("The last case can't go away");
+		}
+		List<Line> changed = new ArrayList<Line>(lines);
+		changed.subList(getCaseStart(line), end + 1).clear();
+		return withLines(changed);
+	}
+
+	/** @return these lines with the case of one line at the place of the case of another; the last case stays the last */
+	public CaseLines withCaseMoved(int from, int to) {
+		if (from < 0 || to < 0 || from >= lines.size() || to >= lines.size()) {
+			return this;
+		}
+		int start = getCaseStart(from);
+		int end = getCaseEnd(from);
+		if (getCaseEnd(to) == lines.size() - 1 || end == lines.size() - 1 || getCaseStart(to) == start) {
+			return this;
+		}
+		int at = to < from ? getCaseStart(to) : getCaseEnd(to) - (end - start);
+		List<Line> changed = new ArrayList<Line>(lines);
+		List<Line> moved = new ArrayList<Line>(changed.subList(start, end + 1));
+		changed.subList(start, end + 1).clear();
+		changed.addAll(at, moved);
+		return withLines(changed);
+	}
+
+	/** @return how many cases each line is used for, as if its case had no limits; null as with {@link #getUses()} */
+	public List<Use> getUsesOfCases() {
+		List<Line> each = new ArrayList<Line>();
+		int[] caseOf = new int[lines.size()];
+		for (int i = 0; i < lines.size(); i++) {
+			caseOf[i] = each.size();
+			if (limitOf(i) == null) {
+				each.add(lines.get(i));
+			}
+		}
+		List<Use> uses = withLines(each).getUses();
+		return uses == null ? null : Arrays.stream(caseOf).mapToObj(uses::get).collect(Collectors.toList());
+	}
+
+	/**
+	 * Lines from a file can have their limits in another way: from 90 up, else. If the lines of a case together say something for
+	 * every value, they are put in order from the lowest value up, with the same meaning.
+	 */
+	private List<Line> inSteps(List<Line> read) {
+		CaseLines all = withLines(read);
+		Parent number = all.getLimited();
+		if (number == null) {
+			return read;
+		}
+		List<Line> steps = new ArrayList<Line>();
+		int from = 0;
+		while (from < read.size()) {
+			List<Condition> others = others(read.get(from), number);
+			int to = from;
+			while (to < read.size() - 1 && read.get(to).when.size() > others.size() && others(read.get(to + 1), number).equals(others)) {
+				to++;
+			}
+			List<Line> run = read.subList(from, to + 1);
+			boolean condition = !others.isEmpty() || to == read.size() - 1; // only the last line can do without
+			steps.addAll(run.size() == 1 || !condition ? run : all.inSteps(from, to, others, number));
+			from = to + 1;
+		}
+		return steps;
+	}
+
+	private List<Line> inSteps(int from, int to, List<Condition> others, Parent number) {
+		List<Line> run = lines.subList(from, to + 1);
+		TreeSet<Double> starts = new TreeSet<Double>();
+		starts.add(Double.NEGATIVE_INFINITY);
+		List<double[]> parts = new ArrayList<double[]>();
+		for (Line line : run) {
+			double[] part = { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY }; // as the engine reads it
+			for (Condition each : line.when) {
+				if (isAbout(each, number.name)) {
+					part[0] = each.relation == Relation.BELOW ? part[0] : Math.max(part[0], number(each.low));
+					part[1] = each.relation == Relation.FROM ? part[1] : Math.min(part[1], number(each.high));
+				}
+			}
+			parts.add(part);
+			starts.addAll(Arrays.asList(part[0], part[1]));
+		}
+		starts.remove(Double.POSITIVE_INFINITY);
+		List<Line> steps = new ArrayList<Line>();
+		Set<Integer> used = new HashSet<Integer>();
+		int before = -1;
+		for (double start : starts) {
+			int line = 0;
+			while (line < run.size() && !(parts.get(line)[0] <= start && start < parts.get(line)[1])) {
+				line++;
+			}
+			if (line == run.size()) {
+				return run; // the lines below have to say something here
+			}
+			if (line != before && before >= 0) {
+				steps.add(run.get(before).with(withLimitOf(others, number, start)));
+			}
+			used.add(line);
+			before = line;
+		}
+		steps.add(run.get(before).with(others));
+		return used.size() < run.size() ? run : steps; // one that is never used is shown as such
+	}
+
+	private List<Condition> withLimitOf(List<Condition> others, Parent number, double limit) {
+		List<Condition> when = new ArrayList<Condition>(others);
+		when.add(Condition.number(number.name, Relation.BELOW, "", write(limit, locale)));
+		return when;
 	}
 }
