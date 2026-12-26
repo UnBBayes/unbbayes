@@ -3,8 +3,6 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -107,35 +105,18 @@ public class SSBNWarning {
 	private static final int MOST_NAMES = 5;
 
 	/**
-	 * @param ssbn     the network after pruning
-	 * @param observed the observed nodes and all nodes above them, before pruning. Such a node can be pruned because it lacks the arc that would
-	 *                 connect it to the question, so its links are named even if they turn out not to matter
+	 * @param ssbn    the network after pruning
+	 * @param leftOut what {@link #linksLeftOut} gave before
 	 * @return at most one warning of each kind for each link's node
 	 */
-	public static List<SSBNWarning> unknownLinks(SSBN ssbn, KnowledgeBase kb, Collection<SimpleSSBNNode> observed) {
-		Set<LinkCases.Link> counted = new LinkedHashSet<LinkCases.Link>(), leftOut = new LinkedHashSet<LinkCases.Link>();
-		Map<LinkCases.Link, Boolean> isOpen = new HashMap<LinkCases.Link, Boolean>();
-		Map<String, List<String>> entities = new HashMap<String, List<String>>();
-		Set<SimpleSSBNNode> nodes = new LinkedHashSet<SimpleSSBNNode>();
+	public static List<SSBNWarning> unknownLinks(SSBN ssbn, Set<?> leftOut) {
+		Set<LinkCases.Link> counted = new LinkedHashSet<LinkCases.Link>();
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
-			if (!node.isWithoutInfluence()) {
-				nodes.add(node);
-			}
-		}
-		Set<SimpleSSBNNode> all = new LinkedHashSet<SimpleSSBNNode>(nodes);
-		all.addAll(observed);
-		for (SimpleSSBNNode node : all) {
-			ssbn.stopIfCancelled();
-			if (node.getLinkCases() != null && nodes.contains(node)) {
+			if (node.getLinkCases() != null && !node.isWithoutInfluence()) {
 				for (LinkCases.Case each : node.getLinkCases()) {
 					counted.addAll(each.links.keySet());
 				}
 			}
-			List<OVInstance> arguments = new ArrayList<OVInstance>();
-			for (int i = 0; i < node.getOvArray().length; i++) {
-				arguments.add(OVInstance.getInstance(node.getOvArray()[i], node.getEntityArray()[i]));
-			}
-			LinkCases.searched(node.getResidentNode().getMFrag(), arguments, kb, type -> entities.computeIfAbsent(type, kb::getEntityByType), isOpen, leftOut);
 		}
 		List<SSBNWarning> out = new ArrayList<SSBNWarning>();
 		add(LINK_LEFT_OUT, leftOut, out);
@@ -143,9 +124,19 @@ public class SSBNWarning {
 		return out;
 	}
 
-	private static void add(int code, Set<LinkCases.Link> links, List<SSBNWarning> out) {
+	/**
+	 * Pruning can take a node away because it lacks the arc from what was left out, so this is asked before.
+	 * @param ssbn the network before pruning
+	 * @return the unknown links that were left out and can matter to the question
+	 */
+	public static Set<?> linksLeftOut(SSBN ssbn, KnowledgeBase kb) {
+		return LeftOutLinks.of(ssbn, kb);
+	}
+
+	private static void add(int code, Set<?> links, List<SSBNWarning> out) {
 		Map<ResidentNode, List<LinkCases.Link>> byNode = new LinkedHashMap<ResidentNode, List<LinkCases.Link>>();
-		for (LinkCases.Link link : links) {
+		for (Object each : links) {
+			LinkCases.Link link = (LinkCases.Link) each;
 			byNode.computeIfAbsent(link.node, key -> new ArrayList<LinkCases.Link>()).add(link);
 		}
 		for (Map.Entry<ResidentNode, List<LinkCases.Link>> each : byNode.entrySet()) {

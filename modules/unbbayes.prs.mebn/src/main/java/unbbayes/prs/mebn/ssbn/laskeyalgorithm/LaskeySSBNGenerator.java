@@ -232,7 +232,7 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		ssbn.stopIfCancelled();
 		long buildStructureTime = System.currentTimeMillis(); 
 		
-		Set<SimpleSSBNNode> observed = observedAndAbove(ssbn); // before nodes and arcs are taken out
+		Set<?> leftOut = SSBNWarning.linksLeftOut(ssbn, knowledgeBase); // #4173
 		
 		//Step 3: 
 		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_PRUNE))){
@@ -262,7 +262,7 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		if (ssbn.getWarningList() == null) {
 			ssbn.setWarningList(new ArrayList<SSBNWarning>());
 		}
-		ssbn.getWarningList().addAll(SSBNWarning.unknownLinks(ssbn, knowledgeBase, observed)); // #4173
+		ssbn.getWarningList().addAll(SSBNWarning.unknownLinks(ssbn, leftOut)); // #4173
 		
 		long numberNodesAfterPrune = ssbn.getSimpleSsbnNodeList().size(); 
 		ssbn.stopIfCancelled();
@@ -675,19 +675,6 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		getPruneStructure().pruneStructure(ssbn); 
 	}
 	
-	/** @return the observed nodes and all nodes above them */
-	private static Set<SimpleSSBNNode> observedAndAbove(SSBN ssbn) {
-		Set<SimpleSSBNNode> out = new java.util.LinkedHashSet<SimpleSSBNNode>();
-		java.util.Deque<SimpleSSBNNode> open = new java.util.ArrayDeque<SimpleSSBNNode>(ssbn.getFindingList());
-		while (!open.isEmpty()) {
-			SimpleSSBNNode node = open.pop();
-			if (out.add(node)) {
-				open.addAll(node.getParents());
-			}
-		}
-		return out;
-	}
-
 	/** @return for each node that the user gave new probabilities, the other evidence that says something about it; empty for no such node */
 	private Map<SimpleSSBNNode, Set<SimpleSSBNNode>> evidenceBehindNewProbabilities(SSBN ssbn) {
 		Map<SimpleSSBNNode, Set<SimpleSSBNNode>> behind = new LinkedHashMap<SimpleSSBNNode, Set<SimpleSSBNNode>>();

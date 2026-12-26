@@ -20,7 +20,8 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 	private static final String ENTER = "If you know more, enter it as a finding.";
 	private static final String WRONG = "The answer can be wrong. ";
 
-	private MFragOf busy;
+	private MFragOf busy, goalMFrag;
+	private ResidentNode goal;
 
 	/** Delay(f) reads the wind at its airport, and Busy(a) the loads of its flights: the flights are searched. */
 	private void flights(String goalTable, int flights) throws Exception {
@@ -32,7 +33,8 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		type("Flight", names);
 		mfrag("Airport_MFrag", "p:Airport").bool("Windy", "p").setTableFunction("lpd2 { true: 0.3, rest }");
 		mfrag("Load_MFrag", "l:Flight").bool("Loaded", "l").setTableFunction("lpd2 { true: 0.5, rest }");
-		ResidentNode goal = mfrag("Goal_MFrag", "g:Flight").entity("Goal", "Airport", "g");
+		goalMFrag = mfrag("Goal_MFrag", "g:Flight");
+		goal = goalMFrag.entity("Goal", "Airport", "g");
 		if (goalTable != null) {
 			goal.setTableFunction(goalTable);
 		}
@@ -116,6 +118,19 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		says("Loaded", "F1", left);
 		find("Goal", "A2", "F1");
 		says("Loaded", "F1");
+	}
+
+	/** The network has Holiday(F1) and the observed Busy(A1), but not Goal(F1) between them. */
+	@Test
+	public void aCauseOfALinkThatIsNotInTheNetworkWarns() throws Exception {
+		flights(null, 1);
+		mfrag("Holiday_MFrag", "c:Flight").bool("Holiday", "c").setTableFunction("lpd2 { true: 0.5, rest }");
+		mfrag("Other_MFrag", "o:Flight").bool("Other", "o").setTableFunction("lpd2 { true: 0.5, rest }");
+		goalMFrag.input("Holiday", "g");
+		goal.setTableFunction("lpd2 case { Holiday(g) -> { A1: 0.9, rest }; else -> { A1: 0.3, rest } }");
+		find("Busy", "true", "A1");
+		says("Holiday", "F1", "MEBN left something out, because nobody knows Goal(F1).\n" + WRONG + ENTER);
+		says("Other", "F1");
 	}
 
 	/** Compares with all worlds of the model: an answer that is wrong has to say so. */

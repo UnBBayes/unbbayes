@@ -371,8 +371,9 @@ final class LinkCases {
 	 * @param known    the arguments of the node
 	 * @param entities the entities of a type, by its name
 	 * @param isOpen   whether nobody observed a link
+	 * @return the variables with a known entity
 	 */
-	static void searched(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, java.util.function.Function<String, List<String>> entities, Map<Link, Boolean> isOpen,
+	static Map<OrdinaryVariable, String> searched(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, java.util.function.Function<String, List<String>> entities, Map<Link, Boolean> isOpen,
 			Set<Link> out) {
 		LinkCases all = new LinkCases(mfrag, kb, 0);
 		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
@@ -404,6 +405,7 @@ final class LinkCases {
 				all.searched(condition.getFormulaTree(), values, reached, entities, isOpen, out);
 			}
 		}
+		return values;
 	}
 
 	private void searched(NodeFormulaTree part, Map<OrdinaryVariable, String> values, Set<OrdinaryVariable> reached,
@@ -436,7 +438,7 @@ final class LinkCases {
 	}
 
 	/** @return the node of a link that this part of a condition is, or null */
-	private static ResidentNodePointer pointer(NodeFormulaTree part) {
+	static ResidentNodePointer pointer(NodeFormulaTree part) {
 		if (part.getTypeNode() != EnumType.OPERAND || !(part.getNodeVariable() instanceof ResidentNodePointer)) {
 			return null;
 		}
