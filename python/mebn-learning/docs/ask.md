@@ -123,7 +123,7 @@ change. The value you ask about can't be in the file.
 Each number in the model was learned from some rows of your tables. `cases` lists the lines of its tables that the answer comes from, the asked column's own first, on the assumption that the
 **most likely answer** is true:
 
-- `when` says which line: the linked value `is` this state, or a linked row has it (`some`), or no linked row has it (`none`). `link` is the path to those rows; `~` goes from a row to the
+- `when` says which line: the linked value `is` this state, or a linked row has it (`some`), or no linked row has it (`none`), or it is the `most` common value of the linked rows, or there is no linked row (`empty`, and `state` is `null`). `link` is the path to those rows; `~` goes from a row to the
   rows that point at it.
 - `cases` is how many rows it was learned from, and `low` is true below the theory's `min_support`, usually 20.
 - `values` is how many values near the row are read from this line.
@@ -179,8 +179,8 @@ is an error with the reason and no answer.
 
 ## Limits
 
-- A theory learned with the *most frequent value* of linked rows (`MODE`) is refused, because UnBBayes can't compute that exactly
-  ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`.
+- A theory that `learn` made with the *most frequent value* of linked rows (`MODE`) is refused, because its tables can be too large for UnBBayes
+  ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`. A model of `learn-data --most-common` uses it only where it fits, and can be asked.
 - `theory.json` must have been learned from the same tables, links and columns; another one is refused.
 - The states have the names in the data folder's `labels.json`, which `import` writes. Without that file, a state is its number.
   Groups of numbers are in words when `check-data` or `learn-data` wrote the folder. `import` doesn't write `groups.json`, so its folders give the names in `labels.json`, such as `(711, 1076]`.

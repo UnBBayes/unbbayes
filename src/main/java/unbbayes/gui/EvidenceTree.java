@@ -6,6 +6,7 @@ import java.awt.Rectangle;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.text.NumberFormat;
@@ -24,6 +25,8 @@ import java.util.Set;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -213,6 +216,37 @@ public class EvidenceTree extends JTree {
 		});
 		super.treeDidChange();
 
+	}
+
+	/** A double-click on a number, or on one of its rows, opens its small window (#4031), and doesn't close the row. */
+	@Override
+	protected void processMouseEvent(MouseEvent e) {
+		if (e.getID() == MouseEvent.MOUSE_PRESSED && e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)
+				&& openNumber(getPathForLocation(e.getX(), e.getY()))) {
+			e.consume();
+			return;
+		}
+		super.processMouseEvent(e);
+	}
+
+	/** @return whether the row belongs to a number, whose small window is open now */
+	private boolean openNumber(TreePath path) {
+		DefaultMutableTreeNode row = path == null ? null : (DefaultMutableTreeNode) path.getLastPathComponent();
+		Node node = row == null ? null : getNodeMap(row);
+		if (node == null && row != null && row.getParent() != null) {
+			node = getNodeMap((DefaultMutableTreeNode) row.getParent());
+		}
+		return node != null && netWindow.openNumber(node);
+	}
+
+	/** <i>Enter</i> does the same as a double-click. On other nodes it does what the look and feel does. */
+	@Override
+	protected boolean processKeyBinding(KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
+				&& e.getModifiersEx() == 0 && openNumber(getSelectionPath())) {
+			return true;
+		}
+		return super.processKeyBinding(stroke, e, condition, pressed);
 	}
 
 	/**

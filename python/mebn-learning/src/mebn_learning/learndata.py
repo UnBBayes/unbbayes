@@ -23,7 +23,7 @@ from typing import TextIO
 
 import numpy as np
 
-from . import __version__, bytime, estimate, heldout, mtheory, owndata, uses
+from . import __version__, bytime, estimate, heldout, mode, mtheory, owndata, uses
 from .e2e import (
     InputError,
     JavaRunner,
@@ -33,7 +33,7 @@ from .e2e import (
     java_runner,
     java_side_sha256,
 )
-from .heldout import AGGREGATORS, BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE, Gain
+from .heldout import BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE, Gain
 from .jobs import Pool
 from .progress import Progress
 from .relational import _is_missing, _label, are_years
@@ -657,6 +657,26 @@ def _by(c: dict) -> str:
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
 
 
+def _too_large(most_common: dict | None) -> list[str]:
+    """Says where the most common value wasn't tried, and why."""
+    if not most_common or not most_common["too_large"]:
+        return []
+    return [
+        "",
+        (
+            "**The most common value wasn't tried on every link.** It needs a table with a place for every linked row, and with many rows "
+            "that table is too large for UnBBayes. On these links, the learner only tried whether at least one row has a value:"
+        ),
+        "",
+        *(
+            f"- {x['parent_column']} to {x['child_column']}, over {' and '.join(s.removeprefix('~') for s in x['links'])}: a {x['table']} has "
+            f"up to {x['most_rows']} linked {x['to']} rows. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
+            f"{x['rows_that_fit']} fit."
+            for x in most_common["too_large"]
+        ),
+    ]
+
+
 def _over(links: list[str]) -> str:
     said = [x if not x.startswith("~") else f"{x[1:]} backwards" for x in links]
     return f", over {' and '.join(said)}" if said else ""
@@ -868,6 +888,7 @@ def render(r: dict) -> str:
     ]
     lines += _arc_table(r["arcs"], columns, level, r["halves"], unit) if r["arcs"] else ["None."]
     lines += _equal_paths(r["arcs"])
+    lines += _too_large(r.get("most_common"))
     if r["arcs"]:
         x = r["reversed_order"]
         lines += [
@@ -900,10 +921,12 @@ def run(
     limits: Limits = Limits(),
     dates: Dates = Dates(),
     go_on: bool = False,
+    most_common: bool = False,
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
-    nobody said to go ahead. Without ``out`` it only says how long it would take, and writes nothing."""
+    nobody said to go ahead. ``most_common`` also offers the most common value of
+    the related rows as a parent, where UnBBayes can hold it (``mode.py``). Without ``out`` it only says how long it would take, and writes nothing."""
     progress = Progress(events)
     given = (
         Path(source),
@@ -920,7 +943,7 @@ def run(
 
     def work() -> str:
         with Pool() as pool:  # how many jobs is known after the estimate
-            return _steps(*given, limits, dates, go_on, events is None, steps, pool)
+            return _steps(*given, limits, dates, go_on, events is None, steps, pool, most_common)
 
     return guarded(progress, work)
 
@@ -950,7 +973,36 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
         # Without a later period, rows are hidden at random, whatever the column
         "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
+        **({"most_common": True} if tables.most_common else {}),  # without it, as before there was a choice
     }
+
+
+def _most_common(tables: heldout.Tables) -> dict:
+    """Where the most common value was offered, and the links where its table would be too large for UnBBayes: only those that a
+    column of this order can read."""
+    data, large = tables.whole, []
+    column = {f"{x.table}.{x.column}": x for x in data.columns}
+    found = {x.slot: x for x in tables.most_common_links}
+    for c in data.order:
+        for s in tables.slots(data, c):
+            x = found.get(s)
+            if x and not x.fits:
+                large.append(
+                    {
+                        "child": c,
+                        "parent": s.attr,
+                        "table": column[c].table,
+                        "child_column": column[c].column,
+                        "to": column[s.attr].table,
+                        "parent_column": column[s.attr].column,
+                        "links": list(heldout.links_of(s.path)),
+                        "states": x.states,
+                        "grouped": column[s.attr].kind == "numeric",
+                        "most_rows": x.most_rows,
+                        "rows_that_fit": mode.rows_that_fit(x.states),
+                    }
+                )
+    return {"most_cells": mode.MOST_CELLS, "too_large": large}
 
 
 def _agreed(
@@ -984,7 +1036,8 @@ def _agreed(
             data.skeleton,
             data.values,
             max_parents,
-            aggregators=AGGREGATORS,
+            aggregators=tables.aggregators,
+            mode_slots=tables.mode_slots,
             learnings=times,
             most_bytes=None if most is None else most - prepared,
         )
@@ -1041,6 +1094,7 @@ def _steps(
     terminal,
     steps,
     pool,
+    most_common=False,
 ) -> str:
     from .learn import learn_theory
     from .report import render_report
@@ -1066,8 +1120,7 @@ def _steps(
             raise NotReadyError(
                 f"the tables aren't ready to learn from. Run 'check-data', and give your choices with --choices\n{left}"
             )
-        settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "aggregators": AGGREGATORS}
-        settings = json.loads(json.dumps(settings))
+        settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support}
         checked = {
             "rows_left_out": sum(t["left_out"] for t in done.report["tables"] if t.get("left_out")),
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
@@ -1095,9 +1148,12 @@ def _steps(
             for a in done.choices.arcs
         ]
         try:
-            tables = heldout.Tables(done.db, done.links, data, arcs)
+            tables = heldout.Tables(done.db, done.links, data, arcs, most_common)
         except ValueError as e:
             raise InputError(e) from None
+        settings["aggregators"] = list(tables.aggregators)
+        if most_common:
+            settings["most_common"] = _most_common(tables)
         if arcs:
             settings["arc_choices"] = [a | tables.overtaken.get(i, {}) for i, a in enumerate(done.choices.arcs)]
         days, dated = by_time(tables, dates)
@@ -1175,7 +1231,8 @@ def _steps(
                 data.values,
                 max_parents=max_parents,
                 min_support=min_support,
-                aggregators=list(AGGREGATORS),
+                aggregators=list(tables.aggregators),
+                mode_slots=tables.mode_slots if tables.most_common else None,
                 among=tables.among,
                 pool=pool,
             )
@@ -1192,6 +1249,7 @@ def _steps(
                 None,
                 out / "check" / owndata.DATA_FOLDER,
                 learned / "mapping.json",
+                mode_as="helper" if most_common else None,
             )
             _java_step(runner, "export", args, mtheory.MAIN_CLASS, out)
     if not steps.kept("halves"):

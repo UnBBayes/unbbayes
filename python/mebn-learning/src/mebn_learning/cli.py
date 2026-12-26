@@ -282,6 +282,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--test-periods", type=int, metavar="N", help="how many of them, the last ones, are the test (default: a third)"
     )
     ld.add_argument("--max-parents", type=int, choices=(2, 3), default=2, help="most parents of a column (default 2)")
+    ld.add_argument(
+        "--most-common",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="also try the most common value of the related rows, where UnBBayes can hold it (default: no)",
+    )
     ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
     ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
     ld.add_argument(
@@ -1041,6 +1047,7 @@ def _run_command(args) -> int:
                 dates=learndata.Dates(args.date, args.period, args.test_periods),
                 go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,
+                most_common=args.most_common,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

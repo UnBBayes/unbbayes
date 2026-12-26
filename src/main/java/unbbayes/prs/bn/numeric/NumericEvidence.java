@@ -315,6 +315,7 @@ public final class NumericEvidence {
 
 	/**
 	 * For evidence that depends on other nodes. A part of a bin that a range splits has the weights of its bin, and so has a value.
+	 * <b>Not yet public API.</b>
 	 * @param table for each state of the node, fastest, and of each given node; the node itself isn't split
 	 * @param given nodes of the network that this was made from
 	 * @return the same for the states of the copies

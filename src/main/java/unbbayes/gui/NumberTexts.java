@@ -85,8 +85,66 @@ public final class NumberTexts {
 	}
 
 	/** All digits: evidence stays as it was typed. */
-	private static String typed(double value) {
+	static String typed(double value) {
 		return unbbayes.actions.CaseLines.write(value, locale());
+	}
+
+	/** Stand around the words that are bold in {@link #sentence}. */
+	static final String BOLD = "\u0001", PLAIN = "\u0002";
+
+	private static String bold(String text) {
+		return BOLD + text + PLAIN;
+	}
+
+	private static String average(NumberAnswer answer) {
+		return answer.writeAverage(locale()) + unit(answer);
+	}
+
+	/**
+	 * What the small window says about a number, in one or two sentences.
+	 * @param now null while it is calculated, and for a value that was observed
+	 * @param before the answer before any evidence; null if it is the same, or while it is calculated
+	 */
+	static String sentence(NumberAnswer now, NumberAnswer before, NumericFinding observed, NumericType type) {
+		boolean was = before != null && before.getLikelyStep() == null;
+		if (observed != null && observed.isValue()) {
+			return was ? word("knownIs", bold(observed(observed, type)), average(before)) : word("knownIsOnly", bold(observed(observed, type)));
+		}
+		if (now == null) {
+			return LATER;
+		}
+		if (now.getLikelyStep() != null) {
+			return word("knownLikely", bold(step(now) + unit(now)), chance(now));
+		}
+		String average = bold(average(now));
+		if (observed != null && was) {
+			return Double.isInfinite(observed.getLow()) || Double.isInfinite(observed.getHigh())
+					? word("knownWith", observed(observed, type), average, average(before))
+					: word("knownBetween", typed(observed.getLow()), typed(observed.getHigh()) + unit(now), average, average(before));
+		}
+		if (!now.isComplete()) {
+			return word("knownAverageOnly", average);
+		}
+		End[] ends = now.getNineOfTen();
+		boolean one = ends[0].isFirm() != ends[1].isFirm();
+		return word(was ? "knownAverageNow" : "knownAverage", average, close(!one || ends[0].isFirm()) + end(now, ends[0].getValue()),
+				close(!one || ends[1].isFirm()) + end(now, ends[1].getValue()) + unit(now), was ? average(before) : "");
+	}
+
+	/** @return why ends of <i>9 of 10</i> aren't firm, a title and its sentences; null if they are */
+	static String[] looseEnds(NumberAnswer answer) {
+		End[] ends = answer == null ? null : answer.getNineOfTen();
+		if (ends == null || ends[0].isFirm() && ends[1].isFirm()) {
+			return null;
+		}
+		StringBuilder why = new StringBuilder();
+		for (End end : ends) {
+			if (!end.isFirm()) {
+				why.append(why.length() == 0 ? "" : " ").append(word(answer.getType().isWhole() ? "knownEndWhole" : "knownEndReal",
+						end(answer, end.getLowest()), end(answer, end.getHighest()) + unit(answer)));
+			}
+		}
+		return new String[] { word(ends[0].isFirm() || ends[1].isFirm() ? "knownEndOne" : "knownEndTwo"), why.toString() };
 	}
 
 	private static String nineOfTen(NumberAnswer answer) {
@@ -115,7 +173,7 @@ public final class NumberTexts {
 	}
 
 	/** An end of a step can have many digits, if UnBBayes chose it. */
-	private static String written(double value) {
+	static String written(double value) {
 		return unbbayes.actions.CaseLines.write(new java.math.BigDecimal(value).round(new java.math.MathContext(4)).doubleValue(), locale());
 	}
 }
