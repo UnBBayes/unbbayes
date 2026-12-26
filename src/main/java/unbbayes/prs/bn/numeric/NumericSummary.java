@@ -242,15 +242,15 @@ public final class NumericSummary {
 		double[] log = new double[to - from]; // the logarithm of the weight there: it can be too large for a double
 		int points = 0;
 		double most = Double.NEGATIVE_INFINITY;
-		boolean any = false;
+		double rowBelief = 0;
 		for (int k = from; k < to; k++) {
-			any |= joint[first + k] > 0;
+			rowBelief += joint[first + k];
 		}
-		for (int k = from; k < to && any; k++) {
+		for (int k = from; k < to && rowBelief > 0; k++) {
 			double belief = joint[first + k];
 			double all = row.probability(edges[k], edges[k + 1]);
-			if (belief == 0 && all < LEAST_IN_TABLE) {
-				continue; // nothing is known about the weight
+			if (belief < LEAST_IN_TABLE && all * Math.min(1, rowBelief) < LEAST_IN_TABLE) {
+				continue; // a float has few digits left here, or none: the weight would be wrong, and the line takes it into the next bin
 			}
 			double high = whole ? edges[k + 1] - 1 : edges[k + 1];
 			x[points] = edges[k] == high ? high : row.meanBetween(edges[k], high);

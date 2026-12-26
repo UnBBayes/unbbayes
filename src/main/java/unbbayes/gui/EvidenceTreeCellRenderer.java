@@ -187,7 +187,7 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 			if (node != null) {
 				r.kind = kindOf(node);
 				r.explanation = node.getInformationType() == Node.EXPLANATION_TYPE;
-				r.evidence = hasEvidence(node);
+				r.evidence = evidenceTree.hasEvidence(node);
 				r.number = NumericNodes.isNumber(node);
 			}
 			return r;

@@ -107,7 +107,7 @@ public class SessionWorkspace implements Workspace {
 					}
 				}
 			}
-			ret.put(name, value);
+			ret.put(name, value instanceof Number ? new JSONObject().put("value", value) : value); // as in the editor
 		}
 		return ret;
 	}

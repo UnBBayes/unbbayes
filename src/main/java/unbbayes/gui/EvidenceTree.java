@@ -38,7 +38,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
-import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.ArrayMap;
@@ -393,7 +393,7 @@ public class EvidenceTree extends JTree {
 		}
 		// rows without a network node (none in practice) stay at the end, as they are
 		List<DefaultMutableTreeNode> sorted = new ArrayList<DefaultMutableTreeNode>();
-		for (Node node : getOrder().sort(nodes)) {
+		for (Node node : getOrder().sort(nodes, this::hasEvidence)) {
 			sorted.add(rows.get(nodes.indexOf(node)));
 		}
 		for (int i = 0; i < root.getChildCount(); i++) {
@@ -505,7 +505,7 @@ public class EvidenceTree extends JTree {
 		root.removeAllChildren();
 		
 		// node rows in the order chosen by the user (issue #57); file order before that
-		List<Node> nodes = getOrder().sort(net.getNodesCopy());
+		List<Node> nodes = getOrder().sort(net.getNodesCopy(), this::hasEvidence);
 		int size = nodes.size();
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
@@ -545,7 +545,7 @@ public class EvidenceTree extends JTree {
 			Debug.println("new tree node " + treeNode.toString());
 
 			if (NumericNodes.isNumber(node)) { // not its calculation steps (#4031)
-				for (String row : NumberTexts.rows(answer().getNumber(node))) {
+				for (String row : rowsOf((ProbabilisticNode) node)) {
 					treeNode.add(new DefaultMutableTreeNode(row));
 				}
 				continue;
@@ -600,6 +600,17 @@ public class EvidenceTree extends JTree {
 		return controller == null || controller.getSENController() == null ? new WindowAnswer() : controller.getSENController().getAnswer();
 	}
 
+	private String[] rowsOf(ProbabilisticNode number) {
+		NumericFinding observed = answer().getObserved(number);
+		return observed == null ? NumberTexts.rows(answer().getNumber(number))
+				: NumberTexts.observedRows(observed, number.getNumericPart().getType(), answer().getNumber(number));
+	}
+
+	/** @return whether a node has evidence of any kind, also on the value of a number, which the node itself doesn't know (#4031) */
+	boolean hasEvidence(Node node) {
+		return EvidenceTreeCellRenderer.hasEvidence(node) || answer().getObserved(node) != null;
+	}
+
 	/** Shows the numbers that took longer to calculate; the rest of the tree stays as it is (#4031). */
 	public void updateNumbers() {
 		DefaultTreeModel model = (DefaultTreeModel) getModel();
@@ -608,7 +619,7 @@ public class EvidenceTree extends JTree {
 			DefaultMutableTreeNode row = (DefaultMutableTreeNode) root.getChildAt(i);
 			Node node = getNodeMap(row);
 			if (node != null && NumericNodes.isNumber(node)) {
-				String[] rows = NumberTexts.rows(answer().getNumber(node));
+				String[] rows = rowsOf((ProbabilisticNode) node);
 				for (int j = 0; j < rows.length && j < row.getChildCount(); j++) {
 					((DefaultMutableTreeNode) row.getChildAt(j)).setUserObject(rows[j]);
 					model.nodeChanged(row.getChildAt(j));
@@ -634,7 +645,7 @@ public class EvidenceTree extends JTree {
 	 * @param shown true after a propagation that gave an answer; false if the numbers are the ones without findings
 	 */
 	public void setFindingsShown(boolean shown) {
-		impossibleOptions = shown ? OptionWeights.impossible(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
+		impossibleOptions = shown ? answer().getImpossibleOptions(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
 		missingUtilities = shown ? MissingUtilities.of(net) : Collections.<DecisionNode, MissingUtilities>emptyMap();
 		choices = new HashMap<Node, Integer>();
 		if (shown) {
