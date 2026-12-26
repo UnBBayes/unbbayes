@@ -217,10 +217,8 @@ public class PNEditionPane extends JPanel {
 			@Override
 			public Dimension getPreferredSize() {
 				Dimension size = super.getPreferredSize();
-				if (NumberEditing.isEnabled()) {
-					highest = Math.max(highest, size.height);
-					size.height = highest;
-				}
+				highest = Math.max(highest, size.height);
+				size.height = highest;
 				return size;
 			}
 		};

@@ -95,6 +95,20 @@ public class NumericNodeEditsTest {
 		EdtTestSupport.disposeAndSettle(window);
 	}
 
+	/**
+	 * From here on the window has a canvas of another class, as for an OOBN class. It shows numbers and can't change them, so what
+	 * a distribution uses is refused, where the window of an ordinary network marks the lines (NumberEditingTest).
+	 */
+	private void useACanvasThatOnlyShowsNumbers() {
+		pane = new GraphPane(window.getController(), new JViewport()) {
+			private static final long serialVersionUID = 1L;
+		};
+		pane.setNumbers(window.getNetWindowEdition().getNumbers());
+		window.setGraphPane(pane);
+		pane.update();
+		pane.setRefusalHandler((title, message) -> messages.add(title + ": " + message));
+	}
+
 	private static void half(Node node) {
 		table(node).setValue(0, 0.5f);
 		table(node).setValue(1, 0.5f);
@@ -317,6 +331,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void aStateThatADistributionNamesStays() throws Exception {
+		useACanvasThatOnlyShowsNumbers();
 		choice("Bell", "case { Spare = no -> on; else -> off }", net.getNode("Spare"));
 		NumericEdit.update(net, "Build", null);
 		pane.update();
@@ -417,6 +432,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void aCalculatedTableSaysThatItIsOnlyShown() {
+		useACanvasThatOnlyShowsNumbers();
 		PNEditionPane panel = window.getNetWindowEdition();
 		select("Alarm");
 		assertEquals("The table of Alarm is calculated from its distribution, so it can't be changed by hand.", line(panel));
@@ -481,7 +497,7 @@ public class NumericNodeEditsTest {
 
 	/** Opening a file and looking at each node change nothing in what is saved. */
 	@Test
-	public void aFileThatIsOnlyShownIsSavedWithoutAChange() throws Throwable {
+	public void aFileWhoseNodesWereOnlyLookedAtIsSavedWithoutAChange() throws Throwable {
 		for (BaseIO io : new BaseIO[] { new NetIO(), new XMLBIFIO() }) {
 			File file = File.createTempFile("numbers", "." + io.getSupportedFileExtensions(false)[0]);
 			File again = File.createTempFile("again", "." + io.getSupportedFileExtensions(false)[0]);
@@ -493,8 +509,7 @@ public class NumericNodeEditsTest {
 				opened.getGraphPane().update();
 				for (Node node : loaded.getNodes()) {
 					opened.getGraphPane().showCPT(node);
-					assertEquals(node.getName(), Arrays.asList("Temp", "Alarm").contains(node.getName()),
-							line(opened.getNetWindowEdition()) != null);
+					assertNull("it can be changed here", line(opened.getNetWindowEdition()));
 				}
 				io.save(again, loaded);
 				assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
@@ -509,6 +524,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void aNodeThatADistributionUsesIsNotDeletedOrCut() throws Exception {
+		useACanvasThatOnlyShowsNumbers();
 		String before = all(net);
 		select("Hot");
 		pane.deleteSelection();
@@ -537,6 +553,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void aLongListOfUsedNodesIsCutShort() throws Exception {
+		useACanvasThatOnlyShowsNumbers();
 		String[] names = new String[10];
 		for (int i = 0; i < names.length; i++) {
 			names[i] = "P" + i;
@@ -554,6 +571,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void anArcThatADistributionUsesIsNotDeletedOrInverted() {
+		useACanvasThatOnlyShowsNumbers();
 		String before = all(net);
 		selectArc("Hot", "Temp");
 		pane.deleteSelection();
@@ -624,16 +642,17 @@ public class NumericNodeEditsTest {
 	@Test
 	public void anArcThatMakesATableTooLargeIsTakenOutAgain() {
 		String before = all(net);
+		String why = "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.\nFewer steps make it"
+				+ " smaller. Change Steps under Accuracy, in Temp, and try again.";
 		int components = pane.getComponentCount();
 		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "8"); // Temp: 4 steps x 2 states of Hot
 		draw("Spare", "Temp");
-		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
+		assertRefused(before, why);
 		assertEquals(components, pane.getComponentCount());
-		withTheSetting(() -> {
-			draw("Spare", "Temp");
-			assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.\nFewer steps make it"
-					+ " smaller. Change Steps under Accuracy, in Temp, and try again.");
-		});
+
+		useACanvasThatOnlyShowsNumbers(); // so it doesn't send anybody to Accuracy
+		draw("Spare", "Temp");
+		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
 	}
 
 	/** Alarm has states, and the arc that is refused comes from one of the numbers that count. */
@@ -644,11 +663,9 @@ public class NumericNodeEditsTest {
 		pane.update();
 		String before = all(net);
 		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "16"); // Alarm: 2 states x 4 steps of Temp, and x 4 of Load
-		withTheSetting(() -> {
-			draw("Load", "Alarm");
-			assertRefused(before, "Nothing was changed: Alarm is too large to calculate: 32 numbers. The limit is 16.\nFewer steps make it"
-					+ " smaller. Change Steps under Accuracy, in Temp or Load, and try again.");
-		});
+		draw("Load", "Alarm");
+		assertRefused(before, "Nothing was changed: Alarm is too large to calculate: 32 numbers. The limit is 16.\nFewer steps make it"
+				+ " smaller. Change Steps under Accuracy, in Temp or Load, and try again.");
 	}
 
 	/** Alarm's own table holds the steps of Temp, so there is no way to name. */
@@ -662,24 +679,8 @@ public class NumericNodeEditsTest {
 		}
 		String before = all(net);
 		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "8");
-		withTheSetting(() -> {
-			draw("Spare", "Temp");
-			assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
-		});
-	}
-
-	private static void withTheSetting(Runnable work) {
-		String enabled = System.getProperty(NumberEditing.ENABLED_PROPERTY);
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
-		try {
-			work.run();
-		} finally {
-			if (enabled == null) {
-				System.clearProperty(NumberEditing.ENABLED_PROPERTY);
-			} else {
-				System.setProperty(NumberEditing.ENABLED_PROPERTY, enabled);
-			}
-		}
+		draw("Spare", "Temp");
+		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
 	}
 
 	/** Without a node whose table is calculated, the history has the same edits as before, and cells join as before. */

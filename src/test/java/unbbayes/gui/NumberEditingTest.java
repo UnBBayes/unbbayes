@@ -87,7 +87,6 @@ public class NumberEditingTest {
 
 	@Before
 	public void build() throws Throwable {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() throws Throwable {
 				FlatLightLaf.setup();
@@ -112,7 +111,6 @@ public class NumberEditingTest {
 
 	@After
 	public void close() throws Throwable {
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		EdtTestSupport.disposeAndSettle(window);
 	}
 
@@ -223,13 +221,12 @@ public class NumberEditingTest {
 	}
 
 	@Test
-	public void valuesShowsOnlyWithTheSetting() {
+	public void valuesShowsForEachChanceNode() {
 		assertFalse("no node is selected yet", numbers().getValues().isVisible());
 		select("Hot");
 		assertTrue(numbers().getValues().isVisible());
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		select("Alarm");
-		assertFalse(numbers().getValues().isVisible());
+		assertTrue(numbers().getValues().isVisible());
 	}
 
 	/** The panel of an old continuous node doesn't come with a table, but the choice of the node before has to go too. */

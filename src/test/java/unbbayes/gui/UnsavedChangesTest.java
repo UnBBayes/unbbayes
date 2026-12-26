@@ -344,43 +344,38 @@ public class UnsavedChangesTest {
 	/** The table with all cases of a number is a window of its own, but Save there is for its network, with what is typed (#2804). */
 	@Test(timeout = 60000)
 	public void saveInTheTableOfCasesSavesTheNetwork() throws Exception {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
-		try {
-			NetworkWindow window = open("a.net");
-			onEdt(() -> {
-				ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
-				Node above = net.getNodeAt(0);
-				ProbabilisticNode number = new ProbabilisticNode();
-				number.setName("Warmth");
-				number.appendState("a");
-				number.getProbabilityFunction().addVariable(number);
-				net.addNode(number);
-				net.addEdge(new Edge(above, number));
-				List<String> states = Arrays.asList(above.getStateAt(0), above.getStateAt(1));
-				number.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("normal(40, 5)", NumericType.REAL,
-						ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.singletonMap(above.getName(), states))),
-						Collections.<Double>emptyList(), 4));
-				NumericEdit.update(net, "Build", null);
-				window.getGraphPane().update();
-				window.getGraphPane().selectAndShow(number);
-				all(window, AbstractButton.class, new ArrayList<>()).stream().filter(each -> "allCases".equals(each.getName()))
-						.findFirst().get().doClick();
-				CasesWindow cases = all(frame.getContentPane(), CasesWindow.class, new ArrayList<>()).get(0);
-				assertTrue("in front", cases.isSelected());
-				JTable table = all(cases, JTable.class, new ArrayList<>()).get(0);
-				assertTrue(table.editCellAt(1, 2));
-				((JTextField) table.getEditorComponent()).setText("61");
-				return null;
-			});
-			SwingUtilities.invokeLater(() -> frame.saveSelectedWindow(false)); // it waits until the message is closed
-			JDialog message = question("sucess");
-			SwingUtilities.invokeAndWait(message::dispose);
-			assertTrue("the network is in front now", onEdt(window::isSelected));
-			String saved = new String(java.nio.file.Files.readAllBytes(new File(folder.getRoot(), "a.net").toPath()), "UTF-8");
-			assertTrue(saved, saved.contains("61"));
-		} finally {
-			System.clearProperty(NumberEditing.ENABLED_PROPERTY);
-		}
+		NetworkWindow window = open("a.net");
+		onEdt(() -> {
+			ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
+			Node above = net.getNodeAt(0);
+			ProbabilisticNode number = new ProbabilisticNode();
+			number.setName("Warmth");
+			number.appendState("a");
+			number.getProbabilityFunction().addVariable(number);
+			net.addNode(number);
+			net.addEdge(new Edge(above, number));
+			List<String> states = Arrays.asList(above.getStateAt(0), above.getStateAt(1));
+			number.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("normal(40, 5)", NumericType.REAL,
+					ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.singletonMap(above.getName(), states))),
+					Collections.<Double>emptyList(), 4));
+			NumericEdit.update(net, "Build", null);
+			window.getGraphPane().update();
+			window.getGraphPane().selectAndShow(number);
+			all(window, AbstractButton.class, new ArrayList<>()).stream().filter(each -> "allCases".equals(each.getName()))
+					.findFirst().get().doClick();
+			CasesWindow cases = all(frame.getContentPane(), CasesWindow.class, new ArrayList<>()).get(0);
+			assertTrue("in front", cases.isSelected());
+			JTable table = all(cases, JTable.class, new ArrayList<>()).get(0);
+			assertTrue(table.editCellAt(1, 2));
+			((JTextField) table.getEditorComponent()).setText("61");
+			return null;
+		});
+		SwingUtilities.invokeLater(() -> frame.saveSelectedWindow(false)); // it waits until the message is closed
+		JDialog message = question("sucess");
+		SwingUtilities.invokeAndWait(message::dispose);
+		assertTrue("the network is in front now", onEdt(window::isSelected));
+		String saved = new String(java.nio.file.Files.readAllBytes(new File(folder.getRoot(), "a.net").toPath()), "UTF-8");
+		assertTrue(saved, saved.contains("61"));
 	}
 
 	// ---- numeric nodes (#4031)
@@ -453,160 +448,135 @@ public class UnsavedChangesTest {
 		SwingUtilities.invokeAndWait(message::dispose);
 	}
 
-	private interface Work {
-		void run() throws Exception;
-	}
-
-	private static void withNumbers(Work work) throws Exception {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
-		try {
-			work.run();
-		} finally {
-			System.clearProperty(NumberEditing.ENABLED_PROPERTY);
-		}
-	}
-
 	/** Correct first saves nothing; Save anyway asks again only when something else is marked. */
 	@Test(timeout = 120000)
 	public void savingWithoutTheMarkedLinesAsksFirst() throws Exception {
-		withNumbers(() -> {
-			NetworkWindow window = openNumber("n.net");
-			String before = textOf(window.getFile());
-			onEdt(() -> {
-				window.getGraphPane().selectAndShow(window.getNet().getNode("Age"));
-				window.getGraphPane().deleteSelection();
-				window.getGraphPane().selectAndShow(window.getNet().getNode("Type"));
-				return null;
-			});
-			save(false);
-			JDialog question = question("saveMarkedTitle");
-			assertEquals("A file can't keep lines or texts that still need correcting. It gets what the network uses now:\n\n"
-					+ "    Load: without 2 of its 4 lines\n\nWhat you typed stays in this window until you close it.", message(question));
-			press(question, "saveCorrectFirst");
-			assertEquals("the place to correct", "Load", onEdt(() -> window.getTableOwner().getName()));
-			assertEquals(before, textOf(window.getFile()));
-
-			save(false);
-			press(question("saveMarkedTitle"), "saveAnyway");
-			saved();
-			String saved = textOf(window.getFile());
-			assertTrue(saved, saved.contains("Type = press") && !saved.contains("Age"));
-			save(false);
-			saved();
-
-			type(window, "SECOND", "-5");
-			save(false);
-			press(question("saveMarkedTitle"), "saveCorrectFirst");
-
-			FutureTask<Boolean> closing = close(window);
-			JDialog close = question("closeMarkedTitle");
-			assertEquals("What still needs correcting in Load isn't saved. A file can't keep it.", message(close));
-			press(close, "closeCancel");
-			assertFalse(result(closing));
-			closing = close(window);
-			press(question("closeMarkedTitle"), "closeAnyway");
-			assertTrue(result(closing));
+		NetworkWindow window = openNumber("n.net");
+		String before = textOf(window.getFile());
+		onEdt(() -> {
+			window.getGraphPane().selectAndShow(window.getNet().getNode("Age"));
+			window.getGraphPane().deleteSelection();
+			window.getGraphPane().selectAndShow(window.getNet().getNode("Type"));
+			return null;
 		});
+		save(false);
+		JDialog question = question("saveMarkedTitle");
+		assertEquals("A file can't keep lines or texts that still need correcting. It gets what the network uses now:\n\n"
+				+ "    Load: without 2 of its 4 lines\n\nWhat you typed stays in this window until you close it.", message(question));
+		press(question, "saveCorrectFirst");
+		assertEquals("the place to correct", "Load", onEdt(() -> window.getTableOwner().getName()));
+		assertEquals(before, textOf(window.getFile()));
+
+		save(false);
+		press(question("saveMarkedTitle"), "saveAnyway");
+		saved();
+		String saved = textOf(window.getFile());
+		assertTrue(saved, saved.contains("Type = press") && !saved.contains("Age"));
+		save(false);
+		saved();
+
+		type(window, "SECOND", "-5");
+		save(false);
+		press(question("saveMarkedTitle"), "saveCorrectFirst");
+
+		FutureTask<Boolean> closing = close(window);
+		JDialog close = question("closeMarkedTitle");
+		assertEquals("What still needs correcting in Load isn't saved. A file can't keep it.", message(close));
+		press(close, "closeCancel");
+		assertFalse(result(closing));
+		closing = close(window);
+		press(question("closeMarkedTitle"), "closeAnyway");
+		assertTrue(result(closing));
 	}
 
 	/** Even without Enter: closing takes over the text first, and it is wrong. */
 	@Test(timeout = 120000)
 	public void closingWithAWrongNumberAsks() throws Exception {
-		withNumbers(() -> {
-			NetworkWindow window = openNumber("n.net");
-			type(window, "SECOND", "-5");
-			FutureTask<Boolean> closing = close(window);
-			press(question("closeMarkedTitle"), "saveCorrectFirst");
-			assertFalse(result(closing));
-			assertEquals("Load", onEdt(() -> window.getTableOwner().getName()));
+		NetworkWindow window = openNumber("n.net");
+		type(window, "SECOND", "-5");
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeMarkedTitle"), "saveCorrectFirst");
+		assertFalse(result(closing));
+		assertEquals("Load", onEdt(() -> window.getTableOwner().getName()));
 
-			FutureTask<Boolean> quitting = quit();
-			JDialog quit = quitQuestion(JTextArea.class);
-			assertEquals("[What still needs correcting in Load isn't saved. A file can't keep it.]", messages(quit).toString());
-			assertTrue("nothing to save", onEdt(() -> all(quit, JCheckBox.class, new ArrayList<>())).isEmpty());
-			assertEquals("Enter keeps the text", TEXT.getString("quitKeepWorking"),
-					onEdt(() -> quit.getRootPane().getDefaultButton().getText()));
-			press(quit, "quitAnyway");
-			assertTrue(result(quitting));
-		});
+		FutureTask<Boolean> quitting = quit();
+		JDialog quit = quitQuestion(JTextArea.class);
+		assertEquals("[What still needs correcting in Load isn't saved. A file can't keep it.]", messages(quit).toString());
+		assertTrue("nothing to save", onEdt(() -> all(quit, JCheckBox.class, new ArrayList<>())).isEmpty());
+		assertEquals("Enter keeps the text", TEXT.getString("quitKeepWorking"),
+				onEdt(() -> quit.getRootPane().getDefaultButton().getText()));
+		press(quit, "quitAnyway");
+		assertTrue(result(quitting));
 	}
 
 	/** A right number without Enter is a change, so closing offers to save it; the answer about the marks isn't asked for twice. */
 	@Test(timeout = 120000)
 	public void closingSavesWhatIsTyped() throws Exception {
-		withNumbers(() -> {
-			NetworkWindow window = openNumber("n.net");
-			type(window, "FIRST", "77");
-			FutureTask<Boolean> closing = close(window);
-			press(question("closeQuestionTitle"), "closeSave");
-			assertTrue(result(closing));
-			assertTrue(textOf(window.getFile()).contains("77"));
+		NetworkWindow window = openNumber("n.net");
+		type(window, "FIRST", "77");
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeSave");
+		assertTrue(result(closing));
+		assertTrue(textOf(window.getFile()).contains("77"));
 
-			NetworkWindow marked = openNumber("m.net");
-			type(marked, "FIRST", "77");
-			type(marked, "SECOND1", "-5");
-			closing = close(marked);
-			press(question("closeQuestionTitle"), "closeSave");
-			press(question("saveMarkedTitle"), "saveAnyway");
-			assertTrue(result(closing));
-		});
+		NetworkWindow marked = openNumber("m.net");
+		type(marked, "FIRST", "77");
+		type(marked, "SECOND1", "-5");
+		closing = close(marked);
+		press(question("closeQuestionTitle"), "closeSave");
+		press(question("saveMarkedTitle"), "saveAnyway");
+		assertTrue(result(closing));
 	}
 
 	/** Save anyway is remembered only while the window stays: closing or quitting after it loses what is marked, so it asks again. */
 	@Test(timeout = 120000)
 	public void closingAsksAgainAfterSaveAnyway() throws Exception {
-		withNumbers(() -> {
-			NetworkWindow window = openNumber("n.net");
-			type(window, "SECOND", "-5");
-			save(true);
-			press(question("saveMarkedTitle"), "saveAnyway");
-			choose(null);
-			save(false); // nothing was saved, so there is nothing to remember
-			press(question("saveMarkedTitle"), "saveAnyway");
-			saved();
-			change(window);
+		NetworkWindow window = openNumber("n.net");
+		type(window, "SECOND", "-5");
+		save(true);
+		press(question("saveMarkedTitle"), "saveAnyway");
+		choose(null);
+		save(false); // nothing was saved, so there is nothing to remember
+		press(question("saveMarkedTitle"), "saveAnyway");
+		saved();
+		change(window);
 
-			FutureTask<Boolean> quitting = quit();
-			press(quitQuestion(), "quitSaveAndQuit");
-			press(question("saveMarkedTitle"), "saveCorrectFirst");
-			assertFalse(result(quitting));
+		FutureTask<Boolean> quitting = quit();
+		press(quitQuestion(), "quitSaveAndQuit");
+		press(question("saveMarkedTitle"), "saveCorrectFirst");
+		assertFalse(result(quitting));
 
-			FutureTask<Boolean> closing = close(window);
-			press(question("closeQuestionTitle"), "closeSave");
-			JDialog question = question("saveMarkedTitle");
-			assertTrue(message(question), message(question).endsWith("\n\nThen the window closes, and what needs correcting is lost."));
-			press(question, "saveAnyway");
-			assertTrue(result(closing));
-		});
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeSave");
+		JDialog question = question("saveMarkedTitle");
+		assertTrue(message(question), message(question).endsWith("\n\nThen the window closes, and what needs correcting is lost."));
+		press(question, "saveAnyway");
+		assertTrue(result(closing));
 	}
 
 	/** One window can be saved and another one has only something marked: Enter still keeps working. */
 	@Test(timeout = 120000)
 	public void quittingWithBothKindsKeepsWorkingOnEnter() throws Exception {
-		withNumbers(() -> {
-			type(openNumber("n.net"), "SECOND", "-5");
-			change(open("a.net"));
-			FutureTask<Boolean> quitting = quit();
-			JDialog quit = quitQuestion();
-			assertEquals(1, onEdt(() -> all(quit, JCheckBox.class, new ArrayList<>())).size());
-			assertEquals(TEXT.getString("quitKeepWorking"), onEdt(() -> quit.getRootPane().getDefaultButton().getText()));
-			press(quit, "quitKeepWorking");
-			assertFalse(result(quitting));
-		});
+		type(openNumber("n.net"), "SECOND", "-5");
+		change(open("a.net"));
+		FutureTask<Boolean> quitting = quit();
+		JDialog quit = quitQuestion();
+		assertEquals(1, onEdt(() -> all(quit, JCheckBox.class, new ArrayList<>())).size());
+		assertEquals(TEXT.getString("quitKeepWorking"), onEdt(() -> quit.getRootPane().getDefaultButton().getText()));
+		press(quit, "quitKeepWorking");
+		assertFalse(result(quitting));
 	}
 
 	/** Quitting stops at once if the user wants to correct something first. */
 	@Test(timeout = 120000)
 	public void quittingStopsAtThePlaceToCorrect() throws Exception {
-		withNumbers(() -> {
-			NetworkWindow window = openNumber("n.net");
-			change(window);
-			type(window, "SECOND", "-5");
-			FutureTask<Boolean> quitting = quit();
-			press(quitQuestion(), "quitSaveAndQuit");
-			press(question("saveMarkedTitle"), "saveCorrectFirst");
-			assertFalse(result(quitting));
-		});
+		NetworkWindow window = openNumber("n.net");
+		change(window);
+		type(window, "SECOND", "-5");
+		FutureTask<Boolean> quitting = quit();
+		press(quitQuestion(), "quitSaveAndQuit");
+		press(question("saveMarkedTitle"), "saveCorrectFirst");
+		assertFalse(result(quitting));
 	}
 
 	/** The unit is in no table, but it is a change. */

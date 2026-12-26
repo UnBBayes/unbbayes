@@ -57,7 +57,6 @@ public class LimitsEditingTest {
 
 	@Before
 	public void build() throws Throwable {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
 		EdtTestSupport.runOnEdt(() -> {
 			FlatLightLaf.setup();
 			net = new ProbabilisticNetwork("Limits");
@@ -90,7 +89,6 @@ public class LimitsEditingTest {
 
 	@After
 	public void close() throws Throwable {
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		EdtTestSupport.disposeAndSettle(window);
 	}
 
