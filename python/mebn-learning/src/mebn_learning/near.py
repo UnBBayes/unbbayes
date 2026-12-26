@@ -85,6 +85,16 @@ def key_words(key: Mapping[str, str]) -> str:
     return ", ".join(f"{column} {value}" for column, value in key.items())
 
 
+def most_common(found: list[int | None], states: int) -> tuple[int, bool]:
+    """The most common of the states in ``found``: the first of several, and ``states`` when there is none, as the learner counts. And
+    whether it stays that whatever the values are that aren't known (None)."""
+    if not found:
+        return states, True
+    counts = [found.count(v) for v in range(states)]
+    top, open_ = max(range(states), key=counts.__getitem__), found.count(None)
+    return top, all(counts[v] + open_ < counts[top] + (v > top) for v in range(states) if v != top)
+
+
 class Near:
     """The learned arcs over the rows of one data set."""
 
@@ -94,6 +104,7 @@ class Near:
         self.states = {a.name: a.r for a in schema.attrs}
         self._fk = {f.name: f for f in schema.fks}
         self.features, self.gates = {}, {}
+        self.mode_as = theory.get("mode_as")
         for attr, fam in theory["families"].items():
             self.features[attr] = [feature_from_dict(f) for f in fam["map"]["features"]]
             self.gates[attr] = gate_from_dict(fam["map"]["gate"])
@@ -180,9 +191,9 @@ class Near:
         found = ((c, i) for c, back in self._readers.get(node[0], ()) for _, i in self._walk(self.row(node), back)[-1])
         return [n for n in dict.fromkeys(found) if self._in_gate(n)]
 
-    def line(self, node: Node, known: Mapping[Node, int]) -> tuple[int | None, list[tuple[Path, str, str, int]]]:
+    def line(self, node: Node, known: Mapping[Node, int]) -> tuple[int | None, list[tuple[Path, str, str, int | None]]]:
         """The line of its table that ``node`` is read from, and what it says of the linked rows: the path, the attribute, ``is``
-        (the state), ``some`` or ``none`` (a linked row with it), and the state. The line is None when it hangs on a value that isn't
+        (the state), ``some`` or ``none`` (a linked row with it), ``most`` (the most common one) or ``empty`` (no linked row), and the state. The line is None when it hangs on a value that isn't
         known. A row outside the gate has the table's last line, which says nothing."""
         attr = node[0]
         if not self._in_gate(node):
@@ -196,7 +207,12 @@ class Near:
                 is_open |= not shown and None in found
                 digit, card = int(shown), 2
                 says.append((path, of, "some" if shown else "none", f.agg[1]))
-            else:  # one linked row (``check_exact`` has refused the most frequent value); state 0 without one, as the learner counts
+            elif f.agg[0] == "MODE":
+                card = self.states[of] + 1
+                digit, sure = most_common(found, self.states[of])
+                is_open |= not sure
+                says.append((path, of, "most", digit) if found else (path, of, "empty", None))
+            else:  # one linked row; state 0 without one, as the learner counts
                 state = found[0] if found else 0
                 is_open |= state is None
                 digit, card = state or 0, self.states[of]
@@ -207,7 +223,7 @@ class Near:
     def _last_line(self, attr: str) -> int:
         lines = 1
         for f in self.features[attr]:
-            lines *= 2 if f.agg[0] == "ANY" else self.states[f.slot.attr]
+            lines *= 2 if f.agg[0] == "ANY" else self.states[f.slot.attr] + (f.agg[0] == "MODE")
         return lines
 
     def read_from(self, q: Question) -> list[Node]:
@@ -223,7 +239,10 @@ class Near:
         return self._search(asked, {n: v for n, v in known.items() if n != asked}, frozenset())
 
     def check_exact(self, q: Question) -> None:
-        """Raises :class:`NotExact` when ``q`` needs a family that the exported model only approximates."""
+        """Raises :class:`NotExact` when ``q`` needs a family that the exported model only approximates. A theory that uses the most
+        common value only where UnBBayes can build its table says so (``mode_as``, see ``mode.py``)."""
+        if self.mode_as:
+            return
         for attr in sorted({n[0] for n in q.computed}):
             if any(f.agg[0] not in ("VALUE", "ANY") for f in self.features[attr]):
                 raise NotExact(

@@ -39,7 +39,7 @@ class NoAnswer(RuntimeError):
     """The question has no answer that can be trusted; the message says why."""
 
 
-def engine(theory: Path, classpath: str | None = None, java: str | None = None) -> Engine:
+def engine(theory: Path, classpath: str | None = None, java: str | None = None, mode_as: str | None = None) -> Engine:
     """``query`` in its own JVM, with the check in logarithms always on."""
 
     def run(world: dict, attr: str, entity: str) -> dict:
@@ -47,7 +47,7 @@ def engine(theory: Path, classpath: str | None = None, java: str | None = None) 
             findings, out = Path(tmp) / "findings.json", Path(tmp) / "answer.json"
             findings.write_text(json.dumps(world), encoding="utf-8")
             observe = [a for a, states in world["states"]["values"].items() if any(s is not None for s in states)]
-            args = mtheory.query_args(theory, findings, [attr], [entity], out, observe)
+            args = mtheory.query_args(theory, findings, [attr], [entity], out, observe, mode_as=mode_as)
             cmd = mtheory.java_command([*args, "--check", "always"], classpath, java)
             mtheory.find_java(java)
             done = run_program(cmd, capture_output=True, text=True)
@@ -308,7 +308,7 @@ class Tables:
                     "node": of,
                     "link": describe_path(self.schema, near.type_of[attr], path),
                     "is": how,
-                    "state": self.names(of)[0][state],
+                    "state": None if state is None else self.names(of)[0][state],
                 }
                 for path, of, how, state in says
             ]
@@ -337,7 +337,7 @@ def ask_file(
     asked = tables.asked(node, row)
     changes = tables.changes(changed, asked) if changed else {}
     known = _with(tables.known(observe), changes)
-    run = engine(theory, classpath, java)
+    run = engine(theory, classpath, java, tables.near.mode_as)
     answer, q = _ask(tables.near, asked, known, run, max_rows)
     top = max(range(len(answer["probabilities"])), key=answer["probabilities"].__getitem__)
     names, limits = tables.names(asked[0])

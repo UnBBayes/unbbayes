@@ -13,9 +13,10 @@ on:
       - 'python/mebn-learning/tests/test_compare.py'
       - 'python/mebn-learning/tests/test_mtheory_cli.py'
       - 'python/mebn-learning/tests/conftest.py'
-      - 'python/mebn-learning/tests/test_ask_page.py'  # test_ask_java.py takes helpers from this one and the next three files
+      - 'python/mebn-learning/tests/test_ask_page.py'  # test_ask_java.py takes helpers from this one and the next four files
       - 'python/mebn-learning/tests/test_given.py'
       - 'python/mebn-learning/tests/test_learn_data.py'  # also test_tutorial_own_data.py
+      - 'python/mebn-learning/tests/test_mode.py'
       - 'python/mebn-learning/tests/test_near.py'
       - 'python/mebn-learning/tests/test_tutorial_own_data.py'  # test_tutorial_own_data_java.py, as the two pages and the examples
       - 'docs/tutorials/mebn-learning-own-data.md'
