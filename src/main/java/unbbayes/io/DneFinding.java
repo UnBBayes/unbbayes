@@ -41,8 +41,9 @@ final class DneFinding {
 			if (state < 0 && words.get(0).matches(NUMBER)) {
 				state = stateOf(Double.parseDouble(words.get(0)), names.size(), levels, isDiscrete);
 			}
-		} else if (words.size() == 2 && words.get(0).equals("#") && words.get(1).matches("\\d{1,9}")) {
-			state = Integer.parseInt(words.get(1));
+			if (words.get(0).matches("#\\d{1,9}")) {
+				state = Integer.parseInt(words.get(0).substring(1));
+			}
 		}
 		if (state < 0 || state >= names.size()) {
 			return null;

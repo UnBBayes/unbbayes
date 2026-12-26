@@ -142,8 +142,10 @@ Java, `DneIO.save` writes it: see
 [Open and save other formats with the API](../tutorials/file-formats-tutorial-api.md).
 
 **What is read**: the name of the network, and for each `node` its `title` (as the description), `states`,
-`statetitles`, `levels`, `parents`, `probs`, `functable`, the `center` of its `visual` block (as the position) and its `kind`,
-with decision and utility nodes. The rest is ignored, for example comments, fonts and node sets.
+`statetitles`, `levels`, `numstates`, `parents`, `probs`, `functable`, the `center` of its `visual` block (as the position) and its `kind`,
+with decision and utility nodes. The lines of a node can be in any order. A node made from a template (`define node T {...}` and
+`node A (T) {...}`) gets the lines of the template that it doesn't have itself. The rest is ignored, for example comments, fonts
+and node sets.
 
 **Limits**
 
@@ -151,6 +153,13 @@ with decision and utility nodes. The rest is ignored, for example comments, font
   `constant`, and are saved that way in every format.
 - **Number ranges** (`levels`) become the states of a node with `discrete = FALSE` that has no names for its states, for
   example `0To2`. If the node has names, they are used and the ranges are left out, with a message.
+- **States without names**: with `discrete = TRUE`, each number of `levels` is the name of a state, for example `2020`. A number
+  that is there again gets another name, `2020_2`. With only `numstates`, the names are `state0`, `state1` and so on, because
+  Netica counts them from 0.
+- **`@imposs`** in a table is a case that the author holds for impossible. If a file has one, every node with more than one state
+  gets the extra state `absurd` for these cases. **`@undef`** is a case without probabilities: all states are equally likely
+  there, and a message names the node.
+- **A table with too few or too many values** isn't read: the file doesn't open, and the message names the node and the line.
 - **A node without `probs` and `functable`** gets the same probability for every state, as in Netica, and a message names it.
   Its `belief` isn't used: it is the result that Netica last showed, with the evidence of that moment. If such a
   node has an `equation`, Netica calculates its table from it. UnBBayes doesn't read equations, so fill in that table yourself.

@@ -37,6 +37,8 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 				+ " assim (kind = NATURE)."},
 		{"dne.probs.missing", "O arquivo não tem tabela de probabilidades para {0,choice,1#o nó {1}|1<{0} nós: {1}}. Como no"
 				+ " Netica, todos os estados de um nó assim são igualmente prováveis."},
+		{"dne.probs.undefined", "{0,choice,1#A tabela do nó {1} tem|1<As tabelas de {0} nós têm} casos sem probabilidades (@undef){0,choice,1#|1<: {1}}."
+				+ " O UnBBayes tornou todos os estados igualmente prováveis neles. Preencha esses casos."},
 		{"dne.equation.only", "{0,choice,1#O nó {1} tem uma equação e não tem tabela|1<{0} nós têm uma equação e não têm tabela: {1}}."
 				+ " O UnBBayes não lê equações e deu a todos os estados a mesma probabilidade, que não é o que o Netica calcula."
 				+ " Preencha {0,choice,1#a tabela dele|1<as tabelas deles} antes de usar as respostas."},

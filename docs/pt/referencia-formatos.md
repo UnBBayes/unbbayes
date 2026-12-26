@@ -137,9 +137,10 @@ O XMLBIF 0.6 é o formato mais completo: só ele guarda nós contínuos e o tama
 [`DneIO`](../../src/main/java/unbbayes/io/DneIO.java). O editor abre esse formato, mas não o oferece para salvar. Em
 Java, `DneIO.save` o grava: veja [Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md).
 
-**O que é lido**: o nome da rede e, de cada `node`, o `title` (como descrição), `states`, `statetitles`, `levels`, `parents`,
-`probs`, `functable`, o `center` do bloco `visual` (como posição) e o `kind`, com os nós de decisão e de utilidade. O
-resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
+**O que é lido**: o nome da rede e, de cada `node`, o `title` (como descrição), `states`, `statetitles`, `levels`, `numstates`,
+`parents`, `probs`, `functable`, o `center` do bloco `visual` (como posição) e o `kind`, com os nós de decisão e de utilidade.
+As linhas de um nó podem estar em qualquer ordem. Um nó feito a partir de um modelo (`define node T {...}` e
+`node A (T) {...}`) recebe as linhas do modelo que ele mesmo não tem. O resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
 
 **Limites**
 
@@ -147,6 +148,13 @@ resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
   estado, `constant`, e são salvos assim em todos os formatos.
 - **As faixas de números** (`levels`) viram os estados de um nó com `discrete = FALSE` sem nomes para os estados, por
   exemplo `0To2`. Se o nó tem nomes, eles são usados e as faixas ficam de fora, com uma mensagem.
+- **Estados sem nome**: com `discrete = TRUE`, cada número de `levels` é o nome de um estado, por exemplo `2020`. Um número
+  que aparece de novo recebe outro nome, `2020_2`. Só com `numstates`, os nomes são `state0`, `state1` e assim por diante,
+  porque o Netica conta os estados a partir de 0.
+- **`@imposs`** em uma tabela é um caso que o autor considera impossível. Se um arquivo tem algum, todo nó com mais de um estado
+  recebe o estado extra `absurd` para esses casos. **`@undef`** é um caso sem probabilidades: todos os estados são igualmente
+  prováveis nele, e uma mensagem diz qual é o nó.
+- **Uma tabela com valores de menos ou de mais** não é lida: o arquivo não abre, e a mensagem diz qual é o nó e a linha.
 - **Um nó sem `probs` e sem `functable`** recebe a mesma probabilidade em todos os estados, como no Netica, e uma mensagem
   diz qual é. O seu `belief` não é usado: é o resultado que o Netica mostrou por último, com a evidência daquele momento.
   Se um nó assim tem uma `equation`, o Netica calcula a tabela a partir dela. O UnBBayes não lê equações, então preencha você
