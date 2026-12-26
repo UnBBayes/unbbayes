@@ -20,7 +20,6 @@ spec:
         run.googleapis.com/cpu-throttling: "true"
         run.googleapis.com/startup-cpu-boost: "true"
         run.googleapis.com/execution-environment: gen2       # a full Linux kernel, for PostgreSQL's shared memory
-        run.googleapis.com/container-dependencies: '{"server":["database"]}'
     spec:
       # An account without any role: this copy could not read the live database's password even if it tried.
       serviceAccountName: ${GATE_ACCOUNT}
@@ -68,7 +67,8 @@ spec:
               value: unbbayes
             - name: SPRING_DATASOURCE_PASSWORD
               value: ${GATE_PASSWORD}
-            # The server waits for the database by itself: Cloud Run's documentation does not say that a probe reaches a
+            # The server waits for the database by itself, and must not name it in container-dependencies: Cloud Run refuses
+            # that without a startup probe on the database (#4035). Its documentation does not say that a probe reaches a
             # container that listens on 127.0.0.1 only, and one that did not would stop every start.
             - name: SPRING_FLYWAY_CONNECT_RETRIES
               value: "30"

@@ -105,6 +105,9 @@ class DistributionPanel extends JPanel {
 
 		/** @param lines the same distribution, now as a text or as lines */
 		void shownAs(CaseLines lines);
+
+		/** The user wants to see every case in a table. */
+		void showCases();
 	}
 
 	/** The parts of one line. */
@@ -140,6 +143,7 @@ class DistributionPanel extends JPanel {
 	private final JLabel secondHeader = new JLabel();
 	private final JLabel usedHeader = new JLabel(resource.getString("distributionUsedFor"));
 	private final JButton add = link("addCase", "distributionAdd");
+	private final JButton allCases = link("allCases", "casesShow");
 	private final JButton asText = link("asText", "distributionAsText");
 	private final JButton asLines = link("asLines", "distributionAsLines");
 	private final JTextArea area = new JTextArea(LEAST_TEXT_ROWS, DistributionText.WIDTH);
@@ -197,6 +201,10 @@ class DistributionPanel extends JPanel {
 			rows.get(rows.size() - 2).when.requestFocusInWindow();
 		});
 
+		allCases.addActionListener(e -> {
+			commit();
+			listener.showCases();
+		});
 		asText.addActionListener(e -> {
 			commit();
 			if (lines.asText() != lines) {
@@ -559,22 +567,27 @@ class DistributionPanel extends JPanel {
 		@Override
 		protected void paintComponent(Graphics g) {
 			super.paintComponent(g);
-			Graphics2D arrow = (Graphics2D) g.create(); // the arrow of the list beside it
-			arrow.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			arrow.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-			Color colour = UIManager.getColor("ComboBox.buttonArrowColor");
-			arrow.setColor(colour == null ? getForeground() : colour);
-			arrow.setStroke(new BasicStroke(UIScale.scale(1f)));
-			float half = UIScale.scale(4f);
-			float right = getWidth() - UIScale.scale(7f);
-			float top = (getHeight() - half) / 2;
-			Path2D.Float path = new Path2D.Float();
-			path.moveTo(right - 2 * half, top);
-			path.lineTo(right - half, top + half);
-			path.lineTo(right, top);
-			arrow.draw(path);
-			arrow.dispose();
+			paintArrow(g, this);
 		}
+	}
+
+	/** Paints the arrow of a list at the end of this part. */
+	static void paintArrow(Graphics g, Component on) {
+		Graphics2D arrow = (Graphics2D) g.create();
+		arrow.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		arrow.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		Color colour = UIManager.getColor("ComboBox.buttonArrowColor");
+		arrow.setColor(colour == null ? on.getForeground() : colour);
+		arrow.setStroke(new BasicStroke(UIScale.scale(1f)));
+		float half = UIScale.scale(4f);
+		float right = on.getWidth() - UIScale.scale(7f);
+		float top = (on.getHeight() - half) / 2;
+		Path2D.Float path = new Path2D.Float();
+		path.moveTo(right - 2 * half, top);
+		path.lineTo(right - half, top + half);
+		path.lineTo(right, top);
+		arrow.draw(path);
+		arrow.dispose();
 	}
 
 	/** Six dots, where a line can be taken with the mouse. */
@@ -757,6 +770,8 @@ class DistributionPanel extends JPanel {
 			if (add.isVisible()) {
 				links.add(Box.createHorizontalStrut(UIScale.scale(12)));
 			}
+			links.add(allCases);
+			links.add(Box.createHorizontalStrut(UIScale.scale(12)));
 			links.add(asText);
 			put(right, links, 0, y, 7, 4);
 			put(right, hint, 0, y + 1, 7, 8);
@@ -948,6 +963,11 @@ class DistributionPanel extends JPanel {
 		asLines.setEnabled(linesPossible);
 		asLines.setToolTipText(linesPossible || lines.getObstacle() != null ? null : word("distributionAsNeedsRight"));
 		asText.setEnabled(mistakes.isEmpty());
+		String noCases = mistakes.isEmpty() ? CasesWindow.whyNot(lines) : word("distributionAsNeedsRight");
+		allCases.setVisible(lines.getCaseCount() > 1);
+		allCases.setText(GraphPane.text("casesShow", lines.getCaseCount()));
+		allCases.setEnabled(noCases == null);
+		allCases.setToolTipText(noCases);
 		asText.setToolTipText(mistakes.isEmpty() ? word("distributionAsTextToolTip") : word("distributionAsNeedsRight"));
 		showTips();
 		showSentences();
@@ -995,7 +1015,7 @@ class DistributionPanel extends JPanel {
 				: lines.isText() ? aboutText() : " ";
 		hint.setText((unused + " " + first).trim().isEmpty() ? " " : (unused + " " + first).trim());
 		hint.setToolTipText(unused.isEmpty() ? null : hint.getText()); // it can be longer than a narrow window
-		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
+		String names = mistakes.isEmpty() ? null : aboutNames(lines, owner.get(), mistakes.get(0));
 		String[] most = unknown ? null : lines.getTwoInThree(about);
 		sentence.setText(names != null ? names : goesOnWithoutMarked() ? word("distributionWithoutMarked")
 				: wrong ? word("distributionUnused") : most == null ? " "
@@ -1017,16 +1037,16 @@ class DistributionPanel extends JPanel {
 	}
 
 	/** @return which name in a formula is wrong, and which ones it can use, if there are any; else null */
-	private String aboutNames(Mistake mistake) {
+	static String aboutNames(CaseLines lines, String owner, Mistake mistake) {
 		if (mistake.getProblem() != Problem.UNKNOWN_NAME) {
 			return null;
 		}
 		List<String> names = new ArrayList<String>();
 		lines.getParents().stream().filter(each -> lines.isText() || each.isNumber()).limit(NAMED_NODES)
 				.forEach(each -> names.add(each.getName()));
-		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner.get())
+		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner)
 				: GraphPane.text(lines.isText() ? "distributionNamesText" : "distributionNames",
-				mistake.getAbout().get(0), owner.get(), String.join(", ", names));
+				mistake.getAbout().get(0), owner, String.join(", ", names));
 	}
 
 	/** @return why there are no lines for the text, or how its numbers are written where that is another way than in the lines */
@@ -1092,7 +1112,7 @@ class DistributionPanel extends JPanel {
 		curvesPart.setVisible(!part.isEmpty());
 	}
 
-	private static String values(CaseLines used, Map<String, Double> values) {
+	static String values(CaseLines used, Map<String, Double> values) {
 		List<String> texts = new ArrayList<String>();
 		values.forEach((name, value) -> {
 			String unit = used.getParents().stream().filter(each -> each.getName().equals(name)).map(Parent::getUnit).findFirst().orElse("");
@@ -1177,7 +1197,7 @@ class DistributionPanel extends JPanel {
 		}
 	}
 
-	private static String header(Field field, boolean normal) {
+	static String header(Field field, boolean normal) {
 		return word(field == Field.FIRST ? normal ? "distributionAverage" : "distributionFrom"
 				: normal ? "distributionDeviation" : "distributionTo");
 	}
@@ -1236,7 +1256,7 @@ class DistributionPanel extends JPanel {
 		return String.join(" " + word("conditionAnd") + " ", words);
 	}
 
-	private String text(Mistake mistake) {
+	static String text(Mistake mistake) {
 		String key = "numberProblem." + mistake.getProblem();
 		List<String> about = mistake.getAbout();
 		if (mistake.getProblem() == Problem.NOT_A_FORMULA) {

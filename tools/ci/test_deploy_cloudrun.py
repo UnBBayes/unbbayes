@@ -5,6 +5,7 @@ The script runs in a throw-away git repository whose HEAD carries a web-v* tag, 
 and which it never runs (a preview must never replace the service or move traffic). Nothing here reaches Google
 Cloud or GitHub.
 """
+import json
 import os
 import re
 import shutil
@@ -249,12 +250,29 @@ class DeployScriptTest(unittest.TestCase):
             """The server's part of a service file without comments, names, environment and the copy's own lines."""
             text = re.sub(r"(?m)\s*#.*$", "", path.read_text()).split("- name: database\n")[0]
             text = re.sub(r"(?ms)^          env:\n.*?(?=^          startupProbe:)", "", text)
-            own = r"\s*(- name: server|(- )?image:.*|name: unbbayes-web.*|serviceAccountName:.*|run.googleapis.com/(execution-environment|container-dependencies):.*)"
+            own = r"\s*(- name: server|(- )?image:.*|name: unbbayes-web.*|serviceAccountName:.*|run.googleapis.com/execution-environment:.*)"
             return [line for line in text.splitlines() if line.strip() and not re.fullmatch(own, line)]
         live = rest(LIVE)
         for word in ("memory: 1Gi", "timeoutSeconds: 3600", "startupProbe:", "livenessProbe:"):
             self.assertTrue(any(word in line for line in live), word)
         self.assertEqual(live, rest(GATE))
+
+    def test_no_container_depends_on_one_without_a_startup_probe(self):
+        # Cloud Run refuses such a service, and neither a dry run nor the gcloud stub notices it (#4035)
+        for path in (LIVE, GATE):
+            text = re.sub(r"(?m)\s*#.*$", "", path.read_text())
+            containers = dict(re.findall(r"(?ms)^        - name: (\w+)\n(.*?)(?=^        - |\Z)", text))
+            for found in re.findall(r"container-dependencies: '(.*)'", text):
+                for needed in {name for names in json.loads(found).values() for name in names}:
+                    self.assertIn("startupProbe:", containers[needed], "%s: %s" % (path.name, needed))
+        self.assertEqual({"server", "database"}, set(containers))
+
+    def test_cloud_run_checks_the_gate_copys_setup_before_it_starts(self):
+        result, calls = self.run_script(GATE="1", STUB_IMAGE="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        replaces = [line for line in calls.splitlines() if "services replace" in line]
+        self.assertEqual(2, len(replaces), replaces)
+        self.assertEqual(replaces[1] + " --dry-run", replaces[0])
 
     def test_the_gate_copys_server_is_set_up_like_the_live_one(self):
         live, gate = settings(LIVE.read_text()), settings(GATE.read_text())

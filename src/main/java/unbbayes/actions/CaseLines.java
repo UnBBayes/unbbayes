@@ -383,7 +383,7 @@ public final class CaseLines {
 		}
 	}
 
-	private static final class Line {
+	static final class Line {
 		final List<Condition> when;
 		final Shape shape;
 		final String first;
@@ -452,7 +452,7 @@ public final class CaseLines {
 	private static final List<String> DISTRIBUTIONS = Arrays.asList("normal", "uniform", "truncate", "bins", "case");
 	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
 	/** With more combinations than this among the nodes that the lines name, nobody counts cases. */
-	private static final int MOST_COUNTED = 20000;
+	static final int MOST_COUNTED = 20000;
 
 	private static final ParentValues NO_VALUES = new ParentValues() {
 		@Override
@@ -624,6 +624,11 @@ public final class CaseLines {
 		return DecimalFormatSymbols.getInstance(locale).getDecimalSeparator() == ',' ? text.replace('.', ',') : text;
 	}
 
+	/** @return the lines, also those of a text that lines can show */
+	List<Line> getLines() {
+		return lines;
+	}
+
 	/** @return how many lines there are, with the last one, which is for everything else */
 	public int getLineCount() {
 		return lines.size();
@@ -761,7 +766,7 @@ public final class CaseLines {
 				|| !DistributionText.isKeyword(word.group(1)) && !text.substring(word.end()).trim().startsWith(":");
 	}
 
-	private CaseLines withLines(List<Line> changed) {
+	CaseLines withLines(List<Line> changed) {
 		return new CaseLines(scale, whole, Collections.unmodifiableList(changed), parents, locale);
 	}
 
