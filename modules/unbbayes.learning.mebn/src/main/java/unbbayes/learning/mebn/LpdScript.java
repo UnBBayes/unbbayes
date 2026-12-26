@@ -88,7 +88,7 @@ public final class LpdScript {
 		int r = parentStates.size();
 		StringBuilder sb = new StringBuilder("lpd2\n// the most common value of ").append(parent).append("; the first one when several are equally common\n");
 		for (int s = 0; s < r; s++) {
-			sb.append("let n").append(s).append(" = count { ").append(variable).append(" : ").append(name(parent)).append('(').append(variable).append(") = ")
+			sb.append("let n").append(s).append(" = count { ").append(name(variable)).append(" : ").append(name(parent)).append('(').append(name(variable)).append(") = ")
 					.append(name(parentStates.get(s))).append(" };\n");
 		}
 		sb.append("case {\n");
