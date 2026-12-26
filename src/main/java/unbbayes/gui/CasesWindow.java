@@ -825,7 +825,8 @@ class CasesWindow extends JInternalFrame {
 		if (rows.length == 0 || columns.length == 0 || cases == null) {
 			return;
 		}
-		String[] lines = text.replaceAll("(\r?\n|\r)+$", "").split("\r\n|\n|\r", -1);
+		// a program ends the copied cells with one line end; any other one is an empty cell
+		String[] lines = text.replaceFirst("(\r\n|\r|\n)\\z", "").split("\r\n|\n|\r", -1);
 		boolean single = lines.length == 1 && lines[0].indexOf('\t') < 0;
 		Map<Integer, Map<Field, String>> cells = new HashMap<Integer, Map<Field, String>>();
 		Map<Integer, Shape> shapes = new HashMap<Integer, Shape>();

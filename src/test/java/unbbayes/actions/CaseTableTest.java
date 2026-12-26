@@ -185,6 +185,24 @@ public class CaseTableTest {
 				back.put(i, cell);
 			}
 			assertEquals("seed " + seed, atFirst, cells(CaseTable.of(lines).with(back, Collections.<Integer, Shape>emptyMap())));
+
+			Map<Integer, Shape> shapes = new HashMap<Integer, Shape>(); // a paste with shapes and numbers
+			Map<Integer, Map<Field, String>> pasted = new HashMap<Integer, Map<Field, String>>();
+			List<String> then = cells(lines);
+			for (int i = 0; i < then.size(); i += 1 + random.nextInt(3)) {
+				Shape shape = Shape.values()[random.nextInt(2)];
+				Map<Field, String> cell = new HashMap<Field, String>();
+				cell.put(Field.FIRST, numbers[random.nextInt(3)]);
+				cell.put(Field.SECOND, "40");
+				shapes.put(i, shape);
+				pasted.put(i, cell);
+				then.set(i, shape + " " + cell.get(Field.FIRST) + " 40");
+			}
+			CaseLines after = CaseTable.of(lines).with(pasted, shapes);
+			assertEquals("seed " + seed, then, cells(after));
+			List<String> old = cells(lines);
+			long changed = shapes.keySet().stream().filter(each -> !old.get(each).equals(then.get(each))).count();
+			assertTrue("seed " + seed + ": at most one line for each changed case", after.getLineCount() <= lines.getLineCount() + changed);
 		}
 	}
 
