@@ -123,6 +123,9 @@ final class MTheoryContent {
 
 	private static List<Object> states(ResidentNode node) {
 		List<Object> states = new ArrayList<Object>();
+		if (node.getNumber() != null || node.isNumberWithoutType()) {
+			states.add(Arrays.<Object>asList("number", node.getNumber())); // it can't change, and equals looks at its unit too
+		}
 		for (StateLink link : node.getPossibleValueLinkList()) {
 			Entity state = link.getState();
 			states.add(Arrays.<Object>asList(state.getName(), link.isGloballyExclusive(),

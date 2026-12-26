@@ -102,10 +102,11 @@ public class UbfIO implements MebnIO {
 	};
 	
 	
-	/** The newest version that this reader opens: 0.05 has numbers (#2595). A model without a number is saved as 0.04, as before. */
-	public static final double ubfVersion = 0.05;
+	/** The version of a model without a number. */
+	public static final double ubfVersion = 0.04;
 	
-	private static final double VERSION_WITHOUT_NUMBERS = 0.04;
+	/** The version of a model with a number (#2595), and the newest one that this reader opens. Versions before 1.26.0 refuse it. */
+	static final double VERSION_WITH_NUMBERS = 0.05;
 	
 	public static final String FILE_EXTENSION = "ubf";
 	
@@ -964,7 +965,7 @@ public class UbfIO implements MebnIO {
 		// Read UBF version
 		double version = this.readVersion(st);
 		//System.out.println("UBF version is " + version);
-		if (this.ubfVersion < version) {
+		if (VERSION_WITH_NUMBERS < version) {
 			reader.close();
 			throw new IOMebnException(resource.getString("IncompatibleVersion"));
 		}
@@ -1061,7 +1062,7 @@ public class UbfIO implements MebnIO {
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
 		out.println(this.getToken("CommentInitiator") + HAS_END_LINE);
 		out.println(this.getToken("VersionDeclarator") 
-				  + this.getToken("AttributionSeparator") + (NumberLines.numbers(mebn).isEmpty() ? VERSION_WITHOUT_NUMBERS : ubfVersion));
+				  + this.getToken("AttributionSeparator") + (NumberLines.numbers(mebn).isEmpty() ? ubfVersion : VERSION_WITH_NUMBERS));
 		out.println(this.getToken("PrOwlFileDeclarator")				  
 				  + this.getToken("AttributionSeparator") 
 				  + this.getToken("Quote")
@@ -1368,14 +1369,14 @@ public class UbfIO implements MebnIO {
 	 * Whether this reader opens a .ubf file that declares the given version (#2620). Every UBF reader writes its
 	 * own version in the file's first line ({@code Version=0.04} for this one, {@code 2.0} for PR-OWL 2,
 	 * {@code 2.5} for PR-OWL 2 RL), so the version names the reader that wrote the file. This reader takes the
-	 * UBF versions up to its own ({@value #ubfVersion}); readers of newer formats override this method.
+	 * UBF versions up to its newest ({@value #VERSION_WITH_NUMBERS}); readers of newer formats override this method.
 	 *
 	 * @param declared the version in the file's {@code Version=} line
 	 * @return true if this reader should be offered to open the file
 	 * @see #readDeclaredUbfVersion(File)
 	 */
 	protected boolean claimsUbfVersion(double declared) {
-		return declared <= ubfVersion;
+		return declared <= VERSION_WITH_NUMBERS;
 	}
 
 	/**

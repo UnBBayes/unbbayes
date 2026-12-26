@@ -79,6 +79,15 @@ public class NumberFileTest {
 	}
 
 	@Test
+	public void anotherTypeIsAnUnsavedChange() throws Exception {
+		MultiEntityBayesianNetwork mebn = withNumber(new NodeNumber(NumericType.REAL));
+		save(mebn, "changed");
+		assertFalse(mebn.hasUnsavedChanges());
+		mebn.getDomainResidentNode("Weather").setNumber(new NodeNumber(NumericType.REAL.withUnit("m")));
+		assertTrue(mebn.hasUnsavedChanges());
+	}
+
+	@Test
 	public void aModelWithoutANumberHasTheOldVersion() throws Exception {
 		File file = save(UbfIO.getInstance().loadMebn(VEHICLES), "old");
 		assertEquals(0.04, UbfIO.readDeclaredUbfVersion(file), 0);

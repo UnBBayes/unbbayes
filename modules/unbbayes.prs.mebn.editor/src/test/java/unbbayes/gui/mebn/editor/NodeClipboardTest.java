@@ -32,11 +32,13 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
@@ -197,6 +199,29 @@ public class NodeClipboardTest {
 			}
 		});
 		assertEquals(model.getDomainMFragList().size(), saveAndOpen().getDomainMFragList().size());
+	}
+
+	/** A node that stands for a number (#2595) stays one when it is copied, and in the file. */
+	@Test
+	public void aNumberKeepsItsType() throws Exception {
+		NodeNumber number = new NodeNumber(NumericType.parse("Real[-50..150]").withUnit("\u00b0C"), 24, Collections.singletonList(30.0));
+		String[] name = new String[1];
+		on(() -> {
+			show("DangerToSelf_MFrag");
+			ResidentNode danger = model.getDomainResidentNode("DangerToSelf");
+			danger.removeAllPossibleValues();
+			danger.setNumber(number);
+			copy(danger);
+			danger.setNumber(null);
+			danger.setNumberWithoutType(true); // what was copied counts, not what it is now
+			ResidentNode pasted = (ResidentNode) paste().stream().filter(node -> node instanceof ResidentNode).findFirst().get();
+			assertEquals(number, pasted.getNumber());
+			name[0] = pasted.getName();
+			copy(danger);
+			ResidentNode second = (ResidentNode) paste().stream().filter(node -> node instanceof ResidentNode).findFirst().get();
+			assertTrue(second.isNumberWithoutType());
+		});
+		assertEquals(number, saveAndOpen().getDomainResidentNode(name[0]).getNumber());
 	}
 
 	/** Input and context nodes keep their arguments also when they are older than the resident node that they name. */

@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Font;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -11,6 +12,7 @@ import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 
@@ -34,6 +36,7 @@ class StatesPage extends PartPanel {
 	private final Map<Values, JRadioButton> kinds = new EnumMap<Values, JRadioButton>(Values.class);
 	private final Choice<ObjectEntity> type;
 	private final JPanel list = column();
+	private final JComponent statesTitle;
 	private final JButton existing;
 	private final Choice<CategoricalStateEntity> others;
 	private final JPanel newState = line();
@@ -78,7 +81,8 @@ class StatesPage extends PartPanel {
 				others.requestFocusInWindow();
 			}
 		});
-		add(16, title(words.get("states"), existing));
+		statesTitle = title(words.get("states"), existing);
+		add(16, statesTitle);
 		add(2, others);
 		add(6, list);
 		field = new NameField("newState", words.get("newState"), this::addState);
@@ -101,6 +105,18 @@ class StatesPage extends PartPanel {
 
 	@Override
 	final void refresh() {
+		boolean number = NodeEdits.isNumber(node);
+		kinds.values().forEach(button -> button.setVisible(!number));
+		statesTitle.setVisible(!number);
+		if (number) { // it has no states, and this editor can't give it another type yet
+			for (Component one : new Component[] {type, existing, others, newState}) {
+				one.setVisible(false);
+			}
+			list.removeAll();
+			addTo(list, 0, note("statesNumber", NodeEdits.numberOf(node, words)));
+			addTo(list, 4, note("numberLine", words.get("numberLine")));
+			return;
+		}
 		Values kind = NodeEdits.valuesOf(node);
 		if (kind == Values.ENTITIES && NodeEdits.entityTypeOf(node) != null) {
 			choosingType = false;

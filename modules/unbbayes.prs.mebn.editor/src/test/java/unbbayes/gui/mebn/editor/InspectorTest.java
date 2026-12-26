@@ -35,11 +35,13 @@ import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -426,6 +428,32 @@ public class InspectorTest {
 		select(danger);
 		click("editStates");
 		on(() -> assertEquals(Arrays.asList("Uma lista de estados"), texts("valuesLIST")));
+	}
+
+	/** A node that stands for a number (#2595): this editor shows it and doesn't offer states. */
+	@Test
+	public void aNumberIsShownAndNotOfferedStates() throws Exception {
+		danger.removeAllPossibleValues();
+		danger.setNumber(new NodeNumber(NumericType.parse("Real[-50..150]").withUnit("\u00b0C")));
+		select(mfrag);
+		select(danger);
+		on(() -> {
+			assertEquals(Arrays.asList("Number: Real[-50..150], \u00b0C"), texts("statesNumber"));
+			assertTrue(all("statesNone").isEmpty());
+			editor.getCanvas().resetGraph();
+			assertEquals("Number: Real[-50..150], \u00b0C", ((MFragNodeShape) editor.getCanvas().getNodeUShape(danger)).getDetail());
+		});
+		click("editStates");
+		on(() -> {
+			assertEquals(1, texts("statesNumber").size());
+			assertEquals(1, texts("numberLine").size());
+			for (String name : new String[] {"valuesLIST", "valuesTRUE_FALSE", "valuesENTITIES", "valuesType", "newState", "addState",
+					"chooseExisting", "existingState"}) {
+				for (Component one : all(name)) {
+					assertFalse(name, one.isVisible() && one.getParent().isVisible());
+				}
+			}
+		});
 	}
 
 	// ---- conditions ----

@@ -28,7 +28,7 @@ public class MEDGUBFIO extends UbfIO {
 	}
 
 	/**
-	 * Takes the versions that {@link UbfIO} takes, up to 0.04. It has to say so: UbfIO applies its version rule only to
+	 * Takes the versions that {@link UbfIO} takes. It has to say so: UbfIO applies its version rule only to
 	 * readers that declare one, and without it this reader claimed PR-OWL 2 files, which it can't read (#3117).
 	 */
 	@Override
