@@ -280,12 +280,19 @@ public class BoundsPanelTest {
 	public void likelihoodEvidenceIsInTheBounds() throws Exception {
 		openAndCompile(saveNetwork(true));
 		waitForAnswer("{}");
+		String before = call(() -> panel().getShown()).getData().getJSONArray("upper").toString();
 		onEdt(() -> {
 			((TreeVariable) window.getNet().getNode("Test")).addLikeliHood(new float[] { .9f, .01f });
 			window.getController().propagate();
 		});
-		Thread.sleep(500);
-		EdtTestSupport.settle();
+		long deadline = System.currentTimeMillis() + WAIT_MS;
+		String now = before;
+		while (now.equals(before) && System.currentTimeMillis() < deadline) { // another thread calculates the ranges
+			Thread.sleep(20);
+			EdtTestSupport.settle();
+			ActionResult shown = call(() -> panel().getShown());
+			now = shown != null && shown.isOk() ? shown.getData().getJSONArray("upper").toString() : before;
+		}
 		assertBeliefInsideItsBounds("after the likelihood evidence");
 		double belief = call(() -> (double) ((TreeVariable) window.getNet().getNode("Disease")).getMarginalAt(0));
 		assertTrue("the belief is above the range without evidence: " + belief, belief > .021);

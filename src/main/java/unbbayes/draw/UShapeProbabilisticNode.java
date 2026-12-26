@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -21,8 +22,13 @@ import javax.swing.SwingUtilities;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
+import unbbayes.actions.NumericNodes;
+import unbbayes.controller.NetworkController;
+import unbbayes.controller.WindowAnswer;
 import unbbayes.gui.GraphPane;
+import unbbayes.gui.NumberTexts;
 import unbbayes.prs.Network;
+import unbbayes.prs.NodeCardSize;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -154,7 +160,15 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 					
 			int size = node.getStatesSize(); 
 						
-			if( size > 0 ) 
+			if (NumericNodes.isNumber(node)) {
+				// a picture instead of one row for each calculation step (#4031), see paintNumber
+				setBounds(getX(), getY(), NodeStyle.cardWidth(getWidth()), NodeCardSize.NUMBER_HEIGHT);
+				InitShape();
+				removeTextBox();
+				setBackColor(getNode().getColor());
+				rectTitle.width = getWidth();
+				rectTitle.height = GAP + NodeStyle.HEADER_HEIGHT;
+			} else if( size > 0 ) 
 			{ 
 				// card: GAP margin, title row, one row per state, bottom padding; it grows from
 				// its top-left corner. layout_network reserves the same size (NodeStyle, #2046).
@@ -367,7 +381,28 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		if( STYPE_BAR == getShapeType() )
 		{
 			paintBeliefCard((Graphics2D) g);
+			if (NumericNodes.isNumber(node)) {
+				paintNumber((Graphics2D) g);
+			}
 		}
+	}
+
+	/** @return the present answer of the window that this is in, or null */
+	private WindowAnswer answer() {
+		NetworkController controller = getCanvas() == null ? null : getCanvas().getController();
+		return controller == null || controller.getSENController() == null ? null : controller.getSENController().getAnswer();
+	}
+
+	/** Paints what is believed about a number below the title. It asks for it each time, because a curve can take a while. */
+	private void paintNumber(Graphics2D g2) {
+		WindowAnswer answer = answer();
+		Color fill = getPaintBackColor();
+		CanvasPalette palette = CanvasPalette.current();
+		int left = (int) rect.getX() + NodeStyle.CARD_PADDING_X;
+		int top = (int) rect.getY() + NodeStyle.HEADER_HEIGHT;
+		NumberPicture.paint(g2, answer == null ? null : answer.getNumber(node), new Rectangle(left, top,
+				(int) rect.getWidth() - 2 * NodeStyle.CARD_PADDING_X, (int) rect.getMaxY() - NodeStyle.CARD_BOTTOM_PADDING - top),
+				palette, fill == null ? palette.nodeFill() : fill);
 	}
 
 	/**
@@ -400,6 +435,15 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		if (evidence) {
 			NodeStyle.paintCheck(g2, right - checkSize, headerMid - checkSize / 2.0, checkSize, p.evidence(), fill);
 			right -= checkSize + 6;
+		}
+		WindowAnswer answer = answer();
+		if (answer != null && answer.isApproximate(node)) { // close, not exact (#4031)
+			g2.setFont(NodeStyle.stateFont());
+			FontMetrics fm = g2.getFontMetrics();
+			right -= fm.stringWidth(NumberTexts.CLOSE);
+			g2.setColor(p.textOn(fill));
+			g2.drawString(NumberTexts.CLOSE, right, (int) Math.round(headerMid + (fm.getAscent() - fm.getDescent()) / 2.0));
+			right -= 6;
 		}
 
 		// title: bold, left-aligned after the badge, vertically centred in the title row
