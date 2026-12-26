@@ -158,6 +158,31 @@ public class SecondFindingTest {
 				controller.getLeftOut());
 	}
 
+	/** A changed file, loaded over the old one. Each finding keeps the value of its own entities, and the message stays short. */
+	@Test
+	public void manyOtherValuesGiveAShortMessage() throws Exception {
+		int many = 300;
+		String[] before = new String[2 * many], after = new String[2 * many];
+		for (int i = 0; i < many; i++) {
+			before[i] = after[i] = "(ASSERT (STARSHIP_LABEL ST_" + i + "))";
+			before[many + i] = "(ASSERT (= (STARSHIPCLASS ST_" + i + ") " + (i % 2 == 0 ? "CRUISER" : "FREIGHTER") + "))";
+			after[many + i] = "(ASSERT (= (STARSHIPCLASS ST_" + i + ") FRIGATE))";
+		}
+		controller.loadFindings(plm(before));
+		assertEquals("", controller.describeLeftOut());
+		controller.loadFindings(plm(after));
+		assertEquals(many, type.getRandomVariableFindingList().size());
+		assertEquals(many, controller.getLeftOut().size());
+		for (int i = 0; i < many; i++) {
+			assertTrue(controller.getLeftOut().contains("StarshipClass(ST_" + i + ") has more than one value. This one counts: "
+					+ (i % 2 == 0 ? "Cruiser" : "Freighter") + ". This one was left out: Frigate."));
+		}
+		String[] lines = controller.describeLeftOut().split("\n");
+		assertEquals(11, lines.length);
+		assertEquals(controller.getLeftOut().subList(0, 10), Arrays.asList(lines).subList(0, 10));
+		assertEquals("... and 290 more.", lines[10]);
+	}
+
 	/** The classic window shows the exception's message instead of "loaded". */
 	@Test
 	public void theClassicWindowSaysIt() throws Exception {
@@ -182,7 +207,7 @@ public class SecondFindingTest {
 	@Test
 	public void theWordsAreThereInPortugueseToo() {
 		for (String key : new String[] { "findingAlready", "findingAlreadyAlone", "findingUncertain", "findingUncertainAlone",
-				"findingUncertainValue", "findingLeftOut", "loadedButLeftOut" }) {
+				"findingUncertainValue", "findingLeftOut", "findingsLeftOutMore", "loadedButLeftOut" }) {
 			String english = new Resources().getString(key), portuguese = new Resources_pt().getString(key);
 			assertTrue(key, !english.isEmpty() && !english.equals(portuguese) && !english.contains("'") && !portuguese.contains("'"));
 			for (String place : new String[] { "{0}", "{1}", "{2}" }) {

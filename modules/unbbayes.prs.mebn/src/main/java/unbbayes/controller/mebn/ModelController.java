@@ -6,6 +6,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.HashSet;
@@ -87,7 +90,9 @@ public class ModelController {
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
 
 	private MultiEntityBayesianNetwork model;
-	private final List<String> leftOut = new ArrayList<String>();
+	/** how many of the findings that were left out a message names; more would make it taller than the screen */
+	private static final int MOST_LINES = 10;
+	private final Set<String> leftOut = new LinkedHashSet<String>();
 	/** Words the file format or the knowledge base keeps for itself. */
 	private final List<String> reservedWords = new MEBNFactoryImpl().getReservedWords();
 	private KnowledgeBase knowledgeBase;
@@ -1085,23 +1090,24 @@ public class ModelController {
 	private void keepFirstFindings(FindingsFile source) {
 		for (ResidentNode resident : model.getDomainResidentNodes()) {
 			List<RandomVariableFinding> all = resident.getRandomVariableFindingList();
-			for (RandomVariableFinding finding : new ArrayList<RandomVariableFinding>(all)) {
-				RandomVariableFinding first = findingAbout(all, finding.getArguments());
-				if (first == finding) {
-					continue;
-				}
-				all.removeIf(one -> one == finding);
-				if (!isSameValue(first.getState(), finding.getState())) {
+			// by the names of the entities, which is how the entities are compared; a file can bring tens of thousands of findings
+			Map<List<String>, RandomVariableFinding> firsts = new LinkedHashMap<List<String>, RandomVariableFinding>();
+			for (RandomVariableFinding finding : all) {
+				RandomVariableFinding first = firsts.putIfAbsent(namesOf(finding), finding);
+				if (first != null && !isSameValue(first.getState(), finding.getState())) {
 					noteLeftOut(first, valueOf(finding));
 				}
 			}
+			if (firsts.size() < all.size()) {
+				all.clear();
+				all.addAll(firsts.values());
+			}
 			if (source != null) { // of two lines, the knowledge base gives only the one that it kept
-				for (RandomVariableFinding finding : all) {
-					List<String> values = FindingsLoad.valuesFor(source, finding);
-					for (String value : values) {
-						if (values.size() > 1 && !value.equalsIgnoreCase(finding.getState().getName())) {
+				for (Map.Entry<RandomVariableFinding, List<String>> several : FindingsLoad.severalValues(source, all).entrySet()) {
+					for (String value : several.getValue()) {
+						if (!value.equalsIgnoreCase(several.getKey().getState().getName())) {
 							StateLink known = resident.getPossibleValueByName(value);
-							noteLeftOut(finding, known == null ? value : known.getState().getName());
+							noteLeftOut(several.getKey(), known == null ? value : known.getState().getName());
 						}
 					}
 				}
@@ -1110,10 +1116,7 @@ public class ModelController {
 	}
 
 	private void noteLeftOut(RandomVariableFinding counts, String value) {
-		String sentence = say("findingLeftOut", counts.getNode().getName() + "(" + entitiesOf(counts) + ")", valueOf(counts), value);
-		if (!leftOut.contains(sentence)) {
-			leftOut.add(sentence);
-		}
+		leftOut.add(say("findingLeftOut", counts.getNode().getName() + "(" + entitiesOf(counts) + ")", valueOf(counts), value));
 	}
 
 	/** @return the lines of the file; null if it has none that can be read. Then it is loaded all the same, as always */
@@ -1131,7 +1134,17 @@ public class ModelController {
 	 *         for the user that say which one counts; empty if nothing
 	 */
 	public List<String> getLeftOut() {
-		return Collections.unmodifiableList(leftOut);
+		return Collections.unmodifiableList(new ArrayList<String>(leftOut));
+	}
+
+	/** @return what {@link #getLeftOut()} says, for a message: at most ten lines, and how many more there are; empty if nothing was left out */
+	public String describeLeftOut() {
+		List<String> all = getLeftOut();
+		List<String> lines = new ArrayList<String>(all.subList(0, Math.min(MOST_LINES, all.size())));
+		if (all.size() > MOST_LINES) {
+			lines.add(say("findingsLeftOutMore", all.size() - MOST_LINES));
+		}
+		return String.join("\n", lines);
 	}
 
 	private static String valueOf(RandomVariableFinding finding) {
@@ -1139,11 +1152,15 @@ public class ModelController {
 	}
 
 	private static String entitiesOf(RandomVariableFinding finding) {
+		return String.join(", ", namesOf(finding));
+	}
+
+	private static List<String> namesOf(RandomVariableFinding finding) {
 		List<String> names = new ArrayList<String>();
 		for (ObjectEntityInstance entity : finding.getArguments()) {
 			names.add(entity.getName());
 		}
-		return String.join(", ", names);
+		return names;
 	}
 
 	private static String say(String key, Object... words) {

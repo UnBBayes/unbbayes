@@ -58,6 +58,7 @@ public class Resources extends ControllerResources {
 		{"findingUncertainValue", "uncertain evidence"},
 		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
 		{"findingLeftOut", "{0} has more than one value. This one counts: {1}. This one was left out: {2}."},
+		{"findingsLeftOutMore", "... and {0} more."},
 		{"loadedButLeftOut", "The file was loaded, but not all of its findings."},
 
 		/* Exceptions MEBN */

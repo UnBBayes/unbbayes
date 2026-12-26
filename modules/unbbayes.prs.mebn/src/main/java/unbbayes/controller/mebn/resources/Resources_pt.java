@@ -58,6 +58,7 @@ public class Resources_pt extends ControllerResources_pt {
 		{"findingUncertainValue", "evid\u00eancia incerta"},
 		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
 		{"findingLeftOut", "{0} tem mais de um valor. Este vale: {1}. Este ficou de fora: {2}."},
+		{"findingsLeftOutMore", "... e mais {0}."},
 		{"loadedButLeftOut", "O arquivo foi carregado, mas nem todas as suas evid\u00eancias."},
 
 		/* Exceptions MEBN */

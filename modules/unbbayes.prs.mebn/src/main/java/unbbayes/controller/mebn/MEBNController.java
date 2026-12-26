@@ -1785,7 +1785,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			throw new MEBNException(resourcePN.getString("loadHasError"));
 		}
 		if (!modelController.getLeftOut().isEmpty()) { // the rest of the file is loaded
-			throw new MEBNException(resourcePN.getString("loadedButLeftOut") + "\n" + String.join("\n", modelController.getLeftOut()));
+			throw new MEBNException(resourcePN.getString("loadedButLeftOut") + "\n" + modelController.describeLeftOut());
 		}
 	}
 
