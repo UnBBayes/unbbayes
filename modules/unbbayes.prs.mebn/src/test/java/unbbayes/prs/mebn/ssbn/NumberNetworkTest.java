@@ -117,6 +117,46 @@ public class NumberNetworkTest extends NumberTestModel {
 		assertEquals("exact", ask("Alarm", "R1").getLabel());
 	}
 
+	/** Whether the largest of some numbers is above a limit doesn't need their values, so it is exact and stays small. */
+	@Test
+	public void theLargestAndTheSmallestComparedWithALimit() throws Exception {
+		type("Room", "R1", "R2", "R3", "R4", "R5", "R6");
+		type("House", "H1");
+		mfrag("Room_MFrag", "r:Room").number("Heat", "Real", "r").setTableFunction("lpd2 normal(20, 5)");
+		MFragOf house = mfrag("House_MFrag", "h:House", "x:Room");
+		house.bool("Hot", "h").setTableFunction("lpd2 case { max { x : Heat(x) } > 25 -> { true: 1, false: 0 }; else -> { true: 0, false: 1 } }");
+		house.bool("Cold", "h").setTableFunction("lpd2 case { min { x : Heat(x) } <= 15 -> { true: 1, false: 0 }; else -> { true: 0, false: 1 } }");
+		house.input("Heat", "x");
+		for (String node : new String[] { "Hot", "Cold" }) {
+			Answer answer = ask(node, "H1");
+			assertEquals(1 - Math.pow(normal(20, 5, 25), 6), answer.getMarginal("true"), 1e-6);
+			assertEquals("exact", answer.getLabel());
+		}
+		find("Heat", "25", "R1"); // on the limit, so it isn't above it
+		assertEquals(1 - Math.pow(normal(20, 5, 25), 5), ask("Hot", "H1").getMarginal("true"), 1e-6);
+	}
+
+	/** A question stops for the script of a number as for any other: if its node is in the network, and not else. */
+	@Test
+	public void aWrongScriptStopsTheSameQuestionsAsOneOfANodeWithStates() throws Exception {
+		type("Room", "R1");
+		MFragOf room = mfrag("Room_MFrag", "r:Room");
+		room.number("Heat", "Real", "r").setTableFunction("lpd2 normal(20, -5)");
+		room.bool("Lit", "r").setTableFunction("lpd2 { true: 2, false: -1 }");
+		mfrag("Other_MFrag", "o:Room").bool("Alone", "o").setTableFunction("lpd2 { true: 0.3, false: 0.7 }");
+		MFragOf reads = mfrag("Reads_MFrag", "q:Room");
+		reads.bool("Warm", "q").setTableFunction("lpd2 case { Heat(q) > 20 -> { true: 1, false: 0 }; else -> { true: 0, false: 1 } }");
+		reads.input("Heat", "q");
+		MFragOf lamp = mfrag("Lamp_MFrag", "l:Room");
+		lamp.bool("Lamp", "l").setTableFunction("lpd2 case { Lit(l) -> { true: 1, false: 0 }; else -> { true: 0, false: 1 } }");
+		lamp.input("Lit", "l");
+		assertEquals(.3, ask("Alone", "R1").getMarginal("true"), 1e-6);
+		for (String node : new String[] { "Heat", "Warm", "Lit", "Lamp" }) {
+			String message = refusal(ErrorCode.SSBN_FAILED, node, "R1");
+			assertTrue(message, message.contains(node.equals("Heat") || node.equals("Warm") ? "Heat" : "Lit"));
+		}
+	}
+
 	// ---- what is too large
 
 	@Test
@@ -147,15 +187,15 @@ public class NumberNetworkTest extends NumberTestModel {
 		type("Room", "R1");
 		mfrag("Room_MFrag", "r:Room").number("Room_heat", new NodeNumber(NumericType.parse("Real"), 2000000000, Collections.<Double>emptyList()), "r")
 				.setTableFunction("lpd2 normal(20, 5)");
-		assertEquals("Room_heat(R1) can't be calculated. Its table would have 2,000,000,000 cells, and the limit is 4,194,304 (system property"
-				+ " unbbayes.numeric.maxTableCells). What helps: a finding for one of its parents, or a table that reads fewer. Or give Room_heat 32 steps.",
+		assertEquals("Room_heat(R1) can't be calculated. It would have 2,000,000,000 steps, and the limit is 4,194,304 (system property"
+				+ " unbbayes.numeric.maxTableCells). What helps: give Room_heat 32 steps.",
 				refusal(ErrorCode.CELL_CAP_EXCEEDED, "Room_heat", "R1"));
 	}
 
 	// ---- uncertain links and conditions
 
-	private void flights(String delay, String cost) throws Exception {
-		type("Airport", "A1", "A2");
+	private void flights(String delay, String cost, String... names) throws Exception {
+		type("Airport", names);
 		type("Flight", "F1");
 		MFragOf airports = mfrag("Airport_MFrag", "p:Airport");
 		airports.bool("Coast", "p").setTableFunction("lpd2 { true: 0.5, false: 0.5 }");
@@ -171,7 +211,7 @@ public class NumberNetworkTest extends NumberTestModel {
 
 	@Test
 	public void anUnknownLinkIsAMixture() throws Exception {
-		flights("lpd2 case { any { a : Wind(a) > 20 } -> { true: 0.8, false: 0.2 }; else -> { true: 0.1, false: 0.9 } }", "lpd2 normal(100 + max { a : Wind(a) }, 1)");
+		flights("lpd2 case { any { a : Wind(a) > 20 } -> { true: 0.8, false: 0.2 }; else -> { true: 0.1, false: 0.9 } }", "lpd2 normal(100 + max { a : Wind(a) }, 1)", "A1", "A2");
 		double first = .1 + .7 * (1 - normal(20, 5, 20));
 		double second = .1 + .7 * (1 - normal(10, 5, 20));
 		Answer delay = ask("Delay", "F1");
@@ -184,7 +224,7 @@ public class NumberNetworkTest extends NumberTestModel {
 
 	@Test
 	public void aFindingForTheLinkLeavesOneCandidate() throws Exception {
-		flights("lpd2 case { any { a : Wind(a) > 20 } -> { true: 0.8, false: 0.2 }; else -> { true: 0.1, false: 0.9 } }", "lpd2 normal(100 + max { a : Wind(a) }, 1)");
+		flights("lpd2 case { any { a : Wind(a) > 20 } -> { true: 0.8, false: 0.2 }; else -> { true: 0.1, false: 0.9 } }", "lpd2 normal(100 + max { a : Wind(a) }, 1)", "A1", "A2");
 		find("Goal", "A2", "F1");
 		assertEquals(.1 + .7 * (1 - normal(10, 5, 20)), ask("Delay", "F1").getMarginal("true"), 1e-6);
 		assertEquals(110, ask("Cost", "F1").getAverage(), .05);
@@ -220,6 +260,16 @@ public class NumberNetworkTest extends NumberTestModel {
 		assertEquals(.25 * .45 + .75 * .1, trueOf(ssbn, "Warm__R1"), 1e-6);
 		ssbn = network("Bill", null, true);
 		assertEquals(.25 * 75 + .75 * 50, ssbn.getNumbers().getSummary(ssbn.getNetwork().getNode("Bill__R1")).average(), .01);
+	}
+
+	@Test
+	public void anUnknownLinkWithTooManyCandidates() throws Exception {
+		flights("lpd2 { true: 0.5, false: 0.5 }", "lpd2 normal(100 + max { a : Wind(a) }, 1)", "A1", "A2", "A3", "A4");
+		assertEquals("Cost(F1) can't be calculated. No finding says which of 4 entities a is in the condition ( a = Goal(f) ), so its table needs the parents of all of them. It would"
+				+ " have 2,147,483,648 cells, and the limit is 4,194,304 (system property unbbayes.numeric.maxTableCells). What helps most: a finding that decides it.",
+				refusal(ErrorCode.CELL_CAP_EXCEEDED, "Cost", "F1"));
+		find("Goal", "A3", "F1");
+		assertEquals(110, ask("Cost", "F1").getAverage(), .05);
 	}
 
 	// ---- time

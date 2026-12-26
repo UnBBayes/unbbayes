@@ -302,9 +302,11 @@ public final class NumberNetwork {
 		long cells = (long) (SSBNTableBudget.cells(node) * steps); // stops at the largest long
 		if (cells > limit) {
 			String name = node.getShortName();
-			throw new SSBNTableTooLargeException(text("NumberTableTooLarge", name, whole(cells), whole(limit),
-					limit == core ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY)
-					+ (steps > 32 ? " " + text("GiveFewerSteps", node.getResidentNode().getName(), "32") : ""), name, node.getParents().size(), cells, limit);
+			String property = limit == core ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY;
+			String message = steps > limit ? text("TooManySteps", name, whole(steps), whole(limit), property, node.getResidentNode().getName())
+					: text("NumberTableTooLarge", name, whole(cells), whole(limit), property)
+							+ (steps > 32 ? " " + text("GiveFewerSteps", node.getResidentNode().getName(), "32") : "");
+			throw new SSBNTableTooLargeException(message, name, node.getParents().size(), cells, limit);
 		}
 	}
 
@@ -319,7 +321,8 @@ public final class NumberNetwork {
 		String message;
 		if (node.getContextFatherSSBNNode() != null) {
 			message = text("LinkTableTooLarge", label, String.valueOf(node.getContextFatherSSBNNode().getProbNode().getStatesSize()),
-					node.getContextFatherSSBNNode().getProbNode().getName(), whole(cells), whole(limit), property);
+					node.getContextFatherSSBNNode().getOvProblematic().getName(), whole(cells), whole(limit), property,
+					String.valueOf(node.getContextFatherSSBNNode().getContextNode()));
 		} else if (!numbers.isEmpty()) {
 			message = text("ValuesTableTooLarge", label, String.valueOf(numbers.size()), labels(numbers), whole(cells), whole(limit), property)
 					+ fewerSteps(node, numbers, cells, limit);
@@ -389,7 +392,7 @@ public final class NumberNetwork {
 		} catch (TableTooLargeException e) {
 			Node node = network.getNode(e.getNodeName());
 			if (scripts.get(node) == null) {
-				throw new SSBNTableTooLargeException(e.getMessage(), e.getNodeName(), node.getParents().size(), (long) Math.min(e.getCells(), Long.MAX_VALUE),
+				throw new SSBNTableTooLargeException(inWordsOfModel(e.getMessage()), e.getNodeName(), node.getParents().size(), (long) Math.min(e.getCells(), Long.MAX_VALUE),
 						e.getLimit());
 			}
 			throw tooLarge(nodes.get(node), scripts.get(node), e.getCells(), e.getLimit());

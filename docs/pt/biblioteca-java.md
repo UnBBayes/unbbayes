@@ -168,6 +168,13 @@ resposta errada mesmo que ela tenha sido calculada. Um desses avisos aponta uma 
 não tem (#3472): a tabela compila, mas as evidências que ela deveria ler não contam. O código que gera a rede por conta
 própria encontra os mesmos avisos em `SSBN.getWarningList()`.
 
+A partir do MEBN 1.26.0, um nó pode ser um número, e a resposta dele traz mais informações. `Answer.getStates()` e `getMarginals()` são os
+passos do número, com as probabilidades deles; `getAverage()` é a média, e `getNineOfTen()` dá os dois extremos entre os quais ficam 9 de cada 10
+valores. Em uma rede com um número, `getLabel()` de cada resposta diz `exact` (exata) ou `approximate` (aproximada), e `getLabelReason()` aponta a
+primeira fórmula que a tornou aproximada. O JSON tem os mesmos campos: `average`, `nineOfTen`, `label` e `labelReason`. Eles não aparecem em um modelo
+sem números. A evidência de um número é o texto dele, como `28.4`. Uma tabela que usa os valores de números demais gera um erro
+`CELL_CAP_EXCEEDED` que diz o que ajuda; ali vale o limite do núcleo, `unbbayes.numeric.maxTableCells`.
+
 ## A partir do Python e de chats com IA
 
 - **Python:** o pacote `unbbayes` é um cliente leve do servidor web do UnBBayes no seu computador; todo número vem do

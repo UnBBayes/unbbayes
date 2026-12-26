@@ -1,6 +1,6 @@
 # Numbers in a MEBN model
 
-**Status:** Approved; part A is built — **Issue:** [#2595](https://github.com/UnBBayes/unbbayes/issues/2595) — **Updated:** 2026-12-26 —
+**Status:** Approved; parts A to D are built — **Issue:** [#2595](https://github.com/UnBBayes/unbbayes/issues/2595) — **Updated:** 2026-12-26 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** Core 4.53.0 has numeric nodes: a temperature, an age or an amount is a number, and Core splits it into steps to calculate
@@ -180,8 +180,8 @@ A chain of partial sums would be small, but each link would add an error of its 
 A number takes the same way as a node with states, so two models that differ only in that don't differ here:
 
 - **The context doesn't hold:** the number has its default distribution, the last `else` of its script, also if that is `bins { … }`.
-- **It isn't known whether a context node holds:** if that node is in the network, the distribution becomes a `case`
-  over it, with the default in the other arm.
+- **It isn't known whether a context node holds:** the number has its default distribution. With the option for uncertain context nodes, which is off
+  unless the user turns it on, that node is a parent, and the distribution becomes a `case` over it with the default in the other arm.
 - **It isn't known which entity a link points to,** such as the weather of a flight: the distribution becomes a `case` with one arm for
   each entity it can be. The answer is then the average over them, as today.
 - **Nobody said whether an entity is of a subtype:** it counts as *no*, and the number has its default distribution. This is what happens today, without a
@@ -243,21 +243,25 @@ Each table has one limit, that of the program that calculates it
 | The junction tree | from the memory | `unbbayes.mebn.maxJunctionTreeCells` |
 
 A table of Core's close to its limit needs memory: with an unknown link and three candidates (3,145,728 cells), Java ran out of memory with 128 MB, and took 4.3 s with
-256 MB, as with 2 GB. Part C measures this again with a real model.
+256 MB, as with 2 GB. The same table from a MEBN model, a cost of 100 plus the wind at an airport that isn't known, took 5.1 s in a fresh Java with 256 MB, 512 MB
+or 2 GB. Its average was 115.0000, which is right. So the limit stays.
 
 The message names the limit that stopped the question, its property, and what can help:
 
 > **Room(R1) can't be calculated.** Its formula uses the value of 4 temperatures that nobody observed: S3, S4, S7 and S9. With 32 steps each, its table
 > would have 33,554,432 cells, and the limit is 4,194,304. What helps: observe one of them, or give Temperature 16 steps.
 
-If a link isn't known, the message names it first, because a finding for the link helps most:
+If a link isn't known, the message quotes its condition first, because a finding for the link helps most:
 
-> **Delay(F1) can't be calculated.** Nobody said where F1 flies to, so its table needs the wind of all 4 airports. What helps: a finding for Destination(F1).
+> **Delay(F1) can't be calculated.** No finding says which of 4 entities a is in the condition ( a = Destination(f) ), so its table needs the parents of all of
+> them. It would have 134,217,728 cells, and the limit is 4,194,304. What helps most: a finding that decides it.
 
 **A third case stays small too:** comparisons with about 20 numbers that nobody observed. The helper nodes are small, but the table of the node that reads them
 doubles with each one. The message says how many numbers aren't observed, and that observing one halves the table.
 
-It offers a number of steps only if that number is enough. The compile report has the route `bins` for these nodes, as the language's design says.
+**The steps are counted before any memory is reserved,** because a file can ask for 2,000,000,000 of them.
+
+The message offers a number of steps only if that number is enough. The compile report has the route `bins` for these nodes, as the language's design says.
 
 ## 4. Findings
 
@@ -286,6 +290,10 @@ We tried this with PowerLoom:
 **A finding can make a formula impossible,** such as a standard deviation of 0 or a division by 0. The question then stops, and the message names the finding and the
 node with the formula.
 
+**An observed node can lose its parents,** because MEBN leaves out nodes that have no influence on the question. The script of the node can't be calculated without
+them, and it isn't needed: whatever the parents are, it multiplies all states of the question by the same number. So such a node gets a table that allows
+the observed value. This is done only if the node or the parent is a number.
+
 **An uncertain finding** (probabilities for each state) can't be given to a number, as in Core. The message suggests a node for the reading, such as
 `normal(mean: Temperature(s), sd: 1)`. In this release it is also refused for a node with states if the network has a number.
 
@@ -312,6 +320,7 @@ node with the formula.
       columns needn't add up to 1;
     - all other nodes, the groups of section 6 among them, are ordinary.
 - **A network without a number** is calculated as today, and its answers have no new fields.
+- **A number without a table** has the same probability everywhere between its limits. Without two limits that isn't possible, and the question stops.
 - **A reason names the node as the model does:** *Reading(M1) uses the value of Room(R1)*. It never names a helper.
 
 **An observed number is fixed in the network window.** Its value is already in the formulas of its children, so it can't be cleared or changed there. The panel
@@ -379,7 +388,12 @@ Core 4.53.0, which all parts need, is on Maven Central.
     - The labels must agree too, except that rules 1 and 3 may turn *approximate* into *exact*.
     - Both networks come from the same writer, so an error in a formula's text would be in both. The two measured tables above, which have a closed form,
       are tests of their own.
+    - Both networks get the same fixed edges and no automatic ones. Core places its automatic edges by what is likely before the evidence, and MEBN's
+      network already has the observed values in it, so they would differ, and with them every *approximate* answer.
+    - Where MEBN says *exact* and the other network *approximate*, the test calculates the other one again with finer steps: the answer mustn't move.
     - One test reads the answer from `ssbn.getNetwork()`, as MEBN Learning does.
+    - **Result:** 300 models gave 1,192 answers, 567 of them *exact*. The largest difference was 0.00000026. In 23 answers only MEBN could say *exact*. 8 questions
+      had impossible findings, and both networks said so.
 
 ## Decisions
 
