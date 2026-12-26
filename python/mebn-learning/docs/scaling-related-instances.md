@@ -118,7 +118,7 @@ for Java; "refused" and "too large" mean over it.
 | 5 | 20 | refused (1.9e+14) | too large (3.2e+8) | too large (2.2e+7) |
 | 5 | 50 | refused (1.8e+35) | too large (4.0e+11) | too large (1.5e+10) |
 
-Every answer that was calculated is within 2e-7 of the right one.
+Every answer that was calculated is within 4e-7 of the right one.
 
 **The most rows that fit the limit** (up to 100 were tried; 4,194,304 cells is the limit with 8 GB for Java):
 
