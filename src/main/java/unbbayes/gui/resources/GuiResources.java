@@ -463,6 +463,7 @@ public class GuiResources extends ListResourceBundle {
         {"notCalculated.DEVIATION.WAY","It can be {0} here."},
         {"notCalculated.ONE_VALUE","A formula alone gives {0} only one value."},
         {"notCalculated.ONE_VALUE.WAY","For values around it, write for example normal({0}, 0.01)."},
+        {"notCalculated.ONE_VALUE.WHOLE","For values around it, write uniform with the lowest and the highest value that it can have."},
         {"arcUsedDelete","The arc from {0} to {1} can''t be deleted: the distribution of {1} uses {0}."},
         {"arcUsedInvert","The arc from {0} to {1} can''t be inverted: the distribution of {1} uses {0}."},
         {"nodeUsedByOne","{0} can''t be deleted: the distribution of {1} uses it."},

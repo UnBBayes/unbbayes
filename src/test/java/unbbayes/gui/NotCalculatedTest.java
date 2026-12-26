@@ -1,7 +1,7 @@
 package unbbayes.gui;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.junit.Assert.assertNotNull;
 
 import java.text.MessageFormat;
 import java.util.Arrays;
@@ -110,6 +110,40 @@ public class NotCalculatedTest {
 		assertEquals(Reason.ONE_VALUE, reason);
 	}
 
+	/** A whole number can't be normal, so the advice names what its text can be, and that gives a table. */
+	@Test
+	public void aFormulaAloneGivesOneWholeValue() {
+		NumericType whole = NumericType.whole(0, 200);
+		assertEquals("A formula alone gives Heat only one value.\n"
+				+ "For values around it, write uniform with the lowest and the highest value that it can have.",
+				refused(LOAD, USUAL, whole, "2 * Load"));
+		assertEquals(Reason.ONE_VALUE, reason);
+		assertEquals("the advice works", null, textFor(NumericType.whole(0, 100), "uniform(0, 100)", NumericType.whole(0, 210),
+				"uniform(2 * Load, 2 * Load + 10)"));
+	}
+
+	/** A rounded number would contradict the sentence around it: "must add up to 1. Now they add up to 1." */
+	@Test
+	public void numbersAreAsTyped() {
+		String[][] sums = { { "0.3333", "0.6666", "0.9999" }, { "0.3", "0.701", "1.001" }, { "0.3", "0.7049", "1.0049" },
+				{ "0.1", "0.90001", "1.00001" }, { "0.1", "0.2", "0.3" } };
+		for (String[] sum : sums) {
+			assertEquals("The probabilities of the intervals of Load must add up to 1.\nNow they add up to " + sum[2] + ".",
+					refused(LOAD, "bins { 0..50: " + sum[0] + ", 50..100: " + sum[1] + " }", "uniform(0, 200)"));
+		}
+		String case37 = "case { Load >= 37.25 -> uniform(90, 100); else -> uniform(30, 40) }";
+		assertEquals("Heat needs a limit at 37.25 for Load, and that is inside an interval.",
+				refused(LOAD, INTERVALS, case37).split("\n")[0]);
+		NumericType high = NumericType.real(0, 2000);
+		String intervals = "bins { 0..1000: 0.3, 1000..2000: 0.7 }";
+		assertEquals("Heat needs a limit at 1000.4 for Load, and that is inside an interval.",
+				refused(high, intervals, case37.replace("37.25", "1000.4")).split("\n")[0]);
+		assertEquals("Heat needs a limit at 1013.25 for Load, and that is inside an interval.",
+				refused(high, intervals, case37.replace("37.25", "1013.25")).split("\n")[0]);
+		assertEquals("Load would almost never be between 35.25 and 42.75.", refused(NumericType.real(35.25, 42.75),
+				"truncate(normal(5000, 5), 35.25, 42.75)", "uniform(0, 200)").split("\n")[0]);
+	}
+
 	/** Rare reasons still say only which table it is. */
 	@Test
 	public void anotherReasonNamesTheNode() {
@@ -137,6 +171,17 @@ public class NotCalculatedTest {
 
 	/** @return what the user reads for these distributions of <i>Load</i> and of <i>Heat</i> below it */
 	private String refused(NumericType type, String load, String heat) {
+		return refused(type, load, HEAT, heat);
+	}
+
+	private String refused(NumericType type, String load, NumericType heatType, String heat) {
+		String text = textFor(type, load, heatType, heat);
+		assertNotNull("not refused", text);
+		return text;
+	}
+
+	/** @return what the user reads, or null if the tables could be calculated */
+	private String textFor(NumericType type, String load, NumericType heatType, String heat) {
 		ProbabilisticNetwork network = new ProbabilisticNetwork("numbers");
 		ProbabilisticNode above = number(network, "Load", type, load, Collections.<String, NumericType>emptyMap());
 		ProbabilisticNode below = add(network, "Heat");
@@ -147,14 +192,13 @@ public class NotCalculatedTest {
 		}
 		Map<String, NumericType> types = new HashMap<String, NumericType>();
 		types.put("Load", type);
-		setPart(below, HEAT, heat, types);
+		setPart(below, heatType, heat, types);
 		try {
 			NumericTables.compute(network);
 		} catch (NumericModelException e) {
 			reason = e.getReason();
 			return NotCalculated.text(e, network.getNodes());
 		}
-		fail("not refused");
 		return null;
 	}
 

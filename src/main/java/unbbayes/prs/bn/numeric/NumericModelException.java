@@ -26,7 +26,7 @@ public class NumericModelException extends IllegalArgumentException {
 		FAR_AWAY,
 		/** a standard deviation is 0 or less; about: its value */
 		DEVIATION,
-		/** a formula alone fixes the value; about: the formula */
+		/** a formula alone fixes the value; about: the formula, and the {@link NumericType} of the number */
 		ONE_VALUE
 	}
 

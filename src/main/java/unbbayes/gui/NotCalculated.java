@@ -11,6 +11,7 @@ import unbbayes.actions.NumericNodes;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericModelException.Reason;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.bn.numeric.TableTooLargeException;
 
 /**
@@ -68,9 +69,11 @@ final class NotCalculated {
 					: "notCalculated.FAR_AWAY";
 			return lines(GraphPane.text(key, node, number(low), number(high)), GraphPane.text("notCalculated.FAR_AWAY.WAY"));
 		case DEVIATION:
-			return lines(GraphPane.text("notCalculated.DEVIATION", node), GraphPane.text("notCalculated.DEVIATION.WAY", number(about.get(0))));
+			return lines(GraphPane.text("notCalculated.DEVIATION", node), GraphPane.text("notCalculated.DEVIATION.WAY", number(about.get(0), 3)));
 		case ONE_VALUE:
-			return lines(GraphPane.text("notCalculated.ONE_VALUE", node), GraphPane.text("notCalculated.ONE_VALUE.WAY", about.get(0)));
+			boolean whole = ((NumericType) about.get(1)).isWhole(); // normal gives real numbers, so a whole number can't use it
+			return lines(GraphPane.text("notCalculated.ONE_VALUE", node), whole ? GraphPane.text("notCalculated.ONE_VALUE.WHOLE")
+					: GraphPane.text("notCalculated.ONE_VALUE.WAY", about.get(0)));
 		default:
 			throw new IllegalStateException(reason.name());
 		}
@@ -84,11 +87,16 @@ final class NotCalculated {
 		return wrong + "\n" + way;
 	}
 
-	/** Three digits are enough to find the mistake; whole numbers keep theirs. */
+	/** What the user typed, or a sum of it: as typed, without the noise of binary fractions such as 0.30000000000000004. */
 	private static String number(Object value) {
+		return number(value, 12);
+	}
+
+	/** @param digits for a calculated number, where a few are enough to find the mistake; whole numbers keep theirs */
+	private static String number(Object value, int digits) {
 		double number = (Double) value;
 		boolean whole = number == Math.rint(number);
-		return CaseLines.write(whole || Double.isInfinite(number) ? number : new BigDecimal(number).round(new MathContext(3)).doubleValue(),
+		return CaseLines.write(whole || Double.isInfinite(number) ? number : new BigDecimal(number).round(new MathContext(digits)).doubleValue(),
 				Locale.getDefault());
 	}
 

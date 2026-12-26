@@ -367,15 +367,15 @@ public abstract class NodeDistribution {
 			this.formula = formula;
 		}
 
-		NumericModelException refusal() {
+		NumericModelException refusal(NumericType type) {
 			return new NumericModelException("The value " + formula + " is fixed by the parents, so it has no density. Write the"
 					+ " formula in the child that uses it, or give the node a small standard deviation: normal(mean: " + formula
-					+ ", sd: 0.01).", formula.getPosition(), NumericModelException.Reason.ONE_VALUE, formula.toString());
+					+ ", sd: 0.01).", formula.getPosition(), NumericModelException.Reason.ONE_VALUE, formula.toString(), type);
 		}
 
 		@Override
 		public NumericDistribution numeric(NumericType type, ParentValues parents) {
-			throw refusal();
+			throw refusal(type);
 		}
 
 		@Override

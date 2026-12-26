@@ -280,7 +280,7 @@ public final class NumericTables {
 		plan.part.getDistribution().eachBody(body -> {
 			plan.written |= body instanceof NodeDistribution.Bins;
 			if (body instanceof NodeDistribution.Formula) {
-				throw plan.refuse(((NodeDistribution.Formula) body).refusal(), "");
+				throw plan.refuse(((NodeDistribution.Formula) body).refusal(plan.part.getType()), "");
 			}
 		});
 		plan.part.getDistribution().eachUse(new ParentUses() {

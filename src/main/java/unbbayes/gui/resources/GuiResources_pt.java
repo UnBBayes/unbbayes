@@ -462,6 +462,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"notCalculated.DEVIATION.WAY","Aqui ele pode ser {0}."},
         {"notCalculated.ONE_VALUE","Só com uma fórmula, {0} tem um único valor."},
         {"notCalculated.ONE_VALUE.WAY","Para ter valores em torno dele, escreva por exemplo normal({0}, 0.01)."},
+        {"notCalculated.ONE_VALUE.WHOLE","Para ter valores em torno dele, escreva uniform com o menor e o maior valor que ele pode ter."},
         {"arcUsedDelete","O arco de {0} para {1} não pode ser excluído: a distribuição de {1} usa {0}."},
         {"arcUsedInvert","O arco de {0} para {1} não pode ser invertido: a distribuição de {1} usa {0}."},
         {"nodeUsedByOne","{0} não pode ser excluído: a distribuição de {1} usa esse nó."},
