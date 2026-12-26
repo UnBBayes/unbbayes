@@ -92,6 +92,9 @@ final class KnownPanel extends JPanel {
 	private final Text why = new Text("knownWhy", true);
 	/** only for steps: what a value counts as */
 	private final Text counts = new Text("knownCounts", true);
+	/** if nearly all of the answer is in one wide step */
+	private final JLabel farOff = new JLabel(DistributionPanel.word("knownFarOff"));
+	private final Text farOffWhy = new Text("knownFarOffWhy", false);
 	private final JPanel chanceRow = row();
 	private final JLabel chance = new JLabel();
 	private final JRadioButton nothing = radio("knownNothing");
@@ -136,6 +139,7 @@ final class KnownPanel extends JPanel {
 		top.add(Box.createHorizontalGlue());
 		top.add(cross);
 		note.setName("knownNote");
+		farOff.setName("knownFarOff");
 		chance.setName("knownChanceIs");
 		swap.addActionListener(e -> swap());
 		wider.addActionListener(e -> observe(fits, from, to));
@@ -150,7 +154,7 @@ final class KnownPanel extends JPanel {
 		nothing.addActionListener(e -> commit());
 		value.addActionListener(e -> chosen(is));
 		range.addActionListener(e -> chosen(from));
-		for (JComponent each : new JComponent[] { top, picture, note, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
+		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			int above = each == asks || each == closeTitle ? 10 : each == picture || each == question || each == note ? 2 : 6;
 			if (each != top && each != picture) {
@@ -599,7 +603,9 @@ final class KnownPanel extends JPanel {
 		why.say(!steps ? "" : DistributionPanel.word(NumberOrStates.hasShares(node) ? "knownShares" : "knownOnlySteps"));
 		chanceRow.setVisible(!isValue && !(limit instanceof JComboBox && ((JComboBox<?>) limit).getItemCount() == 0));
 		showChance();
-		showClose(now);
+		boolean wide = !isValue && now != null && now.getWideStep() != null;
+		showWideStep(now, wide);
+		showClose(now, wide);
 		revalidate();
 		resized.run();
 	}
@@ -644,13 +650,22 @@ final class KnownPanel extends JPanel {
 		limit.getAccessibleContext().setAccessibleDescription(is);
 	}
 
-	private void showClose(NumberAnswer now) {
+	private void showWideStep(NumberAnswer now, boolean wide) {
+		farOff.setVisible(wide);
+		farOff.setFont(getFont().deriveFont(Font.BOLD));
+		farOff.setForeground(CanvasPalette.current().warning());
+		farOffWhy.setVisible(wide);
+		farOffWhy.say(wide ? withUnits(NumberTexts.wideStepWhy(now)) : "");
+	}
+
+	/** @param wide whether something stronger is said already */
+	private void showClose(NumberAnswer now, boolean wide) {
 		String about = null;
-		String reason = split();
-		if (getAnswer().isApproximate(node)) {
+		String reason = wide ? null : split();
+		if (!wide && getAnswer().isApproximate(node)) {
 			about = DistributionPanel.word("knownClose");
 			reason = reason == null ? precision() : reason;
-		} else {
+		} else if (!wide) {
 			String[] loose = shown == null ? NumberTexts.looseEnds(now) : null; // else 9 of 10 isn't there
 			about = loose == null ? null : loose[0];
 			reason = loose == null ? reason : loose[1];

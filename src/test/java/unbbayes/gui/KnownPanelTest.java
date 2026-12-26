@@ -250,6 +250,35 @@ public class KnownPanelTest extends NumbersInWindow {
 		}
 	}
 
+	/** A formula sees only the average of each step, so a reading far out gives an answer that can be far off. */
+	@Test
+	public void oneWideStep() throws Throwable {
+		heat = number("Temperature", NumericType.real(0, 200).withUnit("\u00b0C"), "truncate(normal(80, 15), 0, 200)", 32);
+		ProbabilisticNode reading = number("Reading", NumericType.REAL.withUnit("\u00b0C"), "normal(Temperature, 2)", 32, heat);
+		open();
+		see(heat);
+		assertNull(text("knownFarOff"));
+		see(reading);
+		type("knownIs", "130");
+		enter("knownIs");
+		assertNull("it is known", text("knownFarOff"));
+		see(heat);
+		assertEquals("! This can be far off", text("knownFarOff"));
+		String why = text("knownFarOffWhy");
+		assertTrue(why, why.matches("Nearly all of the answer is in one step, 1\\d\\d(\\.\\d)? to 200 \u00b0C\\. With more steps there it gets closer\\."));
+		assertNull("that would say too little", text("knownCloseTitle"));
+		assertTrue(rows("Temperature").toString(), rows("Temperature").get(0).startsWith("average: ! 11"));
+		assertTrue(rows("Temperature").toString(), rows("Temperature").get(1).startsWith("9 of 10 cases: ! 1"));
+		assertEquals("! one wide step", unbbayes.gui.NumberTexts.wideStep(answer().getNumber(heat)));
+
+		see(reading);
+		type("knownIs", "80");
+		enter("knownIs");
+		see(heat);
+		assertNull(text("knownFarOff"));
+		assertEquals("\u2248 Close, not exact", text("knownCloseTitle"));
+	}
+
 	/** For shares that were filled in, only ends of steps can be chosen. */
 	@Test
 	public void shares() throws Throwable {
