@@ -15,6 +15,8 @@ import unbbayes.prs.bn.numeric.BinEdges;
 /**
  * Short names for the steps of a number, for headings where the names of its states have too many digits: <i>46 to 51</i> and not
  * <i>46.17643821..50.81402175</i> (issue #2804).
+ * <p>
+ * <b>Not yet public API:</b> only the network window uses it, and it changes with the next pieces of #2804.
  */
 public final class StepNames {
 
