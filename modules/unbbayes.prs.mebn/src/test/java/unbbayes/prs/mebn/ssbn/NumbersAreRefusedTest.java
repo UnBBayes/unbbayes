@@ -2,7 +2,6 @@ package unbbayes.prs.mebn.ssbn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -57,16 +56,11 @@ public class NumbersAreRefusedTest {
 		Object ask() throws Exception;
 	}
 
-	private static void refuses(String who, Ask ask) {
+	private static void refuses(String who, Ask ask) throws Exception {
 		try {
 			ask.ask();
-		} catch (Exception e) {
-			Throwable cause = e;
-			while (cause != null && !(cause instanceof NumberNotAnsweredException)) {
-				cause = cause.getCause();
-			}
-			assertNotNull(who + " fails with " + e, cause);
-			assertTrue(cause.getMessage(), cause.getMessage().contains("Weather"));
+		} catch (NumberNotAnsweredException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("Weather") && !e.getMessage().contains("Exception"));
 			return;
 		}
 		fail(who + " answers");

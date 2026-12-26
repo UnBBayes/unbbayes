@@ -178,6 +178,8 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION))){
 			try {
 				ssbn = initialization(queryList, knowledgeBase);
+			} catch (NumberNotAnsweredException e) {
+				throw e; // its message is for the user
 			} catch (Exception e) {
 				throw new MEBNException(e);
 			} 
