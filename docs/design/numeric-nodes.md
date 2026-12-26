@@ -437,12 +437,16 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Normal · Uniform · Shares you fill in | Normal · Uniforme · Parcelas que você preenche |
 | Add a case · Show all 12 cases · Join equal cases into lines | Adicionar um caso · Mostrar os 12 casos · Juntar casos iguais em linhas |
 | Distribution of Temperature · 12 cases, all filled in · All · When Load is 60 kW | Distribuição de Temperatura · 12 casos, todos preenchidos · Todos · Quando Carga é 60 kW |
-| Select several lines to change them together. Copy and paste work with a spreadsheet. The curves show 40 to 130 °C. | Selecione várias linhas para alterá-las juntas. Copiar e colar funcionam com uma planilha. As curvas mostram de 40 a 130 °C. |
+| Select several cases to change them together. Copy and paste work with a spreadsheet. The curves show 40 to 130 °C. | Selecione vários casos para alterá-los juntos. Copiar e colar funcionam com uma planilha. As curvas mostram de 40 a 130 °C. |
+| 4 of 12 cases · Curve | 4 de 12 casos · Curva |
 | Cases 1 to 200 of 2,025 · Previous cases · Next cases | Casos 1 a 200 de 2.025 · Casos anteriores · Próximos casos |
 | A line has a condition on a number. A table can't show that. | Uma linha tem uma condição sobre um número. Uma tabela não mostra isso. |
-| These are too many cases for a table. | São casos demais para uma tabela. |
+| A table shows up to 20,000 cases. | Uma tabela mostra até 20.000 casos. |
 | Lines can't show this distribution, and a table can't either. | As linhas não mostram esta distribuição, e uma tabela também não. |
-| Nothing was pasted · The cells don't fit here. From the first selected cell on, they need the same states, a shape from the list, and two numbers or formulas. | Nada foi colado · As células não cabem aqui. A partir da primeira célula selecionada, elas precisam dos mesmos estados, de uma forma da lista e de dois números ou fórmulas. |
+| Nothing was pasted · Row 3 has drill, but the table has saw there. Copy the cases in the order of the table. | Nada foi colado · A linha 3 tem furadeira, mas a tabela tem serra ali. Copie os casos na ordem da tabela. |
+| Row 3 has Gamma, which isn't a shape here. Use Normal or Uniform. | A linha 3 tem Gamma, que não é uma forma daqui. Use Normal ou Uniforme. |
+| You copied 14 rows, but there are only 12 from the selected cell on. | Você copiou 14 linhas, mas só há 12 a partir da célula selecionada. |
+| You copied more columns than there are from the selected cell on. | Você copiou mais colunas do que há a partir da célula selecionada. |
 | Used for · 1 case · 6 cases · never used | Vale para · 1 caso · 6 casos · nunca usada |
 | The first line that matches is used. Drag a line to move it. | Vale a primeira linha que combina. Arraste uma linha para movê-la. |
 | Std. dev. 10: about 2 in 3 values fall between 85 and 105. | Desvio 10: cerca de 2 em cada 3 valores ficam entre 85 e 105. |

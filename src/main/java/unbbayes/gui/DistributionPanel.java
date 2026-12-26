@@ -1015,7 +1015,7 @@ class DistributionPanel extends JPanel {
 				: lines.isText() ? aboutText() : " ";
 		hint.setText((unused + " " + first).trim().isEmpty() ? " " : (unused + " " + first).trim());
 		hint.setToolTipText(unused.isEmpty() ? null : hint.getText()); // it can be longer than a narrow window
-		String names = mistakes.isEmpty() ? null : aboutNames(mistakes.get(0));
+		String names = mistakes.isEmpty() ? null : aboutNames(lines, owner.get(), mistakes.get(0));
 		String[] most = unknown ? null : lines.getTwoInThree(about);
 		sentence.setText(names != null ? names : goesOnWithoutMarked() ? word("distributionWithoutMarked")
 				: wrong ? word("distributionUnused") : most == null ? " "
@@ -1037,16 +1037,16 @@ class DistributionPanel extends JPanel {
 	}
 
 	/** @return which name in a formula is wrong, and which ones it can use, if there are any; else null */
-	private String aboutNames(Mistake mistake) {
+	static String aboutNames(CaseLines lines, String owner, Mistake mistake) {
 		if (mistake.getProblem() != Problem.UNKNOWN_NAME) {
 			return null;
 		}
 		List<String> names = new ArrayList<String>();
 		lines.getParents().stream().filter(each -> lines.isText() || each.isNumber()).limit(NAMED_NODES)
 				.forEach(each -> names.add(each.getName()));
-		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner.get())
+		return names.isEmpty() ? GraphPane.text("distributionNamesNone", mistake.getAbout().get(0), owner)
 				: GraphPane.text(lines.isText() ? "distributionNamesText" : "distributionNames",
-				mistake.getAbout().get(0), owner.get(), String.join(", ", names));
+				mistake.getAbout().get(0), owner, String.join(", ", names));
 	}
 
 	/** @return why there are no lines for the text, or how its numbers are written where that is another way than in the lines */

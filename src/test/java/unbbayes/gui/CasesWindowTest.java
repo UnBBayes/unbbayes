@@ -257,7 +257,11 @@ public class CasesWindowTest {
 		assertEquals("! A name in the formula isn't known.", text("casesState"));
 		assertEquals(CanvasPalette.current().warningFill(), table.prepareRenderer(table.getCellRenderer(5, 3), 5, 3).getBackground());
 		assertFalse(CanvasPalette.current().warningFill().equals(table.prepareRenderer(table.getCellRenderer(8, 3), 8, 3).getBackground()));
-		table.setValueAt("Load * 2", 5, 3);
+		assertTrue(text("casesHint"), text("casesHint").startsWith("Lod isn't a node that Temperature depends on. A formula can use: Load."));
+		assertFalse("it can be seen", find("casesGoThere").isVisible());
+		assertEquals("Use Load", ((AbstractButton) find("casesCorrect")).getText());
+		((AbstractButton) find("casesCorrect")).doClick();
+		assertFalse(find("casesCorrect").isVisible());
 		assertEquals("12 cases, all filled in", text("casesState"));
 		assertTrue(distribution(), distribution().contains("Load * 2"));
 	}
@@ -290,22 +294,56 @@ public class CasesWindowTest {
 		assertEquals(Collections.emptyList(), messages);
 	}
 
+	private void assertRefused(String why) {
+		assertEquals(Arrays.asList("Nothing was pasted: " + why), messages);
+		messages.clear();
+	}
+
+	/** The buttons beside a mistake stay whole in a narrow window: they go to a row of their own. */
+	@Test
+	public void theButtonsOfAMistakeAreNotCutOff() {
+		JTable table = open();
+		table.setValueAt("40 + Lod", 5, 3);
+		for (int width : new int[] { 1100, 560 }) {
+			cases().setSize(width, 500);
+			layOut(cases()); // the first time tells the row its width
+			layOut(cases());
+			Component button = find("casesCorrect");
+			assertTrue("" + width, button.getHeight() > 0 && button.getY() + button.getHeight() <= button.getParent().getHeight());
+			assertTrue("" + width, button.getX() + button.getWidth() <= button.getParent().getWidth());
+		}
+	}
+
+	private static void layOut(Container container) {
+		container.doLayout();
+		for (Component each : container.getComponents()) {
+			if (each instanceof Container) {
+				layOut((Container) each);
+			}
+		}
+	}
+
 	/** A number that gets to another case would be worse than none. */
 	@Test
 	public void whatDoesNotFitIsNotPasted() {
 		String before = distribution();
 		JTable table = open();
 		select(table, 2, 3, 0, 4);
-		String[] wrong = { "drill\told\tNormal\t1\t1", "press\told\tRound\t1\t1", "press\told\tNormal\t1\t1\t1", "1" + "\tx" };
-		for (String each : wrong) {
-			cases().paste(each);
-		}
+		cases().paste("press\told\tNormal\t1\t1\nsaw\tnew\tNormal\t1\t1");
+		assertRefused("Row 2 has saw, but the table has drill there. Copy the cases in the order of the table.");
+		cases().paste("press\told\tRound\t1\t1");
+		assertRefused("Row 1 has Round, which isn't a shape here. Use Normal or Uniform.");
+		cases().paste("press\told\tNormal\t1\t1\t1");
+		assertRefused("You copied more columns than there are from the selected cell on.");
+		select(table, 10, 11, 3, 3);
+		cases().paste("1\n2\n3");
+		assertRefused("You copied 3 rows, but there are only 2 from the selected cell on.");
 		select(table, 11, 11, 3, 3);
 		cases().paste("1\n2");
+		assertRefused("You copied 2 rows, but there is only 1 from the selected cell on.");
 		select(table, 0, 0, 0, 0);
 		cases().paste("saw");
-		assertEquals(6, messages.size());
-		assertTrue(messages.get(0), messages.get(0).startsWith("Nothing was pasted: The cells don't fit here."));
+		assertRefused("Row 1 has saw, but the table has press there. Copy the cases in the order of the table.");
 		assertEquals(before, distribution());
 	}
 
@@ -315,6 +353,7 @@ public class CasesWindowTest {
 		((JComboBox<?>) find("casesFilter1")).setSelectedItem("old");
 		assertEquals(4, table.getRowCount());
 		assertEquals("lathe|old|Normal|45 + 0.5 * Load|8", row(table, 3));
+		assertEquals("4 of 12 cases", text("casesState"));
 		select(table, 0, 3, 4, 4);
 		table.setValueAt("9", 1, 4);
 		assertEquals("and stay when something changes", 4, table.getRowCount());
@@ -341,6 +380,27 @@ public class CasesWindowTest {
 		assertEquals("s44|s44|Normal|40|5", row(table, 24));
 		table.setValueAt("50", 24, 3);
 		assertEquals("s44|s44|Normal|50|5", row(table, 24));
+		assertEquals("no formula uses a number", "Curve", table.getColumnName(5));
+
+		select(table, 24, 24, 3, 3);
+		((AbstractButton) find("casesBefore")).doClick();
+		select(table, 199, 199, 3, 3);
+		StringBuilder copied = new StringBuilder();
+		IntStream.range(0, 26).forEach(i -> copied.append(i).append('\n'));
+		cases().paste(copied.toString());
+		assertEquals("a paste goes on over the pages", Collections.emptyList(), messages);
+		assertEquals("0", table.getValueAt(199, 3));
+		((AbstractButton) find("casesAfter")).doClick();
+		assertEquals("25", table.getValueAt(24, 3));
+
+		table.setValueAt("Lod", 24, 3);
+		((JComboBox<?>) find("casesFilter0")).setSelectedItem("s7");
+		assertTrue("the lists hide it", find("casesGoThere").isVisible());
+		((AbstractButton) find("casesGoThere")).doClick();
+		assertEquals("Lod", table.getValueAt(table.getSelectedRow(), table.getSelectedColumn()));
+		assertEquals(25, table.getRowCount());
+		assertFalse(find("casesGoThere").isVisible());
+		table.setValueAt("50", 24, 3);
 		((JComboBox<?>) find("casesFilter0")).setSelectedItem("s7");
 		assertEquals(45, table.getRowCount());
 		assertFalse(find("casesPage").getParent().isVisible());
