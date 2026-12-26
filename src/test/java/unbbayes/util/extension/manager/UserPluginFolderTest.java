@@ -12,6 +12,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
+import java.util.List;
 
 import org.java.plugin.registry.PluginDescriptor;
 import org.junit.Rule;
@@ -218,6 +219,44 @@ public class UserPluginFolderTest {
 		UnBBayesPluginContextHolder next = holder(app, user);
 		publish(next);
 		assertEquals("2.0.0 q2", loaded(next, "test.q"));
+	}
+
+	/** A restart wouldn't help either, so a reload says why, and only once. */
+	@Test
+	public void aReloadNamesACopyThatCannotBeUsed() throws IOException {
+		File app = tmp.newFolder("app");
+		File user = tmp.newFolder("user");
+		plugin(app, "core", CORE, "4.53.0");
+		plugin(app, "p1", "test.p", "1.0.0", CORE + " 4.0.0");
+		plugin(app, "q1", "test.q", "1.0.0", CORE + " 4.0.0");
+		UnBBayesPluginContextHolder h = holder(app, user);
+		publish(h);
+		plugin(user, "p2", "test.p", "2.0.0", CORE + " 5.0.0");
+		plugin(user, "q2", "test.q", "1.1.0", CORE + " 4.0.0", CORE + " 4.0.0");
+		publish(h);
+		List<String> problems = h.takeUnshownPluginProblems();
+		assertEquals(problems.toString(), 2, problems.size());
+		assertEquals("version 2.0.0 of the plug-in test.p is not used: it needs UnBBayes 5.0.0 or newer, and this is UnBBayes 4.53.0. Update"
+				+ " UnBBayes. Version 1.0.0 is used instead.", problems.get(0));
+		assertTrue(problems.get(1), problems.get(1).startsWith("version 1.1.0 of the plug-in test.q is not used: there is a mistake"));
+		publish(h);
+		assertEquals(Collections.emptyList(), h.takeUnshownPluginProblems());
+	}
+
+	/** The running copy was replaced on the disk. The notice mustn't promise that a restart helps. */
+	@Test
+	public void aReloadNamesTheOnlyCopyIfItCannotBeUsed() throws IOException {
+		File app = tmp.newFolder("app");
+		File user = tmp.newFolder("user");
+		plugin(app, "core", CORE, "4.53.0");
+		plugin(user, "p", "test.p", "1.0.0", CORE + " 4.0.0");
+		UnBBayesPluginContextHolder h = holder(app, user);
+		publish(h);
+		assertTrue(new File(user, "p/plugin.xml").delete());
+		plugin(user, "p2", "test.p", "2.0.0", CORE + " 5.0.0");
+		publish(h);
+		assertEquals(Collections.singletonList("version 2.0.0 of the plug-in test.p is not used: it needs UnBBayes 5.0.0 or newer, and this is"
+				+ " UnBBayes 4.53.0. Update UnBBayes. Version 1.0.0 is used instead."), h.takeUnshownPluginProblems());
 	}
 
 	/** As if there was only one: the newest is there, and the notice says why it doesn't work. */

@@ -54,6 +54,10 @@ final class PluginCopies {
 			this.version = version;
 		}
 
+		boolean isAt(URL manifest) {
+			return this.manifest.toString().equals(manifest.toString()); // equals of a URL may ask the network
+		}
+
 		PluginLocation getLocation() {
 			return location;
 		}
@@ -73,6 +77,9 @@ final class PluginCopies {
 		private final List<Copy> copies;
 		private int index;
 		private boolean noneFits;
+		/** whether the last try found that the chosen copy, which has no other one to give way to, can't be used */
+		private boolean unusable;
+		private PluginPrerequisite reason;
 		/** the first prerequisite that isn't met, for each copy above the chosen one; null if the framework refuses its manifest */
 		private final List<PluginPrerequisite> missing = new ArrayList<PluginPrerequisite>();
 
@@ -95,6 +102,16 @@ final class PluginCopies {
 				unusable.put(copies.get(i), missing.get(i));
 			}
 			return unusable;
+		}
+
+		/** @return whether the chosen copy was tried and can't be used, and no other one can */
+		boolean isUnusable() {
+			return unusable;
+		}
+
+		/** @return why, if {@link #isUnusable()}: what it needs and doesn't get, or null if the framework refuses the manifest itself */
+		PluginPrerequisite getReason() {
+			return reason;
 		}
 
 		/** @return the copies that aren't needed: older ones, or the same version again */
@@ -141,20 +158,21 @@ final class PluginCopies {
 
 	/**
 	 * @param registries makes an empty registry, to try a choice in
+	 * @param tryAlways whether to try it also if there is one copy of each plug-in, for {@link Chosen#isUnusable()}
 	 * @return the choice for each plug-in, by its id, in the order in which the plug-ins were added
 	 */
-	Map<String, Chosen> choose(Supplier<PluginRegistry> registries) {
+	Map<String, Chosen> choose(Supplier<PluginRegistry> registries, boolean tryAlways) {
 		Map<String, Chosen> chosen = new LinkedHashMap<String, Chosen>();
-		boolean several = false;
+		boolean trying = tryAlways;
 		for (Map.Entry<String, List<Copy>> each : copies.entrySet()) {
 			List<Copy> newestFirst = new ArrayList<Copy>(each.getValue());
 			newestFirst.sort((a, b) -> b.getVersion().compareTo(a.getVersion())); // keeps the order of equal versions
 			chosen.put(each.getKey(), new Chosen(newestFirst));
-			several |= newestFirst.size() > 1;
+			trying |= newestFirst.size() > 1;
 		}
 		try {
 			// each round goes on with one copy at least, or finds that none fits, so this ends
-			while (several && replaceUnusable(chosen, registries.get())) {
+			while (trying && replaceUnusable(chosen, registries.get())) {
 				continue;
 			}
 		} catch (ManifestProcessingException | RuntimeException e) {
@@ -186,6 +204,11 @@ final class PluginCopies {
 			return true; // what needs one of these is looked at with its next copy
 		}
 		Map<String, PluginPrerequisite> unmet = findUnmet(registry.getPluginDescriptors());
+		for (Map.Entry<String, Chosen> each : chosen.entrySet()) {
+			each.getValue().unusable = !each.getValue().hasOthers()
+					&& (unmet.containsKey(each.getKey()) || !isRegistered(registry, each.getKey()));
+			each.getValue().reason = unmet.get(each.getKey());
+		}
 		unmet.keySet().removeIf(id -> !chosen.containsKey(id) || !chosen.get(id).hasOthers());
 		if (unmet.isEmpty()) {
 			return false;

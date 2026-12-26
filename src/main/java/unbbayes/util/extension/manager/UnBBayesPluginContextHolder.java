@@ -177,7 +177,10 @@ public class UnBBayesPluginContextHolder {
 					addPlugins(plugins, copies, locations, false);
 				}
 				addPlugins(userPlugins, copies, locations, copies.has(getPluginCoreID())); // after the installed ones, which win if the version is the same
-				Map<String, PluginCopies.Chosen> chosen = choose(copies);
+				Supplier<PluginRegistry> registries = () -> ObjectFactory.newInstance().createRegistry();
+				List<PluginDescriptor> running = new ArrayList<PluginDescriptor>(getPluginManager().getRegistry().getPluginDescriptors());
+				Map<String, PluginCopies.Chosen> atNextStart = copies.choose(registries, !running.isEmpty());
+				Map<String, PluginCopies.Chosen> chosen = running.isEmpty() ? atNextStart : chooseBeside(running, copies, registries);
 				for (PluginCopies.Chosen each : chosen.values()) {
 					locations.add(each.getCopy().getLocation());
 				}
@@ -186,7 +189,14 @@ public class UnBBayesPluginContextHolder {
 				getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
 				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so.
 				// #2377: once per session, so a reload does not repeat it; the GUI shows the new ones once too.
-				reportOtherCopies(chosen);
+				for (Map.Entry<String, PluginCopies.Chosen> each : atNextStart.entrySet()) { // in the order of the folders
+					running.stream().filter(plugin -> plugin.getId().equals(each.getKey()))
+							.forEach(plugin -> reportCopiesOfRunning(plugin, each.getValue()));
+				}
+				for (Map.Entry<String, PluginCopies.Chosen> each : chosen.entrySet()) {
+					reportUnusable(each.getKey(), each.getValue(), each.getValue().getCopy().getVersion());
+					reportLeftOut(each.getKey(), each.getValue());
+				}
 				for (String problem : findPluginProblems()) {
 					reportPluginProblem(problem);
 				}
@@ -240,53 +250,63 @@ public class UnBBayesPluginContextHolder {
 	}
 
 	/**
-	 * Chooses a copy of each plug-in. A reload can't replace what is loaded already, so another copy of it waits for the next
-	 * start, and the notice says so. The other plug-ins then have to fit what is running.
+	 * A reload can't replace what is loaded already, so the other plug-ins have to fit what is running, and not what comes with
+	 * the next start.
+	 * @return the choice for each plug-in that isn't running
 	 */
-	private Map<String, PluginCopies.Chosen> choose(PluginCopies copies) {
-		Supplier<PluginRegistry> registries = () -> ObjectFactory.newInstance().createRegistry();
-		Map<String, PluginCopies.Chosen> atNextStart = copies.choose(registries);
-		Collection<PluginDescriptor> running = getPluginManager().getRegistry().getPluginDescriptors();
-		if (running.isEmpty()) {
-			return atNextStart;
-		}
+	private static Map<String, PluginCopies.Chosen> chooseBeside(List<PluginDescriptor> running, PluginCopies copies,
+			Supplier<PluginRegistry> registries) {
 		for (PluginDescriptor each : running) {
-			String id = each.getId();
-			Version next = atNextStart.containsKey(id) ? atNextStart.get(id).getCopy().getVersion() : each.getVersion();
-			if (!next.equals(each.getVersion())) {
-				reportPluginProblem("version " + next + " of the plug-in " + id + " is not used yet: version " + each.getVersion()
-						+ " is running. Close UnBBayes and start it again to use version " + next + ".");
-			}
-			copies.setOnly(id, new PluginCopies.Copy(each.getLocation(), each.getVersion()));
+			copies.setOnly(each.getId(), new PluginCopies.Copy(each.getLocation(), each.getVersion()));
 		}
-		Map<String, PluginCopies.Chosen> now = copies.choose(registries);
+		Map<String, PluginCopies.Chosen> chosen = copies.choose(registries, false);
 		for (PluginDescriptor each : running) {
-			now.remove(each.getId());
+			chosen.remove(each.getId());
 		}
-		return now;
+		return chosen;
 	}
 
-	/**
-	 * Says which copies of a plug-in are not loaded (#3421): on the console the ones that a newer copy replaces, and as a
-	 * problem, which the GUI shows too, a newer copy that can't be used.
-	 */
-	private void reportOtherCopies(Map<String, PluginCopies.Chosen> chosen) {
-		for (Map.Entry<String, PluginCopies.Chosen> each : chosen.entrySet()) {
-			PluginCopies.Copy used = each.getValue().getCopy();
-			for (Map.Entry<PluginCopies.Copy, PluginPrerequisite> newer : each.getValue().getUnusable().entrySet()) {
-				PluginPrerequisite needed = newer.getValue();
-				String why = needed == null ? "there is a mistake in its plugin.xml, or it extends a plug-in that is not there."
-						: needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
-						: explainUnsatisfied(needed);
-				reportPluginProblem("version " + newer.getKey().getVersion() + " of the plug-in " + each.getKey() + " is not used: "
-						+ why + " Version " + used.getVersion() + " is used instead.");
+	/** After a reload: says what waits for the next start, and which newer copy won't be used then either, and why. */
+	private void reportCopiesOfRunning(PluginDescriptor running, PluginCopies.Chosen atNextStart) {
+		String id = running.getId();
+		Version next = atNextStart.getCopy().getVersion();
+		reportUnusable(id, atNextStart, running.getVersion());
+		if (next.equals(running.getVersion())) {
+			if (atNextStart.getCopy().isAt(running.getLocation())) {
+				reportLeftOut(id, atNextStart);
 			}
-			for (PluginCopies.Copy other : each.getValue().getLeftOut()) {
-				if (reportedCopies.add(other.getPath())) {
-					System.err.println("[WARNING] The plug-in " + other.getPath() + " (version " + other.getVersion()
-							+ ") was not loaded: version " + used.getVersion() + " of " + each.getKey() + " is used, from " + used.getPath()
-							+ ". Remove the copy that you don't need.");
-				}
+		} else if (atNextStart.isUnusable()) {
+			reportUnusable(id, next, atNextStart.getReason(), running.getVersion());
+		} else {
+			reportPluginProblem("version " + next + " of the plug-in " + id + " is not used yet: version " + running.getVersion()
+					+ " is running. Close UnBBayes and start it again to use version " + next + ".");
+		}
+	}
+
+	/** Reports the newer copies of a plug-in that can't be used (#3421), as problems, which the GUI shows too. */
+	private void reportUnusable(String id, PluginCopies.Chosen chosen, Version used) {
+		for (Map.Entry<PluginCopies.Copy, PluginPrerequisite> newer : chosen.getUnusable().entrySet()) {
+			reportUnusable(id, newer.getKey().getVersion(), newer.getValue(), used);
+		}
+	}
+
+	/** @param needed what this version needs and doesn't get, or null if the framework refuses its manifest */
+	private void reportUnusable(String id, Version version, PluginPrerequisite needed, Version used) {
+		String why = needed == null ? "there is a mistake in its plugin.xml, or it extends a plug-in that is not there."
+				: needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
+				: explainUnsatisfied(needed);
+		reportPluginProblem("version " + version + " of the plug-in " + id + " is not used: " + why + " Version " + used
+				+ " is used instead.");
+	}
+
+	/** Names on the console, once per session, the copies of a plug-in that a newer one replaces (#3421). */
+	private void reportLeftOut(String id, PluginCopies.Chosen chosen) {
+		PluginCopies.Copy used = chosen.getCopy();
+		for (PluginCopies.Copy other : chosen.getLeftOut()) {
+			if (reportedCopies.add(other.getPath())) {
+				System.err.println("[WARNING] The plug-in " + other.getPath() + " (version " + other.getVersion()
+						+ ") was not loaded: version " + used.getVersion() + " of " + id + " is used, from " + used.getPath()
+						+ ". Remove the copy that you don't need.");
 			}
 		}
 	}
