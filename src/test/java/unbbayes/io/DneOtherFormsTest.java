@@ -181,6 +181,21 @@ public class DneOtherFormsTest {
 		assertRefused(node("A", "kind = NATURE;\ndiscrete = FALSE;\nparents = ();\n"), "node A has no states.");
 	}
 
+	/** What isn't read has a message with the node and the line, never a Java error. */
+	@Test
+	public void refusals() throws Exception {
+		assertRefused(RAIN + node("A", CHANCE + YES_NO + "parents = (A);\ndelays = ((1));\n"), "l.14: node A is its own parent, through a time-delay"
+				+ " link ('delays' of a dynamic network). UnBBayes does not support dynamic networks.");
+		assertRefused(node("A", CHANCE + YES_NO + "parents = (B);\n"), "l.7: parent B of node A is not declared before it.");
+		assertRefused(RAIN + node("A", CHANCE + YES_NO + "parents = (Rain);\ndelays = (1);\n"), "l.15: node A has a time-delay link");
+		assertRefused(node("A", "kind = ADVERSARY;\n"), "l.4: node A has kind = ADVERSARY, which UnBBayes does not support");
+		assertRefused("param P {\nstates = (a, b);\n};\n", "param P is a disconnected input node");
+		assertRefused(RAIN + node("U", "kind = UTILITY;\ndiscrete = FALSE;\nparents = (Rain);\nfunctable = (1, 2, 3);\n"),
+				"l.14: the table of node U has 3 values, but its states and parents need 2.");
+		assertRefused(RAIN + "node A {\nkind = NATURE;\nvisual V1 {\n", "the file ends");
+		assertRefused(node("A", CHANCE + YES_NO + "visual V1 {\ncenter = (a, b);\n};\n"), "l.8: the file is damaged here");
+	}
+
 	/** Norsys: also comments of this kind, which can have several lines. */
 	@Test
 	public void comments() throws Exception {

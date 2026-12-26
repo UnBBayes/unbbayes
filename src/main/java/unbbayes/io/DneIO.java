@@ -277,7 +277,9 @@ public class DneIO implements BaseIO {
 			this.endOfFileExpected = false;
 			loadDeclarations(input, net, networkBuilder);
 		} catch (RuntimeException e) {
-			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+			LoadException refusal = new LoadException(refusal((int) this.lineno, "dneDamaged"));
+			refusal.initCause(e);
+			throw refusal;
 		}
 	}
 
@@ -499,7 +501,9 @@ public class DneIO implements BaseIO {
 
 		do {
 			st.nextToken();
-			if (st.ttype == StreamTokenizer.TT_EOL) {
+			if (st instanceof DneTokenizer) {
+				this.lineno = st.lineno(); // not always the next line: a template is above its nodes
+			} else if (st.ttype == StreamTokenizer.TT_EOL) {
 				this.lineno++;
 			}
 
@@ -515,8 +519,7 @@ public class DneIO implements BaseIO {
 		if (st.ttype == StreamTokenizer.TT_EOF && !this.endOfFileExpected) {
 			// the file ends inside a declaration; without this, loops that wait for a ';' or a '}' would
 			// read TT_EOF forever (#1034)
-			throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
-					+ ": unexpected end of file");
+			throw new LoadException(refusal(getLine(st), "dneUnexpectedEnd"));
 		}
 		return st.ttype;
 	}
@@ -551,9 +554,7 @@ public class DneIO implements BaseIO {
 		while (depth > 0) {
 			getNext(st);
 			if (st.ttype == StreamTokenizer.TT_EOF) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": end of file in node " + nodeName);
+				throw new LoadException(refusal(getLine(st), "dneEndInNode", nodeName));
 			} else if (st.ttype == '{') {
 				depth++;
 			} else if (st.ttype == '}') {
@@ -847,10 +848,7 @@ public class DneIO implements BaseIO {
 		if (this.getNext(st) == StreamTokenizer.TT_WORD) {
 			String name = st.sval;
 			if (this.getNext(st) == '{') {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": param " + name + " is a disconnected input node of a network fragment (it has no table)."
-						+ " UnBBayes does not support disconnected nodes");
+				throw new LoadException(refusal(getLine(st), "dneParam", name));
 			}
 		}
 		st.pushBack();
@@ -982,15 +980,10 @@ public class DneIO implements BaseIO {
 				if (parent == null) {
 					// Netica declares the parents of a node before it, except the parents through
 					// time-delay links of a dynamic network (issue #113), which UnBBayes does not support
-					String line = ERROR_NET + " l." + ((st.lineno() < this.lineno)?this.lineno:st.lineno()) + ": ";
 					if (st.sval.equals(node.getName())) {
-						throw new LoadException(line + "node " + node.getName()
-								+ " is its own parent, through a time-delay link (\"delays\" of a dynamic network)."
-								+ " UnBBayes does not support dynamic networks");
+						throw new LoadException(refusal(getLine(st), "dneOwnParent", node.getName()));
 					}
-					throw new LoadException(line + "parent " + st.sval + " of node " + node.getName()
-							+ " is not declared before it. Netica writes it so only for a time-delay link"
-							+ " (\"delays\" of a dynamic network), which UnBBayes does not support");
+					throw new LoadException(refusal(getLine(st), "dneParentNotBefore", st.sval, node.getName()));
 				}
 				edge = new Edge(parent, node);
 				try {
@@ -1080,9 +1073,7 @@ public class DneIO implements BaseIO {
 		
 		while (st.ttype != '}') {
 			if (st.ttype == StreamTokenizer.TT_EOF) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": end of file in node " + node.getName());
+				throw new LoadException(refusal(getLine(st), "dneEndInNode", node.getName()));
 			}
 			if (st.ttype == '"') {
 				// a value (e.g. of a "comment" or a user field), never an attribute (issue #111)
@@ -1173,10 +1164,7 @@ public class DneIO implements BaseIO {
 				// the time delay of each link from a parent (dynamic networks, issue #113): all must be 0
 				while (getNext(st) != ';') {
 					if (st.ttype == StreamTokenizer.TT_WORD && !st.sval.matches("0+")) {
-						throw new LoadException(ERROR_NET + " l."
-								+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-								+ ": node " + node.getName() + " has a time-delay link (\"delays\" of a dynamic network)."
-								+ " UnBBayes does not support dynamic networks");
+						throw new LoadException(refusal(getLine(st), "dneDelays", node.getName()));
 					}
 				}
 				getNext(st);
@@ -1216,9 +1204,7 @@ public class DneIO implements BaseIO {
 					while (depth > 0) {
 						getNext(st);
 						if (st.ttype == StreamTokenizer.TT_EOF) {
-							throw new LoadException(ERROR_NET + " l."
-									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-									+ ": end of file in node " + node.getName());
+							throw new LoadException(refusal(getLine(st), "dneEndInNode", node.getName()));
 						} else if (st.ttype == '{') {
 							depth++;
 						} else if (st.ttype == '}') {
@@ -1267,10 +1253,7 @@ public class DneIO implements BaseIO {
 						node = built;
 					}
 				} else if (kind.equalsIgnoreCase("DISCONNECTED") || kind.equalsIgnoreCase("ADVERSARY")) {
-					throw new LoadException(ERROR_NET + " l."
-							+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-							+ ": node " + node.getName() + " has kind = " + kind
-							+ ", which UnBBayes does not support (only NATURE, DECISION, UTILITY, CONSTANT and ASSUME)");
+					throw new LoadException(refusal(getLine(st), "dneKind", node.getName(), kind));
 				} else if (!kind.equalsIgnoreCase("NATURE") && !kind.equalsIgnoreCase("CONSTANT")) {
 					// e.g. ASSUME in old Netica files: load as a chance node
 					Debug.println(getClass(), "Loading node " + node.getName() + " of kind " + kind + " as a chance node");
@@ -1801,31 +1784,22 @@ public class DneIO implements BaseIO {
 	protected void loadUtilityTable(StreamTokenizer st, Node node) throws LoadException, IOException {
 		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
 		table.fillTable(0);
-		int index = 0;
+		int line = getLine(st);
+		List<Float> values = new ArrayList<Float>();
 		while (getNext(st) != ';') {
-			while (index < table.tableSize() && isAbsurdStateLinearCoord(table, index, true)) {
-				table.setValue(index++, 0);
-			}
-			if (index >= table.tableSize()) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": utility node " + node.getName() + " has more than " + table.tableSize() + " values");
-			}
 			try {
-				table.setValue(index++, Float.parseFloat(st.sval));
+				values.add(Float.parseFloat(st.sval));
 			} catch (NumberFormatException e) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": utility node " + node.getName() + " has the value " + st.sval + ", which is not a number");
+				throw new LoadException(refusal(getLine(st), "dneNotANumber", node.getName(), st.sval));
 			}
 		}
-		while (index < table.tableSize() && isAbsurdStateLinearCoord(table, index, true)) {
-			table.setValue(index++, 0);
-		}
-		if (index != table.tableSize()) {
-			throw new LoadException(ERROR_NET + " l."
-					+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-					+ ": utility node " + node.getName() + " has " + index + " values instead of " + table.tableSize());
+		checkCount(node, table, values.size(), 1, line);
+		int index = 0;
+		for (float value : values) {
+			while (isAbsurdStateLinearCoord(table, index, true)) {
+				index++; // stays 0
+			}
+			table.setValue(index++, value);
 		}
 	}
 	

@@ -222,7 +222,7 @@ public class DneEvidenceTest {
 			load(node("A", CHANCE + "states = (a, b);\nevidence = a"), "");
 			fail("opened");
 		} catch (LoadException e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("end of file"));
+			assertTrue(e.getMessage(), e.getMessage().contains("the file ends"));
 		}
 	}
 
