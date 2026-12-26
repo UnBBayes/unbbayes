@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -56,6 +57,7 @@ import unbbayes.util.ResourceController;
 public final class NumberNetwork {
 
 	/** between the name of a number and the number of a helper node; no node of a model can have it in its name */
+	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 	private static final String HELPER = "#";
 
 	private final SSBN ssbn;
@@ -249,11 +251,28 @@ public final class NumberNetwork {
 		ParentTypes parents = ParentTypes.of(types, states);
 		try {
 			node.setNumericPart(number == null ? NumericPart.discrete(NumericParser.discrete(distribution, statesOf(node), parents))
-					: NumericPart.numeric(number.getType(), NumericParser.numeric(distribution, number.getType(), parents), number.getOwnEdges(),
+					: NumericPart.numeric(number.getType(), NumericParser.numeric(distribution, number.getType(), parents), edges(number, distribution),
 							number.getWantedBins()));
 		} catch (NumericModelException e) {
 			throw refused(node, label, e);
 		}
+	}
+
+	/**
+	 * A whole number with few values gets a step for each. The core's automatic steps join values that are improbable (#4175), and then a formula
+	 * such as {@code uniform(0, X(e) + 1)} would be refused for a step that no single value stands for. A distribution with {@code bins} says itself
+	 * where a step may start.
+	 */
+	private static List<Double> edges(NodeNumber number, String distribution) {
+		NumericType type = number.getType();
+		if (!type.isWhole() || !(type.getHigh() - type.getLow() + 1 <= number.getWantedBins()) || BINS.matcher(distribution.replaceAll("`[^`]*`", "")).find()) {
+			return number.getOwnEdges();
+		}
+		List<Double> edges = new ArrayList<Double>();
+		for (double value = type.getLow() + 1; value <= type.getHigh(); value++) {
+			edges.add(value);
+		}
+		return edges;
 	}
 
 	private static List<String> statesOf(INode node) {
@@ -327,7 +346,9 @@ public final class NumberNetwork {
 			message = text("ValuesTableTooLarge", label, String.valueOf(numbers.size()), labels(numbers), whole(cells), whole(limit), property)
 					+ fewerSteps(node, numbers, cells, limit);
 		} else if (!script.getRanges().isEmpty()) {
-			message = text("RangesTableTooLarge", label, String.valueOf(script.getRanges().size()), whole(cells), whole(limit), property);
+			double others = node.getProbNode().getProbabilityFunction().tableSize(); // the arcs of the numbers aren't there yet
+			message = text("RangesTableTooLarge", label, String.valueOf(script.getRanges().size()), whole(cells), whole(limit), property) + " "
+					+ text(others > cells / others ? "ObserveOtherParents" : "ObserveSomeNumbers");
 		} else {
 			message = text("NumberTableTooLarge", label, whole(cells), whole(limit), property) + fewerSteps(node, numbers, cells, limit);
 		}

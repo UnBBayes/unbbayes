@@ -117,6 +117,50 @@ public class NumberNetworkTest extends NumberTestModel {
 		assertEquals("exact", ask("Alarm", "R1").getLabel());
 	}
 
+	/** The core alone would join the values that are improbable, and then the second formula has no whole number to calculate with. */
+	@Test
+	public void eachValueOfASmallWholeNumberHasItsOwnStep() throws Exception {
+		type("Thing", "E1");
+		MFragOf things = mfrag("Thing_MFrag", "e:Thing");
+		things.number("X", "Int[0..10]", "e").setTableFunction("lpd2 uniform(2, 5)");
+		things.number("Bins", "Int[0..10]", "e").setTableFunction("lpd2 bins { 0..5: 0.3, 5..10: 0.7 }");
+		MFragOf seconds = mfrag("Second_MFrag", "e:Thing");
+		seconds.number("Z", "Int[0..12]", "e").setTableFunction("lpd2 uniform(0, X(e) + 1)");
+		seconds.input("X", "e");
+		Answer z = ask("Z", "E1");
+		assertEquals("exact", z.getLabel());
+		assertEquals(2.25, z.getAverage(), 1e-6);
+		assertEquals(13, z.getStates().size());
+		assertEquals((1 / 4. + 1 / 5. + 1 / 6. + 1 / 7.) / 4, z.getMarginals()[0], 1e-6);
+		Answer bins = ask("Bins", "E1"); // says itself where its steps may start
+		assertEquals("exact", bins.getLabel());
+		double sum = 0;
+		for (int i = 0; i < bins.getStates().size(); i++) {
+			sum += Double.parseDouble(bins.getStates().get(i).split("\\.\\.")[0]) < 5 ? bins.getMarginals()[i] : 0;
+		}
+		assertEquals(.3, sum, 1e-6);
+	}
+
+	/** The advice names what makes the table large. */
+	@Test
+	public void manyParentsWithStatesAndOneNumber() throws Exception {
+		type("Room", "R1");
+		String[] sensors = new String[21];
+		for (int i = 0; i < sensors.length; i++) {
+			sensors[i] = "S" + i;
+		}
+		type("Sensor", sensors);
+		mfrag("Room_MFrag", "r:Room").number("Heat", "Real", "r").setTableFunction("lpd2 normal(20, 5)");
+		mfrag("Sensor_MFrag", "s:Sensor").bool("On", "s").setTableFunction("lpd2 { true: 0.5, false: 0.5 }");
+		MFragOf alarm = mfrag("Alarm_MFrag", "r:Room", "s:Sensor");
+		alarm.bool("Alarm", "r").setTableFunction("lpd2 case { any { s : On(s) } and Heat(r) > 25 -> { true: 0.9, false: 0.1 }; else -> { true: 0.1, false: 0.9 } }");
+		alarm.input("On", "s");
+		alarm.input("Heat", "r");
+		String message = refusal(ErrorCode.CELL_CAP_EXCEEDED, "Alarm", "R1");
+		assertTrue(message, message.contains("It compares numbers that nobody observed (1), and its table would have 8,388,608 cells."));
+		assertTrue(message, message.contains("Most of the size comes from its other parents. What helps: observe some of them"));
+	}
+
 	/** Whether the largest of some numbers is above a limit doesn't need their values, so it is exact and stays small. */
 	@Test
 	public void theLargestAndTheSmallestComparedWithALimit() throws Exception {
@@ -163,7 +207,7 @@ public class NumberNetworkTest extends NumberTestModel {
 	public void theValuesOfTooManyNumbers() throws Exception {
 		room("lpd2 bernoulli(p: logistic(mean { t : Reading(t, y) } - 30))", 5);
 		String message = refusal(ErrorCode.CELL_CAP_EXCEEDED, "Alarm", "R1");
-		assertTrue(message, message.startsWith("Alarm(R1) can't be calculated. Its formula uses the value of 5 numbers that nobody observed: Reading(S"));
+		assertTrue(message, message.startsWith("Alarm(R1) can't be calculated. Its formula uses the values of numbers that nobody observed (5): Reading(S"));
 		assertTrue(message, message.endsWith("Its table would have 67,108,864 cells, and the limit is 4,194,304 (system property unbbayes.numeric.maxTableCells)."
 				+ " What helps: observe one of them. Or give Reading 16 steps."));
 		find("Reading", "20", "S1", "R1");
@@ -175,9 +219,9 @@ public class NumberNetworkTest extends NumberTestModel {
 	public void comparisonsWithTooManyNumbers() throws Exception {
 		room("lpd2 case { any { t : Reading(t, y) > 30 } -> { true: 1, false: 0 }; else -> { true: 0, false: 1 } }", 25);
 		String message = refusal(ErrorCode.CELL_CAP_EXCEEDED, "Alarm", "R1");
-		assertTrue(message, message.startsWith("Alarm(R1) can't be calculated. It compares 25 numbers that nobody observed, and its table would have 67,108,864 cells."
+		assertTrue(message, message.startsWith("Alarm(R1) can't be calculated. It compares numbers that nobody observed (25), and its table would have 67,108,864 cells."
 				+ " The limit is "));
-		assertTrue(message, message.endsWith(" (system property unbbayes.mebn.maxTableCells). What helps: observe some of them."
+		assertTrue(message, message.endsWith(" (system property unbbayes.mebn.maxTableCells). What helps: observe some of these numbers."
 				+ " Each one makes the table at most half as large."));
 	}
 

@@ -228,6 +228,9 @@ of the sensors, one degree higher in the hot season. The question is the probabi
 2. The node's own edges are added, if it has any.
 3. Core adds edges up to the number of steps, 32 or the node's own, with equal probability before the evidence.
 
+**A whole number with no more values than steps gets one step for each value,** such as `Int[0..10]` with 32 steps. MEBN gives Core these edges, because Core's
+own ones join improbable values ([#4179](https://github.com/UnBBayes/unbbayes/issues/4179)). A distribution with `bins { … }` keeps its own edges.
+
 - **`bins { … }` has only the edges that its author wrote.** Core refuses a comparison with a number between them.
 - **The same question on the same data always gets the same steps.** Other data can give other steps, so an *approximate* answer can change in
   its last digits for that reason too. An *exact* one can't.
