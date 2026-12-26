@@ -385,12 +385,19 @@ public class SENController {
 		}
 	}
 
+	/** If it is canceled, the nodes have the beliefs from before it: the first step writes those without the observed numbers. */
 	private void calculate(BooleanSupplier canceled) {
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
-		algorithm.propagate();
-		JunctionTreeAlgorithm.checkEvidence(algorithm);
-		if (!answer.getObserved().isEmpty()) {
-			answer.calculate(singleEntityNetwork, (JunctionTreeAlgorithm) algorithm, canceled);
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		try {
+			algorithm.propagate();
+			JunctionTreeAlgorithm.checkEvidence(algorithm);
+			if (!answer.getObserved().isEmpty()) {
+				answer.calculate(singleEntityNetwork, (JunctionTreeAlgorithm) algorithm, canceled);
+			}
+		} catch (CancellationException e) {
+			beliefs.forEach(SENController::setBeliefs);
+			throw e;
 		}
 	}
 

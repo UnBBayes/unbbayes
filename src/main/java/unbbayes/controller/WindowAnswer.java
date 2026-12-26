@@ -152,7 +152,7 @@ public final class WindowAnswer {
 	}
 
 	/** @return the probability of all evidence, as <i>14.29%</i>, <i>\u2248 14.29%</i> or <i>1.29E-60%</i>; null if it has none */
-	String writeProbability(Locale locale) {
+	public String writeProbability(Locale locale) {
 		double log = getLogProbability();
 		if (Double.isNaN(log)) {
 			return null;
