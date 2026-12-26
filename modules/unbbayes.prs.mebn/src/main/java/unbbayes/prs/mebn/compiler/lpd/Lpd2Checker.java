@@ -511,7 +511,6 @@ public final class Lpd2Checker {
 				notADistribution(e);
 			}
 			family(family, scope);
-			notBuilt.put(family, family.name);
 			return;
 		}
 		int before = errors.size();
@@ -662,7 +661,6 @@ public final class Lpd2Checker {
 	}
 
 	private void bins(Bins bins, Scope scope) {
-		notBuilt.put(bins, "bins");
 		List<Expression> values = new ArrayList<Expression>();
 		Double end = null;
 		for (Bin bin : bins.bins) {
@@ -895,7 +893,9 @@ public final class Lpd2Checker {
 			}
 			return ValueType.NUMBER;
 		}
-		notBuilt.put(a, a.kind.word());
+		if (a.kind == Aggregate.MODE) {
+			notBuilt.put(a, a.kind.word());
+		}
 		if (a.set.head == null) {
 			error(Code.NOT_A_NUMBER, a, "AggregateNeedsValue", a.kind.word());
 			return a.kind == Aggregate.MODE ? null : ValueType.NUMBER;
@@ -962,11 +962,7 @@ public final class Lpd2Checker {
 		}
 		if (!fitting.isEmpty()) {
 			parentsOf.put(a, same.isEmpty() ? fitting : same);
-			ValueType type = (same.isEmpty() ? fitting : same).get(0).type;
-			if (type.isNumber()) {
-				notBuilt.put(a, a.name); // nothing calculates a table with a number yet (#2595, part C)
-			}
-			return type;
+			return (same.isEmpty() ? fitting : same).get(0).type;
 		}
 		error(Code.WRONG_ARGUMENTS, a.start, a.end, "WrongParentArguments", null, text(a), forms(parents));
 		return parents.get(0).type;
