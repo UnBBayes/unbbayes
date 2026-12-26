@@ -69,9 +69,9 @@ Todas as mudanças, também as da API, estão no [`RELEASE.txt`](../../../RELEAS
 - **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela
   então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
 - **MEBN, quando não se sabe a qual objeto algo está ligado,** por exemplo o destino de um voo: o MEBN trata todos os
-  candidatos como igualmente prováveis, mesmo que o modelo diga outra coisa, e o que foi observado depois da ligação não
-  muda a resposta sobre ela. Essas respostas podem estar erradas, sem nenhuma mensagem. Se você sabe qual é a ligação,
-  insira-a como evidência (#4172).
+  candidatos como igualmente prováveis, mesmo que o modelo diga outra coisa, e pode não contar o que foi observado
+  depois da ligação. Essas respostas podem estar erradas, sem nenhuma mensagem. Se você sabe qual é a ligação, insira-a
+  como evidência (#4172).
 - **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede
   com estados, e perde os números se o salvar.
 - **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam
