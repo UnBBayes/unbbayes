@@ -14,8 +14,8 @@ model gets numbers, in MEBN 1.26.0. MEBN Learning 0.5.0 ([#3398](https://github.
 - **An observed number goes into the formulas as a number.** So 40 sensors with readings are no problem.
 - **A number that is only compared, as in `Temperature(s) > 30`,** reaches the child through a small helper node. The answer is exact, and
   16 sensors without readings take milliseconds.
-- **Only one case stays small:** a formula with the values of several numbers that nobody observed. Three fit, and four for a yes/no node
-  if there is memory. With more, the question stops and the message says why.
+- **Two cases stay small,** both only for numbers that nobody observed: a formula with the values of several numbers, and a link that could point to
+  several. Three fit. With more, the question usually stops, and the message says why.
 - **A file with a number has a new version,** so an older MEBN refuses it and never reads it wrongly.
 
 The example, used in the whole note:
@@ -94,6 +94,14 @@ time work too: `normal(mean: Temperature(s, tprev), sd: 1)`.
 **New in this release:** `bins`, the named distributions, and `sum`, `mean`, `min` and `max` over a set. They exist in the language, but
 nothing calculates them yet. `mode` and `noisy_or` stay for later.
 
+**A script is right or wrong whatever is observed.** MEBN checks it when the model is read, with no finding in mind, and refuses what Core would refuse
+then:
+
+- a comparison with a number between the edges of `bins { … }`, such as `Age > 65` where 65 isn't an edge;
+- `=` or `!=` between a `Real` and a number, such as `Temperature(s) = 30`.
+
+With a finding of 70 in place of `Age(p)`, Core would accept `70 > 65`, and the same model would work with a finding and fail without it.
+
 **Not in this release:**
 
 - a number in a context node, such as *only sensors above 30*;
@@ -103,31 +111,36 @@ nothing calculates them yet. `mode` and `noisy_or` stay for later.
 ### Several parents of the same kind
 
 A set is written out when the network is built: `mean { s : Temperature(s) }` becomes `(T1 + T2 + T3) / 3`. Three rules keep the tables
-small.
+small. They are used in this order.
 
 **Rule 1: an observed number goes into the formula as a number.** With readings 24 and 25 and one sensor without a reading, `Room` gets
 `normal((24 + 25 + T3) / 3, 2)`, and its only parent is `T3`. The observed sensors stay in the network with their own tables, so
 their readings still say something about `Season`.
 
 - *Why it is right:* once `T1` = 24 is known, `Room` depends on `T1` only through that value.
+- **It is still a member of its sets,** and still *in the network*, for `count`, `mean` and a condition outside a set. Only its arrow is gone.
+- *Why it comes first:* `T1 > T2` with `T1` = 24 becomes a comparison with a constant, and rule 2 can use it.
 - *Why it is needed:* Core calculates all tables **before** it looks at the evidence. Ten sensors as parents would need 2 × 10^15 cells, also if
   all of them were observed.
 
 **Rule 2: a number that is only compared gets a helper node.** `Alarm` needs to know only on which side of 30 each temperature is. So MEBN adds,
-for each sensor without a reading, a node with two states, *below 30* and *30 or more*, and `Alarm` depends on those.
+for each sensor without a reading, a node with two states, *30 or less* and *above 30*, and `Alarm` depends on those.
 
-- The helper has one state for each range between the constants of that script: two constants give three states.
+- **The helper has one state for each range between the edges that Core makes from the script's comparisons** (`BinEdges.thresholds`), not between the
+  constants. For whole numbers, `> 30` has its edge at 31 and `>= 30` at 30. If one script has both, the helper has three states for one constant.
+- **Its table is always a `case` script,** never filled in by hand. For a table filled in by hand, Core has to assume that the child says something about
+  each step, and the label would be *approximate*.
 - The rest of the script then works as with ordinary states, with `any`, `all`, `count` and conditions on other nodes.
-- 30 is an edge of the steps, so nothing is lost and the answer is **exact**.
+- The limit is an edge of the steps, so nothing is lost and the answer is **exact**.
 - Helpers aren't shown, as those of counting chains aren't today.
 - If the script also uses the *value* of that number, it gets no helper, because then the number is a parent anyway.
 
 **Rule 3: a largest or smallest value compared with a constant is an *any* or an *all*.** `max { s : Temperature(s) } > 30` means the same as
 `any { s : Temperature(s) > 30 }`, and `max { … } <= 30` the same as `all { s : Temperature(s) <= 30 }`. With `min` it is the other way round. As it
 stands, it would be approximate: 0.0615 with two sensors, where 0.0579 is right. **Over an empty set** nothing changes: `max` over nothing is
-still an error. The rule is used only if the members of the set don't depend on the state of another node.
+still an error. `max { … } = c` stays as it is. The rule is used only if the members of the set don't depend on the state of another node.
 
-**What is left** is a formula with the values of numbers that nobody observed. Its table is the product of all their steps:
+**What is left** are formulas with the values of numbers that nobody observed. The table is the product of all their steps:
 
 | Unobserved numbers in one formula, 32 steps each | Table of a number | Table of a yes/no node |
 |---|---|---|
@@ -141,12 +154,19 @@ A chain of partial sums would be small, but each link would add an error of its 
 
 ### When the context isn't known or doesn't hold
 
-This works as for nodes with states:
+A number takes the same way as a node with states, so two models that differ only in that don't differ here:
 
 - **The context doesn't hold:** the number has its default distribution, the last `else` of its script, also if that is `bins { … }`.
-- **It isn't known whether a context node holds:** the distribution becomes a `case` over that node, with the default in the other arm.
+- **It isn't known whether a context node holds:** if that node is in the network, the distribution becomes a `case`
+  over it, with the default in the other arm.
 - **It isn't known which entity a link points to,** such as the weather of a flight: the distribution becomes a `case` with one arm for
   each entity it can be. The answer is then the average over them, as today.
+- **Nobody said whether an entity is of a subtype:** it counts as *no*, and the number has its default distribution. This is what happens today, without a
+  message ([#2007](https://github.com/UnBBayes/unbbayes/issues/2007)), and this note doesn't change it.
+
+**An unknown link is the second case that stays small.** All numbers that it could point to are parents together. If the script uses their values, three
+candidates fit and four are refused (134,217,728 cells). With comparisons more fit, but each candidate still makes the table larger. Observed numbers
+don't count here.
 
 ### Measured on Core 4.53.0
 
@@ -191,11 +211,15 @@ of the sensors, one degree higher in the hot season. The question is the probabi
 
 **The table above is Core's limit.** MEBN's own can be lower: 1,048,576 cells on a computer with little memory.
 
-**When a table is too large,** the question stops before anything is calculated. MEBN counts the cells from the sets and never takes fewer steps by itself.
+**When a table is too large,** the question stops before anything is calculated. MEBN counts the cells from the sets and the unknown links, and never takes fewer steps by itself.
 Both limits hold, MEBN's (`unbbayes.mebn.maxTableCells`) and Core's (4,194,304 cells). The message names what can help:
 
 > **Room(R1) can't be calculated.** Its formula uses the value of 4 temperatures that nobody observed: S3, S4, S7 and S9. With 32 steps each, its table
 > would have 33,554,432 cells, and the limit is 4,194,304. What helps: observe one of them, or give Temperature 16 steps.
+
+If a link isn't known, the message names it first, because a finding for the link helps most:
+
+> **Delay(F1) can't be calculated.** Nobody said where F1 flies to, so its table needs the wind of all 4 airports. What helps: a finding for Destination(F1).
 
 It offers a number of steps only if that number is enough. The compile report has the route `bins` for these nodes, as the language's design says.
 
@@ -240,6 +264,12 @@ We tried this with PowerLoom:
 - **Nodes with states have the label too,** in a network with a number.
 - **The field is called `label`,** because `Answer` already has a `precision`, which says `float` or `double`.
 - **For `bins { … }`,** there is no average and no *9 of 10*, as in Core.
+- **A program that builds the network itself,** with `MEBNQueryService` and `LaskeySSBNGenerator`, needs no other way. `ssbn.getNetwork()` is the network that
+  Core calculated on, compiled and with the findings entered:
+    - a number without a finding is a node whose states are its steps, or its `bins`;
+    - an observed number has two states, its value and *other*, and the finding is on the first. Its table has weights and not probabilities, so its
+      columns needn't add up to 1;
+    - all other nodes, the groups of section 6 among them, are ordinary.
 - **A network without a number** is calculated as today, and its answers have no new fields.
 - **A reason names the node as the model does:** *Reading(M1) uses the value of Room(R1)*. It never names a helper.
 
@@ -277,11 +307,14 @@ Core: the groups have the right probabilities, the label is *exact*, and a findi
 | A link without a finding | yes, the average over all rows it could point to |
 | The last `else` as the default, also with `bins` | yes |
 | Probabilities with 9 decimals that don't add up to the last bit | yes; Core allows a difference of 0.000001 |
+| `ask` and `query` go through `MEBNQueryService` and multiply the tables of the cliques again | yes, no change is needed ([section 5](#5-the-answer)). Tried by hand on Core's network: a `bins` number, and three normal readings, one of them far off |
 | Models without numbers saved as before, for the frozen studies | yes, version 0.04 |
 
-So the learned table goes on the **number**, and the group follows from it. The other direction, the table on the group and the number inside it, gives the same
-probabilities. We prefer the first, because someone who opens the model finds what was learned where they look for it. *The Research lead decides this in the
-review.*
+So the learned table goes on the **number**, and the group follows from it. The Research lead agreed in the review. The other direction, the table on the group
+and the number inside it, gives the same probabilities. It is what we fall back on if an arm with `bins` can't be built in 1.26.0 for an unknown link or a failed
+context.
+
+**A learned model with a number needs MEBN 1.26.0 and Core 4.53.0.**
 
 ## 7. The parts, and their order
 
@@ -297,8 +330,14 @@ No part merges before Core 4.53.0 is on Maven Central.
 | **F** | A guide page, a tutorial step and an example, in English and Portuguese | E | They are on `main` |
 
 - **B and D can be built at the same time.** MEBN Learning can start with C and D; it doesn't need E.
+- **The checks of section 2 belong to B:** a script that Core refuses without findings is refused when the model is read.
 - **The main test of C** builds random small models, writes each one's network a second time with **all** numbers as parents, and compares. Exact answers must
   agree within 0.000001. This tests the three rules and not only the examples.
+    - The models have `Int` too, all of `>`, `>=`, `<` and `<=`, and findings exactly on a limit.
+    - The labels must agree too, except that rules 1 and 3 may turn *approximate* into *exact*.
+    - Both networks come from the same writer, so an error in a formula's text would be in both. The two measured tables above, which have a closed form,
+      are tests of their own.
+    - One test reads the answer from `ssbn.getNetwork()`, as MEBN Learning does.
 
 ## Decisions
 
@@ -317,13 +356,8 @@ No part merges before Core 4.53.0 is on Maven Central.
 
 ## Questions for the reviews
 
-**For the Research lead**
-
-1. Rule 1: is it enough that the number is observed at a value? For `bins { … }` too, where the value counts as its step but a child's condition uses the
-   value itself?
-2. Rule 2: does the label stay right when the helper stands between the number and its child?
-3. Rule 3: do you agree with the condition on the set?
-4. Section 6: should the learned table be on the number or on the group?
+**From the Research lead:** the three rules are right, and the learned table goes on the number
+([review](https://github.com/UnBBayes/unbbayes/pull/4145#issuecomment-8099729161)). The changes that the review asked for are in sections 2, 3 and 7.
 
 **For the Uber TL**
 
