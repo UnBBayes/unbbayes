@@ -91,12 +91,10 @@ def _changed(f: Feature, counts: np.ndarray, x: int, v: int) -> np.ndarray:
     after = counts.copy()
     after[:, x] -= 1
     after[:, v] += 1
-    if f.agg[0] == "VALUE":
+    if f.agg[0] in ("VALUE", "MODE"):  # the changed cell is a linked row, so there is one: never the state for none
         return after.argmax(axis=1)
     if f.agg[0] == "ANY":
         return (after[:, f.agg[1]] > 0).astype(np.int64)
-    if f.agg[0] == "MODE":  # as in ``core.Grounder.column``: the first of several, and one more state for no row
-        return np.where(after.sum(axis=1) > 0, after.argmax(axis=1), after.shape[1])
     raise ValueError(f"{f.agg[0]} isn't one of the summaries that learn-data uses")
 
 

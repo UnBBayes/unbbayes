@@ -177,6 +177,15 @@ def test_the_registered_studies_keep_their_settings_and_such_a_column_is_not_exp
         near.check_exact(near.question(("Town.Style", 0), {}))
 
 
+def test_with_the_choice_it_is_another_use_of_the_test_rows(tmp_path):
+    source, choices = towns(tmp_path / "towns")
+    uses = [
+        learn(source, choices, tmp_path / f"run{k}", ("most_common", on))[1]["test_uses"]
+        for k, on in enumerate((False, True, True, False))
+    ]
+    assert uses == [1, 2, 2, 2]
+
+
 def test_the_command_has_the_choice(monkeypatch):
     got = []
     monkeypatch.setattr(learndata, "run", lambda *a, **k: got.append(k["most_common"]) or 0)
