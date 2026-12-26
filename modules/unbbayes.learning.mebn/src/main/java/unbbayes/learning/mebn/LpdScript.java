@@ -1,6 +1,9 @@
 package unbbayes.learning.mebn;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Writes the local distribution scripts of the MEBN compiler (the "if any ... have (...) [ ... ]" language) for
@@ -63,5 +66,41 @@ public final class LpdScript {
 			sb.append(i + 1 < units.length ? ",\n" : "\n");
 		}
 		return sb.append("]").toString();
+	}
+
+	/** The words of the new table language that a name can't have without back-quotes (docs/design/lpd2.md); "absurd" is a state there. */
+	private static final Set<String> WORDS = new HashSet<String>(Arrays.asList("let", "case", "else", "normalize", "rest", "noisy_or", "noisy_max", "for",
+			"where", "in", "bins", "any", "all", "and", "or", "not", "true", "false", "parent_count"));
+
+	private static String name(String s) {
+		return WORDS.contains(s) ? "`" + s + "`" : s;
+	}
+
+	/**
+	 * The most common state of a parent's instances, in the new table language (LPD 2, MEBN 1.25.0; #3684). An arm for each state says that it is there and
+	 * no other state comes more often; one that comes first in the order must even come less often, so a tie gives the first. The last arm is for no instance.
+	 *
+	 * @param variable the ordinary variable that goes over the instances
+	 * @param parentStates the parent's states in the learner's order
+	 * @param states what each of them is called in the node that gets the table, and then its state for no instance at all
+	 */
+	static String mostCommon(String parent, String variable, List<String> parentStates, List<String> states) {
+		int r = parentStates.size();
+		StringBuilder sb = new StringBuilder("lpd2\n// the most common value of ").append(parent).append("; the first one when several are equally common\n");
+		for (int s = 0; s < r; s++) {
+			sb.append("let n").append(s).append(" = count { ").append(variable).append(" : ").append(name(parent)).append('(').append(variable).append(") = ")
+					.append(name(parentStates.get(s))).append(" };\n");
+		}
+		sb.append("case {\n");
+		for (int s = 0; s < r; s++) {
+			sb.append("  n").append(s).append(" >= 1");
+			for (int other = 0; other < r; other++) {
+				if (other != s) {
+					sb.append(" and n").append(s).append(other < s ? " > n" : " >= n").append(other);
+				}
+			}
+			sb.append(" -> { ").append(name(states.get(s))).append(": 1 };\n");
+		}
+		return sb.append("  else -> { ").append(name(states.get(r))).append(": 1 }\n}").toString();
 	}
 }
