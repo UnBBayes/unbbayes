@@ -541,7 +541,8 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Most likely 5 to 10 years: 40.0%. | O mais provável é 5 a 10 anos: 40,0%. |
 | There is no average, because you filled in the chance of each step and nothing inside it. | Não há média, porque você preencheu a chance de cada passo e nada dentro dele. |
 | ! one wide step | ! um passo largo |
-| ! This can be far off · Nearly all of the answer is in one step, 108 to 200 °C. With more steps there it gets closer. · Add steps there | ! Pode estar longe do certo · Quase toda a resposta está em um só passo, de 108 a 200 °C. Com mais passos ali, ela fica mais próxima. · Acrescentar passos ali |
+| ! This can be far off · Most of the answer is in one step, 108 to 200 °C. With more steps there it gets closer. · Add steps there | ! Pode estar longe do certo · A maior parte da resposta está em um só passo, de 108 a 200 °C. Com mais passos ali, ela fica mais próxima. · Acrescentar passos ali |
+| Canceled. Some steps were added already. Undo takes them back. | Cancelado. Alguns passos já foram acrescentados. Desfazer os retira. |
 | A value counts as its whole step. · counts as 5 to 10 years | Um valor conta como o passo inteiro. · conta como 5 a 10 anos |
 | "Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that. | "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de Junção" consegue fazer isso. |
 | This network can't be evaluated, because Temperature is a number. Evaluate works only when every node has states. | Esta rede não pode ser avaliada, porque Temperatura é um número. Avaliar só funciona quando todos os nós têm estados. |

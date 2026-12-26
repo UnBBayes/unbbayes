@@ -49,8 +49,8 @@ descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os p
 ![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/dark/missing-plugin.png#only-dark)
 
 Você também pode descompactar plug-ins em **`~/.unbbayes/plugins`**, uma pasta só sua, dentro da sua pasta pessoal,
-que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Ponha cada
-plug-in em uma só das duas pastas: uma segunda cópia é recusada.
+que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Se um
+plug-in estiver nas duas pastas, vale a cópia mais nova; antes do Core 4.53.0, ponha cada plug-in em uma só delas.
 
 ### Encontre o plug-in
 
