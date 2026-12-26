@@ -36,6 +36,7 @@ from mebn_learning.owndata import check_data, read_choices
 
 PAINTS = ["blue", "red", "white"]
 HOUSES = (Step("House.town", False),)
+NEEDS = "\nTo open this model, you need the MEBN plug-in 1.25.0 or later.\n"
 KINDS = frozenset({"VALUE", "ANY", "MODE"})
 
 
@@ -135,8 +136,10 @@ def test_one_row_above_the_limit_it_isnt_offered_and_the_report_says_why(tmp_pat
     if most == 11:
         assert feature["agg"] == ["MODE"] and report["most_common"]["too_large"] == []
         assert "most common value wasn't tried" not in text
+        assert report["most_common"]["used"] and text.count(NEEDS) == 1
     else:
         assert feature["agg"][0] == "ANY"  # which is still offered there
+        assert not report["most_common"]["used"] and NEEDS not in text
         assert report["most_common"]["too_large"] == [
             {
                 "child": "Town.Style",

@@ -58,7 +58,7 @@ on the paint that *most* of the houses have:
 when you ask it. On made-up tables, the choice finds a cause that the learner missed before; on the flights of the tutorial it changes nothing
 ([how that was measured](evidence/most-common-3684/README.md)).
 
-**A model with such a parent needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with `'if' or '[' expected, but found 'l'`. If somebody opens the model in
+**A model with such a parent needs the MEBN plug-in 1.25.0 or later.** `report.md` says so above the arcs, and `most_common.used` in `report.json` is `true`. Version 1.24.0 opens the file, but a question ends with `'if' or '[' expected, but found 'l'`. If somebody opens the model in
 UnBBayes and adds linked rows, the answer stays right while the table fits in memory. With more rows, UnBBayes refuses the question at once and says how large the table would be.
 
 ## Going on after a stop

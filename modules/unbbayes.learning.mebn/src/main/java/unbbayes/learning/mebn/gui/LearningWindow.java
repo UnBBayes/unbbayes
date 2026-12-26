@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -1465,7 +1466,13 @@ public final class LearningWindow extends JPanel {
 				show(ask);
 			}
 		});
-		return foot(Ui.row(8, status, Ui.push(), save, edit, main));
+		JComponent said = status;
+		if (review.opensWith() != null) {
+			JLabel needs = Ui.caption(review.opensWith());
+			needs.setName("opensWith");
+			said = Ui.column(status, Ui.gap(2), needs);
+		}
+		return foot(Ui.row(8, said, Ui.push(), save, edit, main));
 	}
 
 	private void saveModel() {

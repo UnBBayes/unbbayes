@@ -49,6 +49,16 @@ final class ReviewWords extends PageWords {
 		return !tested || helps ? learned : join(learned, say(few ? "status.few" : "status.unclear"));
 	}
 
+	/** @return which MEBN plug-in opens the model, or null when any that this window works with does. Somebody who only gets the file can't know (#3684) */
+	String opensWith() {
+		for (Joined a : model.arcs) {
+			if (a.mostCommon()) {
+				return say("opensWith");
+			}
+		}
+		return null;
+	}
+
 	List<String> legend() {
 		List<String> lines = new ArrayList<String>();
 		boolean untested = false;

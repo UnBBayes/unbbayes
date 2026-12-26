@@ -116,8 +116,8 @@ final class StartPage extends JPanel {
 	private boolean onlyJavaPart = false;
 	/** Whether the program said that its Java part is missing. */
 	private boolean javaPartMissing = false;
-	/** The version that brought the learning from the user's own tables; the program before it can only check the learner (#3252). */
-	private static final String OWN_DATA_SINCE = "0.3.0";
+	/** The first version that knows the options this window sends when it learns from the user's own tables; an older one can check the learner (#3252, #3684). */
+	static final String OWN_DATA_SINCE = "0.4.0";
 	/** The version of the program when it is older than this window's, or null. */
 	private String older = null;
 	/** The folder an older program stays in, because uv puts the new one somewhere else, or null. */

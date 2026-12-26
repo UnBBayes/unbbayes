@@ -284,7 +284,7 @@ As suas próprias tabelas raramente vêm com uma regra conhecida. Então compare
     *Tentar também o valor mais comum das linhas ligadas*.
 
 !!! note "Quando você abre um modelo assim no editor MEBN"
-    - **Ele precisa do plug-in MEBN 1.25.0 ou mais novo.** A versão 1.24.0 abre o arquivo, mas uma pergunta termina com *'if' or '[' expected, but found 'l'*. Nesse caso, atualize o plug-in.
+    - **Ele precisa do plug-in MEBN 1.25.0 ou mais novo.** A versão 1.24.0 abre o arquivo, mas uma pergunta termina com *'if' or '[' expected, but found 'l'*. Nesse caso, atualize o plug-in. Se você der o arquivo a outra pessoa, avise também: *Revisar* diz isso ao lado de **Salvar como…**, e o `report.md` também.
     - **Você pode acrescentar casas a uma cidade, até um limite.** Com 3 cores, o aprendiz usa o valor mais comum para até 11 casas numa cidade. Com algumas a mais, o UnBBayes talvez ainda responda, e certo. Com muitas
       a mais, ele diz logo que a tabela teria células demais (*would have … cells*), e não dá resposta.
 

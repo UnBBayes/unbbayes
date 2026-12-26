@@ -657,6 +657,10 @@ def _by(c: dict) -> str:
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
 
 
+def _uses_most_common(theory: dict) -> bool:
+    return any("MODE" in f["agg"] for x in theory["families"].values() for f in x["map"]["features"])
+
+
 def _too_large(most_common: dict | None) -> list[str]:
     """Says where the most common value wasn't tried, and why."""
     if not most_common or not most_common["too_large"]:
@@ -895,6 +899,8 @@ def render(r: dict) -> str:
         "## The arcs of the saved model",
         "",
     ]
+    if (r.get("most_common") or {}).get("used"):
+        lines += ["To open this model, you need the MEBN plug-in 1.25.0 or later.", ""]
     lines += _arc_table(r["arcs"], columns, level, r["halves"], unit) if r["arcs"] else ["None."]
     lines += _equal_paths(r["arcs"])
     lines += _too_large(r.get("most_common"))
@@ -1303,6 +1309,9 @@ def _steps(
             tested, used, again, reversed_order = (
                 _read_json(out / f"{x}.json") for x in ("scores", "uses", "halves", "reversed")
             )
+            if settings.get("most_common"):
+                theory = json.loads((learned / "theory.json").read_text(encoding="utf-8"))
+                settings = settings | {"most_common": settings["most_common"] | {"used": _uses_most_common(theory)}}
             report = build_report(tested, again, settings, checked, reversed_order, used["test_uses"])
             _write_json(out / "report.json", report)
             (out / "report.md").write_text(render(report), encoding="utf-8")

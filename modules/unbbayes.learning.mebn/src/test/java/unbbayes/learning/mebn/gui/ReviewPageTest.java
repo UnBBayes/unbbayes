@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -916,6 +917,48 @@ public class ReviewPageTest {
 		assertArrayEquals("nothing half written is left", new String[] { "Fábrica 1.ubf", "F_brica 1.owl" }, sorted(saved.getParentFile().list()));
 		assertEquals("% header\nVersion=0.04\nPrOwl=\"F_brica 1.owl\"\n\nMTheory=learned\n", read(saved));
 		assertEquals("the ontology", read(new File(saved.getParentFile(), "F_brica 1.owl")));
+	}
+
+	/** Somebody who only gets the file learns nowhere else that an older plug-in opens it, but can't answer (#3684). */
+	@Test
+	public void theWindowSaysWhichPluginOpensTheModel() throws Exception {
+		assertEquals("To open this model, you need the MEBN plug-in 1.25.0 or later.", words("town", Locale.US).opensWith());
+		assertEquals("Para abrir este modelo, é preciso o plug-in MEBN 1.25.0 ou mais novo.", words("town", new Locale("pt", "BR")).opensWith());
+		assertNull(words("factory", Locale.US).opensWith());
+		for (final String run : new String[] { "town", "factory" }) {
+			final File dir = copy(run);
+			final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
+			try {
+				final LearningWindow w = onSwing(new Callable<LearningWindow>() {
+					public LearningWindow call() {
+						return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH), new QualityPageTest.NoHost(),
+								new ProgramLocator(prefs, tmp.getRoot().getPath(), false), new RunFolders(new File(tmp.getRoot(), "runs")));
+					}
+				});
+				AskPageTest.settle(w);
+				onSwing(new Callable<Void>() {
+					public Void call() throws Exception {
+						RunFolder folder = new RunFolder(dir);
+						RunModel m = new RunModel(LearningPaths.OWN_DATA, run);
+						m.replay(folder.readEvents());
+						w.open(m, folder);
+						w.show(m.getPath().steps().get(4));
+						Component needs = Ui.named(w, "opensWith"), save = Ui.named(w, "save");
+						if (run.equals("town")) {
+							assertEquals("To open this model, you need the MEBN plug-in 1.25.0 or later.", ((JLabel) needs).getText());
+							assertSame("beside the buttons", save.getParent(), needs.getParent().getParent());
+						} else {
+							assertNotNull(save);
+							assertNull(needs);
+						}
+						w.close();
+						return null;
+					}
+				});
+			} finally {
+				prefs.removeNode();
+			}
+		}
 	}
 
 	/** From the review of #3749: a model whose second file can't be written leaves the old model as it was, not half of each. */

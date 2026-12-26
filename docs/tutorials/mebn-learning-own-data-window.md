@@ -282,7 +282,7 @@ Your own tables rarely come with a known rule. So compare on **Quality**, and ex
     *Also try the most common value of linked rows*.
 
 !!! note "When you open such a model in the MEBN editor"
-    - **It needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with *'if' or '[' expected, but found 'l'*. Update the plug-in then.
+    - **It needs the MEBN plug-in 1.25.0 or later.** Version 1.24.0 opens the file, but a question ends with *'if' or '[' expected, but found 'l'*. Update the plug-in then. If you give the file to somebody else, tell them, too: *Review* says it beside **Save as…**, and so does `report.md`.
     - **You can add houses to a town, up to a limit.** With 3 paints, the learner uses the most common value for up to 11 houses in a town. With a few more, UnBBayes may still answer, and rightly. With many
       more, it says at once that the table *would have* too many *cells*, and gives no answer.
 
