@@ -42,7 +42,7 @@ public abstract class OwnTablesCase {
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
-	final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
+	ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
 	Preferences prefs;
 	LearningWindow w;
 	/** What the window asked UnBBayes to do. */

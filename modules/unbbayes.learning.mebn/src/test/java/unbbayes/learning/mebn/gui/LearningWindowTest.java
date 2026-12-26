@@ -56,7 +56,7 @@ public class LearningWindowTest {
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
-	private final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
+	private ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
 	private final List<LearningWindow> windows = new ArrayList<LearningWindow>();
 	private Preferences prefs;
 
@@ -1028,6 +1028,37 @@ public class LearningWindowTest {
 		assertNull(slow.olderVersion(program));
 		assertNull(slow.olderVersion(program));
 		assertEquals("asked once", "x\n", log());
+	}
+
+	/** Without the program, with an older one and after <i>go on with it</i>, all buttons stay inside a small window (#3994). */
+	@Test
+	public void theButtonsOfTheStartPageStayInsideASmallWindow() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			words = ResourceBundle.getBundle(Resources.class.getName(), language);
+			small(window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl"))), "no program");
+		}
+		olderProgram("0.2.0");
+		File bin = uv(INSTALLS);
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			words = ResourceBundle.getBundle(Resources.class.getName(), language);
+			LearningWindow w = missing(release(true), bin);
+			if (named(w, "openUpdate") != null) { // remembered from the other language
+				clickNow(w, "openUpdate");
+			}
+			small(w, "an older program");
+			clickNow(w, "goOnWith");
+			small(w, "goes on with it");
+		}
+	}
+
+	private void small(final LearningWindow w, final String page) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				SmallWindow.check(w, words.getLocale() + ", Start, " + page);
+				return null;
+			}
+		});
 	}
 
 	/** The card offers the update, the user goes on with 0.2.0, and what that can't do is off with the reason. */
