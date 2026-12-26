@@ -217,6 +217,19 @@ public class Lpd2NumberTest extends ScriptTestModel {
 				.contains("needs a limit at 65"));
 	}
 
+	/** With only the .owl file, a node is a number and its limits aren't known. So nothing is said about them, and nothing about states. */
+	@Test
+	public void aNumberWithoutItsTypeIsStillANumber() throws Exception {
+		for (String name : new String[] { "Heat", "Limited" }) {
+			mebn.getDomainResidentNode(name).setNumber(null);
+			mebn.getDomainResidentNode(name).setNumberWithoutType(true);
+		}
+		accepts("Limited", "normal(30, 4)", "normal(mean { st : Heat(st) }, 4)");
+		accepts("Alarm", "case { any { st : Heat(st) > 30 } -> true; else -> false }");
+		String old = "if any st have ( Heat = true ) [ true = 1, false = 0 ] else [ true = 0, false = 1 ]";
+		assertTrue(LpdChecker.check(old, mebn.getDomainResidentNode("Alarm"), Arrays.<String>asList()).get(0).getMessage().contains("only a script that starts"));
+	}
+
 	// ---- until numbers are calculated
 
 	@Test

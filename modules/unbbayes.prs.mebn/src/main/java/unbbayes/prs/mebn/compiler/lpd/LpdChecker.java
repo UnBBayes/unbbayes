@@ -139,7 +139,7 @@ public final class LpdChecker {
 			return parsed.getErrors();
 		}
 		LpdChecker checker = new LpdChecker(script, node, functions);
-		if (node.getNumber() != null) {
+		if (isNumber(node)) {
 			checker.numbers(parsed.getScript().body, node.getName());
 			return checker.numbers;
 		}
@@ -156,25 +156,29 @@ public final class LpdChecker {
 	 * @return an error if the node is a number, or for each number that the script reads; else empty
 	 */
 	public static List<LpdDiagnostic> numbers(String script, ResidentNode node) {
-		boolean found = node.getNumber() != null;
+		boolean found = isNumber(node);
 		for (ResidentNode parent : node.getResidentNodeFatherList()) {
-			found |= parent != null && parent.getNumber() != null;
+			found |= parent != null && isNumber(parent);
 		}
 		for (InputNode parent : node.getParentInputNodesList()) {
 			ResidentNodePointer pointer = parent == null ? null : parent.getResidentNodePointer();
-			found |= pointer != null && pointer.getResidentNode() != null && pointer.getResidentNode().getNumber() != null;
+			found |= pointer != null && pointer.getResidentNode() != null && isNumber(pointer.getResidentNode());
 		}
 		LpdTree.Script tree = found ? LpdParser.parse(script).getScript() : null;
 		if (tree == null || tree.body == null) {
 			return Collections.emptyList();
 		}
 		LpdChecker checker = new LpdChecker(script, node, Collections.<String>emptySet());
-		if (node.getNumber() != null) {
+		if (isNumber(node)) {
 			checker.numbers(tree.body, node.getName());
 		} else {
 			checker.body(tree.body, null);
 		}
 		return checker.numbers;
+	}
+
+	private static boolean isNumber(ResidentNode node) {
+		return node.getNumber() != null || node.isNumberWithoutType();
 	}
 
 	private void numbers(LpdTree.Node at, String name) {
@@ -185,7 +189,7 @@ public final class LpdChecker {
 	private boolean isNumber(Name name) {
 		for (MultiEntityNode parent : parents(name.name)) {
 			ResidentNode resident = parent instanceof InputNode ? ((InputNode) parent).getResidentNodePointer().getResidentNode() : (ResidentNode) parent;
-			if (resident.getNumber() != null) {
+			if (isNumber(resident)) {
 				numbers(name, name.name);
 				errors.add(numbers.get(numbers.size() - 1));
 				return true;

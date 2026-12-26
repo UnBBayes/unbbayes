@@ -37,7 +37,7 @@ public final class Lpd2Model {
 		/** any number, such as the value of a formula */
 		public static final ValueType NUMBER = new ValueType(null, Collections.<String>emptyList(), Collections.<String>emptySet());
 
-		/** the type of a node that stands for a number; null for states, entities and {@link #NUMBER} */
+		/** the type of a node that stands for a number; null for states, entities and {@link #NUMBER}, so also for a node whose type isn't known */
 		public final NodeNumber number;
 
 		/** the entity type; null for a number or states */
@@ -281,6 +281,9 @@ public final class Lpd2Model {
 	private static ValueType typeOf(MultiEntityBayesianNetwork mebn, ResidentNode node) {
 		if (node.getNumber() != null) {
 			return ValueType.number(node.getNumber());
+		}
+		if (node.isNumberWithoutType()) {
+			return ValueType.NUMBER; // only the .owl file was opened, so nobody knows its limits
 		}
 		if (node.getTypeOfStates() == IResidentNode.OBJECT_ENTITY) {
 			for (Entity value : node.getPossibleValueList()) {

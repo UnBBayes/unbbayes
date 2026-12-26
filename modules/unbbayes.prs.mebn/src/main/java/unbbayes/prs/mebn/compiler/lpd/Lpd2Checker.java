@@ -963,7 +963,7 @@ public final class Lpd2Checker {
 		if (!fitting.isEmpty()) {
 			parentsOf.put(a, same.isEmpty() ? fitting : same);
 			ValueType type = (same.isEmpty() ? fitting : same).get(0).type;
-			if (type.number != null) {
+			if (type.isNumber()) {
 				notBuilt.put(a, a.name); // nothing calculates a table with a number yet (#2595, part C)
 			}
 			return type;
