@@ -36,6 +36,7 @@ import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.util.Debug;
 
@@ -442,6 +443,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	/** Makes the parents of a node for each combination of its unknown links, with the links as parents too. */
 	private void evaluateNodeWithLinks(SimpleSSBNNode node, List<LinkCases.Case> cases) throws ImplementationRestrictionException, SSBNNodeGeneralException {
 		setFinding(node);
+		UnknownContextNodeException unknown = null;
 		List<LinkCases.Case> done = new ArrayList<LinkCases.Case>();
 		java.util.Deque<LinkCases.Case> left = new java.util.ArrayDeque<LinkCases.Case>(cases);
 		while (!left.isEmpty()) {
@@ -453,6 +455,12 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				getContextEvaluationFactory().getInstance(ssbn).evaluateMFragContextNodes(each.instance);
 			} catch (ImplementationRestrictionException | MFragContextFailException e) {
 				each.instance.setUseDefaultDistribution(true); // this entity doesn't fit
+			} catch (UnknownContextNodeException e) { // nobody observed what a condition needs: it counts as false, and the user is told once
+				each.instance.setUseDefaultDistribution(true);
+				if (unknown == null) {
+					unknown = e;
+					addContextFailureWarning(ssbn, each.instance, e);
+				}
 			}
 			List<LinkCases.Case> more = each.instance.isUsingDefaultDistribution() ? null : splitFurther(node, each, each.instance);
 			if (more != null) {

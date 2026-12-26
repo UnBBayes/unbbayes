@@ -324,8 +324,8 @@ public class NumberNetworkTest extends NumberTestModel {
 	@Test
 	public void anUnknownLinkWithTooManyCandidates() throws Exception {
 		flights("lpd2 { true: 0.5, false: 0.5 }", "lpd2 normal(100 + max { a : Wind(a) }, 1)", "A1", "A2", "A3", "A4");
-		assertEquals("Cost(F1) can't be calculated. No finding says which of 4 entities a is in the condition ( a = Goal(f) ), so its table needs the parents of all of them. It would"
-				+ " have 2,147,483,648 cells, and the limit is 4,194,304 (system property unbbayes.numeric.maxTableCells). What helps most: a finding that decides it.",
+		assertEquals("Cost(F1) can't be calculated. Nobody observed Goal(F1), so its table needs the parents of every entity that this can be. It would"
+				+ " have 2,147,483,648 cells, and the limit is 4,194,304 (system property unbbayes.numeric.maxTableCells). What helps most: a finding on Goal(F1).",
 				refusal(ErrorCode.CELL_CAP_EXCEEDED, "Cost", "F1"));
 		find("Goal", "A3", "F1");
 		assertEquals(110, ask("Cost", "F1").getAverage(), .05);

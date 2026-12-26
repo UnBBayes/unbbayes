@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.ssbn;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -19,8 +20,8 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Result;
 
 /**
- * No wrong answer without a warning (#4172): random small models with unknown links are asked, and each answer is compared with a sum over all cases,
- * which this test does without MEBN. A warning at a right answer is allowed, but not often.
+ * Unknown links (#4173): random small models are asked, and each answer is compared with a sum over all cases, which this test does without MEBN.
+ * Before the repair, 28 % of these answers were wrong.
  */
 public class UnknownLinksAgainstAllCasesTest extends NumberTestModel {
 
@@ -99,7 +100,7 @@ public class UnknownLinksAgainstAllCasesTest extends NumberTestModel {
 		if (random.nextInt(3) > 0) {
 			fragment.link("a", "Goal", "f");
 		} else {
-			fragment.linkReversed("a", "Goal", "f"); // gets another node in MEBN's network
+			fragment.linkReversed("a", "Goal", "f");
 			description.append("(reversed) ");
 		}
 		table(node, "lpd2 case { any { a : Windy(a) } -> " + row(windy, "true") + "; " + (withCause ? "Holiday(f) -> " + row(onHoliday, "true") + "; " : "") + "else -> "
@@ -142,8 +143,8 @@ public class UnknownLinksAgainstAllCasesTest extends NumberTestModel {
 	}
 
 	@Test
-	public void noWrongAnswerWithoutAWarning() throws Exception {
-		int models = Integer.getInteger("unbbayes.test.models", Boolean.getBoolean("unbbayes.test.full") ? 600 : 60), wrong = 0, right = 0, tooMany = 0;
+	public void eachAnswerIsRight() throws Exception {
+		int models = Integer.getInteger("unbbayes.test.models", Boolean.getBoolean("unbbayes.test.full") ? 600 : 60), answers = 0;
 		for (int seed = 0; seed < models; seed++) {
 			random = new Random(seed);
 			build();
@@ -169,20 +170,12 @@ public class UnknownLinksAgainstAllCasesTest extends NumberTestModel {
 					double answer = result.getAnswers().get(0).getMarginal(parts[0].equals("Goal") ? "A1" : "true");
 					String about = "seed " + seed + ", " + (prune ? "" : "not ") + "pruned\n" + description + "findings " + observed + "\nquestion " + name + ": " + answer
 							+ ", right " + sums.get(name);
-					if (Math.abs(answer - sums.get(name)) > 1e-5) {
-						assertTrue(about, !result.getWarnings().isEmpty());
-						wrong++;
-					} else if (result.getWarnings().isEmpty()) {
-						right++;
-					} else {
-						tooMany++;
-					}
+					assertEquals(about, sums.get(name), answer, 1e-5);
+					assertTrue(about, result.getWarnings().isEmpty());
+					answers++;
 				}
 			}
 		}
-		System.out.println(wrong + " wrong answers, all with a warning; " + right + " right ones without, " + tooMany + " right ones with a warning");
-		assertTrue(wrong + ", " + right, wrong > models && right > models);
-		// chance: both airports are alike in the findings, or two rows of a table have the same numbers. A graph can't show that
-		assertTrue(tooMany + " right answers with a warning, " + right + " without", tooMany < right);
+		assertTrue(answers + "", answers > 4 * models);
 	}
 }
