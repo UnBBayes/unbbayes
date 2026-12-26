@@ -46,9 +46,11 @@ public final class NumberAnswer {
 	private final double top;
 	/** the ends of the most likely step, and how probable it is; null if there is an average */
 	private final double[] likely;
+	/** see {@link NumericSummary#getWideStep()} */
+	private final double[] wideStep;
 
 	private NumberAnswer(NumericType type, Kind kind, boolean exact, double[] shown, double average, End[] ends, double[] at,
-			double[] heights, double[] likely) {
+			double[] heights, double[] likely, double[] wideStep) {
 		this.type = type;
 		this.kind = kind;
 		this.exact = exact;
@@ -59,12 +61,13 @@ public final class NumberAnswer {
 		this.top = Arrays.stream(heights).max().orElse(0);
 		this.heights = highestIsOne(heights, top);
 		this.likely = likely;
+		this.wideStep = wideStep;
 	}
 
 	/** @return the average alone, for a number whose picture takes a while; {@link #isComplete()} is false */
 	public static NumberAnswer averageOf(NumericSummary summary, NumericType type) {
 		return new NumberAnswer(type, type.isWhole() ? Kind.BARS : Kind.CURVE, summary.getPrecision().isExact(), null, summary.average(),
-				null, new double[0], new double[0], null);
+				null, new double[0], new double[0], null, summary.getWideStep());
 	}
 
 	/**
@@ -99,7 +102,7 @@ public final class NumberAnswer {
 			heights[i] = Arrays.stream(between, from, to).sum() / (at[to] - at[from]);
 		}
 		return new NumberAnswer(type, type.isWhole() ? Kind.BARS : Kind.CURVE, summary.getPrecision().isExact(), shown, summary.average(),
-				ends, at, heights, null);
+				ends, at, heights, null, summary.getWideStep());
 	}
 
 	/**
@@ -136,7 +139,7 @@ public final class NumberAnswer {
 			most = chances[i] > chances[most] ? i : most;
 		}
 		return new NumberAnswer(type, Kind.STEPS, exact, new double[] { at[0], type.isWhole() ? at[last] - 1 : at[last] }, Double.NaN, null,
-				at, heights, new double[] { edges[most], edges[most + 1], chances[most] });
+				at, heights, new double[] { edges[most], edges[most + 1], chances[most] }, null);
 	}
 
 	/**
@@ -186,6 +189,14 @@ public final class NumberAnswer {
 
 	private static double[] highestIsOne(double[] heights, double top) {
 		return top > 0 ? Arrays.stream(heights).map(each -> Math.max(0, each) / top).toArray() : heights;
+	}
+
+	/**
+	 * @return the step that holds more than half of the belief, while other answers use the number's value: then this can be far off.
+	 *         Null if there is none. For whole numbers, too, the second end is in the step
+	 */
+	public double[] getWideStep() {
+		return wideStep == null ? null : new double[] { wideStep[0], type.isWhole() ? wideStep[1] - 1 : wideStep[1] };
 	}
 
 	/** @return whether there are a picture and <i>9 of 10</i>; until then, only the average is there */

@@ -51,7 +51,7 @@ public final class NumericSummary {
 	/** for {@link #drawnBetween}: every row, the belief in row r and bin k together, and the edges at which a jump is real */
 	private final NumericDistribution[] allRows;
 	private final double[] joint;
-	private final boolean[] written;
+	private final boolean[] jumps;
 	private final AnswerPrecision precision;
 
 	/** @param value the observed value */
@@ -66,7 +66,7 @@ public final class NumericSummary {
 		this.wideStep = null;
 		this.allRows = null;
 		this.joint = null;
-		this.written = null;
+		this.jumps = null;
 		this.precision = AnswerPrecision.EXACT;
 	}
 
@@ -74,9 +74,11 @@ public final class NumericSummary {
 	 * @param rows the distribution of each row
 	 * @param joint the belief in each row and bin together, not normalized: for row r and bin k at r * (number of bins) + k
 	 * @param mayBeWide whether evidence below the node uses its value and not only its bins
+	 * @param jumpsAtEdges whether evidence below the node uses its bins, through a table that has a column for each
 	 * @param precision of the probabilities of its bins
 	 */
-	NumericSummary(BinEdges bins, NumericDistribution[] rows, double[] joint, boolean mayBeWide, AnswerPrecision precision) {
+	NumericSummary(BinEdges bins, NumericDistribution[] rows, double[] joint, boolean mayBeWide, boolean jumpsAtEdges,
+			AnswerPrecision precision) {
 		int count = bins.getBinCount();
 		this.value = null;
 		this.whole = bins.getType().isWhole();
@@ -120,9 +122,10 @@ public final class NumericSummary {
 		this.precision = precision;
 		this.allRows = rows;
 		this.joint = Arrays.stream(joint).map(each -> each / total).toArray();
-		this.written = new boolean[count + 1];
+		this.jumps = new boolean[count + 1];
 		for (int k = 0; k <= count; k++) {
-			written[k] = bins.getOrigin(k) != BinEdges.Origin.AUTOMATIC;
+			// an edge that somebody asked for makes the calculation finer and changes nothing about the number
+			jumps[k] = jumpsAtEdges || bins.getOrigin(k) == BinEdges.Origin.RANGE || bins.getOrigin(k) == BinEdges.Origin.THRESHOLD;
 		}
 	}
 
@@ -190,8 +193,9 @@ public final class NumericSummary {
 	/**
 	 * For a picture only: how much is between each two neighbours of these values, drawn without the jumps that {@link #below} has at
 	 * the edges. There, evidence gives a row one weight in a whole bin and another one in the next. Here, the weight of a row follows a
-	 * straight line between the averages of the row in the bins. At an edge that somebody wrote, in a formula or for a bin, the line
-	 * stops and a new one starts, as a jump can be real there. Without evidence it is the same as with {@link #below}.
+	 * straight line between the averages of the row in the bins. The line stops and a new one starts where a jump can be real: at a limit
+	 * in a formula, at the ends of an observed range, and at every edge if there is evidence below a table that has a column for each
+	 * bin. Without evidence it is the same as with {@link #below}.
 	 * @param at rising and finite; for whole numbers, whole
 	 * @return one number less than there are values; NaN if nothing is known inside a bin, see {@link #isKnownInside()}
 	 */
@@ -206,7 +210,7 @@ public final class NumericSummary {
 		int count = edges.length - 1;
 		for (int from = 0, to; from < count; from = to) {
 			to = from + 1;
-			while (!written[to]) { // the last edge is an end of the range, which counts as written
+			while (!jumps[to]) { // the last edge is an end of the range, and counts as one
 				to++;
 			}
 			List<double[]> pieces = pieces(at, from, to);
@@ -236,7 +240,7 @@ public final class NumericSummary {
 		return pieces;
 	}
 
-	/** Adds one row in the bins between two written edges. @param first where the row begins in {@link #joint} */
+	/** Adds one row in the bins between two edges where the line stops. @param first where the row begins in {@link #joint} */
 	private void drawRow(NumericDistribution row, int first, int from, int to, List<double[]> pieces, double[] result) {
 		double[] x = new double[to - from]; // the points of the line
 		double[] log = new double[to - from]; // the logarithm of the weight there: it can be too large for a double

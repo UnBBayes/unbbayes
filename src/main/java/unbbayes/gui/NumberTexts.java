@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.util.Arrays;
 import java.text.MessageFormat;
 import java.util.Locale;
 
@@ -27,6 +30,11 @@ public final class NumberTexts {
 
 	private static Locale locale() {
 		return Locale.getDefault();
+	}
+
+	/** @return the sign before a number that can be far off, or before one that is close and not exact */
+	private static String close(NumberAnswer answer, boolean exact) {
+		return answer.getWideStep() != null ? "! " : close(exact);
 	}
 
 	private static String close(boolean exact) {
@@ -57,7 +65,7 @@ public final class NumberTexts {
 		if (answer != null && answer.getLikelyStep() != null) {
 			return new String[] { word("numberLikely") + ": " + close(answer.isExact()) + word("numberLikelyRow", step(answer), chance(answer)) };
 		}
-		String average = answer == null ? LATER : close(answer.isExact()) + answer.writeAverage(locale()) + unit(answer);
+		String average = answer == null ? LATER : close(answer, answer.isExact()) + answer.writeAverage(locale()) + unit(answer);
 		return new String[] { word("numberAverage") + ": " + average, word("numberNineOfTen") + ": " + nineOfTen(answer) };
 	}
 
@@ -131,6 +139,18 @@ public final class NumberTexts {
 				close(!one || ends[1].isFirm()) + end(now, ends[1].getValue()) + unit(now), was ? average(before) : "");
 	}
 
+	/** @return for the title of the card, that nearly all of the answer is in one wide step; null if it isn't */
+	public static String wideStep(NumberAnswer answer) {
+		return answer == null || answer.getWideStep() == null ? null : word("numberWideStep");
+	}
+
+	/** @return which step that is, and what helps, with the step in bold */
+	static String wideStepWhy(NumberAnswer answer) {
+		double[] step = Arrays.stream(answer.getWideStep()).map(end -> Double.isInfinite(end) ? end
+				: new BigDecimal(end).round(new MathContext(4)).doubleValue()).toArray();
+		return word("knownFarOffWhy", bold(observed(NumericFinding.range(step[0], step[1]), answer.getType())));
+	}
+
 	/** @return why ends of <i>9 of 10</i> aren't firm, a title and its sentences; null if they are */
 	static String[] looseEnds(NumberAnswer answer) {
 		End[] ends = answer == null ? null : answer.getNineOfTen();
@@ -154,8 +174,8 @@ public final class NumberTexts {
 		End[] ends = answer.getNineOfTen();
 		boolean none = !ends[0].isExact() && !ends[1].isExact();
 		// one sign for both; if only one end is close, the sign stands there
-		return (none ? close(false) : close(ends[0].isExact())) + word("numberFromTo", end(answer, ends[0].getValue()),
-				(none ? "" : close(ends[1].isExact())) + end(answer, ends[1].getValue())) + unit(answer);
+		return (answer.getWideStep() != null ? "! " : none ? close(false) : close(ends[0].isExact())) + word("numberFromTo", end(answer, ends[0].getValue()),
+				(none || answer.getWideStep() != null ? "" : close(ends[1].isExact())) + end(answer, ends[1].getValue())) + unit(answer);
 	}
 
 	private static String chance(NumberAnswer answer) {
@@ -174,6 +194,6 @@ public final class NumberTexts {
 
 	/** An end of a step can have many digits, if UnBBayes chose it. */
 	static String written(double value) {
-		return unbbayes.actions.CaseLines.write(new java.math.BigDecimal(value).round(new java.math.MathContext(4)).doubleValue(), locale());
+		return unbbayes.actions.CaseLines.write(new BigDecimal(value).round(new MathContext(4)).doubleValue(), locale());
 	}
 }

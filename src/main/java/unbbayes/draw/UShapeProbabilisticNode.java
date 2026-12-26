@@ -444,9 +444,11 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		if (answer != null && answer.isApproximate(node) && !observed) { // close, not exact (#4031)
 			g2.setFont(NodeStyle.stateFont());
 			FontMetrics fm = g2.getFontMetrics();
-			right -= fm.stringWidth(NumberTexts.CLOSE);
-			g2.setColor(p.textOn(fill));
-			g2.drawString(NumberTexts.CLOSE, right, (int) Math.round(headerMid + (fm.getAscent() - fm.getDescent()) / 2.0));
+			String wide = NumberTexts.wideStep(answer.getNumber(node)); // then it can be far off
+			String sign = wide == null ? NumberTexts.CLOSE : wide;
+			right -= fm.stringWidth(sign);
+			g2.setColor(wide != null && CanvasPalette.contrast(p.warning(), fill) >= 4.5 ? p.warning() : p.textOn(fill));
+			g2.drawString(sign, right, (int) Math.round(headerMid + (fm.getAscent() - fm.getDescent()) / 2.0));
 			right -= 6;
 		}
 

@@ -204,7 +204,7 @@ bar        at n = Σ over the rows r:  w_r(n) · P_r(n)
 ```
 
 - **The fraction uses the engine's `probability(low, high)`,** not a difference of two cumulative values. Far out, that difference is 0 and the fraction can't be calculated: for example, a machine that isn't faulty, with a load of 60 and *From 115* observed.
-- **The curve and the bars have a rule of their own,** because `below(v)` gives a row one weight in a whole step and another in the next. With evidence, a curve from it jumps where two steps meet, and can show a hill that isn't there. So the weight follows a straight line from step to step, and goes on beyond the first and the last. It stops at a limit that somebody wrote, in a formula or as a step, and at the ends of an observed range, and starts again behind it: there a jump is real. In the machine with the alarm on, the curve of Load is then at most 5 % of its height away from the right one. If one wide step holds most of the belief, the curve can be further away, as the average is too: then *one wide step* says so. Only the picture uses this rule. Without evidence it changes nothing.
+- **The curve and the bars have a rule of their own,** because `below(v)` gives a row one weight in a whole step and another in the next. With evidence, a curve from it jumps where two steps meet, and can show a hill that isn't there. So the weight follows a straight line from step to step, and goes on beyond the first and the last. It stops where a jump is real, and starts again behind it: at a limit in a formula or in a line of another node, at the ends of an observed range, and at the ends of all steps when there is evidence below another node's own table with a column for each step. An end from *Accuracy* or from **Add steps there** only makes the calculation finer, so the line goes on across it. In the machine with the alarm on, the curve of Load is then at most 5 % of its height away from the right one. If one wide step holds most of the belief, the curve can be further away, as the average is too: then *one wide step* says so. Only the picture uses this rule. Without evidence it changes nothing.
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.
@@ -281,7 +281,7 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 - **≈** stands on the card, and in front of the number in small boxes, lists and the tree. The panel has it once, with the reason. The one function of #2803 decides it, for every place, also for expected utilities and the best choice.
 - **An average and a chance have the label of the answer,** as a node with states has. So a number has ≈ only when a formula uses a value that nobody observed.
 - **An end of *9 of 10 cases* can be approximate when the rest of the answer is exact.** That happens where hardly any value is probable, such as between two separate groups: a tiny change moves the end far. Then ≈ stands only at that end, and the reason says how far it can move. More steps don't help, so nothing suggests them. When the answer is approximate anyway, its own reason comes first.
-- **The status line** explains the sign once: *≈ is close, not exact*. It isn't there in a network without approximate answers.
+- **The status line** explains each sign that is shown, once: *! can be far off · ≈ is close, not exact*. It isn't there in a network without approximate answers.
 - **No size of the error is shown,** because the engine doesn't give one.
 - **The probability of the evidence** isn't shown when a real number is observed at a value. *How it was calculated…* says: *There is no probability here, because one exact value of Temperature has none.*
 
@@ -696,6 +696,12 @@ classDiagram
         +open(node)
         +follow(node)
     }
+    class AddedSteps {
+        <<Command, on both histories>>
+        +takeBack()
+        +putBack()
+        +undo()
+    }
     class EditNumericNode {
         <<Command>>
         +apply()
@@ -717,6 +723,8 @@ classDiagram
     EvidenceTree --> WindowAnswer
     KnownPanel --> WindowAnswer
     NumberWindow --> KnownPanel : over the canvas, beside the card
+    KnownPanel ..> AddedSteps : Add steps there
+    AddedSteps --> NumericPart : more ends and more steps
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
@@ -724,6 +732,7 @@ classDiagram
 - **`ObservedNumbers` calculates an observed value or range** on the copy of `NumericEvidence`, together with all other evidence of the window: states, likelihoods and new probabilities, which are fitted again. Then it writes the beliefs into the nodes, where the window reads them. If there is no answer, the window goes on showing what it showed.
 - **`KnownPanel` is an ordinary panel** without a network window of its own, so the new window can use it as it is. In Core 4.x, `NumberWindow` holds it over the canvas, in the first corner where it doesn't cover the card of its number, and goes to the number that is selected.
 - **`EnteredEvidence` is all evidence of the window at one moment.** `SENController` keeps one for each answer, so *Undo* and *Redo* in a compiled window go from answer to answer, for states as for numbers. Compiling starts this list again. `NumberRefusals` has the words for what can't be observed.
+- **`AddedSteps` is what *Add steps there* did,** and it is on two histories. In the compiled window it is a step between two answers with the same evidence, so *Undo* there takes back the ends and the number of steps, compiles again and enters the evidence again. It is also an edit of the network, for *Undo* in edit mode. If the first one took it back, the second passes over it. If a round fails or is canceled, that round is taken back and the evidence stays.
 - **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
