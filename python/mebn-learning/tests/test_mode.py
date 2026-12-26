@@ -286,7 +286,7 @@ def test_the_command_has_the_choice(monkeypatch):
     monkeypatch.setattr(learndata, "run", lambda *a, **k: got.append(k["most_common"]) or 0)
     for more in ([], ["--most-common"], ["--no-most-common"]):
         assert cli.main(["learn-data", "tables", "run", *more]) == 0
-    assert got == [False, True, False]
+    assert got == [True, True, False]
 
 
 # --- counted as the learner counts -------------------------------------------------------------------------------------

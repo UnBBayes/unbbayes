@@ -921,7 +921,7 @@ def run(
     limits: Limits = Limits(),
     dates: Dates = Dates(),
     go_on: bool = False,
-    most_common: bool = False,
+    most_common: bool = True,
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
@@ -1099,7 +1099,7 @@ def _steps(
     terminal,
     steps,
     pool,
-    most_common=False,
+    most_common=True,
 ) -> str:
     from .learn import learn_theory
     from .report import render_report
