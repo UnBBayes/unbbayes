@@ -281,7 +281,7 @@ A node that depends on itself through a searched link stops with the message of 
 The release page adds:
 
 > A flight without a known destination now counts at every airport where it could be. If it goes nowhere, leave it out of the entities. You can also add an airport that stands for *none* and enter it as the destination.
-> Then give *none* the probability 0 in the table of `Goal`: otherwise it also counts as a possible destination of the other flights, and their answers change.
+> Then give *none* a very small probability in the table of `Goal`, such as 0.000001: otherwise it also counts as a possible destination of the other flights, and their answers change. Don't use 0: MEBN then calls the finding impossible when a question is about a cause of `Goal`.
 
 **The same holds for models from MEBN Learning.** The learner never sees a row without a link, so its tables say nothing about a house without a town ([#4190](https://github.com/UnBBayes/unbbayes/issues/4190)). In some questions such a house used to count as one without neighbours. Now the answer is the average over the towns.
 If the link has no table, each town counts with the same chance. That is an assumption: in the data, a large town has more houses.
