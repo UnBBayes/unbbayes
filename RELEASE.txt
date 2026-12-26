@@ -4,14 +4,34 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 
 FEATURE LIST
 Number	Request ID	Summary
+1	4119		UnBBayes enters the evidence that a Netica file (.dne) was saved with: states, options of decisions, likelihoods, and measured values. A whole number in evidence is the number of the state, counted from 0. A measured value (value = 5) goes to its range. In the network window, the first Compile after opening enters it, and Undo or Reset takes it back like any other evidence. For the assistant and MCP clients, open_network enters it and the first answer names it. If the findings are impossible together, none is entered and a message says so. A message also names evidence that can't be used, for example a value outside all ranges. Saving the network doesn't keep the evidence.
+2	4120		Influence diagrams calculate decisions that don't depend on each other. Two decisions without an order between them were always refused, also where the order makes no difference: when they are in separate parts of the network, or when the same chance nodes are known at both. UnBBayes now chooses an order itself there, and adds no arc to your network. Where the order can matter, the message now names the two decisions and says which arc gives their order.
+3	4119		Text mode writes the messages about the file that it opens beside its output, on the error stream, for example that it doesn't count the evidence of a Netica file.
 
 BUG LIST
 Number	Request ID	Summary
 1	4140		A Netica file (.dne) with a node without a probability table gives the right answers. Such a node gets the same probability for every state, as in Netica, and a message names it. Before, UnBBayes took the result that Netica had saved beside it ("belief") as its table. If the file was saved with evidence, that evidence then counted twice once you entered it, without a message. All earlier versions are affected. Open such a file again from the original: a network that was saved from it with an earlier version keeps the wrong table. If the node has an equation, Netica calculates its table from it. UnBBayes doesn't read equations, so a message of its own asks you to fill in that table.
+2	4119		More Netica files (.dne) open: nodes made from templates (define node), nodes whose states have only numbers (levels or numstates), the lines of a node in any order, #0 and @imposs in a function table, @undef in a table, and comments between /# and #/. A table with too few or too many values is refused with a message that names the node and the line. Before, such a file opened with zeros in the table, or ended in a Java error. The messages about files that UnBBayes doesn't read are now in Portuguese too.
+
+KNOWN LIMITS
+- 1178: a Netica file with a network over time (delays) does not open. A message says so.
+- 4119: a Netica file does not open if one table would have more than 10 million values, or if a node asks for more than 10,000 states without names (numstates). A message names the node.
+- 4119: only the network window and the action open_network (the assistant and MCP clients) enter the evidence of a Netica file. Text mode doesn't count it and says so. The web version doesn't count it yet.
+- 4153: Likelihood Weighting does not notice evidence that is impossible, also when it comes from a file. It then shows numbers, or NaN, without a message.
+- 2803: an UnBBayes before 4.53.0 opens a file with numbers as a network with states, and loses the numbers if it saves it.
+- 4061: the sampling windows (Logic Sampling, Gibbs Sampling and Likelihood Weighting Sampling) don't refuse a network with a number. They write a number as the calculation step it falls in, such as 65..67.05, and not as a single value.
+- 4077: before any evidence, the curve of a number below another number can show a small hill at each end that isn't there. The average and the range of 9 of 10 cases are not read from the curve.
+- 2804: the lines under Distribution know two shapes, normal and uniform. A probability for each interval has no fields yet: write it as a text, for example bins { 0..30: 0.2, 30..100: 0.8 }. The nodes below can then only compare the number with an end of an interval, such as 30. Otherwise the text is refused. A node with states below a number gets its chances by limits or from a table of its own, and not by a curve.
+- 2923: many findings that are very improbable together may have no answer in an influence diagram. A message says that they are too improbable to compute.
+- 2923: after findings were made permanent (JunctionTreeAlgorithm.setAsPermanentEvidence) in a network with extreme tables, more later findings get that message than in 4.51.0. None of the answers given was wrong.
+- 2923: the most and least probable explanation (LPE plug-in) and MarkovEngine show no message for findings that can't all be true.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	4140		LoadWarning.DNE_PROBS_MISSING is now one warning for all nodes of the file without a table, and its arguments are new: the number of nodes and their names. Nodes with an equation and no table have the new warning DNE_EQUATION_ONLY instead.
+2	4120		unbbayes.prs.id.DecisionOrder gives the order in which decisions are made, or the two decisions whose order is missing. JunctionTreeAlgorithm.run() and BestPlan.of use it, so they accept decisions without an order where it makes no difference. JunctionTreeAlgorithm.sortDecisionNodes and the older ProbabilisticNetwork.compile() still accept only an order given by arcs.
+3	4119		New: BaseIO.getEvidence() gives the evidence that the last file has beside its network, as a FileEvidence. A reader still enters nothing; a program calls FileEvidence.enter(network) after it has compiled the network, and propagates. Readers of plug-ins need no change: the default is no evidence.
+4	4119		New: LoadWarning.DNE_PROBS_UNDEFINED, for Netica files whose tables have cases without probabilities (@undef). Its arguments are the number of nodes and their names.
 
 UNBBAYES VERSION 4.53.0
 -----------------------------

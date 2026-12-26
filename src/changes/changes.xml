@@ -12,6 +12,15 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4140">
 				A Netica file with a node without a table gives the right answers: its states are equally likely, and the result that Netica saved is no longer read as the table. (4140)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4120">
+				Influence diagrams calculate decisions without an order between them where every order gives the same answers. Where the order can matter, UnBBayes still asks for it. (4120)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4119">
+				UnBBayes enters the evidence that a Netica file was saved with: in the network window with the first Compile, and for the assistant and MCP clients with open_network. Java programs get it from BaseIO.getEvidence(). (4119)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4119">
+				More Netica files open: templates, states that have only numbers, the lines of a node in any order, #0, @imposs and @undef in tables. A table with a wrong number of values is refused with a message. (4119)
+			</action>
 		</release>
 
 		<release version="4.53.0" date="2026-12-26" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
