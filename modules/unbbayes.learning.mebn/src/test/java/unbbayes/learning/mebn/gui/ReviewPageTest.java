@@ -963,49 +963,43 @@ public class ReviewPageTest {
 
 	/** On a small screen, the sentence about the plug-in pushed <i>Ask a question</i> out of the window (#3994, found on Windows with 0.4.0's packages). */
 	@Test
-	public void theSentenceAboutThePluginLeavesRoomForTheButtons() throws Exception {
+	public void theButtonsStayInsideASmallWindow() throws Exception {
 		for (final Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
-			final File dir = copy("town");
-			final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
-			try {
-				final LearningWindow w = onSwing(new Callable<LearningWindow>() {
-					public LearningWindow call() {
-						return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), language), new QualityPageTest.NoHost(),
-								new ProgramLocator(prefs, tmp.getRoot().getPath(), false), new RunFolders(new File(tmp.getRoot(), "runs")));
-					}
-				});
-				AskPageTest.settle(w);
-				onSwing(new Callable<Void>() {
-					public Void call() throws Exception {
-						RunFolder folder = new RunFolder(dir);
-						RunModel m = new RunModel(LearningPaths.OWN_DATA, "town");
-						m.replay(folder.readEvents());
-						w.open(m, folder);
-						w.show(m.getPath().steps().get(4));
-						w.setSize(1000, 640);
-						lay(w);
-						Component foot = Ui.named(w, "opensWith").getParent();
-						for (String name : new String[] { "opensWith", "save", "edit", "main" }) {
-							Component c = Ui.named(w, name);
-							java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), foot);
-							assertTrue(language + ": " + name + " is cut off, " + at + " in " + foot.getSize(), at.x >= 0 && at.x + at.width <= foot.getWidth());
-							assertTrue(language + ": " + name + " is squeezed", c.getWidth() >= c.getPreferredSize().width);
+			for (final String run : new String[] { "town", "factory", "vehicle-60" }) { // the last has a long status
+				final File dir = copy(run);
+				final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
+				try {
+					final LearningWindow w = onSwing(new Callable<LearningWindow>() {
+						public LearningWindow call() {
+							return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), language), new QualityPageTest.NoHost(),
+									new ProgramLocator(prefs, tmp.getRoot().getPath(), false), new RunFolders(new File(tmp.getRoot(), "runs")));
 						}
-						w.close();
-						return null;
-					}
-				});
-			} finally {
-				prefs.removeNode();
-			}
-		}
-	}
-
-	private static void lay(java.awt.Container c) {
-		c.doLayout();
-		for (Component x : c.getComponents()) {
-			if (x instanceof java.awt.Container) {
-				lay((java.awt.Container) x);
+					});
+					AskPageTest.settle(w);
+					onSwing(new Callable<Void>() {
+						public Void call() throws Exception {
+							RunFolder folder = new RunFolder(dir);
+							RunModel m = new RunModel(LearningPaths.OWN_DATA, run);
+							m.replay(folder.readEvents());
+							w.open(m, folder);
+							for (int step = 2; step <= 4; step++) { // Learn, Quality and Review
+								w.show(m.getPath().steps().get(step));
+								SmallWindow.check(w, language + ", " + run + ", " + w.getStep().getId());
+							}
+							assertEquals(run.equals("town"), Ui.named(w, "opensWith") != null);
+							for (String more : new String[] { "asList", "notTried" }) {
+								if (Ui.named(w, more) != null) {
+									((javax.swing.AbstractButton) Ui.named(w, more)).doClick(0);
+									SmallWindow.check(w, language + ", " + run + ", " + more);
+								}
+							}
+							w.close();
+							return null;
+						}
+					});
+				} finally {
+					prefs.removeNode();
+				}
 			}
 		}
 	}

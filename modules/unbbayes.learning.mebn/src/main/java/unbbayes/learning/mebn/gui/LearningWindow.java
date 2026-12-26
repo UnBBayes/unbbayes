@@ -1488,7 +1488,6 @@ public final class LearningWindow extends JPanel {
 			status.setForeground(Ui.palette().warning());
 			status.setText(review.say("save.failed", file.getPath(), e.toString()));
 		}
-		status.setToolTipText(Ui.escaped(status.getText()));
 	}
 
 	private boolean isAsk() {
@@ -1674,13 +1673,12 @@ public final class LearningWindow extends JPanel {
 			status.setForeground(Ui.palette().warning());
 			status.setText(say("export.failed", file.getPath(), e.toString()));
 		}
-		status.setToolTipText(status.getText());
 	}
 
 	private JPanel footer() {
 		final List<Step> steps = model.getPath().steps();
 		final int at = steps.indexOf(step);
-		status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
+		status = Ui.status();
 		main = null;
 		status.setName("status");
 		if (step == dataStep()) {

@@ -942,6 +942,27 @@ public class AskPageTest {
 		});
 	}
 
+	/** With a changed value and its sentence, all buttons stay inside a small window (#3994). */
+	@Test
+	public void theButtonsStayInsideASmallWindow() throws Exception {
+		for (final Locale spoken : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			language = spoken;
+			final LearningWindow w = withParts("Kind");
+			onSwing(new Callable<Void>() {
+				public Void call() throws Exception {
+					SmallWindow.check(w, spoken + ", Ask before a question");
+					JTable known = askedAbout(w);
+					edit(known, 1, "Saw");
+					SmallWindow.check(w, spoken + ", Ask at work");
+					program.says(json("known"));
+					assertTrue(Ui.named(w, "askOnlyValue").isVisible());
+					SmallWindow.check(w, spoken + ", Ask with a changed value");
+					return null;
+				}
+			});
+		}
+	}
+
 	/** Another value of a column that finds the rows of another table doesn't find other rows (#3315). */
 	@Test
 	public void aChangedPartOfAKeySaysThatTheLinksStay() throws Exception {
@@ -1186,6 +1207,7 @@ public class AskPageTest {
 	// ---- helpers
 
 	private String copied;
+	private Locale language = Locale.ENGLISH;
 
 	private ProgramLocator locator() {
 		return new ProgramLocator(prefs, tmp.getRoot().getPath(), false);
@@ -1200,7 +1222,7 @@ public class AskPageTest {
 	private LearningWindow window() throws Exception {
 		final LearningWindow w = onSwing(new Callable<LearningWindow>() {
 			public LearningWindow call() {
-				return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH), new QualityPageTest.NoHost(), locator(),
+				return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), language), new QualityPageTest.NoHost(), locator(),
 						new RunFolders(new File(tmp.getRoot(), "runs")));
 			}
 		});
@@ -1226,8 +1248,9 @@ public class AskPageTest {
 
 	/** The start page reads the runs in the background, and needs the settings, which go with the test. */
 	static void settle(final LearningWindow w) throws Exception {
-		final String reading = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("readingRuns");
-		for (int i = 0; reading.equals(onSwing(new Callable<String>() {
+		final List<String> reading = Arrays.asList(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("readingRuns"),
+				ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt", "BR")).getString("readingRuns"));
+		for (int i = 0; reading.contains(onSwing(new Callable<String>() {
 			public String call() {
 				return ((JLabel) Ui.named(w, "startStatus")).getText();
 			}
