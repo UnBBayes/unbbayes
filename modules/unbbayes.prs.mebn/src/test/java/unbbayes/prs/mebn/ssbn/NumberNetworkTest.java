@@ -313,6 +313,43 @@ public class NumberNetworkTest extends NumberTestModel {
 	}
 
 	@Test
+	public void twoFindingsThatMakeItImpossibleTogetherAreBothNamed() throws Exception {
+		type("Room", "R1");
+		MFragOf room = mfrag("Room_MFrag", "r:Room");
+		for (String node : new String[] { "High", "Low", "Other" }) {
+			room.number(node, "Real[0..10]", "r");
+		}
+		MFragOf heat = mfrag("Heat_MFrag", "h:Room");
+		heat.number("Heat", "Real", "h").setTableFunction("lpd2 normal(20, High(h) - Low(h))");
+		heat.input("High", "h");
+		heat.input("Low", "h");
+		heat.input("Other", "h");
+		find("High", "4", "R1");
+		find("Low", "4", "R1");
+		find("Other", "7", "R1");
+		String message = refusal(ErrorCode.SSBN_FAILED, "Heat", "R1");
+		assertTrue(message, message.contains("a standard deviation must be above 0"));
+		assertTrue(message, message.contains("High(R1) = 4") && message.contains("Low(R1) = 4"));
+	}
+
+	/** A finding exactly on a limit of the bins belongs to the side that each comparison says. */
+	@Test
+	public void aFindingOnALimitOfTheBins() throws Exception {
+		type("Person", "P1");
+		mfrag("Person_MFrag", "p:Person").number("Age", "Real", "p").setTableFunction("lpd2 bins { 0..13: 0.2, 13..41: 0.5, 41..90: 0.3 }");
+		MFragOf group = mfrag("Group_MFrag", "g:Person");
+		String[][] nodes = { { "Below", "<", "false" }, { "To", "<=", "true" }, { "Above", ">", "false" }, { "From", ">=", "true" } };
+		for (String[] node : nodes) {
+			group.bool(node[0], "g").setTableFunction("lpd2 case { Age(g) " + node[1] + " 13 -> { true: 1, false: 0 }; else -> { true: 0, false: 1 } }");
+		}
+		group.input("Age", "g");
+		find("Age", "13", "P1");
+		for (String[] node : nodes) {
+			assertEquals(node[1], 1, ask(node[0], "P1").getMarginal(node[2]), 0);
+		}
+	}
+
+	@Test
 	public void anImpossibleValueIsImpossibleEvidence() throws Exception {
 		type("Room", "R1");
 		MFragOf room = mfrag("Room_MFrag", "r:Room");
