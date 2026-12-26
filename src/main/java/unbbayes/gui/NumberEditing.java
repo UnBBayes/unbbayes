@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.beans.PropertyVetoException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -12,7 +13,11 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import javax.swing.JComponent;
+import javax.swing.JDesktopPane;
+import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.UndoableEdit;
 
@@ -91,6 +96,8 @@ class NumberEditing {
 	private final Set<Node> confirmed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** nodes whose distribution the user looks at as a text */
 	private final Set<Node> asText = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** the open tables with all cases */
+	private final Map<Node, CasesWindow> tables = new IdentityHashMap<Node, CasesWindow>();
 	private Question question = this::ask;
 	private Node node;
 	private DistributionPanel panel;
@@ -100,6 +107,12 @@ class NumberEditing {
 	NumberEditing(NetworkWindow window) {
 		this.window = window;
 		values.setName("values");
+		window.addInternalFrameListener(new InternalFrameAdapter() {
+			@Override
+			public void internalFrameClosed(InternalFrameEvent e) {
+				closeTables();
+			}
+		});
 		values.addChangeListener(e -> {
 			if (!showing) {
 				chosen();
@@ -172,6 +185,7 @@ class NumberEditing {
 		if (panel != null) {
 			panel.commit();
 		}
+		new ArrayList<CasesWindow>(tables.values()).forEach(CasesWindow::commit);
 	}
 
 	/** Another node, or none, is shown from now on. */
@@ -207,6 +221,11 @@ class NumberEditing {
 			@Override
 			public void shownAs(CaseLines lines) {
 				NumberEditing.this.shownAs(shown, lines);
+			}
+
+			@Override
+			public void showCases() {
+				NumberEditing.this.showCases(shown);
 			}
 		});
 		CaseLines lines = linesOf(shown);
@@ -292,6 +311,115 @@ class NumberEditing {
 			CaseLines used = linesOf(changed); // of wrong text there is no picture
 			showCurves(changed, used);
 		}
+		showInTable(changed);
+	}
+
+	// ---- all cases in a table
+
+	/** Opens the table with all cases of this number, or brings it to the front. */
+	private void showCases(Node number) {
+		CasesWindow table = tables.get(number);
+		JDesktopPane desktop = window.getDesktopPane();
+		if (table == null) {
+			table = new CasesWindow(number::getName, new CasesWindow.Listener() {
+				@Override
+				public void changed(CaseLines lines, Field field) {
+					changedInTable(number, lines, field);
+				}
+
+				@Override
+				public void undo() {
+					window.getGraphPane().undo();
+				}
+
+				@Override
+				public void redo() {
+					window.getGraphPane().redo();
+				}
+
+				@Override
+				public void join() {
+					tables.get(number).dispose();
+					select(window);
+					window.getGraphPane().selectAndShow(number);
+				}
+
+				@Override
+				public void toNetwork() {
+					select(window);
+				}
+
+				@Override
+				public void pasteRefused(String message) {
+					window.getGraphPane().tellRefused("casesPasteTitle", message);
+				}
+			});
+			table.addInternalFrameListener(new InternalFrameAdapter() {
+				@Override
+				public void internalFrameClosed(InternalFrameEvent e) {
+					tables.remove(number);
+				}
+			});
+			tables.put(number, table);
+			showInTable(number);
+			if (desktop != null) {
+				if (desktop instanceof MDIDesktopPane) {
+					((MDIDesktopPane) desktop).add(table); // with its icon
+				} else {
+					desktop.add(table);
+				}
+				table.place(desktop.getSize());
+			}
+			table.setVisible(true);
+		}
+		select(table);
+	}
+
+	private static void select(JInternalFrame frame) {
+		try {
+			frame.setSelected(true);
+		} catch (PropertyVetoException e) {
+			Debug.println(NumberEditing.class, frame.getTitle() + " doesn't come to the front now", e);
+		}
+	}
+
+	/** As {@link #changed}, for a node that needn't be the one in the panel. */
+	private void changedInTable(Node changed, CaseLines typed, Field field) {
+		boolean inPanel = panel != null && node == changed;
+		boolean ofPanel = following;
+		following = inPanel && following;
+		changed(changed, asText.contains(changed) ? typed.asText() : typed, field);
+		following = inPanel ? following : ofPanel;
+	}
+
+	/** Shows in the table, if there is one, what the node has now. */
+	private void showInTable(Node number) {
+		CasesWindow table = tables.get(number);
+		if (table == null) {
+			return;
+		}
+		Network network = network();
+		if (network == null || !isEditable(number) || network.getNodes().stream().noneMatch(each -> each == number)
+				|| linesOf(number).getCaseCount() < 2) {
+			table.dispose(); // it went away, or has no cases any more
+			return;
+		}
+		CaseLines used = linesOf(number);
+		Draft draft = unfinished(number);
+		boolean standIn = draft != null && draft.marked && !used.endsLike(draft.lines);
+		String file = window.getFileName() == null ? network.getName() : window.getFileName();
+		table.show(draft == null ? used : draft.lines.withParents(parentsOf(number)), used, standIn ? null : LineCurves.of(used, number), file);
+	}
+
+	/** The network was compiled, or its window goes away. */
+	void closeTables() {
+		new ArrayList<CasesWindow>(tables.values()).forEach(CasesWindow::dispose);
+	}
+
+	/** The network has changed, by an edit, an undo or a redo. */
+	void networkChanged() {
+		new ArrayList<Node>(tables.keySet()).forEach(this::showInTable);
+		tellMarked();
 	}
 
 	/** @param marks lines that were marked and are right now, or null */
@@ -353,7 +481,7 @@ class NumberEditing {
 	 * Says in the status line which distributions an edit elsewhere has marked, because their nodes needn't be selected. Each
 	 * edit, undo and redo can change that: a marked node goes away, comes back, or gets another name or states.
 	 */
-	void tellMarked() {
+	private void tellMarked() {
 		Network network = network();
 		if (network == null || drafts.isEmpty() && !window.getNetWindowEdition().isOffering()) {
 			return;

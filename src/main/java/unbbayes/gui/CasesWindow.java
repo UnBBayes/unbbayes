@@ -1,0 +1,861 @@
+package unbbayes.gui;
+
+import java.awt.AWTEvent;
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.EventQueue;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.UnsupportedFlavorException;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
+import java.io.IOException;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EventObject;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultCellEditor;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.TableColumnModelEvent;
+import javax.swing.event.TableColumnModelListener;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.actions.CaseLines;
+import unbbayes.actions.CaseLines.Field;
+import unbbayes.actions.CaseLines.Mistake;
+import unbbayes.actions.CaseLines.Parent;
+import unbbayes.actions.CaseLines.Shape;
+import unbbayes.actions.CaseTable;
+import unbbayes.actions.LineCurves;
+import unbbayes.actions.LineCurves.Curve;
+import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.table.CptTableStyle;
+import unbbayes.gui.util.Shortcuts;
+import unbbayes.util.Debug;
+
+/**
+ * All cases of a number in a table, in a window of its own (issue #2804, docs/design/numeric-nodes.md): a row for each combination
+ * of the states above, with its shape, its two numbers or formulas and its curve. It is another view of the same lines. A change in
+ * the selected rows gives other lines, and its owner is told of them, as {@link DistributionPanel} does. The lists at the top show
+ * a part of the cases; more than {@link #PAGE} come in pages. It knows no network.
+ */
+class CasesWindow extends JInternalFrame {
+
+	private static final long serialVersionUID = 1L;
+
+	/** So many cases are on one page. */
+	static final int PAGE = 200;
+	private static final int WIDTH = 1000;
+	private static final int HEIGHT = 620;
+	private static final int ROW = 30;
+	private static final int POINTS = 120;
+
+	/** Hears what the user does. */
+	interface Listener {
+		/** @param field what was typed in, or null for a shape or a paste */
+		void changed(CaseLines lines, Field field);
+
+		void undo();
+
+		void redo();
+
+		/** The user wants the lines, and not the table. */
+		void join();
+
+		/** The window of the network comes to the front. */
+		void toNetwork();
+
+		void pasteRefused(String message);
+	}
+
+	private final transient Supplier<String> owner;
+	private final transient Listener listener;
+	private final JLabel title = new JLabel();
+	private final JLabel state = new JLabel();
+	private final JLabel noTable = new JLabel();
+	private final JLabel hint = new JLabel();
+	private final JLabel page = new JLabel();
+	private final JPanel pages = new JPanel(new FlowLayout(FlowLayout.LEADING, UIScale.scale(4), 0));
+	private final JButton before = pageButton("casesBefore", "\u2039", "casesPrevious", -1);
+	private final JButton after = pageButton("casesAfter", "\u203a", "casesNext", 1);
+	private final CardLayout cards = new CardLayout();
+	private final JPanel content = new JPanel(cards);
+	private final Model model = new Model();
+	private final Cases table = new Cases();
+	private final Filters filters = new Filters();
+	/** what is shown, or null if there is no table now */
+	private transient CaseTable cases;
+	/** the lines that the network uses, which are others while something is wrong */
+	private transient CaseTable used;
+	private transient LineCurves curves;
+	private transient Map<Integer, Curve> curveOf = Collections.emptyMap();
+	private transient Map<Integer, List<Mistake>> mistakes = Collections.emptyMap();
+	/** the cases that the lists let through */
+	private int[] shown = new int[0];
+	private int first;
+
+	/** @param owner gives the name of the node, which can change */
+	CasesWindow(Supplier<String> owner, Listener listener) {
+		super("", true, true, true, false);
+		this.owner = owner;
+		this.listener = listener;
+		setName("casesWindow");
+		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+		addInternalFrameListener(new InternalFrameAdapter() {
+			@Override
+			public void internalFrameClosing(InternalFrameEvent e) {
+				commit(); // the user closes it: what is typed counts
+			}
+		});
+		title.setName("casesTitle");
+		title.putClientProperty("FlatLaf.style", "font: bold +2");
+		state.setName("casesState");
+		noTable.setName("casesNone");
+		noTable.setHorizontalAlignment(JLabel.CENTER);
+		hint.setName("casesHint");
+		page.setName("casesPage");
+		JButton join = new JButton(DistributionPanel.word("casesJoin"));
+		join.setName("casesJoin");
+		join.addActionListener(e -> {
+			commit();
+			listener.join();
+		});
+		int space = UIScale.scale(12);
+		JPanel names = new JPanel(new FlowLayout(FlowLayout.LEADING, space, 0));
+		names.add(title);
+		names.add(state);
+		JPanel top = new JPanel(new BorderLayout());
+		top.add(names, BorderLayout.CENTER);
+		top.add(join, BorderLayout.LINE_END);
+		top.setBorder(BorderFactory.createEmptyBorder(space / 2, 0, space / 2, space));
+		pages.add(before);
+		pages.add(page);
+		pages.add(after);
+		JPanel bottom = new JPanel(new BorderLayout(space, 0));
+		bottom.add(hint, BorderLayout.CENTER);
+		bottom.add(pages, BorderLayout.LINE_END);
+		bottom.setBorder(BorderFactory.createEmptyBorder(space / 2, space, space / 2, space));
+		JPanel all = new JPanel(new BorderLayout());
+		JScrollPane scroll = new JScrollPane(table);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		table.configureEnclosingScrollPane();
+		all.add(scroll, BorderLayout.CENTER);
+		all.add(bottom, BorderLayout.PAGE_END);
+		content.add(all, "table");
+		content.add(noTable, "none");
+		add(top, BorderLayout.PAGE_START);
+		add(content, BorderLayout.CENTER);
+	}
+
+	private JButton pageButton(String name, String sign, String key, int by) {
+		JButton button = new JButton(sign);
+		button.setName(name);
+		button.setToolTipText(DistributionPanel.word(key));
+		button.getAccessibleContext().setAccessibleName(DistributionPanel.word(key));
+		button.addActionListener(e -> {
+			commit();
+			first += by * PAGE;
+			showRows();
+		});
+		return button;
+	}
+
+	/** Gives the window a size that fits its rows and the desktop. */
+	void place(Dimension desktop) {
+		int edge = UIScale.scale(24);
+		int height = UIScale.scale(200) + model.getRowCount() * table.getRowHeight();
+		setBounds(Math.min(edge, desktop.width / 10), Math.min(edge, desktop.height / 10),
+				Math.max(UIScale.scale(300), Math.min(UIScale.scale(WIDTH), desktop.width - 2 * edge)),
+				Math.max(UIScale.scale(200), Math.min(Math.min(UIScale.scale(HEIGHT), height), desktop.height - 2 * edge)));
+	}
+
+	/**
+	 * Shows these lines.
+	 * @param lines what the user sees of the node
+	 * @param network the lines that the network has
+	 * @param found their curves, or null
+	 * @param file the name of the network, for the title
+	 */
+	void show(CaseLines lines, CaseLines network, LineCurves found, String file) {
+		CaseTable old = cases;
+		cases = CaseTable.of(lines);
+		used = CaseTable.of(network);
+		curves = found == null ? null : found.everyLine();
+		curveOf = new HashMap<Integer, Curve>();
+		if (curves != null) {
+			curves.getCurves().forEach(each -> curveOf.put(each.getLine(), each));
+		}
+		List<Mistake> all = lines.getMistakes();
+		mistakes = new HashMap<Integer, List<Mistake>>();
+		all.forEach(each -> mistakes.computeIfAbsent(each.getLine(), line -> new ArrayList<Mistake>()).add(each));
+		setTitle(owner.get() + " [" + file + "]");
+		title.setText(GraphPane.text("casesTitle", owner.get()));
+		table.getAccessibleContext().setAccessibleName(title.getText());
+		state.setForeground(all.isEmpty() ? null : CanvasPalette.current().warning());
+		state.setText(!all.isEmpty() ? "! " + DistributionPanel.text(all.get(0))
+				: cases == null ? "" : GraphPane.text("casesCount", cases.getCaseCount()));
+		cards.show(content, cases == null ? "none" : "table");
+		if (cases == null) {
+			noTable.setText(whyNot(lines));
+			return;
+		}
+		String unit = lines.getText(Field.UNIT).isEmpty() ? "" : " " + lines.getText(Field.UNIT);
+		hint.setText(DistributionPanel.word("casesHint") + (curves == null ? "" : " "
+				+ GraphPane.text("casesCurves", lines.write(curves.getLow()), lines.write(curves.getHigh()) + unit)));
+		if (old == null || !signature(old).equals(signature(cases))) {
+			table.cancel();
+			first = 0;
+			filters.build();
+			model.fireTableStructureChanged();
+			table.fitColumns();
+			showRows();
+		} else {
+			table.nameColumns();
+			model.fireTableRowsUpdated(0, Math.max(0, model.getRowCount() - 1)); // keeps the selection
+		}
+	}
+
+	/** Applies what is typed, and brings the window of the network to the front. */
+	void toNetwork() {
+		commit();
+		listener.toNetwork();
+	}
+
+	/** @return why these lines have no table, for the user; null if they have one */
+	static String whyNot(CaseLines lines) {
+		CaseTable.Obstacle why = CaseTable.obstacle(lines);
+		if (why == null) {
+			return null;
+		}
+		switch (why) {
+		case CONDITION_ON_NUMBER:
+			return DistributionPanel.word("casesOnNumber");
+		case TOO_MANY:
+			return DistributionPanel.word("casesTooMany");
+		default:
+			return DistributionPanel.word(lines.getMistakes().isEmpty() ? "casesNoLines" : "distributionAsNeedsRight");
+		}
+	}
+
+	/** Two tables with the same one have the same columns and rows. */
+	private static List<Object> signature(CaseTable table) {
+		List<Object> all = new ArrayList<Object>();
+		for (Parent each : table.getParents()) {
+			all.add(each.getName());
+			all.add(each.getStates());
+		}
+		return all;
+	}
+
+	/** Applies what is typed in a cell. */
+	void commit() {
+		if (table.isEditing() && !table.getCellEditor().stopCellEditing()) {
+			table.cancel();
+		}
+	}
+
+	/** Text in a cell goes away with the window: its number may be gone. {@link #commit()} comes before where it counts. */
+	@Override
+	public void dispose() {
+		table.cancel();
+		super.dispose();
+	}
+
+	/** Finds the cases that the lists let through, and shows their page. */
+	private void showRows() {
+		int[] some = new int[cases.getCaseCount()];
+		int count = 0;
+		for (int i = 0; i < some.length; i++) {
+			if (filters.lets(i)) {
+				some[count++] = i;
+			}
+		}
+		shown = Arrays.copyOf(some, count);
+		first = Math.max(0, Math.min(first, (count - 1) / PAGE * PAGE));
+		pages.setVisible(count > PAGE);
+		NumberFormat format = NumberFormat.getInstance();
+		page.setText(GraphPane.text("casesPage", format.format(first + 1), format.format(first + model.getRowCount()), format.format(count)));
+		before.setEnabled(first > 0);
+		after.setEnabled(first + PAGE < count);
+		model.fireTableDataChanged();
+		table.scrollRectToVisible(new Rectangle());
+	}
+
+	private int parents() {
+		return cases == null ? 0 : cases.getParents().size();
+	}
+
+	/** @return the text of a cell, as it is copied; the last column has a picture and no text */
+	private String cell(int row, int column) {
+		int which = shown[first + row];
+		int line = cases.getLine(which);
+		CaseLines lines = cases.getLines();
+		switch (column - parents()) {
+		case 0:
+			return nameOf(lines.getShape(line));
+		case 1:
+			return lines.getText(line, Field.FIRST);
+		case 2:
+			return lines.getText(line, Field.SECOND);
+		default:
+			return column < parents() ? cases.getState(which, column) : "";
+		}
+	}
+
+	private static String nameOf(Shape shape) {
+		return DistributionPanel.word(shape == Shape.UNIFORM ? "shapeUniform" : "shapeNormal");
+	}
+
+	private Field fieldOf(int column) {
+		return column == parents() + 1 ? Field.FIRST : column == parents() + 2 ? Field.SECOND : null;
+	}
+
+	private boolean isInput(int column) {
+		return column >= parents() && column < parents() + 3;
+	}
+
+	/** The rows are the cases of the page. */
+	private final class Model extends AbstractTableModel {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public int getRowCount() {
+			return Math.max(0, Math.min(PAGE, shown.length - first));
+		}
+
+		@Override
+		public int getColumnCount() {
+			return cases == null ? 0 : parents() + 4;
+		}
+
+		@Override
+		public String getColumnName(int column) {
+			CaseLines lines = cases.getLines();
+			boolean normal = false;
+			boolean uniform = false;
+			for (int i = 0; i < lines.getLineCount(); i++) {
+				normal |= lines.getShape(i) == Shape.NORMAL;
+				uniform |= lines.getShape(i) == Shape.UNIFORM;
+			}
+			Field field = fieldOf(column);
+			if (field != null) {
+				return normal && uniform ? DistributionPanel.header(field, true) + " / " + DistributionPanel.header(field, false)
+						: DistributionPanel.header(field, normal);
+			}
+			return column < parents() ? cases.getParents().get(column).getName()
+					: column == parents() ? DistributionPanel.word("distributionShape")
+							: curves == null || curves.getValues().isEmpty() ? " "
+									: GraphPane.text("casesWhen", DistributionPanel.values(used.getLines(), curves.getValues()));
+		}
+
+		@Override
+		public Object getValueAt(int row, int column) {
+			return cell(row, column);
+		}
+
+		@Override
+		public boolean isCellEditable(int row, int column) {
+			return isInput(column);
+		}
+	}
+
+	private final class Cases extends JTable {
+		private static final long serialVersionUID = 1L;
+
+		private final JComboBox<String> shapes = new JComboBox<String>();
+		private final JTextField typed = new JTextField();
+
+		Cases() {
+			super(model);
+			setName("cases");
+			setCellSelectionEnabled(true);
+			setAutoResizeMode(AUTO_RESIZE_LAST_COLUMN);
+			getTableHeader().setReorderingAllowed(false);
+			setShowGrid(false);
+			setIntercellSpacing(new Dimension(0, 0));
+			setRowHeight(UIScale.scale(ROW));
+			setSurrendersFocusOnKeystroke(true);
+			putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+			setDefaultRenderer(Object.class, new CellRenderer());
+			typed.setName("caseText");
+			shapes.setName("caseShape");
+			NamesList.offer(typed, (text, caret) -> cases == null || !isEditing() ? Collections.<CaseLines.Name>emptyList()
+					: cases.getLines().getNames(Field.FIRST, text, caret));
+			bind(KeyEvent.VK_C, 0, "copyCases", this::copy);
+			bind(KeyEvent.VK_V, 0, "pasteCases", this::pasteFromClipboard);
+			bind(KeyEvent.VK_Z, 0, "undoCases", this::undo);
+			bind(KeyEvent.VK_Z, InputEvent.SHIFT_DOWN_MASK, "redoCases", this::redo);
+			getColumnModel().addColumnModelListener(new TableColumnModelListener() {
+				@Override
+				public void columnMarginChanged(ChangeEvent e) {
+					if (filters != null) {
+						filters.revalidate();
+					}
+				}
+
+				@Override
+				public void columnAdded(TableColumnModelEvent e) {
+					columnMarginChanged(null);
+				}
+
+				@Override
+				public void columnRemoved(TableColumnModelEvent e) {
+					columnMarginChanged(null);
+				}
+
+				@Override
+				public void columnMoved(TableColumnModelEvent e) {
+					// they can't be moved
+				}
+
+				@Override
+				public void columnSelectionChanged(ListSelectionEvent e) {
+					// it changes no width
+				}
+			});
+		}
+
+		/** The Edit menu finds these keys here too, so its commands work on the table. */
+		private void bind(int key, int modifiers, String name, Runnable action) {
+			getInputMap().put(modifiers == 0 ? Shortcuts.menuKey(key) : Shortcuts.menuKey(key, modifiers), name);
+			getActionMap().put(name, new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					action.run();
+				}
+			});
+		}
+
+		/** The lists stand between the names of the columns and the first row, and stay there. */
+		@Override
+		protected void configureEnclosingScrollPane() {
+			super.configureEnclosingScrollPane();
+			Component scroll = getParent() == null ? null : getParent().getParent();
+			if (scroll instanceof JScrollPane) {
+				JPanel head = new JPanel(new BorderLayout());
+				head.add(getTableHeader(), BorderLayout.CENTER);
+				head.add(filters, BorderLayout.PAGE_END);
+				((JScrollPane) scroll).setColumnHeaderView(head);
+			}
+		}
+
+		/** Fills a wide window, and scrolls in a narrow one. */
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return getParent() == null || getPreferredSize().width <= getParent().getWidth();
+		}
+
+		void fitColumns() {
+			for (int i = 0; i < getColumnCount(); i++) {
+				int wide = i < parents() ? 120 : i == parents() ? 110 : i == parents() + 1 ? 190 : i == parents() + 2 ? 90 : 260;
+				if (i < parents()) {
+					int names = getFontMetrics(getFont()).stringWidth(cases.getParents().get(i).getName());
+					for (String each : cases.getParents().get(i).getStates()) {
+						names = Math.max(names, getFontMetrics(getFont()).stringWidth(each));
+					}
+					wide = Math.max(wide, Math.min(300, names + 50));
+				}
+				getColumnModel().getColumn(i).setPreferredWidth(UIScale.scale(wide));
+			}
+		}
+
+		void nameColumns() {
+			for (int i = 0; i < getColumnCount(); i++) {
+				getColumnModel().getColumn(i).setHeaderValue(model.getColumnName(i));
+			}
+			getTableHeader().repaint();
+		}
+
+		void cancel() {
+			if (isEditing()) {
+				getCellEditor().cancelCellEditing();
+			}
+		}
+
+		/** A click on a state selects the row, and a click into selected rows keeps them, so that they can be changed together. */
+		@Override
+		public void changeSelection(int row, int column, boolean toggle, boolean extend) {
+			AWTEvent now = EventQueue.getCurrentEvent();
+			boolean mouse = now instanceof MouseEvent;
+			if (mouse && !toggle && !extend && getSelectedRowCount() > 1 && isInput(column) && isCellSelected(row, column)) {
+				return;
+			}
+			super.changeSelection(row, column, toggle, extend);
+			if (mouse && column < parents()) {
+				getColumnModel().getSelectionModel().setSelectionInterval(getColumnCount() - 2, 0);
+				getColumnModel().getSelectionModel().addSelectionInterval(0, getColumnCount() - 2);
+				getColumnModel().getSelectionModel().addSelectionInterval(parents() + 1, parents() + 1); // typing goes there
+			}
+		}
+
+		/** Typing replaces the text of a cell; F2 or a double click changes it. A shortcut isn't typing. */
+		@Override
+		public boolean editCellAt(int row, int column, EventObject e) {
+			boolean key = e instanceof KeyEvent;
+			if (key) {
+				char typedKey = ((KeyEvent) e).getKeyChar();
+				if (((KeyEvent) e).isControlDown() || ((KeyEvent) e).isMetaDown() || typedKey == KeyEvent.CHAR_UNDEFINED
+						|| typedKey < ' ' && typedKey != '\b') {
+					return false;
+				}
+			}
+			if (!super.editCellAt(row, column, e)) {
+				return false;
+			}
+			if (key && getEditorComponent() == typed) {
+				typed.setText("");
+			}
+			return true;
+		}
+
+		@Override
+		public javax.swing.table.TableCellEditor getCellEditor(int row, int column) {
+			if (column != parents()) {
+				DefaultCellEditor editor = new DefaultCellEditor(typed);
+				editor.setClickCountToStart(2);
+				return editor;
+			}
+			shapes.removeAllItems();
+			for (Shape each : Shape.values()) {
+				if (each != Shape.NORMAL || !cases.getLines().isWhole()) { // it gives numbers with decimals
+					shapes.addItem(nameOf(each));
+				}
+			}
+			return new DefaultCellEditor(shapes);
+		}
+
+		/** What is typed in one of several selected rows goes into all of them. */
+		@Override
+		public void setValueAt(Object value, int row, int column) {
+			String text = value == null ? "" : value.toString().trim();
+			if (text.equals(cell(row, column))) {
+				return; // looked at, and left
+			}
+			fill(isCellSelected(row, column) ? getSelectedRows() : new int[] { row }, column, text);
+		}
+
+		private void fill(int[] rows, int column, String text) {
+			List<Integer> some = new ArrayList<Integer>();
+			for (int row : rows) {
+				some.add(shown[first + row]);
+			}
+			Field field = fieldOf(column);
+			tell(field != null ? cases.with(some, field, text) : cases.withShape(some, shape(text)), field);
+		}
+
+		private void undo() {
+			listener.undo();
+		}
+
+		private void redo() {
+			listener.redo();
+		}
+
+		private void copy() {
+			String text = copied();
+			if (!text.isEmpty()) {
+				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+			}
+		}
+
+		private void pasteFromClipboard() {
+			try {
+				Object text = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+				paste(text.toString());
+			} catch (UnsupportedFlavorException | IOException | IllegalStateException e) {
+				Debug.println(CasesWindow.class, "The clipboard has no text now", e);
+			}
+		}
+	}
+
+	private void tell(CaseLines now, Field field) {
+		if (now != cases.getLines()) {
+			listener.changed(now, field);
+		}
+	}
+
+	/** @return the shape with this name, or null */
+	private Shape shape(String name) {
+		for (Shape each : Shape.values()) {
+			if (nameOf(each).equalsIgnoreCase(name) && (each != Shape.NORMAL || !cases.getLines().isWhole())) {
+				return each;
+			}
+		}
+		return null;
+	}
+
+	/** @return the selected cells as a spreadsheet reads them, without the pictures */
+	String copied() {
+		StringBuilder text = new StringBuilder();
+		for (int row : table.getSelectedRows()) {
+			List<String> cells = new ArrayList<String>();
+			for (int column : table.getSelectedColumns()) {
+				if (column < parents() + 3) {
+					cells.add(cell(row, column));
+				}
+			}
+			text.append(String.join("\t", cells)).append(cells.isEmpty() ? "" : "\n");
+		}
+		return text.toString();
+	}
+
+	/**
+	 * Puts in cells from a spreadsheet, from the first selected one on, as one step; a single one goes into all selected cells.
+	 * Everything has to fit, also the states, so that no number gets to another case.
+	 */
+	void paste(String text) {
+		int[] rows = table.getSelectedRows();
+		int[] columns = table.getSelectedColumns();
+		if (rows.length == 0 || columns.length == 0 || cases == null) {
+			return;
+		}
+		String[] lines = text.replaceAll("(\r?\n|\r)+$", "").split("\r\n|\n|\r", -1);
+		boolean single = lines.length == 1 && lines[0].indexOf('\t') < 0;
+		Map<Integer, Map<Field, String>> cells = new HashMap<Integer, Map<Field, String>>();
+		Map<Integer, Shape> shapes = new HashMap<Integer, Shape>();
+		boolean fits = true;
+		if (single) {
+			for (int row : rows) {
+				for (int column : columns) {
+					fits &= !isInput(column) || put(row, column, lines[0], cells, shapes);
+				}
+			}
+			fits &= Arrays.stream(columns).anyMatch(this::isInput);
+		}
+		for (int i = 0; i < lines.length && !single && fits; i++) {
+			String[] parts = lines[i].split("\t", -1);
+			for (int j = 0; j < parts.length && fits; j++) {
+				fits = rows[0] + i < model.getRowCount() && put(rows[0] + i, columns[0] + j, parts[j], cells, shapes);
+			}
+		}
+		if (fits) {
+			tell(cases.with(cells, shapes), null);
+		} else {
+			listener.pasteRefused(DistributionPanel.word("casesPasteRefused"));
+		}
+	}
+
+	private boolean put(int row, int column, String text, Map<Integer, Map<Field, String>> cells, Map<Integer, Shape> shapes) {
+		int which = shown[first + row];
+		if (column < parents()) {
+			return cases.getState(which, column).equals(text.trim());
+		}
+		if (column == parents()) {
+			shapes.put(which, shape(text.trim()));
+			return shapes.get(which) != null;
+		}
+		if (isInput(column)) {
+			cells.computeIfAbsent(which, each -> new EnumMap<Field, String>(Field.class)).put(fieldOf(column), text);
+			return true;
+		}
+		return false;
+	}
+
+	/** A list above the column of each node, with all its states and <i>All</i>. */
+	private final class Filters extends JPanel {
+		private static final long serialVersionUID = 1L;
+
+		private final transient List<JComboBox<String>> lists = new ArrayList<JComboBox<String>>();
+
+		Filters() {
+			super(null);
+		}
+
+		void build() {
+			removeAll();
+			lists.clear();
+			for (int i = 0; i < parents(); i++) {
+				Parent parent = cases.getParents().get(i);
+				JComboBox<String> list = new JComboBox<String>();
+				list.addItem(DistributionPanel.word("casesAll"));
+				parent.getStates().forEach(list::addItem);
+				list.setName("casesFilter" + i);
+				list.getAccessibleContext().setAccessibleName(parent.getName());
+				list.addActionListener(e -> {
+					commit();
+					first = 0;
+					showRows();
+				});
+				lists.add(list);
+				add(list);
+			}
+			revalidate();
+		}
+
+		boolean lets(int which) {
+			for (int i = 0; i < lists.size(); i++) {
+				int chosen = lists.get(i).getSelectedIndex();
+				if (chosen > 0 && !cases.getParents().get(i).getStates().get(chosen - 1).equals(cases.getState(which, i))) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			int high = lists.isEmpty() ? 0 : lists.get(0).getPreferredSize().height + UIScale.scale(8);
+			return new Dimension(table.getColumnModel().getTotalColumnWidth(), high);
+		}
+
+		@Override
+		public void doLayout() {
+			int space = UIScale.scale(4);
+			for (int i = 0; i < lists.size() && i < table.getColumnCount(); i++) {
+				Rectangle column = table.getTableHeader().getHeaderRect(i);
+				lists.get(i).setBounds(column.x + space, space, column.width - 2 * space, getHeight() - 2 * space);
+			}
+		}
+	}
+
+	/** Draws a cell: a state that is the same as above is quiet, what is wrong has an outline, and the last column has the curve. */
+	private final class CellRenderer extends DefaultTableCellRenderer {
+		private static final long serialVersionUID = 1L;
+
+		private int row;
+		private int column;
+		private boolean focused;
+		private boolean wrong;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable of, Object value, boolean selected, boolean focus, int row, int column) {
+			super.getTableCellRendererComponent(of, value, selected, focus, row, column);
+			this.row = row;
+			this.column = column;
+			this.focused = focus && selected;
+			CanvasPalette palette = CanvasPalette.current();
+			Mistake mistake = mistake();
+			wrong = mistake != null;
+			putClientProperty("html.disable", Boolean.TRUE); // a name is no page
+			setText(value.toString());
+			setBackground(CptTableStyle.cellBackground(palette, column < parents(), wrong, selected, false, false));
+			setForeground(column < parents() && isAsAbove() ? palette.mutedText() : palette.text());
+			setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(10), 0, UIScale.scale(column == parents() ? 20 : 6)));
+			Curve curve = column == parents() + 3 ? curve() : null;
+			setToolTipText(wrong ? DistributionPanel.text(mistake)
+					: curve != null ? GraphPane.text("curveAverage", average(curve)) : value.toString().isEmpty() ? null : value.toString());
+			getAccessibleContext().setAccessibleName(curve == null ? value.toString() : getToolTipText());
+			return this;
+		}
+
+		private Mistake mistake() {
+			Field field = fieldOf(column);
+			return field == null ? null : mistakes.getOrDefault(cases.getLine(shown[first + row]), Collections.<Mistake>emptyList()).stream()
+					.filter(each -> each.getField() == field).findFirst().orElse(null);
+		}
+
+		private boolean isAsAbove() {
+			if (row == 0) {
+				return false;
+			}
+			for (int i = 0; i <= column; i++) {
+				if (!cell(row, i).equals(cell(row - 1, i))) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private Curve curve() {
+			int which = shown[first + row];
+			return used == null || used.getCaseCount() != cases.getCaseCount() ? null : curveOf.get(used.getLine(which));
+		}
+
+		/** Three digits are as much as the small picture shows. */
+		private String average(Curve curve) {
+			return used.getLines().write(new java.math.BigDecimal(curve.getAverage()).round(new java.math.MathContext(3)).doubleValue());
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			CanvasPalette palette = CanvasPalette.current();
+			g.setColor(palette.divider());
+			g.fillRect(0, getHeight() - 1, getWidth(), 1);
+			if (row > 0 && parents() > 1 && !cell(row, 0).equals(cell(row - 1, 0))) { // the cases of the next state
+				g.setColor(palette.nodeBorder());
+				g.fillRect(0, 0, getWidth(), 1);
+			}
+			if (column < parents() && column == parents() - 1) {
+				g.setColor(palette.nodeBorder());
+				g.fillRect(getWidth() - 1, 0, 1, getHeight());
+			}
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			Curve curve = column == parents() + 3 ? curve() : null;
+			if (curve != null) {
+				paint(g2, curve, palette);
+			} else if (column == parents()) {
+				DistributionPanel.paintArrow(g2, this);
+			}
+			if (wrong || focused) {
+				Color colour = wrong ? palette.warning() : palette.accent();
+				g2.setColor(colour);
+				g2.setStroke(new BasicStroke(UIScale.scale(1.5f)));
+				g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 4, UIScale.scale(4), UIScale.scale(4));
+			}
+			g2.dispose();
+		}
+
+		private void paint(Graphics2D g2, Curve curve, CanvasPalette palette) {
+			double[][] at = curves.getPoints(curve, POINTS);
+			int side = UIScale.scale(10);
+			double size = curves.getHigh() - curves.getLow();
+			double wide = getWidth() - 2 * side;
+			int bottom = getHeight() - UIScale.scale(5);
+			int high = bottom - UIScale.scale(4);
+			Path2D.Double path = new Path2D.Double();
+			path.moveTo(side, bottom);
+			for (int i = 0; i < at[0].length; i++) {
+				path.lineTo(side + (size > 0 ? (at[0][i] - curves.getLow()) / size : 0.5) * wide, bottom - at[1][i] * high);
+			}
+			path.lineTo(side + wide, bottom);
+			g2.setColor(palette.accent());
+			g2.setComposite(AlphaComposite.SrcOver.derive(0.18f));
+			g2.fill(path);
+			g2.setComposite(AlphaComposite.SrcOver);
+			g2.setStroke(new BasicStroke(UIScale.scale(1.5f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+			g2.draw(path);
+		}
+	}
+}

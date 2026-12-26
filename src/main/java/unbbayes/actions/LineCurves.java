@@ -66,9 +66,12 @@ public final class LineCurves {
 	private final double low;
 	private final double high;
 	private final boolean whole;
+	/** how high the highest curve is, at so many points; found when it is needed */
+	private double top = -1;
+	private int topOf;
 
 	/** @param current the line that must have its curve, or -1 */
-	private LineCurves(List<Curve> all, double[] ends, int last, boolean whole, int current) {
+	private LineCurves(List<Curve> all, double[] ends, int last, boolean whole, int current, int most) {
 		this.all = all;
 		this.ends = ends;
 		this.last = last;
@@ -77,7 +80,7 @@ public final class LineCurves {
 		for (int i = all.size() - 1; i >= 0; i--) { // the first others stay
 			long others = chosen.stream().filter(each -> each.line != last).count();
 			int line = all.get(i).line;
-			if (others > MOST - 1 && line != last && line != current) {
+			if (others > most - 1 && line != last && line != current) {
 				chosen.remove(all.get(i));
 			}
 		}
@@ -96,7 +99,12 @@ public final class LineCurves {
 	 * @return the curves to show for that line
 	 */
 	public LineCurves at(int current) {
-		return new LineCurves(all, ends, last, whole, current);
+		return new LineCurves(all, ends, last, whole, current, MOST);
+	}
+
+	/** @return the curves of all lines that are used, for pictures of one each */
+	public LineCurves everyLine() {
+		return new LineCurves(all, ends, last, whole, -1, Integer.MAX_VALUE);
 	}
 
 	/** @return the curves of these lines, which are the ones of this node, at the averages of its parents; null as below */
@@ -134,7 +142,7 @@ public final class LineCurves {
 				curves.add(new Curve(line, values, same, others));
 			}
 		}
-		return curves.isEmpty() ? null : new LineCurves(curves, lines.getEnds(), lines.getLineCount() - 1, lines.isWhole(), -1);
+		return curves.isEmpty() ? null : new LineCurves(curves, lines.getEnds(), lines.getLineCount() - 1, lines.isWhole(), -1, MOST);
 	}
 
 	/** From the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards, inside the scale. */
@@ -191,13 +199,11 @@ public final class LineCurves {
 	 * @return for this curve, the values and the height at each: 1 is the top of the highest curve
 	 */
 	public double[][] getPoints(Curve curve, int count) {
-		double top = 0;
-		double[][] points = null;
-		for (Curve each : curves) {
-			double[][] found = points(each, count);
-			top = Math.max(top, Arrays.stream(found[1]).max().getAsDouble());
-			points = each == curve ? found : points;
+		if (top < 0 || topOf != count) {
+			top = curves.stream().mapToDouble(each -> Arrays.stream(points(each, count)[1]).max().getAsDouble()).max().getAsDouble();
+			topOf = count;
 		}
+		double[][] points = points(curve, count);
 		for (int i = 0; i < points[1].length && top > 0; i++) {
 			points[1][i] /= top;
 		}

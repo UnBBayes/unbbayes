@@ -1171,6 +1171,10 @@ public class UnBBayesFrame extends JFrame {
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
 	void saveSelectedWindow(boolean saveAs) {
 		JInternalFrame selected = desktop.getSelectedFrame();
+		if (selected instanceof CasesWindow) {
+			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
+			selected = desktop.getSelectedFrame();
+		}
 		if (!(selected instanceof UnBBayesModule)) {
 			Debug.println(this.getClass(), "No focused window to save.");
 			return;
