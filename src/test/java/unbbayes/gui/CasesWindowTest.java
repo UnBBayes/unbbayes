@@ -63,7 +63,6 @@ public class CasesWindowTest {
 
 	@Before
 	public void build() throws Throwable {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() throws Throwable {
 				FlatLightLaf.setup();
@@ -78,7 +77,6 @@ public class CasesWindowTest {
 
 	@After
 	public void close() throws Throwable {
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		EdtTestSupport.disposeAndSettle(window);
 	}
 

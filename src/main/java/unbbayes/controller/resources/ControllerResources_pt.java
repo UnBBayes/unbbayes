@@ -64,7 +64,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"statusLoadingKB","Carregando base de conhecimento..."},
 		{"statusSavingKB","Salvando base de conhecimento..."},
 		{"statusGeneratingSSBN","Gerando SSBN..."},
-		{"statusReady","Ready"},		
+		{"statusReady","Pronto"},		
 		
 		//MainController
 		{"NewPNName","Nova BN"},

@@ -40,6 +40,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
@@ -53,12 +54,6 @@ import unbbayes.util.Debug;
  * #2804, docs/design/numeric-nodes.md). It decides what is asked, refused and recorded; {@link DistributionPanel} only shows.
  */
 class NumberEditing {
-
-	/**
-	 * System property that shows <i>Values</i> beside a node's name: {@code -Dunbbayes.numeric.edit=true}. It is off until cards,
-	 * beliefs and evidence can show a number too (the fourth piece in the design's plan).
-	 */
-	static final String ENABLED_PROPERTY = "unbbayes.numeric.edit";
 
 	/** More states than this are counted in the question, not named. */
 	private static final int NAMED_STATES = 5;
@@ -136,10 +131,6 @@ class NumberEditing {
 		});
 	}
 
-	static boolean isEnabled() {
-		return Boolean.getBoolean(ENABLED_PROPERTY);
-	}
-
 	/** @return the choice <i>States</i> or <i>A number</i>, for the bar with the node's name */
 	ViewSwitch getValues() {
 		return values;
@@ -150,12 +141,18 @@ class NumberEditing {
 		this.question = other;
 	}
 
-	/** @return whether this window can change what this node's values are: a chance node of an ordinary network */
+	/**
+	 * @return whether this window can change what this node's values are: a chance node of an ordinary network. A plug-in's node has a
+	 * panel of its own, which knows nothing of a distribution, so it keeps its states.
+	 */
 	private boolean isFor(Node candidate) {
+		return candidate instanceof ProbabilisticNode && !(candidate instanceof IPluginNode) && candidate.getType() == Node.PROBABILISTIC_NODE_TYPE && canChangeNumbers();
+	}
+
+	/** @return whether this is the window of an ordinary network: the canvases of MEBN fragments and OOBN classes have their own rules */
+	private boolean canChangeNumbers() {
 		GraphPane canvas = window.getGraphPane();
-		// the canvases of MEBN fragments and OOBN classes have their own rules
-		return isEnabled() && candidate instanceof ProbabilisticNode && candidate.getType() == Node.PROBABILISTIC_NODE_TYPE
-				&& canvas != null && canvas.getClass() == GraphPane.class && network() != null;
+		return canvas != null && canvas.getClass() == GraphPane.class && network() != null;
 	}
 
 	private Network network() {
@@ -283,6 +280,11 @@ class NumberEditing {
 			@Override
 			public void stateRenamed(int state, String name) {
 				NumberEditing.this.stateRenamed(shown, state, name);
+			}
+
+			@Override
+			public void arranged() {
+				SwingUtilities.invokeLater(window.getNetWindowEdition()::makeRoom); // when the new fields have their texts
 			}
 		});
 		lineWays = NumericNodes.isNumber(shown) ? null : ways(shown, false);
@@ -767,7 +769,7 @@ class NumberEditing {
 	/** As the constructor of {@link Below} says; null if this window can't change numbers. */
 	Below below(Map<ProbabilisticNode, NumericPart> changed, Node other, UnaryOperator<CaseLines> renaming,
 			Map<Node, List<String>> statesBefore) {
-		return isEnabled() && network() != null ? new Below(changed, other, renaming, statesBefore) : null;
+		return canChangeNumbers() ? new Below(changed, other, renaming, statesBefore) : null;
 	}
 
 	// ---- the ways to say the chances of a node with states
