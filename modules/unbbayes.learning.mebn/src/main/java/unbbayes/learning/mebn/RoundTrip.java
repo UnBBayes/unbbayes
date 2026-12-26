@@ -604,7 +604,7 @@ public final class RoundTrip {
 
 	/**
 	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. UnBBayes reads such
-	 * a relation as UNKNOWN and sums over the entities it could point to; the learner has no such case (a key is never null in its data, #2118),
+	 * a relation as UNKNOWN and sums over the entities it could point to, except in an ANY or MODE over a hub's rows (#4050); the learner has no such case (a key is never null in its data, #2118),
 	 * so the answer is the open-world one, not the learner's. The query still runs.
 	 */
 	static final int MAX_RELATION_WARNINGS = 10;
@@ -632,9 +632,9 @@ public final class RoundTrip {
 					}
 				}
 				if (!seen && ++missing <= MAX_RELATION_WARNINGS) {
-					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: UnBBayes reads it as unknown "
-							+ "(it sums over every entity it could point to), not as 'none'; the learner's data has no null keys, so this answer is not "
-							+ "the learner's (#2118)");
+					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: 'any' and the most common value of "
+							+ "related rows count as no related row in a file exported since 0.4.0 (#4050), and UnBBayes reads anything else over it as unknown "
+							+ "(it sums over every entity it could point to); the learner's data has no null keys, so this answer is not the learner's (#2118)");
 				}
 			}
 		}
