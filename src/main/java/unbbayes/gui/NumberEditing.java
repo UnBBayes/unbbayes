@@ -16,6 +16,7 @@ import javax.swing.JOptionPane;
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.CaseLines.Field;
 import unbbayes.actions.CaseLines.Parent;
+import unbbayes.actions.LineCurves;
 import unbbayes.actions.NumberOrStates;
 import unbbayes.actions.NumericNodes;
 import unbbayes.prs.Graph;
@@ -180,7 +181,7 @@ class NumberEditing {
 	/** @return the fields for the node of {@link #setNode}, which must be {@link #isEditable} */
 	JComponent buildPanel() {
 		final Node shown = node;
-		panel = new DistributionPanel(shown::getName, (lines, field) -> changed(shown, lines, field));
+		panel = new DistributionPanel(shown::getName, window.getWidth(), (lines, field) -> changed(shown, lines, field));
 		CaseLines lines = linesOf(shown);
 		Draft draft = drafts.get(shown);
 		if (draft != null && draft.instead.equals(lines)) {
@@ -191,6 +192,7 @@ class NumberEditing {
 			following = madeHere.contains(shown) && !confirmed.contains(shown) && lines.hasStartingNumbers();
 			panel.show(lines, following, null);
 		}
+		panel.showCurves(LineCurves.of(lines, shown), lines);
 		return panel;
 	}
 
@@ -232,6 +234,8 @@ class NumberEditing {
 		}
 		if (panel != null && node == changed) {
 			panel.show(lines, following, refusal);
+			CaseLines used = linesOf(changed); // of wrong text there is no picture
+			panel.showCurves(LineCurves.of(used, changed), used);
 		}
 	}
 

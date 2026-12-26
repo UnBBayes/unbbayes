@@ -7,8 +7,25 @@ on:
     paths:
       - 'python/mebn-learning/bridge/**'
       - 'python/mebn-learning/src/**'
-      - 'python/mebn-learning/tests/test_h9_forms_java.py'
+      # What the tests of this build read. When one reads a file that isn't here, the build fails and names it (tools/ci/repo_reads.py, #3992).
+      - 'python/mebn-learning/tests/test_*_java.py'
+      - 'python/mebn-learning/tests/test_build_plugin_zip.py'
+      - 'python/mebn-learning/tests/test_compare.py'
       - 'python/mebn-learning/tests/test_mtheory_cli.py'
+      - 'python/mebn-learning/tests/conftest.py'
+      - 'python/mebn-learning/tests/test_ask_page.py'  # test_ask_java.py takes helpers from this one and the next three files
+      - 'python/mebn-learning/tests/test_given.py'
+      - 'python/mebn-learning/tests/test_learn_data.py'  # also test_tutorial_own_data.py
+      - 'python/mebn-learning/tests/test_near.py'
+      - 'python/mebn-learning/tests/test_tutorial_own_data.py'  # test_tutorial_own_data_java.py, as the two pages and the examples
+      - 'docs/tutorials/mebn-learning-own-data.md'
+      - 'docs/pt/mebn-learning-seus-dados.md'
+      - 'python/mebn-learning/examples/**'  # and the first use of the built jar
+      - 'examples/mebn/VehicleIdentification/**'  # test_e2e_java.py, as the next
+      - 'examples/mebn/CGU/FraudInPublicProcurement-v04.*'  # only Java reads it
+      - 'python/mebn-learning/docs/evidence/design-0.3.0-pictures/**'  # test_ask_java.py
+      - 'python/mebn-learning/docs/release-*.md'  # test_build_plugin_zip.py
+      - 'tools/ci/repo_reads.py'
       - 'src/test/java/unbbayes/tools/PluginLoadCheck.java'
       - 'python/mebn-learning/pyproject.toml'
       - 'modules/unbbayes.learning.mebn/**'

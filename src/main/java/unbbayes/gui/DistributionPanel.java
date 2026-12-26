@@ -13,10 +13,13 @@ import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
@@ -32,6 +35,7 @@ import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
 import javax.swing.InputMap;
@@ -51,6 +55,7 @@ import javax.swing.UIManager;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.CaseLines;
+import unbbayes.actions.LineCurves;
 import unbbayes.actions.CaseLines.Condition;
 import unbbayes.actions.CaseLines.Field;
 import unbbayes.actions.CaseLines.Mistake;
@@ -58,6 +63,7 @@ import unbbayes.actions.CaseLines.Parent;
 import unbbayes.actions.CaseLines.Problem;
 import unbbayes.actions.CaseLines.Shape;
 import unbbayes.actions.CaseLines.Use;
+import unbbayes.actions.LineCurves.Curve;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.bn.numeric.DistributionLine.Relation;
 
@@ -114,6 +120,11 @@ class DistributionPanel extends JPanel {
 	private final JLabel secondHeader = new JLabel();
 	private final JLabel usedHeader = new JLabel(resource.getString("distributionUsedFor"));
 	private final JButton add = link("addCase", "distributionAdd");
+	private final CurvePicture curves = new CurvePicture();
+	private final JLabel curvesAt = quiet("curvesAt");
+	private final JLabel curvesSome = quiet("curvesSome");
+	private final JLabel curvesPart = quiet("curvesPart");
+	private final JPanel curvesBox = new JPanel();
 	private final Grid grid = new Grid();
 	private transient ConditionEditor editor;
 	private transient CaseLines lines;
@@ -123,10 +134,19 @@ class DistributionPanel extends JPanel {
 	private String refusal;
 	private boolean filling;
 	private boolean closed;
+	/** the curves of the lines that the network uses, or null */
+	private transient LineCurves found;
+	private transient CaseLines used;
+	/** the width that the scale, the lines and the picture have */
+	private int room;
 
-	/** @param owner gives the name of the node, for the sentences; it can change */
-	DistributionPanel(Supplier<String> owner, Listener listener) {
+	/**
+	 * @param owner gives the name of the node, for the sentences; it can change
+	 * @param width about how wide the panel will be
+	 */
+	DistributionPanel(Supplier<String> owner, int width, Listener listener) {
 		super(new BorderLayout());
+		this.room = width;
 		this.owner = owner;
 		this.listener = listener;
 		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST, Field.UNIT }) {
@@ -156,7 +176,20 @@ class DistributionPanel extends JPanel {
 		rest.weightx = 1;
 		top.add(new JLabel(), rest);
 		add(top, BorderLayout.PAGE_START);
+		curves.setName("curves");
+		curvesBox.setLayout(new BoxLayout(curvesBox, BoxLayout.PAGE_AXIS));
+		for (JComponent each : new JComponent[] { curves, curvesAt, curvesSome, curvesPart }) {
+			each.setAlignmentX(CENTER_ALIGNMENT);
+			curvesBox.add(each);
+		}
 		JScrollPane scroll = new JScrollPane(grid);
+		scroll.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent e) {
+				room = scroll.getWidth() - scroll.getVerticalScrollBar().getPreferredSize().width;
+				grid.arrange(room);
+			}
+		});
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(16));
 		add(scroll, BorderLayout.CENTER);
@@ -304,7 +337,10 @@ class DistributionPanel extends JPanel {
 		FocusAdapter focus = new FocusAdapter() {
 			@Override
 			public void focusGained(FocusEvent e) {
-				current = line;
+				if (current != line) {
+					current = line;
+					showPicture(); // the places stay, so that nothing moves under the mouse
+				}
 				showSentences();
 				showWhole(e.getComponent());
 			}
@@ -395,8 +431,56 @@ class DistributionPanel extends JPanel {
 			super(new GridBagLayout());
 		}
 
-		void build() {
-			removeAll();
+		/** Whether the scale is a row above the lines, and whether the picture is below them: what a narrow window needs. */
+		private boolean stacked;
+		private boolean pictureBelow;
+		private JPanel right;
+		/** how wide the scale is beside the lines */
+		private int scaleWidth;
+		/** how wide it is as a row above them */
+		private int rowWidth;
+
+		/** Finds the places for this width, and builds the grid again if they are others. */
+		void arrange(int width) {
+			boolean stackedBefore = stacked;
+			boolean belowBefore = pictureBelow;
+			find(width);
+			if (stacked != stackedBefore || pictureBelow != belowBefore) {
+				Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+				boolean here = focused != null && SwingUtilities.isDescendingFrom(focused, this);
+				build();
+				showTips();
+				if (here) {
+					focused.requestFocusInWindow();
+				}
+			}
+		}
+
+		private void find(int width) {
+			setPictureBelow(false); // as it is measured
+			int between = UIScale.scale(20);
+			int picture = curves.isVisible() ? curvesBox.getPreferredSize().width + between : 0;
+			int middle = right.getPreferredSize().width;
+			boolean beside = scaleWidth + between + middle <= width;
+			boolean all = scaleWidth + between + middle + picture <= width;
+			pictureBelow = !all && Math.max(rowWidth, middle) + picture > width;
+			stacked = !all && !(pictureBelow && beside);
+			setPictureBelow(pictureBelow);
+		}
+
+		/** Below the lines, the picture has its names to its right and its sentences under its start. */
+		private void setPictureBelow(boolean below) {
+			curves.setNamesBeside(below);
+			for (Component each : curvesBox.getComponents()) {
+				((JComponent) each).setAlignmentX(below ? LEFT_ALIGNMENT : CENTER_ALIGNMENT);
+				if (each != curves) {
+					((JComponent) each).setBorder(below ? BorderFactory.createEmptyBorder(0, UIScale.scale(14), 0, 0) : null);
+				}
+			}
+			curvesBox.invalidate();
+		}
+
+		private JPanel left(boolean row) {
 			JPanel left = new JPanel(new GridBagLayout());
 			int column = 0;
 			for (Map.Entry<Field, JTextField> each : scale.entrySet()) {
@@ -404,13 +488,53 @@ class DistributionPanel extends JPanel {
 						: each.getKey() == Field.HIGHEST ? "numberHighest" : "numberUnit"));
 				label.setLabelFor(each.getValue());
 				put(left, label, column, 0, 1, 8);
-				put(left, each.getValue(), column++, 1, 1, 8);
+				column += row ? 1 : 0;
+				put(left, each.getValue(), column++, row ? 0 : 1, 1, row ? 2 : 8);
 			}
 			JPanel box = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0)); // its text lines up with the fields
 			box.add(whole);
-			put(left, new JLabel(word("numberEmptyEnds")), 0, 2, 3, 8);
-			put(left, box, 0, 3, 3, 8);
+			if (row) {
+				put(left, box, column, 0, 1, 8);
+			} else {
+				put(left, new JLabel(word("numberEmptyEnds")), 0, 2, 3, 8);
+				put(left, box, 0, 3, 3, 8);
+			}
+			return left;
+		}
 
+		void build() {
+			removeAll();
+			rowWidth = left(true).getPreferredSize().width;
+			scaleWidth = left(false).getPreferredSize().width;
+			right = right();
+			find(room);
+			JPanel left = left(stacked);
+			GridBagConstraints place = new GridBagConstraints(); // everything stays at the top and at the start
+			place.anchor = GridBagConstraints.FIRST_LINE_START;
+			place.gridx = 0;
+			place.gridy = 0;
+			add(left, place);
+			place.gridx = stacked ? 0 : 1;
+			place.gridy = stacked ? 1 : 0;
+			Insets apart = new Insets(0, UIScale.scale(20), 0, 0); // the scale, the lines and the picture stand apart
+			place.insets = stacked ? new Insets(0, 0, 0, 0) : apart;
+			add(right, place);
+			place.insets = pictureBelow ? place.insets : apart;
+			place.gridx += pictureBelow ? 0 : 1;
+			place.gridy = pictureBelow ? 2 : 0;
+			place.gridheight = pictureBelow ? 1 : 2; // it starts beside the scale, also where that is a row of its own
+			add(curvesBox, place);
+			place.gridheight = 1;
+			place.weightx = 1;
+			place.weighty = 1;
+			place.gridy = 3;
+			place.gridx = 3;
+			add(new JLabel(), place);
+			revalidate();
+			repaint();
+		}
+
+		private JPanel right() {
 			JPanel right = new JPanel(new GridBagLayout());
 			boolean several = rows.size() > 1;
 			if (several) {
@@ -441,19 +565,7 @@ class DistributionPanel extends JPanel {
 			int y = rows.size() + 1;
 			put(right, add, 0, y, 7, 4);
 			put(right, hint, 0, y + 1, 7, 8);
-
-			GridBagConstraints place = new GridBagConstraints(); // everything stays at the top and at the start
-			place.anchor = GridBagConstraints.FIRST_LINE_START;
-			add(left, place);
-			place.insets = new Insets(0, 20, 0, 0); // the scale and the distribution stand apart
-			add(right, place);
-			place.weightx = 1;
-			place.weighty = 1;
-			place.gridy = 1;
-			place.gridx = 2;
-			add(new JLabel(), place);
-			revalidate();
-			repaint();
+			return right;
 		}
 
 		void showTarget(int line) {
@@ -499,6 +611,7 @@ class DistributionPanel extends JPanel {
 		if (moved != lines) {
 			changed(moved, null);
 			current = to;
+			showPicture();
 			rows.get(to).when.requestFocusInWindow();
 			showSentences();
 		}
@@ -614,7 +727,19 @@ class DistributionPanel extends JPanel {
 		String use = mistakes.isEmpty() ? null : mistakes.get(0).getUse();
 		correct.setVisible(use != null);
 		correct.setText(use == null ? "" : GraphPane.text("distributionUse", use));
+		showTips();
 		showSentences();
+	}
+
+	/** Says that an end can be left empty where the row has no room for that sentence; a mistake comes first. */
+	private void showTips() {
+		String tip = word("numberEmptyEnds");
+		for (Field field : new Field[] { Field.LOWEST, Field.HIGHEST }) {
+			String now = scale.get(field).getToolTipText();
+			if (now == null || now.equals(tip)) {
+				scale.get(field).setToolTipText(grid.stacked ? tip : null);
+			}
+		}
 	}
 
 	private JComponent part(int line, Field field) {
@@ -662,6 +787,52 @@ class DistributionPanel extends JPanel {
 	JComponent getWrongField() {
 		List<Mistake> mistakes = lines.getMistakes();
 		return mistakes.isEmpty() ? rows.get(0).fields.get(Field.FIRST) : part(mistakes.get(0).getLine(), mistakes.get(0).getField());
+	}
+
+	/** @param shown the curves of the lines that the network uses, or null if there are none */
+	void showCurves(LineCurves shown, CaseLines used) {
+		this.found = shown;
+		this.used = used;
+		showPicture();
+		grid.arrange(room);
+	}
+
+	/** The line that the user is in has its curve. */
+	private void showPicture() {
+		if (used == null) {
+			return;
+		}
+		LineCurves shown = found == null ? null : found.at(used.getLineCount() == rows.size() ? current : -1);
+		List<String> names = new ArrayList<String>();
+		if (shown != null && used.getLineCount() > 1) {
+			for (Curve each : shown.getCurves()) {
+				String name = each.getLine() == used.getLineCount() - 1 ? word("distributionOtherwise") : words(used, each.getLine());
+				names.add(each.getOtherValues().isEmpty() ? name : name + " (" + values(used, each.getOtherValues()) + ")");
+			}
+		}
+		curves.show(shown, names, used.getLineCount() - 1, used::write);
+		curvesBox.setVisible(shown != null);
+		String at = shown == null || shown.getValues().isEmpty() ? " " : GraphPane.text("curveWhen", values(used, shown.getValues()));
+		String unit = used.getText(Field.UNIT).isEmpty() ? "" : " " + used.getText(Field.UNIT);
+		String some = shown != null && shown.getCurves().size() < used.getLineCount()
+				? GraphPane.text("curveSome", shown.getCurves().size(), used.getLineCount()) : "";
+		String part = shown == null || shown.isEverything() ? ""
+				: GraphPane.text("curvePart", used.write(shown.getLow()), used.write(shown.getHigh()) + unit);
+		curvesAt.setText(at);
+		curvesAt.setVisible(!at.equals(" "));
+		curvesSome.setText(some);
+		curvesSome.setVisible(!some.isEmpty());
+		curvesPart.setText(part);
+		curvesPart.setVisible(!part.isEmpty());
+	}
+
+	private static String values(CaseLines used, Map<String, Double> values) {
+		List<String> texts = new ArrayList<String>();
+		values.forEach((name, value) -> {
+			String unit = used.getParents().stream().filter(each -> each.getName().equals(name)).map(Parent::getUnit).findFirst().orElse("");
+			texts.add(GraphPane.text("curveIs", name, used.write(value) + (unit.isEmpty() ? "" : " " + unit)));
+		});
+		return String.join(", ", texts);
 	}
 
 	/** The colours of a mistake belong to the theme. */
@@ -752,6 +923,10 @@ class DistributionPanel extends JPanel {
 
 	/** @return the conditions of a line, in words: Type = press and Load below 50 kW */
 	private String words(int line) {
+		return words(lines, line);
+	}
+
+	private static String words(CaseLines lines, int line) {
 		List<String> words = new ArrayList<String>();
 		for (Condition each : lines.getWhen(line)) {
 			String unit = lines.getParents().stream().filter(parent -> parent.getName().equals(each.getParent())).map(Parent::getUnit)

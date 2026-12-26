@@ -70,7 +70,7 @@ jobs:
       # The test that reads the module's pom.xml and plugin.xml (#3270). mebn-learning.yml doesn't start when only those change, as the cut
       # of a release and the snapshot after it do (#3237). First, since it takes seconds.
       - name: Test of the plug-in's version files
-        run: uv run pytest -q tests/test_build_plugin_zip.py
+        run: PYTHONPATH=../../tools/ci uv run pytest -p repo_reads -q tests/test_build_plugin_zip.py
 
       - name: Build the bridge jar
         env:
@@ -144,7 +144,7 @@ jobs:
           cp "$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar" "$RUNNER_TEMP/java-tests/"
           export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/java-tests/mebn-learning-bridge-$VERSION.jar"
           test -f "$MEBN_LEARNING_CLASSPATH"
-          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_imported_query_java.py tests/test_e2e_java.py tests/test_query_findings_java.py tests/test_ask_java.py tests/test_state_names_java.py tests/test_tutorial_own_data_java.py
+          PYTHONPATH=../../tools/ci uv run pytest -p repo_reads -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_imported_query_java.py tests/test_e2e_java.py tests/test_query_findings_java.py tests/test_ask_java.py tests/test_state_names_java.py tests/test_tutorial_own_data_java.py
 
       # the release folder holds the assets and nothing else: a stray file or folder would be uploaded to the release
       - name: Check the release folder holds only the assets
