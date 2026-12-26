@@ -1,7 +1,8 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
 <!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução em 2026-12-25 do branch de versão da 0.3.0, com a
-     versão 0.3.0 e um jar da ponte feito dele (núcleo 4.50.0, plug-in MEBN 1.23.1), Java 21. -->
+     versão 0.3.0 e um jar da ponte feito dele (núcleo 4.50.0, plug-in MEBN 1.23.1), Java 21. Seguido de novo em 2026-12-26 com a
+     0.4.0 (plug-in MEBN 1.25.0): os mesmos resultados. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
 MTheory cujas respostas você conhece, sorteia dados a partir dela, aprende uma nova MTheory só com os dados, salva-a

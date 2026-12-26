@@ -1,7 +1,8 @@
 # Learn an MTheory from data, end to end, without a window
 
 <!-- #2583 (E4, headless half). Outputs below: a run on 2026-12-25 of the release branch of 0.3.0, version set to
-     0.3.0, with a bridge jar built from it (core 4.50.0, MEBN plug-in 1.23.1), Java 21. -->
+     0.3.0, with a bridge jar built from it (core 4.50.0, MEBN plug-in 1.23.1), Java 21. Followed again on 2026-12-26 with
+     0.4.0 (MEBN plug-in 1.25.0): the same results. -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal, in one command. It starts from an MTheory whose
 answers you know, draws data from it, learns a new MTheory from the data alone, saves it as a file the MEBN editor
