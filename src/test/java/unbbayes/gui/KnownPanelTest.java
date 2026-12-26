@@ -33,9 +33,11 @@ import javax.swing.tree.TreePath;
 
 import org.junit.Test;
 
+import unbbayes.actions.NumberAnswer;
 import unbbayes.draw.UShape;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.BinEdges;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -145,7 +147,8 @@ public class KnownPanelTest extends NumbersInWindow {
 		assertObserved(heat, 80, 92);
 		assertEquals("Between 80 and 92 \u00b0C, the average is now 84.4 \u00b0C. It was 72.3 \u00b0C.", text("knownSentence"));
 		assertEquals("before any evidence", text("knownNote"));
-		assertEquals("For this answer, a calculation step also ends at 80 and at 92. Your network didn't change.", text("knownCloseWhy"));
+		assertEquals("why it is close comes first", "Temperature uses the value of Load in a formula. UnBBayes calculates it in 32 steps. "
+				+ "For this answer, a calculation step also ends at 80 and at 92. Your network didn't change.", text("knownCloseWhy"));
 		assertEquals("7.1%", text("knownChanceIs"));
 
 		type("knownLimit", "85");
@@ -214,7 +217,7 @@ public class KnownPanelTest extends NumbersInWindow {
 		type("knownFrom", "92");
 		type("knownTo", "80");
 		enter("knownTo");
-		assertEquals("! The first number must be the smaller one.", text("knownRefusal"));
+		assertEquals("! This isn't used. The first number must be the smaller one.", text("knownRefusal"));
 		assertObserved(heat, 88, 88);
 		assertEquals("Swap them", text("knownSwap"));
 		click("knownSwap");
@@ -317,6 +320,35 @@ public class KnownPanelTest extends NumbersInWindow {
 				System.setProperty(NumericTables.MAX_CELLS_PROPERTY, limit);
 			}
 		}
+	}
+
+	/** The picture has nothing below 250, and is even from there on. A step ends at 250 already, only to have enough of them. */
+	@Test
+	public void nothingIsDrawnOutsideTheRange() throws Throwable {
+		ProbabilisticNode orders = number("Orders", NumericType.whole(0, 500), "uniform(100, 299)", 32);
+		open();
+		assertTrue(orders.getNumericPart().getEdges().getEdges(BinEdges.Origin.AUTOMATIC).contains(250.0));
+		see(orders);
+		type("knownFrom", "250");
+		enter("knownFrom");
+		NumberAnswer shown = answer().getNumber(orders);
+		for (int i = 0; i < shown.getHeights().length; i++) {
+			double at = shown.getValues()[i];
+			assertEquals("from " + at, at >= 250 && at < 300 ? 1 : 0, shown.getHeights()[i], 1e-3);
+		}
+	}
+
+	/** Nothing uses its value, so the answer is exact, and only the ends of the evidence are there to tell. */
+	@Test
+	public void anExactAnswerSaysOnlyWhereAStepEnds() throws Throwable {
+		ProbabilisticNode alone = number("Alone", NumericType.real(0, 100), "truncate(normal(60, 15), 0, 100)", 32);
+		open();
+		see(alone);
+		assertNull(text("knownCloseWhy"));
+		type("knownFrom", "41.7");
+		enter("knownFrom");
+		assertNull(text("knownCloseTitle"));
+		assertEquals("For this answer, a calculation step also ends at 41.7. Your network didn't change.", text("knownCloseWhy"));
 	}
 
 	/** For shares that were filled in, only ends of steps can be chosen. */

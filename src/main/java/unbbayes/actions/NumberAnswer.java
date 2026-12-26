@@ -6,7 +6,9 @@ import java.math.RoundingMode;
 import java.text.DecimalFormatSymbols;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.stream.DoubleStream;
 
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.bn.numeric.NumericSummary.End;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -70,13 +72,22 @@ public final class NumberAnswer {
 	 * @param usual the part of the scale to show, from {@link #shownBy}
 	 */
 	public static NumberAnswer of(NumericSummary summary, NumericType type, double[] usual) {
+		return of(summary, type, usual, null);
+	}
+
+	/**
+	 * @param range what was observed of this number, or null. A group of whole numbers ends where the range does: else its bar would
+	 *            stand on numbers that can't be, and be too low
+	 * @see #of(NumericSummary, NumericType, double[])
+	 */
+	public static NumberAnswer of(NumericSummary summary, NumericType type, double[] usual, NumericFinding range) {
 		End[] ends = summary.between(0.9);
 		double[] shown = usual;
 		if (ends[0].getValue() < usual[0] || ends[1].getValue() > usual[1]) { // else the picture would leave out what is most likely
 			double[] now = shownBy(summary, type);
 			shown = new double[] { Math.min(usual[0], now[0]), Math.max(usual[1], now[1]) };
 		}
-		double[] at = type.isWhole() ? bars(shown) : new double[PIECES + 1];
+		double[] at = type.isWhole() ? cut(bars(shown), range) : new double[PIECES + 1];
 		double[] heights = new double[type.isWhole() ? at.length - 1 : at.length];
 		for (int i = 0; i < at.length && !type.isWhole(); i++) {
 			at[i] = i == PIECES ? shown[1] : shown[0] + (shown[1] - shown[0]) * i / PIECES;
@@ -166,6 +177,11 @@ public final class NumberAnswer {
 			at[i] = Math.min(shown[1] + 1, shown[0] + i * each);
 		}
 		return at;
+	}
+
+	private static double[] cut(double[] at, NumericFinding range) {
+		return range == null ? at : DoubleStream.concat(Arrays.stream(at), DoubleStream.of(Math.ceil(range.getLow()), Math.floor(range.getHigh()) + 1)
+				.filter(end -> end > at[0] && end < at[at.length - 1])).sorted().distinct().toArray();
 	}
 
 	private static double[] highestIsOne(double[] heights, double top) {

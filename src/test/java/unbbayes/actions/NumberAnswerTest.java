@@ -20,6 +20,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.CalculatedNumbers;
 import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -88,6 +89,29 @@ public class NumberAnswerTest {
 		assertEquals(at[1] - at[0], at[2] - at[1], 0);
 		assertTrue(at[1] - at[0] > 1);
 		assertEquals(answer.getHigh() + 1, at[at.length - 1], 0);
+	}
+
+	/** A range that begins and ends inside a group: no bar stands on a number that can't be, and none is too low because of them. */
+	@Test
+	public void aGroupEndsWhereTheRangeDoes() {
+		NumericType type = NumericType.whole(0, 500);
+		double[] usual = NumberAnswer.shownBy(summary(type, "uniform(100, 299)"), type);
+		NumericSummary summary = summary(type, "uniform(151, 252)");
+		double[] groups = NumberAnswer.of(summary, type, usual).getValues();
+		assertTrue(Arrays.binarySearch(groups, 151) < 0 && Arrays.binarySearch(groups, 253) < 0);
+
+		NumberAnswer answer = NumberAnswer.of(summary, type, usual, NumericFinding.range(151, 252));
+		double[] at = answer.getValues();
+		double[] heights = answer.getHeights();
+		double sum = 0;
+		for (int i = 0; i < heights.length; i++) {
+			assertEquals("from " + at[i], at[i] >= 151 && at[i + 1] <= 253 ? 1 : 0, heights[i], 1e-4);
+			sum += heights[i] * answer.getTop() * (at[i + 1] - at[i]);
+		}
+		assertEquals(1, sum, 1e-4);
+		assertEquals("only two more", groups.length + 2, at.length);
+		assertArrayEquals("an open end is no end", groups, NumberAnswer.of(summary, type, usual,
+				NumericFinding.range(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY)).getValues(), 0);
 	}
 
 	/** Else the card would show an empty scale. */

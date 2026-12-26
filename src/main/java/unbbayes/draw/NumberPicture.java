@@ -12,6 +12,7 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
+import java.util.stream.IntStream;
 
 import unbbayes.actions.NumberAnswer;
 import unbbayes.gui.NumberTexts;
@@ -179,7 +180,7 @@ public final class NumberPicture {
 			return;
 		}
 		boolean bars = answer.getKind() == NumberAnswer.Kind.BARS;
-		if (bars && at[1] - at[0] > 1) { // each bar is a group of numbers: they touch, so that an equal chance is one even area
+		if (bars && IntStream.range(1, at.length).anyMatch(i -> at[i] - at[i - 1] > 1)) { // each bar is a group of numbers: they touch, so that an equal chance is one even area
 			Path2D.Double area = new Path2D.Double();
 			area.moveTo(x(answer, place, at[0]), bottom);
 			for (int i = 0; i < heights.length; i++) {

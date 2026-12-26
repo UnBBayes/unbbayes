@@ -219,7 +219,7 @@ public final class WindowAnswer {
 					} else {
 						combinations += combinations(number);
 						found.put(node, NumberAnswer.of(summary, number.getNumericPart().getType(), usual(usual, number,
-								() -> NumberAnswer.shownBy(summary, number.getNumericPart().getType()))));
+								() -> NumberAnswer.shownBy(summary, number.getNumericPart().getType())), observed.get(number)));
 					}
 				}
 			}
@@ -280,6 +280,7 @@ public final class WindowAnswer {
 
 	/** One after the other on one thread, so that what a picture shows without evidence is there before the first evidence. */
 	private void calculateLater(Map<ProbabilisticNode, NumericSummary> later, Map<Node, NumberAnswer> found) {
+		Map<ProbabilisticNode, NumericFinding> ranges = observed; // it can be another one when the thread gets there
 		if (thread == null) {
 			ThreadPoolExecutor one = new ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>(), task -> {
 				Thread made = new Thread(task, "beliefs about numbers");
@@ -297,7 +298,7 @@ public final class WindowAnswer {
 		later.forEach((number, summary) -> thread.execute(() -> {
 			NumericType type = types.get(number);
 			double[] shown = usual(known, number, () -> NumberAnswer.shownBy(summary, type)); // also for an answer that is old by now: it had no evidence
-			publish(found, number, () -> NumberAnswer.of(summary, type, shown));
+			publish(found, number, () -> NumberAnswer.of(summary, type, shown, ranges.get(number)));
 		}));
 	}
 

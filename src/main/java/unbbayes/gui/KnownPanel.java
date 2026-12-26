@@ -540,7 +540,7 @@ final class KnownPanel extends JPanel {
 		double low = noFrom ? Double.NEGATIVE_INFINITY : CaseLines.read(textOf(from), locale());
 		double high = noTo ? Double.POSITIVE_INFINITY : CaseLines.read(textOf(to), locale());
 		if (low > high) {
-			say(DistributionPanel.word("numberProblem.UNIFORM_ORDER"), from, to);
+			say(DistributionPanel.word("knownOrder"), from, to);
 			swap.setVisible(true);
 			resized.run();
 			return;
@@ -685,7 +685,8 @@ final class KnownPanel extends JPanel {
 		String reason = split();
 		if (getAnswer().isApproximate(node)) {
 			about = DistributionPanel.word("knownClose");
-			reason = reason == null ? precision() : reason;
+			String close = precision(); // the ends of the evidence aren't why it is close
+			reason = close == null ? reason : reason == null ? close : close + " " + reason;
 		} else {
 			String[] loose = shown == null ? NumberTexts.looseEnds(now) : null; // else 9 of 10 isn't there
 			about = loose == null ? null : loose[0];

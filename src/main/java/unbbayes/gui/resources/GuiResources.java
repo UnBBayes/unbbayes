@@ -507,6 +507,7 @@ public class GuiResources extends ListResourceBundle {
         {"knownTo","to"},
         {"knownCounts","A value counts as its whole step."},
         {"knownCountsAs","counts as {0}"},
+        {"knownOrder","This isn't used. The first number must be the smaller one."},
         {"knownSwap","Swap them"},
         {"knownUse","Use {0}"},
         {"knownClose","\u2248 Close, not exact"},
