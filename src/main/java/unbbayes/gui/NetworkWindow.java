@@ -603,13 +603,27 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			//by young
 			graphPane.update();
 			graphPane.resizeAllToFitText();
-			if (isTableOld) {
-				isTableOld = false;
-				graphPane.refreshTablePanel();
-			}
+			bringPanelUpToDate();
 			
 			card.show(getContentPane(), "pnEditionPane");
 		}
+	}
+
+	/**
+	 * Makes the name, the description, <i>Values</i> and the table belong to one node again. While the network was compiled, a click
+	 * on another node changed only the name and the description (#4084). It is the selected node, or without one the node whose table
+	 * is there. If that is still the same, nothing is built again, so its panel stays as the user left it.
+	 */
+	private void bringPanelUpToDate() {
+		Node shown = getTableOwner();
+		Node selected = controller.getSelectedNode();
+		boolean isNew = selected != null && selected != shown && graphPane.showPanelOf(selected);
+		if (!isNew && shown == null) {
+			clearTable();
+		} else if (!isNew && (isTableOld || !shown.getName().equals(getTxtName().getText()))) {
+			graphPane.refreshTablePanel(); // another node was clicked for a while, and a click in the evidence tree gives no name
+		}
+		isTableOld = false;
 	}
 
 	/**
