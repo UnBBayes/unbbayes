@@ -112,6 +112,9 @@ class DistributionPanel extends JPanel {
 
 		/** The user typed another name for a state. */
 		void stateRenamed(int state, String name);
+
+		/** The fields have other places now, or there are more or fewer lines, so the panel may need more room. */
+		void arranged();
 	}
 
 	/** The parts of one line. */
@@ -799,6 +802,7 @@ class DistributionPanel extends JPanel {
 			add(new JLabel(), place);
 			revalidate();
 			repaint();
+			listener.arranged();
 		}
 
 		private JPanel right() {

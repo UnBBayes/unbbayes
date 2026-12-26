@@ -975,18 +975,28 @@ public class PNEditionPane extends JPanel {
 		// cpfPane.add(jspTable);
 
 		// this.centerPanel.setTopComponent(jspTable);
-		int divider = centerPanel.getDividerLocation(); // another component may move it
+		int divider = centerPanel.getDividerLocation(); // another component moves it
 		this.centerPanel.setTopComponent(cpfPane);
 
 		// ajusting divider's locationint location =
 		// table.getPreferredSize().height + centerPanel.getDividerSize() + 30;
 		if (numbers.isEditable(tableOwner)) {
-			// all fields, and at least half of the window for the network
-			int height = Math.min(cpfPane.getPreferredSize().height, Math.max(netWindow.getHeight() / 2, 0));
-			centerPanel.setDividerLocation(Math.max(height, divider));
-			centerPanel.setLastDividerLocation(Math.max(height, divider));
+			centerPanel.setDividerLocation(divider);
+			makeRoom();
 		} else {
 			this.fitCPFDividerLocationToComponent(table.getTable());
+		}
+	}
+
+	/**
+	 * Moves the divider down until all fields of the node are in view, but leaves at least half of the window to the network. It
+	 * never moves it up, so the network doesn't jump when somebody clicks from node to node.
+	 */
+	void makeRoom() {
+		if (cpfPane != null && numbers.isEditable(tableOwner)) {
+			int height = Math.max(centerPanel.getDividerLocation(), Math.min(cpfPane.getPreferredSize().height, netWindow.getHeight() / 2));
+			centerPanel.setDividerLocation(height);
+			centerPanel.setLastDividerLocation(height);
 		}
 	}
 

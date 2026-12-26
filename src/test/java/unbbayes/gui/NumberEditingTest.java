@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.stream.IntStream;
 import javax.swing.JList;
 import javax.swing.JRootPane;
@@ -36,6 +37,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.text.JTextComponent;
 import javax.swing.JViewport;
@@ -1531,6 +1533,40 @@ public class NumberEditingTest {
 		press("addCase");
 		pane.undo();
 		assertTrue(split.getDividerLocation() >= height);
+	}
+
+	/** A new line pushed the links and the picture's sentence out of view, and so did fields that found their places late. */
+	@Test
+	public void thePanelMakesRoomForItsFields() throws Exception {
+		for (int width : new int[] { 1600, 1100, 800 }) {
+			window.setSize(width, 900);
+			layOut(window);
+			load("normal(70, 5)");
+			JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, find("FIRST"));
+			split.setDividerLocation(50);
+			for (int lines = 1; lines < 4; lines++) {
+				press("addCase");
+				layOut(window);
+				handleWaiting();
+				int wanted = split.getTopComponent().getPreferredSize().height;
+				assertTrue(wanted + " at " + width, wanted > 100 && wanted < 450);
+				assertTrue(lines + " more at " + width, split.getDividerLocation() >= wanted);
+			}
+			split.setDividerLocation(440);
+			press("removeLine");
+			handleWaiting();
+			assertEquals("the network doesn't jump up", 440, split.getDividerLocation());
+			net.removeNode(net.getNode("Load"));
+		}
+	}
+
+	/** One text comes from the window, the other one from the calculation. */
+	@Test
+	public void theStatusLineHasOneWordForReady() {
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), language).getString("statusReadyLabel"),
+					ResourceBundle.getBundle(unbbayes.controller.resources.ControllerResources.class.getName(), language).getString("statusReady"));
+		}
 	}
 
 	/** The panel of a node that is shown learns about a new arc. */
