@@ -935,6 +935,8 @@ class _Checker:
     def one_of_the_same(self, dropped: set[ColumnOf]) -> None:
         """Refuse to learn the same values in two tables: the support would be split between them. Two columns that aren't part of a key
         or a link are both learned, as always."""
+        if not any(self.learned_parts(t) for t in self.db.tables):
+            return
         learned = {(t, c) for t in self.db.tables if t not in self.no_table for c in self.learnable(t)} - dropped
         learned -= {at for at, treat in self.treat.items() if treat == LEAVE_OUT}
         for a, found in self.ends.items():
