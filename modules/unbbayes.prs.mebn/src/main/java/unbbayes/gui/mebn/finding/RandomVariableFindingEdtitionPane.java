@@ -34,6 +34,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.exception.SecondFindingException;
 import unbbayes.util.Debug;
 
 /**
@@ -309,7 +310,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 										}
 										softEvidence.add(prob);
 									}
-									((SoftEvidenceEntity) state).setSoftEvidence(softEvidence);
+									// a new one: the form stays open, and the finding added before has the one of the form (#3873)
+									state = new SoftEvidenceEntity(state.getName(), softEvidence, 
+											((SoftEvidenceEntity) state).getLikelihoodExtractor());
 								} catch (Exception e2) {
 									JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
 											e2.getMessage(), 
@@ -332,6 +335,11 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
                             mebnController.createRandomVariableFinding(residentNode, arguments, state); 
 							showRandomVariableInstanceListPane(residentNode);
 						}
+					} catch (SecondFindingException e1) { // the node keeps the finding that it has (#3873)
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
+									e1.getMessage(), 
+									resource.getString("error"), 
+									JOptionPane.ERROR_MESSAGE);
 					} catch (ParcialStateException e1) {
 						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
 									resource.getString("argumentMissing"), 
