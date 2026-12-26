@@ -383,23 +383,7 @@
     "T0"
    ],
    "node": "SRDistance",
-   "marginals": [
-    1,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Nothing",
-    "OutOfRange",
-    "Phaser1Range",
-    "Phaser2Range",
-    "PulseCanonRange",
-    "TorpedoRange"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -407,23 +391,7 @@
     "T1"
    ],
    "node": "SRDistance",
-   "marginals": [
-    1,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Nothing",
-    "OutOfRange",
-    "Phaser1Range",
-    "Phaser2Range",
-    "PulseCanonRange",
-    "TorpedoRange"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -431,23 +399,7 @@
     "T0"
    ],
    "node": "SRClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    1,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "Nothing",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -455,23 +407,7 @@
     "T1"
    ],
    "node": "SRClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    1,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "Nothing",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   }
  ],
  "model": "examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",

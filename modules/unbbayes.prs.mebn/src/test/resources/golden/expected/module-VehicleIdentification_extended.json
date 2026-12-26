@@ -178,8 +178,8 @@
    "node": "WheelDetectionReport",
    "marginals": [
     0.7494354,
-    0.15112685,
-    0.09943771
+    0.15112686,
+    0.099437736
    ],
    "ssbnNodes": 13,
    "states": [
@@ -225,11 +225,11 @@
    "args": ["Rpt2"],
    "node": "ImageTypeReport",
    "marginals": [
-    0.9,
-    0.05,
-    0.05
+    0.62992775,
+    0.29324803,
+    0.07682417
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 27,
    "states": [
     "NonVehicle",
     "Tracked",
@@ -256,7 +256,7 @@
     0.8,
     0.2
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 2,
    "states": [
     "Above",
     "Side"
@@ -269,9 +269,9 @@
    ],
    "node": "ProtrusionReport",
    "marginals": [
-    0.16799629,
+    0.1679963,
     0.7698343,
-    0.06216943
+    0.062169425
    ],
    "ssbnNodes": 13,
    "states": [
@@ -455,5 +455,5 @@
  ],
  "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
  "id": "module-VehicleIdentification_extended",
- "issues": ["#2419"]
+ "issues": []
 }
