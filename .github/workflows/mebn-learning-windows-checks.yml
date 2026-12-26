@@ -14,6 +14,17 @@ env:
 
 jobs:
   checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: install
+            parts: install there learn_data ask
+          - name: tutorials
+            parts: there tutorials question columns
+          - name: windows
+            parts: there windows forced
+    name: ${{ matrix.name }}
     runs-on: windows-latest
     timeout-minutes: 150
     steps:
@@ -34,7 +45,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          gh run download 51916246026 -R "$GITHUB_REPOSITORY" -n mebn-learning-bridge-0.4.0 -D release/mebn-learning-v0.4.0
+          gh run download 51925531491 -R "$GITHUB_REPOSITORY" -n mebn-learning-bridge-0.4.0 -D release/mebn-learning-v0.4.0
           gh release download v4.52.2 -R "$GITHUB_REPOSITORY" -p unbbayes-4.52.2.zip -p SHA256SUMS.txt -D core
           gh release download mebn-v1.25.0 -R "$GITHUB_REPOSITORY" -p unbbayes.prs.mebn-1.25.0-dist.zip -p SHA256SUMS.txt -D mebn
           (cd core && sha256sum --ignore-missing -c SHA256SUMS.txt)
@@ -43,10 +54,10 @@ jobs:
       - name: The checks
         if: always()
         shell: bash
-        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.4.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" there forced
+        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.4.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" ${{ matrix.parts }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: windows-checks
+          name: windows-checks-${{ matrix.name }}
           path: ${{ runner.temp }}/out
           retention-days: 14
