@@ -3,6 +3,7 @@ package unbbayes.prs.mebn.ssbn;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -11,11 +12,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -36,6 +39,7 @@ import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Numbers;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
@@ -67,6 +71,7 @@ public final class NumberNetwork {
 	private final Map<Node, SSBNNode> numberOfHelper = new IdentityHashMap<Node, SSBNNode>();
 
 	private NumericEvidence evidence;
+	private final Set<Node> observed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** the node that the tables were made for, by the node of the question's network */
 	private final Map<Node, ProbabilisticNode> originals = new IdentityHashMap<Node, ProbabilisticNode>();
 
@@ -127,6 +132,10 @@ public final class NumberNetwork {
 		if (!isNumber(node) && numbers.isEmpty()) {
 			return false;
 		}
+		if (node.isWithoutInfluence()) {
+			setPart(node, around(((NumberEntity) node.getValue()).getValue(), node.getResident().getNumber().getType()));
+			return true;
+		}
 		ContextFatherSSBNNode link = node.getContextFatherSSBNNode();
 		if (link != null && !link.isCptGenerated()) {
 			try {
@@ -157,6 +166,16 @@ public final class NumberNetwork {
 		}
 		make(node, Lpd2Numbers.of(node));
 		return true;
+	}
+
+	/** @return a distribution of this type in which the value is possible */
+	private static String around(double value, NumericType type) {
+		return type.isWhole() ? "uniform(" + value + ", " + (value < type.getHigh() ? value + 1 : value) + ")"
+				: "truncate(normal(" + value + ", 1), " + end(type.getLow()) + ", " + end(type.getHigh()) + ")";
+	}
+
+	private static String end(double limit) {
+		return Double.isInfinite(limit) ? limit < 0 ? "-inf" : "inf" : String.valueOf(limit);
 	}
 
 	private void make(SSBNNode node, Lpd2Numbers script) throws MEBNException {
@@ -352,12 +371,13 @@ public final class NumberNetwork {
 				throw new ScriptException(text("UncertainFindingWithNumbers", finding.getResidentNode().getName()));
 			}
 			if (finding.getResidentNode().getNumber() != null) {
-				findings.put(finding.getProbNode(), NumericFinding.value(NumberFinding.valueOf(finding.getState())));
+				findings.put(finding.getProbNode(), NumericFinding.value(((NumberEntity) finding.getState()).getValue()));
 			}
 		}
 		try {
 			NumericTables.compute(network);
 			evidence = NumericEvidence.of(network, findings);
+			observed.addAll(findings.keySet());
 		} catch (TableTooLargeException e) {
 			Node node = network.getNode(e.getNodeName());
 			if (scripts.get(node) == null) {
@@ -371,7 +391,9 @@ public final class NumberNetwork {
 					throw refused(node, Lpd2Numbers.label(nodes.get(node)), e);
 				}
 			}
-			throw new ScriptException(e.getMessage());
+			throw new ScriptException(inWordsOfModel(e.getMessage()));
+		} catch (ImpossibleEvidenceException e) {
+			throw new ImpossibleEvidenceException(inWordsOfModel(e.getMessage()), e.isTooImprobable());
 		}
 		useCopy(network);
 	}
@@ -381,8 +403,19 @@ public final class NumberNetwork {
 		if (reason.startsWith(node.getName() + ": ")) {
 			reason = reason.substring(node.getName().length() + 2);
 		}
-		String message = text("NumberRefused", label, reason);
+		String message = text("NumberRefused", label, inWordsOfModel(reason));
 		return new ScriptException(scripts.get(node) == null ? message : scripts.get(node).withFindings(message));
+	}
+
+	/** @return the message with the names of the nodes in the network, such as {@code Room__R1}, as the model has them: {@code Room(R1)} */
+	private String inWordsOfModel(String message) {
+		Map<String, String> labels = new TreeMap<String, String>(Comparator.comparing(String::length).reversed().thenComparing(Comparator.naturalOrder()));
+		nodes.forEach((node, ofModel) -> labels.put(node.getName(), Lpd2Numbers.label(ofModel)));
+		numberOfHelper.forEach((node, number) -> labels.put(node.getName(), Lpd2Numbers.label(number)));
+		for (Map.Entry<String, String> each : labels.entrySet()) { // the longest first, because a name can begin with another one
+			message = message.replace(each.getKey(), each.getValue());
+		}
+		return message;
 	}
 
 	/** From now on, the network of the question is the one that the core calculates on. */
@@ -432,6 +465,16 @@ public final class NumberNetwork {
 	}
 
 	// ---- the answer
+
+	/** @return whether the value of a number in this network was observed */
+	public boolean hasObservedNumber() {
+		return !observed.isEmpty();
+	}
+
+	/** @return whether this node of {@link SSBN#getNetwork()} stands for a number that was observed; it has only two states then */
+	public boolean isObserved(Node node) {
+		return observed.contains(originals.get(node));
+	}
 
 	/** @return whether this node of {@link SSBN#getNetwork()} stands for a number */
 	public boolean isNumber(Node node) {

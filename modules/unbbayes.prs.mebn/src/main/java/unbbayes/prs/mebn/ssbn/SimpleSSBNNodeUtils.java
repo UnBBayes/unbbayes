@@ -107,6 +107,7 @@ public class SimpleSSBNNodeUtils {
 			//Finding. 
 			if(simple.isFinding()){
 				ssbnNode.setValue(simple.getState()); 
+				ssbnNode.setWithoutInfluence(simple.isWithoutInfluence());
 			}
 
 			// check if node shall use default distribution

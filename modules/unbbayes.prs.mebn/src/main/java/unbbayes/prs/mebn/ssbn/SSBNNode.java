@@ -37,6 +37,7 @@ public class SSBNNode implements INode {
 	
 	// TODO unbbayes.prs.mebn.ssbn.SimpleSSBNNode is already playing a similar role. We should join SimpleSSBNNode and SSBNNode (e.g., wrap SimpleSSBNNode within SSBNNode).
 	
+	private boolean withoutInfluence;
 	private static int count = 0; 
 	private int id; 
 	
@@ -584,6 +585,15 @@ public class SSBNNode implements INode {
 			getParents().add(parent);
 			parent.getChildren().add(this);
 		}
+	}
+
+	/** @return see {@link SimpleSSBNNode#isWithoutInfluence()} */
+	public boolean isWithoutInfluence() {
+		return withoutInfluence;
+	}
+
+	void setWithoutInfluence(boolean withoutInfluence) {
+		this.withoutInfluence = withoutInfluence;
 	}
 
 	/** Points to another node in another network that is the same as this one's, without changing either (#2595). */

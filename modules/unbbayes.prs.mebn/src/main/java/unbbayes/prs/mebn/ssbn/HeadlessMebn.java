@@ -31,7 +31,10 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
+import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -194,6 +197,11 @@ public final class HeadlessMebn {
 		private final double[] doubleMarginals;
 		private final String doubleError;
 		private final String precision;
+		private String label;
+		private String labelReason;
+		private Double average;
+		private double[] nineOfTen;
+		private double[] wideStep;
 
 		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
 				String doubleError, String precision) {
@@ -228,6 +236,37 @@ public final class HeadlessMebn {
 		/** @return why the double-precision pass gave no posterior (soft evidence, a clique too big for one array), or null */
 		public String getDoubleError() {
 			return doubleError;
+		}
+
+		/**
+		 * @return {@code exact}, or {@code approximate} if a table uses the value of a number that nobody observed, because the steps of that number
+		 *         stand for all their values; null if the network has no number (#2595)
+		 */
+		public String getLabel() {
+			return label;
+		}
+
+		/** @return why the answer is approximate, such as {@code Reading(M1) uses the value of Room(R1)}; null if it isn't */
+		public String getLabelReason() {
+			return labelReason;
+		}
+
+		/** @return the average of a number; null for a node with states, or if its table gives only the probabilities of {@code bins} */
+		public Double getAverage() {
+			return average;
+		}
+
+		/** @return two values with 9 of 10 of the probability between them, and as much below as above; null when {@link #getAverage()} is */
+		public double[] getNineOfTen() {
+			return nineOfTen == null ? null : nineOfTen.clone();
+		}
+
+		/**
+		 * @return where the step begins and ends that holds nearly all of the answer about a number, so that the answer is coarse. More steps help;
+		 *         null if no step does
+		 */
+		public double[] getWideStep() {
+			return wideStep == null ? null : wideStep.clone();
 		}
 
 		/** @return the resident node that was queried */
@@ -454,7 +493,8 @@ public final class HeadlessMebn {
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
 		 *         decimal form, unless the answer's own precision is float64 (#2792). A network with helper nodes (#2593) also has
 		 *         {@code "helperNodes":h} after {@code "nodes"}. If there are {@link #getWarnings() warnings}, {@code "warnings":[..]}
-		 *         comes before "answers"
+		 *         comes before "answers". If the network has a number (#2595), each answer also has {@code "label"} and {@code "labelReason"},
+		 *         and the answer about a number {@code "average"}, {@code "nineOfTen":[low,high]} and {@code "wideStep"}, null or two ends
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -490,6 +530,13 @@ public final class HeadlessMebn {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
 				sb.append("],\"precision\":").append(quote(a.precision));
+				if (a.label != null) {
+					sb.append(",\"label\":").append(quote(a.label)).append(",\"labelReason\":").append(a.labelReason == null ? "null" : quote(a.labelReason));
+				}
+				if (a.average != null) {
+					sb.append(",\"average\":").append(a.average).append(",\"nineOfTen\":").append(ends(a.nineOfTen)).append(",\"wideStep\":")
+							.append(ends(a.wideStep));
+				}
 				if (doublePosterior) {
 					sb.append(",\"doubleMarginals\":");
 					if (a.doubleMarginals == null) {
@@ -513,6 +560,11 @@ public final class HeadlessMebn {
 				sb.append(']');
 			}
 			return sb.append('}').toString();
+		}
+
+		/** JSON has no infinity: an open end is null. */
+		private static String ends(double[] ends) {
+			return ends == null ? "null" : "[" + (Double.isInfinite(ends[0]) ? "null" : ends[0]) + "," + (Double.isInfinite(ends[1]) ? "null" : ends[1]) + "]";
 		}
 
 		private static String quote(String s) {
@@ -1065,7 +1117,7 @@ public final class HeadlessMebn {
 					if (t instanceof FamilyTooLarge || t instanceof SSBNTableTooLargeException) {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
 					}
-					if (t instanceof ImpossibleNumbersException) {
+					if (t instanceof ImpossibleNumbersException || t instanceof ImpossibleEvidenceException) {
 						throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, t.getMessage(), t);
 					}
 				}
@@ -1362,7 +1414,10 @@ public final class HeadlessMebn {
 			throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, "The largest clique has " + largestCells + " cells ("
 					+ largest + " variables), more than the cap of " + opt.maxCells);
 		}
-		boolean findings = hasFindings(net);
+		NumberNetwork numbers = ssbn.getNumbers();
+		// the core has checked the findings then, and it can keep weights that the tables, which the pass reads, have no room for
+		boolean observed = numbers != null && numbers.hasObservedNumber();
+		boolean findings = !observed && hasFindings(net);
 		List<Answer> answers = new ArrayList<Answer>();
 		for (Question q : questions) {
 			StringBuilder name = new StringBuilder(q.node).append("__");
@@ -1383,6 +1438,11 @@ public final class HeadlessMebn {
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
 				sum += marginals[i];
 			}
+			boolean value = observed && numbers.isObserved(node);
+			if (value) { // the network has only the value and "other"
+				states = numbers.getStates(node);
+				marginals = numbers.getBeliefs(node);
+			}
 			String precision = PRECISION;
 			double[] exact = findings || !(sum > 0) ? exactOrRefuse(ssbn, net, node, q) : null;
 			if (exact != null && differs(marginals, exact)) {
@@ -1391,7 +1451,9 @@ public final class HeadlessMebn {
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
-			if (opt.doublePosterior) {
+			if (opt.doublePosterior && observed) {
+				doubleError = "a number was observed, and the double-precision pass can't read the weights of its value";
+			} else if (opt.doublePosterior) {
 				try {
 					doubleMarginals = LogPosterior.of(net, node).posterior;
 				} catch (RuntimeException e) {
@@ -1400,7 +1462,11 @@ public final class HeadlessMebn {
 					doubleError = "out of memory in the double-precision pass";
 				}
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
+			Answer answer = new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision);
+			if (numbers != null) {
+				about(answer, numbers, node);
+			}
+			answers.add(answer);
 		}
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount() - ssbn.getHelperNodes().size(),
 				ssbn.getHelperNodes().size(), largest, largestCells, totalCells, model,
@@ -1414,6 +1480,23 @@ public final class HeadlessMebn {
 			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net, ssbn.getHelperNodes()));
 		}
 		return result;
+	}
+
+	/** What the core knows about the answer, in a network with a number (#2595). */
+	private static void about(Answer answer, NumberNetwork numbers, ProbabilisticNode node) {
+		AnswerPrecision label = numbers.getPrecision(node);
+		if (numbers.isNumber(node)) {
+			NumericSummary summary = numbers.getSummary(node);
+			label = summary.getPrecision();
+			if (summary.isKnownInside()) {
+				answer.average = summary.average();
+				NumericSummary.End[] ends = summary.between(.9);
+				answer.nineOfTen = new double[] { ends[0].getValue(), ends[1].getValue() };
+				answer.wideStep = summary.getWideStep();
+			}
+		}
+		answer.label = label.isExact() ? "exact" : "approximate";
+		answer.labelReason = numbers.getReason(label);
 	}
 
 	/** The table of every probabilistic node of the network, by node name (#2012). */

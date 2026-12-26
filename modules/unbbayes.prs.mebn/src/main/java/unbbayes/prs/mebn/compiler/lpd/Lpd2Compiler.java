@@ -69,7 +69,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
-import unbbayes.prs.mebn.ssbn.NumberFinding;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
@@ -245,7 +245,7 @@ public final class Lpd2Compiler {
 
 		/** @return the number that was observed, or null */
 		Double observed() {
-			return number() == null ? null : NumberFinding.valueOf(node.getValue());
+			return number() == null ? null : node.getValue() instanceof NumberEntity ? (Double) ((NumberEntity) node.getValue()).getValue() : null;
 		}
 	}
 
@@ -820,10 +820,10 @@ public final class Lpd2Compiler {
 		for (Num value : values) {
 			value.values(valued);
 		}
-		Distribution known = (column, out) -> {
+		Filler known = (numbers, out) -> {
 			double sum = 0;
 			for (int i = 0; i < count; i++) {
-				double value = values[i].at(column);
+				double value = numbers[i];
 				Expression at = entries.get(i).value;
 				if (!(value >= 0) || !row.normalized && value > 1 + Lpd2Checker.TOLERANCE) {
 					throw wrong(at, row.normalized ? "Negative" : "NotAProbability", Lpd2Checker.number(value));
@@ -868,12 +868,17 @@ public final class Lpd2Compiler {
 		};
 	}
 
+	/** Makes the probabilities of the states from the values of the formulas. */
+	private interface Filler {
+		void fill(double[] numbers, double[] out);
+	}
+
 	/** Probabilities for the states of the node, each with a formula of its own. */
 	private abstract class Categorical implements Written {
-		private final Distribution known;
+		private final Filler known;
 		private final Num[] values;
 
-		Categorical(Distribution known, Num[] values) {
+		Categorical(Filler known, Num[] values) {
 			this.known = known;
 			this.values = values;
 		}
@@ -883,7 +888,7 @@ public final class Lpd2Compiler {
 
 		@Override
 		public final void fill(Column column, double[] out) {
-			known.fill(column, out);
+			known.fill(numbers(values, column), out);
 		}
 
 		@Override
@@ -894,13 +899,32 @@ public final class Lpd2Compiler {
 				formulas[i] = values[i].in(column);
 				all &= formulas[i].isKnown();
 			}
-			return all ? categorical(known, column) : unknown(column, formulas);
+			if (!all) {
+				return unknown(column, formulas);
+			}
+			double[] out = new double[states.length];
+			known.fill(numbers(formulas), out);
+			return categorical(out);
 		}
 	}
 
-	private String categorical(Distribution distribution, Column column) {
-		double[] out = new double[states.length];
-		distribution.fill(column, out);
+	private static double[] numbers(Num[] values, Column column) {
+		double[] out = new double[values.length];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = values[i].at(column);
+		}
+		return out;
+	}
+
+	private static double[] numbers(Formula[] values) {
+		double[] out = new double[values.length];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = values[i].value;
+		}
+		return out;
+	}
+
+	private static String categorical(double[] out) {
 		List<String> cells = new ArrayList<String>();
 		for (double each : out) {
 			cells.add(limit(each));
@@ -950,8 +974,8 @@ public final class Lpd2Compiler {
 			Expression at = arguments.get("p");
 			int yes = Arrays.asList(states).indexOf("true");
 			Num p = needed(at, scope);
-			return new Categorical((column, out) -> {
-				out[yes] = probability(at, p.at(column));
+			return new Categorical((numbers, out) -> {
+				out[yes] = probability(at, numbers[0]);
 				out[1 - yes] = 1 - out[yes];
 			}, new Num[] { p }) {
 				@Override
@@ -969,11 +993,11 @@ public final class Lpd2Compiler {
 			for (int i = 0; i < values.length; i++) {
 				values[i] = needed(items.get(i), scope);
 			}
-			return new Categorical((column, out) -> {
+			return new Categorical((numbers, out) -> {
 				double sum = 0;
 				double most = Double.NEGATIVE_INFINITY;
 				for (int i = 0; i < values.length; i++) {
-					out[i] = softmax ? values[i].at(column) : probability(items.get(i), values[i].at(column));
+					out[i] = softmax ? numbers[i] : probability(items.get(i), numbers[i]);
 					most = Math.max(most, out[i]);
 					sum += out[i];
 				}
@@ -1099,7 +1123,12 @@ public final class Lpd2Compiler {
 			throw new Stop(message("DistributionTooLong", label(), String.valueOf(MOST_WRITINGS)));
 		}
 		try {
-			return distribution instanceof Written ? ((Written) distribution).in(column) : categorical(distribution, column);
+			if (distribution instanceof Written) {
+				return ((Written) distribution).in(column);
+			}
+			double[] out = new double[states.length]; // one state
+			distribution.fill(column, out);
+			return categorical(out);
 		} catch (Undecided open) {
 			StringBuilder arms = new StringBuilder();
 			Set<String> different = new HashSet<String>();
@@ -1214,7 +1243,7 @@ public final class Lpd2Compiler {
 		}
 		if (e instanceof Negate) {
 			Num operand = (Num) expression(((Negate) e).operand, scope);
-			return new Calculated(column -> -operand.at(column), operand) {
+			return new Calculated(numbers -> -numbers[0], operand) {
 				@Override
 				String unknown(Formula[] formulas) {
 					return "(-" + formulas[0] + ")";
@@ -1272,7 +1301,7 @@ public final class Lpd2Compiler {
 		for (int i = 0; i < arguments.length; i++) {
 			arguments[i] = (Num) expression(a.args.get(i).value, scope);
 		}
-		return new Calculated(column -> finite(a, function(a.name, arguments, column)), arguments) {
+		return new Calculated(numbers -> finite(a, function(a.name, numbers)), arguments) {
 			@Override
 			String unknown(Formula[] formulas) {
 				String list = Arrays.toString(formulas);
@@ -1281,12 +1310,16 @@ public final class Lpd2Compiler {
 		};
 	}
 
+	private interface Known {
+		double of(double[] numbers);
+	}
+
 	/** A formula. Where all its parts are known, so is its value. */
 	private abstract static class Calculated implements Num {
-		private final Num known;
+		private final Known known;
 		private final Num[] operands;
 
-		Calculated(Num known, Num... operands) {
+		Calculated(Known known, Num... operands) {
 			this.known = known;
 			this.operands = operands;
 		}
@@ -1296,7 +1329,7 @@ public final class Lpd2Compiler {
 
 		@Override
 		public final double at(Column column) {
-			return known.at(column);
+			return known.of(numbers(operands, column));
 		}
 
 		@Override
@@ -1307,7 +1340,7 @@ public final class Lpd2Compiler {
 				formulas[i] = operands[i].in(column);
 				all &= formulas[i].isKnown();
 			}
-			return all ? Formula.of(known.at(column)) : Formula.of(unknown(formulas));
+			return all ? Formula.of(known.of(numbers(formulas))) : Formula.of(unknown(formulas));
 		}
 
 		@Override
@@ -1472,7 +1505,7 @@ public final class Lpd2Compiler {
 	}
 
 	private Num binary(Binary e, Num left, Num right) {
-		return new Calculated(knownBinary(e, left, right), left, right) {
+		return new Calculated(numbers -> binary(e, numbers[0], numbers[1]), left, right) {
 			@Override
 			String unknown(Formula[] formulas) {
 				return "(" + formulas[0] + " " + e.operator + " " + formulas[1] + ")";
@@ -1480,26 +1513,26 @@ public final class Lpd2Compiler {
 		};
 	}
 
-	private Num knownBinary(Binary e, Num left, Num right) {
+	private double binary(Binary e, double left, double right) {
 		switch (e.operator) {
 		case '+':
-			return column -> left.at(column) + right.at(column);
+			return left + right;
 		case '-':
-			return column -> left.at(column) - right.at(column);
+			return left - right;
 		case '*':
-			return column -> left.at(column) * right.at(column);
+			return left * right;
 		default:
-			return column -> finite(e, left.at(column) / right.at(column));
+			return finite(e, left / right);
 		}
 	}
 
-	private static double function(String name, Num[] arguments, Column column) {
-		double x = arguments[0].at(column);
+	private static double function(String name, double[] arguments) {
+		double x = arguments[0];
 		switch (name) {
 		case "min":
 		case "max":
 			for (int i = 1; i < arguments.length; i++) {
-				double next = arguments[i].at(column);
+				double next = arguments[i];
 				x = name.equals("min") ? Math.min(x, next) : Math.max(x, next);
 			}
 			return x;

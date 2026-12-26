@@ -35,6 +35,7 @@ public class SimpleSSBNNode implements INode {
 	private static int ssbnNodeCount = 0; 
 	private int id; 
 	
+	private boolean withoutInfluence;
 	private ResidentNode residentNode;
 	
 	private MFragInstance mFragInstance;
@@ -275,6 +276,15 @@ public class SimpleSSBNNode implements INode {
 		this.state = state;
 	}
 	
+	/**
+	 * Whether this node was observed and lost a parent when the network was pruned, if one of the two is a number (#2595). Then the evidence separates
+	 * all its parents from the question, or they were observed too, so its table only multiplies everything with the same number. The script
+	 * can't tell which, without the parent.
+	 */
+	boolean isWithoutInfluence() {
+		return withoutInfluence;
+	}
+
 	public boolean isFinding(){
 		return (state != null); 
 	}
@@ -520,6 +530,9 @@ public class SimpleSSBNNode implements INode {
 	 * @see unbbayes.prs.INode#removeParentNode(unbbayes.prs.INode)
 	 */
 	public void removeParentNode(INode parent) {
+		if (isFinding() && (getResidentNode().getNumber() != null || ((SimpleSSBNNode) parent).getResidentNode().getNumber() != null)) {
+			withoutInfluence = true;
+		}
 		this.parents.remove(parent);
 	}	
 	

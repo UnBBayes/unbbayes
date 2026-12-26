@@ -168,6 +168,13 @@ public class CPTForSSBNNodeGenerator {
 		}
 //		logManager.appendln("Init"); 
 		
+		if (ssbnNode.isWithoutInfluence() && ssbnNode.getResident().getNumber() == null) {
+			PotentialTable table = ssbnNode.getProbNode().getProbabilityFunction();
+			for (int i = 0; i < table.tableSize(); i++) {
+				table.setValue(i, 1f / ssbnNode.getProbNode().getStatesSize());
+			}
+			return;
+		}
 		if (numbers != null && numbers.make(ssbnNode)) {
 			return;
 		}
