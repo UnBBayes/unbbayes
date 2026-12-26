@@ -6,7 +6,6 @@ import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.text.DecimalFormat;
-import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,7 +27,6 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.UIManager;
 import javax.swing.ListModel;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.JTableHeader;
@@ -37,6 +35,7 @@ import javax.swing.table.TableModel;
 import unbbayes.evaluation.EvidenceEvaluation;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.gui.LongTaskProgressBar;
+import unbbayes.gui.SvgIcons;
 import unbbayes.gui.table.EachRowEditor;
 import unbbayes.gui.table.NumberEditor;
 import unbbayes.gui.table.NumberRenderer;
@@ -62,6 +61,9 @@ public class EvaluationPane extends JPanel {
 	/** Columns of the output table with the cost and the marginal cost. */
 	private static final int OUTPUT_COST_COLUMN = 4, OUTPUT_MARGINAL_COST_COLUMN = 5;
 	
+	/** Size of the icons before the lines about target states, that of the text. */
+	private static final int NOTE_ICON_SIZE = 16;
+	
 	/** the texts of the dialog, in the language it was created in */
 	private final ResourceBundle resource;
 	
@@ -73,7 +75,9 @@ public class EvaluationPane extends JPanel {
 	private JLabel errorLabel;
 	private JFormattedTextField errorTextField;
 	/** warns about target states that were never sampled (#69); hidden when there are none */
-	private JLabel unsampledWarningLabel;
+	private StatesNote unsampledNote;
+	/** names the target states that can't happen, which don't count in the PCC (#3846); hidden when there are none */
+	private StatesNote impossibleNote;
 	private JButton runButton;
 	private JButton cancelButton;
 	private JProgressBar progressBar;
@@ -159,13 +163,13 @@ public class EvaluationPane extends JPanel {
 		sampleSizePane.add(errorLabel);
 		sampleSizePane.add(errorTextField);
 		
-		unsampledWarningLabel = new JLabel();
-		unsampledWarningLabel.setIcon(UIManager.getIcon("OptionPane.warningIcon"));
-		unsampledWarningLabel.setToolTipText(resource.getString("evaluationUnsampledTargetStatesToolTip"));
-		unsampledWarningLabel.setVisible(false);
-		sampleSizePane.add(unsampledWarningLabel);
-		
 		mainPane.add(sampleSizePane);
+		
+		// a row of its own: a second line in the row above would be cut off (#3846)
+		unsampledNote = new StatesNote(SvgIcons.load(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", NOTE_ICON_SIZE),
+				resource.getString("evaluationUnsampledTargetStates"), resource.getString("evaluationStatesAndMore"),
+				resource.getString("evaluationUnsampledTargetStatesToolTip"));
+		mainPane.add(unsampledNote);
 	}
 	
 	private void setUpProgressBarPane() {
@@ -233,6 +237,11 @@ public class EvaluationPane extends JPanel {
 		pccPane.add(pccValueTextField);
 		
 		mainPane.add(pccPane);
+		
+		impossibleNote = new StatesNote(SvgIcons.load(SvgIcons.LUCIDE_DIR + "info.svg", NOTE_ICON_SIZE),
+				resource.getString("evaluationImpossibleTargetStates"), resource.getString("evaluationStatesAndMore"),
+				resource.getString("evaluationImpossibleTargetStatesToolTip"));
+		mainPane.add(impossibleNote);
 	}
 	
 	private void setUpOutputTable() {
@@ -383,24 +392,31 @@ public class EvaluationPane extends JPanel {
 	}
 	
 	/**
-	 * Shows a warning next to the error field naming the target states that were never
+	 * Shows a warning below the sample size naming the target states that were never
 	 * sampled, or hides it if there are none (#69).
 	 * @param states names of the never sampled target states.
 	 */
 	public void setUnsampledTargetStates(List<String> states) {
-		if (states == null || states.isEmpty()) {
-			unsampledWarningLabel.setText("");
-			unsampledWarningLabel.setVisible(false);
-		} else {
-			unsampledWarningLabel.setText(MessageFormat.format(
-					resource.getString("evaluationUnsampledTargetStates"), String.join(", ", states)));
-			unsampledWarningLabel.setVisible(true);
-		}
+		unsampledNote.setStates(states);
 	}
 	
 	/** @return the text of the warning about never sampled target states, empty if hidden. */
 	public String getUnsampledTargetStatesWarning() {
-		return unsampledWarningLabel.isVisible() ? unsampledWarningLabel.getText() : "";
+		return unsampledNote.getText();
+	}
+	
+	/**
+	 * Names the target states that can't happen below the PCC, which leaves them out, or hides
+	 * the line if there are none (#3846).
+	 * @param states names of the target states with probability 0, given the conditions.
+	 */
+	public void setImpossibleTargetStates(List<String> states) {
+		impossibleNote.setStates(states);
+	}
+	
+	/** @return the line about target states that can't happen, empty if hidden. */
+	public String getImpossibleTargetStatesNote() {
+		return impossibleNote.getText();
 	}
 	
 	private class CMOutputTableModel extends AbstractTableModel {

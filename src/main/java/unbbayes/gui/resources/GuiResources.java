@@ -1081,6 +1081,11 @@ public class GuiResources extends ListResourceBundle {
 		
 		{"evaluationUnsampledTargetStates", "Never sampled: {0}. Raise the sample size."},
 		{"evaluationUnsampledTargetStatesToolTip", "These target states did not occur in any trial: their confusion matrix columns are zeros instead of estimates, the PCC is too low and the error cannot be estimated."},
+		// below the PCC: target states with probability 0, which don't count in it (#3846)
+		{"evaluationImpossibleTargetStates", "Target states that can''t happen: {0}. Left out of the PCC."},
+		{"evaluationImpossibleTargetStatesToolTip", "Their probability is 0, given the conditions if there are any. Their rows and columns in the confusion matrix are zeros, and each PCC is the average over the other states."},
+		// {0} of the two lines when there are more than 5 states: the first 5, and how many more
+		{"evaluationStatesAndMore", "{0} and {1} more"},
 		
 		// Evaluation dialog, unbbayes.evaluation.gui.EvaluationPane and its controller (#74)
 		{"evaluationTitle", "Evaluation"},

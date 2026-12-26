@@ -206,6 +206,7 @@ public class EvaluationController {
 		final float pcc = result.pcc;
 		final float error = result.error;
 		final List<String> unsampledTargetStates = result.unsampledTargetStates;
+		final List<String> impossibleTargetStates = result.impossibleTargetStates;
 
 		final boolean[] shown = new boolean[1];
 		SwingThreads.runAndWait(new Runnable() {
@@ -222,6 +223,8 @@ public class EvaluationController {
 					evaluationPane.setErrorValue(error);
 					
 					evaluationPane.setUnsampledTargetStates(unsampledTargetStates);
+					
+					evaluationPane.setImpossibleTargetStates(impossibleTargetStates);
 					
 					evaluationPane.addOutputValues(evidenceEvaluationList);
 					
@@ -256,6 +259,7 @@ public class EvaluationController {
 		float pcc;
 		float error;
 		List<String> unsampledTargetStates;
+		List<String> impossibleTargetStates;
 	}
 
 	/**
@@ -287,6 +291,7 @@ public class EvaluationController {
 		result.pcc = evaluation.getEvidenceSetPCC();
 		result.error = evaluation.getError();
 		result.unsampledTargetStates = evaluation.getUnsampledTargetStates();
+		result.impossibleTargetStates = evaluation.getImpossibleTargetStates();
 		
 		node = (ProbabilisticNode)network.getNode(request.targetNodeNameList.get(0));
 		

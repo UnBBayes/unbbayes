@@ -1082,7 +1082,12 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"filterNodeToolTip", "Filtrar nó (Ctrl + L)"},
 		
 		{"evaluationUnsampledTargetStates", "Nunca amostrados: {0}. Aumente o tamanho da amostra."},
-		{"evaluationUnsampledTargetStatesToolTip", "Estes estados do nó alvo não ocorreram em nenhuma amostra: suas colunas na matriz de confusão são zeros em vez de estimativas, o PCC fica subestimado e o erro não pode ser estimado."},
+		{"evaluationUnsampledTargetStatesToolTip", "Estes estados do nó alvo não ocorreram em nenhuma amostra: suas colunas na matriz de confusão são zeros em vez de estimativas, a PCC fica subestimada e o erro não pode ser estimado."},
+		// abaixo da PCC: estados do alvo com probabilidade 0, que não contam nela (#3846)
+		{"evaluationImpossibleTargetStates", "Estados do alvo que não podem acontecer: {0}. Ficam fora da PCC."},
+		{"evaluationImpossibleTargetStatesToolTip", "A probabilidade deles é 0, dadas as condições, se houver. As linhas e as colunas deles na matriz de confusão são zeros, e cada PCC é a média dos outros estados."},
+		// {0} das duas linhas quando há mais de 5 estados: os 5 primeiros e quantos mais
+		{"evaluationStatesAndMore", "{0} e mais {1}"},
 		
 		// Evaluation dialog, unbbayes.evaluation.gui.EvaluationPane and its controller (#74)
 		{"evaluationTitle", "Avaliação"},

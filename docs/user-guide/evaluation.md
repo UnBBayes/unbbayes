@@ -111,6 +111,7 @@ target states. Each true state counts the same, however rare it is; in the examp
 
 From UnBBayes 4.53.0, a target state that can't happen under the conditions (its probability is 0) doesn't count: its
 row and column are zeros, and the PCC is the average over the other states. MPCC, MI and IPCC use the same average.
+The dialog names these states below the PCC: **Target states that can't happen: ...**
 
 The dialog computes one matrix for the whole evidence set, one for each evidence node alone (IPCC) and one
 for each set without one node (MPCC): 2k + 1 matrices for k evidence nodes, all from the same sample.
