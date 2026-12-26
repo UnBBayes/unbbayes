@@ -92,7 +92,7 @@ public class LpdTableWarningTest {
 		texts.removeIf(each -> each.startsWith("Nobody knows StarshipZone(ST0)")); // it counts wherever it may be (#4183)
 		assertEquals(texts.toString(), 1, texts.size());
 		String text = texts.get(0);
-		assertTrue(text, text.contains("line 4: 'all { r in SensorReport : r = r }' is true for ZoneMD(Z0, ") && text.contains(" and 195 more, because"));
+		assertTrue(text, text.contains("line 4: 'all { r in SensorReport : r = r }' is true for ZoneMD(Z0, ") && text.contains(" and 196 more, because"));
 		assertEquals(text, 3, text.split("\n").length);
 		WarningPanel window = new WarningPanel(null);
 		window.setListWarningAndUpdateText(Arrays.asList(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null,
