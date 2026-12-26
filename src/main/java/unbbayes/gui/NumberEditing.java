@@ -40,6 +40,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
@@ -140,9 +141,12 @@ class NumberEditing {
 		this.question = other;
 	}
 
-	/** @return whether this window can change what this node's values are: a chance node of an ordinary network */
+	/**
+	 * @return whether this window can change what this node's values are: a chance node of an ordinary network. A plug-in's node has a
+	 * panel of its own, which knows nothing of a distribution, so it keeps its states.
+	 */
 	private boolean isFor(Node candidate) {
-		return candidate instanceof ProbabilisticNode && candidate.getType() == Node.PROBABILISTIC_NODE_TYPE && canChangeNumbers();
+		return candidate instanceof ProbabilisticNode && !(candidate instanceof IPluginNode) && candidate.getType() == Node.PROBABILISTIC_NODE_TYPE && canChangeNumbers();
 	}
 
 	/** @return whether this is the window of an ordinary network: the canvases of MEBN fragments and OOBN classes have their own rules */

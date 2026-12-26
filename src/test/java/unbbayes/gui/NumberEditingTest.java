@@ -68,6 +68,7 @@ import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.bn.numeric.ParentTypes;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
@@ -1558,6 +1559,32 @@ public class NumberEditingTest {
 			assertEquals("the network doesn't jump up", 440, split.getDividerLocation());
 			net.removeNode(net.getNode("Load"));
 		}
+	}
+
+	/** Such as a node of the plug-in <i>Most likely combination</i>. */
+	private static final class NodeOfAPlugin extends ProbabilisticNode implements IPluginNode {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Node getNode() {
+			return this;
+		}
+	}
+
+	/** Its panel knows nothing of a distribution, so as a number it couldn't be edited any more. */
+	@Test
+	public void aNodeOfAPluginKeepsItsStates() throws Exception {
+		add(new ProbabilisticNode(), "Own", "a", "b");
+		pane.update();
+		select("Own");
+		assertTrue(window.getNetWindowEdition().getNumbers().getValues().isVisible());
+		load("normal(70, 5)");
+		Node plugin = add(new NodeOfAPlugin(), "Plugged", "a", "b"); // the canvas draws it only if its plug-in is registered
+		window.getNetWindowEdition().setTableOwner(plugin);
+		assertFalse(window.getNetWindowEdition().getNumbers().getValues().isVisible());
+		net.addEdge(new Edge(net.getNode("Load"), plugin));
+		NumericEdit.update(net, "Build", null);
+		assertFalse("its table stays, also below a number", window.getNetWindowEdition().getNumbers().isEditable(plugin));
 	}
 
 	/** One text comes from the window, the other one from the calculation. */
