@@ -69,6 +69,12 @@ public class ResidentNode extends MultiEntityNode
 	 *  compatibility or this class should overwrite  methods in Node.
 	 */
 	private List<StateLink> possibleValueList; 
+
+	/** null for a node with states */
+	private NodeNumber number;
+
+	/** see {@link #isNumberWithoutType()} */
+	private boolean isNumberWithoutType;
 	
 	//Graphics informations 
 	
@@ -229,6 +235,8 @@ public class ResidentNode extends MultiEntityNode
 		cloned.setDescription(this.getDescription());
 		cloned.setExplanationDescription(this.getExplanationDescription());
 		cloned.setOrdinaryVariableList(this.getOrdinaryVariableList());
+		cloned.setNumber(this.getNumber());
+		cloned.setNumberWithoutType(this.isNumberWithoutType());
 //		cloned.
 		return cloned;
 	}
@@ -730,10 +738,47 @@ public class ResidentNode extends MultiEntityNode
 	}
 	
 	
+	/**
+	 * @return what the node has in place of states if it stands for a number (#2595), or null if it is a node with states.
+	 * A number has no possible values, so code that goes through them must ask this first.
+	 */
+	public NodeNumber getNumber() {
+		return number;
+	}
+
+	/**
+	 * Makes this node a number, or with null a node with states again, which has none yet.
+	 * @throws IllegalStateException if the node still has states: remove them first
+	 */
+	public void setNumber(NodeNumber number) {
+		if (number != null && !possibleValueList.isEmpty()) {
+			throw new IllegalStateException(getName() + " has states, so it can't be a number.");
+		}
+		this.number = number;
+		this.isNumberWithoutType = false;
+	}
+
+	/**
+	 * @return whether the file of the model says that this node is a number, but not which one: only its .owl file was there. It has no
+	 * states and no {@link #getNumber()}, so no question can be answered until it gets one of them.
+	 */
+	public boolean isNumberWithoutType() {
+		return isNumberWithoutType;
+	}
+
+	/** For the file formats: see {@link #isNumberWithoutType()}. */
+	public void setNumberWithoutType(boolean isNumberWithoutType) {
+		this.isNumberWithoutType = isNumberWithoutType && number == null;
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.IResidentNode#addPossibleValueLink(unbbayes.prs.mebn.entity.Entity)
 	 */
 	public StateLink addPossibleValueLink(Entity newValue){
+		if (number != null) {
+			throw new IllegalStateException(getName() + " is a number, so it can't have states.");
+		}
+		isNumberWithoutType = false;
 		
 		// link to add
 		StateLink value = new StateLink(newValue);

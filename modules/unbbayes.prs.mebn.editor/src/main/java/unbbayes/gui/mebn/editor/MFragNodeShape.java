@@ -109,6 +109,9 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		if (part != Part.RESIDENT) {
 			return null;
 		}
+		if (NodeEdits.isNumber((ResidentNode) getNode())) {
+			return NodeEdits.numberOf((ResidentNode) getNode(), words);
+		}
 		List<StateLink> states = ((ResidentNode) getNode()).getPossibleValueLinkList();
 		StringBuilder said = new StringBuilder();
 		int named = Math.min(most, states.size());

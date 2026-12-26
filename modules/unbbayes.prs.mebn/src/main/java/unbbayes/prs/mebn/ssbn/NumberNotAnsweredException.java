@@ -1,0 +1,46 @@
+package unbbayes.prs.mebn.ssbn;
+
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.List;
+
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.util.ResourceController;
+
+/** A way of building networks can't answer questions to a model with numbers (#2595). The message is for the user. */
+public class NumberNotAnsweredException extends MEBNException {
+
+	private static final long serialVersionUID = 1L;
+
+	private NumberNotAnsweredException(String message) {
+		super(message);
+	}
+
+	/** {@link #check(MultiEntityBayesianNetwork)} for the models of these questions. */
+	public static void check(List<Query> queries) throws NumberNotAnsweredException {
+		for (Query query : queries) {
+			if (query.getMebn() != null) {
+				check(query.getMebn());
+			}
+		}
+	}
+
+	/**
+	 * Every way of building networks that doesn't know numbers calls this before it starts, whatever its options are.
+	 * @throws NumberNotAnsweredException if a node of the model stands for a number; the message names all of them
+	 */
+	public static void check(MultiEntityBayesianNetwork mebn) throws NumberNotAnsweredException {
+		List<String> names = new ArrayList<String>();
+		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			if (node.getNumber() != null || node.isNumberWithoutType()) {
+				names.add(node.getName());
+			}
+		}
+		if (!names.isEmpty()) {
+			throw new NumberNotAnsweredException(MessageFormat.format(ResourceController.newInstance().getBundle(
+					unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString("NumbersNotAnswered"), String.join(", ", names)));
+		}
+	}
+}

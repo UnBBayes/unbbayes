@@ -88,6 +88,9 @@ public class FullSSBNGenerator extends LaskeySSBNGenerator {
 			// extract MEBN from the 1st object in the list of query
 			mebn = queryList.get(0).getMebn();
 		}
+		if (mebn != null) {
+			NumberNotAnsweredException.check(mebn);
+		}
 		
 		return super.generateSSBN(
 				getCombinatorialArgumentQueryList(			// query permutation of leaf nodes

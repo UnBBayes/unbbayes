@@ -100,6 +100,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"IncompleteConditionsRepair","Escreva o que falta e salve o modelo. Até lá, uma pergunta que precise de uma dessas condições não pode ser respondida."},
 		{"IncompleteConditionInQuestion","Esta pergunta não pode ser respondida, porque falta uma parte da condição {0} em {1}: {2}. Escreva o que falta e pergunte de novo."},
 		{"IncompleteConditionsTitle","Condições incompletas"},
+		{"NumbersNotAnswered","Esta pergunta ainda não pode ser respondida, porque estes nós são números: {0}. O modelo pode ser salvo, mas ainda não é possível montar redes com números."},
 		{"IncompleteConditionCut","(e mais)"},
 	};
 }

@@ -102,7 +102,11 @@ public class UbfIO implements MebnIO {
 	};
 	
 	
+	/** The version of a model without a number. */
 	public static final double ubfVersion = 0.04;
+	
+	/** The version of a model with a number (#2595), and the newest one that this reader opens. Versions before 1.26.0 refuse it. */
+	static final double VERSION_WITH_NUMBERS = 0.05;
 	
 	public static final String FILE_EXTENSION = "ubf";
 	
@@ -211,6 +215,15 @@ public class UbfIO implements MebnIO {
 		} finally {
 			st.parseNumbers();
 		}
+	}
+	
+	/** @return what the line has after its declarator, in quotation marks or a whole number; null if it has nothing */
+	private static String readValue(StreamTokenizer st) throws IOException {
+		if (!nextInLine(st)) {
+			st.pushBack();
+			return null;
+		}
+		return st.ttype == StreamTokenizer.TT_NUMBER ? Long.toString((long) st.nval) : st.sval;
 	}
 	
 	/** @return the name as {@link #readNames(StreamTokenizer)} reads it; the versions before 1.26.0 skip one in quotation marks */
@@ -649,6 +662,7 @@ public class UbfIO implements MebnIO {
 		int inputNodeIndex = 0;
 		int contextNodeIndex = 0;
 		int ordinaryVariableIndex = 0;
+		NumberLines numbers = new NumberLines();
 		while (st.nextToken() != st.TT_EOF ) {
 			//System.out.println(">> Read (str)" + st.sval + " from UBF");
 			//System.out.println(">> Read (number)" + st.nval + " from UBF");
@@ -779,8 +793,16 @@ public class UbfIO implements MebnIO {
 					orderStates(((IResidentNode)node).getPossibleValueLinkList(), names);
 				}
 			}
+			if (NumberLines.isDeclarator(st.sval)) {
+				String declarator = st.sval;
+				String value = readValue(st);
+				if (node instanceof ResidentNode && value != null) {
+					numbers.add((ResidentNode) node, declarator, value);
+				}
+			}
 				
 		} // while not EOF
+		numbers.apply(mfrag, resource);
 	}
 	
 
@@ -812,10 +834,37 @@ public class UbfIO implements MebnIO {
 	 */
 	public void save(File output, Graph net) throws IOException {
 		askedToCheckSteps = false;
+		refuseNumbersInOtherFormats((MultiEntityBayesianNetwork) net);
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		((MultiEntityBayesianNetwork)net).markSaved(); // here, because the PR-OWL 2 formats have a saveMebn of their own
 		if (!askedToCheckSteps) { // the same goes for this
 			askToCheckSteps((MultiEntityBayesianNetwork) net);
+		}
+	}
+
+	/**
+	 * The PR-OWL 2 formats have a saveMebn of their own, which would save a number as a node without states. This is here so that it also
+	 * holds for the PR-OWL 2 plug-ins that are older than numbers (#2595).
+	 */
+	private void refuseNumbersInOtherFormats(MultiEntityBayesianNetwork mebn) throws IOException {
+		try {
+			if (getClass().getMethod("saveMebn", File.class, MultiEntityBayesianNetwork.class).getDeclaringClass() != UbfIO.class) {
+				refuseNumbers(mebn);
+			}
+		} catch (NoSuchMethodException e) {
+			throw new IllegalStateException(e); // this class has it
+		}
+	}
+
+	/**
+	 * For a file format that can't hold a number: call it before anything is written.
+	 * @throws IOException if a node stands for a number; the message names the nodes and says what keeps them
+	 */
+	public static void refuseNumbers(MultiEntityBayesianNetwork mebn) throws IOException {
+		List<String> names = NumberLines.numbers(mebn);
+		if (!names.isEmpty()) {
+			throw new IOException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)));
 		}
 	}
 
@@ -869,7 +918,9 @@ public class UbfIO implements MebnIO {
 		
 		// use PR-OWL loader if this file is a .owl instead of .ubf
 		if (file.getName().toLowerCase().endsWith("."+this.PROWL_EXTENSION.toLowerCase())) {
-			return this.prowlIO.loadMebn(file);
+			MultiEntityBayesianNetwork alone = this.prowlIO.loadMebn(file);
+			NumberLines.noticeMissingTypes(alone, resource);
+			return alone;
 		}
 
 //		GUICommand cancelCommand = new GUICommand(){
@@ -914,7 +965,7 @@ public class UbfIO implements MebnIO {
 		// Read UBF version
 		double version = this.readVersion(st);
 		//System.out.println("UBF version is " + version);
-		if (this.ubfVersion < version) {
+		if (VERSION_WITH_NUMBERS < version) {
 			reader.close();
 			throw new IOMebnException(resource.getString("IncompatibleVersion"));
 		}
@@ -1011,7 +1062,7 @@ public class UbfIO implements MebnIO {
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
 		out.println(this.getToken("CommentInitiator") + HAS_END_LINE);
 		out.println(this.getToken("VersionDeclarator") 
-				  + this.getToken("AttributionSeparator") + this.ubfVersion);
+				  + this.getToken("AttributionSeparator") + (NumberLines.numbers(mebn).isEmpty() ? ubfVersion : VERSION_WITH_NUMBERS));
 		out.println(this.getToken("PrOwlFileDeclarator")				  
 				  + this.getToken("AttributionSeparator") 
 				  + this.getToken("Quote")
@@ -1089,6 +1140,7 @@ public class UbfIO implements MebnIO {
 							}
 						}
 						out.println(); // finish listing the order of the possible values with a line feed
+						NumberLines.write(out, node);
 					}
 				}	
 			}
@@ -1317,14 +1369,14 @@ public class UbfIO implements MebnIO {
 	 * Whether this reader opens a .ubf file that declares the given version (#2620). Every UBF reader writes its
 	 * own version in the file's first line ({@code Version=0.04} for this one, {@code 2.0} for PR-OWL 2,
 	 * {@code 2.5} for PR-OWL 2 RL), so the version names the reader that wrote the file. This reader takes the
-	 * UBF versions up to its own ({@value #ubfVersion}); readers of newer formats override this method.
+	 * UBF versions up to its newest ({@value #VERSION_WITH_NUMBERS}); readers of newer formats override this method.
 	 *
 	 * @param declared the version in the file's {@code Version=} line
 	 * @return true if this reader should be offered to open the file
 	 * @see #readDeclaredUbfVersion(File)
 	 */
 	protected boolean claimsUbfVersion(double declared) {
-		return declared <= ubfVersion;
+		return declared <= VERSION_WITH_NUMBERS;
 	}
 
 	/**

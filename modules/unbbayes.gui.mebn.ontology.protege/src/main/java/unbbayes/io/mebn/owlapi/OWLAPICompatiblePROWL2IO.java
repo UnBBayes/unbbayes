@@ -2408,6 +2408,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		if (file == null) {
 			throw new IOException(this.getResource().getString("ErrorReadingFile") + " : file == null");
 		}
+		unbbayes.io.mebn.UbfIO.refuseNumbers(mebn); // PR-OWL 2 files can't hold them yet (#2595)
 		
 		// check mebn name consistency
 		if (mebn.getName() == null ) {

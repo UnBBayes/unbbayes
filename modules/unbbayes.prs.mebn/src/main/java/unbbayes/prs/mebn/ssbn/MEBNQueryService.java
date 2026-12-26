@@ -101,6 +101,7 @@ public class MEBNQueryService {
 		if (generator == null) {
 			throw new IllegalArgumentException("No SSBN generator was given");
 		}
+		NumberNotAnsweredException.check(queries); // here too, for the generators of plug-ins that are older than numbers (#2595)
 		// asked before the builder for polymorphism goes in: that one checks the signal like the default one it extends
 		boolean stoppable = cancelled != null && generator instanceof CancellableSSBNGenerator
 				&& ((CancellableSSBNGenerator) generator).isCancellable();
