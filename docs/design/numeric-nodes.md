@@ -133,6 +133,14 @@ Three ways, with a sentence that says what each one means:
 Each line adds up to 100 %, and typing works as in Core's table: with two states the other one fills in. **Add a limit** splits the
 last step and copies its chances, so nothing changes until a number is typed.
 
+- **The names of the states** stand above the chances. Typing there renames a state, and **+** and **−** add and remove one, as in a table. A new state starts at 0 %. If a removed state had a chance, its lines don't add up any more, and they stay marked until you say where the chance goes.
+- **With two states,** the other one gets the rest. With more, a line that doesn't add up is marked: *This line adds up to 110%, not 100%.*
+- **A limit** must be above the one before it and inside the scale. For whole numbers, *between* counts both ends.
+- **Other nodes above** go under *When*, and each case has its own limits. **Add a case** is there only if such a node exists.
+- **The picture** is the number above, before anything is observed, with a line at each limit. The shaded part belongs to the line that has the focus, or to the last one. The words are the most likely state on each side.
+- **As text** shows the same in the language of the files. A formula from a file that these lines can't show stays a text, and nothing changes it but you.
+- **When a node above goes away,** the lines that name it stay, marked, as for a number.
+
 ![By a curve, from two points](../assets/design/numeric-nodes/light/03-formula.png#only-light)
 ![By a curve, from two points](../assets/design/numeric-nodes/dark/03-formula.png#only-dark)
 
@@ -150,6 +158,10 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 - **From text back to points:** the two forms above, and `bernoulli(logistic(…))` for states called *true* and *false*, with one number and a slope that isn't 0. Any other text stays a text.
 
 **My own table** fixes the steps of the number above it. The title line says so: *Temperature keeps these 8 steps while this table is here.*
+
+- **From limits to a table and back** no chance changes: the table starts with the numbers of the lines, and columns with the same numbers become one line again. Only a formula asks first, because a table can't bring it back.
+- **By limits is off** when the table changes with more than one number, when a column doesn't add up to 1, or when it would need more than 40 lines. Its tooltip says which.
+- **A table that is the same for every value** keeps no steps. It opens as one line with *any value*.
 
 ## Beliefs
 
@@ -453,9 +465,25 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | These are starting numbers. They follow the lowest and the highest until you type your own. | Estes são números iniciais. Eles acompanham o mínimo e o máximo até você digitar os seus. |
 | ✓ Kept between 0 and 200 °C | ✓ Mantida entre 0 e 200 °C |
 | By limits · By a curve · My own table | Por limites · Por uma curva · Minha própria tabela |
-| The chances change at a value of Temperature. | As chances mudam em um valor da Temperatura. |
+| The chances change at a value of Temperature. | As chances mudam em um valor de Temperatura. |
 | The chance grows little by little with Temperature. | A chance cresce aos poucos com a Temperatura. |
 | below · from 90 °C up · any value · Add a limit | abaixo de · de 90 °C para cima · qualquer valor · Adicionar um limite |
+| ✓ Every line adds up to 100% | ✓ Cada linha soma 100% |
+| 80 to · Remove this limit · Remove this case | 80 a · Remover este limite · Remover este caso |
+| How the chances are given · How likely each state is · Where the chances change | Como as chances são dadas · Quão provável é cada estado · Onde as chances mudam |
+| Name of the state. Type to change it. | Nome do estado. Digite para alterá-lo. |
+| The last value that counts | O último valor que conta |
+| A chance is from 0% to 100%. · This line adds up to 110%, not 100%. | Uma chance vai de 0% a 100%. · Esta linha soma 110%, e não 100%. |
+| This limit must be above the one before it. | Este limite precisa ser maior que o anterior. |
+| Temperature goes from 0 to 200 °C, so this limit changes nothing. | Temperatura vai de 0 a 200 °C, então este limite não muda nada. |
+| This table changes with more than one number. Lines with limits would be harder to read. | Esta tabela muda com mais de um número. Linhas com limites seriam mais difíceis de ler. |
+| Each column must add up to 1 first. · This table would need more than 40 lines. | Primeiro, cada coluna precisa somar 1. · Esta tabela precisaria de mais de 40 linhas. |
+| Temperature keeps these 8 steps while this table is here. | Temperatura mantém estes 8 passos enquanto esta tabela existir. |
+| Temperature and Load keep their steps while this table is here. | Temperatura e Carga mantêm seus passos enquanto esta tabela existir. |
+| Change the table of Alarm by hand? · Keep the formula | Alterar a tabela de Alarme à mão? · Manter a fórmula |
+| Its formula goes away. The table keeps the numbers that the formula gave. Undo brings the formula back. | A fórmula dela é apagada. A tabela mantém os números que a fórmula deu. Desfazer traz a fórmula de volta. |
+| The lines are off, because they can't show a formula for the chances. | As linhas estão desligadas, porque não podem mostrar uma fórmula para as chances. |
+| Change to Limits · Change to Own Table (in *Undo*) | Mudar para Limites · Mudar para Tabela Própria (em *Desfazer*) |
 | The average is 72.4 °C. In 9 of 10 cases it is between 56 and 95 °C. | A média é 72,4 °C. Em 9 de cada 10 casos, fica entre 56 e 95 °C. |
 | Chance of 90 °C or more | Chance de 90 °C ou mais |
 | What do you know about it? · Nothing yet · It is · From … to | O que você já sabe? · Nada ainda · É · De … a |
@@ -619,7 +647,7 @@ classDiagram
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
 - **`NumberEditing` is between them in the window of 4.x:** it decides what is asked and refused, and keeps a wrong text with its node. `NumberOrStates` changes states to a number and back. Text that was typed and not applied yet is applied before another node is shown, and before *Compile*, *Undo* and *Save*.
 - **A child with its own table,** when the node above changes from states to a number or back: its columns don't fit the new values, so it keeps their average, the same for all. The question names it if the columns differ.
-- **A child with states whose distribution names the node** has no lines to mark until piece 3. Until then the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it. The same holds without the start-up setting.
+- **A child with states whose distribution names the node** has marked lines too, as a number has. Without the start-up setting, the node above can't be deleted, cut, turned or changed between states and a number, and the message says which distribution uses it.
 - **1,000 or 1.000** is refused where that sign separates thousands, because it could be 1 or 1000.
 - **The old form** (`ContinuousNormalDistributionPane`) stays for old nodes and for those of Naive Bayes.
 
