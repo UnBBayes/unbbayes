@@ -170,9 +170,9 @@ and the error says why and what to do.
 
 ## Limits (read these first)
 
-* **`MODE` and noisy-or families are not exported.** The stock UnBBayes editor has no way to write "the most frequent state" as a
-  table, and the exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
-  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". An exact `MODE` might come with a function plug-in (not tried). Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
+* **`MODE` and noisy-or families are not exported by default.** `MODE` can be written exactly since MEBN 1.25.0, as a node of its own whose table grows with
+  every related instance: the Java side does it with `--mode-as helper`, and `learn-data --most-common` uses that where the table is small enough. `export` and `query` here don't have the option. The exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
+  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
 * **UnBBayes tabulates a node over all its parent instances.** A node with c related instances of an r-state parent has r^c
   columns, and the time of a query doubles with every instance at r = 2 (measured: 24 instances in 117 s; `docs/scaling-related-instances.md`).
   The export report states per family the largest number of related instances on the training data and the size of its table

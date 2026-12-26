@@ -314,9 +314,11 @@ def test_the_most_common_value_is_the_learners_own(states, tmp_path):
         (("Paint", 1), {("Style", 2): 1}),
         (("Paint", 7), {("Style", 4): 0, ("Paint", 8): 1, ("Paint", 9): 1}),
     ]
-    for asked, known in questions:
-        answer = ask.ask(near, asked, known, run)
-        assert answer["calculation"] == "exact" and answer["warnings"] == answer["context_failures"] == []
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(lambda x: ask.ask(near, *x, run), questions))
+    for (asked, known), answer in zip(questions, answers, strict=True):
+        assert answer["calculation"] == "exact" and answer["warnings"] == []
+        assert all("as the learner reads it" in x for x in answer["context_failures"])  # a town with no house
         assert answer["probabilities"] == pytest.approx(ve.posterior(net, asked, known), abs=1e-6), (asked, known)
 
 
@@ -326,7 +328,8 @@ def test_a_model_learned_with_the_most_common_value_opens_and_answers(tmp_path):
     more = ["--choices", str(choices), "--most-common"]
     assert cli.main(["learn-data", str(source), str(out), *more]) == 0
     report = json.loads((out / "learned/export-report.json").read_text())
-    assert [f["exported"] for f in report["families"]] == [True, True] and report["warnings"] == []
+    assert {f["fidelity"] for f in report["families"].values()} == {"exact"} and not report["approximated"]
+    assert report["families"]["Town.Style"]["buildable_on_training_data"]
     theory = json.loads((out / "learned/theory.json").read_text())
     for row in ("0", "1"):  # the first town has 11 houses
         question = ["--node", "Town.Style", "--row", row, "--out", str(answer)]

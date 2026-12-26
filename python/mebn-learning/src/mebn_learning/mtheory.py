@@ -56,8 +56,8 @@ SET_UP = (
 )
 # a bridge jar older than this package (a --classpath or $MEBN_LEARNING_CLASSPATH that names the last release's, #3015)
 OLD_JAVA_SIDE = f"the Java side is older than this mebn-learning and can't do all it needs: {SET_UP}"
-# What the Java side of 0.2.0 doesn't know. Its --help names all its options, so an old one can be told before any work (#3546)
-NEW_OPTIONS = ("--labels", "--mapping", "--check")
+# What an older Java side doesn't know, that of 0.2.0 or, for the last one, 0.3.1. Its --help names all its options, so an old one can be told before any work (#3546)
+NEW_OPTIONS = ("--labels", "--mapping", "--check", "--mode-as")
 
 
 class JavaNotFoundError(JavaSideError):
