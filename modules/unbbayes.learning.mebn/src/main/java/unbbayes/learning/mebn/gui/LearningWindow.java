@@ -1212,7 +1212,7 @@ public final class LearningWindow extends JPanel {
 				Ui.text(words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
 		String gone = !isOwn("data") && !isOwn("columns") ? isSetup() ? words.getString("sourceUnknown") : null : run != null && run.getRequest() instanceof OwnDataRequest
 				? say.data().format("sourceGone", ((OwnDataRequest) run.getRequest()).getSource().getPath()) : words.getString("sourceUnknown");
-		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("why.files-missing") + ".", 380, Ui.BODY, Ui.palette().text()));
+		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("stepFilesMissing"), 380, Ui.BODY, Ui.palette().text()));
 		JPanel top = Ui.panel(new BorderLayout());
 		top.add(card, BorderLayout.NORTH);
 		p.add(top);

@@ -20,7 +20,9 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -156,7 +158,6 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		knownNote.setVisible(false);
 		onlyValue = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
 		onlyValue.setName("askOnlyValue");
-		Ui.flow(onlyValue, PageWords.html(say.say("onlyValue")));
 		onlyValue.setVisible(false);
 		onlyValueGap.setVisible(false);
 		inTables = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
@@ -710,12 +711,17 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			fit(VALUE, 34);
 			pane.setVisible(!all.isEmpty());
 			knownNote.setVisible(false);
-			boolean part = false;
+			Set<String> parts = new LinkedHashSet<String>();
 			for (Value v : all) {
-				part |= model.changeOf(v).state != null && model.tables.isPart(v.column);
+				if (model.changeOf(v).state != null && model.tables.isPart(v.column)) {
+					parts.add(say.name(v.column));
+				}
 			}
-			onlyValue.setVisible(part);
-			onlyValueGap.setVisible(part);
+			if (!parts.isEmpty()) {
+				Ui.flow(onlyValue, PageWords.html(say.say("onlyValue", say.names(parts))));
+			}
+			onlyValue.setVisible(!parts.isEmpty());
+			onlyValueGap.setVisible(!parts.isEmpty());
 		}
 
 		/** The two texts share the width as they need it, so that two keys that only differ at the end can be told apart. */

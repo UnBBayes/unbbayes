@@ -934,29 +934,60 @@ public class AskPageTest {
 	/** Another value of a column that finds the rows of another table doesn't find other rows (#3315). */
 	@Test
 	public void aChangedPartOfAKeySaysThatTheLinksStay() throws Exception {
-		JSONObject part = new JSONObject().put("table", "Machine").put("column", "Kind").put("part", new JSONObject().put("of", "key"));
-		Files.write(new File(dir, "check/check.json").toPath(), new JSONObject().put("columns", new org.json.JSONArray().put(part)).toString().getBytes(StandardCharsets.UTF_8));
-		final LearningWindow w = open();
+		final LearningWindow w = withParts("Kind");
 		onSwing(new Callable<Void>() {
 			public Void call() throws Exception {
-				((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(1);
-				type(w, "rqx7");
-				((JTextField) Ui.named(w, "askKey0")).postActionEvent(); // Enter
-				program.says(json("known"));
-				JTable known = (JTable) Ui.named(w, "askKnown");
+				JTable known = askedAbout(w);
 				edit(known, 0, "yes".equals(known.getValueAt(0, 1)) ? "no" : "yes");
 				program.says(json("known"));
 				assertFalse("Stopped finds no row", Ui.named(w, "askOnlyValue").isVisible());
 				edit(known, 1, "Saw");
 				program.says(json("known"));
 				assertTrue(Ui.named(w, "askOnlyValue").isVisible());
-				assertEquals("Only this value changes. The rows stay linked as they are.", said(w, "askOnlyValue"));
+				assertEquals("Changing Kind doesn't change which rows are linked, so the other values stay the same.", said(w, "askOnlyValue"));
 				button(w, "resetKnown").doClick(0);
 				program.says(json("known"));
 				assertFalse(Ui.named(w, "askOnlyValue").isVisible());
 				return null;
 			}
 		});
+	}
+
+	@Test
+	public void severalChangedPartsOfKeysAreNamedInTheOrderOfTheList() throws Exception {
+		final LearningWindow w = withParts("Stopped", "Kind");
+		onSwing(new Callable<Void>() {
+			public Void call() throws Exception {
+				JTable known = askedAbout(w);
+				edit(known, 1, "Saw");
+				program.says(json("known"));
+				edit(known, 0, "yes".equals(known.getValueAt(0, 1)) ? "no" : "yes");
+				program.says(json("known"));
+				assertEquals("Changing Stopped and Kind doesn't change which rows are linked, so the other values stay the same.", said(w, "askOnlyValue"));
+				return null;
+			}
+		});
+	}
+
+	/** The window of a run in which these columns are parts of keys. */
+	private LearningWindow withParts(String... columns) throws Exception {
+		org.json.JSONArray parts = new org.json.JSONArray();
+		for (String c : columns) {
+			for (String table : new String[] { "Machine", "Reading" }) {
+				parts.put(new JSONObject().put("table", table).put("column", c).put("part", new JSONObject().put("of", "key")));
+			}
+		}
+		Files.write(new File(dir, "check/check.json").toPath(), new JSONObject().put("columns", parts).toString().getBytes(StandardCharsets.UTF_8));
+		return open();
+	}
+
+	/** Chooses a row to ask about. @return the list of its known values */
+	private JTable askedAbout(LearningWindow w) throws Exception {
+		((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(1);
+		type(w, "rqx7");
+		((JTextField) Ui.named(w, "askKey0")).postActionEvent(); // Enter
+		program.says(json("known"));
+		return (JTable) Ui.named(w, "askKnown");
 	}
 
 	private static void edit(JTable known, int row, String text) {
