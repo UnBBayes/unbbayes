@@ -29,12 +29,15 @@ import javax.swing.text.DefaultCaret;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.NumericNodes;
 import unbbayes.actions.WindowBounds;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 
 /**
@@ -252,7 +255,7 @@ public class BoundsPanel extends JPanel {
 			}
 			message.setText(methodText(data));
 		} else {
-			message.setText(refusalText(result));
+			message.setText(refusalText(result, window.getSingleEntityNetwork()));
 		}
 		message.setToolTipText(result.isOk() ? result.getSummary() : result.getError().getMessage());
 		setVisible(true);
@@ -292,9 +295,17 @@ public class BoundsPanel extends JPanel {
 	/**
 	 * The reason the bounds were refused, in the user's language where the cause is known (the error codes of
 	 * {@link unbbayes.actions.ActionException}), else the action's own message.
+	 *
+	 * @param network the window's network, to name its node that is a number: the action refuses that with a code that says
+	 *        only that a node isn't supported (#4031)
 	 */
-	static String refusalText(ActionResult result) {
+	static String refusalText(ActionResult result, SingleEntityNetwork network) {
 		String code = result.getError().getCode();
+		Node number = ActionException.UNSUPPORTED_NODE.equals(code) ? NumericNodes.findNumber(network) : null;
+		if (number != null) {
+			return MessageFormat.format(RESOURCE.getString("boundsRefused"),
+					MessageFormat.format(RESOURCE.getString("boundsRefused.number"), number.getName()));
+		}
 		String key = "boundsRefused." + code;
 		String reason = RESOURCE.containsKey(key) ? RESOURCE.getString(key) : result.getError().getMessage();
 		return MessageFormat.format(RESOURCE.getString("boundsRefused"), reason);

@@ -131,12 +131,21 @@ public final class NumericNodes {
 	 * @param what what can't be done, as the start of a sentence
 	 */
 	static void requireNoNumber(Network network, String what) throws ActionException {
+		Node number = findNumber(network);
+		if (number != null) {
+			throw new ActionException(ActionException.UNSUPPORTED_NODE, what + " a network with a number, and " + number.getName()
+					+ " is one", "query answers with the tables as they are.");
+		}
+	}
+
+	/** @return the first node that is a number, to be named in a refusal, or null if there is none */
+	public static Node findNumber(Network network) {
 		for (Node node : network.getNodes()) {
 			if (isNumber(node)) {
-				throw new ActionException(ActionException.UNSUPPORTED_NODE, what + " a network with a number, and " + node.getName()
-						+ " is one", "query answers with the tables as they are.");
+				return node;
 			}
 		}
+		return null;
 	}
 
 	/** Refuses to write numbers into a table that is calculated. */
