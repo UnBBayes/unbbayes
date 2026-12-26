@@ -10,9 +10,11 @@ import java.util.Map;
 import org.junit.After;
 import org.junit.Before;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -20,7 +22,14 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
+import unbbayes.prs.mebn.BuiltInRV;
+import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Options;
@@ -55,6 +64,19 @@ public abstract class NumberTestModel {
 		ObjectEntity type = mebn.getObjectEntityContainer().createObjectEntity(name);
 		for (String entity : entities) {
 			mebn.getObjectEntityContainer().addEntityInstance(type.addInstance(entity));
+		}
+		return type;
+	}
+
+	/** A type whose entities have an order, such as time steps. */
+	protected final ObjectEntity ordered(String name, String... entities) throws Exception {
+		ModelController controller = new ModelController(mebn);
+		ObjectEntity type = mebn.getObjectEntityContainer().createObjectEntity(name);
+		type.setOrdereable(true);
+		ObjectEntityInstanceOrdereable previous = null;
+		for (String entity : entities) {
+			controller.createOrderableEntityInstance(type, entity, previous);
+			previous = (ObjectEntityInstanceOrdereable) mebn.getObjectEntityContainer().getEntityInstanceByName(entity);
 		}
 		return type;
 	}
@@ -143,6 +165,38 @@ public abstract class NumberTestModel {
 
 		public void edge(Node parent, Node child) throws Exception {
 			mfrag.addEdge(new Edge(parent, child));
+		}
+
+		/** The condition {@code variable = node(argument)}. If nobody says what the node is, the link is unknown. */
+		public void link(String variable, String node, String argument) throws Exception {
+			condition(operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO,
+					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, argument)));
+		}
+
+		/** The condition {@code node(argument)}, a Boolean node. */
+		public void holds(String node, String argument) throws Exception {
+			condition(node(node, argument));
+		}
+
+		private void condition(NodeFormulaTree formula) {
+			ContextNode context = new ContextNode("CX" + mfrag.getContextNodeList().size() + "_" + mfrag.getName(), mfrag);
+			mfrag.addContextNode(context);
+			context.setFormulaTree(formula);
+		}
+
+		private NodeFormulaTree node(String name, String argument) throws Exception {
+			ResidentNodePointer pointer = new ResidentNodePointer(mebn.getDomainResidentNode(name), null);
+			pointer.addOrdinaryVariable(variables.get(argument), 0);
+			return new NodeFormulaTree(name, EnumType.OPERAND, EnumSubType.NODE, pointer);
+		}
+
+		private NodeFormulaTree operator(BuiltInRV operator, EnumType type, EnumSubType subType, NodeFormulaTree... operands) {
+			NodeFormulaTree formula = new NodeFormulaTree(operator.getName(), type, subType, operator);
+			formula.setMnemonic(operator.getMnemonic());
+			for (NodeFormulaTree operand : operands) {
+				formula.addChild(operand);
+			}
+			return formula;
 		}
 
 		public OrdinaryVariable variable(String name) {

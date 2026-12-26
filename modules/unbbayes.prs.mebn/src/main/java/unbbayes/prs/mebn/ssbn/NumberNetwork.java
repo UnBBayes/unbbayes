@@ -269,6 +269,9 @@ public final class NumberNetwork {
 	/** Counts the cells before the network gets the arcs, because each arc makes the table. The core counts again when it knows the steps. */
 	private void checkSize(SSBNNode node, Lpd2Numbers script) throws SSBNTableTooLargeException {
 		double cells = node.getProbNode().getProbabilityFunction().tableSize(); // with the parents that aren't numbers, and an unknown link
+		if (isNumber(node)) {
+			cells *= steps(node.getResident().getNumber());
+		}
 		for (SSBNNode number : script.getValued()) {
 			cells *= steps(number.getResident().getNumber());
 		}
@@ -295,11 +298,13 @@ public final class NumberNetwork {
 		long core = NumericTables.getMaxCells();
 		// which program calculates a node with states isn't known yet, so it may have the larger limit here
 		long limit = number ? core : budget <= 0 ? Long.MAX_VALUE : Math.max(core, budget);
-		long cells = SSBNTableBudget.cells(node);
+		double steps = number ? steps(node.getResidentNode().getNumber()) : 1;
+		long cells = (long) (SSBNTableBudget.cells(node) * steps); // stops at the largest long
 		if (cells > limit) {
 			String name = node.getShortName();
 			throw new SSBNTableTooLargeException(text("NumberTableTooLarge", name, whole(cells), whole(limit),
-					limit == core ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY), name, node.getParents().size(), cells, limit);
+					limit == core ? NumericTables.MAX_CELLS_PROPERTY : SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY)
+					+ (steps > 32 ? " " + text("GiveFewerSteps", node.getResidentNode().getName(), "32") : ""), name, node.getParents().size(), cells, limit);
 		}
 	}
 
@@ -321,7 +326,7 @@ public final class NumberNetwork {
 		} else if (!script.getRanges().isEmpty()) {
 			message = text("RangesTableTooLarge", label, String.valueOf(script.getRanges().size()), whole(cells), whole(limit), property);
 		} else {
-			message = text("NumberTableTooLarge", label, whole(cells), whole(limit), property);
+			message = text("NumberTableTooLarge", label, whole(cells), whole(limit), property) + fewerSteps(node, numbers, cells, limit);
 		}
 		return new SSBNTableTooLargeException(message, label, node.getProbNode().getParentNodes().size(),
 				cells >= Long.MAX_VALUE ? Long.MAX_VALUE : (long) cells, limit);
@@ -337,7 +342,10 @@ public final class NumberNetwork {
 
 	/** @return a sentence with a number of steps that is enough; empty if none is, or if the numbers are of different nodes of the model */
 	private static String fewerSteps(SSBNNode node, List<SSBNNode> numbers, double cells, long limit) {
-		ResidentNode resident = numbers.get(0).getResident();
+		if (numbers.isEmpty() && !isNumber(node)) {
+			return "";
+		}
+		ResidentNode resident = (numbers.isEmpty() ? node : numbers.get(0)).getResident();
 		for (SSBNNode each : numbers) {
 			if (each.getResident() != resident) {
 				return "";

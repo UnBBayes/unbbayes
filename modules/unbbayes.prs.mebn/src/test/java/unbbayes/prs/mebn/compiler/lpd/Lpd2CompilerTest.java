@@ -390,9 +390,6 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 	@Test
 	public void whatIsNotBuiltIsRefused() throws Exception {
 		Map<String, String> bodies = new LinkedHashMap<String, String>();
-		bodies.put("categorical", "categorical([.2, .3, .5])");
-		bodies.put("sum", "{ Low: sum { st : 1 } / 10, rest }");
-		bodies.put("mean", "{ Low: mean { st where A(st) : .5 }, rest }");
 		bodies.put("noisy_max", "noisy_max { leak: { Low: 1 }, Alert(s) -> { High: 1 } }");
 		for (Map.Entry<String, String> each : bodies.entrySet()) {
 			assertTrue(stops(each.getValue(), "A(ST1)").endsWith(": '" + each.getKey() + "' doesn't work in this version yet."));

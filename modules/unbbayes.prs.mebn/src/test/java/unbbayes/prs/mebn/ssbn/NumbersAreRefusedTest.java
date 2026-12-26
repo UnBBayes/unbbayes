@@ -74,7 +74,9 @@ public class NumbersAreRefusedTest {
 			parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 			LaskeySSBNGenerator laskey = new LaskeySSBNGenerator(parameters);
 			laskey.setRunSanityCheck(false);
-			refuses("Laskey", () -> laskey.generateSSBN(questions, null));
+			if (!withType) { // the only one that can answer: NumberNetworkTest
+				refuses("Laskey", () -> laskey.generateSSBN(questions, null));
+			}
 			refuses("Bayes ball", () -> new BayesBallSSBNGenerator().generateSSBN(questions, null));
 			refuses("Explosive", () -> new ExplosiveSSBNGenerator().generateSSBN(questions, null));
 			// stands for the generator of a plug-in that is older than numbers
@@ -89,7 +91,7 @@ public class NumbersAreRefusedTest {
 
 	@Test
 	public void theWindowAndTheProgramSayWhy() throws Exception {
-		ResidentNode weather = number(true);
+		ResidentNode weather = number(false);
 		MultiEntityBayesianNetwork mebn = weather.getMFrag().getMultiEntityBayesianNetwork();
 		refuses("The window", () -> new ModelController(mebn).query(questions(weather)));
 		try {
