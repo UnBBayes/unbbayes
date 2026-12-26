@@ -1003,6 +1003,10 @@ public class TheoryExporter {
 			h = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.hubType), entity(mebn, shape.hubType).getType(), mfrag);
 			mfrag.addOrdinaryVariable(h);
 			addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
+			// The same condition again, on purpose (#4050). When the entity has no finding for its relation, UnBBayes averages over every hub
+			// if one condition alone gives the hub, and uses the default distribution, here false, if there are two. False is the learner's
+			// answer for an entity with no related instance. With a finding, the second condition changes nothing
+			addEqualToContext(mebn, mfrag, name, 1, h, residentOf(mebn, shape.fkA), x);
 		}
 		addInput(mebn, mfrag, node, hubCount, h, name + "_hub");
 		if (own != null) {
