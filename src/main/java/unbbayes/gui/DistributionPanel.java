@@ -1226,8 +1226,9 @@ class DistributionPanel extends JPanel {
 
 	/** The limits of the case that the user is in, in the curves of the number above, which is what was found for this node. */
 	private void showLimits() {
-		boolean possible = found != null && isOfStates() && lines.getMistakes().isEmpty() && lines.getLimited() != null;
-		int line = !possible ? 0 : chances.getCurrent() < 0 ? lines.getLineCount() - 1 : chances.getCurrent();
+		boolean possible = found != null && lines.getMistakes().isEmpty() && lines.getLineCount() > 0 && lines.getLimited() != null;
+		int current = chances.getCurrent();
+		int line = !possible ? 0 : current < 0 || current >= lines.getLineCount() ? lines.getLineCount() - 1 : current;
 		List<Double> at = new ArrayList<Double>();
 		List<String> names = new ArrayList<String>();
 		for (int i = possible ? lines.getCaseStart(line) : 1; possible && i <= lines.getCaseEnd(line); i++) {

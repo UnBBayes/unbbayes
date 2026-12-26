@@ -194,6 +194,8 @@ public class LimitsEditingTest {
 		type("chance1.0", "100%");
 		assertEquals("the other state gets the rest", "100% 0%", text("chance0.1") + " " + text("chance1.1"));
 		assertEquals("case { Temperature < 90 -> categorical([0, 1]); else -> categorical([1, 0]) }", distribution());
+		type("chance1.0", "100");
+		assertEquals("the same number, with its sign again", "100%", text("chance1.0"));
 		String last = all();
 		for (int i = 0; i < 4; i++) {
 			pane.undo();

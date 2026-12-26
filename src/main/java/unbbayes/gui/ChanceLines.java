@@ -344,7 +344,7 @@ class ChanceLines extends JPanel {
 
 	/** Tells the owner about what was typed and isn't applied yet. */
 	void commit() {
-		if (filling || lines == null) {
+		if (filling || lines == null || lines.isText()) {
 			return;
 		}
 		for (int state = 0; state < states.size(); state++) {
@@ -365,6 +365,7 @@ class ChanceLines extends JPanel {
 				}
 			}
 		}
+		fill(); // 100 is written as 100%, also where it was 100% already
 	}
 
 	/** Adds a limit to the case that the user is in, or else to the last one. */
