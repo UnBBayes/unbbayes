@@ -47,9 +47,6 @@ one off at two limits, and `bins { … }`, where you write a probability for eac
 [Build a network with a number in it](../tutorials/numeric-nodes.md) shows these steps on one example, a machine with its load and its
 temperature.
 
-!!! failure "Gap: waits for the last part of #2804"
-    **Values** still shows only when UnBBayes is started with `-Dunbbayes.numeric.edit=true`. This box goes away with that setting.
-
 ### Make a node a number
 
 Select a chance node and choose **Values: A number**, beside its name. The tab **Distribution** takes the place of **Table**. The node
@@ -174,6 +171,7 @@ After *Compile*, a number shows what is believed about it, not its calculation s
 - **It is** observes a value, and **From … to** a range. One end may stay empty: *from 80* is 80 or more. Press **Enter**, or leave the
   field, and the answers change at once.
 - **Nothing yet** takes it back.
+- **For a number with `bins { … }`** you choose the ends from lists, and a value that you type counts as its whole interval.
 - **≈ Close, not exact** says which number makes the answer approximate, and in how many steps it is calculated.
 
 ![The small window about Temperature with 88 °C observed: a green line at 88, and a dashed curve from before](../assets/tutorials/numeric-nodes/light/09-88-degrees.png#only-light)
@@ -187,8 +185,15 @@ green band over the range. The list has what was observed, as it was typed.
 - **Undo** and **Redo** in the menu **Edit** take evidence back and repeat it, for all kinds of nodes.
 - **The probability of the evidence** isn't shown when a number with decimals was observed at one value, because one exact value has none.
 
-!!! failure "Gap: waits for part A3 of #4031"
-    The warning about one wide step.
+**! one wide step** on the card, in place of ≈, means that the answer can be far off. A formula sees only the average of each step, so it
+goes wrong when most of the answer is in one step. This happens after an observation far from what was expected.
+
+- **The small window** says *! This can be far off*, and which step it is.
+- **Add steps there** makes the steps around the answer finer, and keeps your evidence. It changes the network: **Steps** in the tab
+  *Accuracy* goes up. One **Undo** takes it back.
+- **How much it can matter:** a temperature is around 80 °C, and a thermometer that is about 2 °C off shows 130 °C. Then *9 of 10 cases*
+  says 108 to 124 °C before, and 126 to 132 °C after. The second is right.
+- **There is no button** when another node has its own table for these steps, or when more steps would make a table too large.
 
 ### Accuracy
 

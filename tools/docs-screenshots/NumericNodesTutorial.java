@@ -50,7 +50,6 @@ public final class NumericNodesTutorial {
 	 * @throws Exception if a step fails
 	 */
 	public static void main(String[] args) throws Exception {
-		System.setProperty("unbbayes.numeric.edit", "true"); // until the start-up setting is gone (#2804)
 		File out = new File(args[0]);
 		frame = Shots.start();
 
@@ -96,7 +95,6 @@ public final class NumericNodesTutorial {
 		// 4. A line for the faulty machine
 		press("addCase");
 		say("new line", "lineWhen", "lineUsed", "lineUsed1");
-		Shots.onEdt(() -> window.getNetWindowEdition().getCenterPanel().setDividerLocation(250)); // as a reader drags it, to see the links
 		type("FIRST", "95");
 		type("SECOND", "10");
 

@@ -15,9 +15,6 @@ Antes de começar, [instale e execute o UnBBayes](instalar.md), versão 4.53.0 o
     [`NumericTutorialPageTest`](../../src/test/java/unbbayes/docs/NumericTutorialPageTest.java) monta esta rede a cada build e calcula de
     novo os números da seção 8. Ele também calcula os valores exatos dali sem o UnBBayes.
 
-!!! failure "Lacuna: espera a última parte de #2804"
-    **Valores** ainda só aparece quando o UnBBayes é iniciado com `-Dunbbayes.numeric.edit=true`. Esta caixa some junto com essa opção.
-
 ## A história
 
 Uma máquina trabalha com uma **carga**, em geral perto de 60 kW. Quanto mais carga, mais ela esquenta. Uma em cada dez máquinas tem um
@@ -74,8 +71,7 @@ Defeito é um nó comum, com estados.
 2. Nessa linha nova, digite `95` em **Média** e `10` em **Desvio**.
 
 **Vale a primeira linha que combina,** e **Senão** é para todo o resto. **Vale para** diz quantas vezes isso acontece: há dois casos, com
-ou sem defeito, e cada linha vale para *1 caso*. Se os links abaixo das linhas aparecerem cortados, arraste para baixo os três pontos
-acima da área de desenho.
+ou sem defeito, e cada linha vale para *1 caso*.
 
 Para mudar a condição de uma linha, clique nela em **Quando**. Abre-se uma pequena lista com o nó, *é* ou *não é*, e o estado. Para um
 número como Carga, ela oferece *abaixo de*, *de … para cima* e *entre*. **Pronto** fecha a lista.

@@ -49,9 +49,6 @@ ponto decimal.
 [Montar uma rede com um número](nos-numericos-na-janela.md) mostra estes passos num exemplo, uma máquina com a sua carga e a sua
 temperatura.
 
-!!! failure "Lacuna: espera a última parte de #2804"
-    **Valores** ainda só aparece quando o UnBBayes é iniciado com `-Dunbbayes.numeric.edit=true`. Esta caixa some junto com essa opção.
-
 ### Fazer de um nó um número
 
 Selecione um nó de probabilidade e escolha **Valores: Um número**, ao lado do nome. A aba **Distribuição** toma o lugar de **Tabela**. O
@@ -180,6 +177,7 @@ abre:
 - **É** observa um valor, e **De … a**, uma faixa. Um extremo pode ficar vazio: *de 80* é 80 ou mais. Tecle **Enter**, ou saia do campo, e
   as respostas mudam na hora.
 - **Nada ainda** volta atrás.
+- **Para um número com `bins { … }`** você escolhe os extremos em listas, e um valor que você digita conta como o intervalo inteiro.
 - **≈ Próximo, não exato** diz qual número torna a resposta aproximada e em quantos passos ele é calculado.
 
 ![A pequena janela sobre Temperatura com 88 °C observados: uma linha verde em 88 e a curva de antes, tracejada](../assets/tutorials/numeric-nodes-pt/light/09-88-degrees.png#only-light)
@@ -194,8 +192,15 @@ ou uma faixa verde sobre os valores possíveis. A lista tem o que foi observado,
 - **A probabilidade da evidência** não aparece quando um número com decimais foi observado em um só valor, porque um valor exato não tem
   probabilidade.
 
-!!! failure "Lacuna: espera a parte A3 de #4031"
-    O aviso sobre um passo largo.
+**! um passo largo** no cartão, no lugar de ≈, quer dizer que a resposta pode estar longe do certo. Uma fórmula vê só a média de cada
+passo, e por isso erra quando a maior parte da resposta está em um só passo. Isso acontece depois de uma observação longe do esperado.
+
+- **A pequena janela** diz *! Pode estar longe do certo* e qual é o passo.
+- **Acrescentar passos ali** deixa mais finos os passos em volta da resposta e mantém as suas evidências. Isso muda a rede: **Passos**, na
+  aba *Precisão*, aumenta. Um só **Desfazer** volta atrás.
+- **O quanto isso pode importar:** uma temperatura fica em torno de 80 °C, e um termômetro que erra cerca de 2 °C mostra 130 °C. Então *9 de
+  10 casos* diz 108 a 124 °C antes, e 126 a 132 °C depois. O segundo está certo.
+- **Não há botão** quando outro nó tem uma tabela própria para esses passos, ou quando mais passos deixariam uma tabela grande demais.
 
 ### Precisão
 

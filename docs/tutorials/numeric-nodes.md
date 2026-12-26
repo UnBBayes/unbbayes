@@ -15,9 +15,6 @@ Before you start, [install and run UnBBayes](../get-started/install.md), version
     [`NumericTutorialPageTest`](../../src/test/java/unbbayes/docs/NumericTutorialPageTest.java) builds this network on each build and
     calculates the numbers of section 8 again. It also calculates the exact values there without UnBBayes.
 
-!!! failure "Gap: waits for the last part of #2804"
-    **Values** still shows only when UnBBayes is started with `-Dunbbayes.numeric.edit=true`. This box goes away with that setting.
-
 ## The story
 
 A machine runs under a **load**, usually around 60 kW. The more load, the hotter it gets. One machine in ten has a **fault**, and then
@@ -76,8 +73,7 @@ Faulty is an ordinary node with states.
 2. In this new line, type `95` in **Average** and `10` in **Std. dev.**
 
 **The first line that matches is used,** and **Otherwise** is for all the rest. **Used for** says how often that is: there are two cases,
-faulty or not, and each line is used for *1 case*. If the links below the lines are cut off, drag the three dots above the drawing area
-down.
+faulty or not, and each line is used for *1 case*.
 
 To change the condition of a line, click it under **When**. A small list opens with the node, *is* or *is not*, and the state. For a
 number such as Load it offers *below*, *from … up* and *between*. **Done** closes it.
