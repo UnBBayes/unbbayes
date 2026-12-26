@@ -20,7 +20,7 @@ A pergunta a que queremos chegar: **um voo vai chegar com 15 minutos de atraso o
 - O repositório do UnBBayes na tag desta versão, que tem o programa e as tabelas do exemplo. O aviso do Git sobre "detached HEAD" é normal:
 
 ```text
-git clone --depth 1 --branch mebn-learning-v0.3.1 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.4.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes/python/mebn-learning
 ```
 
@@ -295,7 +295,7 @@ Nothing was learned or written.
 
 São os conjuntos de pais a conferir, o tempo e a memória. Uma coluna pode depender de no máximo 2 outras, os seus *pais* (*parents*), a não ser que você
 permita 3 com `--max-parents 3`. O tempo e a memória são os do seu computador. O programa também pergunta antes de aprender quando for levar mais de 10
-minutos ou usar mais da metade da memória ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/estimate.md), em inglês).
+minutos ou usar mais da metade da memória ([estimate.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/estimate.md), em inglês).
 
 **Parou antes do fim?** Depois de um Ctrl+C, de uma queda ou de reiniciar o computador, dê o mesmo comando de novo com `--continue`:
 
@@ -492,7 +492,7 @@ flights.late of id 33401: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated e
 
 Com chuva, a chance de atrasar passa de 33% para 66%. As suas tabelas não mudam. Isto é o que o modelo espera de um voo com chuva, não uma prova de que a
 chuva causa o atraso. Com `null` no `state_number`, o modelo responde como se o valor fosse desconhecido
-([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/ask.md#what-if), em inglês).
+([ask.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask.md#what-if), em inglês).
 
 ??? info "O aviso sobre o Ask no import-report.md"
     O relatório do passo 4 diz que o Ask talvez não consiga responder perguntas que usam `carrier`, porque um avião tem 13 voos.
@@ -510,6 +510,6 @@ chuva causa o atraso. Com `null` no `state_number`, o modelo responde como se o 
    tentativa com as mesmas.
 
 Mais sobre cada passo, em inglês:
-[as suas tabelas](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/own-data.md),
-[o aprendizado e o relatório](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/learn-data.md) e
-[as perguntas](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/ask.md).
+[as suas tabelas](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/own-data.md),
+[o aprendizado e o relatório](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/learn-data.md) e
+[as perguntas](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask.md).

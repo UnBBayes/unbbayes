@@ -12,7 +12,7 @@ public class Resources_pt extends ListResourceBundle {
 
 	static final Object[][] CONTENTS = {
 			{ "dialogTitle", "Aprender MTheory a partir de dados (prévia)" },
-			{ "previewNote", "<html><b>Prévia.</b> MEBN Learning 0.4.0: amostra dados de uma MTheory, aprende uma MTheory de volta e compara as duas.</html>" },
+			{ "previewNote", "<html><b>Prévia.</b> MEBN Learning 0.5.0: amostra dados de uma MTheory, aprende uma MTheory de volta e compara as duas.</html>" },
 			{ "mtheoryLabel", "MTheory original (.ubf):" },
 			{ "populationLabel", "Arquivo de população (.json):" },
 			{ "seedLabel", "Semente:" },
@@ -47,9 +47,9 @@ public class Resources_pt extends ListResourceBundle {
 			{ "notFoundTitle", "mebn-learning não encontrado" },
 			{ "notFoundText", "<html>O UnBBayes executa o programa <code>mebn-learning</code>, e ele não está configurado aqui nem no PATH.<br><br>"
 					+ "Instale-o com o <a href=\"https://docs.astral.sh/uv/\">uv</a>:<br>"
-					+ "<code>uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl</code><br>"
+					+ "<code>uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.5.0/mebn_learning-0.5.0-py3-none-any.whl</code><br>"
 					+ "ou com o pipx:<br>"
-					+ "<code>pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl</code><br><br>"
+					+ "<code>pipx install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.5.0/mebn_learning-0.5.0-py3-none-any.whl</code><br><br>"
 					+ "Depois reinicie o UnBBayes, ou escolha o programa com Procurar neste diálogo.<br>"
 					+ "O primeiro passo do tutorial explica: {0}</html>" },
 			{ "tutorialUrl", "https://unbbayes.org/unbbayes/pt/mebn-learning-na-janela/#o-que-voc%C3%AA-precisa" },
@@ -114,7 +114,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "haveProgram", "Já tenho: escolher o programa…" },
 			{ "howToInstall", "Como instalar" },
 			{ "inTerminal", "Ou em um terminal:" },
-			{ "installLine", "uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.4.0/mebn_learning-0.4.0-py3-none-any.whl" },
+			{ "installLine", "uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.5.0/mebn_learning-0.5.0-py3-none-any.whl" },
 			{ "copy", "Copiar" },
 			{ "copied", "Copiado." },
 			{ "checkAgain", "Verificar de novo" },

@@ -1,7 +1,8 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
 <!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução em 2026-12-25 do branch de versão da 0.3.0, com a
-     versão 0.3.0 e um jar da ponte feito dele (núcleo 4.50.0, plug-in MEBN 1.23.1), Java 21. -->
+     versão 0.3.0 e um jar da ponte feito dele (núcleo 4.50.0, plug-in MEBN 1.23.1), Java 21. Seguido de novo em 2026-12-26 com a
+     0.4.0 (plug-in MEBN 1.25.0): os mesmos resultados. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
 MTheory cujas respostas você conhece, sorteia dados a partir dela, aprende uma nova MTheory só com os dados, salva-a
@@ -26,7 +27,7 @@ Clone a tag da versão, não a `main`: o `setup-java` baixa o jar da versão que
 publicadas têm um. O aviso do Git sobre "detached HEAD" é normal.
 
 ```sh
-git clone --depth 1 --branch mebn-learning-v0.3.1 https://github.com/UnBBayes/unbbayes.git
+git clone --depth 1 --branch mebn-learning-v0.4.0 https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
 ```
 
@@ -60,7 +61,7 @@ TimeStep: 2, which gives 2 rows
 
 Ou seja, há 7 atributos a aprender, e dois dos oito arcos da original não podem ser encontrados, por mais dados que haja: o aprendiz não tem como
 expressá-los. O relatório do passo 3 compara os outros seis. As linhas (*rows*) são as das tabelas que a execução vai sortear. O
-[e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/e2e.md#before-a-run) explica cada motivo (em inglês).
+[e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/e2e.md#before-a-run) explica cada motivo (em inglês).
 
 ## 1. Execute o ciclo
 
@@ -88,7 +89,7 @@ uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/Veh
 ```
 
 Ele mantém os passos que já tinham terminado e segue dali, e os resultados são os mesmos que sem a parada. As entradas, a semente e as opções têm de ser as
-mesmas; se não forem, ele diz o que mudou e para ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/e2e.md#going-on-after-a-stop), em inglês).
+mesmas; se não forem, ele diz o que mudou e para ([e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/e2e.md#going-on-after-a-stop), em inglês).
 
 ## 2. O que ele gerou
 
@@ -108,7 +109,7 @@ memória de cada passo.
 ## 3. Leia o relatório
 
 O `vi-run/report.md` tem três partes. Os números abaixo são da execução acima; as perguntas foram respondidas pelo
-núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.23.1, por inferência exata na árvore de junção.
+núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.25.0, por inferência exata na árvore de junção.
 
 **(a) Estrutura.** Cada arco da original foi encontrado, está faltando ou é alcançado por outro caminho; os arcos que
 o aprendiz acrescentou também aparecem:
@@ -200,7 +201,7 @@ ObjectType of o1: 4.2% apart with only the links known, 5.9% apart with 4 values
 
 Só com as ligações conhecidas, as respostas diferem em 4,2%: é a pergunta sobre `o1` do passo 3. Depois as duas também recebem quatro valores que a
 execução sorteou: o terreno e o clima da região do objeto e as duas coisas que o laudo sobre ele diz. Uma é *Tracked*, e as duas MTheories concordam: 98% na
-original, 93% na aprendida. A diferença então é de 5,9%. O `both.json` tem os quatro valores e todas as respostas ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/ask-both.md), em inglês).
+original, 93% na aprendida. A diferença então é de 5,9%. O `both.json` tem os quatro valores e todas as respostas ([ask-both.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/ask-both.md), em inglês).
 
 Os nomes dos estados no arquivo são os aprendidos (`Region__TerrainType_s0` e assim por diante); o
 `learned/data/labels.json` dá os nomes originais deles na mesma ordem.
@@ -208,8 +209,8 @@ Os nomes dos estados no arquivo são os aprendidos (`Region__TerrainType_s0` e a
 ## 5. A sua própria MTheory
 
 Passe ao `e2e` outra MTheory e uma população para ela. A população nomeia as instâncias de cada tipo de entidade e dá
-as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/sampling.md)
-tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/e2e.md), cada
+as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/sampling.md)
+tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/e2e.md), cada
 opção e código de saída (em inglês). Comece com uma população pequena: as perguntas instanciam a MTheory inteira
 sobre ela.
 

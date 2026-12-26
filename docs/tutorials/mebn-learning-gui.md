@@ -18,17 +18,17 @@ you already have, read [Learn an MTheory from your own data in the UnBBayes wind
 ## What you need
 
 1. **UnBBayes** 4.50.0 or later, with the MEBN plug-in [1.25.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.25.0) or later ([Install](../get-started/install.md)). If `plugins`
-   has an older one, such as `unbbayes.prs.mebn-1.23.3`, unzip the new one there and delete the older folder.
-2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.3.1-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.3.1).
+   has an older one, such as `unbbayes.prs.mebn-1.24.0`, unzip the new one there and delete the older folder.
+2. **The MEBN Learning plug-in.** Download `unbbayes.learning.mebn-0.4.0-dist.zip` from [its release](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-learning-v0.4.0).
    Unzip it into the `plugins` folder of your UnBBayes folder, and start UnBBayes. If you have 0.2.0, delete the folder `unbbayes.learning.mebn-0.2.0` there first.
 3. **[uv](https://docs.astral.sh/uv/getting-started/installation/),** a free installer for Python programs. The learning runs in a small separate
    program, which UnBBayes installs with it.
 4. **The example.** Make a folder and save these four files in it. If your browser shows the text instead of saving it, use *Save page as*, and keep the name.
-    - The model: [VehicleIdentification.ubf](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/examples/mebn/VehicleIdentification/VehicleIdentification.ubf) and
-      [VehicleIdentification.owl](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/examples/mebn/VehicleIdentification/VehicleIdentification.owl). An MTheory is always these two files together.
+    - The model: [VehicleIdentification.ubf](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/examples/mebn/VehicleIdentification/VehicleIdentification.ubf) and
+      [VehicleIdentification.owl](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/examples/mebn/VehicleIdentification/VehicleIdentification.owl). An MTheory is always these two files together.
     - Two **populations**, which name the things to draw data for:
-      [one with 400 objects](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/modules/unbbayes.learning.mebn/samples/vehicle-identification-400.population.json) and
-      [one with 60](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.3.1/modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json).
+      [one with 400 objects](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/modules/unbbayes.learning.mebn/samples/vehicle-identification-400.population.json) and
+      [one with 60](https://raw.githubusercontent.com/UnBBayes/unbbayes/mebn-learning-v0.4.0/modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json).
 
 In this model, each object is in a region and has reports about it. The region's terrain says something about the type of the object: a
 tracked vehicle, a wheeled one, or no vehicle at all.
@@ -41,7 +41,7 @@ Choose **Tools > MEBN Learning...**.
 ![The start page: Learn from your own data, and Check the learner](../assets/tutorials/mebn-learning-own-data/dark/01-start.png#only-dark)
 
 The first time, a card says that the learning program is missing. Click **Install** and wait until the card goes away.
-If you have the program of 0.2.0 or 0.3.0, the card says *mebn-learning can be updated*, and the button is **Update to 0.3.1**.
+If you have an older program, such as 0.3.1, the card says *mebn-learning can be updated*, and the button is **Update to 0.4.0**.
 
 Then click **Choose an MTheory…** and choose `VehicleIdentification.ubf`. If you have an MTheory open in UnBBayes, the window proposes that one. Five steps appear
 on the left.
@@ -149,7 +149,7 @@ run each size a few times.
 3. **Check before you trust.** A check with a population as large as your own tables shows what to expect from that much data.
 
 **With a model of your own,** choose its `.ubf` and a population for it.
-[sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.3.1/python/mebn-learning/docs/sampling.md) says how to write one. Keep it small at first.
+[sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.4.0/python/mebn-learning/docs/sampling.md) says how to write one. Keep it small at first.
 
 **Known limit, only with an UnBBayes before 4.51.1.** In the MEBN window, many strong findings that contradict each other can give a wrong
 answer with no error ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). A newer UnBBayes doesn't have this problem.
