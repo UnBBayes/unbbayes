@@ -357,10 +357,44 @@ def windows(only_kill: bool = False) -> None:
         checks_folder(name, end == "kill")
 
 
+def temp() -> Path:
+    """Java's and Python's temporary folder for the programs that are started here."""
+    return Path(subprocess.run([sys.executable, "-c", "import tempfile; print(tempfile.gettempdir())"], env=ENV, capture_output=True, text=True, check=True).stdout.strip())
+
+
+def question() -> None:
+    """The whole UnBBayes is ended by force during a question and started again: what is left at both places where questions are, or were, kept (#3994)."""
+    code, said = run(PROGRAM, "setup-java", "--url-base", PACKAGES.parent.as_uri())
+    row("question: setup-java", code == 0, said[-200:])
+    d = WORK / "question"
+    d.mkdir()
+    shutil.copytree(WORK / "flights", d / "flights")
+    tmp, places = temp(), USER / ".unbbayes" / "mebn-learning-questions"
+    before = set(tmp.iterdir())
+    java("ask-kill", "WinAsk", PROGRAM, STAGE="kill", TABLES=str(d / "flights"))
+    kept = [p for p in places.rglob("*") if p.is_file()]
+    row("ended by force: the question's folder is still there", any(p.name == "known.json" for p in kept), [str(p.relative_to(places)) for p in kept])
+    new = [p for p in tmp.iterdir() if p not in before]
+    values = [str(f.relative_to(tmp)) for p in new for f in ([p] if p.is_file() else p.rglob("*")) if f.name in ("known.json", "findings.json", "out.json")]
+    row("ended by force: nothing of the question in the temporary folder", not values and not any("mebn-learning" in p.name for p in new), f"{values}; new there: {[p.name for p in new]}")
+    # what 0.2.0 and 0.3.0 left there: an old one goes, a new one can still be in use, and other names are not ours
+    old, young, other = tmp / "mebn-learning-ask4711", tmp / "mebn-learning-ask4712", tmp / "mebn-learning-asked"
+    for p in (old, young, other):
+        p.mkdir()
+        (p / "known.json").write_text("{}", encoding="utf-8")
+        if p != young:
+            os.utime(p, (time.time() - 2 * 86400,) * 2)
+    java("ask-again", "WinAsk", PROGRAM, STAGE="again")
+    kept = [str(p.relative_to(places)) for p in places.rglob("*") if p.is_file()]
+    row("started again: nothing of a question is left in .unbbayes", not kept, kept)
+    row("started again: the old folder of 0.3.0 is gone from the temporary folder, a new one and another name stay", not old.exists() and (young / "known.json").exists() and (other / "known.json").exists(),
+        f"old {old.exists()}, new {young.exists()}, other name {other.exists()}")
+
+
 def main() -> int:
     start = time.time()
     prepare()
-    for part in (install, there, learn_data, ask, tutorials, windows, forced):
+    for part in (install, there, learn_data, ask, tutorials, windows, forced, question):
         if part.__name__ not in (PARTS or ("install", "there", "learn_data", "ask", "tutorials", "windows")):
             continue
         begun = time.time()

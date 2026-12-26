@@ -1,9 +1,9 @@
 # The checks of #3994 on Windows. This branch is never merged. It publishes nothing: the results are the job's summary and an artifact of the run.
-name: MEBN Learning, a forced end on Windows (#3994)
+name: MEBN Learning 0.4.0, UnBBayes ended by force during a question, on Windows (#3994)
 
 on:
   push:
-    branches: ['mebn-learning/3994-windows-checks']
+    branches: ['mebn-learning/3994-windows-question']
 
 permissions:
   contents: read
@@ -46,14 +46,10 @@ jobs:
           (cd core && sha256sum --ignore-missing -c SHA256SUMS.txt)
           (cd mebn && sha256sum --ignore-missing -c SHA256SUMS.txt)
           (cd release/mebn-learning-v0.4.0 && cat *.sha256 | tr -d '\r' | sha256sum -c -)
-      - name: The tests of this change
-        working-directory: python/mebn-learning
-        shell: bash
-        run: uv run --python 3.13 pytest -q -rs tests/test_end_with_starter.py --timeout 200
       - name: The checks
         if: always()
         shell: bash
-        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.4.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" there forced
+        run: python tools/windows-checks/checks.py "$RUNNER_TEMP/release/mebn-learning-v0.4.0" "$RUNNER_TEMP/core/unbbayes-4.52.2.zip" "$RUNNER_TEMP/mebn/unbbayes.prs.mebn-1.25.0-dist.zip" "$RUNNER_TEMP/out" there question
       - uses: actions/upload-artifact@v7
         if: always()
         with:
