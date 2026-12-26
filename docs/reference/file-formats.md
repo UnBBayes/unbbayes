@@ -76,7 +76,7 @@ opens with this one:
 |---|---|
 | `.net` | Hugin's own declarations (`HR_...`) were left out; a table is empty; a hierarchy or a quote written by an older version was repaired or cut |
 | `.xml` | the file was read as another version than the one it declares |
-| `.dne` | a `user` block or a solved decision's policy was left out; a node has no table, or only an `equation`, so UnBBayes makes its states equally likely; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know; a node has names for its states and also number ranges (`levels`), and the ranges were left out; a node has `evidence`, which isn't read |
+| `.dne` | a `user` block or a solved decision's policy was left out; a node has no table, or only an `equation`, so UnBBayes makes its states equally likely; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know; a node has names for its states and also number ranges (`levels`), and the ranges were left out; a node has `evidence`, or one that can't be used |
 
 A table reported as empty has to be filled in before you compile the network.
 
@@ -154,7 +154,13 @@ with decision and utility nodes. The rest is ignored, for example comments, font
 - **A node without `probs` and `functable`** gets the same probability for every state, as in Netica, and a message names it.
   Its `belief` isn't used: it is the result that Netica last showed, with the evidence of that moment. If such a
   node has an `equation`, Netica calculates its table from it. UnBBayes doesn't read equations, so fill in that table yourself.
-- **Evidence isn't read.** A message names the nodes that have some.
+- **Evidence** is entered by the first *Compile* after the file is opened, and by `open_network` of the assistant and MCP. After
+  that it is evidence like any other: *Undo*, *Reset* or a later *Compile* takes it back. A message names the nodes, and saving
+  the network doesn't keep it. The forms are a state (`evidence = young` or `#0`, the first one), an option of a decision,
+  likelihoods (`(0.5, 0.1)`), and a number, which goes to its range. A number on the border of two ranges goes to the upper one.
+  Any other evidence is left out, and a message names it. A Java program enters it with
+  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java); the web version, the other plug-ins and text mode don't
+  enter it.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.
 - **Tables are normalized when saving.** A column that doesn't add up to 1 is written divided by its sum: the
