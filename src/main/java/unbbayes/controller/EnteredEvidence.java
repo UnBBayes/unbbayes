@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import unbbayes.actions.NumericNodes;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ILikelihoodExtractor;
@@ -100,6 +101,13 @@ final class EnteredEvidence {
 
 	boolean isEmpty() {
 		return states.isEmpty() && uncertain.isEmpty() && numbers.isEmpty();
+	}
+
+	/** @return whether something is about the steps of a number, which means nothing for other steps */
+	boolean isAboutSteps() {
+		return states.keySet().stream().anyMatch(each -> NumericNodes.isNumber(each))
+				|| uncertain.entrySet().stream().anyMatch(each -> NumericNodes.isNumber(each.getKey())
+						|| each.getValue().conditions.stream().anyMatch(node -> NumericNodes.isNumber((Node) node)));
 	}
 
 	/** @return false if the meaning of likelihoods was changed since, in the options: then this can't be entered again */

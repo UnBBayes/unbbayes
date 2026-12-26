@@ -13,6 +13,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.geom.RoundRectangle2D;
+import java.util.concurrent.CancellationException;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLayeredPane;
@@ -24,6 +25,7 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.NumericNodes;
+import unbbayes.controller.AddedSteps;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
 import unbbayes.prs.Node;
@@ -59,7 +61,7 @@ final class NumberWindow {
 			return false;
 		}
 		if (panel == null) {
-			panel = new KnownPanel(window.getController().getSENController(), this::closeAndReturn, this::place);
+			panel = new KnownPanel(window.getController().getSENController(), this::addSteps, this::closeAndReturn, this::place);
 			frame = new Frame(panel);
 			window.getLayeredPane().add(frame, JLayeredPane.PALETTE_LAYER);
 			listen();
@@ -81,6 +83,21 @@ final class NumberWindow {
 		panel.leave();
 		panel.show((ProbabilisticNode) node);
 		place();
+	}
+
+	/** @return null, or why no steps were added */
+	private String addSteps(ProbabilisticNode number) {
+		AddedSteps[] added = { null };
+		try {
+			String refused = window.getGraphPane().recordNumberChange(refresh -> added[0] = window.getController().getSENController()
+					.addStepsThere(number, DistributionPanel.word("knownAddSteps"), refresh));
+			if (added[0] != null && added[0].isCanceled()) {
+				panel.saySomeSteps();
+			}
+			return refused;
+		} catch (CancellationException e) {
+			return e.getMessage();
+		}
 	}
 
 	/** The answer has changed. */

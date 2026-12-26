@@ -57,7 +57,6 @@ public class AccuracyPanelTest {
 	@Before
 	public void build() throws Throwable {
 		limitBefore = System.getProperty(NumericTables.MAX_CELLS_PROPERTY);
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
 		EdtTestSupport.runOnEdt(() -> {
 			FlatLightLaf.setup();
 			net = new ProbabilisticNetwork("Accuracy");
@@ -78,7 +77,6 @@ public class AccuracyPanelTest {
 
 	@After
 	public void close() throws Throwable {
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		if (limitBefore == null) {
 			System.clearProperty(NumericTables.MAX_CELLS_PROPERTY);
 		} else {

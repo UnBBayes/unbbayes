@@ -142,14 +142,18 @@ public enum Theme {
 	 * else on screen (visual review). UnBBayes's network windows are internal frames, so
 	 * their title bars are drawn slightly <em>lighter</em> than the background instead.
 	 * <p>
+	 * Links are small text and need a contrast of 4.5:1. FlatLaf's go down to 3.2:1, so they get the palette's blue. In the
+	 * dark theme it is a little lighter, because the fields of Windows and Linux are lighter there than those of macOS.
+	 * <p>
 	 * With the {@link WindowStyle#NEW new window}, see {@link #newWindowColors(CanvasPalette)}.
 	 *
 	 * @param dark  whether the dark variant is being installed
 	 * @param style the window that the program shows
-	 * @return key → FlatLaf property value; empty for light with the classic window
+	 * @return key → FlatLaf property value; never empty
 	 */
 	static java.util.Map<String, String> uiOverrides(boolean dark, WindowStyle style) {
 		java.util.Map<String, String> overrides = new java.util.HashMap<String, String>();
+		overrides.put("Component.linkColor", dark ? "lighten(" + hex(CanvasPalette.DARK.accent()) + ",10%)" : hex(CanvasPalette.LIGHT.accent()));
 		if (dark) {
 			overrides.put("InternalFrame.activeTitleBackground", "lighten(@background,6%)");
 			overrides.put("InternalFrame.inactiveTitleBackground", "lighten(@background,3%)");

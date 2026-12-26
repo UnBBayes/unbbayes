@@ -861,6 +861,20 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/** Selects these nodes again after the canvas was drawn anew. Nodes that aren't there any more are left out. */
+	public void selectAgain(List<Node> nodes) {
+		if (nodes.isEmpty()) {
+			return;
+		}
+		for (Node node : nodes) {
+			UShape shape = getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_SELECTED, null);
+			}
+		}
+		onSelectionChanged();
+	}
+
 	public boolean insertEdge(Edge edge) {
 
 		// Ask the controller to insert the following edge

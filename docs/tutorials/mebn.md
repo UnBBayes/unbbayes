@@ -47,8 +47,8 @@ unzip its ZIP too and start UnBBayes again.
 ![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/dark/missing-plugin.png#only-dark)
 
 You can also unzip plug-ins into **`~/.unbbayes/plugins`**, a folder of your own in your home folder, which UnBBayes
-creates the first time it starts. Plug-ins there stay when you replace the installation. Put each plug-in in only one
-of the two folders: a second copy is refused.
+creates the first time it starts. Plug-ins there stay when you replace the installation. If a plug-in
+is in both folders, the newest copy loads; before Core 4.53.0, put each plug-in in only one of them.
 
 ### Find the plug-in
 

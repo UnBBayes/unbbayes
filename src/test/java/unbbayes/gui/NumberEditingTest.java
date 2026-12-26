@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.stream.IntStream;
 import javax.swing.JList;
 import javax.swing.JRootPane;
@@ -36,6 +37,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.text.JTextComponent;
 import javax.swing.JViewport;
@@ -66,6 +68,7 @@ import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.bn.numeric.ParentTypes;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
@@ -87,7 +90,6 @@ public class NumberEditingTest {
 
 	@Before
 	public void build() throws Throwable {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() throws Throwable {
 				FlatLightLaf.setup();
@@ -112,7 +114,6 @@ public class NumberEditingTest {
 
 	@After
 	public void close() throws Throwable {
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		EdtTestSupport.disposeAndSettle(window);
 	}
 
@@ -223,13 +224,12 @@ public class NumberEditingTest {
 	}
 
 	@Test
-	public void valuesShowsOnlyWithTheSetting() {
+	public void valuesShowsForEachChanceNode() {
 		assertFalse("no node is selected yet", numbers().getValues().isVisible());
 		select("Hot");
 		assertTrue(numbers().getValues().isVisible());
-		System.clearProperty(NumberEditing.ENABLED_PROPERTY);
 		select("Alarm");
-		assertFalse(numbers().getValues().isVisible());
+		assertTrue(numbers().getValues().isVisible());
 	}
 
 	/** The panel of an old continuous node doesn't come with a table, but the choice of the node before has to go too. */
@@ -1534,6 +1534,66 @@ public class NumberEditingTest {
 		press("addCase");
 		pane.undo();
 		assertTrue(split.getDividerLocation() >= height);
+	}
+
+	/** A new line pushed the links and the picture's sentence out of view, and so did fields that found their places late. */
+	@Test
+	public void thePanelMakesRoomForItsFields() throws Exception {
+		for (int width : new int[] { 1600, 1100, 800 }) {
+			window.setSize(width, 900);
+			layOut(window);
+			load("normal(70, 5)");
+			JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, find("FIRST"));
+			split.setDividerLocation(50);
+			for (int lines = 1; lines < 4; lines++) {
+				press("addCase");
+				layOut(window);
+				handleWaiting();
+				int wanted = split.getTopComponent().getPreferredSize().height;
+				assertTrue(wanted + " at " + width, wanted > 100 && wanted < 450);
+				assertTrue(lines + " more at " + width, split.getDividerLocation() >= wanted);
+			}
+			split.setDividerLocation(440);
+			press("removeLine");
+			handleWaiting();
+			assertEquals("the network doesn't jump up", 440, split.getDividerLocation());
+			net.removeNode(net.getNode("Load"));
+		}
+	}
+
+	/** Such as a node of the plug-in <i>Most likely combination</i>. */
+	private static final class NodeOfAPlugin extends ProbabilisticNode implements IPluginNode {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Node getNode() {
+			return this;
+		}
+	}
+
+	/** Its panel knows nothing of a distribution, so as a number it couldn't be edited any more. */
+	@Test
+	public void aNodeOfAPluginKeepsItsStates() throws Exception {
+		add(new ProbabilisticNode(), "Own", "a", "b");
+		pane.update();
+		select("Own");
+		assertTrue(window.getNetWindowEdition().getNumbers().getValues().isVisible());
+		load("normal(70, 5)");
+		Node plugin = add(new NodeOfAPlugin(), "Plugged", "a", "b"); // the canvas draws it only if its plug-in is registered
+		window.getNetWindowEdition().setTableOwner(plugin);
+		assertFalse(window.getNetWindowEdition().getNumbers().getValues().isVisible());
+		net.addEdge(new Edge(net.getNode("Load"), plugin));
+		NumericEdit.update(net, "Build", null);
+		assertFalse("its table stays, also below a number", window.getNetWindowEdition().getNumbers().isEditable(plugin));
+	}
+
+	/** One text comes from the window, the other one from the calculation. */
+	@Test
+	public void theStatusLineHasOneWordForReady() {
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), language).getString("statusReadyLabel"),
+					ResourceBundle.getBundle(unbbayes.controller.resources.ControllerResources.class.getName(), language).getString("statusReady"));
+		}
 	}
 
 	/** The panel of a node that is shown learns about a new arc. */

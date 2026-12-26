@@ -27,7 +27,7 @@ public final class BinEdges {
 	public enum Origin {
 		/** an end of the type's range */
 		RANGE,
-		/** a child compares the node with this number, so the answer is exact there */
+		/** a child compares the node with this number, or an observed range ends here, so the answer is exact there */
 		THRESHOLD,
 		/** the user asked for it; it is never moved */
 		USER,
@@ -107,8 +107,9 @@ public final class BinEdges {
 	}
 
 	/**
-	 * @return these edges and more, which split bins. One that was filled in there already is wanted now, so nothing is drawn as if
-	 *         it went on smoothly beyond it. Any other that is there, or an end of the range, changes nothing
+	 * @param more the ends of an observed range
+	 * @return these edges and more, which split bins. One that is there already is a threshold now: the belief jumps there. An end of
+	 *         the type's range, or a number outside it, changes nothing
 	 */
 	BinEdges with(Collection<Double> more) {
 		TreeMap<Double, Origin> all = new TreeMap<Double, Origin>();
@@ -117,8 +118,8 @@ public final class BinEdges {
 		}
 		for (double edge : more) {
 			if (edge > edges[0] && edge < edges[edges.length - 1]) {
-				all.remove(edge + 0.0, Origin.AUTOMATIC);
-				add(type, all, edge, Origin.USER);
+				all.remove(edge + 0.0);
+				add(type, all, edge, Origin.THRESHOLD);
 			}
 		}
 		return new BinEdges(type, all);
