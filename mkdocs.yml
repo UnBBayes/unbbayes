@@ -219,6 +219,7 @@ nav:
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.54.0.md
               - pt/novidades/4.53.0.md
               - pt/novidades/4.52.0.md
               - pt/novidades/4.51.1.md
@@ -404,6 +405,7 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.54.0.md
           - project/whats-new/4.53.0.md
           - project/whats-new/4.52.0.md
           - project/whats-new/4.51.1.md

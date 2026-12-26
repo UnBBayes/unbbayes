@@ -4,24 +4,21 @@
 
 ## Lista de e-mails / versão longa
 
-**Assunto:** Saiu o UnBBayes {{core}}: um nó pode ser um número
+**Assunto:** Saiu o UnBBayes {{core}}: arquivos do Netica dão as respostas certas
 
 Olá,
 
 Saiu o UnBBayes {{core}}. O UnBBayes é um editor e framework livre, de código aberto, para redes probabilísticas
 (redes bayesianas, diagramas de influência e, com plug-ins, MEBN/PR-OWL), criado na Universidade de Brasília.
-Vem depois da 4.52.2 (dezembro de 2026).
+Vem depois da 4.53.0 (dezembro de 2026).
 
 O que há de novo:
 
-- Um nó pode ser um número, por exemplo uma temperatura. Você informa uma média e um desvio padrão, e uma fórmula pode usar
-  os números acima dele. O UnBBayes mostra a curva, e você informa o que mediu.
-- Arquivo > Abrir exemplo tem uma rede com números, e um tutorial a monta passo a passo.
-- Diagramas de influência com várias decisões dão os números certos enquanto uma decisão ainda está em aberto. Algumas
-  respostas mudam, então veja as suas de novo.
-- Novas probabilidades em vários nós terminam nos números que você digitou.
-
-No Maven Central pouco depois desta versão: org.unbbayes:unbbayes:{{core}}.
+- O UnBBayes insere as evidências com que um arquivo do Netica (.dne) foi salvo, quando você o compila pela primeira vez.
+- Um nó sem tabela não recebe mais como tabela um resultado que o Netica tinha salvado. Algumas respostas mudam, então abra de
+  novo esses arquivos, como o Netica os salvou.
+- Mais arquivos do Netica abrem. Quando um não pode ser lido, a mensagem diz qual é o nó e por quê.
+- Diagramas de influência não precisam mais de uma ordem entre decisões que não dependem uma da outra.
 
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
@@ -43,14 +40,14 @@ Rommel Carvalho
 
 ## Post curto (cerca de 280 caracteres)
 
-Saiu o UnBBayes {{core}}: um nó agora pode ser um número, por exemplo uma temperatura, com uma curva no lugar de estados cortados à mão. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+Saiu o UnBBayes {{core}}: arquivos do Netica abrem com as evidências com que foram salvos, e dão as respostas certas. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Post mais longo (LinkedIn e similares)
 
 O UnBBayes, o editor de redes bayesianas de código aberto criado na Universidade de Brasília, tem versão nova:
 {{core}}.
 
-[Linha pessoal opcional do Rommel.] Um nó agora pode ser um número, por exemplo
-uma temperatura: você o descreve com uma média e um desvio padrão, informa o que mediu e vê a curva.
+[Linha pessoal opcional do Rommel.] Arquivos do Netica agora abrem com as evidências
+com que foram salvos, e dão as respostas certas.
 
 Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
