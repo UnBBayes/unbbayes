@@ -349,12 +349,12 @@
 				A network that was learned from a file keeps a note with the names of the columns when it is saved, opened or pasted from. (3408)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3667">
-				Soft evidence (the option *Use soft evidence instead of likelihood evidence*) that gives probability to a state which another finding rules out now gets the message "These findings can't all be true". Before, the message said that the findings are too improbable to compute. Soft evidence with a condition is no longer refused when another finding rules out one of the condition's states. (3667)
+				Soft evidence (the option "Use soft evidence instead of likelihood evidence") that gives probability to a state which another finding rules out now gets the message "These findings can't all be true". Before, the message said that the findings are too improbable to compute. Soft evidence with a condition is no longer refused when another finding rules out one of the condition's states. (3667)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3675">
 				Influence diagrams: ruling out one option of a decision works and leaves the others open. (3675)
 			</action>
-			<action dev="`EvidenceTree.addUpdateListener` no longer runs its listeners when a double-click sets a finding, only when the beliefs are updated." type="fix" issue="2867">
+			<action dev="Rommel Carvalho" type="fix" issue="2867">
 				The bounds from the tables' ranges change with Propagate evidence, together with the probabilities. (2867)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3806">

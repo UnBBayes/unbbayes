@@ -86,13 +86,12 @@ New default method BaseIO.keepsLearnedFromFile(File), false unless a format keep
 ==== release-notes/unbbayes/3408.feature.md
 A network that was learned from a file keeps a note of it when you save and open it, and when you paste its nodes into
 another network. The note has the names of the columns and a random number, never the file's name or its data. .net and .xml
-files keep it inside, and other formats in <file>.provenance.json beside the network. The Assistant will use it to ask you
-before an online model sees such a network. Older versions open these files and lose only the note.
+files keep it inside, and other formats in <file>.provenance.json beside the network. Older versions open these files and lose only the note.
 
 changes.xml: A network that was learned from a file keeps a note with the names of the columns when it is saved, opened or
 pasted from.
 ==== release-notes/unbbayes/3667.fix.md
-Soft evidence (the option *Use soft evidence instead of likelihood evidence*) that gives probability to a state which
+Soft evidence (the option "Use soft evidence instead of likelihood evidence") that gives probability to a state which
 another finding rules out now gets the message "These findings can't all be true". Before, the message said that the
 findings are too improbable to compute. Soft evidence with a condition is no longer refused when another finding rules
 out one of the condition's states.
@@ -108,13 +107,14 @@ which only a program can enter, is refused with a message, because it has no mea
 
 changes.xml: Influence diagrams: ruling out one option of a decision works and leaves the others open.
 ==== release-notes/unbbayes/2867.fix.md
-**Bounds from the tables' ranges** now change with *Propagate evidence*, together with the probabilities. Before, they
+Bounds from the tables' ranges now change with "Propagate evidence", together with the probabilities. Before, they
 changed as soon as you double-clicked a state, so a probability could show outside its own bounds until you propagated.
 
 changes.xml: The bounds from the tables' ranges change with Propagate evidence, together with the probabilities.
 
-dev: `EvidenceTree.addUpdateListener` no longer runs its listeners when a double-click sets a finding, only when the
-beliefs are updated.
+==== release-notes/unbbayes/2867.api.md
+EvidenceTree.addUpdateListener no longer runs its listeners when a double-click sets a finding, only when the beliefs are
+updated.
 ==== release-notes/unbbayes/3806.fix.md
 Influence diagrams: the best plan no longer leaves out an open decision that comes after one you have already made. In rare
 cases it showed that decision's expected utilities as probabilities, or a wrong probability for a node below it. The plan now
@@ -122,11 +122,11 @@ says for such a decision, and for the nodes after it, which decision comes first
 
 changes.xml: Influence diagrams: the best plan no longer leaves out an open decision that comes after one already made.
 ==== release-notes/unbbayes/3803.api.md
-New: `IEvaluation.getImpossibleTargetStates()` names the target states with probability 0, and `evaluate` answers with
-`impossibleStates`. Every PCC leaves these states out. `getUnsampledTargetStates()` no longer names them: it names states that
+New: IEvaluation.getImpossibleTargetStates() names the target states with probability 0, and evaluate answers with
+impossibleStates. Every PCC leaves these states out. getUnsampledTargetStates() no longer names them: it names states that
 can happen and that the sample missed.
 ==== release-notes/unbbayes/3803.fix.md
-*Evaluate network* and the `evaluate` action leave out target states that can't happen (probability 0 under the
+"Evaluate network" and the evaluate action leave out target states that can't happen (probability 0 under the
 conditions). The exact method used to end in an internal error in the action. The window's PCC also changes for such a
 target: it is the mean over the states that can happen, and used to count the others as 0% right. For all other targets the
 numbers are the same.
@@ -159,15 +159,15 @@ A network with a table that comes from a distribution is calculated by the junct
 of the plug-ins, refuse it with a message and change nothing. They would take the steps of a number for states, and answer
 wrong without saying so.
 ==== release-notes/unbbayes/3494.api.md
-With `JeffreyRuleLikelihoodExtractor`, `JunctionTreeAlgorithm.propagate()` fits the new probabilities of all nodes together,
-at every propagation. It throws the new `NewProbabilitiesException`, an `ImpossibleEvidenceException`, if they don't fit; the
-evidence stays entered. New: `getSoftEvidenceFit()`, `isFitOfSeveralNodes()`, `setFitCanceled(BooleanSupplier)`, and the class
-`SoftEvidenceFit` to use it without the listeners. Listeners that absorb evidence one by one, such as MarkovEngine's, are
+With JeffreyRuleLikelihoodExtractor, JunctionTreeAlgorithm.propagate() fits the new probabilities of all nodes together,
+at every propagation. It throws the new NewProbabilitiesException, an ImpossibleEvidenceException, if they don't fit; the
+evidence stays entered. New: getSoftEvidenceFit(), isFitOfSeveralNodes(), setFitCanceled(BooleanSupplier), and the class
+SoftEvidenceFit to use it without the listeners. Listeners that absorb evidence one by one, such as MarkovEngine's, are
 not affected.
 ==== release-notes/unbbayes/3494.fix.md
-Soft evidence (the option *Use soft evidence instead of likelihood evidence*, and `soft` in the actions) ends on the
+Soft evidence (the option "Use soft evidence instead of likelihood evidence", and "soft" in the actions) ends on the
 probabilities you typed, also on several nodes at once. Before, they could end far from them: with 68% on one node and 80%
-on the next, the first could show 82%. **Answers with several such nodes change.**
+on the next, the first could show 82%. Answers with several such nodes change.
 In the editor, your numbers now also hold when other evidence is added, changed or removed later, so those answers change
 too, also with one such node. Example (Asia): L = yes, then 40% for X, then L is removed. X showed 0.17%, and now shows 40%.
 If no probabilities fit all your numbers, a message names them. A long calculation shows its progress and can be canceled.
@@ -179,11 +179,11 @@ changes.xml: Soft evidence ends on the probabilities typed, also on several node
 answers change.
 also: 3804
 ==== release-notes/unbbayes/3886.api.md
-New: `NetworkSession.setSoftEvidenceLimit(Duration)`, how long an action may run while it fits soft evidence. The
-default is `DEFAULT_SOFT_EVIDENCE_LIMIT`, 20 seconds; `Duration.ZERO` means no limit.
+New: NetworkSession.setSoftEvidenceLimit(Duration), how long an action may run while it fits soft evidence. The
+default is DEFAULT_SOFT_EVIDENCE_LIMIT, 20 seconds; Duration.ZERO means no limit.
 ==== release-notes/unbbayes/3886.fix.md
 Soft evidence set by the assistant or by a program that uses the actions: a calculation that takes more than
-20 seconds stops with the error `timeout` and changes nothing. In the editor's window nothing stops it but *Cancel*.
+20 seconds stops with the error "timeout" and changes nothing. In the editor's window nothing stops it but Cancel.
 
 changes.xml: Actions: a calculation of soft evidence that takes more than 20 seconds stops with an error and changes nothing.
 ==== release-notes/unbbayes/3883.fix.md
@@ -196,15 +196,15 @@ The package unbbayes.prs.bn.numeric, ProbabilisticNode.getNumericPart() and setN
 on: they only get additions before 5.0. NumericPartText and OptionWeights aren't yet, except OptionWeights.impossible(network). Don't
 implement NumericDistribution yourself, as it can get new methods.
 ==== release-notes/unbbayes/3967.api.md
-`JunctionTreeAlgorithm.getVirtualNodesToCliquesAndSeparatorsMap()` belongs to the network now: another algorithm object on the
-same network has the same map, and `clearVirtualNodes()` removes the evidence nodes whichever object added them. You no longer
-need to call it before `run()`. A subclass that enters the evidence again after its own `run()` keeps the nodes by overriding
-the new `isToKeepVirtualNodes()`.
+JunctionTreeAlgorithm.getVirtualNodesToCliquesAndSeparatorsMap() belongs to the network now: another algorithm object on the
+same network has the same map, and clearVirtualNodes() removes the evidence nodes whichever object added them. You no longer
+need to call it before run(). A subclass that enters the evidence again after its own run() keeps the nodes by overriding
+the new isToKeepVirtualNodes().
 ==== release-notes/unbbayes/3967.fix.md
-Java programs: `JunctionTreeAlgorithm.run()` removes the nodes that likelihood evidence added to the network, as it takes back
-all other evidence. They used to stay, and likelihood evidence entered after a second `run()` could give wrong answers without
-a message. It also happened with `BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN`, which still keeps all evidence. **If your
-program compiles the same network again after likelihood evidence, check its answers.**
+Java programs: JunctionTreeAlgorithm.run() removes the nodes that likelihood evidence added to the network, as it takes back
+all other evidence. They used to stay, and likelihood evidence entered after a second run() could give wrong answers without
+a message. It also happened with BACKUP_EVIDENCES_BEFORE_RUN_RESTORE_AFTER_RUN, which still keeps all evidence. If your
+program compiles the same network again after likelihood evidence, check its answers.
 In the desktop program, a network that opened already compiled no longer keeps these nodes when you choose OK in the options
 and compile again. The answers there were right.
 
@@ -215,9 +215,9 @@ were a little lower than those of the numbers, so the names moved up from row to
 
 changes.xml: With the first column of a table frozen, each state's name stands beside its own numbers again.
 ==== release-notes/unbbayes/4015.api.md
-`removeLastState()` of `ProbabilisticNode` and `DecisionNode` no longer averages the tables of the children: the columns that
-are left keep their numbers. `appendState(String)` of `DecisionNode`, and of `ProbabilisticNode` above a payoff, keeps the numbers
-too and gives the new columns the average of the others. `setKeepOriginalCPTonAppendState(boolean)` has no effect any more.
+removeLastState() of ProbabilisticNode and DecisionNode no longer averages the tables of the children: the columns that
+are left keep their numbers. appendState(String) of DecisionNode, and of ProbabilisticNode above a payoff, keeps the numbers
+too and gives the new columns the average of the others. setKeepOriginalCPTonAppendState(boolean) has no effect any more.
 ==== release-notes/unbbayes/4015.fix.md
 When you add or remove a state of a chance node or an option of a decision, the tables of the nodes below it keep their
 numbers: each column that still exists stays exactly as it was. Removing a state used to replace them with averages, also
@@ -230,20 +230,20 @@ changes.xml: Adding or removing a state or an option no longer replaces numbers 
 In a list of nodes beside a network's beliefs, choosing a node that wasn't shown brings it into view. The view could stay
 where it was when the node made the picture larger.
 ==== release-notes/unbbayes/3972.api.md
-`NetIO`, `XMLBIFIO`, `DneIO` and `LibDAIFactorGraphIO` leave out the nodes that likelihood evidence added to the network. New:
-`SingleEntityNetwork.isEvidenceNode(INode)`, `SingleEntityNetwork.getOwnNodes()`, and `NetIO.setToSaveEvidenceNodes(true)` for a
-copy that has to keep the evidence. `JunctionTreeOptionPanel` no longer shows `getRemoveVirtualNodeCheckBox()`, which is always
-selected, and its `getClearVirtualNodesAncestorListener()` is null unless a subclass sets one.
+NetIO, XMLBIFIO, DneIO and LibDAIFactorGraphIO leave out the nodes that likelihood evidence added to the network. New:
+SingleEntityNetwork.isEvidenceNode(INode), SingleEntityNetwork.getOwnNodes(), and NetIO.setToSaveEvidenceNodes(true) for a
+copy that has to keep the evidence. JunctionTreeOptionPanel no longer shows getRemoveVirtualNodeCheckBox(), which is always
+selected, and its getClearVirtualNodesAncestorListener() is null unless a subclass sets one.
 ==== release-notes/unbbayes/3972.fix.md
-The node that likelihood evidence adds to the drawing (`V_…`) is gone when you go back to edit mode, and saved files never have
+The node that likelihood evidence adds to the drawing (V_…) is gone when you go back to edit mode, and saved files never have
 it. It used to stay in edit mode and was written into the file, in the compiled mode too, so whoever opened the file saw a node
-that nobody had made. The evidence still counts after you save. **If you saved a network after likelihood evidence, look for
-nodes named `V_…` and delete them.** In compiled mode the node no longer lies on another node.
-The option *Delete virtual nodes when returning to edit mode* is gone: it is always so now.
+that nobody had made. The evidence still counts after you save. If you saved a network after likelihood evidence, look for
+nodes named V_… and delete them. In compiled mode the node no longer lies on another node.
+The option "Delete virtual nodes when returning to edit mode" is gone: it is always so now.
 
 changes.xml: The node that likelihood evidence adds is no longer drawn in edit mode or written into saved files.
 ==== release-notes/unbbayes/2804.feature.card.md
-After *Compile*, the card of a number shows its curve and its average, with bars for whole numbers and flat steps where only the
+After Compile, the card of a number shows its curve and its average, with bars for whole numbers and flat steps where only the
 chance of each step is known. The list of nodes has the average and where 9 of 10 cases are, in place of the calculation steps. The
 sign ≈ stands wherever an answer is close and not exact, also at nodes with states, and the status line explains it.
 
@@ -254,12 +254,12 @@ open end. The ends don't have to be ends of calculation steps, and the network d
 observed on the curve from before, and the list of nodes has the observed value. If a value can't be used, the evidence and the
 answers from before stay.
 
-*Undo* and *Redo* in the *Edit* menu now also work in a compiled window: they take back and repeat changes of the evidence, for all
+Undo and Redo in the Edit menu now also work in a compiled window: they take back and repeat changes of the evidence, for all
 kinds of nodes.
 
 changes.xml: The assistant can observe a value or a range of a number, and Undo takes back evidence in a compiled window.
 ==== release-notes/unbbayes/2804.feature.small-window.md
-In a compiled window, a double-click on a number opens a small window about it, on its card or in the list of nodes. *Enter* does the
+In a compiled window, a double-click on a number opens a small window about it, on its card or in the list of nodes. Enter does the
 same. It shows the curve, with the one from before any evidence as a dashed line, the average, in which range 9 of 10 cases are, and
 the chance of a value or more. There you enter what you know: that it is 88, or from 80 to 92, also with one empty end. If something
 can't be used, it says why and the evidence from before stays. If an answer is close and not exact, it says that too.
@@ -271,44 +271,42 @@ states to evaluate. The bounds under the evidence tree give their reason for suc
 
 changes.xml: Evaluate refuses a network with a number and names the node, and so do the bounds, in English and Portuguese.
 ==== release-notes/unbbayes/2804.feature.wide-step.md
-When evidence falls so far out that most of the answer about a number is in one wide calculation step, its card says *! one wide
-step*, and its small window says that this can be far off and which step it is. *Add steps there* repairs it: the steps around the
-answer get finer, and your evidence stays. One *Undo* takes it back.
+When evidence falls so far out that most of the answer about a number is in one wide calculation step, its card says "! one wide
+step", and its small window says that this can be far off and which step it is. "Add steps there" repairs it: the steps around the
+answer get finer, and your evidence stays. One Undo takes it back.
 
 changes.xml: A number says when most of its answer is in one wide calculation step, and Add steps there makes the steps finer without losing the evidence.
 ==== release-notes/unbbayes/3421.fix.md
-The newest version of a plug-in loads, whether it is in `plugins/` or in `~/.unbbayes/plugins`. Before, somebody who put a new
-version into their own folder and left an older one there, or in `plugins/`, could keep the older one, and only the console said
+The newest version of a plug-in loads, whether it is in plugins/ or in ~/.unbbayes/plugins. Before, somebody who put a new
+version into their own folder and left an older one there, or in plugins/, could keep the older one, and only the console said
 so. If the newest copy can't be used, for example because it needs a newer UnBBayes, the newest one that can be used loads, and
 the notice at start-up says which one and why.
 
 changes.xml: The newest version of a plug-in loads, also when an older one is still there, in either plug-in folder.
 ==== release-notes/unbbayes/2804.fix.link-colour.md
-Links, such as *All examples...* on the start screen, are easier to read, in the light and the dark theme: their blue now has a
+Links, such as "All examples..." on the start screen, are easier to read, in the light and the dark theme: their blue now has a
 contrast of at least 4.5 to 1.
 
 changes.xml: Links are easier to read in both themes, with a contrast of at least 4.5 to 1.
 ==== release-notes/unbbayes/2804.feature.editor.md
-A node can be a number in the network window, such as a temperature: *Values* beside its name changes a node with states into a
-number and back.
-- *Distribution* has a line for each case, with an average and a standard deviation, or two ends for *Uniform*. A field takes a
-  number or a formula with the numbers above the node. A picture shows what the lines say.
-- *As text* shows the same distribution as a text, and *All cases* shows it as a table.
-- A node with states below a number gets its chances *By limits*, for example from 100 up, or keeps a table of its own.
-- *Accuracy* has the number of calculation steps.
-- What can't be used stays on the screen, marked, and the network keeps the last good numbers. If a node above goes away, the
-  lines that name it are marked too. *Compile* waits for them, and saving and closing ask first.
+A node can be a number in the network window, such as a temperature. Values, beside its name, changes a node with states into
+a number and back. Under Distribution, each case has a line with an average and a standard deviation, or with two ends for a
+uniform distribution. A field takes a number or a formula with the numbers above the node, and a picture shows what the lines
+say. You can also write the distribution as a text, or see it as a table. A node with states below a number gets its chances
+by limits, for example from 100 up, or keeps a table of its own. Accuracy has the number of calculation steps. What can't be
+used stays on the screen, marked, and the network keeps the last good numbers. Compile waits for it, and saving and closing
+ask first.
 
 changes.xml: A node can be a number in the network window: its distribution is edited line by line, as a text or as a table.
 ==== release-notes/unbbayes/4084.fix.md
-Back in edit mode after *Compile*, the panel shows the node that is selected. Before, if another node was clicked in the compiled
+Back in edit mode after Compile, the panel shows the node that is selected. Before, if another node was clicked in the compiled
 window, its name stood above the table of the node from before, so numbers typed there changed the wrong node. Clicking the node
 again didn't help.
 
 changes.xml: Back in edit mode after Compile, the table is the one of the selected node and not of the node from before.
 ==== release-notes/unbbayes/3600.feature.example.md
-**File > Open Example** has a network with numbers: the temperature of a machine, which depends on its load and on a fault. The
-tutorial *Build a network with a number in it* builds the same one.
+File > Open Example has a network with numbers: the temperature of a machine, which depends on its load and on a fault. The
+tutorial "Build a network with a number in it" builds the same one.
 
 changes.xml: File > Open Example has a network with numbers, the temperature of a machine.
 ==== release-notes/unbbayes/3483.feature.calculated-tables.md
