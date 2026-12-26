@@ -6,11 +6,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -18,6 +21,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import javax.swing.JDialog;
@@ -239,6 +244,41 @@ public class ObservedNumbersInWindowTest extends NumbersInWindow {
 		assertEquals("observed: 80 to 100 \u00b0C", rows("Temperature").get(0));
 	}
 
+	/** <i>Cancel</i> in the fit on the copy: the network's own nodes were already written, without the observed number. */
+	@Test
+	public void aCanceledFitChangesNothing() throws Throwable {
+		machine();
+		EdtTestSupport.runOnEdt(() -> {
+			((JunctionTreeAlgorithm) controller().getInferenceAlgorithm())
+					.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+			faulty.addLikeliHood(new float[] { 0.3f, 0.7f });
+			alarm.addLikeliHood(new float[] { 0.6f, 0.4f });
+		});
+		propagate();
+		assertNull(observe(heat, NumericFinding.range(80, 130)));
+		EdtTestSupport.runOnEdt(() -> stops.addFinding(0));
+		Map<String, float[]> before = beliefs();
+		String average = answer().getNumber(load).writeAverage(Locale.ENGLISH);
+		Method calculate = SENController.class.getDeclaredMethod("calculate", BooleanSupplier.class);
+		calculate.setAccessible(true);
+		EdtTestSupport.runOnEdt(() -> {
+			try {
+				calculate.invoke(controller(), (BooleanSupplier) () -> true);
+				fail("it wasn't canceled");
+			} catch (InvocationTargetException e) {
+				assertTrue(String.valueOf(e.getCause()), e.getCause() instanceof CancellationException);
+			}
+		});
+		assertBeliefs(before, beliefs());
+		assertEquals(average, answer().getNumber(load).writeAverage(Locale.ENGLISH));
+
+		propagate(); // the next time, all of it counts
+		assertEquals(1, stops.getMarginalAt(0), 1e-6);
+		assertEquals(0.3, faulty.getMarginalAt(0), 1e-3);
+		assertEquals(0.6, alarm.getMarginalAt(0), 1e-3);
+		assertEquals("observed: 80 to 130 \u00b0C", rows("Temperature").get(0));
+	}
+
 	/** A likelihood that depends on another node's state is in a node of its own once it is propagated. */
 	@Test
 	public void withALikelihoodThatHasConditions() throws Throwable {
@@ -308,6 +348,8 @@ public class ObservedNumbersInWindowTest extends NumbersInWindow {
 		Map<String, float[]> before = beliefs();
 		List<String> rows = rows("Temperature");
 		String status = window.getStatus().getText();
+		String probability = answer().writeProbability(Locale.ENGLISH);
+		assertNotNull(probability);
 
 		assertEquals("This isn't used. Temperature goes from 0 to 200 \u00b0C.", observe(heat, NumericFinding.value(250)));
 		assertEquals("This isn't used. Temperature goes from 0 to 200 \u00b0C.", observe(heat, NumericFinding.range(210, 220)));
@@ -318,6 +360,7 @@ public class ObservedNumbersInWindowTest extends NumbersInWindow {
 		assertEquals(rows, rows("Temperature"));
 		assertEquals("observed: 50 to 90 kW", rows("Load").get(0));
 		assertEquals(status, window.getStatus().getText());
+		assertEquals("the calculation behind the answer is there too", probability, answer().writeProbability(Locale.ENGLISH));
 	}
 
 	private DecisionNode decision(String name) {
