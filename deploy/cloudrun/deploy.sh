@@ -668,6 +668,8 @@ if [ -n "$GATE" ]; then
   password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
   IMAGE="$IMAGE" GATE_URL="$gate_url" GATE_ACCOUNT="$GATE_ACCOUNT" GATE_PASSWORD="$password" \
     envsubst '${IMAGE} ${GATE_URL} ${GATE_ACCOUNT} ${GATE_PASSWORD}' < deploy/cloudrun/service-gate.yaml > "$rendered"
+  # Cloud Run checks the setup first and changes nothing: only it knows all of its rules (#4035).
+  cloud run services replace "$rendered" --project "$PROJECT" --region "$REGION" --dry-run
   cloud run services replace "$rendered" --project "$PROJECT" --region "$REGION"
   cloud run services add-iam-policy-binding "$GATE_SERVICE" --project "$PROJECT" --region "$REGION" \
     --member=allUsers --role=roles/run.invoker >/dev/null
