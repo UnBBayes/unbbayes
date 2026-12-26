@@ -115,9 +115,8 @@ public class HelperStatesTest {
 
 	@Test
 	public void twoStateAndBooleanHelpersAgreeInTheHubForm() throws Exception {
-		// exactly the one query #2273 describes is refused, with both helper kinds, naming fb(c0) (a missing fb finding of c0, asked for W(c0));
-		// every other query is answered with both and compared. Any other failure (a NullPointerException, say) fails the test.
-		assertEquals(java.util.Arrays.asList("missing relation on the ANY path: W(c0)"), check(true));
+		// until MEBN 1.25 the query that #2273 describes was refused, with a missing fb finding of c0, asked for W(c0); now it is averaged (#4173)
+		assertEquals(new ArrayList<String>(), check(true));
 	}
 
 	@Test
@@ -138,26 +137,18 @@ public class HelperStatesTest {
 		}
 		assertTrue("with the switch off an indicator is a three-state Boolean node", three);
 	}
-	/** #2273: the hub form refuses a query whose hub-count key is missing, naming the relation, instead of a NullPointerException. */
+	/** #4173: a query whose hub-count key is missing is averaged over the hubs. Before, it was refused (#2273). */
 	@Test
-	public void aMissingKeyFindingIsRefusedNamingTheRelationInTheHubForm() throws Exception {
+	public void aMissingKeyFindingIsAveragedInTheHubForm() throws Exception {
 		HubCountTest.World w = HubCountTest.world(3, new int[] { 0, 0, 1 }, new int[] { 0, 0, 1 }, new int[] { 1, 0, 2 });
 		JSONObject fx = without(HubCountTest.findings(w), "fb", "c0");
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(HubCountTest.THEORY), "R");
 		Findings.load(mebn, fx, java.util.Arrays.asList("Cause"));
-		try {
-			RoundTrip.query(mebn, exporter, "W", "c0");
-			throw new AssertionError("the query was answered");
-		} catch (IllegalStateException e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("fb(c0)") && e.getMessage().contains("#2273"));
-			boolean unknown = false;
-			for (Throwable t = e.getCause(); t != null && !unknown; t = t.getCause()) {
-				unknown = t instanceof unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException;
-			}
-			assertTrue("the evaluator's UnknownContextNodeException is the cause (#2480)", unknown);
-		}
-		// the direct form answers the same query (open world), and a complete case is not refused
+		RoundTrip.Result hub = RoundTrip.query(mebn, exporter, "W", "c0");
+		assertEquals(2, hub.marginals.length);
+		assertTrue(hub.warnings.toString(), hub.warnings.stream().anyMatch(line -> line.startsWith("the relation fb(c0) has no finding")));
+		// so does the direct form, and a complete case
 		TheoryExporter direct = new TheoryExporter();
 		direct.setHubCounts(false);
 		MultiEntityBayesianNetwork dm = direct.export(new JSONObject(HubCountTest.THEORY), "D");

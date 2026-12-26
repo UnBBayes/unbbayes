@@ -14,8 +14,8 @@ import org.junit.Test;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
- * #2118, interim: a relation finding that is left out is read by UnBBayes as UNKNOWN (open world), while the learner never has a null key. The
- * query must say so, and a complete case must not warn. (The closed-world reading itself is the rest of #2118.)
+ * A relation finding that is left out is read by UnBBayes as unknown, and the answer is the average over the entities that it could be (#4173),
+ * while the learner never has a null key. The query must say so, and a complete case must not warn (#2118).
  */
 public class NullForeignKeyTest {
 
@@ -48,8 +48,15 @@ public class NullForeignKeyTest {
 	@Test
 	public void aMissingRelationFindingIsWarnedAboutAndChangesTheAnswer() throws Exception {
 		JSONObject theory = read("theory.json");
-		RoundTrip.Result full = run(theory, read("case.json"));
 		JSONObject fx = read("case.json");
+		// A10(T3x8) reads A0 over f4 and f3. Seven of the eight entities that f4 could be lead to T0x0 and one to T0x1, so these get two values
+		JSONArray evidence = fx.getJSONArray("queries").getJSONObject(0).getJSONArray("evidence");
+		for (int e = 0; e < evidence.length(); e++) {
+			if (evidence.getJSONObject(e).getString("entity").equals("T0x1")) {
+				evidence.getJSONObject(e).put("state", 2);
+			}
+		}
+		RoundTrip.Result full = run(theory, fx);
 		// T3x8 is the queried entity of the first query: its f2 and f4 findings go away (a null key in a world the learner could not have)
 		for (String fk : new String[] { "f2", "f4" }) {
 			JSONArray kept = new JSONArray();
@@ -74,6 +81,10 @@ public class NullForeignKeyTest {
 			differs |= Math.abs(full.marginals[i] - open.marginals[i]) > 1e-6;
 		}
 		assertTrue("the open-world answer is not the learner's", differs);
+		JSONArray table = theory.getJSONObject("families").getJSONObject("A10").getJSONObject("map").getJSONArray("table");
+		for (int i = 0; i < open.marginals.length; i++) {
+			assertEquals("by hand, state " + i, 7 / 8.0 * table.getJSONArray(1).getDouble(i) + 1 / 8.0 * table.getJSONArray(2).getDouble(i), open.marginals[i], 1e-6);
+		}
 		assertEquals(full.marginals.length, open.marginals.length);
 	}
 

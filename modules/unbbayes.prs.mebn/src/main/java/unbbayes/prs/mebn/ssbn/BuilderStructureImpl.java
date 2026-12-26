@@ -452,7 +452,16 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			each.instance = newMFragInstance(node);
 			each.instance.setContextNodes(each.conditions);
 			try {
-				getContextEvaluationFactory().getInstance(ssbn).evaluateMFragContextNodes(each.instance);
+				for (Map.Entry<OrdinaryVariable, String> variable : each.variables.entrySet()) {
+					if (each.instance.getOVInstanceListForOrdinaryVariable(variable.getKey()).isEmpty()) {
+						each.instance.addOVValue(variable.getKey(), variable.getValue());
+					}
+				}
+				if (each.contradiction) {
+					each.instance.setUseDefaultDistribution(true);
+				} else {
+					getContextEvaluationFactory().getInstance(ssbn).evaluateMFragContextNodes(each.instance);
+				}
 			} catch (ImplementationRestrictionException | MFragContextFailException e) {
 				each.instance.setUseDefaultDistribution(true); // this entity doesn't fit
 			} catch (UnknownContextNodeException e) { // nobody observed what a condition needs: it counts as false, and the user is told once

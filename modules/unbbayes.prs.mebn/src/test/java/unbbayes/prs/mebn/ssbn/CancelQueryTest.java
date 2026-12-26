@@ -189,11 +189,11 @@ public class CancelQueryTest {
 		assertTrue(stoppedIn.toString(), stoppedIn.contains("LaskeySSBNGenerator.generateSSBN"));
 	}
 
-	/** With a context node that the knowledge base can't decide, which has a table step of its own. */
+	/** With an unknown link in the condition, which has a table step of its own (#4173). */
 	@Test
 	public void aStopAnywhereWithAnUndecidedContextLeavesNothingBehind() throws Exception {
 		Set<String> stoppedIn = stopEverywhere(load("duplicateMultiplexor2.ubf"), false, "Main", "E1");
-		assertTrue(stoppedIn.toString(), stoppedIn.contains("MFragContextNodeAvaliator2.evaluateMFragContextNodes"));
+		assertTrue(stoppedIn.toString(), stoppedIn.contains("BuilderStructureImpl.evaluateNodeWithLinks"));
 	}
 
 	/** A table of 2,048 columns is checked twice while it is filled; the second time, half of it is there. */

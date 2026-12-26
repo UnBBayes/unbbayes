@@ -7,6 +7,7 @@ import static org.junit.Assert.fail;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -31,7 +32,7 @@ public class LinkCasesTest extends NumberTestModel {
 		return mfrag("Flight_MFrag", "f:Flight", "a:Airport", "c:City");
 	}
 
-	/** @return each case as {@code [links] [conditions]} */
+	/** @return each case as {@code [links] variables [conditions]}, or {@code never} for a case whose conditions can't hold */
 	private List<String> cases(MFragOf fragment, int most, String... arguments) {
 		List<OVInstance> values = new ArrayList<OVInstance>();
 		for (String each : arguments) {
@@ -56,7 +57,9 @@ public class LinkCasesTest extends NumberTestModel {
 		for (LinkCases.Case each : LinkCases.of(fragment.mfrag, values, java.util.Collections.<LinkCases.Link, unbbayes.prs.mebn.entity.Entity>emptyMap(), kb, most)) {
 			List<String> links = new ArrayList<String>();
 			each.links.forEach((link, entity) -> links.add(link + "=" + entity.getName()));
-			out.add(links + " " + each.conditions);
+			Map<String, String> variables = new java.util.TreeMap<String, String>();
+			each.variables.forEach((variable, entity) -> variables.put(variable.getName(), entity));
+			out.add(links + " " + (each.contradiction ? "never" : variables) + " " + each.conditions);
 		}
 		return out;
 	}
@@ -66,8 +69,8 @@ public class LinkCasesTest extends NumberTestModel {
 		MFragOf fragment = flights();
 		fragment.link("a", "Goal", "f");
 		List<String> cases = cases(fragment, 10, "f=F1");
-		assertEquals(cases.toString(), 2, cases.size());
-		assertTrue(cases.toString(), cases.get(0).startsWith("[Goal(F1)=A1] [") && cases.get(0).contains("A1 )") && !cases.get(0).endsWith("Goal(f) )]"));
+		assertEquals("the knowledge base isn't asked what a is", "[[Goal(F1)=A1] {a=A1} [], [Goal(F1)=A2] {a=A2} []]", cases.toString());
+		assertEquals("[[Goal(F1)=A1] never [], [Goal(F1)=A2] {a=A2} []]", cases(fragment, 10, "f=F1", "a=A2").toString());
 		known.add("Goal(F1)=A2");
 		assertEquals(1, cases(fragment, 10, "f=F1").size());
 		assertEquals("only F1's goal is known", 2, cases(fragment, 10, "f=F2").size());
@@ -91,6 +94,18 @@ public class LinkCasesTest extends NumberTestModel {
 		} catch (LinkCases.TooManyException e) {
 			assertEquals("Goal(F1)", e.links.get(0).toString());
 		}
+	}
+
+	@Test
+	public void aLinkWithoutAnyEntityHasNoCases() throws Exception {
+		type("Airport");
+		type("Flight", "F1");
+		mfrag("Goal_MFrag", "g:Flight").entity("Goal", "Airport", "g");
+		MFragOf fragment = mfrag("Flight_MFrag", "f:Flight", "a:Airport");
+		fragment.link("a", "Goal", "f");
+		List<String> cases = cases(fragment, 10, "f=F1");
+		assertEquals(cases.toString(), 1, cases.size());
+		assertTrue(cases.toString(), cases.get(0).startsWith("[] {} ["));
 	}
 
 	@Test

@@ -23,6 +23,7 @@ import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -72,6 +73,10 @@ final class LinkCases {
 		final List<ContextNode> conditions;
 		/** the MFrag with these conditions, when they are evaluated; if they don't hold, it uses the default distribution */
 		MFragInstance instance;
+		/** the variables that are equal to a link; the knowledge base needn't be asked for them, and not each one can read an entity in a condition */
+		final Map<OrdinaryVariable, String> variables = new LinkedHashMap<OrdinaryVariable, String>();
+		/** whether such a variable would need two values, so that the conditions don't hold */
+		boolean contradiction;
 		/** the parents that the node has in this case, each with the variables that name it in the MFrag; none for a node of the same MFrag */
 		final Map<SimpleSSBNNode, List<OrdinaryVariable[]>> parents = new LinkedHashMap<SimpleSSBNNode, List<OrdinaryVariable[]>>();
 		/** the parents that belong to the same MFrag */
@@ -287,7 +292,9 @@ final class LinkCases {
 			if (cases.size() >= most) {
 				throw new TooManyException(new ArrayList<Link>(links.keySet()));
 			}
-			cases.add(new Case(new LinkedHashMap<Link, Entity>(links), links.isEmpty() ? mfrag.getContextNodeList() : conditions(values, links)));
+			Case one = new Case(new LinkedHashMap<Link, Entity>(links), links.isEmpty() ? mfrag.getContextNodeList() : conditions(values, links));
+			decide(one, known);
+			cases.add(one);
 			return;
 		}
 		for (Entity entity : open.node.getPossibleValueListIncludingEntityInstances()) {
@@ -295,6 +302,30 @@ final class LinkCases {
 			split(known, links);
 		}
 		links.remove(open);
+	}
+
+	/** Takes out the conditions that are now a variable and the entity that it is equal to. */
+	private void decide(Case one, Map<OrdinaryVariable, String> known) {
+		if (one.links.isEmpty()) {
+			return;
+		}
+		for (java.util.Iterator<ContextNode> left = one.conditions.iterator(); left.hasNext();) {
+			NodeFormulaTree formula = left.next().getFormulaTree();
+			if (formula == null || formula.getSubTypeNode() != EnumSubType.EQUALTO || formula.getChildren().size() != 2) {
+				continue;
+			}
+			boolean first = formula.getChildren().get(0).getSubTypeNode() == EnumSubType.OVARIABLE;
+			NodeFormulaTree variable = formula.getChildren().get(first ? 0 : 1), entity = formula.getChildren().get(first ? 1 : 0);
+			if (variable.getSubTypeNode() != EnumSubType.OVARIABLE || !(entity.getNodeVariable() instanceof ObjectEntityInstance)
+					|| ((ObjectEntityInstance) entity.getNodeVariable()).getInstanceOf().getType() != ((OrdinaryVariable) variable.getNodeVariable()).getValueType()) {
+				continue; // the knowledge base knows whether an entity also has another type
+			}
+			OrdinaryVariable name = (OrdinaryVariable) variable.getNodeVariable();
+			String is = ((Entity) entity.getNodeVariable()).getName(), before = known.containsKey(name) ? known.get(name) : one.variables.get(name);
+			one.contradiction |= before != null && !before.equalsIgnoreCase(is);
+			one.variables.put(name, is);
+			left.remove();
+		}
 	}
 
 	/** Looks for a link that isn't decided. A variable that is equal to something known gets that value, which can make the arguments of another link known. */
@@ -328,9 +359,90 @@ final class LinkCases {
 		return null;
 	}
 
+	/**
+	 * Adds the unknown links that a condition would have to search for: with {@code a = Goal(f)} and a node about {@code a}, {@code Goal(f)} for each
+	 * flight without a finding. The knowledge base doesn't return them, so the node's parents leave them out.
+	 *
+	 * @param known    the arguments of the node
+	 * @param entities the entities of a type, by its name
+	 * @param isOpen   whether nobody observed a link
+	 */
+	static void searched(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, java.util.function.Function<String, List<String>> entities, Map<Link, Boolean> isOpen,
+			Set<Link> out) {
+		LinkCases all = new LinkCases(mfrag, kb, 0);
+		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
+		for (OVInstance each : known) {
+			values.put(each.getOv(), each.getEntity().getInstanceName());
+		}
+		all.next(values, Collections.<Link, Entity>emptyMap()); // the variables behind known links
+		Set<OrdinaryVariable> reached = new HashSet<OrdinaryVariable>(values.keySet());
+		boolean more = true;
+		while (more) { // and behind unknown ones, which have their own cases
+			more = false;
+			for (ContextNode condition : mfrag.getContextNodeList()) {
+				NodeFormulaTree formula = condition.getFormulaTree();
+				if (formula == null || formula.getSubTypeNode() != EnumSubType.EQUALTO || formula.getChildren().size() != 2) {
+					continue;
+				}
+				for (int side = 0; side < 2; side++) {
+					NodeFormulaTree variable = formula.getChildren().get(side);
+					ResidentNodePointer pointer = pointer(formula.getChildren().get(1 - side));
+					if (variable.getSubTypeNode() == EnumSubType.OVARIABLE && pointer != null
+							&& reached.containsAll(java.util.Arrays.asList(pointer.getOrdinaryVariableArray()))) {
+						more |= reached.add((OrdinaryVariable) variable.getNodeVariable());
+					}
+				}
+			}
+		}
+		for (ContextNode condition : mfrag.getContextNodeList()) {
+			if (condition.getFormulaTree() != null) {
+				all.searched(condition.getFormulaTree(), values, reached, entities, isOpen, out);
+			}
+		}
+	}
+
+	private void searched(NodeFormulaTree part, Map<OrdinaryVariable, String> values, Set<OrdinaryVariable> reached,
+			java.util.function.Function<String, List<String>> entities, Map<Link, Boolean> isOpen, Set<Link> out) {
+		ResidentNodePointer pointer = pointer(part);
+		if (pointer != null && !reached.containsAll(java.util.Arrays.asList(pointer.getOrdinaryVariableArray()))) {
+			List<List<String>> arguments = new ArrayList<List<String>>();
+			arguments.add(Collections.<String>emptyList());
+			for (OrdinaryVariable variable : pointer.getOrdinaryVariableArray()) {
+				List<List<String>> longer = new ArrayList<List<String>>();
+				for (List<String> before : arguments) {
+					for (String entity : values.containsKey(variable) ? Collections.singletonList(values.get(variable)) : entities.apply(variable.getValueType().getName())) {
+						List<String> one = new ArrayList<String>(before);
+						one.add(entity);
+						longer.add(one);
+					}
+				}
+				arguments = longer;
+			}
+			for (List<String> each : arguments) {
+				Link link = new Link(pointer.getResidentNode(), Collections.unmodifiableList(each), pointer.getOrdinaryVariableArray());
+				if (isOpen.computeIfAbsent(link, one -> finding(one) == null)) {
+					out.add(link);
+				}
+			}
+		}
+		for (NodeFormulaTree child : part.getChildren()) {
+			searched(child, values, reached, entities, isOpen, out);
+		}
+	}
+
+	/** @return the node of a link that this part of a condition is, or null */
+	private static ResidentNodePointer pointer(NodeFormulaTree part) {
+		if (part.getTypeNode() != EnumType.OPERAND || !(part.getNodeVariable() instanceof ResidentNodePointer)) {
+			return null;
+		}
+		ResidentNodePointer pointer = (ResidentNodePointer) part.getNodeVariable();
+		return pointer.getResidentNode() == null || pointer.getResidentNode().getTypeOfStates() != IResidentNode.OBJECT_ENTITY ? null : pointer;
+	}
+
 	private Link open(NodeFormulaTree formula, Map<OrdinaryVariable, String> values, Map<Link, Entity> links) {
 		Link link = link(formula, values);
-		if (link != null && !links.containsKey(link) && finding(link) == null) {
+		if (link != null && !links.containsKey(link) && finding(link) == null
+				&& !link.node.getPossibleValueListIncludingEntityInstances().isEmpty()) { // without entities there is nothing it could be
 			return link;
 		}
 		for (NodeFormulaTree part : formula.getChildren()) {
@@ -344,14 +456,11 @@ final class LinkCases {
 
 	/** @return the link that this part of a condition names; null if it names none, or if one of its arguments isn't known */
 	private static Link link(NodeFormulaTree part, Map<OrdinaryVariable, String> values) {
-		if (part.getTypeNode() != EnumType.OPERAND || !(part.getNodeVariable() instanceof ResidentNodePointer)) {
+		ResidentNodePointer pointer = pointer(part);
+		if (pointer == null) {
 			return null;
 		}
-		ResidentNodePointer pointer = (ResidentNodePointer) part.getNodeVariable();
 		ResidentNode node = pointer.getResidentNode();
-		if (node == null || node.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
-			return null;
-		}
 		List<String> arguments = new ArrayList<String>();
 		for (OrdinaryVariable variable : pointer.getOrdinaryVariableArray()) {
 			String value = values.get(variable);
