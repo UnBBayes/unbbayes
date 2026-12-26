@@ -47,6 +47,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.event.ChangeEvent;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.event.InternalFrameAdapter;
 import javax.swing.event.InternalFrameEvent;
 import javax.swing.event.ListSelectionEvent;
@@ -211,9 +213,10 @@ class CasesWindow extends JInternalFrame {
 	 * @param lines what the user sees of the node
 	 * @param network the lines that the network has
 	 * @param found their curves, or null
+	 * @param refusal why the network doesn't take these lines although nothing in them is wrong, or null
 	 * @param file the name of the network, for the title
 	 */
-	void show(CaseLines lines, CaseLines network, LineCurves found, String file) {
+	void show(CaseLines lines, CaseLines network, LineCurves found, String refusal, String file) {
 		CaseTable old = cases;
 		cases = CaseTable.of(lines);
 		used = CaseTable.of(network);
@@ -228,12 +231,17 @@ class CasesWindow extends JInternalFrame {
 		setTitle(owner.get() + " [" + file + "]");
 		title.setText(GraphPane.text("casesTitle", owner.get()));
 		table.getAccessibleContext().setAccessibleName(title.getText());
-		state.setForeground(all.isEmpty() ? null : CanvasPalette.current().warning());
-		state.setText(!all.isEmpty() ? "! " + DistributionPanel.text(all.get(0))
-				: cases == null ? "" : GraphPane.text("casesCount", cases.getCaseCount()));
+		String wrong = all.isEmpty() ? refusal : DistributionPanel.text(all.get(0));
+		state.setForeground(wrong == null ? null : CanvasPalette.current().warning());
+		state.setText(wrong != null ? "! " + wrong : cases == null ? "" : GraphPane.text("casesCount", cases.getCaseCount()));
 		cards.show(content, cases == null ? "none" : "table");
 		if (cases == null) {
 			noTable.setText(whyNot(lines));
+			table.cancel(); // no hidden rows stay without their cases
+			shown = new int[0];
+			first = 0;
+			filters.build();
+			model.fireTableStructureChanged();
 			return;
 		}
 		String unit = lines.getText(Field.UNIT).isEmpty() ? "" : " " + lines.getText(Field.UNIT);
@@ -401,6 +409,10 @@ class CasesWindow extends JInternalFrame {
 
 		private final JComboBox<String> shapes = new JComboBox<String>();
 		private final JTextField typed = new JTextField();
+		private final DefaultCellEditor chooser = new DefaultCellEditor(shapes);
+		private final DefaultCellEditor writer = new DefaultCellEditor(typed);
+		/** whether the user chose or typed something in the open cell, and didn't only look at it */
+		private boolean touched;
 
 		Cases() {
 			super(model);
@@ -416,6 +428,24 @@ class CasesWindow extends JInternalFrame {
 			setDefaultRenderer(Object.class, new CellRenderer());
 			typed.setName("caseText");
 			shapes.setName("caseShape");
+			writer.setClickCountToStart(2);
+			shapes.addActionListener(e -> touched = true); // hears it before the editor does, which was added first
+			typed.getDocument().addDocumentListener(new DocumentListener() {
+				@Override
+				public void insertUpdate(DocumentEvent e) {
+					touched = true;
+				}
+
+				@Override
+				public void removeUpdate(DocumentEvent e) {
+					touched = true;
+				}
+
+				@Override
+				public void changedUpdate(DocumentEvent e) {
+					// looks only
+				}
+			});
 			NamesList.offer(typed, (text, caret) -> cases == null || !isEditing() ? Collections.<CaseLines.Name>emptyList()
 					: cases.getLines().getNames(Field.FIRST, text, caret));
 			bind(KeyEvent.VK_C, 0, "copyCases", this::copy);
@@ -541,6 +571,7 @@ class CasesWindow extends JInternalFrame {
 			if (!super.editCellAt(row, column, e)) {
 				return false;
 			}
+			touched = false; // until now the cell filled its editor
 			if (key && getEditorComponent() == typed) {
 				typed.setText("");
 			}
@@ -550,9 +581,7 @@ class CasesWindow extends JInternalFrame {
 		@Override
 		public javax.swing.table.TableCellEditor getCellEditor(int row, int column) {
 			if (column != parents()) {
-				DefaultCellEditor editor = new DefaultCellEditor(typed);
-				editor.setClickCountToStart(2);
-				return editor;
+				return writer;
 			}
 			shapes.removeAllItems();
 			for (Shape each : Shape.values()) {
@@ -560,16 +589,17 @@ class CasesWindow extends JInternalFrame {
 					shapes.addItem(nameOf(each));
 				}
 			}
-			return new DefaultCellEditor(shapes);
+			return chooser;
 		}
 
 		/** What is typed in one of several selected rows goes into all of them. */
 		@Override
 		public void setValueAt(Object value, int row, int column) {
 			String text = value == null ? "" : value.toString().trim();
-			if (text.equals(cell(row, column))) {
+			if (!touched && text.equals(cell(row, column))) {
 				return; // looked at, and left
 			}
+			touched = false;
 			fill(isCellSelected(row, column) ? getSelectedRows() : new int[] { row }, column, text);
 		}
 

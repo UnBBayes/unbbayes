@@ -436,6 +436,13 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | When · Shape · Average · Std. dev. · Otherwise | Quando · Forma · Média · Desvio · Senão |
 | Normal · Uniform · Shares you fill in | Normal · Uniforme · Parcelas que você preenche |
 | Add a case · Show all 12 cases · Join equal cases into lines | Adicionar um caso · Mostrar os 12 casos · Juntar casos iguais em linhas |
+| Distribution of Temperature · 12 cases, all filled in · All · When Load is 60 kW | Distribuição de Temperatura · 12 casos, todos preenchidos · Todos · Quando Carga é 60 kW |
+| Select several lines to change them together. Copy and paste work with a spreadsheet. The curves show 40 to 130 °C. | Selecione várias linhas para alterá-las juntas. Copiar e colar funcionam com uma planilha. As curvas mostram de 40 a 130 °C. |
+| Cases 1 to 200 of 2,025 · Previous cases · Next cases | Casos 1 a 200 de 2.025 · Casos anteriores · Próximos casos |
+| A line has a condition on a number. A table can't show that. | Uma linha tem uma condição sobre um número. Uma tabela não mostra isso. |
+| These are too many cases for a table. | São casos demais para uma tabela. |
+| Lines can't show this distribution, and a table can't either. | As linhas não mostram esta distribuição, e uma tabela também não. |
+| Nothing was pasted · The cells don't fit here. From the first selected cell on, they need the same states, a shape from the list, and two numbers or formulas. | Nada foi colado · As células não cabem aqui. A partir da primeira célula selecionada, elas precisam dos mesmos estados, de uma forma da lista e de dois números ou fórmulas. |
 | Used for · 1 case · 6 cases · never used | Vale para · 1 caso · 6 casos · nunca usada |
 | The first line that matches is used. Drag a line to move it. | Vale a primeira linha que combina. Arraste uma linha para movê-la. |
 | Std. dev. 10: about 2 in 3 values fall between 85 and 105. | Desvio 10: cerca de 2 em cada 3 valores ficam entre 85 e 105. |

@@ -13,6 +13,18 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
 import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import javax.swing.AbstractButton;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericEdit;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -323,6 +335,46 @@ public class UnsavedChangesTest {
 		press(again, "closeSaveAs"); // XML-BIF has the size
 		choose(new File(folder.getRoot(), "a.xml"));
 		assertTrue(result(closing));
+	}
+
+	/** The table with all cases of a number is a window of its own, but Save there is for its network, with what is typed (#2804). */
+	@Test(timeout = 60000)
+	public void saveInTheTableOfCasesSavesTheNetwork() throws Exception {
+		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
+		try {
+			NetworkWindow window = open("a.net");
+			onEdt(() -> {
+				ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
+				Node above = net.getNodeAt(0);
+				ProbabilisticNode number = new ProbabilisticNode();
+				number.setName("Warmth");
+				number.appendState("a");
+				number.getProbabilityFunction().addVariable(number);
+				net.addNode(number);
+				net.addEdge(new Edge(above, number));
+				List<String> states = Arrays.asList(above.getStateAt(0), above.getStateAt(1));
+				number.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("normal(40, 5)", NumericType.REAL,
+						ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.singletonMap(above.getName(), states))),
+						Collections.<Double>emptyList(), 4));
+				NumericEdit.update(net, "Build", null);
+				window.getGraphPane().update();
+				window.getGraphPane().selectAndShow(number);
+				all(window, AbstractButton.class, new ArrayList<>()).stream().filter(each -> "allCases".equals(each.getName()))
+						.findFirst().get().doClick();
+				CasesWindow cases = all(frame.getContentPane(), CasesWindow.class, new ArrayList<>()).get(0);
+				assertTrue("in front", cases.isSelected());
+				JTable table = all(cases, JTable.class, new ArrayList<>()).get(0);
+				assertTrue(table.editCellAt(1, 2));
+				((JTextField) table.getEditorComponent()).setText("61");
+				frame.saveSelectedWindow(false);
+				assertTrue("the network is in front now", window.isSelected());
+				return null;
+			});
+			String saved = new String(java.nio.file.Files.readAllBytes(new File(folder.getRoot(), "a.net").toPath()), "UTF-8");
+			assertTrue(saved, saved.contains("61"));
+		} finally {
+			System.clearProperty(NumberEditing.ENABLED_PROPERTY);
+		}
 	}
 
 	/** A name without extension, saved as .net.gz, is written as it is: the question about it comes after the format (#3047). */

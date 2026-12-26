@@ -408,7 +408,8 @@ class NumberEditing {
 		Draft draft = unfinished(number);
 		boolean standIn = draft != null && draft.marked && !used.endsLike(draft.lines);
 		String file = window.getFileName() == null ? network.getName() : window.getFileName();
-		table.show(draft == null ? used : draft.lines.withParents(parentsOf(number)), used, standIn ? null : LineCurves.of(used, number), file);
+		table.show(draft == null ? used : draft.lines.withParents(parentsOf(number)), used, standIn ? null : LineCurves.of(used, number),
+				draft == null ? null : draft.refusal, file);
 	}
 
 	/** The network was compiled, or its window goes away. */

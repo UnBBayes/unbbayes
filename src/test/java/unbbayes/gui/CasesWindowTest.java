@@ -242,7 +242,7 @@ public class CasesWindowTest {
 		table.setValueAt("95", 2, 3);
 		assertTrue(distribution(), distribution().contains("normal(mean: 95, sd: 10)"));
 		pane.selectAndShow(temperature);
-		assertEquals("95", ((JTextField) find(window, "first0")).getText());
+		assertEquals("95", ((JTextField) find(window, "FIRST")).getText());
 	}
 
 	@Test
@@ -258,6 +258,18 @@ public class CasesWindowTest {
 		table.setValueAt("Load * 2", 5, 3);
 		assertEquals("12 cases, all filled in", text("casesState"));
 		assertTrue(distribution(), distribution().contains("Load * 2"));
+	}
+
+	/** Nothing in it is written wrong, but no spread can be below zero. */
+	@Test
+	public void whatTheNetworkRefusesIsSaid() {
+		String before = distribution();
+		JTable table = open();
+		table.setValueAt("Load - 50", 2, 4);
+		assertEquals(before, distribution());
+		assertTrue(text("casesState"), text("casesState").startsWith("! "));
+		table.setValueAt("11", 2, 4);
+		assertEquals("12 cases, all filled in", text("casesState"));
 	}
 
 	@Test
@@ -352,6 +364,20 @@ public class CasesWindowTest {
 		assertEquals("Years", table.getColumnName(1));
 	}
 
+	/** A line that names a node that is gone needs correcting first; the table comes back with the node. */
+	@Test
+	public void aNodeAboveGoesAwayAndComesBack() {
+		JTable table = open();
+		pane.selectAndShow(net.getNode("Age"));
+		pane.deleteSelection();
+		assertEquals("Correct what is marked first.", text("casesNone"));
+		assertEquals(0, table.getRowCount());
+		assertEquals(0, table.getColumnCount());
+		pane.undo();
+		assertFalse(find("casesNone").isVisible());
+		assertEquals("press|old|Normal|90|10", row(table, 2));
+	}
+
 	@Test
 	public void itGoesWithItsNumber() throws Exception {
 		open();
@@ -387,6 +413,27 @@ public class CasesWindowTest {
 		assertEquals("before a save, for example", "91", table.getValueAt(2, 3));
 		assertTrue(distribution(), distribution().contains("normal(mean: 91, sd: 10)"));
 		assertFalse("the state isn't typed", table.isCellEditable(0, 0));
+	}
+
+	/** The number that the clicked row has already is still typed for the other rows. */
+	@Test
+	public void theSameNumberForAllSelectedRows() {
+		String before = distribution();
+		JTable table = open();
+		select(table, 0, 3, 4, 4);
+		assertTrue(table.editCellAt(0, 4));
+		assertTrue(table.getCellEditor().stopCellEditing());
+		assertEquals("only looked at", before, distribution());
+		assertTrue(table.editCellAt(0, 4, new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_8, '8')));
+		((JTextField) table.getEditorComponent()).setText("8");
+		assertTrue(table.getCellEditor().stopCellEditing());
+		assertEquals("press|old|Normal|90|8", row(table, 2));
+		assertEquals("drill|new|Normal|40 + 0.5 * Load|8", row(table, 3));
+		table.setValueAt("Uniform", 3, 2);
+		select(table, 2, 3, 2, 2);
+		assertTrue(table.editCellAt(2, 2));
+		((JComboBox<?>) table.getEditorComponent()).setSelectedItem("Normal");
+		assertEquals("Normal", table.getValueAt(3, 2));
 	}
 
 	/** Its own button closes it, and what is typed counts. */
