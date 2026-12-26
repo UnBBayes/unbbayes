@@ -67,4 +67,4 @@ the situation doesn't say in which zone our own ship ST0 is. That answer is righ
 - **A circle.** If the link's possible values would make a node depend on itself, MEBN stops and names the link.
 - **MEDG** (decision models) still gives the old answer, without a message
   ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
-- **Other algorithms** than the default one stop and name the link.
+- **Two older algorithms**, `BayesBallSSBNGenerator` and `ExplosiveSSBNGenerator`, which only programs can use, stop and name the link.

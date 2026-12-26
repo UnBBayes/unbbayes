@@ -67,4 +67,4 @@ situação não diz em que zona está a nossa própria nave ST0. Aquela resposta
 - **Um círculo.** Se os valores possíveis da ligação fizessem um nó depender de si mesmo, o MEBN para e diz qual é a ligação.
 - O **MEDG** (modelos de decisão) ainda dá a resposta antiga, sem mensagem
   ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
-- **Outros algoritmos** que não o padrão param e dizem qual é a ligação.
+- **Dois algoritmos antigos**, `BayesBallSSBNGenerator` e `ExplosiveSSBNGenerator`, que só programas podem usar, param e dizem qual é a ligação.

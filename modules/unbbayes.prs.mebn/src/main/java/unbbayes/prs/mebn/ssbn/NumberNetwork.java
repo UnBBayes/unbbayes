@@ -57,8 +57,8 @@ import unbbayes.util.ResourceController;
 public final class NumberNetwork {
 
 	/** between the name of a number and the number of a helper node; no node of a model can have it in its name */
-	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 	private static final String HELPER = "#";
+	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 
 	private final SSBN ssbn;
 	/** the largest table that MEBN fills; 0 or less for no limit */
