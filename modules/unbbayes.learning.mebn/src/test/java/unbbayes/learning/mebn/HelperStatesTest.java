@@ -146,16 +146,18 @@ public class HelperStatesTest {
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(HubCountTest.THEORY), "R");
 		Findings.load(mebn, fx, java.util.Arrays.asList("Cause"));
 		RoundTrip.Result hub = RoundTrip.query(mebn, exporter, "W", "c0");
-		assertEquals(2, hub.marginals.length);
+		// W reads the other children of a hub, never c0 itself, so it doesn't matter where c0 is. #4183 adds c2, whose place matters: 0.8 by hand
+		double[] right = { 0.9, 0.1 };
+		org.junit.Assert.assertArrayEquals(right, hub.marginals, TOL);
 		assertTrue(hub.warnings.toString(), hub.warnings.stream().anyMatch(line -> line.startsWith("the relation fb(c0) has no finding")));
 		// so does the direct form, and a complete case
 		TheoryExporter direct = new TheoryExporter();
 		direct.setHubCounts(false);
 		MultiEntityBayesianNetwork dm = direct.export(new JSONObject(HubCountTest.THEORY), "D");
 		Findings.load(dm, fx, java.util.Arrays.asList("Cause"));
-		assertTrue(RoundTrip.query(dm, direct, "W", "c0").marginals.length == 2);
+		org.junit.Assert.assertArrayEquals(right, RoundTrip.query(dm, direct, "W", "c0").marginals, TOL);
 		MultiEntityBayesianNetwork full = exporter.export(new JSONObject(HubCountTest.THEORY), "F");
 		Findings.load(full, HubCountTest.findings(w), java.util.Arrays.asList("Cause"));
-		assertTrue(RoundTrip.query(full, exporter, "W", "c0").marginals.length == 2);
+		org.junit.Assert.assertArrayEquals(right, RoundTrip.query(full, exporter, "W", "c0").marginals, TOL);
 	}
 }

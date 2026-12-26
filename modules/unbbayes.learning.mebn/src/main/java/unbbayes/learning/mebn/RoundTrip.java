@@ -391,6 +391,8 @@ public final class RoundTrip {
 			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
 				if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.CONTEXT_NODE_FAILURE) {
 					failures.add(String.valueOf(w.getExplanation()));
+				} else if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.LINK_LEFT_OUT) { // the answer can be wrong (#4173); the constant also works with MEBN 1.25.0
+					warnings.add(w.getExplanation() + " " + w.getDetalhedExplanation());
 				}
 			}
 		}
