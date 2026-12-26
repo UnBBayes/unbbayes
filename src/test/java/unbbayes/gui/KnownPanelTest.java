@@ -476,38 +476,33 @@ public class KnownPanelTest extends NumbersInWindow {
 	/** The tab <i>Accuracy</i> shows the steps that the number has now. */
 	@Test
 	public void accuracyShowsTheAddedSteps() throws Throwable {
-		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
-		try {
-			reading(130);
-			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
-			EdtTestSupport.runOnEdt(() -> window.getGraphPane().showCPT(heat));
-			assertEquals("32", accuracySteps());
-			EdtTestSupport.runOnEdt(() -> {
-				assertTrue(window.getController().compileNetwork());
-				window.changeToPNCompilationPane();
-			});
-			observe((ProbabilisticNode) network.getNode("Reading"), 130);
-			see(heat);
-			click("knownAddSteps");
-			int more = heat.getNumericPart().getWantedBins();
-			assertTrue(more > 32);
-			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
-			assertEquals(String.valueOf(more), accuracySteps());
+		reading(130);
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().showCPT(heat));
+		assertEquals("32", accuracySteps());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+		});
+		observe((ProbabilisticNode) network.getNode("Reading"), 130);
+		see(heat);
+		click("knownAddSteps");
+		int more = heat.getNumericPart().getWantedBins();
+		assertTrue(more > 32);
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		assertEquals(String.valueOf(more), accuracySteps());
 
-			EdtTestSupport.runOnEdt(() -> {
-				assertTrue(window.getController().compileNetwork());
-				window.changeToPNCompilationPane();
-			});
-			observe((ProbabilisticNode) network.getNode("Reading"), 160);
-			see(heat);
-			click("knownAddSteps");
-			assertTrue(heat.getNumericPart().getWantedBins() > more);
-			EdtTestSupport.runOnEdt(() -> window.getController().getSENController().undoEvidence());
-			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
-			assertEquals(String.valueOf(more), accuracySteps());
-		} finally {
-			System.clearProperty(NumberEditing.ENABLED_PROPERTY);
-		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+		});
+		observe((ProbabilisticNode) network.getNode("Reading"), 160);
+		see(heat);
+		click("knownAddSteps");
+		assertTrue(heat.getNumericPart().getWantedBins() > more);
+		EdtTestSupport.runOnEdt(() -> window.getController().getSENController().undoEvidence());
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		assertEquals(String.valueOf(more), accuracySteps());
 	}
 
 	private String accuracySteps() throws Throwable {
