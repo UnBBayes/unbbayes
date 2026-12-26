@@ -141,6 +141,7 @@ public class SENController {
 			if (screen != null && screen.getEvidenceTree() != null) {
 				screen.getEvidenceTree().updateNumbers();
 				screen.getGraphPane().repaint();
+				screen.refreshNumber();
 			}
 		});
 	
@@ -292,6 +293,7 @@ public class SENController {
 		} else if (shown && !answer.getObserved().isEmpty() && answer.isAnyApproximate()) {
 			screen.setStatus(screen.getStatus().getText() + closeNote());
 		}
+		screen.refreshNumber();
 	}
 
 	private static String closeNote() {

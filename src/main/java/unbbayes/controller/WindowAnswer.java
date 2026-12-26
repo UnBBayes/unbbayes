@@ -63,6 +63,7 @@ public final class WindowAnswer {
 	static final int MOST_AT_ONCE = 1024;
 
 	private CalculatedNumbers calculated;
+	private Network network;
 	/** what a picture shows without evidence; it stays while evidence is added */
 	private Map<Node, double[]> usual;
 	private volatile Map<Node, NumberAnswer> numbers = Collections.emptyMap();
@@ -70,6 +71,9 @@ public final class WindowAnswer {
 	/** the answer without evidence, right after the compilation */
 	private volatile Map<Node, NumberAnswer> numbersBefore = Collections.emptyMap();
 	private Map<Node, Boolean> approximateBefore = Collections.emptyMap();
+	/** behind {@link #numbers}, for questions about one value */
+	private Map<Node, NumericSummary> summaries = Collections.emptyMap();
+	private Map<Node, NumericSummary> summariesBefore = Collections.emptyMap();
 	/** what was observed of numbers; replaced, never changed */
 	private volatile Map<ProbabilisticNode, NumericFinding> observed = Collections.emptyMap();
 	/** the calculation with {@link #observed}; null without an observation, or if the shown beliefs don't count it */
@@ -99,6 +103,7 @@ public final class WindowAnswer {
 		renew(network, true);
 		numbersBefore = numbers;
 		approximateBefore = approximate;
+		summariesBefore = summaries;
 	}
 
 	/** @param findings what is observed of numbers now, in the place of what was before; the answer changes with the next calculation */
@@ -178,14 +183,17 @@ public final class WindowAnswer {
 	 * @param counts false if the nodes show the probabilities without any evidence
 	 */
 	synchronized void renew(Network network, boolean counts) {
+		this.network = network;
 		if (!counts) {
 			onCopy = null;
 			numbers = numbersBefore;
 			approximate = approximateBefore;
+			summaries = summariesBefore;
 			return;
 		}
 		Map<Node, NumberAnswer> found = Collections.synchronizedMap(new IdentityHashMap<Node, NumberAnswer>());
 		Map<Node, Boolean> close = new IdentityHashMap<Node, Boolean>();
+		Map<Node, NumericSummary> all = new IdentityHashMap<Node, NumericSummary>();
 		if (anyNumberIn(network)) {
 			boolean utilities = !AnswerPrecision.ofUtilities(network, observed).isExact();
 			Map<ProbabilisticNode, NumericSummary> later = new LinkedHashMap<ProbabilisticNode, NumericSummary>();
@@ -199,6 +207,9 @@ public final class WindowAnswer {
 						continue; // there is nothing left to believe
 					}
 					NumericSummary summary = summary(number);
+					if (summary != null) {
+						all.put(node, summary);
+					}
 					if (summary == null || !summary.isKnownInside()) {
 						found.put(node, steps(number, !close.get(node)));
 					} else if (combinations + combinations(number) > MOST_AT_ONCE) {
@@ -216,6 +227,7 @@ public final class WindowAnswer {
 		}
 		numbers = found;
 		approximate = close;
+		summaries = all;
 	}
 
 	private NumericSummary summary(ProbabilisticNode number) {
@@ -308,6 +320,20 @@ public final class WindowAnswer {
 	/** @return what was believed about a number before any evidence; null for another node, and while it is calculated */
 	public NumberAnswer getNumberBefore(Node node) {
 		return numbersBefore.get(node);
+	}
+
+	/**
+	 * @return the probability of this value or a larger one; NaN if it isn't known: when the number itself was observed at a value, and
+	 *         inside a step that has only a probability
+	 */
+	public synchronized double getChanceFrom(Node number, double value) {
+		NumericSummary summary = summaries.get(number);
+		return summary == null ? Double.NaN : summary.chanceFrom(value);
+	}
+
+	/** @return which node uses the value of which number, so that the belief about this one is close, not exact */
+	public AnswerPrecision getPrecision(Node node) {
+		return AnswerPrecision.of(network, node, observed);
 	}
 
 	/** @return whether the node's probabilities, or its expected utilities, are close and not exact */

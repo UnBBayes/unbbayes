@@ -11,6 +11,7 @@ import java.awt.Stroke;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Arrays;
 
 import unbbayes.actions.NumberAnswer;
 import unbbayes.gui.NumberTexts;
@@ -21,7 +22,7 @@ import unbbayes.prs.bn.numeric.NumericType;
  * Paints what is believed about a number, below the title of its card (#4031, docs/design/numeric-nodes.md): the curve with a mark
  * at the average, bars for whole numbers, or flat steps; and under it both ends of what is shown and the average in words.
  */
-final class NumberPicture {
+public final class NumberPicture {
 
 	private static final int FILL_ALPHA = 46;
 	/** How far the mark of the average goes above the base line, and below it. */
@@ -54,7 +55,7 @@ final class NumberPicture {
 			if (answer != null && answer.isComplete()) {
 				Rectangle picture = new Rectangle(place.x, place.y + GAP, place.width, bottom - place.y - GAP);
 				if (observed == null) {
-					paintValues(g2, answer, picture, palette);
+					paintValues(g2, answer, 1, picture, palette);
 				} else {
 					paintObserved(g2, answer, observed, picture, palette);
 				}
@@ -62,16 +63,91 @@ final class NumberPicture {
 			g2.setColor(palette.outline());
 			g2.setStroke(new BasicStroke(1));
 			g2.draw(new Line2D.Double(place.x, bottom, place.x + place.width, bottom));
-			if (observed == null && answer != null && answer.isComplete() && !Double.isNaN(answer.getAverage()) && !Double.isInfinite(answer.getAverage())) {
-				double x = x(answer, place, answer.getAverage() + (answer.getKind() == NumberAnswer.Kind.BARS ? 0.5 : 0));
-				g2.setColor(palette.textOn(fill));
-				g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-				g2.draw(new Line2D.Double(x, bottom - MARK_UP, x, bottom + MARK_DOWN));
+			if (observed == null && answer != null && answer.isComplete()) {
+				paintAverage(g2, answer, new Rectangle(place.x, place.y, place.width, bottom - place.y), palette.textOn(fill));
 			}
 			paintWords(g2, answer, observed == null ? NumberTexts.caption(answer) : NumberTexts.observedCaption(observed, type), place, place.y + place.height - font.getDescent(), palette, fill);
 		} finally {
 			g2.dispose();
 		}
+	}
+
+	/**
+	 * Paints the larger picture of the small window: the belief now, and as a dashed line the one from before any evidence, with the
+	 * same scale for both. Under it is where the picture begins and ends.
+	 * @param now null while it is calculated, and for a value that was observed
+	 * @param before null if it is the same
+	 * @param value the observed value, or null
+	 */
+	public static void paintLarge(Graphics2D g, NumberAnswer now, NumberAnswer before, NumericFinding value, Rectangle place,
+			CanvasPalette palette, Color fill) {
+		boolean isNow = now != null && now.isComplete();
+		boolean isBefore = before != null && before.isComplete();
+		Graphics2D g2 = (Graphics2D) g.create();
+		try {
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			g2.setFont(NodeStyle.stateFont());
+			FontMetrics font = g2.getFontMetrics();
+			int bottom = place.y + place.height - font.getHeight() - GAP;
+			Rectangle picture = new Rectangle(place.x, place.y, place.width, bottom - place.y);
+			NumberAnswer scale = isNow ? now : isBefore ? before : null;
+			if (isNow) {
+				double top = isBefore ? Math.max(now.getTop(), before.getTop()) : now.getTop();
+				paintValues(g2, now, now.getTop() / top, picture, palette);
+				if (isBefore) {
+					paintBefore(g2, before, now, before.getTop() / top, picture, palette);
+				}
+			} else if (isBefore && value != null) {
+				paintObserved(g2, before, value, picture, palette);
+			}
+			g2.setColor(palette.outline());
+			g2.setStroke(new BasicStroke(1));
+			g2.draw(new Line2D.Double(place.x, bottom, place.x + place.width, bottom));
+			if (scale == null) {
+				return;
+			}
+			if (isNow) {
+				paintAverage(g2, now, picture, palette.textOn(fill));
+			}
+			g2.setColor(palette.mutedText());
+			paintScale(g2, scale, place, place.y + place.height - font.getDescent());
+		} finally {
+			g2.dispose();
+		}
+	}
+
+	/** Both ends, with the unit at the second; for steps, also where they meet, if there is room. */
+	private static void paintScale(Graphics2D g2, NumberAnswer scale, Rectangle place, int baseline) {
+		FontMetrics font = g2.getFontMetrics();
+		String unit = scale.getType().getUnit();
+		String low = NumberTexts.end(scale, scale.getLow());
+		String high = NumberTexts.end(scale, scale.getHigh()) + (unit == null ? "" : " " + unit);
+		int right = place.x + place.width - font.stringWidth(high);
+		g2.drawString(low, place.x, baseline);
+		g2.drawString(high, right, baseline);
+		if (scale.getKind() == NumberAnswer.Kind.STEPS) {
+			int free = place.x + font.stringWidth(low) + GAP;
+			double[] at = scale.getValues();
+			for (int i = 1; i < at.length - 1; i++) {
+				String edge = NumberTexts.end(scale, at[i]);
+				int left = (int) Math.round(x(scale, place, at[i])) - font.stringWidth(edge) / 2;
+				if (left >= free && left + font.stringWidth(edge) + GAP <= right) {
+					g2.drawString(edge, left, baseline);
+					free = left + font.stringWidth(edge) + GAP;
+				}
+			}
+		}
+	}
+
+	private static void paintAverage(Graphics2D g2, NumberAnswer answer, Rectangle picture, Color color) {
+		if (Double.isNaN(answer.getAverage()) || Double.isInfinite(answer.getAverage())) {
+			return;
+		}
+		double x = x(answer, picture, answer.getAverage() + (answer.getKind() == NumberAnswer.Kind.BARS ? 0.5 : 0));
+		g2.setColor(color);
+		g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+		g2.draw(new Line2D.Double(x, picture.getMaxY() - MARK_UP, x, picture.getMaxY() + MARK_DOWN));
 	}
 
 	/** Where a value is; a whole number has the place from itself to the next one. */
@@ -81,9 +157,10 @@ final class NumberPicture {
 		return place.x + Math.max(0, Math.min(1, part)) * place.width;
 	}
 
-	private static void paintValues(Graphics2D g2, NumberAnswer answer, Rectangle place, CanvasPalette palette) {
+	/** @param tall how high the highest value is, as a part of the place */
+	private static void paintValues(Graphics2D g2, NumberAnswer answer, double tall, Rectangle place, CanvasPalette palette) {
 		double[] at = answer.getValues();
-		double[] heights = answer.getHeights();
+		double[] heights = Arrays.stream(answer.getHeights()).map(each -> each * tall).toArray();
 		double bottom = place.getMaxY();
 		Color light = NodeStyle.withAlpha(palette.accent(), FILL_ALPHA);
 		Stroke line = new BasicStroke(1.75f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND);
@@ -132,33 +209,42 @@ final class NumberPicture {
 
 	/** The belief from before any evidence as a dashed line, and what was observed: a green line for a value, a green band for a range. */
 	private static void paintObserved(Graphics2D g2, NumberAnswer before, NumericFinding observed, Rectangle place, CanvasPalette palette) {
-		double[] at = before.getValues();
-		double[] heights = before.getHeights();
-		boolean curve = before.getKind() == NumberAnswer.Kind.CURVE;
 		double low = observed.getLow();
 		double high = observed.getHigh();
 		if (high < before.getLow() || low > before.getHigh()) {
 			paintArrow(g2, low > before.getHigh(), place, palette.evidence());
 		} else {
 			boolean whole = before.getType().isWhole();
-			double left = x(before, place, Math.max(low, at[0]));
+			double left = x(before, place, Math.max(low, before.getLow()));
 			double right = x(before, place, whole ? high + 1 : high);
 			g2.setColor(observed.isValue() ? palette.evidence() : NodeStyle.withAlpha(palette.evidence(), BAND_ALPHA));
 			double width = observed.isValue() ? VALUE_WIDTH : Math.max(VALUE_WIDTH, right - left);
 			double start = Math.max(place.x, Math.min(place.getMaxX() - width, (left + right - width) / 2));
 			g2.fill(new Rectangle2D.Double(start, place.y, width, place.height));
 		}
+		paintBefore(g2, before, before, 1, place, palette);
+	}
+
+	/**
+	 * @param scale what the place shows
+	 * @param tall how high the highest value is, as a part of the place
+	 */
+	private static void paintBefore(Graphics2D g2, NumberAnswer before, NumberAnswer scale, double tall, Rectangle place,
+			CanvasPalette palette) {
+		double[] at = before.getValues();
+		double[] heights = Arrays.stream(before.getHeights()).map(each -> each * tall).toArray();
+		boolean curve = before.getKind() == NumberAnswer.Kind.CURVE;
 		Path2D.Double line = new Path2D.Double();
-		line.moveTo(x(before, place, at[0]), place.getMaxY());
+		line.moveTo(x(scale, place, at[0]), place.getMaxY());
 		for (int i = 0; i < heights.length; i++) {
 			double top = place.getMaxY() - (curve ? heights[i] * place.height : height(heights[i], place));
-			line.lineTo(x(before, place, at[i]), top);
+			line.lineTo(x(scale, place, at[i]), top);
 			if (!curve) {
-				line.lineTo(x(before, place, at[i + 1]), top);
+				line.lineTo(x(scale, place, at[i + 1]), top);
 			}
 		}
 		if (!curve) {
-			line.lineTo(place.getMaxX(), place.getMaxY());
+			line.lineTo(x(scale, place, at[at.length - 1]), place.getMaxY());
 		}
 		g2.setColor(palette.mutedText());
 		g2.setStroke(new BasicStroke(1.25f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] { 4, 3 }, 0));

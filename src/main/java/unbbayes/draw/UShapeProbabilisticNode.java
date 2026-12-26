@@ -508,6 +508,10 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 			
 	        if (arg0.getClickCount() == 2 && !arg0.isConsumed()) 
 	        { 
+	        	if (getCanvas() != null && getCanvas().onShapeOpened(this)) {
+	        		arg0.consume();
+	        		return;
+	        	}
 	        	//by young4
 	        	if( STYPE_NONE == getShapeType() )
 	    		{  

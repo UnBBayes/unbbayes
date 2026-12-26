@@ -356,7 +356,7 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 	}
 
 	/** The sign of a number: a small bell, as wide as the other glyphs. */
-	private static void paintCurve(Graphics2D g2, double x, double middle, Color color) {
+	static void paintCurve(Graphics2D g2, double x, double middle, Color color) {
 		Path2D.Double bell = new Path2D.Double();
 		double bottom = middle + 4;
 		bell.moveTo(x, bottom);
