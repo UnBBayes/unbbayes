@@ -1,0 +1,542 @@
+{
+ "format": "mebn-learning/own-data-report/1",
+ "version": "0.4.0.dev0",
+ "seed": 0,
+ "max_parents": 2,
+ "min_support": 20,
+ "aggregators": [
+  "VALUE",
+  "ANY",
+  "MODE"
+ ],
+ "most_common": {
+  "most_cells": 1048576,
+  "too_large": [
+   {
+    "child": "Town.Climate",
+    "parent": "Visit.Season",
+    "table": "Town",
+    "child_column": "Climate",
+    "to": "Visit",
+    "parent_column": "Season",
+    "links": [
+     "~Visit.town"
+    ],
+    "states": 4,
+    "grouped": false,
+    "most_rows": 12,
+    "rows_that_fit": 8
+   },
+   {
+    "child": "Town.Style",
+    "parent": "Visit.Season",
+    "table": "Town",
+    "child_column": "Style",
+    "to": "Visit",
+    "parent_column": "Season",
+    "links": [
+     "~Visit.town"
+    ],
+    "states": 4,
+    "grouped": false,
+    "most_rows": 12,
+    "rows_that_fit": 8
+   },
+   {
+    "child": "Town.Festival",
+    "parent": "Visit.Season",
+    "table": "Town",
+    "child_column": "Festival",
+    "to": "Visit",
+    "parent_column": "Season",
+    "links": [
+     "~Visit.town"
+    ],
+    "states": 4,
+    "grouped": false,
+    "most_rows": 12,
+    "rows_that_fit": 8
+   }
+  ]
+ },
+ "check": {
+  "rows_left_out": 0,
+  "links_not_used": []
+ },
+ "score": "given-all-known",
+ "test_uses": 1,
+ "level": 99.1667,
+ "columns": [
+  {
+   "column": "House.Paint",
+   "unit": "group",
+   "group_of": [
+    "Town"
+   ],
+   "path": [
+    "House.town"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0149,
+   "learned_from": [
+    595,
+    578,
+    602,
+    583,
+    602
+   ],
+   "rows": 740,
+   "groups": 160,
+   "picks": [
+    {
+     "value": "blue",
+     "rows": 74,
+     "found": 74,
+     "at_random": 25.7
+    },
+    {
+     "value": "red",
+     "rows": 74,
+     "found": 73,
+     "at_random": 24.0
+    },
+    {
+     "value": "white",
+     "rows": 74,
+     "found": 74,
+     "at_random": 24.3
+    }
+   ],
+   "given_all": {
+    "mean": 0.454043,
+    "low": 0.359252,
+    "high": 0.555329
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "House.Door",
+   "unit": "group",
+   "group_of": [
+    "Town"
+   ],
+   "path": [
+    "House.town"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0149,
+   "learned_from": [
+    595,
+    578,
+    602,
+    583,
+    602
+   ],
+   "rows": 740,
+   "groups": 160,
+   "picks": [
+    {
+     "value": "blue",
+     "rows": 74,
+     "found": 69,
+     "at_random": 30.8
+    },
+    {
+     "value": "red",
+     "rows": 74,
+     "found": 68,
+     "at_random": 22.3
+    },
+    {
+     "value": "white",
+     "rows": 74,
+     "found": 66,
+     "at_random": 20.9
+    }
+   ],
+   "given_all": {
+    "mean": 0.838232,
+    "low": 0.743874,
+    "high": 0.924192
+   },
+   "parents": {
+    "mean": 0.838232,
+    "low": 0.743874,
+    "high": 0.924192
+   },
+   "over_one_row": {
+    "mean": 0.571536,
+    "low": 0.4648,
+    "high": 0.680208
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Visit.Season",
+   "unit": "group",
+   "group_of": [
+    "Town"
+   ],
+   "path": [
+    "Visit.town"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0207,
+   "learned_from": [
+    470,
+    468,
+    453,
+    461,
+    472
+   ],
+   "rows": 581,
+   "groups": 160,
+   "picks": [
+    {
+     "value": "autumn",
+     "rows": 58,
+     "found": 18,
+     "at_random": 14.2754
+    },
+    {
+     "value": "spring",
+     "rows": 58,
+     "found": 11,
+     "at_random": 15.3735
+    },
+    {
+     "value": "summer",
+     "rows": 58,
+     "found": 43,
+     "at_random": 13.4768
+    },
+    {
+     "value": "winter",
+     "rows": 58,
+     "found": 14,
+     "at_random": 14.8744
+    }
+   ],
+   "given_all": {
+    "mean": 0.121566,
+    "low": 0.034837,
+    "high": 0.188778
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Town.Climate",
+   "unit": "group",
+   "group_of": [
+    "Town"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0063,
+   "learned_from": [
+    128,
+    128,
+    128,
+    128,
+    128
+   ],
+   "rows": 160,
+   "groups": 160,
+   "picks": [
+    {
+     "value": "cold",
+     "rows": 16,
+     "found": 16,
+     "at_random": 8.5
+    },
+    {
+     "value": "hot",
+     "rows": 16,
+     "found": 15,
+     "at_random": 7.5
+    }
+   ],
+   "given_all": {
+    "mean": 0.450909,
+    "low": 0.304895,
+    "high": 0.54425
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Town.Style",
+   "unit": "group",
+   "group_of": [
+    "Town"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0063,
+   "learned_from": [
+    128,
+    128,
+    128,
+    128,
+    128
+   ],
+   "rows": 160,
+   "groups": 160,
+   "picks": [
+    {
+     "value": "blue",
+     "rows": 16,
+     "found": 15,
+     "at_random": 3.2
+    },
+    {
+     "value": "red",
+     "rows": 16,
+     "found": 14,
+     "at_random": 2.9
+    },
+    {
+     "value": "white",
+     "rows": 16,
+     "found": 16,
+     "at_random": 9.9
+    }
+   ],
+   "given_all": {
+    "mean": 0.850196,
+    "low": 0.660293,
+    "high": 1.002769
+   },
+   "parents": {
+    "mean": 0.850196,
+    "low": 0.660293,
+    "high": 1.002769
+   },
+   "over_one_row": {
+    "mean": 0.26848,
+    "low": 0.1156,
+    "high": 0.441817
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Town.Festival",
+   "unit": "group",
+   "group_of": [
+    "Town"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0063,
+   "learned_from": [
+    128,
+    128,
+    128,
+    128,
+    128
+   ],
+   "rows": 160,
+   "groups": 160,
+   "picks": [
+    {
+     "value": "no",
+     "rows": 16,
+     "found": 14,
+     "at_random": 7.6
+    },
+    {
+     "value": "yes",
+     "rows": 16,
+     "found": 14,
+     "at_random": 8.4
+    }
+   ],
+   "given_all": {
+    "mean": 0.464703,
+    "low": 0.303874,
+    "high": 0.589205
+   },
+   "parents": {
+    "mean": 0.464703,
+    "low": 0.303874,
+    "high": 0.589205
+   },
+   "over_one_row": {
+    "mean": 0.355737,
+    "low": 0.210788,
+    "high": 0.474398
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  }
+ ],
+ "halves": 20,
+ "arcs": [
+  {
+   "parent": "House.Paint",
+   "links": [
+    "House.town",
+    "~House.town"
+   ],
+   "child": "House.Door",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.838232,
+    "low": 0.743874,
+    "high": 0.924192
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Town"
+     ],
+     "found": 20,
+     "kept": 0.5076
+    }
+   ]
+  },
+  {
+   "parent": "House.Paint",
+   "links": [
+    "~House.town"
+   ],
+   "child": "Town.Style",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.506766,
+    "low": 0.324121,
+    "high": 0.658116
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Town"
+     ],
+     "found": 20,
+     "kept": 0.5
+    }
+   ]
+  },
+  {
+   "parent": "Town.Climate",
+   "links": [],
+   "child": "Town.Style",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.452185,
+    "low": 0.298857,
+    "high": 0.555151
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Town"
+     ],
+     "found": 20,
+     "kept": 0.5
+    }
+   ]
+  },
+  {
+   "parent": "Visit.Season",
+   "links": [
+    "~Visit.town"
+   ],
+   "child": "Town.Festival",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.464703,
+    "low": 0.303874,
+    "high": 0.589205
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Town"
+     ],
+     "found": 20,
+     "kept": 0.5
+    }
+   ]
+  }
+ ],
+ "reversed_order": {
+  "joined": 3,
+  "of": 4
+ },
+ "same_information": [],
+ "only_together": [],
+ "dates": null,
+ "random_days": null,
+ "says": {
+  "headline": "It predicts 6 of your 6 columns better than their overall frequencies.",
+  "notes": [
+   "Your tables have no dates, so the hidden rows were picked at random.",
+   "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
+  ]
+ }
+}

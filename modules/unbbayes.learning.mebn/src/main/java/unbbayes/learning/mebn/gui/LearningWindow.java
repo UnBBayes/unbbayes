@@ -482,9 +482,10 @@ public final class LearningWindow extends JPanel {
 		if (step == null || step != columnsStep()) {
 			return;
 		}
-		askTime(); // the number of parents may have changed meanwhile
-		if (card != null) {
-			card.refresh();
+		if (card == null) {
+			askTime(); // the number of parents may have changed meanwhile
+		} else {
+			card.refresh(); // the settings on it aren't used yet, and may be what the time is for
 		}
 		if (time.isBusy()) {
 			refreshFoot();

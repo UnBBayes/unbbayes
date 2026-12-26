@@ -661,6 +661,9 @@ def _too_large(most_common: dict | None) -> list[str]:
     """Says where the most common value wasn't tried, and why."""
     if not most_common or not most_common["too_large"]:
         return []
+    alike = {}  # the link and the value decide it, whatever column would read it
+    for x in most_common["too_large"]:
+        alike.setdefault((x["table"], *x["links"], x["parent"]), []).append(x)
     return [
         "",
         (
@@ -669,12 +672,18 @@ def _too_large(most_common: dict | None) -> list[str]:
         ),
         "",
         *(
-            f"- {x['parent_column']} to {x['child_column']}, over {' and '.join(s.removeprefix('~') for s in x['links'])}: a {x['table']} has "
+            f"- {x['parent_column']} to {_all([y['child_column'] for y in of])}, over "
+            f"{' and '.join(dict.fromkeys(s.removeprefix('~') for s in x['links']))}: a {x['table']} has "
             f"up to {x['most_rows']} linked {x['to']} rows. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
             f"{x['rows_that_fit']} fit."
-            for x in most_common["too_large"]
+            for of in alike.values()
+            for x in of[:1]
         ),
     ]
+
+
+def _all(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 def _over(links: list[str]) -> str:

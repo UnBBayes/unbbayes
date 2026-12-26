@@ -53,7 +53,7 @@ import org.junit.rules.TemporaryFolder;
 
 import unbbayes.learning.mebn.gui.resources.Resources;
 
-/** The page <i>Review</i> (#3022), on three runs of the learning program: a factory, and vehicles in 400 and in 60 regions. */
+/** The page <i>Review</i> (#3022), on four runs of the learning program: a factory, towns, and vehicles in 400 and in 60 regions. */
 public class ReviewPageTest {
 
 	private static final Locale PT = new Locale("pt", "BR");
@@ -81,7 +81,7 @@ public class ReviewPageTest {
 
 	@Test
 	public void arcsKeepClearOfTitlesCardsAndEachOthersSigns() throws Exception {
-		for (String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+		for (String name : new String[] { "factory", "town", "vehicle-400", "vehicle-60" }) {
 			ReviewModel model = new ReviewModel(run(name));
 			List<ModelPicture.Arc> arcs = new ArrayList<ModelPicture.Arc>();
 			for (ReviewModel.Joined a : model.arcs) {
@@ -227,7 +227,7 @@ public class ReviewPageTest {
 
 	@Test
 	public void theSignsOfTheRealModelsDontCoverEachOther() throws Exception {
-		for (final String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+		for (final String name : new String[] { "factory", "town", "vehicle-400", "vehicle-60" }) {
 			final ReviewWords say = words(name, Locale.US);
 			onSwing(new Callable<Void>() {
 				public Void call() {
@@ -465,7 +465,7 @@ public class ReviewPageTest {
 	@Test
 	public void everyLineIsForTheValuesThatTheProgramNames() throws Exception {
 		int lines = 0;
-		for (String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+		for (String name : new String[] { "factory", "town", "vehicle-400", "vehicle-60" }) {
 			File dir = copy(name);
 			ReviewModel model = new ReviewModel(new RunFolder(dir));
 			JSONObject families = json(dir, "learned/theory.json").getJSONObject("families");
@@ -478,7 +478,7 @@ public class ReviewPageTest {
 					for (ReviewModel.Way w : table.parents) {
 						int of = table.rows.get(r).of[w.place];
 						assertTrue(parts[w.place], parts[w.place].contains(w.facts.parent));
-						assertTrue(parts[w.place], w.atLeastOne ? parts[w.place].startsWith(of == 0 ? "no " : "some ") && parts[w.place].endsWith(" = " + w.state) : parts[w.place].endsWith(" = " + of));
+						assertTrue(parts[w.place], w.mostCommon && of == noRow(model, w) ? parts[w.place].startsWith("no ") && parts[w.place].endsWith(" instance") : w.atLeastOne ? parts[w.place].startsWith(of == 0 ? "no " : "some ") && parts[w.place].endsWith(" = " + w.state) : parts[w.place].endsWith(" = " + of));
 					}
 					lines++;
 				}
@@ -690,7 +690,7 @@ public class ReviewPageTest {
 
 	@Test
 	public void everythingIsSaidInPortugueseToo() throws Exception {
-		for (String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+		for (String name : new String[] { "factory", "town", "vehicle-400", "vehicle-60" }) {
 			ReviewWords say = words(name, PT);
 			for (ReviewModel.Joined arc : say.model.arcs) {
 				String all = panelOf(say, arc) + say.spoken(arc) + say.sign(arc);
@@ -704,6 +704,78 @@ public class ReviewPageTest {
 		assertEquals("Se <b>ao menos uma</b> linha de Reading ligada a esta linha de Machine tem Temperature <b>acima de 71,6</b>.",
 				PageWords.html(say.looksAt(arc(say, "Reading.Temperature", "Machine.Stopped").ways.get(0))));
 		assertEquals("4 arcos aprendidos.", say.status());
+	}
+
+	// ---- the most common value of many rows (#3684)
+
+	@Test
+	public void anArcMayReadTheMostCommonValue() throws Exception {
+		final ReviewWords say = words("town", Locale.US);
+		ReviewModel.Joined arc = arc(say, "House.Paint", "Town.Style"), others = arc(say, "House.Paint", "House.Door");
+		assertEquals("1.00 ✓  most", say.sign(arc));
+		assertEquals("1.00 ✓  ≥1", say.sign(arc(say, "Visit.Season", "Town.Festival")));
+		assertEquals("most looks at many rows, and takes their most common value", say.legend().get(2));
+		assertEquals("The <b>most common</b> Paint of the House rows linked to this Town.", PageWords.html(say.looksAt(arc.ways.get(0))));
+		assertEquals("The <b>most common</b> Paint of the other House rows with the same town.", PageWords.html(say.looksAt(others.ways.get(0))));
+		assertEquals("Paint to Style, the most common Paint of the House rows linked to this Town, support 1.00, helps on hidden rows", say.spoken(arc));
+		String panel = panelOf(say, arc);
+		has(panel, "What it looks at", "Style for each most common Paint", "Style also depends on Climate, so choose one:", "When Climate is", "|blue|", "|red|", "|white|", "|no House|",
+				"If several values are equally common, the first of them in this table counts.", "All 8 rows…");
+		assertTrue("in the table's order, and no row last", panel.indexOf("|blue|") < panel.indexOf("|red|") && panel.lastIndexOf("|white|") < panel.indexOf("|no House|"));
+		assertFalse(panel.contains("count as “none”"));
+		has(panelOf(say, arc(say, "Town.Climate", "Town.Style")), "Style also depends on most common Paint, so choose one:", "When the most common Paint is");
+	}
+
+	@Test
+	public void allRowsOfAMostCommonValueHaveTheTablesOrder() throws Exception {
+		final ReviewWords say = words("town", Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				JTable t = new RowsPanel(say, "Town.Style", null).table;
+				int paint = t.getColumnName(0).equals("most common Paint") ? 0 : 1;
+				assertEquals("most common Paint", t.getColumnName(paint));
+				List<String> values = new ArrayList<String>();
+				for (int i = 0; i < 4; i++) {
+					values.add(t.getValueAt(i, paint).toString());
+				}
+				assertEquals(Arrays.asList("blue", "red", "white", "no House"), values);
+				assertEquals(8, t.getRowCount());
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void theLineBelowThePictureNamesTheLinksWithTooManyRows() throws Exception {
+		final ReviewWords say = words("town", Locale.US);
+		assertEquals(Arrays.asList("Season to Climate, Style and Festival, over Visit.town: a Town has up to 12 linked Visit rows. With 4 values, at most 8 fit."), say.notTriedLinks());
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage.Open open = new ReviewPage.Open();
+				ReviewPage page = page(say, open);
+				AbstractButton line = (AbstractButton) Ui.named(page, "notTried");
+				assertEquals("The most common value wasn't tried on 1 link. Which one?", line.getText());
+				assertFalse(Ui.named(page, "notTriedLinks").isVisible());
+				line.doClick(0);
+				assertTrue(Ui.named(page, "notTriedLinks").isVisible());
+				has(texts(Ui.named(page, "notTriedLinks")), "It needs a table with a place for every linked row", "• Season to Climate, Style and Festival, over Visit.town");
+				assertTrue("it stays open when the page is made again", Ui.named(page(say, open), "notTriedLinks").isVisible());
+				line.doClick(0);
+				assertFalse(Ui.named(page, "notTriedLinks").isVisible());
+				return null;
+			}
+		});
+		for (String off : new String[] { "factory", "vehicle-60" }) { // learned without it
+			assertNull(words(off, Locale.US).notTried());
+			assertFalse(words(off, Locale.US).legend().toString().contains("most common"));
+		}
+		File two = copy("town");
+		JSONObject report = json(two, "report.json");
+		JSONArray large = report.getJSONObject("most_common").getJSONArray("too_large");
+		large.put(new JSONObject(large.getJSONObject(0).toString()).put("links", new JSONArray(Arrays.asList("Town.county", "~Town.county"))).put("grouped", true).put("states", 3).put("rows_that_fit", 11));
+		write(two, "report.json", report);
+		assertEquals("The most common value wasn't tried on 2 links. Which ones?", words(two, Locale.US).notTried());
+		assertEquals("Season to Climate, over Town.county: a Town has up to 12 linked Visit rows. With 3 groups, at most 11 fit.", words(two, Locale.US).notTriedLinks().get(1));
 	}
 
 	// ---- in the window
@@ -811,6 +883,11 @@ public class ReviewPageTest {
 	}
 
 	// ---- help
+
+	/** The place of <i>no row</i> among the values of a parent, after its states. */
+	private static int noRow(ReviewModel model, ReviewModel.Way w) {
+		return model.states(w.facts.parent).names.size();
+	}
 
 	private RunFolder run(String name) throws Exception {
 		return new RunFolder(copy(name));

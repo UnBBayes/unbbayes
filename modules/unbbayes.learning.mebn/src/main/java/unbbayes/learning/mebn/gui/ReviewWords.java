@@ -3,10 +3,15 @@ package unbbayes.learning.mebn.gui;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import unbbayes.learning.mebn.gui.HeldOutResults.Gain;
 import unbbayes.learning.mebn.gui.ReviewModel.Joined;
@@ -322,19 +327,34 @@ final class ReviewWords extends PageWords {
 
 	/** @return <i>The most common value wasn't tried on 2 links. Which ones?</i>, or null when it was, or when the user turned it off */
 	String notTried() {
-		int n = model.results.tooLarge.size();
+		Set<String> links = new HashSet<String>();
+		for (HeldOutResults.TooLarge x : model.results.tooLarge) {
+			links.add(x.table + " " + x.links);
+		}
+		int n = links.size();
 		return n == 0 ? null : count("notTried", n);
 	}
 
-	/** @return the links that {@link #notTried} counts, each with its numbers */
+	/** @return the links that {@link #notTried} counts with their numbers, one line for each column at their end. The columns that would read it stand together. */
 	List<String> notTriedLinks() {
-		List<String> lines = new ArrayList<String>();
+		Map<String, List<String>> children = new LinkedHashMap<String, List<String>>();
+		Map<String, HeldOutResults.TooLarge> alike = new HashMap<String, HeldOutResults.TooLarge>();
 		for (HeldOutResults.TooLarge x : model.results.tooLarge) {
-			List<String> links = new ArrayList<String>();
+			String of = x.table + " " + x.links + " " + x.parent;
+			if (!children.containsKey(of)) {
+				children.put(of, new ArrayList<String>());
+				alike.put(of, x);
+			}
+			children.get(of).add(name(x.child));
+		}
+		List<String> lines = new ArrayList<String>();
+		for (Map.Entry<String, List<String>> of : children.entrySet()) {
+			HeldOutResults.TooLarge x = alike.get(of.getKey());
+			Set<String> links = new LinkedHashSet<String>();
 			for (String link : x.links) {
 				links.add(link.startsWith("~") ? link.substring(1) : link);
 			}
-			lines.add(say(x.grouped ? "notTried.link.groups" : "notTried.link", name(x.parent), name(x.child), names(links), x.table, number(x.mostRows), HeldOutResults.tableOf(x.parent), number(x.states),
+			lines.add(say(x.grouped ? "notTried.link.groups" : "notTried.link", name(x.parent), names(of.getValue()), names(links), x.table, number(x.mostRows), HeldOutResults.tableOf(x.parent), number(x.states),
 					number(x.rowsThatFit)));
 		}
 		return lines;
