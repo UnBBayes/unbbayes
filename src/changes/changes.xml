@@ -315,6 +315,21 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4008">
 				Plug-in MEBN Learning 0.3.1: The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again. (4008)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3994">
+				Plug-in MEBN Learning 0.4.0: When UnBBayes is ended by force, for example in the Task Manager, a learning run or a question that it started stops within seconds. It used to go on unseen until it was finished. A run keeps its finished steps, and Run again goes on from there. This needs version 0.4.0 of the mebn-learning program, which the window offers to install. (3994)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3994">
+				Plug-in MEBN Learning 0.4.0: When UnBBayes is ended by force while a question on the page Ask is being answered, the values you gave no longer stay in the temporary folder. The question's files are now in .unbbayes/mebn-learning-questions in your home folder, and what is left there is removed when you open the learning window again. So are the folders that versions 0.2.0 and 0.3.0 left in the temporary folder, once they are a day old. (3994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3315">
+				Plug-in MEBN Learning 0.4.0: A column that is part of a key or a link of several columns can be learned. A flight finds its weather by airport, day and hour, and now the hour can explain the delay, too. Columns lists the hour with the weather, and it starts unticked, so nothing changes until you tick it. If two tables have the same values, a tick moves from one to the other. You no longer need a copy of the column in your files. If you made one for version 0.3.0, untick the copy, or take it out of the file, before you tick the column itself. This needs version 0.4.0 of the mebn-learning program, which the window offers to install. (3315)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4050">
+				Plug-in MEBN Learning 0.4.0: A saved model now answers rightly in the MEBN window about a row without a link, where it uses the row's group. Take a house without a town, in a model that asks whether any other house of the town is red: it now has no other houses. Before, the answer was an average over all towns, and nothing said so. A model that an earlier version saved keeps its old answer until you learn or export it again. This needs version 0.4.0 of the mebn-learning program, which the window offers to install. (4050)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3684">
+				Plug-in MEBN Learning 0.4.0: A column can now depend on the most common value of many linked rows. For example, a town's style can follow the paint that most of its houses have; before, the learner only tried whether at least one house is red. Review shows such an arc with the sign "most" and a table with one row for each value. It is tried only on links with few enough rows for UnBBayes: up to 18 for a column with 2 values, 11 with 3, 6 with 6. Below the arcs, Review names the links where it wasn't tried, and why. A new model can differ from one that version 0.3 learned from the same tables, because there is more to choose from. To learn as before, untick "Also try the most common value of linked rows" under Learning settings. A model that you saved stays as it is. On made-up tables this finds a cause that was missed before; whether it helps on your data, the page Quality shows. The plug-in now needs the MEBN plug-in 1.25.0 or later, and version 0.4.0 of the mebn-learning program, which the window offers to install. (3684)
+			</action>
 		</release>
 		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3938">

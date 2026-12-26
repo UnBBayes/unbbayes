@@ -2,7 +2,7 @@
 
 The `mebn-learning` package: the reference learner and generator of relational data with planted structure (research code of the
 MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository. Release pages:
-[docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
+[docs/release-0.4.0.md](docs/release-0.4.0.md), [docs/release-0.3.1.md](docs/release-0.3.1.md), [docs/release-0.3.0.md](docs/release-0.3.0.md), [docs/release-0.2.0.md](docs/release-0.2.0.md), [docs/release-0.1.0.md](docs/release-0.1.0.md).
 
 ## 0.4.0 (not released yet)
 
