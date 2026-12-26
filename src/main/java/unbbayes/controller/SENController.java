@@ -609,7 +609,7 @@ public class SENController {
 	 * @return the same step for the network's own <i>Undo</i>; null if nothing changed
 	 * @throws RuntimeException if it can't be calculated, or was canceled, with a message for the user; then nothing has changed
 	 */
-	public UndoableEdit addStepsThere(ProbabilisticNode number, String name, Runnable refresh) {
+	public AddedSteps addStepsThere(ProbabilisticNode number, String name, Runnable refresh) {
 		if (refusesToCalculate()) {
 			return null;
 		}
@@ -634,7 +634,7 @@ public class SENController {
 			if (rounds.isEmpty()) {
 				throw failure instanceof CancellationException ? new CancellationException(resource.getString("fitCanceled")) : failure;
 			}
-			AddedSteps added = new AddedSteps(rounds, name, refresh);
+			AddedSteps added = new AddedSteps(rounds, name, refresh, failure instanceof CancellationException);
 			step++;
 			addStep(there, added);
 			return added;
