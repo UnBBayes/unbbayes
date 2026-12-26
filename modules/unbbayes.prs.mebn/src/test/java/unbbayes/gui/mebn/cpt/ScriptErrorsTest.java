@@ -102,9 +102,9 @@ public class ScriptErrorsTest {
 	/** A script with the marker is checked as LPD 2, and a part that isn't built yet is an error with a place (#2594). */
 	@Test
 	public void aScriptInLpd2() throws Exception {
-		JTextArea editor = new JTextArea("lpd2 case { any { st : HarmPotentail(st, t) } -> { Un: mean { st : 1 } }; else -> Loww }");
+		JTextArea editor = new JTextArea("lpd2 case { any { st : HarmPotentail(st, t) } -> noisy_max { leak: { Un: 1 } }; else -> Loww }");
 		List<LpdDiagnostic> errors = errorsOf(editor.getText());
-		String[] selected = { "HarmPotentail", "mean", "Loww" };
+		String[] selected = { "HarmPotentail", "noisy_max", "Loww" };
 		assertEquals(selected.length, errors.size());
 		for (int i = 0; i < selected.length; i++) {
 			ScriptErrors.select(editor, errors.get(i));

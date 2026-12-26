@@ -169,8 +169,8 @@ A classe Java `Lpd2Translator` traduz um só script.
 ## O que ainda não é possível
 
 - `noisy_or` e `noisy_max`, para causas que agem de forma independente.
-- `sum`, `mean`, `min`, `max` e `mode` sobre um conjunto. `min(a, b)` e `max(a, b)` funcionam.
-- Distribuições com nome, como `bernoulli`, e `bins`.
+- `mode` sobre um conjunto.
+- Antes do MEBN 1.26.0: `sum`, `mean`, `min` e `max` sobre um conjunto (`min(a, b)` e `max(a, b)` funcionam), e distribuições com nome, como `bernoulli`.
 - Uma tabela em LPD 2 para um nó com a opção que limita o número de pais ou para um nó de utilidade.
 - Tabelas menores para muitos pais: uma [cadeia de contagem](mebn.md#6-outro-algoritmo-de-ssbn-amostragem-de-gibbs) precisa de um script na linguagem antiga.
 

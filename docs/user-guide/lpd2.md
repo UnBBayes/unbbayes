@@ -167,8 +167,8 @@ The Java class `Lpd2Translator` translates one script.
 ## What isn't possible yet
 
 - `noisy_or` and `noisy_max`, for causes that act on their own.
-- `sum`, `mean`, `min`, `max` and `mode` over a set. `min(a, b)` and `max(a, b)` work.
-- Named distributions such as `bernoulli`, and `bins`.
+- `mode` over a set.
+- Before MEBN 1.26.0: `sum`, `mean`, `min` and `max` over a set (`min(a, b)` and `max(a, b)` work), and named distributions such as `bernoulli`.
 - A table in LPD 2 for a node with the option that limits its number of parents, or for a utility node.
 - Smaller tables for many parents: a [counting chain](../tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling) needs a script in the old language.
 
