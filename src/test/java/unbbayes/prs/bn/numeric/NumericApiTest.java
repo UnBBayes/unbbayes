@@ -83,7 +83,8 @@ public class NumericApiTest {
 				lines.add(line(type, 0, type.isInterface() ? "extends " : "implements ", parent.getTypeName()));
 			}
 			for (Field field : type.getDeclaredFields()) {
-				if (Modifier.isPublic(field.getModifiers())) {
+				// a coverage tool adds a public field to an interface: synthetic, so no program was written against it
+				if (Modifier.isPublic(field.getModifiers()) && !field.isSynthetic()) {
 					lines.add(line(type, field.getModifiers(), field.getGenericType().getTypeName() + " ", field.getName()));
 				}
 			}
