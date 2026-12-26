@@ -45,14 +45,14 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.26.0-SNAPSHOT</version>
+			<version>1.25.0</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- the reactor's core: the shared controls (EditorColumns, TextTabs, ...) are newer than the released core MEBN is built on -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.54.0-SNAPSHOT</version>
+			<version>4.54.0</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
@@ -65,7 +65,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn.ontology.prowl2.textmode</artifactId>
-			<version>1.1.2-SNAPSHOT</version>
+			<version>1.1.2</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
