@@ -571,6 +571,36 @@ public class KnownPanelTest extends NumbersInWindow {
 		assertNull("it is about the last answer only", text("knownSomeSteps"));
 	}
 
+	/** <i>Cancel</i> while the first round is calculated: nothing was added, so nothing stays and there is nothing to take back. */
+	@Test
+	public void canceledInTheFirstRound() throws Throwable {
+		ProbabilisticNode reading = reading(130);
+		NumericPart before = heat.getNumericPart();
+		String average = rows("Temperature").get(0);
+		SENController evidence = window.getController().getSENController();
+		boolean undo = onEdt(() -> window.getGraphPane().getUndoManager().canUndo());
+		boolean[] cancels = { true };
+		EdtTestSupport.runOnEdt(() -> evidence.getInferenceAlgorithm().addInferencceAlgorithmListener(
+				(IInferenceAlgorithmListener) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { IInferenceAlgorithmListener.class },
+						(proxy, method, arguments) -> {
+							if (method.getName().equals("onBeforePropagate") && cancels[0]) {
+								cancels[0] = false;
+								throw new java.util.concurrent.CancellationException();
+							}
+							return method.getName().equals("equals") ? proxy == arguments[0] : method.getName().equals("hashCode") ? 1 : null;
+						})));
+		click("knownAddSteps");
+		assertFalse("it was canceled", cancels[0]);
+		assertEquals("! Canceled. Your evidence is as it was before.", text("knownRefusal"));
+		assertNull("no steps were added", text("knownSomeSteps"));
+		assertEquals(before, heat.getNumericPart());
+		assertObserved(reading, 130, 130);
+		assertEquals(1, faulty.getEvidence());
+		assertEquals(average, rows("Temperature").get(0));
+		assertEquals(undo, onEdt(() -> window.getGraphPane().getUndoManager().canUndo()));
+		assertEquals("it can be tried again", "Add steps there", text("knownAddSteps"));
+	}
+
 	/** If a round fails, the network, the evidence and the answer are as before, and the window says why. */
 	@Test
 	public void aFailureChangesNothing() throws Throwable {
