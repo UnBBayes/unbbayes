@@ -223,7 +223,8 @@ public class AnswerTest {
 	public void theMostLikelyStateIsTheOneWithTheHighestNumber() {
 		Node asked = answer.getAsked();
 		assertEquals("Un", asked.getStateAt(answer.mostLikely(asked)));
-		assertArrayEquals(new int[] {8, 0}, new int[] {answer.parentsOf(asked).size(), answer.getWarnings().size()});
+		// the knowledge base doesn't say in which zone ST0 is, so one message says what counted and one what was left out (#4173)
+		assertArrayEquals(new int[] {8, 2}, new int[] {answer.parentsOf(asked).size(), answer.getWarnings().size()});
 	}
 
 	/**

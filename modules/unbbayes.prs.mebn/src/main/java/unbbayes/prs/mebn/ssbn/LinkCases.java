@@ -154,6 +154,8 @@ final class LinkCases {
 	private final List<Case> cases = new ArrayList<Case>();
 	/** what is known about each link; null for one that nobody knows */
 	private final Map<Link, String> found = new HashMap<Link, String>();
+	/** links with more than one value, all true at once, such as an individual's classes in an ontology */
+	private final Set<Link> several = new HashSet<Link>();
 
 	private LinkCases(MFrag mfrag, KnowledgeBase kb, int most) {
 		this.mfrag = mfrag;
@@ -423,7 +425,7 @@ final class LinkCases {
 			}
 			for (List<String> each : arguments) {
 				Link link = new Link(pointer.getResidentNode(), Collections.unmodifiableList(each), pointer.getOrdinaryVariableArray());
-				if (isOpen.computeIfAbsent(link, one -> finding(one) == null)) {
+				if (isOpen.computeIfAbsent(link, one -> !isKnown(one)) && !isRuledOut(link, values)) {
 					out.add(link);
 				}
 			}
@@ -444,7 +446,7 @@ final class LinkCases {
 
 	private Link open(NodeFormulaTree formula, Map<OrdinaryVariable, String> values, Map<Link, Entity> links) {
 		Link link = link(formula, values);
-		if (link != null && !links.containsKey(link) && finding(link) == null
+		if (link != null && !links.containsKey(link) && !isKnown(link)
 				&& !link.node.getPossibleValueListIncludingEntityInstances().isEmpty()) { // without entities there is nothing it could be
 			return link;
 		}
@@ -486,6 +488,67 @@ final class LinkCases {
 		return link == null ? null : links.containsKey(link) ? links.get(link).getName() : finding(link);
 	}
 
+	/** @return whether a condition can't be true with this link's arguments, whatever the link is. Everything that the condition reads is observed */
+	private boolean isRuledOut(Link link, Map<OrdinaryVariable, String> values) {
+		Map<OrdinaryVariable, String> all = new HashMap<OrdinaryVariable, String>(values);
+		for (int i = 0; i < link.arguments.size(); i++) {
+			all.put(link.variables[i], link.arguments.get(i));
+		}
+		for (ContextNode condition : mfrag.getContextNodeList()) {
+			Map<OrdinaryVariable, String> used = new LinkedHashMap<OrdinaryVariable, String>();
+			if (condition.getFormulaTree() == null || !isObserved(condition.getFormulaTree(), all, used) || used.isEmpty()) {
+				continue;
+			}
+			List<OVInstance> arguments = new ArrayList<OVInstance>();
+			for (Map.Entry<OrdinaryVariable, String> each : used.entrySet()) {
+				arguments.add(OVInstance.getInstance(each.getKey(), LiteralEntityInstance.getInstance(each.getValue(), each.getKey().getValueType())));
+			}
+			if (Boolean.FALSE.equals(kb.evaluateContextNodeFormula(condition, arguments))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @param used gets the variables of the formula */
+	private boolean isObserved(NodeFormulaTree part, Map<OrdinaryVariable, String> values, Map<OrdinaryVariable, String> used) {
+		List<OrdinaryVariable> variables = new ArrayList<OrdinaryVariable>();
+		if (part.getNodeVariable() instanceof ResidentNodePointer) {
+			ResidentNodePointer pointer = (ResidentNodePointer) part.getNodeVariable();
+			variables.addAll(java.util.Arrays.asList(pointer.getOrdinaryVariableArray()));
+			if (!values.keySet().containsAll(variables)) {
+				return false;
+			}
+			List<OVInstance> arguments = new ArrayList<OVInstance>();
+			for (int i = 0; i < variables.size(); i++) {
+				OrdinaryVariable own = pointer.getResidentNode().getOrdinaryVariableList().get(i);
+				arguments.add(OVInstance.getInstance(own, LiteralEntityInstance.getInstance(values.get(variables.get(i)), own.getValueType())));
+			}
+			StateLink state = kb.searchFinding(pointer.getResidentNode(), arguments);
+			if (state == null || state.getState() instanceof SoftEvidenceEntity) {
+				return false;
+			}
+		} else if (part.getNodeVariable() instanceof OrdinaryVariable) {
+			variables.add((OrdinaryVariable) part.getNodeVariable());
+		}
+		for (OrdinaryVariable each : variables) {
+			if (!values.containsKey(each)) {
+				return false;
+			}
+			used.put(each, values.get(each));
+		}
+		for (NodeFormulaTree child : part.getChildren()) {
+			if (!isObserved(child, values, used)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean isKnown(Link link) {
+		return finding(link) != null || several.contains(link);
+	}
+
 	/** @return the entity that a finding or the knowledge base's own reasoning gives the link, or null */
 	private String finding(Link link) {
 		if (!found.containsKey(link)) {
@@ -521,7 +584,11 @@ final class LinkCases {
 					arguments.add(OVInstance.getInstance(each, LiteralEntityInstance.getInstance(link.arguments.get(i), each.getValueType())));
 				}
 				SearchResult result = kb.evaluateSearchContextNodeFormula(condition, arguments);
-				if (result != null && result.getValuesResultList() != null && result.getValuesResultList().size() == 1) {
+				if (result != null && result.getValuesResultList() != null && !result.getValuesResultList().isEmpty()) {
+					if (result.getValuesResultList().size() > 1) {
+						several.add(link); // the condition holds for each of them
+						return null;
+					}
 					int place = java.util.Arrays.asList(result.getOrdinaryVariableSequence()).indexOf(variable.getNodeVariable());
 					return place < 0 ? null : result.getValuesResultList().get(0)[place];
 				}
@@ -529,6 +596,7 @@ final class LinkCases {
 		}
 		return null;
 	}
+
 	private List<ContextNode> conditions(Map<OrdinaryVariable, String> values, Map<Link, Entity> links) {
 		List<ContextNode> out = new ArrayList<ContextNode>();
 		for (ContextNode condition : mfrag.getContextNodeList()) {

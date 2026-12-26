@@ -112,7 +112,7 @@ public class LinkCasesTest extends NumberTestModel {
 		concluded.addResult(new String[] { "A2" });
 		assertEquals(1, cases(fragment, 10, "f=F1").size());
 		concluded.addResult(new String[] { "A1" });
-		assertEquals("one of two isn't known", 2, cases(fragment, 10, "f=F1").size());
+		assertEquals("both are true at once", 1, cases(fragment, 10, "f=F1").size());
 	}
 
 	@Test

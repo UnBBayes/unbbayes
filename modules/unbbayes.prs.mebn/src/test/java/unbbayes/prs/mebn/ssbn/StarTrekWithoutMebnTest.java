@@ -26,7 +26,7 @@ public class StarTrekWithoutMebnTest {
 	public void eachAnswerIsRightOrWarns() throws Exception {
 		Locale before = Locale.getDefault();
 		Locale.setDefault(Locale.ENGLISH);
-		int right = 0;
+		int right = 0, needless = 0;
 		List<String> warned = new ArrayList<String>(), wrong = new ArrayList<String>();
 		try (BufferedReader in = new BufferedReader(new InputStreamReader(getClass().getResourceAsStream("/unknownlinks/startrek-right.txt"), StandardCharsets.UTF_8))) {
 			String situation = "";
@@ -50,6 +50,7 @@ public class StarTrekWithoutMebnTest {
 				}
 				if (most < 2e-6) {
 					right++;
+					needless += result.getWarnings().stream().anyMatch(text -> text.startsWith("MEBN left ")) ? 1 : 0;
 				} else {
 					(result.getWarnings().stream().anyMatch(text -> text.startsWith("MEBN left ")) ? warned : wrong)
 							.add("Situation " + situation + " " + parts[1] + "(" + parts[2] + ")");
@@ -59,7 +60,7 @@ public class StarTrekWithoutMebnTest {
 			Locale.setDefault(before);
 		}
 		assertTrue("wrong without a warning: " + wrong, wrong.isEmpty());
-		System.out.println(right + " right, " + warned.size() + " with a warning: " + warned);
+		System.out.println(right + " right (" + needless + " of them with a warning), " + warned.size() + " with a warning: " + warned);
 		assertEquals(204, right + warned.size());
 	}
 }

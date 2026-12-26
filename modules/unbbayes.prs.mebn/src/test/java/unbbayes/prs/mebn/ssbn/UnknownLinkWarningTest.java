@@ -19,6 +19,8 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 	private static final String ENTER = "If you know more, enter it as a finding.";
 	private static final String WRONG = "The answer can be wrong. ";
 
+	private MFragOf busy;
+
 	/** Delay(f) reads the wind at its airport, and Busy(a) the loads of its flights: the flights are searched. */
 	private void flights(String goalTable, int flights) throws Exception {
 		String[] names = new String[flights];
@@ -37,10 +39,10 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		flight.bool("Delay", "f").setTableFunction("lpd2 case { any { a : Windy(a) } -> { true: 0.8, rest }; else -> { true: 0.1, rest } }");
 		flight.input("Windy", "a");
 		flight.link("a", "Goal", "f");
-		MFragOf airport = mfrag("Busy_MFrag", "b:Airport", "h:Flight");
-		airport.bool("Busy", "b").setTableFunction("lpd2 case { any { h : Loaded(h) } -> { true: 0.9, rest }; else -> { true: 0.2, rest } }");
-		airport.input("Loaded", "h");
-		airport.link("b", "Goal", "h");
+		busy = mfrag("Busy_MFrag", "b:Airport", "h:Flight");
+		busy.bool("Busy", "b").setTableFunction("lpd2 case { any { h : Loaded(h) } -> { true: 0.9, rest }; else -> { true: 0.2, rest } }");
+		busy.input("Loaded", "h");
+		busy.link("b", "Goal", "h");
 	}
 
 	private void says(String node, String argument, String... warnings) throws Exception {
@@ -71,6 +73,24 @@ public class UnknownLinkWarningTest extends NumberTestModel {
 		}
 		says("Busy", "A1", "MEBN left something out, because nobody knows Goal(F7).\n" + WRONG + ENTER);
 		find("Goal", "A2", "F7");
+		says("Busy", "A1");
+	}
+
+	/** Another condition can leave a flight out for sure. If nobody knows whether it does, the message stays. */
+	@Test
+	public void aLinkThatAnotherConditionRulesOutIsNotNamed() throws Exception {
+		flights(null, 1);
+		mfrag("Cancelled_MFrag", "c:Flight").bool("Cancelled", "c").setTableFunction("lpd2 { true: 0.1, rest }");
+		busy.condition(busy.not(busy.isTrue("Cancelled", "h")));
+		String left = "MEBN left something out, because nobody knows Goal(F1).\n" + WRONG + ENTER;
+		says("Busy", "A1", left);
+		find("Cancelled", "false", "F1");
+		says("Busy", "A1", left);
+		clear();
+		flights(null, 1);
+		mfrag("Cancelled_MFrag", "c:Flight").bool("Cancelled", "c").setTableFunction("lpd2 { true: 0.1, rest }");
+		busy.condition(busy.not(busy.isTrue("Cancelled", "h")));
+		find("Cancelled", "true", "F1");
 		says("Busy", "A1");
 	}
 
