@@ -16,7 +16,7 @@ import unbbayes.prs.bn.numeric.NumericEdit;
  * step of the window's evidence and one of the network's edits. If the evidence's <i>Undo</i> took it back, the network's
  * <i>Undo</i> passes over it, because there is nothing left to take back.
  */
-final class AddedSteps extends AbstractUndoableEdit {
+public final class AddedSteps extends AbstractUndoableEdit {
 
 	private static final long serialVersionUID = 1L;
 
@@ -28,14 +28,23 @@ final class AddedSteps extends AbstractUndoableEdit {
 	private final transient Runnable refresh;
 	private boolean isTakenBack;
 
+	private final boolean canceled;
+
 	/**
 	 * @param rounds what was done, in this order
 	 * @param refresh run after the network's <i>Undo</i> and <i>Redo</i>
+	 * @param canceled see {@link #isCanceled()}
 	 */
-	AddedSteps(List<NumericEdit> rounds, String name, Runnable refresh) {
+	AddedSteps(List<NumericEdit> rounds, String name, Runnable refresh, boolean canceled) {
 		this.rounds = new ArrayList<NumericEdit>(rounds);
 		this.name = name;
 		this.refresh = refresh;
+		this.canceled = canceled;
+	}
+
+	/** @return whether the user canceled a later round, so that these are only the steps of the rounds before */
+	public boolean isCanceled() {
+		return canceled;
 	}
 
 	/**

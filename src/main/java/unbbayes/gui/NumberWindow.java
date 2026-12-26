@@ -25,6 +25,7 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.actions.NumericNodes;
+import unbbayes.controller.AddedSteps;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
 import unbbayes.prs.Node;
@@ -84,11 +85,13 @@ final class NumberWindow {
 		place();
 	}
 
-	/** @return null, or why no steps were added */
+	/** @return null, or why no steps were added, or only some */
 	private String addSteps(ProbabilisticNode number) {
+		AddedSteps[] added = { null };
 		try {
-			return window.getGraphPane().recordNumberChange(refresh -> window.getController().getSENController().addStepsThere(number,
-					DistributionPanel.word("knownAddSteps"), refresh));
+			String refused = window.getGraphPane().recordNumberChange(refresh -> added[0] = window.getController().getSENController()
+					.addStepsThere(number, DistributionPanel.word("knownAddSteps"), refresh));
+			return added[0] != null && added[0].isCanceled() ? DistributionPanel.word("knownSomeSteps") : refused;
 		} catch (CancellationException e) {
 			return e.getMessage();
 		}

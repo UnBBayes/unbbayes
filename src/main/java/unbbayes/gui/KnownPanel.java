@@ -124,6 +124,8 @@ final class KnownPanel extends JPanel {
 	/** what the calculation refused last, and for which answer of the window; null if nothing was, or after that */
 	private transient NumericFinding refusedFinding;
 	private int refusedFor;
+	/** whether the sentence below the question is about <i>Add steps there</i>; the next answer takes it away */
+	private boolean isAboutSteps;
 	/** after that, a field that loses the focus because it is removed changes nothing */
 	private boolean closed;
 	/** while the program fills the fields */
@@ -155,6 +157,8 @@ final class KnownPanel extends JPanel {
 			String refused = moreSteps.apply(node);
 			if (refused != null) {
 				say(refused);
+				isAboutSteps = true;
+				refusedFor = getAnswer().getRenewals();
 			}
 		});
 		closeTitle.setName("knownCloseTitle");
@@ -212,6 +216,8 @@ final class KnownPanel extends JPanel {
 			refusal.say(still == null ? "" : "! " + withUnits(still));
 			refusal.setVisible(still != null);
 			wider.setVisible(false);
+		} else if (isAboutSteps && refusedFor != getAnswer().getRenewals()) {
+			say(null);
 		}
 		showAnswer();
 	}
@@ -611,6 +617,7 @@ final class KnownPanel extends JPanel {
 	/** @param refused why it isn't used, or null. The fields get an outline */
 	private void say(String refused, JComponent... fields) {
 		refusedFinding = null;
+		isAboutSteps = false;
 		for (JComponent each : new JComponent[] { is, from, to }) {
 			boolean wrong = refused != null && java.util.Arrays.asList(fields).contains(each);
 			each.putClientProperty("JComponent.outline", wrong ? CanvasPalette.current().warning() : null);

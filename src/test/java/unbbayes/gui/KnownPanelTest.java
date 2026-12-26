@@ -345,7 +345,7 @@ public class KnownPanelTest extends NumbersInWindow {
 		see(heat);
 		assertEquals("! This can be far off", text("knownFarOff"));
 		String why = text("knownFarOffWhy");
-		assertTrue(why, why.matches("Nearly all of the answer is in one step, 1\\d\\d(\\.\\d)? to 200 \u00b0C\\. With more steps there it gets closer\\."));
+		assertTrue(why, why.matches("Most of the answer is in one step, 1\\d\\d(\\.\\d)? to 200 \u00b0C\\. With more steps there it gets closer\\."));
 		assertNull("that would say too little", text("knownCloseTitle"));
 		assertTrue(rows("Temperature").toString(), rows("Temperature").get(0).startsWith("average: ! 11"));
 		assertTrue(rows("Temperature").toString(), rows("Temperature").get(1).startsWith("9 of 10 cases: ! 1"));
@@ -544,6 +544,35 @@ public class KnownPanelTest extends NumbersInWindow {
 				System.setProperty(NumericTables.MAX_CELLS_PROPERTY, before);
 			}
 		}
+	}
+
+	/** What the first round added stays, and the window says so. */
+	@Test
+	public void canceledAfterTheFirstRound() throws Throwable {
+		ProbabilisticNode reading = reading(130);
+		NumericPart before = heat.getNumericPart();
+		SENController evidence = window.getController().getSENController();
+		int[] first = { 0 };
+		EdtTestSupport.runOnEdt(() -> evidence.getInferenceAlgorithm().addInferencceAlgorithmListener(
+				(IInferenceAlgorithmListener) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { IInferenceAlgorithmListener.class },
+						(proxy, method, arguments) -> {
+							if (method.getName().equals("onBeforePropagate") && first[0] >= 0) {
+								if (first[0] > 0 && heat.getStatesSize() > first[0]) {
+									first[0] = -1;
+									throw new java.util.concurrent.CancellationException();
+								}
+								first[0] = heat.getStatesSize();
+							}
+							return method.getName().equals("equals") ? proxy == arguments[0] : method.getName().equals("hashCode") ? 1 : null;
+						})));
+		click("knownAddSteps");
+		assertEquals("it was canceled", -1, first[0]);
+		assertEquals("! Canceled. Some steps were added already. Undo takes them back.", text("knownRefusal"));
+		assertTrue(heat.getNumericPart().getWantedBins() > before.getWantedBins());
+		assertObserved(reading, 130, 130);
+		EdtTestSupport.runOnEdt(evidence::undoEvidence);
+		assertEquals(before, heat.getNumericPart());
+		assertNull("it is about the last answer only", text("knownRefusal"));
 	}
 
 	/** If a round fails, the network, the evidence and the answer are as before, and the window says why. */
