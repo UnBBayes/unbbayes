@@ -361,7 +361,7 @@ A machine has many readings. So an arc from a reading's column to the machine's 
 | As the parent chosen in a list | When the most common Paint is | Quando o valor mais comum de Paint é |
 | Ask, *Cases behind it* | when the most common Paint is red · when there is no House | quando o valor mais comum de Paint é red · quando não há linha de House |
 | Below the arcs, when a link has too many rows for it | The most common value wasn't tried on every link. Show where | O valor mais comum não foi tentado em todas as ligações. Mostrar onde |
-| Under the arcs, beside *Save as…*, when the model uses it | On another computer, this model needs the MEBN plug-in 1.25.0 or later. | Em outro computador, este modelo precisa do plug-in MEBN 1.25.0 ou mais novo. |
+| On a line of its own above *Save as…*, when the model uses it | On another computer, this model needs the MEBN plug-in 1.25.0 or later. | Em outro computador, este modelo precisa do plug-in MEBN 1.25.0 ou mais novo. |
 | Its list, a line for each column at a link's end | Paint to Style, over House.town: one row of Town has up to 12 linked rows of House. With 3 values, at most 11 fit. | Paint para Style, por House.town: uma linha de Town tem até 12 linhas de House ligadas. Com 3 valores, cabem no máximo 11. |
 | Learning settings, below *Most parents*, ticked | Also try the most common value of linked rows | Tentar também o valor mais comum das linhas ligadas |
 | The limits on *Columns*, when it is off | Without the most common value of linked rows | Sem o valor mais comum das linhas ligadas |
