@@ -673,8 +673,8 @@ def _too_large(most_common: dict | None) -> list[str]:
         "",
         *(
             f"- {x['parent_column']} to {_all([y['child_column'] for y in of])}, over "
-            f"{' and '.join(dict.fromkeys(s.removeprefix('~') for s in x['links']))}: a {x['table']} has "
-            f"up to {x['most_rows']} linked {x['to']} rows. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
+            f"{' and '.join(dict.fromkeys(s.removeprefix('~') for s in x['links']))}: one row of {x['table']} has "
+            f"up to {x['most_rows']} linked rows of {x['to']}. With {x['states']} {'groups' if x['grouped'] else 'values'}, at most "
             f"{x['rows_that_fit']} fit."
             for of in alike.values()
             for x in of[:1]

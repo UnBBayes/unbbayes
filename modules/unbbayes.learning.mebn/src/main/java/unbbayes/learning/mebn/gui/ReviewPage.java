@@ -581,7 +581,7 @@ final class ReviewPage extends JPanel {
 	/** The lines of the table for the values of the other parents that are chosen. Only the longest heads are cut to fit; with too many values, the table scrolls, and its cases come first. */
 	private void lines(Way w, Table table, int[] chosen, JPanel into) {
 		into.removeAll();
-		List<String> heads = say.heads(w.facts.child), values = say.values(w);
+		List<String> heads = say.heads(w.facts.child), values = say.shortValues(w), whole = say.values(w);
 		boolean wide = heads.size() > HEADS;
 		int[] widths = new int[heads.size() + 2];
 		int cases = wide ? 1 : widths.length - 1, first = wide ? 2 : 1, room = ROOM;
@@ -598,16 +598,16 @@ final class ReviewPage extends JPanel {
 			widths[cases] = Math.max(widths[cases], Ui.text(say.cases(r), Font.PLAIN, Ui.BODY, Ui.palette().text()).getPreferredSize().width + 9);
 		}
 		room -= widths[0] + widths[cases];
-		int[] whole = new int[heads.size()];
+		int[] needs = new int[heads.size()];
 		for (int i = 0; i < heads.size(); i++) {
 			JLabel h = Ui.text(heads.get(i), Font.BOLD, Ui.SMALL, Ui.palette().text());
 			h.getAccessibleContext().setAccessibleName(say.value(w.facts.child, i));
-			whole[i] = Math.max(43, h.getPreferredSize().width + 9);
+			needs[i] = Math.max(43, h.getPreferredSize().width + 9);
 			head[first + i] = h;
 		}
-		int most = wide ? 90 : mostFor(whole, room);
-		for (int i = 0; i < whole.length; i++) {
-			widths[first + i] = Math.min(whole[i], most);
+		int most = wide ? 90 : mostFor(needs, room);
+		for (int i = 0; i < needs.length; i++) {
+			widths[first + i] = Math.min(needs[i], most);
 		}
 		int spare = ROOM - 12 - Arrays.stream(widths).sum(); // 12: the table's left margin and its border
 		widths[0] = Math.min(names, widths[0] + Math.max(0, spare)); // a long name is cut only when no room is left
@@ -618,7 +618,7 @@ final class ReviewPage extends JPanel {
 		}
 		for (Row r : shown) {
 			Object[] cells = new Object[widths.length];
-			cells[0] = values.get(r.of[w.place]);
+			cells[0] = Ui.text(values.get(r.of[w.place]), Font.PLAIN, Ui.BODY, Ui.palette().text());
 			for (int i = 0; i < r.parts.length; i++) {
 				cells[first + i] = say.percent(r.parts[i]);
 			}
@@ -628,6 +628,12 @@ final class ReviewPage extends JPanel {
 		final JPanel grid = Ui.grid(widths, 28, head, rows);
 		for (int i = 0; i < heads.size(); i++) { // the long form of a group of numbers
 			((JLabel) head[first + i]).setToolTipText(Ui.escaped(say.value(w.facts.child, i)));
+		}
+		for (int i = 0; i < shown.size(); i++) { // the long form of "sem House"
+			int of = shown.get(i).of[w.place];
+			if (!whole.get(of).equals(values.get(of))) {
+				((JLabel) rows.get(i)[0]).setToolTipText(Ui.escaped(whole.get(of)));
+			}
 		}
 		JScrollPane scroll = new JScrollPane(grid, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED) {
 			private static final long serialVersionUID = 1L;

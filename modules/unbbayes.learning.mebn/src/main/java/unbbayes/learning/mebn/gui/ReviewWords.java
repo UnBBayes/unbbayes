@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -302,6 +301,15 @@ final class ReviewWords extends PageWords {
 		return values;
 	}
 
+	/** @return the values for the first cell of its lines, where <i>no House</i> has little room */
+	List<String> shortValues(Way w) {
+		List<String> values = new ArrayList<String>(values(w));
+		if (w.mostCommon) {
+			values.set(values.size() - 1, say("empty.short", HeldOutResults.tableOf(w.facts.parent)));
+		}
+		return values;
+	}
+
 	String tableTitle(Way w) {
 		return w.atLeastOne ? say(isGroup(w) ? "table.group" : "table.value", name(w.facts.child), parent(w), value(w.facts.parent, w.state))
 				: say(w.mostCommon ? "table.most" : "table", name(w.facts.child), parent(w));
@@ -325,17 +333,12 @@ final class ReviewWords extends PageWords {
 
 	// ---- where the most common value wasn't tried
 
-	/** @return <i>The most common value wasn't tried on 2 links. Which ones?</i>, or null when it was, or when the user turned it off */
+	/** @return <i>The most common value wasn't tried on every link. Show where</i>, or null when it was, or when the user turned it off */
 	String notTried() {
-		Set<String> links = new HashSet<String>();
-		for (HeldOutResults.TooLarge x : model.results.tooLarge) {
-			links.add(x.table + " " + x.links);
-		}
-		int n = links.size();
-		return n == 0 ? null : count("notTried", n);
+		return model.results.tooLarge.isEmpty() ? null : say("notTried");
 	}
 
-	/** @return the links that {@link #notTried} counts with their numbers, one line for each column at their end. The columns that would read it stand together. */
+	/** @return the links that {@link #notTried} speaks of with their numbers, one line for each column at their end. The columns that would read it stand together. */
 	List<String> notTriedLinks() {
 		Map<String, List<String>> children = new LinkedHashMap<String, List<String>>();
 		Map<String, HeldOutResults.TooLarge> alike = new HashMap<String, HeldOutResults.TooLarge>();

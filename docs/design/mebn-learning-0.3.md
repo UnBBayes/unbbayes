@@ -351,20 +351,21 @@ A machine has many readings. So an arc from a reading's column to the machine's 
 | Where | English | Português |
 |---|---|---|
 | Sign on the arc, in the place of *≥1* | most | + comum |
-| Legend | most looks at many rows, and takes their most common value | + comum olha muitas linhas e usa o valor mais comum delas |
+| Legend | **most** looks at many rows, and takes their most common value | **+ comum** olha muitas linhas e usa o valor mais comum delas |
 | What it looks at | The **most common** Paint of the House rows linked to this Town. | O valor **mais comum** de Paint nas linhas de House ligadas a esta linha de Town. |
 | … through another table | … linked to this Town through Street. | … ligadas a esta linha de Town por Street. |
 | … the other rows of the same table | The **most common** Paint of the other House rows with the same town. | O valor **mais comum** de Paint nas outras linhas de House com o mesmo town. |
 | Title of the table | Style for each most common Paint | Style para cada valor mais comum de Paint |
-| Its rows | the values in their order, then *no House* | os valores na sua ordem, depois *nenhuma linha de House* |
+| Its rows | the values in their order, then *no House* | os valores na sua ordem, depois *sem House*, com *nenhuma linha de House* na dica |
 | Line below it | If several values are equally common, the first of them in this table counts. | Se vários valores forem igualmente comuns, vale o primeiro deles nesta tabela. |
 | As the parent chosen in a list | When the most common Paint is | Quando o valor mais comum de Paint é |
 | Ask, *Cases behind it* | when the most common Paint is red · when there is no House | quando o valor mais comum de Paint é red · quando não há linha de House |
-| Below the arcs, when a link has too many rows for it | The most common value wasn't tried on 2 links. Which ones? | O valor mais comum não foi tentado em 2 ligações. Quais? |
+| Below the arcs, when a link has too many rows for it | The most common value wasn't tried on every link. Show where | O valor mais comum não foi tentado em todas as ligações. Mostrar onde |
+| Its list, a line for each column at a link's end | Paint to Style, over House.town: one row of Town has up to 12 linked rows of House. With 3 values, at most 11 fit. | Paint para Style, por House.town: uma linha de Town tem até 12 linhas de House ligadas. Com 3 valores, cabem no máximo 11. |
 | Learning settings, below *Most parents*, ticked | Also try the most common value of linked rows | Tentar também o valor mais comum das linhas ligadas |
 | The limits on *Columns*, when it is off | Without the most common value of linked rows | Sem o valor mais comum das linhas ligadas |
 
-- **The line below the arcs opens the reason and the links,** one for each column at their end: *Paint to Style, over House.town: a Town has up to 12 linked House rows. With 3 values, at most 11 fit.* It is a fact and not a warning, so it has no ⚠.
+- **The line below the arcs opens the reason and the links,** and it is a fact and not a warning, so it has no ⚠.
 - **When the box changes,** the time beside *Most parents* is worked out again. If no link in the data can use it, the box is off and says why: *No link in your data can use it.*
 
 #### The table when a column has several parents

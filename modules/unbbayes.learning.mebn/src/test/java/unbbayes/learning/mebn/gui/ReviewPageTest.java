@@ -244,6 +244,26 @@ public class ReviewPageTest {
 		}
 	}
 
+	/** Also where the sign is long, as in Portuguese: 14 to the edge of each table, and 10 more to its columns. */
+	@Test
+	public void anArcIsSeenOnBothSidesOfItsSign() throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				for (String[] ends : new String[][] { { "House.Paint", "Town.Style" }, { "Town.Style", "House.Paint" } }) {
+					for (String sign : new String[] { "1.00 ✓", "1,00 ✓  + comum" }) {
+						ModelPicture p = new ModelPicture(Arrays.asList("House.Paint", "Town.Climate", "Town.Style"),
+								Arrays.asList(new ModelPicture.Arc(ends[0], ends[1], sign, ModelPicture.Look.PLAIN), new ModelPicture.Arc("Town.Climate", "Town.Style", "1,00 ✓", ModelPicture.Look.PLAIN)), null);
+						Rectangle2D parent = p.cards().get(ends[0]), child = p.cards().get(ends[1]), at = p.signOf(0);
+						Rectangle2D left = parent.getX() < child.getX() ? parent : child, right = left == parent ? child : parent;
+						assertTrue(sign + ", left: " + (at.getX() - left.getMaxX()), at.getX() - left.getMaxX() >= 23.5);
+						assertTrue(sign + ", right: " + (right.getX() - at.getMaxX()), right.getX() - at.getMaxX() >= 23.5);
+					}
+				}
+				return null;
+			}
+		});
+	}
+
 	@Test
 	public void aClickOnAnArcOrItsSignShowsIt() throws Exception {
 		final ReviewWords say = words("factory", Locale.US);
@@ -714,7 +734,7 @@ public class ReviewPageTest {
 		ReviewModel.Joined arc = arc(say, "House.Paint", "Town.Style"), others = arc(say, "House.Paint", "House.Door");
 		assertEquals("1.00 ✓  most", say.sign(arc));
 		assertEquals("1.00 ✓  ≥1", say.sign(arc(say, "Visit.Season", "Town.Festival")));
-		assertEquals("most looks at many rows, and takes their most common value", say.legend().get(2));
+		assertEquals("**most** looks at many rows, and takes their most common value", say.legend().get(2));
 		assertEquals("The <b>most common</b> Paint of the House rows linked to this Town.", PageWords.html(say.looksAt(arc.ways.get(0))));
 		assertEquals("The <b>most common</b> Paint of the other House rows with the same town.", PageWords.html(say.looksAt(others.ways.get(0))));
 		assertEquals("Paint to Style, the most common Paint of the House rows linked to this Town, support 1.00, helps on hidden rows", say.spoken(arc));
@@ -729,16 +749,21 @@ public class ReviewPageTest {
 	/** Before, a name had 92 pixels at most, also with room left beside it. One that is still cut has a tooltip. */
 	@Test
 	public void aLongNameInTheTableTakesTheRoomThatIsLeft() throws Exception {
-		final ReviewWords say = words("town", new Locale("pt", "BR"));
+		File dir = copy("town");
+		JSONObject labels = json(dir, "check/data/labels.json");
+		labels.getJSONArray("House.Paint").put(1, "red as an old brick");
+		write(dir, "check/data/labels.json", labels);
+		final ReviewWords say = words(dir, new Locale("pt", "BR"));
 		final ReviewModel.Joined arc = arc(say, "House.Paint", "Town.Style");
 		onSwing(new Callable<Void>() {
 			public Void call() {
 				ReviewPage.Open open = new ReviewPage.Open();
 				open.arc = say.model.arcs.indexOf(arc);
-				JLabel none = label((Container) Ui.named(page(say, open), "arcPanel"), "nenhuma linha de House");
-				assertNotNull(none);
-				assertTrue(none.getPreferredSize().width + " pixels", none.getPreferredSize().width > 92);
-				Container table = none.getParent().getParent();
+				Container panel = (Container) Ui.named(page(say, open), "arcPanel");
+				JLabel red = label(panel, "red as an old brick"), none = label(panel, "sem House");
+				assertTrue(red.getPreferredSize().width + " pixels", red.getPreferredSize().width > 92);
+				assertEquals("the whole text is the tooltip", "nenhuma linha de House", plain(none.getToolTipText()));
+				Container table = red.getParent().getParent();
 				assertTrue("the table fits in the panel: " + table.getPreferredSize().width, table.getPreferredSize().width <= ReviewPage.PANEL - 46);
 				return null;
 			}
@@ -777,13 +802,13 @@ public class ReviewPageTest {
 	@Test
 	public void theLineBelowThePictureNamesTheLinksWithTooManyRows() throws Exception {
 		final ReviewWords say = words("town", Locale.US);
-		assertEquals(Arrays.asList("Season to Climate, Style and Festival, over Visit.town: a Town has up to 12 linked Visit rows. With 4 values, at most 8 fit."), say.notTriedLinks());
+		assertEquals(Arrays.asList("Season to Climate, Style and Festival, over Visit.town: one row of Town has up to 12 linked rows of Visit. With 4 values, at most 8 fit."), say.notTriedLinks());
 		onSwing(new Callable<Void>() {
 			public Void call() {
 				ReviewPage.Open open = new ReviewPage.Open();
 				ReviewPage page = page(say, open);
 				AbstractButton line = (AbstractButton) Ui.named(page, "notTried");
-				assertEquals("The most common value wasn't tried on 1 link. Which one?", line.getText());
+				assertEquals("The most common value wasn't tried on every link. Show where", line.getText());
 				assertFalse(Ui.named(page, "notTriedLinks").isVisible());
 				line.doClick(0);
 				assertTrue(Ui.named(page, "notTriedLinks").isVisible());
@@ -803,8 +828,8 @@ public class ReviewPageTest {
 		JSONArray large = report.getJSONObject("most_common").getJSONArray("too_large");
 		large.put(new JSONObject(large.getJSONObject(0).toString()).put("links", new JSONArray(Arrays.asList("Town.county", "~Town.county"))).put("grouped", true).put("states", 3).put("rows_that_fit", 11));
 		write(two, "report.json", report);
-		assertEquals("The most common value wasn't tried on 2 links. Which ones?", words(two, Locale.US).notTried());
-		assertEquals("Season to Climate, over Town.county: a Town has up to 12 linked Visit rows. With 3 groups, at most 11 fit.", words(two, Locale.US).notTriedLinks().get(1));
+		assertEquals("The most common value wasn't tried on every link. Show where", words(two, Locale.US).notTried());
+		assertEquals("Season to Climate, over Town.county: one row of Town has up to 12 linked rows of Visit. With 3 groups, at most 11 fit.", words(two, Locale.US).notTriedLinks().get(1));
 	}
 
 	// ---- in the window

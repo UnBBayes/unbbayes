@@ -146,7 +146,7 @@ def test_one_row_above_the_limit_it_isnt_offered_and_the_report_says_why(tmp_pat
             }
         ]
         assert (
-            "Paint to Style, over House.town: a Town has up to 12 linked House rows. With 3 values, at most 11 fit."
+            "Paint to Style, over House.town: one row of Town has up to 12 linked rows of House. With 3 values, at most 11 fit."
             in text
         )
 

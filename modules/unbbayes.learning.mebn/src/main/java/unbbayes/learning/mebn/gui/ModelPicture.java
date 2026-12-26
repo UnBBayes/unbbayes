@@ -292,11 +292,15 @@ class ModelPicture extends JPanel {
 		}
 		List<List<Group>> ways = lanes();
 		sort();
-		double[] channel = new double[layers.size()];
+		double[] channel = new double[layers.size()], signs = new double[layers.size()];
 		for (Arc a : arcs) {
 			int from = groupOf(a.parent).layer, to = groupOf(a.child).layer;
 			for (int c = Math.min(from, to); !a.within && (c < Math.max(from, to) || c == from && from == to); c++) {
 				channel[c]++;
+			}
+			if (!check && from != to) { // where draw() puts its sign: beside the child
+				int c = from < to ? to - 1 : to;
+				signs[c] = Math.max(signs[c], signWidth(a) + 2 * 14); // the line and the arrow are seen on both sides of it
 			}
 		}
 		int least = check ? 32 : 74, each = check ? 4 : 6; // a sign of one letter needs less room
@@ -318,12 +322,16 @@ class ModelPicture extends JPanel {
 				}
 			}
 			boolean last = i == layers.size() - 1;
-			channel[i] = channel[i] == 0 ? last ? 0 : 50 : least + each * Math.min(channel[i], 18);
+			channel[i] = channel[i] == 0 ? last ? 0 : 50 : Math.max(signs[i], least + each * Math.min(channel[i], 18));
 			x += width + 2 * PAD + channel[i];
 		}
 		size = new Dimension((int) Math.ceil(x) + EDGE, (int) Math.ceil(high) + 2 * EDGE);
 		draw(ways, channel);
 		placeSigns();
+	}
+
+	private double signWidth(Arc a) {
+		return a.label.isEmpty() ? 0 : getFontMetrics(getFont()).stringWidth(a.label) + 14;
 	}
 
 	/** As wide as the longest name needs, but no wider than {@link #MAX}: then the name is cut, and its tooltip has it all. */
@@ -569,7 +577,7 @@ class ModelPicture extends JPanel {
 				whole += length(p);
 			}
 			boolean none = a.label.isEmpty();
-			double wide = none ? 0 : getFontMetrics(getFont()).stringWidth(a.label) + 14, high = none ? 0 : SIGN, least = Double.MAX_VALUE;
+			double wide = signWidth(a), high = none ? 0 : SIGN, least = Double.MAX_VALUE;
 			List<Point2D> places = new ArrayList<Point2D>();
 			for (int k = 2; k <= 98; k++) {
 				places.add(at(pieces, whole * (a.within ? 50 : k) / 100));
