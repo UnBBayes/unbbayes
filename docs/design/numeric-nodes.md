@@ -174,8 +174,8 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 ![The same in UnBBayes 4.x, with a small window](../assets/design/numeric-nodes/dark/21-today-beliefs.png#only-dark)
 
 - **The card** has the curve, a mark at the average, the average in words, and both ends of what is shown.
-- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60.
-- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. A value observed outside it stands as a green arrow at that edge, with the value in words.
+- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60. Bars of groups touch each other, so an equal chance looks like one even area.
+- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. Only if an end of the *9 of 10 cases* falls outside does it grow, so that a card never shows an empty scale. A value observed outside it stands as a green arrow at that edge, with the value in words.
 - **The panel** has the average, where 9 of 10 cases fall, and **Chance of … or more** for a value the person types. It starts with the first limit, if there is one.
 - **In 4.x** a double-click on the node, in the tree or on the canvas, opens a small window with the same content, or *Enter*. It stays open and follows the selected number. It never covers the node it belongs to. The tree has the average and the 9 of 10 cases.
 
@@ -191,22 +191,24 @@ below(v)   = Σ p[k] for the steps before v
              p[r, k]: the belief that row r and step k hold together, with the evidence
              P_r: row r's own distribution, the one the table was filled with
 
-curve      height at v = (below(v + h) − below(v − h)) / 2h     h: 1/240 of what is shown
+curve      height at v = Σ over the rows r:  w_r(v) · P_r(v − h ≤ X < v + h) / 2h     h: 1/240 of what is shown
+             w_r: the straight line through w[r, k] = p[r, k] / P_r(e[k] ≤ X < e[k+1]) at m_r[k], never below 0
 average    Σ p[r, k] · m_r[k]                                   m_r[k]: the average of row r inside step k
 9 of 10    from the v with below(v) = 0.05 to the one with 0.95
 chance ≥ v 1 − below(v)
 shown      from the v with below(v) = 0.001 to the one with 0.999, without evidence
 
 whole numbers only
-bar        at n = below(n + 1) − below(n)
+bar        at n = Σ over the rows r:  w_r(n) · P_r(n)
 9 of 10    from the smallest n with below(n + 1) ≥ 0.05 to the smallest with below(n + 1) ≥ 0.95
 ```
 
 - **The fraction uses the engine's `probability(low, high)`,** not a difference of two cumulative values. Far out, that difference is 0 and the fraction can't be calculated: for example, a machine that isn't faulty, with a load of 60 and *From 115* observed.
+- **The curve and the bars have a rule of their own,** because `below(v)` gives a row one weight in a whole step and another in the next. With evidence, a curve from it jumps where two steps meet, and can show a hill that isn't there. So the weight follows a straight line from step to step, and goes on beyond the first and the last. It stops at a limit that somebody wrote, in a formula or as a step, and at the ends of an observed range, and starts again behind it: there a jump is real. In the machine with the alarm on, the curve of Load is then at most 5 % of its height away from the right one. If one wide step holds most of the belief, the curve can be further away, as the average is too: then *one wide step* says so. Only the picture uses this rule. Without evidence it changes nothing.
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.
-- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So from some 2,000 combinations on, all this is calculated outside the window's thread, and the average comes first.
+- **Time:** the card has 0.1 s. Measured, a curve of 240 values takes about 50 ms for 1,000 combinations of the parents, which is two numeric parents with 32 steps each. The largest table has 131,072 combinations. There it takes 7 s, the *9 of 10* 2 s and the average 0.7 s. So above 1,024 combinations, all this is calculated outside the window's thread, and the average comes first.
 
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/light/30-whole-numbers.png#only-light)
 ![Whole numbers only: one bar for each number](../assets/design/numeric-nodes/dark/30-whole-numbers.png#only-dark)
@@ -640,7 +642,24 @@ classDiagram
         +isKnownInside() boolean
         +getWideStep() double[]
     }
+    class CalculatedNumbers {
+        <<engine>>
+        +of(network) CalculatedNumbers
+        +summary(node) NumericSummary
+    }
+    class WindowAnswer {
+        <<one for each window>>
+        +getNumber(node) NumberAnswer
+        +isApproximate(node) boolean
+    }
+    class NumberAnswer {
+        <<value>>
+        average, 9 of 10, picture
+    }
     class NumberCard {
+        <<view>>
+    }
+    class EvidenceTree {
         <<view>>
     }
     class KnownPanel {
@@ -656,11 +675,20 @@ classDiagram
     DistributionPanel --> EditNumericNode : on leaving a field
     EditNumericNode --> NumericPart : replaces
     NumericSummary ..> NumericPart : rows, steps and beliefs
-    NumberCard --> NumericSummary
-    KnownPanel --> NumericSummary
+    CalculatedNumbers ..> NumericSummary : makes
+    WindowAnswer --> CalculatedNumbers : nothing observed of a number
+    WindowAnswer ..> NumericEvidence : a value or a range was observed
+    NumericEvidence ..> NumericSummary : makes, from a copy
+    WindowAnswer --> NumberAnswer : one for each number
+    NumberAnswer ..> NumericSummary : reads
+    NumberCard --> WindowAnswer
+    EvidenceTree --> WindowAnswer
+    KnownPanel --> WindowAnswer
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
+- **`WindowAnswer` holds the window's present answer,** so that the card, the tree and the small window always say the same. `SENController` renews it after every calculation, also one that the assistant asked for. While nothing is observed of a number, `CalculatedNumbers` reads the beliefs from the window's own junction tree, so nothing is calculated twice. An observed value or range (A2 of #4031) is calculated on the copy of `NumericEvidence`.
+- **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
