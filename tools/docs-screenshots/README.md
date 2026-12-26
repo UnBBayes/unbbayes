@@ -40,6 +40,9 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   through all six steps, as a reader does them, with the real learning program. Pictures: `docs/assets/tutorials/mebn-learning-own-data` and
   `mebn-learning-own-data-pt`. Run one theme at a time, each with new folders (see the class comment).
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
+- `NumericNodesTutorial.java`: the scenario for "Build a network with a number in it" (#3600). It builds the network from an empty one, so its file argument isn't
+  used, and prints what the window says at each step, to compare with the page. Run
+  `capture.sh NumericNodesTutorial none docs/assets/tutorials/numeric-nodes` (and `numeric-nodes-pt pt`).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).
 - `FileOpenCheck.java`: File > Open with the plug-ins in `UNBBAYES_HOME`; paints the file chooser, and exits with status 1 if another dialog comes first or the PRM (RU) plug-in is missing (#2034).

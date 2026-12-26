@@ -2631,15 +2631,24 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		Node owner = screen.getTableOwner();
-		if (owner == null) {
-			return;
-		}
-		UShape shape = containsSameNode(graph.getNodes(), owner) ? getNodeUShape(owner) : null;
-		if (shape == null) {
+		if (owner != null && !showPanelOf(owner)) {
 			screen.clearTable();
-		} else {
-			onShapeChanged(shape); // rebuilds the panel the way selecting the node does
 		}
+	}
+
+	/**
+	 * Builds the panel above the canvas for a node, the way selecting it does. While the network is compiled, selecting a node only
+	 * changes the name and the description there.
+	 * @return whether the node is in the network; if not, nothing is changed
+	 */
+	boolean showPanelOf(Node node) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		UShape shape = graph != null && containsSameNode(graph.getNodes(), node) ? getNodeUShape(node) : null;
+		if (shape == null) {
+			return false;
+		}
+		onShapeChanged(shape);
+		return true;
 	}
 
 	/** True if {@code nodes} holds this very node object ({@link Node#equals} compares names). */
