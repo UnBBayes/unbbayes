@@ -1,6 +1,7 @@
 package unbbayes.learning.mebn;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -35,14 +36,6 @@ public class EmptyLinkTest {
 	private enum Form {
 		COUNTS, DIRECT, MOST_COMMON
 	}
-
-	/**
-	 * The forms with counts search for all houses of a town, and MEBN still leaves out a house that could be there (#4183). Until then their answer
-	 * for a house without a known town can be wrong, and then it has to say so. With #4183 all three forms have to be right.
-	 */
-	private static final boolean COUNTS_CAN_BE_WRONG = true;
-	/** Whether the town of the other houses and shops can be unknown too: also a search, so also #4183. */
-	private static final boolean OTHERS_WITHOUT = false;
 
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
@@ -186,16 +179,9 @@ public class EmptyLinkTest {
 		MultiEntityBayesianNetwork mebn = model(form, w);
 		RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, RoundTrip.nativeGatesOf(mebn), "Alarm", "h" + house);
 		double[] right = byHand(form, w, house);
-		if (COUNTS_CAN_BE_WRONG && form != Form.DIRECT && w.house[house] < 0 && Math.abs(right[0] - result.marginals[0]) > TOL) {
-			wrong++;
-			assertTrue(form + ", house " + house + " of " + w + ": wrong without a warning, " + result.warnings,
-					result.warnings.toString().contains("MEBN left "));
-			return;
-		}
+		assertFalse(result.warnings.toString(), result.warnings.toString().contains("MEBN left "));
 		assertArrayEquals(form + ", house " + house + " of " + w, right, result.marginals, TOL);
 	}
-
-	private int wrong;
 
 	/** Two houses, and nobody knows the town of the first. Then such a house, and two red ones in one of two towns with an open shop in each. */
 	@Test
@@ -225,11 +211,11 @@ public class EmptyLinkTest {
 			int towns = 1 + random.nextInt(3), houses = 1 + random.nextInt(4), shops = random.nextInt(4), asked = random.nextInt(houses);
 			World w = new World(towns, new int[houses], new Integer[houses], new int[shops], new Integer[shops]);
 			for (int i = 0; i < houses; i++) {
-				w.house[i] = (OTHERS_WITHOUT || i == asked) && random.nextInt(2) == 0 ? -1 : random.nextInt(towns);
+				w.house[i] = random.nextInt(2) == 0 ? -1 : random.nextInt(towns);
 				w.red[i] = random.nextInt(3) == 0 ? null : Integer.valueOf(random.nextInt(2));
 			}
 			for (int i = 0; i < shops; i++) {
-				w.shop[i] = OTHERS_WITHOUT && random.nextInt(3) == 0 ? -1 : random.nextInt(towns);
+				w.shop[i] = random.nextInt(3) == 0 ? -1 : random.nextInt(towns);
 				w.open[i] = random.nextInt(3) == 0 ? null : Integer.valueOf(random.nextInt(2));
 			}
 			for (Form form : Form.values()) {
@@ -242,6 +228,5 @@ public class EmptyLinkTest {
 			}
 		}
 		assertTrue(without + " without a town, " + with + " with one", without >= 8 && with >= 8);
-		System.out.println("EMPTY LINKS>> " + wrong + " of " + 2 * without + " answers with counts are wrong, each with a warning");
 	}
 }

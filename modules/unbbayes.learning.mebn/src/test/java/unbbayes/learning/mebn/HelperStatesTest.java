@@ -146,7 +146,7 @@ public class HelperStatesTest {
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(HubCountTest.THEORY), "R");
 		Findings.load(mebn, fx, java.util.Arrays.asList("Cause"));
 		RoundTrip.Result hub = RoundTrip.query(mebn, exporter, "W", "c0");
-		// W reads the other children of a hub, never c0 itself, so it doesn't matter where c0 is. #4183 adds c2, whose place matters: 0.8 by hand
+		// W reads the other children of a hub, never c0 itself, so it doesn't matter where c0 is
 		double[] right = { 0.9, 0.1 };
 		org.junit.Assert.assertArrayEquals(right, hub.marginals, TOL);
 		assertTrue(hub.warnings.toString(), hub.warnings.stream().anyMatch(line -> line.startsWith("the relation fb(c0) has no finding")));
@@ -159,5 +159,19 @@ public class HelperStatesTest {
 		MultiEntityBayesianNetwork full = exporter.export(new JSONObject(HubCountTest.THEORY), "F");
 		Findings.load(full, HubCountTest.findings(w), java.util.Arrays.asList("Cause"));
 		org.junit.Assert.assertArrayEquals(right, RoundTrip.query(full, exporter, "W", "c0").marginals, TOL);
+	}
+
+	/** #4183: nobody knows the hub of c2, which W(c0) reads if it is c0's. One hub of three: 1/3 * 0.6 + 2/3 * 0.9 = 0.8. */
+	@Test
+	public void anotherChildWithAMissingKeyCountsWhereItMayBe() throws Exception {
+		HubCountTest.World w = HubCountTest.world(3, new int[] { 0, 0, 1 }, new int[] { 0, 0, 1 }, new int[] { 1, 0, 2 });
+		JSONObject fx = without(HubCountTest.findings(w), "fb", "c2");
+		for (boolean hubs : new boolean[] { true, false }) {
+			TheoryExporter exporter = new TheoryExporter();
+			exporter.setHubCounts(hubs);
+			MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(HubCountTest.THEORY), "S");
+			Findings.load(mebn, fx, java.util.Arrays.asList("Cause"));
+			org.junit.Assert.assertArrayEquals("hub form: " + hubs, new double[] { 0.8, 0.2 }, RoundTrip.query(mebn, exporter, "W", "c0").marginals, TOL);
+		}
 	}
 }
