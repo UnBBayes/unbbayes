@@ -1006,7 +1006,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "review.save.kind", "Modelo MEBN (*.ubf)" },
 			{ "review.save.done", "Salvo como {0}" },
 			{ "review.save.failed", "Não foi possível salvar {0}: {1}" },
-			{ "review.opensWith", "Para abrir este modelo, é preciso o plug-in MEBN 1.25.0 ou mais novo." },
+			{ "review.opensWith", "Em outro computador, este modelo precisa do plug-in MEBN 1.25.0 ou mais novo." },
 			{ "review.open", "Abrir no editor MEBN" },
 			{ "review.ask", "Fazer uma pergunta" },
 			{ "review.unreadable", "O modelo desta execução não pode ser mostrado. {0}" },
