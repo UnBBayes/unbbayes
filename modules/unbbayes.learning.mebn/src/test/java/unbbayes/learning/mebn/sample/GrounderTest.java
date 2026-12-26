@@ -118,7 +118,8 @@ public class GrounderTest {
 			// the instances follow "__" in a node's name, for example ObjectType__o1 or MTI__P1_T0
 			String instances = n.getName().toUpperCase().replaceFirst("^[^_]*__", "");
 			assertFalse("a shipped instance is grounded: " + n.getName(), instances.contains("RPT") || instances.contains("OBJ") || instances.contains("RGN"));
-			assertFalse("reference uncertainty in " + n.getName(), n.getName().contains("_equals_"));
+			// an unknown relation would be a node of its own, with the entities as states (#4173)
+			assertFalse("an unknown relation: " + n.getName(), n.getName().toUpperCase().matches("(REPORTEDOBJECT|REPORTEDREGION|LOCATION)__.*"));
 		}
 		assertNull(net.getNode("ObjectType__o4"));
 		assertNull(net.getNode("OBJECTTYPE__O4"));
