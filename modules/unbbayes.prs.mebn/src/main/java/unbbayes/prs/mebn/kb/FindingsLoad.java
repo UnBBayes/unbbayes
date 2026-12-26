@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -278,6 +279,41 @@ public final class FindingsLoad {
 			load.before.putBack(); // also when it stopped halfway
 		}
 		return load;
+	}
+
+	/**
+	 * Finds the findings for which a file has more than one value. A knowledge base keeps one of them without a word (#3873).
+	 *
+	 * @param source   the file, as {@link KnowledgeBase#readFindings(File)} gave it
+	 * @param findings the findings of a model, with one for each node and entities
+	 * @return those with several values in the file, in the order given; each with these values, in the file's order and each once
+	 */
+	public static Map<RandomVariableFinding, List<String>> severalValues(FindingsFile source, Collection<RandomVariableFinding> findings) {
+		Map<String, ResidentNode> nodes = new HashMap<String, ResidentNode>();
+		for (RandomVariableFinding finding : findings) {
+			nodes.put(key(finding.getNode().getName()), finding.getNode());
+		}
+		// one pass over the lines and one over the findings: a file can have tens of thousands of each
+		Map<String, List<String>> values = new HashMap<String, List<String>>();
+		for (Statement statement : source.getStatements()) {
+			ResidentNode node = statement.getName() == null ? null : nodes.get(key(statement.getName()));
+			Statement line = node == null ? null : withNodesWords(statement, node);
+			if (line == null || line.getValue() == null) {
+				continue;
+			}
+			List<String> known = values.computeIfAbsent(key(line.getName(), line.getArguments()), any -> new ArrayList<String>(1));
+			if (known.stream().noneMatch(line.getValue()::equalsIgnoreCase)) {
+				known.add(line.getValue());
+			}
+		}
+		Map<RandomVariableFinding, List<String>> several = new LinkedHashMap<RandomVariableFinding, List<String>>();
+		for (RandomVariableFinding finding : findings) {
+			List<String> found = values.get(key(finding));
+			if (found != null && found.size() > 1) {
+				several.put(finding, found);
+			}
+		}
+		return several;
 	}
 
 	private void read(KnowledgeBase base, File file, FindingsFile source) throws UBIOException {
