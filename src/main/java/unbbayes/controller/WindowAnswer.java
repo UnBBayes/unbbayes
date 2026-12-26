@@ -26,6 +26,7 @@ import unbbayes.prs.bn.numeric.CalculatedNumbers;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericSummary;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
@@ -102,7 +103,8 @@ public final class WindowAnswer {
 						later.put(number, summary);
 					} else {
 						combinations += combinations(number);
-						found.put(node, NumberAnswer.of(summary, number.getNumericPart().getType(), usual(usual, number, summary)));
+						found.put(node, NumberAnswer.of(summary, number.getNumericPart().getType(), usual(usual, number,
+								() -> NumberAnswer.shownBy(summary, number.getNumericPart().getType()))));
 					}
 				}
 			}
@@ -130,8 +132,17 @@ public final class WindowAnswer {
 		return count;
 	}
 
-	private static double[] usual(Map<Node, double[]> known, ProbabilisticNode number, NumericSummary summary) {
-		return known.computeIfAbsent(number, each -> NumberAnswer.shownBy(summary, number.getNumericPart().getType()));
+	/**
+	 * It calculates without holding the map: else the window would wait for the other thread's slow number. No number is calculated
+	 * twice, because each is asked for either on that one thread or in {@link #renew}, which is synchronized.
+	 */
+	static double[] usual(Map<Node, double[]> known, Node number, Supplier<double[]> work) {
+		double[] shown = known.get(number);
+		if (shown == null) {
+			shown = work.get();
+			known.put(number, shown);
+		}
+		return shown;
 	}
 
 	private static boolean anyNumberIn(Network network) {
@@ -162,12 +173,15 @@ public final class WindowAnswer {
 			one.allowCoreThreadTimeOut(true); // a closed window leaves no thread
 			thread = one;
 		}
+		Map<Node, NumericType> types = new IdentityHashMap<Node, NumericType>(); // now: back in edit mode, a number can get states
+		later.keySet().forEach(number -> types.put(number, number.getNumericPart().getType()));
 		later.forEach((number, summary) -> thread.execute(() -> publish(now, found, number,
-				() -> NumberAnswer.averageOf(summary, number.getNumericPart().getType()))));
+				() -> NumberAnswer.averageOf(summary, types.get(number)))));
 		Map<Node, double[]> known = usual; // of this compilation
 		later.forEach((number, summary) -> thread.execute(() -> {
-			double[] shown = usual(known, number, summary); // also for an answer that is old by now: it had no evidence
-			publish(now, found, number, () -> NumberAnswer.of(summary, number.getNumericPart().getType(), shown));
+			NumericType type = types.get(number);
+			double[] shown = usual(known, number, () -> NumberAnswer.shownBy(summary, type)); // also for an answer that is old by now: it had no evidence
+			publish(now, found, number, () -> NumberAnswer.of(summary, type, shown));
 		}));
 	}
 

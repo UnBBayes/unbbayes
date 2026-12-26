@@ -160,7 +160,7 @@ When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 1
 ![The same in UnBBayes 4.x, with a small window](../assets/design/numeric-nodes/dark/21-today-beliefs.png#only-dark)
 
 - **The card** has the curve, a mark at the average, the average in words, and both ends of what is shown.
-- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60.
+- **With *Whole numbers only*,** there is one bar for each number, or for equal groups of numbers when there are more than 60. Bars of groups touch each other, so an equal chance looks like one even area.
 - **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. Only if an end of the *9 of 10 cases* falls outside does it grow, so that a card never shows an empty scale. A value observed outside it stands as a green arrow at that edge, with the value in words.
 - **The panel** has the average, where 9 of 10 cases fall, and **Chance of … or more** for a value the person types. It starts with the first limit, if there is one.
 - **In 4.x** a double-click on the node, in the tree or on the canvas, opens a small window with the same content, or *Enter*. It stays open and follows the selected number. It never covers the node it belongs to. The tree has the average and the 9 of 10 cases.
@@ -177,18 +177,20 @@ below(v)   = Σ p[k] for the steps before v
              p[r, k]: the belief that row r and step k hold together, with the evidence
              P_r: row r's own distribution, the one the table was filled with
 
-curve      height at v = (below(v + h) − below(v − h)) / 2h     h: 1/240 of what is shown
+curve      height at v = Σ over the rows r:  w_r(v) · P_r(v − h ≤ X < v + h) / 2h     h: 1/240 of what is shown
+             w_r: the straight line through w[r, k] = p[r, k] / P_r(e[k] ≤ X < e[k+1]) at m_r[k], never below 0
 average    Σ p[r, k] · m_r[k]                                   m_r[k]: the average of row r inside step k
 9 of 10    from the v with below(v) = 0.05 to the one with 0.95
 chance ≥ v 1 − below(v)
 shown      from the v with below(v) = 0.001 to the one with 0.999, without evidence
 
 whole numbers only
-bar        at n = below(n + 1) − below(n)
+bar        at n = Σ over the rows r:  w_r(n) · P_r(n)
 9 of 10    from the smallest n with below(n + 1) ≥ 0.05 to the smallest with below(n + 1) ≥ 0.95
 ```
 
 - **The fraction uses the engine's `probability(low, high)`,** not a difference of two cumulative values. Far out, that difference is 0 and the fraction can't be calculated: for example, a machine that isn't faulty, with a load of 60 and *From 115* observed.
+- **The curve and the bars have a rule of their own,** because `below(v)` gives a row one weight in a whole step and another in the next. With evidence, a curve from it jumps where two steps meet, and can show a hill that isn't there. So the weight follows a straight line from step to step, and goes on beyond the first and the last. It stops at a limit that somebody wrote, in a formula or as a step, and at the ends of an observed range, and starts again behind it: there a jump is real. In the machine with the alarm on, the curve of Load is then at most 5 % of its height away from the right one. If one wide step holds most of the belief, the curve can be further away, as the average is too: then *one wide step* says so. Only the picture uses this rule. Without evidence it changes nothing.
 - **It works in an open first or last step,** because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so no new belief has to be calculated.
 - **With evidence *from 80 to 92*,** the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
 - **Without a junction tree** there are no beliefs about a node with its parents, and the engine says that it has no answer. The card then has flat steps and no average, as for [Shares you fill in](#shares-you-fill-in), and the panel says *This way to calculate gives only the steps.* In the first version it doesn't come up, because the other ways refuse a numeric node.

@@ -76,21 +76,14 @@ public final class NumberAnswer {
 		}
 		double[] at = type.isWhole() ? bars(shown) : new double[PIECES + 1];
 		double[] heights = new double[type.isWhole() ? at.length - 1 : at.length];
-		if (type.isWhole()) {
-			for (int i = 0; i < heights.length; i++) {
-				heights[i] = (summary.below(at[i + 1]) - summary.below(at[i])) / (at[i + 1] - at[i]);
-			}
-		} else {
-			double[] below = new double[at.length];
-			for (int i = 0; i < at.length; i++) {
-				at[i] = i == PIECES ? shown[1] : shown[0] + (shown[1] - shown[0]) * i / PIECES;
-				below[i] = summary.below(at[i]);
-			}
-			for (int i = 0; i < at.length; i++) {
-				int from = Math.max(0, i - 1);
-				int to = Math.min(PIECES, i + 1);
-				heights[i] = (below[to] - below[from]) / (at[to] - at[from]);
-			}
+		for (int i = 0; i < at.length && !type.isWhole(); i++) {
+			at[i] = i == PIECES ? shown[1] : shown[0] + (shown[1] - shown[0]) * i / PIECES;
+		}
+		double[] between = summary.drawnBetween(at);
+		for (int i = 0; i < heights.length; i++) {
+			int from = type.isWhole() ? i : Math.max(0, i - 1);
+			int to = type.isWhole() ? i + 1 : Math.min(PIECES, i + 1);
+			heights[i] = Arrays.stream(between, from, to).sum() / (at[to] - at[from]);
 		}
 		return new NumberAnswer(type, type.isWhole() ? Kind.BARS : Kind.CURVE, summary.getPrecision().isExact(), shown, summary.average(),
 				ends, at, highestIsOne(heights), null);

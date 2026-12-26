@@ -90,10 +90,23 @@ final class NumberPicture {
 			return;
 		}
 		boolean bars = answer.getKind() == NumberAnswer.Kind.BARS;
+		if (bars && at[1] - at[0] > 1) { // each bar is a group of numbers: they touch, so that an equal chance is one even area
+			Path2D.Double area = new Path2D.Double();
+			area.moveTo(x(answer, place, at[0]), bottom);
+			for (int i = 0; i < heights.length; i++) {
+				double top = bottom - height(heights[i], place);
+				area.lineTo(x(answer, place, at[i]), top);
+				area.lineTo(x(answer, place, at[i + 1]), top);
+			}
+			area.lineTo(x(answer, place, at[heights.length]), bottom);
+			g2.setColor(palette.accent());
+			g2.fill(area);
+			return;
+		}
 		for (int i = 0; i < heights.length; i++) {
 			double left = x(answer, place, at[i]);
 			double width = x(answer, place, at[i + 1]) - left;
-			double height = heights[i] > 0 ? Math.max(1, heights[i] * place.height) : 0; // anything above zero shows
+			double height = height(heights[i], place);
 			double gap = bars ? Math.min(4, width / 4) : 0;
 			Rectangle2D.Double bar = new Rectangle2D.Double(left + gap, bottom - height, width - 2 * gap, height);
 			g2.setColor(bars ? palette.accent() : light);
@@ -103,6 +116,11 @@ final class NumberPicture {
 				g2.draw(bar);
 			}
 		}
+	}
+
+	/** Anything above zero shows. */
+	private static double height(double part, Rectangle place) {
+		return part > 0 ? Math.max(1, part * place.height) : 0;
 	}
 
 	/** The words in the middle come first. An end that has no room beside them is left out. */

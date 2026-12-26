@@ -19,6 +19,7 @@ import java.util.Map;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 
+import org.apache.commons.math3.distribution.NormalDistribution;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -226,11 +227,41 @@ public class NumberAnswersInWindowTest {
 		assertTrue(answer().getNumber(heat).getAverage() > 90);
 		assertSame(heat, alarm);
 		assertSame(load, alarm);
+		assertLoadIsDrawnWithoutJumps(answer().getNumber(load));
+		NumberAnswer drawn = answer().getNumber(heat);
+		for (int i = 0; i < drawn.getValues().length; i++) {
+			double piece = drawn.getValues()[1] - drawn.getValues()[0];
+			assertTrue("nothing below 90", drawn.getValues()[i] >= 90 - piece || drawn.getHeights()[i] == 0);
+			assertTrue("the jump at 90 stays", drawn.getValues()[i] < 90 + piece || drawn.getValues()[i] > 95 || drawn.getHeights()[i] > 0.5);
+		}
 		assertEquals("the picture stays where it is", low, answer().getNumber(heat).getLow(), 0);
 
 		EdtTestSupport.runOnEdt(() -> window.getController().initialize());
 		assertEquals(Arrays.asList("average: 60.0 kW", "9 of 10 cases: 35 to 85 kW"), rows("Load"));
 		assertEquals(hot, rows("Temperature"));
+	}
+
+	/** The curve of Load with the alarm, compared with the formulas: its density times the chance of 90 or more (#4037). */
+	private static void assertLoadIsDrawnWithoutJumps(NumberAnswer load) {
+		NormalDistribution one = new NormalDistribution(null, 0, 1);
+		double[] at = load.getValues();
+		double[] heights = load.getHeights();
+		double[] right = new double[at.length];
+		for (int i = 0; i < at.length; i++) {
+			double z = (at[i] - 60) / 15;
+			right[i] = Math.exp(-z * z / 2) * (0.1 * one.cumulativeProbability((40 + 0.9 * at[i] - 90) / 8)
+					+ 0.9 * one.cumulativeProbability((40 + 0.5 * at[i] - 90) / 5));
+		}
+		double top = Arrays.stream(right).max().getAsDouble();
+		double highest = 0;
+		double lowestSince = 1;
+		for (int i = 0; i < at.length; i++) {
+			assertEquals("at " + at[i], right[i] / top, heights[i], 0.05);
+			highest = Math.max(highest, heights[i]);
+			lowestSince = highest < 1 ? 1 : Math.min(lowestSince, heights[i]); // after the top, which is 1
+			// the line bends where two steps meet, so a rise that is too small to see, 1 % of the height, is no hill
+			assertTrue("no second hill at " + at[i], highest < 1 || heights[i] < lowestSince + 0.01);
+		}
 	}
 
 	/** Its node is in the window's network and not in the one that was compiled. */
