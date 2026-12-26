@@ -315,6 +315,120 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4008">
 				Plug-in MEBN Learning 0.3.1: The advice about the columns of a link names the right table. The window said to add a copy of such a column to the table that has the link. It belongs in the table that the link points at. If you followed the old advice, take that copy out, add one to the other table and learn again. (4008)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2617">
+				A network with a node that has many children, or many neighbours, compiles faster; the junction tree is the same. (2617)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3483">
+				Invert Edge can be undone with the numbers of both tables, no longer makes a cycle, and is off while the network is compiled. (3483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3490">
+				Influence diagrams: an option under which the findings are impossible says so, instead of an expected utility of 0 that could make it look like the best one. (3490)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3520">
+				Influence diagrams with several open decisions: a combination of options that the evidence rules out no longer makes the expected utilities of the other decisions wrong. (3520)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3483">
+				Drawing an arc no longer accepts a cycle or a second arc between the same two nodes. (3483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3531">
+				Influence diagrams with several decisions: a utility is no longer left out, and a decision after another open one shows the best expected utility you can still reach with each option. These numbers can change. (3531)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3528">
+				Influence diagrams: no expected utility is shown where evidence below another open decision could make it wrong, and no option is called the best while evidence depends on the decision. (3528)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3488">
+				Influence diagrams: the probability of the evidence and the chance nodes are right while a decision is open and evidence depends on it. (3488)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3491">
+				Influence diagrams: a utility with no connection to the decision is counted, also with only one decision. (3491)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3613">
+				UnBBayes Assistant: the first message of a chat says that the numbers the Assistant puts into tables are its own estimates, unless you give them to it. (3613)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3408">
+				A network that was learned from a file keeps a note with the names of the columns when it is saved, opened or pasted from. (3408)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3667">
+				Soft evidence (the option *Use soft evidence instead of likelihood evidence*) that gives probability to a state which another finding rules out now gets the message "These findings can't all be true". Before, the message said that the findings are too improbable to compute. Soft evidence with a condition is no longer refused when another finding rules out one of the condition's states. (3667)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3675">
+				Influence diagrams: ruling out one option of a decision works and leaves the others open. (3675)
+			</action>
+			<action dev="`EvidenceTree.addUpdateListener` no longer runs its listeners when a double-click sets a finding, only when the beliefs are updated." type="fix" issue="2867">
+				The bounds from the tables' ranges change with Propagate evidence, together with the probabilities. (2867)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3806">
+				Influence diagrams: the best plan no longer leaves out an open decision that comes after one already made. (3806)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3803">
+				Evaluate network leaves out target states that can't happen, so its PCC is higher for such a target. The exact method of the evaluate action no longer ends in an internal error. (3803)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2803">
+				.net and XMLBIF files keep numeric nodes. An older version opens them as nodes with states, and loses the numbers if it saves the file. (2803)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2803">
+				the assistant and MCP clients can make a node a number, such as a temperature, with the new action set_distribution. (2803)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3847">
+				A network with a table that comes from a distribution is calculated by the junction tree only. Other algorithms, such as those of the plug-ins, refuse it with a message and change nothing. They would take the steps of a number for states, and answer wrong without saying so. (3847)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3494, 3804">
+				Soft evidence ends on the probabilities typed, also on several nodes and after other evidence changes. These answers change. (3494, 3804)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3886">
+				Actions: a calculation of soft evidence that takes more than 20 seconds stops with an error and changes nothing. (3886)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3883">
+				Soft evidence refused right after compiling: a finding that is then removed no longer shows 100%. (3883)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3967">
+				Java programs: running the junction tree again after likelihood evidence no longer gives wrong answers later. (3967)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4004">
+				With the first column of a table frozen, each state's name stands beside its own numbers again. (4004)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4015">
+				Adding or removing a state or an option no longer replaces numbers in the tables of the nodes below it. (4015)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3936">
+				In a list of nodes beside a network's beliefs, choosing a node that wasn't shown brings it into view. The view could stay where it was when the node made the picture larger. (3936)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3972">
+				The node that likelihood evidence adds is no longer drawn in edit mode or written into saved files. (3972)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				The card and the list of nodes show the curve, the average and the 9 of 10 cases of a number, and mark close answers. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				The assistant can observe a value or a range of a number, and Undo takes back evidence in a compiled window. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				A small window shows what is believed about a number, and takes a value or a range as evidence. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				Evaluate refuses a network with a number and names the node, and so do the bounds, in English and Portuguese. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				A number says when most of its answer is in one wide calculation step, and Add steps there makes the steps finer without losing the evidence. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3421">
+				The newest version of a plug-in loads, also when an older one is still there, in either plug-in folder. (3421)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2804">
+				Links are easier to read in both themes, with a contrast of at least 4.5 to 1. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2804">
+				A node can be a number in the network window: its distribution is edited line by line, as a text or as a table. (2804)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4084">
+				Back in edit mode after Compile, the table is the one of the selected node and not of the node from before. (4084)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3600">
+				File &gt; Open Example has a network with numbers, the temperature of a machine. (3600)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3483">
+				The network window keeps calculated tables up to date after each edit, or refuses the edit and says why. (3483)
+			</action>
 		</release>
 		<release version="4.52.2" date="unreleased" description="Changes after 4.52.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3938">
