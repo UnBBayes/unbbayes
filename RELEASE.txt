@@ -16,7 +16,8 @@ Number	Request ID	Summary
 KNOWN LIMITS
 - 1178: a Netica file with a network over time (delays) does not open. A message says so.
 - 4119: a Netica file does not open if one table would have more than 10 million values, or if a node asks for more than 10,000 states without names (numstates). A message names the node.
-- 4119: only the network window and the action open_network (the assistant and MCP clients) enter the evidence of a Netica file. Text mode doesn't count it and says so. The web version doesn't count it yet.
+- 4119: a Netica file with a number that has no ranges does not open. A message names the node: give it ranges in Netica and save the file again.
+- 4119: only the network window and the action open_network (the assistant and MCP clients) enter the evidence of a Netica file. Text mode doesn't count it and says so. The web version doesn't count it yet. MCP clients get this with the next MCP release, 1.4.0.
 - 4153: Likelihood Weighting does not notice evidence that is impossible, also when it comes from a file. It then shows numbers, or NaN, without a message.
 - 2803: an UnBBayes before 4.53.0 opens a file with numbers as a network with states, and loses the numbers if it saves it.
 - 4061: the sampling windows (Logic Sampling, Gibbs Sampling and Likelihood Weighting Sampling) don't refuse a network with a number. They write a number as the calculation step it falls in, such as 65..67.05, and not as a single value.
@@ -25,6 +26,7 @@ KNOWN LIMITS
 - 2923: many findings that are very improbable together may have no answer in an influence diagram. A message says that they are too improbable to compute.
 - 2923: after findings were made permanent (JunctionTreeAlgorithm.setAsPermanentEvidence) in a network with extreme tables, more later findings get that message than in 4.51.0. None of the answers given was wrong.
 - 2923: the most and least probable explanation (LPE plug-in) and MarkovEngine show no message for findings that can't all be true.
+- 4148: a program that calls the deprecated ProbabilisticNetwork.compile() on an influence diagram can get wrong expected utilities, without a message. Call JunctionTreeAlgorithm.run() instead. The network window is not affected.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
