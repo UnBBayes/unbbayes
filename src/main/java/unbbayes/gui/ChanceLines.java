@@ -391,9 +391,15 @@ class ChanceLines extends JPanel {
 				: (start == null ? DistributionPanel.word("limitsBelow") : GraphPane.text("limitsTo", start)) + " " + end + unit;
 	}
 
-	/** @return the case and the step of a line, and the most likely state there if it is one: from 90 °C up: on is most likely */
+	/**
+	 * @return the case and the step of a line, and the most likely state there if it is one: from 90 °C up: on is most likely. Or that
+	 *         the number has no value there
+	 */
 	static String mostLikely(CaseLines lines, int line) {
 		String place = when(lines, line) + step(lines, line);
+		if (lines.getLimited() != null && !lines.isStepPossible(line)) {
+			return GraphPane.text("limitsNever", place, lines.getLimited().getName());
+		}
 		int most = lines.getMostLikely(line);
 		return most < 0 ? place : GraphPane.text("limitsMostLikely", place, lines.getOwnStates().get(most));
 	}

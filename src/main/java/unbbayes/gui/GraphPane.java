@@ -25,6 +25,7 @@ import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.Arrays;
 import java.text.NumberFormat;
 import javax.swing.undo.CannotRedoException;
@@ -69,6 +70,7 @@ import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
 import unbbayes.actions.BinsFromCopy;
 import unbbayes.actions.CaseLines;
+import unbbayes.actions.NumberOrStates;
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
@@ -2174,6 +2176,15 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/** @return in which numbers fewer steps would make the table of this node smaller, as a line of its own; empty if in none */
+	private String wayWithFewerSteps(String tooLarge, Map<String, List<Node>> above) {
+		List<Node> numbersInTable = new ArrayList<Node>(above.getOrDefault(tooLarge, Collections.<Node>emptyList()));
+		controller.getGraph().getNodes().stream().filter(node -> node.getName().equals(tooLarge)).forEach(numbersInTable::add);
+		List<String> names = numbersInTable.stream().filter(node -> numbers != null && numbers.isEditableNumber(node)
+				&& NumberOrStates.canChangeSteps(node)).map(Node::getName).collect(Collectors.toList());
+		return names.isEmpty() ? "" : "\n" + text("tableTooLargeWay", NumberEditing.together(names, "conditionOr", names.size()));
+	}
+
 	private boolean addToHistory(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
 			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
 		Graph graph = controller == null ? null : controller.getGraph();
@@ -2194,13 +2205,16 @@ public class GraphPane extends UCanvas {
 			return false;
 		}
 		List<Node> nodes = new ArrayList<Node>(graph.getNodes());
+		Map<String, List<Node>> above = new HashMap<String, List<Node>>(); // with the new arc, which goes away if it is refused
+		nodes.forEach(node -> above.put(node.getName(), new ArrayList<Node>(node.getParents())));
 		try {
 			UndoableEdit step = NumericNodes.follow((Network) graph, edit, changed, afterUndoOrRedo);
 			step = below == null ? step : below.mark(step, afterUndoOrRedo);
 			undoManager.addEdit(burstKey == null ? step : new CellEdits(step, burstKey));
 			return true;
 		} catch (NumericModelException e) {
-			tellRefused("nothingChangedTitle", notCalculated(e, nodes));
+			String why = notCalculated(e, nodes);
+			tellRefused("nothingChangedTitle", e instanceof TableTooLargeException ? why + wayWithFewerSteps(failed(e, nodes), above) : why);
 			return false;
 		}
 	}

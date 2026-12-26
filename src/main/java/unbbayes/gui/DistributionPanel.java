@@ -1246,6 +1246,9 @@ class DistributionPanel extends JPanel {
 		boolean possible = found != null && lines.getMistakes().isEmpty() && lines.getLineCount() > 0 && lines.getLimited() != null;
 		int current = chances.getCurrent();
 		int line = !possible ? 0 : current < 0 || current >= lines.getLineCount() ? lines.getLineCount() - 1 : current;
+		while (line != current && line > 0 && possible && !lines.isStepPossible(line)) {
+			line--; // the user is in no line, so this is about the last one that can happen
+		}
 		List<Double> at = new ArrayList<Double>();
 		List<String> names = new ArrayList<String>();
 		for (int i = possible ? lines.getCaseStart(line) : 1; possible && i <= lines.getCaseEnd(line); i++) {

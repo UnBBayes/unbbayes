@@ -71,6 +71,13 @@ public final class DistributionText {
 	/** A longer case has its distribution on the next line, so that its numbers are seen without scrolling. */
 	public static final int WIDTH = 60;
 
+	/** @return whether a line has <code>bins { ... }</code>: steps that somebody wrote, so that UnBBayes doesn't choose them */
+	public static boolean hasBins(NodeDistribution distribution) {
+		boolean[] found = new boolean[1];
+		distribution.eachBody(body -> found[0] |= body instanceof NodeDistribution.Bins);
+		return found[0];
+	}
+
 	/** @return whether it is a word of the language itself, such as <code>or</code>, and not the name of a distribution or function */
 	public static boolean isKeyword(String word) {
 		return Tokens.isKeyword(word);

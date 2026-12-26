@@ -126,8 +126,9 @@ public class StateLinesTest {
 		assertEquals("[1 LIMIT LIMIT_ORDER[]]", lines.withStepEnd(1, "90").getMistakes().toString());
 		assertEquals("[1 LIMIT EMPTY[]]", lines.withStepEnd(1, "").getMistakes().toString());
 		CaseLines outside = lines.withStepEnd(1, "200");
-		assertEquals("[1 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C]]", outside.getLimitsOutside().toString());
+		assertEquals("[1 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C, 200]]", outside.getLimitsOutside().toString());
 		assertEquals("it does no harm", Collections.emptyList(), outside.getMistakes());
+		assertEquals("[true, true, false]", Arrays.asList(outside.isStepPossible(0), outside.isStepPossible(1), outside.isStepPossible(2)).toString());
 		assertEquals("|null|90|20 80; |90|null|20 80; ", seen(lines.withoutLine(1)));
 
 		CaseLines cases = lines.withoutLine(1).withNewCase();
@@ -149,7 +150,9 @@ public class StateLinesTest {
 		CaseLines lines = lines("case { Temperature >= 0 and Temperature < 37 -> categorical([1, 0]); else -> categorical([0, 1]) }", SWITCH);
 		assertEquals("|null|0|0 100; |0|37|100 0; |37|null|0 100; ", seen(lines));
 		assertEquals(Collections.emptyList(), lines.getMistakes());
-		assertEquals("[0 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C]]", lines.getLimitsOutside().toString());
+		assertEquals("[0 LIMIT LIMIT_OUTSIDE[Temperature, 0, 200 \u00b0C, 0]]", lines.getLimitsOutside().toString());
+		assertFalse(lines.isStepPossible(0));
+		assertTrue(lines.isStepPossible(1) && lines.isStepPossible(2));
 		assertEquals("|null|37|100 0; |37|null|0 100; ", seen(lines.withoutLimit(0)));
 	}
 
