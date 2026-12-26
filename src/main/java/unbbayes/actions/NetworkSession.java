@@ -147,6 +147,8 @@ public class NetworkSession {
 	private int cliqueCount;
 	/** Notes on findings dropped by the last compiles, until {@link #takeCompileNotes()}. */
 	private final List<String> compileNotes = new ArrayList<String>();
+	/** The evidence of the file that was found possible since the last {@link #takeCompileNotes()}, which says that it counts. */
+	private final Map<String, Finding> checkedFromFile = new LinkedHashMap<String, Finding>();
 
 	private CompoundEdit group;
 	private String groupName;
@@ -1155,7 +1157,7 @@ public class NetworkSession {
 		String text = InferenceActions.describeEvidence(left);
 		try {
 			withFindings(left, () -> null);
-			compileNotes.add("The evidence of the file counts in the answers: " + text + ". clear_evidence removes it.");
+			checkedFromFile.putAll(left);
 		} catch (ActionException e) {
 			if (!ActionException.IMPOSSIBLE_EVIDENCE.equals(e.getCode())) {
 				fromFile.addAll(all);
@@ -1164,6 +1166,18 @@ public class NetworkSession {
 			evidence.keySet().removeAll(left.keySet());
 			compileNotes.add("The evidence of the file was not entered (" + text + "): " + e.getMessage() + ".");
 		}
+	}
+
+	/** @return puts back the evidence as it is now, and what of the file's evidence wasn't checked yet */
+	Runnable rememberEvidence() {
+		Map<String, Finding> before = new LinkedHashMap<String, Finding>(evidence);
+		List<Finding> fromFileBefore = new ArrayList<Finding>(fromFile);
+		return () -> {
+			clearEvidence();
+			before.forEach(this::putEvidence);
+			fromFile.clear();
+			fromFile.addAll(fromFileBefore);
+		};
 	}
 
 	/** Removes the finding on a node; true if there was one. */
@@ -1449,10 +1463,21 @@ public class NetworkSession {
 		}
 	}
 
-	/** The notes about findings dropped by compiles since the last call; the list is then emptied. */
+	/** The notes about findings dropped by compiles since the last call, and about the evidence of the file; the list is then emptied. */
 	List<String> takeCompileNotes() {
+		return takeCompileNotes(Collections.<String>emptySet());
+	}
+
+	/** @param replaced the nodes for which this answer counts another finding than {@link #getEvidence()} */
+	List<String> takeCompileNotes(Set<String> replaced) {
 		List<String> ret = new ArrayList<String>(compileNotes);
 		compileNotes.clear();
+		checkedFromFile.entrySet().removeIf(each -> replaced.contains(each.getKey()) || evidence.get(each.getKey()) != each.getValue());
+		if (!checkedFromFile.isEmpty()) {
+			ret.add("The evidence of the file counts in the answers: " + InferenceActions.describeEvidence(checkedFromFile)
+					+ ". clear_evidence removes it.");
+			checkedFromFile.clear();
+		}
 		return ret;
 	}
 

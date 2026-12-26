@@ -296,6 +296,9 @@ public class SENController {
 	 */
 	public void showFindings(boolean shown) {
 		clearFindingsStatus();
+		if (enteredStatus != null && enteredStatus.equals(screen.getStatus().getText())) {
+			screen.setStatus(compiledStatus); // this evidence isn't only that of the file any more
+		}
 		String before = screen.getStatus().getText();
 		if (before != null && !signs.isEmpty() && before.endsWith(signs)) {
 			before = before.substring(0, before.length() - signs.length());
@@ -560,7 +563,7 @@ public class SENController {
 	/** The evidence of the file that was opened, until the network is compiled for the first time (#4119). */
 	private FileEvidence fileEvidence = FileEvidence.none();
 
-	/** What the status line says after {@link #enterFileEvidence()}, and what it said before, which <i>Undo</i> puts back. */
+	/** What the status line says after {@link #enterFileEvidence()}, and what it said before, which the next change of the evidence puts back. */
 	private String enteredStatus, compiledStatus;
 
 	/** @return the evidence that {@link #enterFileEvidence()} will enter; empty after it, and if the file had none */
@@ -888,9 +891,6 @@ public class SENController {
 		}
 		step = index;
 		failed = false;
-		if (enteredStatus != null && enteredStatus.equals(screen.getStatus().getText())) {
-			screen.setStatus(compiledStatus);
-		}
 		showFindings(!there.isEmpty());
 		screen.getEvidenceTree().updateTree(false); // draws the canvas anew
 		screen.getGraphPane().selectAgain(selected);

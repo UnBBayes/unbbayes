@@ -96,6 +96,28 @@ public class FileEvidenceInWindowTest {
 		assertEquals("[]", messages.toString());
 	}
 
+	/** <i>Reset</i>, of all or of one node, and evidence on another node: the status line no longer speaks of the file. */
+	@Test
+	public void theStatusLineFollowsTheEvidence() throws Throwable {
+		for (int change = 0; change < 3; change++) {
+			int which = change;
+			open("evidence = positive;\n", "", () -> {
+				compile();
+				assertTrue(window.getStatus().getText(), window.getStatus().getText().contains("finding"));
+				if (which == 0) {
+					sen.initialize();
+				} else if (which == 1) {
+					sen.removeEvidence(node("Test"));
+				} else {
+					((TreeVariable) node("Treat")).addFinding(0);
+					sen.propagate();
+				}
+				assertFalse(window.getStatus().getText(), window.getStatus().getText().contains("finding"));
+				assertAnswer("Sick", which == 2 ? 4 / 13. : .1, which == 2 ? 9 / 13. : .9);
+			});
+		}
+	}
+
 	@Test
 	public void likelihoods() throws Throwable {
 		open("evidence = (0.5, 0.1);\n", "", () -> {

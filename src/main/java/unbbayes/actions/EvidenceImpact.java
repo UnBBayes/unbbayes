@@ -80,9 +80,10 @@ final class EvidenceImpact extends AbstractAction {
 		final int state = stateName == null ? 0 : stateIndex(target, stateName);
 		final boolean compiledNow = !session.isCompiled();
 		session.ensureCompiled(); // first: it can take back evidence that doesn't fit, or that is impossible
-		List<String> notes = session.takeCompileNotes();
+		Map<String, Finding> extra = InferenceActions.parseEvidence(session, args.optObject("evidence"));
+		List<String> notes = session.takeCompileNotes(extra.keySet());
 		final Map<String, Finding> all = new LinkedHashMap<String, Finding>(session.getEvidence());
-		all.putAll(InferenceActions.parseEvidence(session, args.optObject("evidence")));
+		all.putAll(extra);
 		if (all.containsKey(target.getName())) {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS,
 					"the target " + target.getName() + " has evidence itself, so its probability is fixed",

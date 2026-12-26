@@ -307,7 +307,7 @@ public final class InferenceActions {
 			final boolean compiledNow = !session.isCompiled();
 			// compile first: it may drop conditional findings that no longer fit (#992)
 			session.ensureCompiled();
-			final List<String> notes = new ArrayList<String>(session.takeCompileNotes());
+			final List<String> notes = session.takeCompileNotes(extra.keySet());
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			JSONObject data = session.withEvidence(extra, new NetworkSession.Work<JSONObject>() {

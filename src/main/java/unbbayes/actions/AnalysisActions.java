@@ -160,7 +160,7 @@ public final class AnalysisActions {
 			}
 			final Map<String, Finding> extra = InferenceActions.parseEvidence(session, args.optObject("evidence"));
 			session.ensureCompiled(); // first: it can take back evidence that doesn't fit, or that is impossible
-			List<String> notes = session.takeCompileNotes();
+			List<String> notes = session.takeCompileNotes(extra.keySet());
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			final JSONObject bestPlan = new JSONObject();

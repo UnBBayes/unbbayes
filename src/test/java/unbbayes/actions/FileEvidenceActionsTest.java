@@ -125,4 +125,43 @@ public class FileEvidenceActionsTest {
 			assertSick(.1, sick());
 		}
 	}
+
+	/** The first answer names only the findings of the file that it counts, not one that was replaced for it. */
+	@Test
+	public void replacedByTheFirstAction() throws Exception {
+		JSONObject negative = new JSONObject().put("evidence", new JSONObject().put("Test", "negative"));
+		for (String action : new String[] { "query", "expected_utilities", "set_evidence", "evidence_impact" }) {
+			JSONObject args = new JSONObject(negative.toString());
+			if (action.equals("evidence_impact")) {
+				args.put("target", "Sick");
+			}
+			open("evidence = positive;\n", "");
+			String only = run(action, args).getSummary();
+			assertFalse(only, only.contains(COUNTS));
+
+			open("evidence = positive;\n", "evidence = treat;\n");
+			String one = run(action, args).getSummary();
+			assertTrue(one, one.contains(COUNTS + "Treat = treat."));
+		}
+	}
+
+	/** Then the file's evidence is there again, and the next answer still checks it and names it. */
+	@Test
+	public void batchThatFails() throws Exception {
+		JSONObject batch = new JSONObject().put("actions", new JSONArray().put(new JSONObject().put("action", "query").put("args", new JSONObject()))
+				.put(new JSONObject().put("action", "remove_node").put("args", new JSONObject().put("name", "Nobody"))));
+		open("evidence = positive;\n", "");
+		assertFalse(registry.run(session, "batch", batch).isOk());
+		ActionResult next = sick();
+		assertSick(4 / 13., next);
+		assertTrue(next.getSummary(), next.getSummary().contains(COUNTS + "Test = positive."));
+
+		open("evidence = positive;\n", "");
+		JSONArray never = new JSONArray().put(0).put(1);
+		run("set_cpt", new JSONObject().put("node", "Test").put("probabilities", new JSONArray().put(never).put(never)));
+		assertFalse(registry.run(session, "batch", batch).isOk());
+		next = sick();
+		assertSick(.1, next);
+		assertTrue(next.getSummary(), next.getSummary().contains("The evidence of the file was not entered (Test = positive)"));
+	}
 }
