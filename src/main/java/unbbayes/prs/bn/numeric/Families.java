@@ -17,13 +17,18 @@ final class Families {
 
 	/** Checks a row; it is never changed to make it fit. */
 	static void checkRow(double[] row, String what) {
+		checkRow(row, what, null);
+	}
+
+	/** @param reason what is wrong if they don't add up to 1, or null */
+	static void checkRow(double[] row, String what, NumericModelException.Reason reason) {
 		double sum = 0;
 		for (double p : row) {
 			checkProbability(p);
 			sum += p;
 		}
 		if (Math.abs(sum - 1) > ROW_TOLERANCE) {
-			throw new NumericModelException(what + " must add up to 1, but they add up to " + Numbers.text(sum) + ".");
+			throw new NumericModelException(what + " must add up to 1, but they add up to " + Numbers.text(sum) + ".", -1, reason, sum);
 		}
 	}
 

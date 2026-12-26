@@ -27,7 +27,6 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.Arrays;
-import java.text.NumberFormat;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.UndoManager;
@@ -2264,7 +2263,7 @@ public class GraphPane extends UCanvas {
 			return true;
 		} catch (NumericModelException e) {
 			String why = notCalculated(e, nodes);
-			tellRefused("nothingChangedTitle", e instanceof TableTooLargeException ? why + wayWithFewerSteps(failed(e, nodes), above) : why);
+			tellRefused("nothingChangedTitle", e instanceof TableTooLargeException ? why + wayWithFewerSteps(NotCalculated.nodeOf(e, nodes), above) : why);
 			return false;
 		}
 	}
@@ -2287,39 +2286,10 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** @return which node's table couldn't be calculated, for the user; the engine's own message is for developers */
+	/** @return why the change was taken back, for the user; the engine's own message is for developers */
 	private static String notCalculated(NumericModelException e, List<Node> nodes) {
 		Debug.println(GraphPane.class, "The edit was taken back", e);
-		if (e instanceof TableTooLargeException) {
-			TableTooLargeException size = (TableTooLargeException) e;
-			NumberFormat format = NumberFormat.getInstance();
-			format.setMaximumFractionDigits(1);
-			String cells = format.format(size.getCells() / 1e6);
-			String limit = format.format(size.getLimit() / 1e6);
-			// the same number twice would say nothing
-			return size.getLimit() < 1000000 || cells.equals(limit)
-					? text("tableTooLarge", size.getNodeName(), format.format(size.getCells()), format.format(size.getLimit()))
-					: text("tableTooLargeMillions", size.getNodeName(), cells, limit);
-		}
-		if (e instanceof NumericNodes.SameStateNamesException) {
-			NumericNodes.SameStateNamesException same = (NumericNodes.SameStateNamesException) e;
-			return text("statesWithOneName", same.getNode(), same.getUser());
-		}
-		return text("tableNotCalculated", failed(e, nodes));
-	}
-
-	/** @return the node whose table couldn't be calculated */
-	private static String failed(NumericModelException e, List<Node> nodes) {
-		if (e instanceof TableTooLargeException) {
-			return ((TableTooLargeException) e).getNodeName();
-		}
-		String name = "";
-		for (Node node : nodes) { // the engine's message begins with the node's name
-			if (e.getMessage() != null && e.getMessage().startsWith(node.getName() + ":")) {
-				name = node.getName();
-			}
-		}
-		return name;
+		return NotCalculated.text(e, nodes);
 	}
 
 	/**
@@ -3023,7 +2993,7 @@ public class GraphPane extends UCanvas {
 						Node number = bins.giveBack(entry, staying);
 						if (number != null) {
 							it.remove();
-							String failed = bins.getTrouble() == null ? number.getName() : failed(bins.getTrouble(), networkNodes);
+							String failed = bins.getTrouble() == null ? number.getName() : NotCalculated.nodeOf(bins.getTrouble(), networkNodes);
 							leftOut.put(entry.getNode(), failed.equals(number.getName()) // it needs other steps for itself
 									? text("pasteOtherSteps", entry.getNode().getName(), number.getName())
 									: text("pasteStepsNotCalculated", entry.getNode().getName(), number.getName(), failed));

@@ -24,7 +24,7 @@ final class BinsDistribution implements NumericDistribution {
 	 * @param logs the logarithms of the probabilities, also of those that are too small for a double
 	 */
 	BinsDistribution(double[] edges, double[] probabilities, double[] logs, boolean whole) {
-		Families.checkRow(probabilities, "The probabilities of the bins");
+		Families.checkRow(probabilities, "The probabilities of the bins", NumericModelException.Reason.BINS_SUM);
 		this.whole = whole;
 		this.edges = edges.clone();
 		this.probabilities = probabilities.clone();
