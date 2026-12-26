@@ -148,7 +148,7 @@ changes.xml: .net and XMLBIF files keep numeric nodes. An older version opens th
 The assistant and MCP clients can make a node a number: the new action set_distribution gives it a type and a distribution, or
 calculates the table of a node with states from the numbers above it. describe_network and get_cpt show both.
 
-changes.xml: the assistant and MCP clients can make a node a number, such as a temperature, with the new action set_distribution.
+changes.xml: The assistant and MCP clients can make a node a number, such as a temperature, with the new action set_distribution.
 ==== release-notes/unbbayes/3847.api.md
 IInferenceAlgorithm.canCalculateDistributions(), a default method that returns false: whether the algorithm is right for a
 network with a table that comes from a distribution. JunctionTreeAlgorithm returns true for itself, not for a class that

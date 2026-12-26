@@ -50,9 +50,9 @@ KNOWN LIMITS
 - 2803: an UnBBayes before 4.53.0 opens a file with numbers as a network with states, and loses the numbers if it saves it.
 - 4061: the sampling windows (Logic Sampling, Gibbs Sampling and Likelihood Weighting Sampling) are the exception to feature 10: they don't refuse a network with a number. They write a number as the calculation step it falls in, such as 65..67.05, and not as a single value.
 - 4077: before any evidence, the curve of a number below another number can show a small hill at each end that isn't there. The average and the range of 9 of 10 cases are not read from the curve.
-- 2804: the lines under Distribution know two shapes, normal and uniform. A probability for each interval has no fields yet: write it as a text, for example bins { 0..30: 0.2, 30..100: 0.8 }. A node with states below a number gets its chances by limits or from a table of its own, and not by a curve.
+- 2804: the lines under Distribution know two shapes, normal and uniform. A probability for each interval has no fields yet: write it as a text, for example bins { 0..30: 0.2, 30..100: 0.8 }. The nodes below can then only compare the number with an end of an interval, such as 30. Otherwise the text is refused, and the window doesn't say why yet (4095). A node with states below a number gets its chances by limits or from a table of its own, and not by a curve.
 - 2923: many findings that are very improbable together may have no answer in an influence diagram. A message says that they are too improbable to compute.
-- 2923: after findings were made permanent (JunctionTreeAlgorithm.setAsPermanentEvidence) in a network with extreme tables, more later findings get that message than in 4.51. None of the answers given was wrong.
+- 2923: after findings were made permanent (JunctionTreeAlgorithm.setAsPermanentEvidence) in a network with extreme tables, more later findings get that message than in 4.51.0. None of the answers given was wrong.
 - 2923: the most and least probable explanation (LPE plug-in) and MarkovEngine show no message for findings that can't all be true.
 
 API CHANGES (source and binary)

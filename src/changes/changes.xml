@@ -382,7 +382,7 @@
 				.net and XMLBIF files keep numeric nodes. An older version opens them as nodes with states, and loses the numbers if it saves the file. (2803)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2803">
-				the assistant and MCP clients can make a node a number, such as a temperature, with the new action set_distribution. (2803)
+				The assistant and MCP clients can make a node a number, such as a temperature, with the new action set_distribution. (2803)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3847">
 				A network with a table that comes from a distribution is calculated by the junction tree only. Other algorithms, such as those of the plug-ins, refuse it with a message and change nothing. They would take the steps of a number for states, and answer wrong without saying so. (3847)
