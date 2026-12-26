@@ -62,6 +62,9 @@ works at once: from 0 to 100, normal, average 50, standard deviation 20.
 - **A field counts when you leave it** or press **Enter**. **Undo** takes the change back.
 - **The average can move.** If an end of the scale cuts off a visible part, the line at the top gives the average that comes out. With 10
   and a standard deviation of 20, from 0 to 100: *Kept between 0 and 100, the average becomes 20.2*.
+- **A number with a probability for each interval,** `bins { … }`, has no fields in the window yet. Write it under
+  [As text](#as-text), for example `bins { 0..30: 0.2, 30..60: 0.3, 60..100: 0.5 }`. The intervals stay inside the scale, and the
+  probabilities add up to 1.
 - **From states to a number, or back,** UnBBayes asks first if numbers that you typed would go away, and names them.
 
 ### A line for each case
@@ -150,7 +153,8 @@ two ways.
   40 lines. Its tooltip says which.
 
 **As text** can also give the chances by a formula, such as `bernoulli(logistic(0.2 * Temperature - 18))` for states called *true* and
-*false*. *By limits* is off then, because lines can't show a formula. *My own table* asks first, because the formula goes away.
+*false*. There are no fields for such a curve yet. *By limits* is off then, because lines can't show a formula. *My own table* asks
+first, because the formula goes away.
 
 ### Beliefs and evidence
 
@@ -302,6 +306,9 @@ algorithm and a node:
 A program that calls an algorithm's `run()` itself gets no such message. It can call
 `DistributionRefusedException.check(network, algorithm)` first, which throws the exception if the algorithm can't calculate the
 network. The class is in `unbbayes.prs.bn.numeric`.
+
+**The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) don't refuse a number. They write it as
+the calculation step it falls in, such as `65..67.05`, and not as a single value.
 
 ***Evaluate* doesn't open for a network with a number.** It says which node is the number: *Evaluate works only when every node has
 states.*

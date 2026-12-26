@@ -64,6 +64,9 @@ nó funciona na hora: de 0 a 100, normal, média 50, desvio padrão 20.
 - **Um campo passa a valer quando você sai dele** ou tecla **Enter**. **Desfazer** volta a mudança.
 - **A média pode mudar.** Se um extremo da escala corta uma parte visível, a linha de cima dá a média que resulta. Com 10 e desvio padrão
   20, de 0 a 100: *Mantida entre 0 e 100, a média passa a ser 20,2*.
+- **Um número com uma probabilidade para cada intervalo,** `bins { … }`, ainda não tem campos na janela. Escreva-o em
+  [Como texto](#como-texto), por exemplo `bins { 0..30: 0.2, 30..60: 0.3, 60..100: 0.5 }`. Os intervalos ficam dentro da escala, e as
+  probabilidades somam 1.
 - **De estados para número, ou o contrário,** o UnBBayes pergunta antes se números que você digitou iriam embora, e diz quais.
 
 ### Uma linha para cada caso
@@ -154,8 +157,8 @@ nenhuma chance.
   de 40 linhas. A dica diz qual é o motivo.
 
 **Como texto** também pode dar as chances por uma fórmula, como `bernoulli(logistic(0.2 * Temperatura - 18))` para estados chamados *true*
-e *false*. *Por limites* fica então desligado, porque linhas não mostram uma fórmula. *Minha própria tabela* pergunta antes, porque a
-fórmula é apagada.
+e *false*. Ainda não há campos para uma curva assim. *Por limites* fica então desligado, porque linhas não mostram uma fórmula. *Minha
+própria tabela* pergunta antes, porque a fórmula é apagada.
 
 ### Crenças e evidências
 
@@ -309,6 +312,9 @@ estados comuns, e por isso recusam qualquer rede com uma tabela que vem de uma d
 Um programa que chama ele mesmo o `run()` de um algoritmo não recebe essa mensagem. Ele pode chamar antes
 `DistributionRefusedException.check(network, algorithm)`, que lança a exceção se o algoritmo não puder calcular a rede. A classe está
 em `unbbayes.prs.bn.numeric`.
+
+**As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam um número. Elas o
+escrevem como o passo de cálculo em que ele cai, por exemplo `65..67.05`, e não como um valor único.
 
 ***Avaliar* não abre para uma rede com um número.** A mensagem diz qual nó é o número: *Avaliar só funciona quando todos os nós têm
 estados.*
