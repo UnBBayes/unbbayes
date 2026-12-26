@@ -4,21 +4,22 @@
 
 ## Lista de e-mails / versão longa
 
-**Assunto:** Saiu o UnBBayes {{core}}: exemplos a um clique, e nada de perder mudanças
+**Assunto:** Saiu o UnBBayes {{core}}: um nó pode ser um número
 
 Olá,
 
 Saiu o UnBBayes {{core}}. O UnBBayes é um editor e framework livre, de código aberto, para redes probabilísticas
 (redes bayesianas, diagramas de influência e, com plug-ins, MEBN/PR-OWL), criado na Universidade de Brasília.
-Vem depois da 4.51.1 (dezembro de 2026).
+Vem depois da 4.52.2 (dezembro de 2026).
 
 O que há de novo:
 
-- Arquivo > Abrir exemplo lista as redes que vêm com o UnBBayes e com cada plug-in. O exemplo abre como cópia.
-- O UnBBayes pergunta antes de perder mudanças não salvas, ao fechar uma rede e ao sair, e antes de substituir outro
-  arquivo ao salvar.
-- Nos diagramas de influência, a camada de ações dá o melhor plano: o que vem depois se a melhor escolha for feita.
-- Arquivos XMLBIF com uma imagem abrem de novo.
+- Um nó pode ser um número, por exemplo uma temperatura. Você informa uma média e um desvio padrão, e uma fórmula pode usar
+  os números acima dele. O UnBBayes mostra a curva, e você informa o que mediu.
+- Arquivo > Abrir exemplo tem uma rede com números, e um tutorial a monta passo a passo.
+- Diagramas de influência com várias decisões dão os números certos enquanto uma decisão ainda está em aberto. Algumas
+  respostas mudam, então veja as suas de novo.
+- Novas probabilidades em vários nós terminam nos números que você digitou.
 
 Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
 
@@ -42,14 +43,14 @@ Rommel Carvalho
 
 ## Post curto (cerca de 280 caracteres)
 
-Saiu o UnBBayes {{core}}: os exemplos estão a um clique, e ele pergunta antes de perder mudanças não salvas ou substituir um arquivo. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+Saiu o UnBBayes {{core}}: um nó agora pode ser um número, por exemplo uma temperatura, com uma curva no lugar de estados cortados à mão. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Post mais longo (LinkedIn e similares)
 
 O UnBBayes, o editor de redes bayesianas de código aberto criado na Universidade de Brasília, tem versão nova:
 {{core}}.
 
-[Linha pessoal opcional do Rommel.] Os exemplos agora estão a um clique, em
-Arquivo > Abrir exemplo, e o UnBBayes pergunta antes de descartar mudanças não salvas ou substituir um arquivo.
+[Linha pessoal opcional do Rommel.] Um nó agora pode ser um número, por exemplo
+uma temperatura: você o descreve com uma média e um desvio padrão, informa o que mediu e vê a curva.
 
 Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

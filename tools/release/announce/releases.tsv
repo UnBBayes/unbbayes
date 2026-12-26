@@ -2,6 +2,7 @@
 # One release per line, any order (the index lists newest first): version, date in English, date in
 # Portuguese, one-line summary in English, one-line summary in Portuguese. Columns are separated by tabs.
 # Add a line when a release is rendered; never remove one, so an old page stays in the list.
+4.53.0	December 2026	dezembro de 2026	A node can be a number, such as a temperature, and influence diagrams with open decisions give right numbers.	Um nó pode ser um número, por exemplo uma temperatura, e diagramas de influência com decisões em aberto dão os números certos.
 4.52.0	December 2026	dezembro de 2026	File > Open Example, a question before unsaved changes are lost or a file is replaced, and the best plan of an influence diagram.	Arquivo > Abrir exemplo, uma pergunta antes de perder mudanças não salvas ou substituir um arquivo, e o melhor plano de um diagrama de influência.
 4.51.1	December 2026	dezembro de 2026	Right answers from findings that contradict each other, and a message when findings can't all be true.	Respostas certas para evidências que se contradizem, e uma mensagem quando as evidências não podem ser todas verdadeiras.
 4.51.0	December 2026	dezembro de 2026	Interval answers: the lowest and highest probability when a table's numbers are ranges; plug-ins from a folder of your own; and faster large networks.	Respostas em intervalo: a menor e a maior probabilidade quando os números de uma tabela são intervalos; plug-ins de uma pasta só sua; e redes grandes mais rápidas.
