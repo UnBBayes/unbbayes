@@ -333,6 +333,12 @@ public final class WindowAnswer {
 		return summary == null ? Double.NaN : summary.chanceFrom(value);
 	}
 
+	/** @return where the step begins and ends that holds nearly all of the answer, although another node uses the value; or null */
+	synchronized double[] getWideStep(ProbabilisticNode number) {
+		NumericSummary summary = summaries.get(number);
+		return summary == null ? null : summary.getWideStep();
+	}
+
 	/** @return another number for each answer; it stays the same while a curve of the present answer is added */
 	public synchronized int getRenewals() {
 		return renewals;

@@ -17,6 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
@@ -95,6 +96,7 @@ final class KnownPanel extends JPanel {
 	/** if nearly all of the answer is in one wide step */
 	private final JLabel farOff = new JLabel(DistributionPanel.word("knownFarOff"));
 	private final Text farOffWhy = new Text("knownFarOffWhy", false);
+	private final JButton addSteps = DistributionPanel.link("knownAddSteps", "knownAddSteps");
 	private final JPanel chanceRow = row();
 	private final JLabel chance = new JLabel();
 	private final JRadioButton nothing = radio("knownNothing");
@@ -127,7 +129,8 @@ final class KnownPanel extends JPanel {
 	/** while the program fills the fields */
 	private boolean filling;
 
-	KnownPanel(SENController controller, Runnable close, Runnable resized) {
+	/** @param moreSteps cuts the step that holds nearly all of the answer about a number, and returns null or why it can't */
+	KnownPanel(SENController controller, Function<ProbabilisticNode, String> moreSteps, Runnable close, Runnable resized) {
 		this.controller = controller;
 		this.resized = resized;
 		setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
@@ -148,6 +151,12 @@ final class KnownPanel extends JPanel {
 		chance.setName("knownChanceIs");
 		swap.addActionListener(e -> swap());
 		wider.addActionListener(e -> observe(fits, from, to));
+		addSteps.addActionListener(e -> {
+			String refused = moreSteps.apply(node);
+			if (refused != null) {
+				say(refused);
+			}
+		});
 		closeTitle.setName("knownCloseTitle");
 		question.setLayout(new BoxLayout(question, BoxLayout.PAGE_AXIS));
 		question.setOpaque(false);
@@ -159,7 +168,7 @@ final class KnownPanel extends JPanel {
 		nothing.addActionListener(e -> commit(true));
 		value.addActionListener(e -> chosen(is));
 		range.addActionListener(e -> chosen(from));
-		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
+		for (JComponent each : new JComponent[] { top, picture, note, farOff, farOffWhy, addSteps, sentence, why, chanceRow, asks, question, refusal, swap, wider, closeTitle, closeWhy }) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			int above = each == asks || each == closeTitle ? 10 : each == picture || each == question || each == note ? 2 : 6;
 			if (each != top && each != picture) {
@@ -691,6 +700,7 @@ final class KnownPanel extends JPanel {
 		farOff.setFont(getFont().deriveFont(Font.BOLD));
 		farOff.setForeground(CanvasPalette.current().warning());
 		farOffWhy.setVisible(wide);
+		addSteps.setVisible(wide && controller.canAddStepsThere(node));
 		farOffWhy.say(wide ? withUnits(NumberTexts.wideStepWhy(now)) : "");
 	}
 

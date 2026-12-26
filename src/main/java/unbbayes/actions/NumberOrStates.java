@@ -18,6 +18,7 @@ import unbbayes.prs.bn.numeric.DistributionText;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.undo.NodeEdit;
 
 /**
@@ -52,6 +53,18 @@ public final class NumberOrStates {
 	/** @return whether the node is a number whose number of steps can be chosen: no other node has a column for each */
 	public static boolean canChangeSteps(Node node) {
 		return NumericNodes.isNumber(node) && !hasShares(node) && node.getChildren().stream().noneMatch(child -> depends(child, node));
+	}
+
+	/** @return with how many steps this number's table and those below it are within the limit; each has the same size for every step */
+	public static int getMostStepsThatFit(Node number) {
+		double now = number.getStatesSize();
+		double largest = ((ProbabilisticNode) number).getProbabilityFunction().tableSize() / now;
+		for (Node child : number.getChildren()) {
+			if (child instanceof ProbabilisticNode) {
+				largest = Math.max(largest, ((ProbabilisticNode) child).getProbabilityFunction().tableSize() / now);
+			}
+		}
+		return (int) Math.floor(NumericTables.getMaxCells() / largest);
 	}
 
 	/** @return whether the child's table has numbers that differ from one state of this parent to another */
