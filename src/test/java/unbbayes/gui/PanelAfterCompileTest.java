@@ -125,6 +125,26 @@ public class PanelAfterCompileTest {
 		assertPanelOf("Wet");
 	}
 
+	/** A click in the evidence tree selects a node without filling in its name. */
+	@Test
+	public void backToTheFirstNodeInTheEvidenceTree() {
+		click("Rain");
+		compile();
+		click("Wet");
+		window.getGraphPane().selectNode(net.getNode("Rain")); // as the tree does it
+		window.changeToPNEditionPane();
+		assertPanelOf("Rain");
+	}
+
+	@Test
+	public void anotherNodeInTheEvidenceTree() {
+		click("Rain");
+		compile();
+		window.getGraphPane().selectNode(net.getNode("Wet"));
+		window.changeToPNEditionPane();
+		assertPanelOf("Wet");
+	}
+
 	/** <i>Evaluate network</i> has an edit button of its own. */
 	@Test
 	public void backFromEvaluateNetwork() {

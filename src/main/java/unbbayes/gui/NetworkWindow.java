@@ -617,18 +617,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	private void bringPanelUpToDate() {
 		Node shown = getTableOwner();
 		Node selected = controller.getSelectedNode();
-		boolean isWrong;
-		if (selected != null && selected != shown && graphPane.showPanelOf(selected)) {
-			isWrong = false;
-		} else if (selected != null && selected == shown) {
-			isWrong = isTableOld;
-		} else { // nothing is selected, but the name may be of a node that was selected for a while
-			isWrong = isTableOld || shown == null || !shown.getName().equals(getTxtName().getText());
-		}
-		if (isWrong && shown == null) {
+		boolean isNew = selected != null && selected != shown && graphPane.showPanelOf(selected);
+		if (!isNew && shown == null) {
 			clearTable();
-		} else if (isWrong) {
-			graphPane.refreshTablePanel();
+		} else if (!isNew && (isTableOld || !shown.getName().equals(getTxtName().getText()))) {
+			graphPane.refreshTablePanel(); // another node was clicked for a while, and a click in the evidence tree gives no name
 		}
 		isTableOld = false;
 	}
