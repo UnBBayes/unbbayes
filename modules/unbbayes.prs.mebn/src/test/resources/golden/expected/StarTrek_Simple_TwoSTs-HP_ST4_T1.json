@@ -44,7 +44,19 @@
     "T0"
    ],
    "node": "DangerToSelf",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.062375046,
+    0.6572887,
+    0.050584324,
+    0.22975197
+   ],
+   "ssbnNodes": 13,
+   "states": [
+    "Hi",
+    "Low",
+    "Medium",
+    "Un"
+   ]
   },
   {
    "args": [
@@ -52,17 +64,49 @@
     "T1"
    ],
    "node": "DangerToSelf",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.06256583,
+    0.6560723,
+    0.050717417,
+    0.23064443
+   ],
+   "ssbnNodes": 14,
+   "states": [
+    "Hi",
+    "Low",
+    "Medium",
+    "Un"
+   ]
   },
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.7766667,
+    0.22333333,
+    0
+   ],
+   "ssbnNodes": 8,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["R0"],
@@ -165,7 +209,21 @@
   {
    "args": ["Z0"],
    "node": "ZoneEShips",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
   },
   {
    "args": ["Z1"],
@@ -255,7 +313,21 @@
   {
    "args": ["Z0"],
    "node": "ZoneFShips",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
   },
   {
    "args": ["Z1"],
@@ -480,7 +552,23 @@
     "T0"
    ],
    "node": "SRDistance",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.8257156,
+    0.03475231,
+    0.034909155,
+    0.03496144,
+    0.03475231,
+    0.034909155
+   ],
+   "ssbnNodes": 9,
+   "states": [
+    "Nothing",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
   },
   {
    "args": [
@@ -488,7 +576,23 @@
     "T1"
    ],
    "node": "SRDistance",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.8257158,
+    0.033034865,
+    0.038687885,
+    0.036684457,
+    0.028902715,
+    0.03697445
+   ],
+   "ssbnNodes": 10,
+   "states": [
+    "Nothing",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
   },
   {
    "args": [
@@ -496,7 +600,23 @@
     "T0"
    ],
    "node": "SRClass",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.039207995,
+    0.031055152,
+    0.027175738,
+    0.03748717,
+    0.8257156,
+    0.039358303
+   ],
+   "ssbnNodes": 8,
+   "states": [
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "Nothing",
+    "WarBird"
+   ]
   },
   {
    "args": [
@@ -504,7 +624,23 @@
     "T1"
    ],
    "node": "SRClass",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0.039207995,
+    0.031055152,
+    0.027175738,
+    0.03748717,
+    0.8257156,
+    0.039358303
+   ],
+   "ssbnNodes": 8,
+   "states": [
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "Nothing",
+    "WarBird"
+   ]
   }
  ],
  "model": "examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",

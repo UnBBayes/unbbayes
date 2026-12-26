@@ -202,7 +202,17 @@
     "T0"
    ],
    "node": "ZoneMD",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low",
+    "Medium"
+   ]
   },
   {
    "args": [
@@ -399,12 +409,32 @@
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "error": "IMPOSSIBLE_EVIDENCE"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
