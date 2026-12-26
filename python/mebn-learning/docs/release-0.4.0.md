@@ -93,7 +93,8 @@ screen reader.**
 - **On macOS,** also the tutorial without a window: all 52 results on the page are the same. There the window's controls were started from inside UnBBayes.
 
 The first try on Windows showed that a long text could push *Ask a question* out of a small window. That is repaired, and all these tries were repeated with the new packages.
-Only at 150% on that screen does the button still lose its right edge in Portuguese; it works, and its text is whole.
+At 150% on that screen, two things on *Review* are still not right: in Portuguese the button loses its right edge, though it works and its text is whole, and the list of
+arcs is too narrow to read.
 
 If something doesn't work for you, please [tell us](https://github.com/UnBBayes/unbbayes/issues).
 
@@ -173,6 +174,7 @@ Programas testaram esta versão a partir dos seus pacotes, com o UnBBayes 4.52.2
 - **No macOS,** também o tutorial sem janela: todos os 52 resultados da página são iguais. Lá, os controles da janela foram acionados de dentro do UnBBayes.
 
 O primeiro teste no Windows mostrou que um texto longo podia empurrar *Fazer uma pergunta* para fora de uma janela pequena. Isso foi corrigido, e todos esses testes foram repetidos com os
-novos pacotes. Só em 150% nessa tela o botão ainda perde a borda direita em português; ele funciona, e o texto aparece inteiro.
+novos pacotes. Em 150% nessa tela, duas coisas em *Revisar* ainda não estão certas: em português o botão perde a borda direita, embora funcione e o texto apareça inteiro, e a
+lista de arcos fica estreita demais para ler.
 
 Se algo não funcionar para você, [conte para nós](https://github.com/UnBBayes/unbbayes/issues).
