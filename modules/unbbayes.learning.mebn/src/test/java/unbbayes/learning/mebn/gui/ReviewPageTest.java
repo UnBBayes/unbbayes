@@ -781,6 +781,25 @@ public class ReviewPageTest {
 	}
 
 	@Test
+	public void theMostCommonValueMayBeReadThroughAnotherTable() throws Exception {
+		File dir = copy("vehicle-400");
+		JSONObject theory = json(dir, "learned/theory.json");
+		JSONObject map = theory.getJSONObject("families").getJSONObject("Object.ObjectType").getJSONObject("map");
+		JSONArray features = map.getJSONArray("features"), rows = map.getJSONArray("rows");
+		assertEquals("Region.TerrainType alone", 1, features.length());
+		features.getJSONObject(0).put("agg", new JSONArray(Arrays.asList("MODE")));
+		while (rows.length() < 4) { // a line for each of the 3 values, and one for no Region
+			rows.put(new JSONObject(rows.getJSONObject(0).toString()));
+		}
+		write(dir, "learned/theory.json", theory);
+		ReviewWords english = words(dir, Locale.US), portuguese = words(dir, new Locale("pt", "BR"));
+		assertEquals("The <b>most common</b> TerrainType of the Region rows linked to this Object through Report.",
+				PageWords.html(english.looksAt(arc(english, "Region.TerrainType", "Object.ObjectType").ways.get(0))));
+		assertEquals("O valor <b>mais comum</b> de TerrainType nas linhas de Region ligadas a esta linha de Object por Report.",
+				PageWords.html(portuguese.looksAt(arc(portuguese, "Region.TerrainType", "Object.ObjectType").ways.get(0))));
+	}
+
+	@Test
 	public void allRowsOfAMostCommonValueHaveTheTablesOrder() throws Exception {
 		final ReviewWords say = words("town", Locale.US);
 		onSwing(new Callable<Void>() {

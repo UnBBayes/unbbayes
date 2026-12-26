@@ -683,6 +683,17 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertFalse("nor those of no date: " + command(), command().contains("--period"));
 	}
 
+	/** An unticked box stays unticked whatever else changes (#3684). */
+	@Test
+	public void theOtherSettingsKeepTheMostCommonValue() {
+		for (boolean tried : new boolean[] { true, false }) {
+			LearnSettings s = LearnSettings.USUAL.withMostCommon(tried), day = s.withDate("Sale.Day");
+			for (LearnSettings changed : new LearnSettings[] { day, day.withDate("Shop.Opened"), day.withDate(null), day.withPeriods("week", 3), s.withParents(3), s.withCasesAndSeed(5, 7) }) {
+				assertEquals(changed.toJson().toString(), tried, changed.isMostCommon());
+			}
+		}
+	}
+
 	@Test
 	public void anotherDateHasOtherPeriods() throws Exception {
 		columns("dates", "tables");
