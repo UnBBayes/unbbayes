@@ -85,6 +85,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	private final JScrollPane matchesPane = new JScrollPane(matches);
 	private final Known known;
 	private final JLabel knownLine, knownNote, onlyValue, inTables;
+	private final JComponent onlyValueGap = Ui.gap(5);
 	private final JButton reset;
 	private Table fieldsOf;
 	/** The fields get what the model has; that isn't the user typing or choosing. */
@@ -157,10 +158,11 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		onlyValue.setName("askOnlyValue");
 		Ui.flow(onlyValue, PageWords.html(say.say("onlyValue")));
 		onlyValue.setVisible(false);
+		onlyValueGap.setVisible(false);
 		inTables = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
 		inTables.setName("askInTables");
 		JLabel knownTitle = Ui.text(say.say("known"), Font.BOLD, Ui.SECTION, p.text());
-		knownArea.add(Ui.column(Ui.gap(14), knownTitle, Ui.gap(3), knownLine, Ui.gap(8), known.pane, knownNote, onlyValue, reset, Ui.gap(8), inTables));
+		knownArea.add(Ui.column(Ui.gap(14), knownTitle, Ui.gap(3), knownLine, Ui.gap(8), known.pane, knownNote, onlyValueGap, onlyValue, reset, Ui.gap(8), inTables));
 
 		JPanel question = Ui.card(false, Ui.text(say.say("what"), Font.BOLD, Ui.SECTION, p.text()), Ui.gap(8), Ui.row(8, column, ofThis, Ui.push()), Ui.gap(8), fields, Ui.gap(4), rows, data,
 				Ui.gap(4), matchesPane, knownArea);
@@ -713,6 +715,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 				part |= model.changeOf(v).state != null && model.tables.isPart(v.column);
 			}
 			onlyValue.setVisible(part);
+			onlyValueGap.setVisible(part);
 		}
 
 		/** The two texts share the width as they need it, so that two keys that only differ at the end can be told apart. */

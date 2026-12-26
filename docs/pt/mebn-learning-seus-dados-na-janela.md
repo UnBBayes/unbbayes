@@ -126,6 +126,9 @@ Embaixo agora aparece *20 colunas a aprender, de 3 tabelas*. Se o seu número fo
   queremos. Nas suas tabelas, arraste uma linha para mudá-la de lugar.
 - **O modelo trabalha com poucos valores para cada coluna,** não com cada número. A linha embaixo de cada coluna diz quais. Um número é cortado em até três
   grupos, e uma categoria com muitos valores mantém os cinco mais frequentes. Os demais viram *other* (outros).
+- **Uma coluna de uma chave começa desmarcada.** Role até as primeiras linhas de `weather`. Embaixo de `origin`, o aeroporto, aparece *Faz parte da chave.
+  flights.origin aponta para cá.* Com uma marca ali, os voos também poderiam depender do aeroporto. Aqui a deixamos desmarcada, para que os seus números batam com
+  os desta página.
 
 Clique em **Aprender**.
 
@@ -243,6 +246,6 @@ modelo. O cartão do alto repete o que a Qualidade disse sobre `late`.
 2. **Olhe quem fica de fora.** O nosso não sabe quase nada sobre a Envoy.
 3. **Leia Qualidade antes de Revisar,** e procure a coluna que importa para você, não o título.
 4. **Um resultado fraco é um resultado.** Colunas melhores, como o aeroporto ou o atraso do voo anterior do avião, podem ajudar mais do que outra tentativa com
-   as mesmas.
+   as mesmas. Para o aeroporto, volte a **Colunas**, marque `origin` de `weather` e aprenda de novo.
 
 Mais sobre cada passo: [o mesmo tutorial com comandos](mebn-learning-seus-dados.md) explica os arquivos de uma execução e o relatório dela.

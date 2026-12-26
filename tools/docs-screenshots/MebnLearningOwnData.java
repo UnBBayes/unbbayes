@@ -21,6 +21,7 @@ import unbbayes.gui.UnBBayesFrame;
  * as a reader does them, with an installed plug-in and the real learning program. At the end it prints the text of each page (see {@code SCENARIO_LOG}), to check
  * the tutorial's numbers. Give it a user folder of its own with {@code -Duser.home}, and a settings folder with {@code UNBBAYES_CONFIG_DIR}: the program counts
  * there how often the test rows were used. Both folders must be new for each theme, or the pages show the run before. TABLES is best a copy named {@code flights}: the window saves its runs next to it. The user's saved program is put back.
+ * With {@code ONLY_BEFORE_LEARNING=1} it ends after the pictures of the first two steps.
  *
  * <pre>
  * THEMES=light UNBBAYES_HOME=... UNBBAYES_CONFIG_DIR=... TABLES=.../flights tools/docs-screenshots/capture.sh MebnLearningOwnData PROGRAM docs/assets/tutorials/mebn-learning-own-data [en|pt]
@@ -75,6 +76,9 @@ public class MebnLearningOwnData {
 			pick("date", "flights.time_hour");
 			select("flights.late");
 			shoot("04-columns");
+			if (System.getenv("ONLY_BEFORE_LEARNING") != null) {
+				return;
+			}
 			press("main");
 			MebnLearningColumns.end(window);
 			pick("pickColumn", "late");
@@ -110,6 +114,9 @@ public class MebnLearningOwnData {
 		} finally {
 			System.out.println(WORDS);
 			restore.run();
+			if (System.getenv("ONLY_BEFORE_LEARNING") != null) {
+				Shots.quit();
+			}
 		}
 		Shots.quit();
 	}
