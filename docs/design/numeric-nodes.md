@@ -690,6 +690,12 @@ classDiagram
         +open(node)
         +follow(node)
     }
+    class AddedSteps {
+        <<Command, on both histories>>
+        +takeBack()
+        +putBack()
+        +undo()
+    }
     class EditNumericNode {
         <<Command>>
         +apply()
@@ -711,6 +717,8 @@ classDiagram
     EvidenceTree --> WindowAnswer
     KnownPanel --> WindowAnswer
     NumberWindow --> KnownPanel : over the canvas, beside the card
+    KnownPanel ..> AddedSteps : Add steps there
+    AddedSteps --> NumericPart : more ends and more steps
 ```
 
 - **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` is NaN, `between()` is null, `below()` answers only at the ends of steps, and `isKnownInside()` is false. `NumericEvidence.summary(node)` makes one. `getPrecision()` is the label of the average and the chances. Each end from `between()` has its own `isExact()`, and the two numbers for the sentence about an end that isn't firm. `getWideStep()` has the step that [holds nearly everything](#when-one-step-holds-nearly-everything).
@@ -718,6 +726,7 @@ classDiagram
 - **`ObservedNumbers` calculates an observed value or range** on the copy of `NumericEvidence`, together with all other evidence of the window: states, likelihoods and new probabilities, which are fitted again. Then it writes the beliefs into the nodes, where the window reads them. If there is no answer, the window goes on showing what it showed.
 - **`KnownPanel` is an ordinary panel** without a network window of its own, so the new window can use it as it is. In Core 4.x, `NumberWindow` holds it over the canvas, in the first corner where it doesn't cover the card of its number, and goes to the number that is selected.
 - **`EnteredEvidence` is all evidence of the window at one moment.** `SENController` keeps one for each answer, so *Undo* and *Redo* in a compiled window go from answer to answer, for states as for numbers. Compiling starts this list again. `NumberRefusals` has the words for what can't be observed.
+- **`AddedSteps` is what *Add steps there* did,** and it is on two histories. In the compiled window it is a step between two answers with the same evidence, so *Undo* there takes back the ends and the number of steps, compiles again and enters the evidence again. It is also an edit of the network, for *Undo* in edit mode. If the first one took it back, the second passes over it. If a round fails or is canceled, that round is taken back and the evidence stays.
 - **A long curve comes later:** with more than 1,024 combinations of the parents' states, of all numbers together, another thread calculates it. The average comes first.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.

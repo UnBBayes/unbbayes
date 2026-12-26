@@ -15,6 +15,7 @@ import java.awt.event.FocusListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.lang.reflect.Proxy;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -40,10 +41,12 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.BinEdges;
 import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
 /** The small window about a number of a compiled network (#4031, part A2). */
 public class KnownPanelTest extends NumbersInWindow {
@@ -445,6 +448,106 @@ public class KnownPanelTest extends NumbersInWindow {
 		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
 		assertFalse("the evidence's Undo took it back", canvas.canUndo());
 		assertEquals(before, heat.getNumericPart());
+	}
+
+	/** The tab <i>Accuracy</i> shows the steps that the number has now. */
+	@Test
+	public void accuracyShowsTheAddedSteps() throws Throwable {
+		System.setProperty(NumberEditing.ENABLED_PROPERTY, "true");
+		try {
+			reading(130);
+			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().showCPT(heat));
+			assertEquals("32", accuracySteps());
+			EdtTestSupport.runOnEdt(() -> {
+				assertTrue(window.getController().compileNetwork());
+				window.changeToPNCompilationPane();
+			});
+			observe((ProbabilisticNode) network.getNode("Reading"), 130);
+			see(heat);
+			click("knownAddSteps");
+			int more = heat.getNumericPart().getWantedBins();
+			assertTrue(more > 32);
+			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+			assertEquals(String.valueOf(more), accuracySteps());
+
+			EdtTestSupport.runOnEdt(() -> {
+				assertTrue(window.getController().compileNetwork());
+				window.changeToPNCompilationPane();
+			});
+			observe((ProbabilisticNode) network.getNode("Reading"), 160);
+			see(heat);
+			click("knownAddSteps");
+			assertTrue(heat.getNumericPart().getWantedBins() > more);
+			EdtTestSupport.runOnEdt(() -> window.getController().getSENController().undoEvidence());
+			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+			assertEquals(String.valueOf(more), accuracySteps());
+		} finally {
+			System.clearProperty(NumberEditing.ENABLED_PROPERTY);
+		}
+	}
+
+	private String accuracySteps() throws Throwable {
+		return onEdt(() -> {
+			Component steps = find(window.getNetWindowEdition(), each -> "steps".equals(each.getName()));
+			assertNotNull(steps);
+			return ((JTextField) steps).getText();
+		});
+	}
+
+	/** As many rounds as fit; what was added before that stays. */
+	@Test
+	public void whenMoreStepsWouldBeTooMany() throws Throwable {
+		String before = System.getProperty(NumericTables.MAX_CELLS_PROPERTY);
+		try {
+			ProbabilisticNode reading = reading(130);
+			int cells = reading.getProbabilityFunction().tableSize();
+			System.setProperty(NumericTables.MAX_CELLS_PROPERTY, String.valueOf(cells + 100));
+			EdtTestSupport.runOnEdt(() -> window.refreshNumber());
+			assertEquals("! This can be far off", text("knownFarOff"));
+			assertNull("not one round fits", text("knownAddSteps"));
+
+			System.setProperty(NumericTables.MAX_CELLS_PROPERTY, String.valueOf(cells / 32 * 55));
+			EdtTestSupport.runOnEdt(() -> window.refreshNumber());
+			click("knownAddSteps");
+			int steps = heat.getStatesSize();
+			assertTrue("one round: " + steps, steps > 32 && steps <= 55);
+			assertObserved(reading, 130, 130);
+			assertEquals(1, faulty.getEvidence());
+		} finally {
+			if (before == null) {
+				System.clearProperty(NumericTables.MAX_CELLS_PROPERTY);
+			} else {
+				System.setProperty(NumericTables.MAX_CELLS_PROPERTY, before);
+			}
+		}
+	}
+
+	/** If a round fails, the network, the evidence and the answer are as before, and the window says why. */
+	@Test
+	public void aFailureChangesNothing() throws Throwable {
+		ProbabilisticNode reading = reading(130);
+		NumericPart before = heat.getNumericPart();
+		String average = rows("Temperature").get(0);
+		SENController evidence = window.getController().getSENController();
+		boolean[] fails = { true };
+		EdtTestSupport.runOnEdt(() -> evidence.getInferenceAlgorithm().addInferencceAlgorithmListener(
+				(IInferenceAlgorithmListener) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { IInferenceAlgorithmListener.class },
+						(proxy, method, arguments) -> {
+							if (method.getName().equals("onBeforePropagate") && fails[0]) {
+								fails[0] = false;
+								throw new NumericModelException("Temperature: a failure for the test");
+							}
+							return method.getName().equals("equals") ? proxy == arguments[0] : method.getName().equals("hashCode") ? 1 : null;
+						})));
+		click("knownAddSteps");
+		assertFalse("it has failed", fails[0]);
+		assertNotNull(text("knownRefusal"));
+		assertEquals(before, heat.getNumericPart());
+		assertObserved(reading, 130, 130);
+		assertEquals(1, faulty.getEvidence());
+		assertEquals(average, rows("Temperature").get(0));
+		assertEquals("Add steps there", text("knownAddSteps"));
 	}
 
 	/** A table that somebody filled in has a column for each step, so they can't change. */

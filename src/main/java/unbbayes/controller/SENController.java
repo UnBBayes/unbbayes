@@ -684,12 +684,12 @@ public class SENController {
 		failed = true;
 	}
 
-	/** Changes the network as it was at another step. @return whether it was another network, which is compiled now, without evidence */
-	private boolean changeNetwork(int from, int to) {
+	/** Gives numbers the steps that they had at another step of the history. If that changes anything, the network is compiled again. */
+	private void changeNetwork(int from, int to) {
 		List<AddedSteps> crossed = new ArrayList<AddedSteps>(changes.subList(Math.min(from, to) + 1, Math.max(from, to) + 1));
 		crossed.removeIf(Objects::isNull);
 		if (crossed.isEmpty()) {
-			return false;
+			return;
 		}
 		clearEvidenceNodes();
 		if (to < from) {
@@ -699,11 +699,11 @@ public class SENController {
 			crossed.forEach(AddedSteps::putBack);
 		}
 		compileAgain();
-		return true;
 	}
 
 	/** Compiles a network that this window has compiled before, with other steps of a number. The history stays. */
 	private void compileAgain() {
+		screen.stepsChanged();
 		singleEntityNetwork.resetNodesCopy();
 		try {
 			compile();
