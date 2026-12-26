@@ -59,8 +59,8 @@ spec:
               value: "10"
             - name: UNBBAYES_WEB_LIMITS_STORAGE_BYTES   # Neon's free plan holds 0.5 GB
               value: "400000000"
-            - name: UNBBAYES_WEB_LIMITS_NETWORKS         # the default 200 filled up with our own gate and test networks on 2026-12-16 (#2154); raised to 1000 by Rommel's go
-              value: "1000"
+            - name: UNBBAYES_WEB_LIMITS_NETWORKS         # the server's default is 200. What sets this number is the database, not memory: 400 MB (above) is 133 KB for each of 3000 networks (#4056)
+              value: "3000"
             - name: SPRING_DATASOURCE_URL
               value: jdbc:postgresql://127.0.0.1:5432/unbbayes
             - name: SPRING_DATASOURCE_USERNAME
