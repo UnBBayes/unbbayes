@@ -577,7 +577,7 @@ final class Lpd2CoreCheck {
 	}
 
 	private List<List<Double>> bins(Lpd2Model.Parent parent) {
-		return parent.type.number == model.type.number ? ownBins : parent.bins;
+		return parent.itself ? ownBins : parent.bins;
 	}
 
 	/** @return any distribution of the parent with these bins or, if there are none, over the whole range */

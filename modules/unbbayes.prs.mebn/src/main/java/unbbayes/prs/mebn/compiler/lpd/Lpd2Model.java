@@ -108,14 +108,20 @@ public final class Lpd2Model {
 		public final List<String> arguments;
 		/** the edges of each {@code bins { ... }} in its own script; empty if it has none */
 		final List<List<Double>> bins;
+		/** whether it is the node that has the script, at an earlier time */
+		final boolean itself;
 
 		/** @param arguments the names of its arguments, which are variables of the MFrag */
 		public Parent(String name, ValueType type, List<String> arguments) {
-			this(name, type, arguments, Collections.<List<Double>>emptyList());
+			this(name, type, arguments, Collections.<List<Double>>emptyList(), false);
 		}
 
-		/** @param bins the edges of each {@code bins { ... }} in its own script */
-		Parent(String name, ValueType type, List<String> arguments, List<List<Double>> bins) {
+		/**
+		 * @param bins   the edges of each {@code bins { ... }} in its own script
+		 * @param itself whether it is the node that has the script
+		 */
+		Parent(String name, ValueType type, List<String> arguments, List<List<Double>> bins, boolean itself) {
+			this.itself = itself;
 			this.bins = bins;
 			this.name = name;
 			this.type = type;
@@ -181,13 +187,13 @@ public final class Lpd2Model {
 		List<Parent> parents = new ArrayList<Parent>();
 		for (ResidentNode parent : node.getResidentNodeFatherList()) {
 			if (parent != null) {
-				parents.add(parent(mebn, parent, parent));
+				parents.add(parent(mebn, parent, parent, parent == node));
 			}
 		}
 		for (InputNode input : node.getParentInputNodesList()) {
 			ResidentNodePointer pointer = input == null ? null : input.getResidentNodePointer();
 			if (pointer != null && pointer.getResidentNode() != null) {
-				parents.add(parent(mebn, pointer.getResidentNode(), input));
+				parents.add(parent(mebn, pointer.getResidentNode(), input, pointer.getResidentNode() == node));
 			}
 		}
 		return new Lpd2Model(withoutPrefix(node.getName()), typeOf(mebn, node), variables(mebn, node.getOrdinaryVariableList()).keySet(),
@@ -224,7 +230,7 @@ public final class Lpd2Model {
 		return key == null ? null : LpdDiagnostic.text(key);
 	}
 
-	private static Parent parent(MultiEntityBayesianNetwork mebn, ResidentNode node, MultiEntityNode use) {
+	private static Parent parent(MultiEntityBayesianNetwork mebn, ResidentNode node, MultiEntityNode use, boolean itself) {
 		List<String> arguments = new ArrayList<String>();
 		for (OrdinaryVariable variable : use.getOrdinaryVariablesInArgument()) {
 			if (variable != null) {
@@ -232,7 +238,7 @@ public final class Lpd2Model {
 			}
 		}
 		return new Parent(withoutPrefix(node.getName()), typeOf(mebn, node), arguments,
-				node.getNumber() == null ? Collections.<List<Double>>emptyList() : bins(node.getTableFunction()));
+				node.getNumber() == null ? Collections.<List<Double>>emptyList() : bins(node.getTableFunction()), itself);
 	}
 
 	/** @return the edges of each {@code bins} in a script; empty if it has none or can't be read */

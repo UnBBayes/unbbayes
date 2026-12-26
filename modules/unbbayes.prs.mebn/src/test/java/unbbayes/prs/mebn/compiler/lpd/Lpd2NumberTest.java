@@ -252,6 +252,18 @@ public class Lpd2NumberTest extends ScriptTestModel {
 		}
 	}
 
+	/** A copied node shares its number with the original, but not the script that it gets later. */
+	@Test
+	public void aCopyThatReadsItsOriginalIsCheckedAgainstTheBinsOfTheOriginal() throws Exception {
+		ResidentNode age = mebn.getDomainResidentNode("Age"), copy = number("AgeCopy", "Int[0..inf]", "s");
+		copy.setNumber(age.getNumber());
+		mfrag.addEdge(new Edge(age, copy));
+		String own = " -> bins { 0..40: 1, 40..inf: 0 }; else -> bins { 0..40: 0, 40..inf: 1 } }";
+		accepts("AgeCopy", "case { any { st : Age(st) >= 65 } " + own);
+		String message = errors("AgeCopy", "case { any { st : Age(st) >= 40 } " + own);
+		assertTrue(message, message.contains("needs a limit at 40"));
+	}
+
 	@Test
 	public void theTrialNetworkIsNotInTheMessage() throws Exception {
 		for (String script : new String[] { "normal(sqrt(-1), 1)", "truncate(uniform(0, 5), 10, 20)" }) {
