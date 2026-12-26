@@ -1154,6 +1154,8 @@ def _say_parts(ch: _Checker, ld: Loaded, db: RawDatabase, facts: list[dict]) -> 
             }
             if f["part"]["usual"] in (NUMBER, CATEGORY):
                 can.add(at)
+            if not f["learn"] and ch.treat.get(at, f["part"]["usual"]) == DATE:
+                f["treat"] = DATE  # as any other date: it isn't learned, and can order the rows
     for f in facts:
         at = f["table"], f["column"]
         if there := [b for b in ch.ends.get(at, ()) if b in can or b not in ch.parts]:
@@ -1621,12 +1623,12 @@ def group_limits(cuts: Sequence[float | None]) -> list[dict]:
 
 def column_text(c: dict) -> str:
     """Why a column is treated as it is, in words; for a number its groups, and for a category what becomes *other*."""
-    if not c["learn"] and c["treat"] != DATE and (part := c.get("part")):
+    if not c["learn"] and (part := c.get("part")):
         said = [_PART[part["of"]]]
         if here := [_name(x.values()) for x in part["points_here"]]:
             said.append(f"{_listed(here)} {'points' if len(here) == 1 else 'point'} here.")
-        if c["reason"] == "chosen" or part["usual"] not in (NUMBER, CATEGORY):
-            said.append(_WHY[c["reason"] if c["reason"] == "chosen" else part["why"]])
+        if c["reason"] == "chosen" or c["treat"] == DATE or part["usual"] not in (NUMBER, CATEGORY):
+            said.append(_WHY[c["reason"] if c["reason"] == "chosen" else "date" if c["treat"] == DATE else part["why"]])
         else:
             said.append(f"It is learned only if you choose it, as a {part['usual']}.")
         return " ".join(said)

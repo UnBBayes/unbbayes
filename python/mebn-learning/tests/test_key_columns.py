@@ -103,7 +103,8 @@ def test_one_that_cant_be_learned_as_usual_says_why(tmp_path, weather, why):
     flight = ["id,airport,day,hour,late", f"1,JFK,{day},6,yes", f"2,LGA,{day},6,no", f"3,JFK,{day},6,no"]
     c = check(flights(tmp_path, flight=flight, weather=weather))
     f = facts(c.report)["Weather", "day"]
-    assert f["part"]["why"] == why and f["part"]["usual"] in ("date", "leave-out")
+    treat = "date" if why == "date" else "leave-out"
+    assert f["part"]["why"] == why and f["part"]["usual"] == f["treat"] == treat and not f["learn"]
     assert owndata.column_text(f) == f"Part of the key. Flight.day points here. {owndata._WHY[why]}"
     assert "learned_as" not in facts(c.report)["Flight", "day"]
     if why == "date":
@@ -111,6 +112,15 @@ def test_one_that_cant_be_learned_as_usual_says_why(tmp_path, weather, why):
     else:
         with pytest.raises(DataCheckError, match="Weather.day has only one value"):
             check(tmp_path / "mine", Weather_day="category")
+
+
+def test_a_date_in_a_key_is_learned_only_as_a_category(tmp_path):
+    weather = ["airport,day,hour,rain", "JFK,2024-01-01,6,yes", "JFK,2024-01-02,6,no", "LGA,2024-01-01,6,no"]
+    flight = ["id,airport,day,hour,late", "1,JFK,2024-01-01,6,yes", "2,JFK,2024-01-02,6,no", "3,LGA,2024-01-01,6,no"]
+    src = flights(tmp_path, flight=flight, weather=weather)
+    for treat, learn in (("date", False), ("category", True)):
+        f = facts(check(src, Weather_day=treat).report)["Weather", "day"]
+        assert (f["treat"], f["learn"]) == (treat, learn)
 
 
 def test_a_key_or_a_link_by_itself_is_never_listed(tmp_path):
