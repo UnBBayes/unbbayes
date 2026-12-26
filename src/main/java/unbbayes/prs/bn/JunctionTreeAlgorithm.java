@@ -1399,6 +1399,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					// this should throw exception if the order of the decision nodes
 					// matters and isn't given by arcs
 					setSortedDecisionNodes(orderDecisionNodes(graph));
+				} catch (IllegalStateException e) {
+					throw e; // its message is for the user, so nothing comes before it
 				} catch (Exception e) {
 					throw new RuntimeException(e);
 				}
@@ -1419,6 +1421,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	private List<INode> orderDecisionNodes(Graph graph) throws Exception {
 		if (isDecisionTotalOrderRequired() && graph instanceof ProbabilisticNetwork) {
 			DecisionOrder order = DecisionOrder.of(((ProbabilisticNetwork) graph).getNodes());
+			if (!order.isFound()) {
+				throw new IllegalStateException(order.getMissingText(Locale.getDefault()));
+			}
 			if (order.isChosen()) {
 				return new ArrayList<INode>(order.getDecisions());
 			}
@@ -1663,7 +1668,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// called below (see unbbayes.gui.option.JunctionTreeAlgorithmGUIListener).
 		} catch (Exception e) {
 			restoreVirtualNodes(kept, e);
-			throw new IllegalStateException(e);
+			// another one around it would put the name of a Java class before a message that is for the user (#4120)
+			throw e instanceof IllegalStateException ? (IllegalStateException) e : new IllegalStateException(e);
 		} finally {
 			getNet().setMarkovArcsToBeForced(forcedArcs);
 		}
@@ -2219,6 +2225,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// double-checking decision nodes.
 			try {
 				decisionNodes = orderDecisionNodes(net);
+			} catch (IllegalStateException e) {
+				throw e; // its message is for the user, so nothing comes before it
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}

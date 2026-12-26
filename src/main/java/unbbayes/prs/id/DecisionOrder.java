@@ -1,5 +1,6 @@
 package unbbayes.prs.id;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -7,12 +8,15 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import unbbayes.prs.INode;
-import unbbayes.prs.Node;
+import unbbayes.prs.bn.resources.BnResources;
+import unbbayes.util.ResourceController;
 
 /**
  * The order in which the decisions of an influence diagram are made (#4120). The calculation needs one for all decisions. Where the arcs
@@ -47,12 +51,15 @@ import unbbayes.prs.Node;
 public final class DecisionOrder {
 
 	private final List<DecisionNode> decisions;
+	private final Map<DecisionNode, Set<INode>> before;
 	private final boolean chosen;
 	private final DecisionNode first;
 	private final DecisionNode second;
 
-	private DecisionOrder(List<DecisionNode> decisions, boolean chosen, DecisionNode first, DecisionNode second) {
+	private DecisionOrder(List<DecisionNode> decisions, Map<DecisionNode, Set<INode>> before, boolean chosen, DecisionNode first,
+			DecisionNode second) {
 		this.decisions = Collections.unmodifiableList(decisions);
+		this.before = before;
 		this.chosen = chosen;
 		this.first = first;
 		this.second = second;
@@ -101,7 +108,7 @@ public final class DecisionOrder {
 				if (!known.get(decision).equals(known.get(other))) {
 					part = part == null ? reach(decision, true) : part;
 					if (part.contains(other)) {
-						return new DecisionOrder(Collections.<DecisionNode>emptyList(), false, decision, other);
+						return new DecisionOrder(Collections.<DecisionNode>emptyList(), before, false, decision, other);
 					}
 				}
 			}
@@ -116,7 +123,7 @@ public final class DecisionOrder {
 			order.add(next);
 			open.remove(next);
 		}
-		return new DecisionOrder(order, chosen, null, null);
+		return new DecisionOrder(order, before, chosen, null, null);
 	}
 
 	/** @return this node and everything that a path leads to: against the arcs only, or in both directions */
@@ -153,6 +160,33 @@ public final class DecisionOrder {
 	/** @return true if the arcs leave the order open somewhere, so that UnBBayes chose it */
 	public boolean isChosen() {
 		return chosen;
+	}
+
+	/**
+	 * What to say where UnBBayes chose the order of decisions that are still open, because a plan shows one of them first.
+	 * @return an English sentence, for the actions; empty if the arcs give the order of the open decisions
+	 */
+	public String getChosenText() {
+		List<DecisionNode> open = decisions.stream().filter(decision -> !decision.isMade()).collect(Collectors.toList());
+		int pairs = 0;
+		int free = 0;
+		for (int i = 0; i < open.size(); i++) {
+			for (int j = i + 1; j < open.size(); j++) {
+				pairs++;
+				free += before.get(open.get(j)).contains(open.get(i)) ? 0 : 1; // the earlier one is never behind the later one
+			}
+		}
+		return free == 0 ? "" : (free == pairs ? "These decisions can be made in any order" : "Some of these decisions can be made in any order")
+				+ "; the plan starts with " + open.get(0).getName() + ".";
+	}
+
+	/**
+	 * @param locale {@link Locale#ROOT} for English, whatever the language of the computer is
+	 * @return which two decisions need an order and what to do about it; only if the order isn't {@link #isFound() found}
+	 */
+	public String getMissingText(Locale locale) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(BnResources.class.getName(), locale,
+				DecisionOrder.class.getClassLoader()).getString("decisionOrderMissing"), first.getName(), second.getName());
 	}
 
 	/** @return one of the two decisions whose order is missing, the first by name; null if the order is found */

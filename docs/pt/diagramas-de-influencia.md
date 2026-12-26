@@ -217,6 +217,20 @@ Os outros nós contam as duas opções de `Test`, como se ela tivesse jogado uma
 dois lados não contam o mesmo: um resultado closed é mais provável sem o teste (33 %) do que com ele (24 %), então *sem teste*
 conta mais. Para ver as probabilidades com uma opção, escolha essa opção.
 
+### Duas decisões sem uma ordem
+
+Neste diagrama, uma decisão vem depois da outra: `Test` leva a `Drill`, então o teste vem primeiro. No seu diagrama, pode
+haver duas decisões, A e B, sem arcos que levem de uma à outra. A partir do UnBBayes 4.54.0:
+
+- **Muitas vezes a ordem não faz diferença, e o UnBBayes calcula o diagrama.** É assim se A e B estão em partes separadas da
+  rede (uma utilidade que depende das duas as une), ou se os mesmos nós de probabilidade são conhecidos nas duas. Nenhum
+  arco é adicionado à sua rede.
+- **Caso contrário, a ordem importa, e o UnBBayes pede que você a defina quando você compila.** Digamos que você vê uma
+  previsão antes de A, e que o seu ganho depende da previsão e de B. Se A vem primeiro, você já conhece a previsão ao decidir
+  B. Se B vem primeiro, não.
+  A mensagem diz quais são as duas decisões. Adicione um arco da que você toma primeiro para a outra. Um arco de A para B
+  quer dizer que em B se sabe o que já se sabia em A. Se outras decisões também não têm ordem, a próxima mensagem diz quais.
+
 ## Problemas conhecidos
 
 - [#625](https://github.com/UnBBayes/unbbayes/issues/625): o desenho corta nomes de seis letras ou mais

@@ -1875,12 +1875,14 @@ public class NetworkSession {
 	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
 		DecisionOrder order = DecisionOrder.of(net.getNodes());
 		if (!order.isFound()) {
+			String first = order.getFirst().getName();
+			String second = order.getSecond().getName();
+			// the web editor shows the message without the hint
 			throw new ActionException(ActionException.COMPILE_FAILED,
-					"could not compile: the decisions " + order.getFirst().getName() + " and " + order.getSecond().getName()
-							+ " are not in one order",
-					"An influence diagram decides one decision after another: add an arc from "
-							+ "each decision to the next (an informational arc), so every decision is "
-							+ "an ancestor of the later ones.");
+					"could not compile: the order of the decisions " + first + " and " + second + " makes a difference here, and no arc "
+							+ "gives it. Add an arc from the one that is made first to the other: an arc from " + first + " to " + second
+							+ " means that " + second + " knows what " + first + " knew",
+					"Settle which of the two is made first. After that, other decisions can still need an order.");
 		}
 	}
 

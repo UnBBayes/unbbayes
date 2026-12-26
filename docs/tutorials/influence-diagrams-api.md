@@ -202,6 +202,9 @@ Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
   decision to make first. In a very large diagram every node can be `TOO_LARGE`: then there are no numbers from
   `BestPlan`, and `getDecision()` is null. It can help to enter what is already known, because there are fewer
   results then.
+- From UnBBayes 4.54.0, decisions without an order between them are planned too, where the order makes no difference.
+  `DecisionOrder.of(net.getNodes())` has the order that UnBBayes chose, and `getChosenText()` says which decision the plan starts
+  with. Where the order matters, `BestPlan.of` and `JunctionTreeAlgorithm.run()` refuse with a message that names the two decisions.
 - If two choices are equally good, `getBest()` has both, and what follows is a `TIE`, without numbers.
 
 ## Next steps
