@@ -74,6 +74,8 @@ Isso acontece se:
 - **o script usa o valor de um número** de um voo desses, como em uma soma de pesos;
 - **a procura está dentro de *para todo* ou *existe*.**
 
+**O que é grande demais depende da memória** que o Java pode usar. A mesma pergunta pode ter o aviso em um computador pequeno e uma resposta completa em um maior.
+
 ## Outras condições que ninguém observou
 
 Uma condição também pode perguntar algo que é verdadeiro ou falso, como `¬ isClosed(a)`. Se ninguém observou isso, há dois casos:

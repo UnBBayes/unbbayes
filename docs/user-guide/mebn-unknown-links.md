@@ -74,6 +74,8 @@ This happens if:
 - **the script uses the value of a number** that belongs to such a flight, as in a sum of weights;
 - **the search is inside *for all* or *exists*.**
 
+**How much is too large depends on the memory** that Java may use. The same question can have the warning on a small computer and a complete answer on a larger one.
+
 ## Other conditions that nobody observed
 
 A condition can also ask for something that is true or false, such as `¬ isClosed(a)`. If nobody observed it, there are two cases:
