@@ -13,13 +13,15 @@ import org.junit.Test;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
- * {@link SecondOrderMonteCarloSampling} with a finding that a node is not in a state (#4260): it took that state for the
- * observed one. The counts are so large that the sampled tables hardly differ from the tables of the network.
+ * {@link SecondOrderMonteCarloSampling} and {@link IterativeSecondOrderJunctionTreeSampler} with a finding that a node is not
+ * in a state (#4260). The first took that state for the observed one; the second forgot the finding after the first sample. The
+ * counts are so large that the sampled tables hardly differ from the tables of the network.
  */
 public class SecondOrderNegativeFindingTest {
 
@@ -94,6 +96,29 @@ public class SecondOrderNegativeFindingTest {
 		b.addFinding(2, true);
 		assertArrayEquals(new double[] { 0, .6, .4 }, sample(a), TOLERANCE);
 		assertArrayEquals(new double[] { .6 / 7 + .4 / 2, .6 * 6 / 7 + .4 / 2, 0 }, sample(b), TOLERANCE);
+	}
+
+	/** Its samples follow the answer of the junction tree, so here a finding counts for the nodes before it too. */
+	private void assertIterativeSampler(double[] ofA, double[] ofB) {
+		new JunctionTreeAlgorithm(network).run();
+		b.addFinding(2, true);
+		IterativeSecondOrderJunctionTreeSampler sampler = new IterativeSecondOrderJunctionTreeSampler();
+		int samples = 2000;
+		sampler.start(network, samples);
+		double[][] shares = new double[2][3];
+		for (byte[] row : sampler.getSampledStatesMatrix()) {
+			shares[0][row[sampler.getSamplingNodeOrderQueue().indexOf(a)]] += 1. / samples;
+			shares[1][row[sampler.getSamplingNodeOrderQueue().indexOf(b)]] += 1. / samples;
+		}
+		assertArrayEquals(ofA, shares[0], 0.05); // it draws without a seed: more than four standard errors
+		assertArrayEquals(ofB, shares[1], 0.05);
+		assertTrue("the finding is still there", b.isNegativeFinding());
+	}
+
+	@Test
+	public void theIterativeSamplerKeepsTheFindingInEverySample() {
+		double rest = .5 * .9 + .3 * .7 + .2 * .4;
+		assertIterativeSampler(new double[] { .45 / rest, .21 / rest, .08 / rest }, new double[] { .42 / rest, .32 / rest, 0 });
 	}
 
 	@Test
