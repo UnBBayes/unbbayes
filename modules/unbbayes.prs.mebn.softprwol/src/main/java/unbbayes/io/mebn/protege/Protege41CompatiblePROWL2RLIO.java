@@ -6,7 +6,9 @@ import java.net.URI;
 import java.util.function.BooleanSupplier;
 
 import org.osgi.framework.BundleException;
+import org.protege.editor.core.ProtegeApplication;
 import org.protege.editor.core.ProtegeManager;
+import org.protege.editor.core.editorkit.EditorKit;
 import org.protege.editor.owl.OWLEditorKit;
 import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
@@ -161,9 +163,12 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	}
 
 	/**
-	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology)
-	 * @param uri : the default ontology to be opened by protege. If set to null, it will load nothing
-	 * @return
+	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology).
+	 * The kit is always one that this call opened, with the ontology of the given file. A kit that was open before
+	 * may be of another file, or have an older content of the same one (#3911).
+	 * @param uri : the ontology to be opened by protege
+	 * @return the editor kit, or null if it could not be obtained
+	 * @throws IOException if Protege did not open the file, so that the caller reads it without Protege
 	 * @throws BundleException
 	 * @throws IOException
 	 * @throws InstantiationException
@@ -172,6 +177,8 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	protected OWLEditorKit startProtegeEditorKit(URI uri) throws BundleException, IOException, InstantiationException, IllegalAccessException {
 		
 		OWLEditorKit kit = null;
+		// of an earlier file. The manager can't be asked before Protege's first start in this process.
+		final EditorKit kitBefore = ProtegeApplication.getContext() == null ? null : lastEditorKit(ProtegeManager.getInstance());
 		
 		// resolve the PR-OWL 2 RL definitions to the plug-in's copy, not to pr-owl.org, which does not serve
 		// them: Protégé would otherwise ask the user for the missing import (#601)
@@ -184,10 +191,10 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		this.getProtegeBundleLauncher().startProtegeBundles();
 		
 		// obtain manager. We expect it to be an instance of ProtegeManager
-		ProtegeManager manager = (ProtegeManager)this.getProtegeBundleLauncher().getProtegeManager();
+		final ProtegeManager manager = (ProtegeManager)this.getProtegeBundleLauncher().getProtegeManager();
 		
-		// verify if at least one ontology is opened. If no ontology was opened previously, there is no kit (GUI) to display...
-		if (manager.getEditorKitManager().getEditorKitCount() <= 0) {
+		// The start opens the file only sometimes, for example the first time. Otherwise the last kit is of an earlier file.
+		if (!isNewKitFor(manager, kitBefore, uri)) {
 			try {
 				Debug.println(this.getClass(), "Could not open Protege editor kit using bundle launcher's default ontology URI = " + this.getProtegeBundleLauncher().getDefaultOntolgyURI()
 						+ ". Retry calling ProtegeApplication#editURI(" + uri + ") instead.");
@@ -200,12 +207,9 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 			} catch (Exception e) {
 				throw new BundleException(this.getResource().getString("FileNotFoundException") + " : " + uri, e);
 			}
-			// wait for a while
-			try {
-				Thread.sleep(getSleepTimeWaitingReasonerInitialization());
-			} catch (Throwable t) {
-				t.printStackTrace();
-				// do not interrupt execution just because a waiting time was interrupted
+			// normally the kit is there already, and this doesn't wait
+			if (!waitUntil(() -> isNewKitFor(manager, kitBefore, uri), getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS)) {
+				throw new IOException("Protege did not open " + uri); // never the model of another file
 			}
 		}
 		
@@ -236,6 +240,37 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		}
 		
 		return kit;
+	}
+
+	/** @return the editor kit that Protege opened last, or null if there is none */
+	private static EditorKit lastEditorKit(ProtegeManager manager) {
+		if (manager == null || manager.getEditorKitManager() == null) {
+			return null;
+		}
+		int count = manager.getEditorKitManager().getEditorKitCount();
+		return count <= 0 ? null : manager.getEditorKitManager().getEditorKits().get(count - 1);
+	}
+
+	/**
+	 * @param manager : protege manager
+	 * @param before : the last editor kit before this file was asked for; null if there was none
+	 * @param uri : the file that Protege was asked to open
+	 * @return true if the last editor kit is a new one and its ontology was read from the file. False also when that
+	 * cannot be told, because a kit of another file would give its model without an error (#3911).
+	 */
+	private static boolean isNewKitFor(ProtegeManager manager, EditorKit before, URI uri) {
+		try {
+			EditorKit last = lastEditorKit(manager);
+			if (last == null || last == before) {
+				return false;
+			}
+			OWLModelManager modelManager = ((OWLEditorKit) last).getOWLModelManager();
+			URI opened = modelManager.getOntologyPhysicalURI(modelManager.getActiveOntology());
+			return opened != null && new File(opened).getAbsoluteFile().equals(new File(uri).getAbsoluteFile());
+		} catch (RuntimeException e) {
+			Debug.println(Protege41CompatiblePROWL2RLIO.class, "Could not tell which file Protege opened", e);
+			return false;
+		}
 	}
 
 	/**
