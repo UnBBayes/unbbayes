@@ -532,6 +532,11 @@ jobs:
       - name: Check that each plug-in loads from its ZIP on Java 25
         run: tools/plugin-check/check-plugins.sh
 
+      # Nightly only (#1438): the plug-in tutorials' numbers and API programs, as the `plugins` job runs them on Java 21.
+      - name: Check the plug-in tutorials on Java 25 (nightly)
+        if: github.event_name == 'schedule'
+        run: tools/plugin-check/run-tutorial-checks.sh
+
       - name: Upload test reports (Java 25)
         if: failure()
         uses: actions/upload-artifact@v7
@@ -540,6 +545,8 @@ jobs:
           path: |
             target/surefire-reports
             target/plugin-check/check/*/check.err
+            target/page-tests.log
+            target/api-tutorials.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -889,6 +896,48 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: surefire-reports-modules-${{ matrix.shard }}
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # The same tests once more on Java 25, at night (#1438, the release gate of Core 5.0: every module works on 21 and on 25).
+      # In this job, because the core, MySQL and R are here already. After the counts and the reports of Java 21, which the new
+      # reports replace. One module at a time, without the slow profile. A failure fails the shard, so `nightly-report` tells.
+      - name: Set up Java 25 (nightly)
+        id: java25
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.pick.outcome == 'success' }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: ''
+
+      - name: Test the modules on Java 25 (nightly)
+        id: test25
+        if: ${{ !cancelled() && steps.java25.outcome == 'success' }}
+        timeout-minutes: 35
+        env:
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+          CORE_ARGS: ${{ steps.pick.outputs.core }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
+          BESIDE: ${{ steps.pick.outputs.beside }}
+        run: |
+          rc=0
+          java -version
+          if [ -n "$TESTED" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$TESTED" ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS test || rc=1
+          fi
+          for modules in "$WHOLE" "$BESIDE"; do  # -Dtest doesn't hold for these
+            if [ -n "$modules" ]; then xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$modules" $CORE_ARGS test || rc=1; fi
+          done
+          exit $rc
+
+      - name: Upload test reports (Java 25)
+        if: ${{ !cancelled() && steps.test25.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules-java-25-${{ matrix.shard }}
           path: modules/**/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14

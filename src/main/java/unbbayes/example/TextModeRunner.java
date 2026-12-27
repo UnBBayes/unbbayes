@@ -23,6 +23,7 @@ import unbbayes.io.XMLBIFIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.structure.JSONStructureIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -88,9 +89,10 @@ public class TextModeRunner {
 			runner.run();
 		} catch (Throwable t) {
 			Debug.println(TextModeRunner.class, "Error running in test mode", t);
-			if ((t instanceof IOException || t instanceof DistributionRefusedException) && t.getMessage() != null) {
-				// a problem in a file the user gave (e.g. an evidence file, #292), or an algorithm that can't calculate it (#3847):
-				// say what and where, then the usage
+			if ((t instanceof IOException || t instanceof DistributionRefusedException || t instanceof ImpossibleEvidenceException)
+					&& t.getMessage() != null) {
+				// a problem in a file the user gave (e.g. an evidence file, #292), or an algorithm that can't calculate it (#3847),
+				// or findings that can't all be true (#3188): say what and where, then the usage
 				System.err.println("Error: " + t.getMessage());
 			}
 			if (runner != null) {
@@ -420,6 +422,7 @@ public class TextModeRunner {
 		
 		// propagate the evidences
 		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm); // else it prints zeros without a word (#3188)
 	}
 
 	/**

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.evaluation.exception.EvaluationException;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
@@ -116,13 +117,7 @@ final class SampledConfusionMatrix {
 			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
 				condition.getKey().addFinding(condition.getValue());
 			}
-			try {
-				net.updateEvidences();
-			} catch (Exception e) {
-				// The conditions contradict each other: no trial has a weight, so every state is unsampled.
-				// updateEvidences has already reset the network.
-				return ret;
-			}
+			propagate();
 		}
 		for (int j = 0; j < states; j++) {
 			ret[j] = target.getMarginalAt(j) == 0;
@@ -135,6 +130,25 @@ final class SampledConfusionMatrix {
 			}
 		}
 		return ret;
+	}
+
+	/**
+	 * Propagates the findings of the network.
+	 * @throws EvaluationException if there is no answer for them: every probability would be 0, and so would the PCC (#3188).
+	 *         The network is then compiled and without findings.
+	 */
+	private void propagate() throws EvaluationException {
+		try {
+			net.updateEvidences();
+			JunctionTreeAlgorithm.checkEvidence(new JunctionTreeAlgorithm(net));
+		} catch (Exception e) {
+			try {
+				net.initialize();
+			} catch (Exception again) {
+				e.addSuppressed(again); // the first one says why there is no answer
+			}
+			throw new EvaluationException(e.getMessage());
+		}
 	}
 
 	/** Whether state j can't happen. A state that was sampled can, however small its probability is. */
@@ -218,7 +232,7 @@ final class SampledConfusionMatrix {
 			for (int k = 0; k < evidence.length; k++) {
 				evidence[k].addFinding(IMonteCarloSampling.stateIndex(trial[evidencePositions[k]]));
 			}
-			net.updateEvidences();
+			propagate();
 			double[] posterior = new double[states];
 			for (int i = 0; i < states; i++) {
 				posterior[i] = target.getMarginalAt(i);
