@@ -4,6 +4,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.net.URI;
+import java.text.MessageFormat;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -16,6 +18,7 @@ import javax.swing.SwingUtilities;
 import unbbayes.util.Debug;
 import unbbayes.util.DocsLinks;
 import unbbayes.util.ResourceController;
+import unbbayes.util.extension.manager.RefusedPlugin;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -47,11 +50,38 @@ public final class PluginProblemsNotice {
 	 * @return the text, with lines separated by {@code \n}
 	 */
 	public static String text(List<String> problems, ResourceBundle resource, URI docs) {
-		StringBuilder text = new StringBuilder(resource.getString("pluginProblemsHeader")).append("\n\n");
-		for (String problem : problems) {
-			text.append("- ").append(problem).append("\n\n");
+		return text(Collections.<RefusedPlugin>emptyList(), problems, resource, docs);
+	}
+
+	/**
+	 * The notice's text, with the plug-ins made for another major version of UnBBayes first, all in one message (#2395).
+	 *
+	 * @param refused the plug-ins from {@link UnBBayesPluginContextHolder#takeUnshownRefusals()}
+	 */
+	static String text(List<RefusedPlugin> refused, List<String> problems, ResourceBundle resource, URI docs) {
+		StringBuilder text = new StringBuilder();
+		if (!refused.isEmpty()) {
+			text.append(resource.getString("pluginRefusedHeader")).append("\n\n");
+			text.append(resource.getString("pluginRefusedAdvice")).append("\n\n"); // first: the list may be longer than the window
+			for (RefusedPlugin each : refused) {
+				text.append("- ").append(each.getId()).append(' ').append(each.getVersion()).append(": ")
+						.append(each.getNeeds() == null
+								? MessageFormat.format(resource.getString("pluginRefusedMadeFor"), String.valueOf(each.getMadeFor()))
+								: MessageFormat.format(resource.getString("pluginRefusedNeeds"), each.getNeeds()));
+				if (each.getUsedVersion() != null) {
+					text.append(' ').append(MessageFormat.format(resource.getString("pluginRefusedUsed"), each.getUsedVersion()));
+				}
+				text.append('\n');
+			}
+			text.append('\n');
 		}
-		text.append(resource.getString("pluginProblemsAdvice")).append("\n\n");
+		if (!problems.isEmpty()) {
+			text.append(resource.getString("pluginProblemsHeader")).append("\n\n");
+			for (String problem : problems) {
+				text.append("- ").append(problem).append("\n\n");
+			}
+			text.append(resource.getString("pluginProblemsAdvice")).append("\n\n");
+		}
 		text.append(resource.getString("pluginProblemsDocs")).append(docs);
 		return text.toString();
 	}
@@ -99,13 +129,14 @@ public final class PluginProblemsNotice {
 	 */
 	static String takeNotice(UnBBayesPluginContextHolder holder) {
 		List<String> problems = holder.takeUnshownPluginProblems();
-		if (problems.isEmpty()) {
+		List<RefusedPlugin> refused = holder.takeUnshownRefusals();
+		if (problems.isEmpty() && refused.isEmpty()) {
 			return null;
 		}
 		ResourceBundle resource = ResourceController.newInstance().getBundle(
 				unbbayes.gui.resources.GuiResources.class.getName());
 		Locale locale = ResourceController.newInstance().getDefaultLocale();
-		return text(problems, resource, DocsLinks.installPlugins(locale));
+		return text(refused, problems, resource, DocsLinks.installPlugins(locale));
 	}
 
 	/**

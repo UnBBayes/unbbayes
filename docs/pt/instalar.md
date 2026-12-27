@@ -42,6 +42,7 @@ As versões são publicadas no GitHub. Abaixo, `<versão>` é o número que apar
    página e descompacte-o dentro da pasta `plugins/`. As notas da versão dizem quais plug-ins precisam de outro.
    Se um plug-in precisa de outro que você não instalou, o UnBBayes mostra um aviso ao iniciar (uma vez por
    sessão) com o nome do plug-in e do que ele precisa: descompacte o ZIP desse outro também e reinicie.
+   O UnBBayes 5 não carrega plug-ins feitos para o UnBBayes 4: o aviso diz quais são, e você instala os ZIPs mais novos deles.
 
 Versões antigas, até a 4.22.18 (2020), estão no [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 

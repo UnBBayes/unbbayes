@@ -1076,6 +1076,12 @@ public class GuiResources extends ListResourceBundle {
 		{"pluginDependencyLogDependencies", "Unsolved dependencies: "},
 		{"pluginDependencyLogPleaseCheck", "Please, add these dependencies into your plugins folder."},
 		// #2377: one-time notice for plug-ins whose prerequisite is missing
+		// plug-ins made for another major version (#2395)
+		{"pluginRefusedHeader", "These plug-ins do not work with this version of UnBBayes:"},
+		{"pluginRefusedMadeFor", "made for UnBBayes {0}."},
+		{"pluginRefusedNeeds", "needs {0}, which does not work either."},
+		{"pluginRefusedUsed", "Version {0} is used instead."},
+		{"pluginRefusedAdvice", "Install a newer version of them, made for this UnBBayes. Everything else works as usual."},
 		{"pluginProblemsTitle", "Some plug-ins could not be loaded"},
 		{"pluginProblemsHeader", "These plug-ins are in the plugins folder but cannot be used:"},
 		{"pluginProblemsAdvice", "Download the ZIP of each missing plug-in from the same release page and unzip it into the plugins folder, then restart UnBBayes. This notice is shown once per session."},
