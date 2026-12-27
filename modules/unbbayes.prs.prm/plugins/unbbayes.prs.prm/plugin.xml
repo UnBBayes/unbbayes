@@ -5,7 +5,7 @@
 <plugin id="unbbayes.prs.prm" version="0.2.1">
     <requires>
         <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">

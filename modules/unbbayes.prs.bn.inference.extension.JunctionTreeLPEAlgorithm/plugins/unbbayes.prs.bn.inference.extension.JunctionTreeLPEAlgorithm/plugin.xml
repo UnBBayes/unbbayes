@@ -3,7 +3,7 @@
 <!-- This is a plugin descriptor for Most/Least Probable Explanation and qualitative edge explanation -->
 <plugin id="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm" version="2.0.6">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="unbbayes.prs.bn.incrementalJT" plugin-version="1.0.3"/>
     </requires>
     <runtime>
