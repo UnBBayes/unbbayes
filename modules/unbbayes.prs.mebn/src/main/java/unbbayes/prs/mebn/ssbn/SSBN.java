@@ -142,6 +142,17 @@ public class SSBN {
 	 * @return the helper nodes of the counting chains, by identity; empty for an SSBN without chains
 	 */
 	public java.util.Set<unbbayes.prs.Node> getHelperNodes() {
+		java.util.Set<unbbayes.prs.Node> all = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<unbbayes.prs.Node, Boolean>());
+		all.addAll(otherHelperNodes());
+		for (SSBNNode node : getSsbnNodeList()) {
+			if (node.getSearch() != null) {
+				all.addAll(node.getSearch().getHelpers()); // #4183
+			}
+		}
+		return java.util.Collections.unmodifiableSet(all);
+	}
+
+	private java.util.Set<unbbayes.prs.Node> otherHelperNodes() {
 		return helperNodes;
 	}
 

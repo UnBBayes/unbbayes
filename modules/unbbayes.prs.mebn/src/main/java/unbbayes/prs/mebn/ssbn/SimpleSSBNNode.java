@@ -71,6 +71,8 @@ public class SimpleSSBNNode implements INode {
 	private Collection<ResidentNodePointer> predicateContextNodeParents;
 
 	private List<LinkCases.Case> linkCases;
+	private NodeSearch search;
+	private boolean searchComplete;
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
@@ -310,6 +312,25 @@ public class SimpleSSBNNode implements INode {
 	/** @return what the parents are for each combination of the unknown links (#4173); null if no link is unknown */
 	List<LinkCases.Case> getLinkCases() {
 		return linkCases;
+	}
+
+	/** @return the parents that a search through unknown links finds (#4183), or null */
+	NodeSearch getSearch() {
+		return search;
+	}
+
+	void setSearch(NodeSearch search) {
+		this.search = search;
+		this.searchComplete = true;
+	}
+
+	/** @return whether the search for its parents left nothing out, though there are unknown links */
+	boolean isSearchComplete() {
+		return searchComplete;
+	}
+
+	void setSearchComplete(boolean searchComplete) {
+		this.searchComplete = searchComplete;
 	}
 
 	void setLinkCases(List<LinkCases.Case> linkCases) {

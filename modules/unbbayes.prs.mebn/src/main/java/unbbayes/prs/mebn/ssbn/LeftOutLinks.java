@@ -63,6 +63,9 @@ final class LeftOutLinks {
 		Map<String, List<String>> entities = new HashMap<String, List<String>>();
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
 			ssbn.stopIfCancelled();
+			if (node.isSearchComplete()) {
+				continue; // nothing was left out
+			}
 			List<OVInstance> arguments = new ArrayList<OVInstance>();
 			for (int i = 0; i < node.getOvArray().length; i++) {
 				arguments.add(OVInstance.getInstance(node.getOvArray()[i], node.getEntityArray()[i]));
@@ -70,6 +73,7 @@ final class LeftOutLinks {
 			Set<LinkCases.Link> own = new LinkedHashSet<LinkCases.Link>();
 			Map<OrdinaryVariable, String> known = LinkCases.searched(node.getResidentNode().getMFrag(), arguments, kb,
 					type -> entities.computeIfAbsent(type, kb::getEntityByType), isOpen, own);
+			LinkCases.removeCovered(own, node.getResidentNode().getMFrag(), arguments, kb, BuilderStructureImpl.MAX_LINK_CASES);
 			if (own.isEmpty()) {
 				continue;
 			}

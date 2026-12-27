@@ -186,7 +186,7 @@ public class CancelQueryTest {
 		Set<String> stoppedIn = stopEverywhere(orWithEntities(4), false, "OR", "a");
 		assertTrue(stoppedIn.toString(), stoppedIn.contains("BuilderStructureImpl.buildStructure"));
 		assertTrue(stoppedIn.toString(), stoppedIn.contains("BuilderStructureImpl.createParents"));
-		assertTrue(stoppedIn.toString(), stoppedIn.contains("LaskeySSBNGenerator.generateSSBN"));
+		assertTrue(stoppedIn.toString(), stoppedIn.contains("LaskeySSBNGenerator.generate"));
 	}
 
 	/** With an unknown link in the condition, which has a table step of its own (#4173). */

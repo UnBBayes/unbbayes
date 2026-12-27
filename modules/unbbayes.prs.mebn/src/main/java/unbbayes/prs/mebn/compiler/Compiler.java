@@ -1104,13 +1104,40 @@ public class Compiler implements ICompiler {
 			this.setNameToParentProbValuesCache(new HashMap<>());
 		}
 		
-		Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(ssbnnode.getProbNode().getName());
+		Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(cacheName(ssbnnode));
 		if (cache == null) {
 			cache = new TreeMap<>(this.getCacheParentsComparator());
-			this.getNameToParentProbValuesCache().put(ssbnnode.getProbNode().getName(), cache);
+			this.getNameToParentProbValuesCache().put(cacheName(ssbnnode), cache);
 		}
 		// fill cache
 		cache.put((List)ssbnnode.getParents(), cpt);
+	}
+
+	/**
+	 * The same parents can stand for other variables of the MFrag when a finding changes, or in another case of an unknown link (#4183): the wind at A2
+	 * is Windy(a) or Windy(b). The table is another one then.
+	 *
+	 * @return the node's name with what its MFrag calls the arguments of its parents
+	 */
+	private static String cacheName(SSBNNode node) {
+		StringBuilder name = new StringBuilder(node.getProbNode().getName());
+		for (SSBNNode parent : node.getParents()) {
+			name.append('|');
+			java.util.Set<String> namings = new java.util.TreeSet<String>(); // in any order
+			List<List<OVInstance>> all = new ArrayList<List<OVInstance>>(parent.getAllArgumentsForMFrag(node.getResident().getMFrag()));
+			if (parent.getArgumentsForMFrag(node.getResident().getMFrag()) != null) {
+				all.add(parent.getArgumentsForMFrag(node.getResident().getMFrag()));
+			}
+			for (List<OVInstance> naming : all) {
+				StringBuilder one = new StringBuilder();
+				for (OVInstance argument : naming) {
+					one.append(argument.getOv() == null ? null : argument.getOv().getName()).append(',');
+				}
+				namings.add(one.toString());
+			}
+			name.append(namings);
+		}
+		return name.toString();
 	}
 
 	/**
@@ -1125,7 +1152,7 @@ public class Compiler implements ICompiler {
 	 */
 	protected IProbabilityFunction getCachedLPD(SSBNNode ssbnnode) {
 		try {
-			Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(ssbnnode.getProbNode().getName());
+			Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(cacheName(ssbnnode));
 			if (cache != null) {
 				// cached value
 				IProbabilityFunction cachedLPD = cache.get(ssbnnode.getParents());

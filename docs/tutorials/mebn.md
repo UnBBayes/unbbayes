@@ -148,9 +148,9 @@ The danger is *Un*acceptable with 74.43 % (column **Situation 1** below). The ha
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
 (90.81 %), and nothing is known about the class of ST3 (48.23 %). ST1 is a freighter (5 %).
 
-!!! note "Two messages about StarshipZone"
-    From MEBN 1.26.0 the answer comes with two messages, because the situation doesn't say in which zone our own ship ST0 is. The answer is right.
-    [When nobody knows a link](../user-guide/mebn-unknown-links.md) explains them.
+!!! note "A message about StarshipZone"
+    From MEBN 1.26.0 the answer comes with a message, because the situation doesn't say in which zone our own ship ST0 is. Every zone then counts.
+    [When nobody knows a link](../user-guide/mebn-unknown-links.md) explains it.
 
 !!! note "74.51 % or 74.58 % instead of 74.43 %?"
     You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
@@ -279,7 +279,7 @@ Bayesian network.
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.73 % | 74.43 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.45 % | 74.43 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8

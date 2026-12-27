@@ -529,7 +529,7 @@ public class Lpd2CompilerTest extends ScriptTestModel {
 	@Test
 	public void warningsAndErrorsOfAQuestion() throws Exception {
 		Question question = new Question("ZoneMD", "Z0", "T1");
-		String script = "lpd2 case { any { st : st = ST99 and CloakMode(st) } -> { High: 1 }; else -> { Low: 1 } }";
+		String script = "lpd2 case { any { st : st = ST99 and CloakMode(st) } -> { High: 1 }; else -> { Low: .6, rest } }"; // the file observed High for Z1
 		List<String> warnings = aboutTables(ask("ZoneMD", script, null, question));
 		assertEquals(warnings.toString(), 1, warnings.size());
 		assertTrue(warnings.get(0), warnings.get(0).contains("the model has no entity 'ST99' of the type 'Starship', so 'st' is never 'ST99' here."));

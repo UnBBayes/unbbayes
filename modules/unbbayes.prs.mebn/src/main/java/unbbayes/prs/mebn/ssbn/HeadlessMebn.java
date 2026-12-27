@@ -1020,6 +1020,8 @@ public final class HeadlessMebn {
 				callText.append(f.node).append('(').append(String.join(",", f.arguments)).append(")=").append(f.state).append('\n');
 			}
 		}
+		// the model keeps the networks that were made from it, to be saved with it; this call's own one would only fill the memory (#4183)
+		java.util.Set<SSBN> networksBefore = new java.util.HashSet<SSBN>(mebn.getGeneratedSSBNs());
 		String findingsHash = sha256(callText.toString().getBytes(StandardCharsets.UTF_8));
 		MEBNQueryService service = new MEBNQueryService();
 		List<Query> queries = new ArrayList<Query>();
@@ -1152,6 +1154,7 @@ public final class HeadlessMebn {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
 				}
+				mebn.getGeneratedSSBNs().retainAll(networksBefore);
 				snapshot.restore();
 			}
 		}

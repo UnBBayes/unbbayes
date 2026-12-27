@@ -102,7 +102,7 @@ public final class CountingChains {
 			if (NumberNetwork.usesNumbers(node)) {
 				continue; // a number has no states to count (#2595)
 			}
-			if (node.getParents().isEmpty() || mode == Mode.OVER_BUDGET && SSBNTableBudget.cells(node) <= budget) {
+			if (node.getSearch() != null || node.getParents().isEmpty() || mode == Mode.OVER_BUDGET && SSBNTableBudget.cells(node) <= budget) {
 				continue;
 			}
 			ssbn.stopIfCancelled();

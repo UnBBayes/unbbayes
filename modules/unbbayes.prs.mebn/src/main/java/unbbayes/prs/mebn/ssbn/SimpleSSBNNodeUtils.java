@@ -273,6 +273,14 @@ public class SimpleSSBNNodeUtils {
 				continue;
 			}
 			
+			if (simple.getSearch() != null) {
+				if (!simple.isWithoutInfluence()) { // else its table is uniform and needs no parents
+					simple.getSearch().build(ssbnNode, correspondencyMap);
+					ssbnNode.setSearch(simple.getSearch());
+				}
+				continue;
+			}
+			
 			for(SimpleSSBNNode parent: simple.getParents()){
 				SSBNNode parentSSBNNode = correspondencyMap.get(parent); 
 				if (parent.getResidentNode().getNumber() != null) {

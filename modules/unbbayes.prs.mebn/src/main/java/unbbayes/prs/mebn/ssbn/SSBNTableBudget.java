@@ -159,6 +159,9 @@ public final class SSBNTableBudget {
 
 	/** @return the cells of a node's full table, with its context parents; {@link Long#MAX_VALUE} when they don't fit in a long */
 	static long cells(SimpleSSBNNode node) {
+		if (node.getSearch() != null) {
+			return node.isWithoutInfluence() ? states(node) : node.getSearch().cells(node);
+		}
 		long cells = states(node);
 		for (SimpleSSBNNode parent : node.getParents()) {
 			cells = saturatedProduct(cells, states(parent));

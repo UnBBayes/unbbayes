@@ -220,7 +220,7 @@
     1,
     0
    ],
-   "ssbnNodes": 8,
+   "ssbnNodes": 11,
    "states": [
     "High",
     "Low",
@@ -238,7 +238,7 @@
     0.43528873,
     0.22701396
    ],
-   "ssbnNodes": 9,
+   "ssbnNodes": 12,
    "states": [
     "High",
     "Low",

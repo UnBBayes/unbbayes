@@ -156,7 +156,7 @@ public class CPTForSSBNNodeGenerator {
 		
 		ssbnNode.changeArgumentsToResidentMFrag(); 
 		
-		if (ssbnNode.getLinkCases() == null) { // else each case has its own names for them
+		if (ssbnNode.getLinkCases() == null && ssbnNode.getSearch() == null) { // else each case has its own names for them
 			for(SSBNNode parent: ssbnNode.getParents()){
 				parent.turnArgumentsForMFrag(ssbnNode.getResident().getMFrag());
 			}
@@ -184,6 +184,21 @@ public class CPTForSSBNNodeGenerator {
 		
 		if (ssbnNode.getLinkCases() != null) {
 			generateCPTForLinks(ssbnNode);
+			return;
+		}
+		if (ssbnNode.getSearch() != null) {
+			Set<LpdTableWarning> warnings = new LinkedHashSet<LpdTableWarning>();
+			ssbnNode.getSearch().fill(parents -> {
+				SSBNNode part = SSBNNode.getInstance(ssbnNode.getResident());
+				PotentialTable table = part(ssbnNode, parents, part);
+				warnings.addAll(part.getTableWarnings());
+				return table;
+			}, () -> {
+				if (cancelled != null && cancelled.getAsBoolean()) {
+					throw new QueryCancelledException();
+				}
+			});
+			ssbnNode.setTableWarnings(new ArrayList<LpdTableWarning>(warnings));
 			return;
 		}
 		if(ssbnNode.isPermanent()){
@@ -301,6 +316,9 @@ public class CPTForSSBNNodeGenerator {
 			}
 			return compiler.generateCPT(part);
 		} catch (unbbayes.prs.mebn.exception.ScriptException e) {
+			if (links.toString().isEmpty()) {
+				throw e; // a search doesn't say which links it was (#4183)
+			}
 			throw new unbbayes.prs.mebn.exception.ScriptException(NumberNetwork.text("InLinkCase", links, e.getMessage()));
 		} finally {
 			if (compiler instanceof Compiler) {

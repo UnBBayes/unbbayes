@@ -97,11 +97,11 @@
    "args": ["ST1"],
    "node": "ItExists",
    "marginals": [
-    0.7766667,
-    0.22333333,
+    0.7153842,
+    0.28461587,
     0
    ],
-   "ssbnNodes": 8,
+   "ssbnNodes": 12,
    "states": [
     "false",
     "true",
@@ -229,13 +229,13 @@
    "args": ["Z1"],
    "node": "ZoneEShips",
    "marginals": [
-    1,
-    0,
-    0,
-    0,
-    0
+    0.9447594,
+    0.022518523,
+    0.016959263,
+    0.009816669,
+    0.0059462977
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 5,
    "states": [
     "C0",
     "C1",
@@ -255,7 +255,7 @@
     1,
     0
    ],
-   "ssbnNodes": 8,
+   "ssbnNodes": 14,
    "states": [
     "High",
     "Low",
@@ -269,11 +269,11 @@
    ],
    "node": "ZoneMD",
    "marginals": [
-    0.44759527,
-    0.24720305,
-    0.30520177
+    0.44759518,
+    0.24720302,
+    0.3052017
    ],
-   "ssbnNodes": 9,
+   "ssbnNodes": 15,
    "states": [
     "High",
     "Low",
@@ -333,13 +333,13 @@
    "args": ["Z1"],
    "node": "ZoneFShips",
    "marginals": [
-    1,
-    0,
-    0,
-    0,
-    0
+    0.93561125,
+    0.026916673,
+    0.019897228,
+    0.011716669,
+    0.0058583347
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 5,
    "states": [
     "C0",
     "C1",
