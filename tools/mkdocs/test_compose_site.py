@@ -379,6 +379,24 @@ class CheckLiveTest(unittest.TestCase):
             finally:
                 check_live.fetch = orig
 
+    def test_the_list_of_plug_ins(self):
+        """#4065: a list that never arrived, or an older one, fails; without a list, nothing is asked for."""
+        built, asked = '{"format": 1, "plugins": {"ação": {}}}\n', []
+        orig = check_live.fetch
+        self.addCleanup(setattr, check_live, "fetch", orig)
+        with tempfile.TemporaryDirectory() as t:
+            Path(t, "docs").mkdir()
+            Path(t, "site").mkdir()
+            check_live.fetch = lambda url: asked.append(url) or (404, "")
+            self.assertEqual({}, check_live.check(t, "https://x.org/u/", 0))
+            self.assertEqual([], asked)
+            Path(t, "site", "plugins.json").write_text(built, encoding="utf-8")
+            for answer, ok in (((200, built), True), ((200, '{"format": 1}'), False), ((404, ""), False)):
+                check_live.fetch = lambda url, answer=answer: answer
+                result = check_live.check(t, "https://x.org/u/", 0)
+                self.assertEqual({"plugins.json"}, set(result))
+                self.assertEqual((ok, "https://x.org/u/plugins.json"), (result["plugins.json"][0], result["plugins.json"][2]))
+
     def test_pages_to_check_skips_the_frozen_archives(self):
         with tempfile.TemporaryDirectory() as t:
             for rel in ("docs/a.md", "docs/wiki/w.md", "docs/project/sourceforge/bugs/1.md", "docs/project/p.md"):

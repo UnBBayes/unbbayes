@@ -235,7 +235,7 @@ jobs:
           status=0
           python3 tools/release/release_checks.py tree --target "$TARGET" --repo "$GITHUB_REPOSITORY" || status=1
           # side by side: one after the other they take twice as long
-          names=(release_checks set_versions notes_check fragments); pids=()
+          names=(release_checks set_versions notes_check fragments plugin_list); pids=()
           for name in "${names[@]}"; do
             python3 -m unittest discover tools/release -p "test_$name.py" > "$RUNNER_TEMP/$name.log" 2>&1 & pids+=($!)
           done

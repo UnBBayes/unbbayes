@@ -100,7 +100,7 @@ plugins-v4.49.0-p1 (#2163), and nothing failed.
 2. `mkdocs build --strict` builds it, and the deploy job publishes it.
 3. `tools/mkdocs/check_live.py` fetches every page (without the SourceForge and wiki archives) from the live site and
    compares its main text and stamp with the page just built, retrying for 15 minutes while GitHub Pages' cache
-   expires. A page that regressed, is missing, or never got the deploy fails the run.
+   expires. It also compares the list of plug-ins (below). A page that regressed, is missing, or never got the deploy fails the run.
 4. A separate job fails when the release that started the run is a final release that the manifest does not name yet.
 
 **When it runs:** after every Docs run for a published release, whatever its result (a cancelled release run still gets
@@ -114,6 +114,17 @@ deploy (#3129).
 through a pull request to `main` (a core or docs release changes `site.tag`). If the pages were written after the
 product's tag was cut, name the docs release that carries them (the web pages name `docs-v4.49.0.3`). A product page
 that is new must already be in the `site` tag's nav, or the strict build fails.
+
+**The list of plug-ins (#4065):** UnBBayes 5 reads the published plug-ins at `https://unbbayes.org/unbbayes/plugins.json`. It is
+`plugin-pages/published.json` on `main`, and Docs site puts it there.
+
+- **After the pull request with a new list is merged, run Docs site by hand** (Actions → Docs site → Run workflow). The merge
+  alone publishes nothing.
+- **A manual run of Docs with `tag` set takes the list away for some minutes:** that tag's own tree has no list. The Docs site run that
+  follows puts it back. If that run fails, start it again, because until then UnBBayes can't read the list.
+- **There is no list before the plug-ins for UnBBayes 5 are released.** Until then nothing is at the address, and nothing is checked.
+
+What the list says, and how to make it: [`plugin-pages/README.md`](https://github.com/UnBBayes/unbbayes/blob/main/plugin-pages/README.md).
 
 **A product that isn't released yet** (#2722): its pages can be on `main`, and in a core or docs release, before the
 product's tag has them. Give its manifest entry `"unreleased": true`. Its `tag` can be an earlier release of the product.

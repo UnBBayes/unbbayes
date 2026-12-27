@@ -528,6 +528,12 @@ class WindowTabs extends JPanel {
 
 	// ---- the tabs
 
+	/** @return where the frame's tab stands in the row, from 0; a frame without a tab comes after all of them */
+	int positionOf(JInternalFrame frame) {
+		Tab tab = tabOf(frame);
+		return tab == null ? Integer.MAX_VALUE : tabs.indexOf(tab);
+	}
+
 	private Tab tabOf(JInternalFrame frame) {
 		for (Tab tab : tabs) {
 			if (tab.frame == frame) {

@@ -15,6 +15,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.distributions.samples.SampleUtils;
 
@@ -66,6 +67,11 @@ public class ADGBayesianNetworkFactory {
 			}
 		}
 		
+		// a node may come without numbers, which means that every state has the same probability; compiling refuses zeros (UnBBayes#4250)
+		for (Node node : bn.getNodes()) {
+			new NormalizeTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+		}
+
 		JunctionTreeAlgorithm junctTree = new JunctionTreeAlgorithm(bn);
 		try {
 			junctTree.run();

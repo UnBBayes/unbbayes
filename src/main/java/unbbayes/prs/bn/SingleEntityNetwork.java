@@ -1283,26 +1283,13 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 
 	/**
 	 * Sub-method of {@link #verifyConsistency()}.
-	 * This method verifies consistency of conditional probabilistic tables.
+	 * Refuses a table with a column that is not a distribution, and takes rounding away from the others.
 	 * @deprecated use {@link JunctionTreeAlgorithm#verifyPotentialTables(unbbayes.prs.Graph)} instead
 	 */
 	protected void verifyPotentialTables() throws Exception {
-		ProbabilisticTable auxTabPot;
-		int c;
-		Node auxNo;
-		ProbabilisticNode auxVP;
-	
-		int sizeNos = nodeList.size();
-		for (c = 0; c < sizeNos; c++) {
-			auxNo = nodeList.get(c);
-			if (auxNo.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-				auxVP = (ProbabilisticNode) auxNo;
-				auxTabPot = (ProbabilisticTable) auxVP.getProbabilityFunction();
-				auxTabPot.verifyConsistency();
-			}
-		}
+		TableCheck.prepare(this); // the numbers of JunctionTreeAlgorithm.run(), for a rounded column too (#4250)
 	}
-	
+
 	/**
 	 * Sub method of {@link #verifyConsistency()}.
 	 * This method asserts no utility nodes have children.

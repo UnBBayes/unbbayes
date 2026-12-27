@@ -85,6 +85,24 @@ final class JointInstanceCheck {
 		}
 	}
 
+	/**
+	 * Like {@link #instances}, but it always has an answer: if the few tests don't settle it, each individual gets its own. That is slow with
+	 * hundreds of individuals, so it is for rare questions (#3856).
+	 * @param expression not a named class: HermiT answers for that from a list that can be wrong ({@link EntailedFacts})
+	 */
+	static Set<OWLNamedIndividual> tested(OWLClassExpression expression, OWLReasoner reasoner) {
+		Set<OWLNamedIndividual> ret = instances(expression, reasoner);
+		if (ret == null) {
+			ret = new LinkedHashSet<OWLNamedIndividual>();
+			for (OWLNamedIndividual individual : reasoner.getInstances(factory(reasoner).getOWLThing(), false).getFlattened()) {
+				if (areInstances(Collections.singleton(individual), expression, reasoner)) {
+					ret.add(individual);
+				}
+			}
+		}
+		return ret;
+	}
+
 	private static OWLDataFactory factory(OWLReasoner reasoner) {
 		return reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory();
 	}
