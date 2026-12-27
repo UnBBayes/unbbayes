@@ -6,13 +6,16 @@ import java.awt.event.ActionListener;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 
@@ -37,11 +40,11 @@ import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
-import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
@@ -98,8 +101,54 @@ public class SENController {
 		return inferenceAlgorithm;
 	}
 
+	/**
+	 * If the network is compiled and the new algorithm means something else by the numbers of uncertain evidence, those that were
+	 * entered are taken back first, and a message names their nodes (#4289). The other evidence stays.
+	 */
 	public void setInferenceAlgorithm(IInferenceAlgorithm inferenceAlgorithm) {
+		boolean newProbabilities = inferenceAlgorithm != null && inferenceAlgorithm.takesNewProbabilities();
+		if (tookNewProbabilities != null && tookNewProbabilities != newProbabilities && screen != null && screen.isCompiled()) {
+			takeBackUncertainEvidence(newProbabilities);
+			tookNewProbabilities = newProbabilities;
+		}
 		this.inferenceAlgorithm = inferenceAlgorithm;
+	}
+
+	/**
+	 * What the numbers of uncertain evidence have meant since the network was compiled here; null before that. The algorithm can't be
+	 * asked later: the options change the object that is in use, before they set it.
+	 */
+	private Boolean tookNewProbabilities;
+
+	/** Takes the uncertain evidence back, and calculates the rest again with the algorithm that is still set. */
+	private void takeBackUncertainEvidence(boolean newProbabilities) {
+		Collection<INode> added = singleEntityNetwork instanceof ProbabilisticNetwork
+				? new JunctionTreeAlgorithm((ProbabilisticNetwork) singleEntityNetwork).getVirtualNodesToCliquesAndSeparatorsMap().keySet()
+				: Collections.<INode>emptySet();
+		Set<Node> uncertain = new LinkedHashSet<Node>();
+		Map<TreeVariable, Observation> states = new LinkedHashMap<TreeVariable, Observation>();
+		for (Node node : singleEntityNetwork.getNodes()) {
+			if (added.contains(node)) {
+				uncertain.add((Node) node.getParentNodes().get(0)); // once propagated, the numbers are in the added node
+			} else if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()) {
+				TreeVariable variable = (TreeVariable) node;
+				if (variable.hasLikelihood() || variable.getVectorFinding() != null) {
+					uncertain.add(node);
+				} else {
+					states.put(variable, variable.isNegativeFinding() ? Observation.isNot(variable.getEvidence())
+							: Observation.is(variable.getEvidence()));
+				}
+			}
+		}
+		if (uncertain.isEmpty()) {
+			return;
+		}
+		getInferenceAlgorithm().reset();
+		states.forEach((node, state) -> state.enterInto(node));
+		propagate();
+		String message = MessageFormat.format(resource.getString(newProbabilities ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack"),
+				names(new ArrayList<Node>(uncertain)));
+		SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
 	}
 
 	/** Shows an error message to the user. */
@@ -109,12 +158,26 @@ public class SENController {
 		 * @param message the message
 		 */
 		void showError(String title, String message);
+
+		/**
+		 * Tells the user something that isn't an error (#4289). A reporter that doesn't tell the two apart shows it as one.
+		 * @param title title of the message
+		 * @param message the message
+		 */
+		default void showInformation(String title, String message) {
+			showError(title, message);
+		}
 	}
 
 	/** Shows the error in a modal {@link JOptionPane}. */
 	public static final ErrorReporter DIALOG_ERROR_REPORTER = new ErrorReporter() {
 		public void showError(String title, String message) {
 			JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE);
+		}
+
+		@Override
+		public void showInformation(String title, String message) {
+			JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE);
 		}
 	};
 
@@ -611,7 +674,7 @@ public class SENController {
 		List<Node> unclear = new ArrayList<Node>();
 		int entered = 0;
 		boolean takesLikelihoods = getInferenceAlgorithm() instanceof JunctionTreeAlgorithm
-				&& !(((JunctionTreeAlgorithm) getInferenceAlgorithm()).getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor);
+				&& !getInferenceAlgorithm().takesNewProbabilities();
 		for (Node node : evidence.getNodes()) {
 			if (!evidence.fits(node, singleEntityNetwork)) {
 				gone.add(node);
@@ -1062,6 +1125,7 @@ public class SENController {
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
 		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 		this.getInferenceAlgorithm().run();
+		tookNewProbabilities = getInferenceAlgorithm().takesNewProbabilities();
 		answer.compiled(singleEntityNetwork);
 	}
 
