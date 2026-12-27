@@ -100,17 +100,26 @@ public class DatabaseConfiguration {
 	 * @throws IOException if it cannot be found
 	 */
 	static File findPluginConfigurationFile() throws IOException {
+		return findPluginFile(CONFIGURATION_FILE_NAME);
+	}
+
+	/**
+	 * @param name the name of a file that the plug-in ships in its folder
+	 * @return the file, in the plug-in's folder, wherever UnBBayes was started (see the class description)
+	 * @throws IOException if it cannot be found
+	 */
+	static File findPluginFile(String name) throws IOException {
 		File jarFolder = codeSourceFolder();
-		if (jarFolder != null && new File(jarFolder, CONFIGURATION_FILE_NAME).isFile()) {
-			return new File(jarFolder, CONFIGURATION_FILE_NAME);
+		if (jarFolder != null && new File(jarFolder, name).isFile()) {
+			return new File(jarFolder, name);
 		}
 		File pluginsDirectory = UnBBayesPluginContextHolder.newInstance().getPluginsDirectory();
 		File pluginDirectory = findPluginDirectory(pluginsDirectory);
 		if (pluginDirectory == null) {
 			throw new IOException("MLN plug-in folder not found in " + pluginsDirectory
-					+ ": can't find " + CONFIGURATION_FILE_NAME);
+					+ ": can't find " + name);
 		}
-		return new File(pluginDirectory, CONFIGURATION_FILE_NAME);
+		return new File(pluginDirectory, name);
 	}
 
 	/**

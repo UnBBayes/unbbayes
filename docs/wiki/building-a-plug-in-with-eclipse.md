@@ -28,7 +28,7 @@ This page will guide users (developers) about how to get the source code of a pl
 command line and from any IDE that opens Maven projects.
 Examples in this page will be about the UnBBayes-MEBN plug-in (`unbbayes.prs.mebn`).
 
-You need [Git](https://git-scm.com/), a JDK 8 or later and Maven 3 (the same as for
+You need [Git](https://git-scm.com/), a JDK 21 or later and Maven 3 (the same as for
 [building the core](../get-started/install.md#option-b-build-from-the-source-code)).
 
 !!! note "The plug-ins are in this repository after PR #144"

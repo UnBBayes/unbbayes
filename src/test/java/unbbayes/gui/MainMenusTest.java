@@ -181,7 +181,7 @@ public class MainMenusTest {
 			frame.getNewMenu().removeAll(); // this build may have plug-ins
 			frame.updatePluginMenuVisibility();
 			assertEquals(words("fileNewNetwork", "barOpen", "fileOpenExample", "fileOpenFromGallery", "fileGetAllGallery",
-					"fileOpenRecent", "-", "saveItem", "fileSaveAs", "-", "exitItem"), texts(file));
+					"fileOpenRecent", "-", "saveItem", "fileSaveAs", "-", "filePrint", "filePicture", "-", "exitItem"), texts(file));
 			Set<Integer> letters = new LinkedHashSet<Integer>();
 			for (Component entry : file.getMenuComponents()) {
 				if (entry instanceof JMenuItem) {
@@ -315,7 +315,7 @@ public class MainMenusTest {
 			for (KeyStroke key : shortcutsOfToday()) {
 				assertTrue(key + " in today's menus", before.contains("menu " + key));
 			}
-			// propagate (until #2998 prints with it), reset, and take the evidence of a node back
+			// propagate, reset, and take the evidence of a node back
 			for (KeyStroke key : new KeyStroke[] { Shortcuts.menuKey(KeyEvent.VK_P), Shortcuts.menuKey(KeyEvent.VK_R),
 					Shortcuts.menuKey(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK) }) {
 				assertTrue(key + " in today's compiled network", before.contains("beliefs " + key));
@@ -323,9 +323,14 @@ public class MainMenusTest {
 			for (int key : new int[] { KeyEvent.VK_F, KeyEvent.VK_L }) { // search and filter the nodes
 				assertTrue(Shortcuts.menuKey(key) + " on today's canvas", before.contains("canvas " + Shortcuts.menuKey(key)));
 			}
+			// the page's one exception: this key prints now, and another one propagates (#2998)
+			KeyStroke print = Shortcuts.menuKey(KeyEvent.VK_P);
+			assertTrue(now.contains("menu " + print));
+			assertFalse("it would propagate instead of printing", now.contains("beliefs " + print));
+			assertTrue(now.contains("beliefs " + Shortcuts.menuKey(KeyEvent.VK_ENTER)));
 			Set<String> missing = new TreeSet<String>(before);
 			missing.removeAll(now);
-			assertEquals(new TreeSet<String>(), missing);
+			assertEquals(new TreeSet<String>(Arrays.asList("beliefs " + print)), missing);
 		});
 	}
 
