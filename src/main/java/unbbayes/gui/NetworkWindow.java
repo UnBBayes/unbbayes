@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
 
+import javax.swing.Timer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
@@ -196,6 +197,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
 				: new JScrollPane(graphViewport);
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			fitWhenOpened();
+		}
 		status = new JLabel(resource.getString("statusReadyLabel"));
 		bCompiled = false;
 		
@@ -808,6 +812,35 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** True once {@link #closeToInput(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
+
+	/**
+	 * Shows the whole network once the canvas has its size, never above 100% (#2985). A window gets its size in several steps
+	 * while it opens, so it fits at each of them, until the size has stayed the same for a moment or somebody zooms.
+	 */
+	private void fitWhenOpened() {
+		final double[] fitted = { graphPane.getZoom() };
+		final ComponentAdapter fit = new ComponentAdapter() {
+			private final Timer end = new Timer(FITS_FOR, e -> jspGraph.removeComponentListener(this));
+
+			@Override
+			public void componentResized(ComponentEvent e) {
+				if (graphPane.getZoom() != fitted[0]) {
+					jspGraph.removeComponentListener(this);
+					return;
+				}
+				if (jspGraph.isShowing() && graphPane.getContentBounds() != null) {
+					graphPane.zoomToFit(1);
+					fitted[0] = graphPane.getZoom();
+				}
+				end.setRepeats(false);
+				end.restart();
+			}
+		};
+		jspGraph.addComponentListener(fit);
+	}
+
+	/** For how long after its last change of size a window that opens still fits its network. In milliseconds. */
+	private static final int FITS_FOR = 300;
 
 	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
 	void markUnchanged() {

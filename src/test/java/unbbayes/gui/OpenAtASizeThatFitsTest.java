@@ -1,0 +1,128 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.io.File;
+
+import javax.swing.JFrame;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.controller.MainController;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/** In the new window of Core 5.0 a network opens at a size that fits the window, never above 100% (#2985). */
+public class OpenAtASizeThatFitsTest {
+
+	private UnBBayesFrame frame;
+	private NetworkWindow window;
+	private String styleBefore;
+
+	@Before
+	public void setUp() {
+		assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		styleBefore = System.getProperty(WindowStyle.PROPERTY);
+	}
+
+	@After
+	public void tearDown() throws Throwable {
+		if (GraphicsEnvironment.isHeadless()) {
+			return;
+		}
+		if (styleBefore == null) {
+			System.clearProperty(WindowStyle.PROPERTY);
+		} else {
+			System.setProperty(WindowStyle.PROPERTY, styleBefore);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			if (frame != null) {
+				frame.dispose();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	/** @param spread how many times further apart than in the file the nodes are */
+	private void open(String style, int spread) throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, style);
+		EdtTestSupport.runOnEdt(() -> {
+			frame = new MainController().getScreen();
+			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			frame.setSize(1100, 800);
+			ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO()
+					.load(new File(getClass().getResource("/testCases/asia.net").toURI()));
+			for (Node node : net.getNodes()) {
+				node.setPosition(node.getPosition().getX() * spread, node.getPosition().getY() * spread);
+			}
+			window = new NetworkWindow(net);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.setVisible(true);
+			frame.validate();
+		});
+		for (int i = 0; i < 5; i++) { // the window gets its size in several steps
+			EdtTestSupport.settle();
+		}
+	}
+
+	private Rectangle networkInView() {
+		GraphPane canvas = window.getGraphPane();
+		Rectangle content = canvas.getContentBounds();
+		double zoom = canvas.getZoom();
+		Rectangle scaled = new Rectangle((int) (content.x * zoom), (int) (content.y * zoom), (int) (content.width * zoom),
+				(int) (content.height * zoom));
+		return SwingUtilities.convertRectangle(canvas, scaled, window.getJspGraph().getViewport());
+	}
+
+	private void assertAllInView() {
+		JViewport view = window.getJspGraph().getViewport();
+		assertTrue(networkInView() + " in " + view.getSize(),
+				new Rectangle(view.getSize()).contains(networkInView()));
+	}
+
+	@Test
+	public void aLargeNetworkIsMadeSmaller() throws Throwable {
+		open("new", 8);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("" + window.getGraphPane().getZoom(), window.getGraphPane().getZoom() < 1);
+			assertAllInView();
+			assertFalse("nothing changes in the network", window.hasUnsavedChanges());
+		});
+	}
+
+	@Test
+	public void aSmallNetworkStaysAt100Percent() throws Throwable {
+		open("new", 1);
+		EdtTestSupport.runOnEdt(() -> assertEquals(1, window.getGraphPane().getZoom(), 0));
+	}
+
+	/** Once it is open, the zoom is the user's. */
+	@Test
+	public void aLaterChangeOfSizeKeepsTheUsersZoom() throws Throwable {
+		open("new", 8);
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().setZoom(0.9);
+			frame.setSize(900, 700);
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(0.9, window.getGraphPane().getZoom(), 0));
+	}
+
+	@Test
+	public void theClassicWindowDoesNotChange() throws Throwable {
+		open("classic", 8);
+		EdtTestSupport.runOnEdt(() -> assertEquals(1, window.getGraphPane().getZoom(), 0));
+	}
+}
