@@ -4,18 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-import org.junit.Assume;
-import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.controller.SENController;
@@ -27,27 +22,34 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm;
 import unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm;
+import unbbayes.prs.bn.resources.BnResources;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /** What the network window shows for findings that can't all be true, with each algorithm of the plug-in (issue #4239). */
 public class ContradictingFindingsWindowTest {
 
-	@Before
-	public void needsADisplay() {
-		Assume.assumeFalse(GraphicsEnvironment.isHeadless());
-	}
-
-	/** Propagates, and closes the message that it may show at once: the message holds up the event thread. */
-	private static void propagate(SENController controller, List<String> messages) {
+	/**
+	 * Propagates, and closes the message that this may open, which would hold up the event thread.
+	 * @return whether the window says that it shows the probabilities without findings
+	 */
+	private static boolean isRefused(NetworkWindow window) {
 		SwingUtilities.invokeLater(() -> {
 			for (Window each : Window.getWindows()) {
 				if (each instanceof JDialog && each.isShowing() && ((JDialog) each).getContentPane().getComponent(0) instanceof JOptionPane) {
-					messages.add("" + ((JOptionPane) ((JDialog) each).getContentPane().getComponent(0)).getMessage());
 					each.dispose();
 				}
 			}
 		});
-		controller.propagate();
+		window.getStatus().setText("");
+		String expected = ResourceController.newInstance().getBundle(BnResources.class.getName()).getString("statusWithoutFindings");
+		try {
+			window.getController().getSENController().propagate();
+		} catch (UnsupportedOperationException e) {
+			// without a display, the message itself can't open; the status line was written before
+			assertEquals(expected, window.getStatus().getText());
+		}
+		return expected.equals(window.getStatus().getText());
 	}
 
 	/** In this network, heavy lung cancer without "tuberculosis or cancer" is impossible. */
@@ -57,7 +59,6 @@ public class ContradictingFindingsWindowTest {
 					.load(new File(ContradictingFindingsWindowTest.class.getResource("/ChestClinic2.net").toURI()));
 			NetworkWindow window = new NetworkWindow(net);
 			SENController controller = window.getController().getSENController();
-			List<String> messages = new ArrayList<String>();
 			controller.setInferenceAlgorithm(algorithm);
 			assertTrue(window.getController().compileNetwork());
 			window.changeToPNCompilationPane();
@@ -69,16 +70,13 @@ public class ContradictingFindingsWindowTest {
 			TreeVariable cancer = (TreeVariable) net.getNode("LungCancer");
 			TreeVariable either = (TreeVariable) net.getNode("TuberculosisOrCancer");
 			cancer.addFinding(2);
-			propagate(controller, messages);
-			assertEquals("[]", messages.toString());
+			assertFalse(isRefused(window));
 			if (algorithm instanceof IEdgeStrengthAlgorithm) {
 				assertFalse("no strengths", ((IEdgeStrengthAlgorithm) algorithm).getAllStrength().isEmpty());
 			}
 
 			either.addFinding(0);
-			propagate(controller, messages);
-			assertEquals(messages.toString(), 1, messages.size());
-			assertTrue(messages.toString(), messages.get(0).contains("can't all be true"));
+			assertTrue(isRefused(window));
 			TreeVariable smoker = (TreeVariable) net.getNode("Smoker");
 			assertTrue("zeros are shown", smoker.getMarginalAt(0) > 0 && smoker.getMarginalAt(1) > 0);
 			if (algorithm instanceof IEdgeStrengthAlgorithm) {
@@ -88,9 +86,7 @@ public class ContradictingFindingsWindowTest {
 			}
 
 			controller.removeEvidence(net.getNode("TuberculosisOrCancer"));
-			assertEquals(messages.toString(), 1, messages.size());
-			propagate(controller, messages);
-			assertEquals(messages.toString(), 1, messages.size());
+			assertFalse(isRefused(window));
 			assertEquals(0, either.getMarginalAt(0), 1e-4);
 			if (algorithm instanceof IEdgeStrengthAlgorithm) {
 				assertFalse("no strengths", ((IEdgeStrengthAlgorithm) algorithm).getAllStrength().isEmpty());
