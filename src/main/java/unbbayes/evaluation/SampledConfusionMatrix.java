@@ -221,6 +221,17 @@ final class SampledConfusionMatrix {
 		return conditions;
 	}
 
+	/** @return the state of each node that was observed in one, without the evidence that leaves more than one state open */
+	static Map<TreeVariable, Integer> getObservedStates(Map<TreeVariable, Condition> conditions) {
+		Map<TreeVariable, Integer> observed = new HashMap<TreeVariable, Integer>();
+		for (Map.Entry<TreeVariable, Condition> each : conditions.entrySet()) {
+			if (!each.getValue().not && each.getValue().likelihood == null) {
+				observed.put(each.getKey(), each.getValue().state);
+			}
+		}
+		return observed;
+	}
+
 	/**
 	 * Adds trials with the same sampled states and weight to the estimate.
 	 * @param trial the sampled state of every node, in the sampler's order, as unsigned bytes

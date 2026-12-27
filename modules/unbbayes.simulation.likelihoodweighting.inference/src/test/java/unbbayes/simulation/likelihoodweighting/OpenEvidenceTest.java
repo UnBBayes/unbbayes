@@ -186,15 +186,21 @@ public class OpenEvidenceTest {
 	/** No state is left, so every sample has the weight 0, and the program says so as for other impossible evidence. */
 	@Test
 	public void impossibleFindingsAreRefused() throws Exception {
-		ProbabilisticNetwork network = network();
-		try {
-			answer(first(network, 1000), network, (a, b, c) -> {
-				b.addFinding(2);
-				c.addFinding(1, true);
-			});
-			fail("P(C = s0 | B = s2) = 0");
-		} catch (IllegalStateException e) {
-			assertEquals(SampleWeights.refusal().getMessage(), e.getMessage());
+		List<Findings> cases = Arrays.asList(
+				(a, b, c) -> c.addLikeliHood(new float[] { 1, 0 }),
+				(a, b, c) -> c.addFinding(1, true));
+		ProbabilisticNetwork network = null;
+		for (Findings findings : cases) {
+			network = network();
+			try {
+				answer(first(network, 1000), network, (a, b, c) -> {
+					b.addFinding(2);
+					findings.enter(a, b, c);
+				});
+				fail("P(C = s0 | B = s2) = 0");
+			} catch (IllegalStateException e) {
+				assertEquals(SampleWeights.refusal().getMessage(), e.getMessage());
+			}
 		}
 		assertTrue(((ProbabilisticNode) network.getNode("C")).isNegativeFinding());
 	}

@@ -11,6 +11,7 @@ import static unbbayes.evaluation.SamplingEvaluationTest.minPrior;
 import static unbbayes.evaluation.SamplingEvaluationTest.quietly;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.Test;
@@ -128,6 +129,20 @@ public class FastLWApproximateEvaluationTest {
 		assertCMEquals("evidence set", exact, approximate.getEvidenceSetCM(), delta);
 		assertEquals("PCC", pcc(exact), approximate.getEvidenceSetPCC(), delta);
 		assertTrue("the first state would show", Math.abs(pcc(exact) - pcc(exactCM(load(ASIA), "L", evidenceNames, "D", 0))) > delta);
+	}
+
+	/** Programs that extend the class still find the observed states, and only these (#4260). */
+	@Test
+	@SuppressWarnings("deprecation")
+	public void testConditionsHoldTheObservedStates() throws Exception {
+		ProbabilisticNetwork net = load(ASIA);
+		TreeVariable observed = (TreeVariable) net.getNode("D");
+		observed.addFinding(1);
+		((TreeVariable) net.getNode("S")).addFinding(0, true);
+		((TreeVariable) net.getNode("X")).addLikeliHood(new float[] { .2f, .9f });
+		FastLWApproximateEvaluation evaluation = new FastLWApproximateEvaluation(1000, 4260L);
+		quietly(() -> evaluation.evaluate(net, list("L"), list("A"), false));
+		assertEquals(Collections.singletonMap(observed, 1), evaluation.conditions);
 	}
 
 	/** Its exact part has no place for numbers that depend on another node, so it says so (#4260). */
