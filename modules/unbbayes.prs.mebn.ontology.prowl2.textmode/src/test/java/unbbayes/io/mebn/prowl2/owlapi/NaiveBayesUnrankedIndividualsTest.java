@@ -31,7 +31,8 @@ import unbbayes.util.Debug;
 
 /**
  * An individual whose findings contradict each other has no probability. {@link NaiveBayesHypothesisManagement} keeps it
- * in the ontology, outside the ranking, and names it. A probability that really is 0 is ranked and removed (#4240).
+ * in the ontology, outside the ranking, and names it. A probability that really is 0 is ranked and removed (#4240). Only
+ * the ranking of the class in the evidence can remove an individual (#4253).
  * <p>
  * In the model, A1 always equals the target and A2 is always its opposite. So A1 = A2 is a contradiction, and A1 = false
  * with A2 = true makes the target's probability a real 0.
@@ -121,6 +122,102 @@ public class NaiveBayesUnrankedIndividualsTest {
 		assertFalse("no file may be written", output.exists());
 	}
 
+	/** The run that stops doesn't touch an old output file, and says that it is old. */
+	@Test
+	public void theOldOutputFileIsCalledOld() throws Exception {
+		input = ontology("", "odd NEO");
+		write("output.owl", "old");
+		try {
+			run(1, 0f, ".*", row("odd", "NEO", CONTRADICTION));
+			fail("The run must stop");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("The file that is there is from an earlier run."));
+		}
+		assertEquals("old", new String(Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8));
+	}
+
+	/** Each class keeps its own best one. The class above doesn't remove the ranked individual of the class below. */
+	@Test
+	public void aClassAboveDoesNotRemoveARankedIndividual() throws Exception {
+		input = ontology(":NEO rdfs:subClassOf :Satellite .", "sat Satellite", "satZero Satellite", "neo NEO", "neoZero NEO");
+		String message = run(1, 0f, ".*", row("sat", "Satellite", SURE), row("satZero", "Satellite", ZERO), row("neo", "NEO", SURE),
+				row("neoZero", "NEO", ZERO));
+		assertEquals(names("sat", "neo"), individuals());
+		assertEquals("", message);
+	}
+
+	/** An individual in two classes is judged only in the one that the evidence names. */
+	@Test
+	public void aSecondClassDoesNotRemoveARankedIndividual() throws Exception {
+		input = ontology(":neo a :MEO .", "neo NEO", "neoZero NEO", "meo MEO");
+		run(1, 0f, ".*", row("neo", "NEO", SURE), row("neoZero", "NEO", ZERO), row("meo", "MEO", SURE));
+		assertEquals(names("neo", "meo"), individuals());
+	}
+
+	/** Nobody in NEO reaches the threshold, so all of them go, and the message names the class. The contradiction stays. */
+	@Test
+	public void aClassBelowTheThresholdBecomesEmpty() throws Exception {
+		input = ontology("", "zero NEO", "zero2 NEO", "m MEO", "m0 MEO", "sat Satellite", "odd Satellite");
+		String message = run(1, 0.5f, "NEO|MEO", row("zero", "NEO", ZERO), row("zero2", "NEO", ZERO), row("m", "MEO", SURE),
+				row("m0", "MEO", ZERO), row("sat", "Satellite", ZERO), row("odd", "Satellite", CONTRADICTION));
+		// Satellite isn't ranked, so its individuals stay, whatever their probability is
+		assertEquals(names("m", "sat", "odd"), individuals());
+		String line = System.lineSeparator();
+		assertTrue(message, message.endsWith("Nobody in these classes reaches the threshold of 0.5, so all their individuals with a "
+				+ "probability were removed:" + line + "  NEO" + line));
+	}
+
+	/** Nobody calculated anything for an individual without evidence: it stays and is named, if its class is ranked. */
+	@Test
+	public void withoutEvidenceItStaysAndIsNamed() throws Exception {
+		input = ontology("", "sure NEO", "zero NEO", "missing NEO", "other MEO");
+		String message = run(1, 0f, "NEO", row("sure", "NEO", SURE), row("zero", "NEO", ZERO));
+		assertEquals(names("sure", "missing", "other"), individuals());
+		String line = System.lineSeparator();
+		assertEquals("Individuals without evidence: 1. Their class is ranked, but the evidence has no row for them. They stay in "
+				+ "the ontology:" + line + "  missing" + line, message);
+	}
+
+	/** Two rows for one individual, a real 0 and a contradiction, in either order: it stays, as the message says. */
+	@Test
+	public void aContradictionInOneOfTwoRowsKeepsIt() throws Exception {
+		input = ontology("", "sure NEO", "two NEO", "sure2 MEO");
+		String zero = row("two", "NEO", ZERO);
+		String contradiction = row("two", "MEO", CONTRADICTION);
+		for (String[] rows : new String[][] { { zero, contradiction }, { contradiction, zero } }) {
+			String message = run(1, 0f, ".*", row("sure", "NEO", SURE), row("sure2", "MEO", SURE), rows[0], rows[1]);
+			assertEquals(names("sure", "sure2", "two"), individuals());
+			assertTrue(message, message.contains("can't all be true:" + System.lineSeparator() + "  two"));
+		}
+	}
+
+	/** An address without a name at its end is shown in full. */
+	@Test
+	public void anIndividualWithoutANameIsShownWithItsAddress() throws Exception {
+		input = ontology("<http://example.org/x/5> a owl:NamedIndividual , :NEO .\n<http://example.org/x/6> a owl:NamedIndividual , :NEO .",
+				"sure NEO");
+		String message = run(1, 0f, ".*", row("sure", "NEO", SURE));
+		String line = System.lineSeparator();
+		assertTrue(message, message.contains("Individuals without evidence: 2."));
+		assertTrue(message, message.endsWith(line + "  http://example.org/x/5" + line + "  http://example.org/x/6" + line));
+	}
+
+	/** There can be thousands without evidence: all of them stay and are counted, and the first 20 are named. */
+	@Test
+	public void onlyTwentyWithoutEvidenceAreNamed() throws Exception {
+		String[] all = new String[23];
+		all[0] = "sure NEO";
+		for (int i = 1; i < all.length; i++) {
+			all[i] = "missing" + (100 + i) + " NEO";
+		}
+		input = ontology("", all);
+		String message = run(1, 0f, ".*", row("sure", "NEO", SURE));
+		assertEquals(23, individuals().size());
+		assertTrue(message, message.contains("Individuals without evidence: 22."));
+		String line = System.lineSeparator();
+		assertTrue(message, message.endsWith(line + "  missing120" + line + "  and 2 more" + line));
+	}
+
 	/** Very improbable findings are no contradiction: the individual has a probability and is ranked by it. */
 	@Test
 	public void improbableFindingsAreRanked() throws Exception {
@@ -180,7 +277,8 @@ public class NaiveBayesUnrankedIndividualsTest {
 			Debug.setDebug(debug);
 			System.setErr(error);
 		}
-		return new String(printed.toByteArray(), StandardCharsets.UTF_8);
+		// OWLAPI's logger prints notes of its own, once, in whichever test comes first
+		return new String(printed.toByteArray(), StandardCharsets.UTF_8).replaceAll("(?m)^SLF4J:.*\\R", "");
 	}
 
 	private static String row(String id, String className, String findings) {
