@@ -766,7 +766,7 @@ public class Janela extends JPanel implements KeyListener{
 						return; 
 					}
 				}
-				} catch (TuffyThrownError | RuntimeException ex) {
+				} catch (TuffyThrownError | RuntimeException | OutOfMemoryError ex) {
 					ex.printStackTrace();
 					showInferError(ex, databaseConfiguration, locale);
 					return;
