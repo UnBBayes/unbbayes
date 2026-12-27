@@ -113,6 +113,6 @@ such a version is there with its texts only.
 
 1. After plug-ins are released, whoever released them runs `make` and opens a pull request with the new `published.json`. The `checks`
    job reads the published ZIPs again and fails if the list says something else.
-2. After the merge, the *Docs site* workflow puts it at the address. It runs after every published release, or by hand.
+2. After the merge, they run the *Docs site* workflow by hand. It puts the list at the address and checks that it arrived.
 
 **The first list comes with the plug-ins for 5.0, on Rommel's go.** Until then `published.json` isn't in this folder, and nothing is at the address.
