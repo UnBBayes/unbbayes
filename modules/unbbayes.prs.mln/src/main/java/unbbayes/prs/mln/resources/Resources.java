@@ -39,6 +39,8 @@ public class Resources extends ListResourceBundle {
 		{ "value", "Value" },
 		{ "inferenceType", "Inference type: " },
 		{ "operationError", "Operation error" },
+		// {0} what went wrong
+		{ "parametersMissing", "The file with the parameters could not be read, so the Parameters tab is empty:\n{0}" },
 		{ "apply", "Apply" },
 		{ "save", "Save" },
 		{ "load", "Load" },

@@ -216,9 +216,10 @@ também tenha câncer, então fumar custa peso.
   uma execução em oito; pessoas que nenhuma fórmula toca não aparecem.
 - [#654](https://github.com/UnBBayes/unbbayes/issues/654): se o Tuffy falhar (por exemplo, uma fórmula que usa
   um predicado não declarado), o UnBBayes fecha. Salve seus outros trabalhos antes de **Inferir**.
-- [#509](https://github.com/UnBBayes/unbbayes/issues/509): se o UnBBayes não for aberto a partir da pasta dele,
-  **Ferramentas > MLN** mostra antes *MLN Plugin Directory not found! Can't find parameters.txt file.* Clique em
-  **OK**: a janela abre mesmo assim, mas a aba **Parâmetros** fica vazia.
+- [#509](https://github.com/UnBBayes/unbbayes/issues/509): no plug-in MLN 1.0.8 e anteriores, se o UnBBayes
+  não for aberto a partir da pasta dele, **Ferramentas > MLN** e **Arquivo > Abrir** mostram antes *MLN Plugin
+  Directory not found! Can't find parameters.txt file.* Clique em **OK**: a janela abre mesmo assim, mas a aba
+  **Parâmetros** fica vazia.
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): versões antigas do plug-in traziam
   `configuration.properties` com uma senha de banco de dados; guarde a sua em `~/.unbbayes/mln.properties`.
 

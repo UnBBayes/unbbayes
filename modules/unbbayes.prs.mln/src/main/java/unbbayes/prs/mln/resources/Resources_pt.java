@@ -35,6 +35,7 @@ public class Resources_pt extends ListResourceBundle {
 		{ "value", "Valor" },
 		{ "inferenceType", "Tipo de inferência: " },
 		{ "operationError", "Erro na operação" },
+		{ "parametersMissing", "Não foi possível ler o arquivo dos parâmetros, então a aba Parâmetros está vazia:\n{0}" },
 		{ "apply", "Aplicar" },
 		{ "save", "Salvar" },
 		{ "load", "Abrir" },
