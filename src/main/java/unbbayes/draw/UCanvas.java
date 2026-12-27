@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -2032,13 +2033,53 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
+		JScrollPane pane = paneWithBarsAsNeeded();
+		if (pane != null) { // none will show, so their room counts too
+			Insets border = pane.getInsets();
+			extent = new Dimension(pane.getWidth() - border.left - border.right, pane.getHeight() - border.top - border.bottom);
+		}
 		applyZoom(Math.min(largest, CanvasZoom.fitZoom(content, extent)), null);
+		if (pane != null) {
+			coverOnly(content, pane);
+			extent = viewport.getExtentSize();
+		}
 		if (viewport != null) {
 			Point origin = canvasOriginInView(viewport);
 			Point wanted = new Point((int) Math.round(content.getCenterX() * zoom) - extent.width / 2 + origin.x,
 					(int) Math.round(content.getCenterY() * zoom) - extent.height / 2 + origin.y);
 			viewport.setViewPosition(CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), extent));
 		}
+	}
+
+	/** Whether fitting leaves no scroll bars, see {@link #setFitWithoutScrollBars(boolean)}. */
+	private boolean fitWithoutScrollBars = false;
+
+	/**
+	 * Lets {@link #zoomToFit()} make the canvas as small as the network, so that a scroll pane with bars only as needed shows
+	 * none (#2985). Off unless a window switches it on.
+	 *
+	 * @param without whether to do so
+	 */
+	public void setFitWithoutScrollBars(boolean without) {
+		this.fitWithoutScrollBars = without;
+	}
+
+	/** @return the scroll pane around this canvas if fitting has to leave it without scroll bars, else null */
+	private JScrollPane paneWithBarsAsNeeded() {
+		if (!fitWithoutScrollBars) {
+			return null;
+		}
+		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		return pane != null && pane.getViewport() == getScrollViewport() ? pane : null;
+	}
+
+	/** Forgets the room the canvas had for an earlier zoom or a larger window, so that it needs no scroll bars for it. */
+	private void coverOnly(Rectangle content, JScrollPane pane) {
+		Dimension network = new Dimension(content.x + content.width, content.y + content.height);
+		setModelPreferredSize(network, network);
+		setSize(toViewSize(network));
+		revalidate();
+		pane.validate();
 	}
 
 	/**
