@@ -2,11 +2,15 @@ package unbbayes.prs.mln;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,6 +21,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import tuffy.parse.CommandOptions;
 import tuffy.util.Config;
 import tuffy.util.UIMan;
 
@@ -76,6 +81,53 @@ public class JanelaInferTest {
 		// Tuffy's answer files go to the temporary folder, not the working folder
 		assertFalse(new File("out.txt.map").exists());
 		assertFalse(new File("out.txt.marginal").exists());
+	}
+
+	/**
+	 * A mistake in any of the three files, or a file that is gone, is a message that names the file and the line, in
+	 * every kind of run; the next Infer works (#654). Tuffy ended the process: then this test's JVM would stop too.
+	 */
+	@Test
+	public void aMistakeIsAMessage() throws Exception {
+		final List<String> messages = new ArrayList<String>();
+		Janela window = new Janela() {
+			@Override
+			void showError(String message, String title) {
+				messages.add(message);
+			}
+		};
+		CommandOptions options = (CommandOptions) get(window, "options");
+		AbstractButton infer = (AbstractButton) get(window, "inferButton");
+		JTextArea answer = (JTextArea) get(window, "jTAInfer");
+		infer.setEnabled(true);
+		String[] names = {"prog.mln", "evidence.db", "query.db"};
+		String[] fields = {"MLNFile", "EvdFile", "QryFile"};
+		String[] mistakes = {"1.0 !Smokes(a1) v Nothing(a1)", "Nobody(Anna)", "Nothing(x)"};
+		for (boolean parts : new boolean[] {true, false}) {
+			options.disablePartition = !parts;
+			for (int wrong = 0; wrong < names.length; wrong++) {
+				for (int i = 0; i < names.length; i++) {
+					set(window, fields[i], new File(SmokeInferenceTest.SAMPLES, names[i]).getPath());
+				}
+				infer.doClick();
+				assertEquals("a good run", Collections.emptyList(), messages);
+				assertEquals(parts, answer.getText().contains("Smokes")); // the other run shows no answer
+				File file = new File(userHome, names[wrong]);
+				String text = new String(Files.readAllBytes(new File(SmokeInferenceTest.SAMPLES, names[wrong]).toPath()));
+				Files.write(file.toPath(), (text + "\n" + mistakes[wrong] + "\n").getBytes());
+				set(window, fields[wrong], file.getPath());
+				infer.doClick();
+				assertEquals(names[wrong], 1, messages.size());
+				String message = messages.remove(0);
+				assertTrue(message, message.contains("unknown predicate name - No") && message.contains("Line #"));
+				assertEquals(message, parts, message.contains(names[wrong] + ": "));
+				assertEquals("no answer of an earlier run", "", answer.getText());
+				Files.delete(file.toPath());
+				infer.doClick();
+				assertEquals("the file is gone", 1, messages.size());
+				assertTrue(messages.get(0), messages.remove(0).contains(names[wrong]));
+			}
+		}
 	}
 
 	private static int count(String text, String part) {
