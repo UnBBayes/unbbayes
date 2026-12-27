@@ -12,7 +12,6 @@ import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JToolBar;
@@ -106,16 +105,8 @@ final class MainToolBar extends WordToolBar {
 	void addThemes(ActionListener light, ActionListener dark, ActionListener system) {
 		IconController icons = IconController.getInstance();
 		JPopupMenu menu = new JPopupMenu();
-		menu.add(item("lightThemeItem", icons.getMetalIcon(), light));
-		menu.add(item("darkThemeItem", icons.getMotifIcon(), dark));
-		menu.add(item("systemThemeItem", icons.getHomeIcon(), system));
+		ThemeItems.addTo(menu, words, light, dark, system);
 		addTool(WordTool.menu(icons.getMetalIcon(), words.getString("barTheme"), menu).shapeOnly());
-	}
-
-	private JMenuItem item(String key, Icon icon, ActionListener action) {
-		JMenuItem item = new JMenuItem(words.getString(key), icon);
-		item.addActionListener(action);
-		return item;
 	}
 
 	void addGuide(ActionListener action) {
