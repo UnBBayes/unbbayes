@@ -135,6 +135,7 @@ public final class PluginExchange {
 		List<PluginCopy> copies = new ArrayList<PluginCopy>(others);
 		copies.addAll(PluginCopy.readUserFolder(plugins.toFile()));
 		PluginSet set = new PluginSet(copies, core);
+		PluginInstaller.putBackWhatWasReady(arriving, disk); // what can't be put back is NOT_READY below
 		Map<String, Failure> failures = new LinkedHashMap<String, Failure>();
 		for (WaitingChange each : waiting) {
 			if (each.getRelease() != null && !each.getRelease().getUnBBayes().allows(core)) {

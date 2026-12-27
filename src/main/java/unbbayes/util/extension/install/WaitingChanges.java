@@ -256,6 +256,7 @@ public final class WaitingChanges {
 	 * @throws IOException if it wasn't saved. The next start then does what was saved before
 	 */
 	public void save() throws IOException {
+		PluginInstaller.putBackWhatWasReady(arriving, disk);
 		Set<String> notReady = changes.values().stream()
 				.filter(each -> each.getRelease() != null && !Files.isRegularFile(getReady(arriving, each.getRelease()).resolve(PluginInstaller.NOTE)))
 				.map(WaitingChange::getKey).collect(Collectors.toSet());

@@ -417,6 +417,35 @@ public class PluginExchangeTest {
 		assertEquals("alone 1.0.0, base 1.0.0, user 1.0.0", folder.installed());
 	}
 
+	/**
+	 * <i>alone</i> 2.0.0 was ready, and was downloaded again. The program stopped after it had moved the old one away, and before the new one
+	 * was in its place. That was long ago, and the clean-up doesn't take it for a leftover.
+	 */
+	@Test
+	public void whatWasReadyIsPutBack() throws Exception {
+		prepareAll();
+		Path arriving = folder.plugins.toPath().resolve(".arriving");
+		Path ready = arriving.resolve("ready/alone-2.0.0");
+		Path old = arriving.resolve("1-2.part.old.part");
+		Files.move(ready, old);
+		assertTrue(old.toFile().setLastModified(1000000000000L));
+
+		Result result = folder.restart(new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				if (from.equals(old)) {
+					throw new FileSystemException(from.toString(), null, "used by another process");
+				}
+				super.move(from, to);
+			}
+		});
+		assertEquals("alone 1.0.0 -> 2.0.0 NOT_READY", notDone(result));
+		assertTrue("its loss was said, and it is still there", Files.exists(old));
+		assertEquals("alone 1.0.0 -> 2.0.0", done(folder.restart()));
+		assertFalse(Files.exists(old));
+		assertEquals(AFTER, folder.installed());
+	}
+
 	/** The user started an older UnBBayes, which can't use what a newer one got ready. */
 	@Test
 	public void anotherUnBBayes() throws Exception {
