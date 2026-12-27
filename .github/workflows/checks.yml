@@ -140,6 +140,14 @@ jobs:
           NO_MKDOCS_2_WARNING: '1'
         run: mkdocs build --strict --site-dir site
 
+      - name: plugin-list
+        # The published list of plug-ins says what the published ZIPs say (#4065). Only a pull request that changes it
+        # reads them.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git diff --quiet HEAD^1 HEAD -- plugin-pages/published.json || python3 tools/release/plugin_list.py check
+
       - name: release-kit
         id: release-kit
         if: ${{ !cancelled() }}
