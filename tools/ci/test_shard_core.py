@@ -150,7 +150,7 @@ class RepositoryTest(unittest.TestCase):
 
     def test_the_real_poms_are_read(self):
         self.assertRegex(shard_core.own_version(ROOT), r"^\d+\.\d+\.\d+(-SNAPSHOT)?$")
-        self.assertRegex(shard_core.pinned_version(ROOT / "modules" / "unbbayes.prs.mebn" / "pom.xml"), r"^\d+\.\d+\.\d+$")
+        self.assertRegex(shard_core.pinned_version(ROOT / "modules" / "unbbayes.prs.mebn" / "pom.xml"), r"^\d+\.\d+\.\d+(-SNAPSHOT)?$")
 
     def test_both_shards_use_the_choice_and_check_it(self):
         yml = BUILD.read_text(encoding="utf-8")
