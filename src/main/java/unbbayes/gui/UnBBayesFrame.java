@@ -1655,6 +1655,7 @@ public class UnBBayesFrame extends JFrame {
 			if (calculating.contains(module)) { // its changes can't be told until it is done
 				QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitCalculating"));
 				line.calculating = true;
+				line.before = lineToKeep(before, module);
 				line.save = false;
 				lines.add(line);
 				continue;
@@ -1670,12 +1671,7 @@ public class UnBBayesFrame extends JFrame {
 				continue;
 			}
 			String notKept = notKept(module);
-			QuitDialog.Line line = null;
-			for (QuitDialog.Line each : before) {
-				if (each.module == module && each.canSave && !each.calculating) {
-					line = each;
-				}
-			}
+			QuitDialog.Line line = lineToKeep(before, module);
 			if (line == null) {
 				line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
 			}
@@ -1686,6 +1682,17 @@ public class UnBBayesFrame extends JFrame {
 			lines.add(line);
 		}
 		return lines;
+	}
+
+	/** @return the module's last line with something to save, also if it has calculated since then; or null */
+	private static QuitDialog.Line lineToKeep(List<QuitDialog.Line> before, UnBBayesModule module) {
+		for (QuitDialog.Line each : before) {
+			if (each.module == module) {
+				QuitDialog.Line line = each.calculating ? each.before : each;
+				return line != null && line.canSave ? line : null;
+			}
+		}
+		return null;
 	}
 
 	/** @return the networks that compile or update now; the classic window has refused to quit before it asks for them */
@@ -1716,7 +1723,12 @@ public class UnBBayesFrame extends JFrame {
 						|| frame.getDefaultCloseOperation() == JInternalFrame.DO_NOTHING_ON_CLOSE) {
 					continue;
 				}
-				frame.doDefaultCloseAction();
+				try {
+					frame.doDefaultCloseAction();
+				} catch (RuntimeException | LinkageError e) { // a plug-in's mistake: it must not keep UnBBayes open for ever
+					Debug.println(getClass(), frame.getTitle() + " failed to close; UnBBayes quits without it", e);
+					continue;
+				}
 				if (frame.isVisible()) {
 					Debug.println(getClass(), frame.getTitle() + " refused to close, so UnBBayes doesn't quit");
 					bringToFront(frame);

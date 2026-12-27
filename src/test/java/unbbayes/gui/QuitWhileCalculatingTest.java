@@ -395,12 +395,16 @@ public class QuitWhileCalculatingTest {
 	private static class PluginWindow extends UnBBayesModule {
 		private static final long serialVersionUID = 1L;
 		private boolean refuses = true;
+		private boolean fails;
 
 		PluginWindow() {
 			setTitle("plug-in");
 			setClosable(true);
 			setDefaultCloseOperation(JInternalFrame.DISPOSE_ON_CLOSE);
 			addVetoableChangeListener(evt -> {
+				if (fails && IS_CLOSED_PROPERTY.equals(evt.getPropertyName())) {
+					throw new IllegalStateException("a mistake in the plug-in");
+				}
 				if (refuses && IS_CLOSED_PROPERTY.equals(evt.getPropertyName())) {
 					throw new PropertyVetoException("busy", evt);
 				}
@@ -468,6 +472,57 @@ public class QuitWhileCalculatingTest {
 				assertTrue("the user sees which", onEdt(plugIn::isSelected));
 			}
 		}
+	}
+
+	/** A plug-in that fails while its window closes doesn't refuse: UnBBayes still quits, and closes the others. */
+	@Test(timeout = 120000)
+	public void aWindowThatFailsToCloseDoesNotKeepUnBBayesOpen() throws Exception {
+		start("new", new FlatLightLaf());
+		NetworkWindow network = open("a.net");
+		onEdt(() -> {
+			PluginWindow window = new PluginWindow();
+			window.fails = true;
+			frame.addWindow(window);
+			window.setVisible(true);
+			return null;
+		});
+		assertTrue(result(quit()));
+		assertTrue("the other windows close", onEdt(network::isClosed));
+	}
+
+	/** What the user chose for a file, and why it wasn't saved, is still there after it has calculated. */
+	@Test(timeout = 120000)
+	public void theChoiceAndTheReasonStayWhileItCalculates() throws Exception {
+		start("new", new FlatLightLaf());
+		NetworkWindow window = open("a.net");
+		change(window);
+		File gone = new File(new File(folder.getRoot(), "gone"), "a.net");
+		onEdt(() -> {
+			window.setFile(gone); // saving fails: its folder isn't there
+			return null;
+		});
+		FutureTask<Boolean> quitting = quit();
+		QuitDialog first = question();
+		press(first, "quitSaveAndQuit");
+		await("the question comes back", () -> shown(QuitDialog.class) != null && shown(QuitDialog.class) != first);
+		QuitDialog question = question();
+		String reason = lines(question).toString();
+		assertTrue(reason, reason.contains(TEXT.getString("quitNotSaved")));
+		onEdt(() -> {
+			all(question, JCheckBox.class).get(0).doClick(0);
+			return null;
+		});
+		for (int i = 0; i < 2; i++) { // also when it calculates again
+			compiling(window, true);
+			await("it calculates", () -> all(question, JCheckBox.class).isEmpty());
+			assertEquals("[" + line("a.net", "quitCalculating") + "]", lines(question).toString());
+			compiling(window, false);
+			await("it is done", () -> all(question, JCheckBox.class).size() == 1);
+			assertEquals(reason, lines(question).toString());
+			assertFalse("still unchecked", onEdt(() -> all(question, JCheckBox.class).get(0).isSelected()));
+		}
+		press(question, "quitWithoutSaving");
+		assertTrue(result(quitting));
 	}
 
 	/** Today's window refuses with its message, and quitting doesn't close its windows one by one. */

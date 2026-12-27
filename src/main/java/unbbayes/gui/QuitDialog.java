@@ -65,6 +65,8 @@ class QuitDialog extends JDialog {
 		boolean canSave = true;
 		/** Whether the network compiles or updates: nobody can quit until that is done. */
 		boolean calculating = false;
+		/** While it calculates: its line from before, with what the user chose and why it wasn't saved; or null. */
+		Line before = null;
 
 		Line(UnBBayesModule module, String name, String message) {
 			this.module = module;
