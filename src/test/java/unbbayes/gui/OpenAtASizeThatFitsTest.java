@@ -5,10 +5,15 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.awt.Component;
+import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.Locale;
 
+import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
@@ -124,5 +129,26 @@ public class OpenAtASizeThatFitsTest {
 	public void theClassicWindowDoesNotChange() throws Throwable {
 		open("classic", 8);
 		EdtTestSupport.runOnEdt(() -> assertEquals(1, window.getGraphPane().getZoom(), 0));
+	}
+
+	/** Not a check: pictures of a large network just opened, in both windows, for the pull request. */
+	@Test
+	public void pictures() throws Throwable {
+		for (String style : new String[] {"classic", "new"}) {
+			open(style, 3);
+			EdtTestSupport.runOnEdt(() -> {
+				Component content = frame.getContentPane();
+				BufferedImage image = new BufferedImage(content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
+				Graphics2D g = image.createGraphics();
+				content.paint(g);
+				g.dispose();
+				File pictures = new File("target/screenshots");
+				pictures.mkdirs();
+				ImageIO.write(image, "png",
+						new File(pictures, "open-fits-" + style + "-" + Locale.getDefault().getLanguage() + ".png"));
+				frame.dispose();
+			});
+			EdtTestSupport.settle();
+		}
 	}
 }
