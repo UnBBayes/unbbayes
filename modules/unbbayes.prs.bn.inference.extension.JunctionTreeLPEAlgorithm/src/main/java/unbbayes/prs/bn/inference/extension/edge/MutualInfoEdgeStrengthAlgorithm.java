@@ -14,7 +14,10 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -514,14 +517,53 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	}
 
+	/**
+	 * Calculates the probabilities, then the strength of each arc.
+	 * 
+	 * @throws ImpossibleEvidenceException if there is no answer for the findings, such as when they can't all be true. Then no
+	 *                                     arc has a strength, the nodes have their probabilities without findings, and the
+	 *                                     findings stay.
+	 */
 	public void propagate() {
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onBeforePropagate(this);
 		}
 		wrappedObject.propagate();
+		try {
+			// this algorithm isn't a junction tree algorithm, so its caller can't ask that (#4239)
+			JunctionTreeAlgorithm.checkEvidence(wrappedObject);
+		} catch (ImpossibleEvidenceException e) {
+			clearStrength(); // the ones from before belong to other findings
+			checkWithoutAddedArcs();
+			throw e;
+		}
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
+	}
+
+	/**
+	 * The arcs between parents, which the listeners add for the strengths, change the tables of their children. The check
+	 * reads these tables to tell "impossible" from "too improbable", so this asks again on a copy without the arcs (#4239).
+	 * 
+	 * @throws ImpossibleEvidenceException if the copy has no answer for the states that were found
+	 */
+	private void checkWithoutAddedArcs() {
+		if (getNetBackup() == null) {
+			return;
+		}
+		ProbabilisticNetwork copy = new ProbabilisticNetworkClone(getNetBackup());
+		JunctionTreeAlgorithm onCopy = new JunctionTreeAlgorithm(copy);
+		onCopy.run();
+		for (Node node : getNetwork().getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !((TreeVariable) node).hasLikelihood()
+					&& copy.getNode(node.getName()) != null) {
+				TreeVariable found = (TreeVariable) node;
+				((TreeVariable) copy.getNode(node.getName())).addFinding(found.getEvidence(), found.isNegativeFinding());
+			}
+		}
+		onCopy.propagate();
+		JunctionTreeAlgorithm.checkEvidence(onCopy);
 	}
 
 	public void setMediator(INetworkMediator mediator) {
