@@ -10,6 +10,9 @@ import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -126,12 +129,16 @@ public class EditWhileCompilingTest {
 	public void theyWorkAgainAfterACompilationThatFailed() throws Throwable {
 		algorithm.fails = true;
 		int nodes = net.getNodeCount();
+		List<String> errors = new ArrayList<String>(); // a dialog would wait for a click, and keep the keyboard from later tests
+		window.getNetworkController().getSENController().setErrorReporter((title, message) -> errors.add(message));
 		Thread compilation = startCompilation();
 		EdtTestSupport.runOnEdt(() -> nothingChanges(nodes));
 		algorithm.release.countDown();
 		compilation.join(60000);
+		assertFalse("the compilation has ended", compilation.isAlive());
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.singletonList("the test wants this compilation to fail"), errors);
 			assertFalse(window.isCompiled());
 			allWorkAgain(nodes);
 		});
