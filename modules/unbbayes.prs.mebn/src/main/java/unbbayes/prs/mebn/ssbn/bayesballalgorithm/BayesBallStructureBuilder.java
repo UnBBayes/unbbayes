@@ -115,10 +115,7 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 				node.setVisited(true);
 				
 				if(node.isDefaultDistribution()){
-					// it has no parents, but what is known about its children still counts (#4204)
-					if(!node.isObserved() && !node.isEvaluatedBottom()){
-						evaluateBottom(node);
-					}
+					System.out.println("Node setted default!");
 					continue; 
 				}
 

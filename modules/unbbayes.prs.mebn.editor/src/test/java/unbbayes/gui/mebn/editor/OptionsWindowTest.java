@@ -340,7 +340,7 @@ public class OptionsWindowTest {
 			assertEquals("the default one, then by name; one that fails is left out",
 					Arrays.asList("Default algorithm", "A sampler", "Bayes-Ball algorithm"), names(1));
 			assertTrue(isOn("defaultAlgorithm"));
-			assertEquals("Also exact. Finds the nodes that matter while it builds the network, not after.", text(BAYES_BALL + ".line"));
+			assertEquals("Can miss a finding, so an answer can be wrong. Finds the nodes that matter while it builds the network, not after.", text(BAYES_BALL + ".line"));
 			assertNull("a plug-in without a line shows only its name", find(ID + ".sampler.line"));
 			assertEquals(Arrays.asList("PowerLoom", "Test base"), names(0));
 		});
@@ -640,7 +640,7 @@ public class OptionsWindowTest {
 		on(() -> {
 			assertEquals("Op\u00e7\u00f5es de MEBN", options.getTitle());
 			assertEquals(Arrays.asList("Algoritmo padr\u00e3o", "Algoritmo Bayes-Ball"), names(1));
-			assertEquals("Tamb\u00e9m exato. Encontra os n\u00f3s que importam enquanto constr\u00f3i a rede, n\u00e3o depois.", text(BAYES_BALL + ".line"));
+			assertEquals("Pode deixar uma evid\u00eancia de fora, ent\u00e3o uma resposta pode estar errada. Encontra os n\u00f3s que importam enquanto constr\u00f3i a rede, n\u00e3o depois.", text(BAYES_BALL + ".line"));
 		});
 	}
 

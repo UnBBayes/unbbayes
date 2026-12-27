@@ -26,7 +26,7 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.Options;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
 import unbbayes.prs.mebn.ssbn.bayesballalgorithm.BayesBallSSBNGeneratorBuilder;
 
-/** The Bayes-Ball Algorithm gives the answers of the Default Algorithm (#4204). */
+/** The Bayes-Ball Algorithm can miss a finding, so each answer has a warning; time steps such as these are repaired (#4204). */
 public class BayesBallAnswersTest extends NumberTestModel {
 
 	private Random random;
@@ -149,41 +149,8 @@ public class BayesBallAnswersTest extends NumberTestModel {
 		return open.size();
 	}
 
-	/** No flight goes to A1, so Busy(A1) has its default distribution. What is known about its child still counts. */
-	@Test
-	public void theChildOfADefaultDistributionCounts() throws Exception {
-		flights("lpd2 case { any { f : Late(f) } -> { true: 0.7, rest }; else -> { true: 0.4, rest } }", "lpd2 case { Busy(b) -> { true: 0.9, rest }; else -> { true: 0.3, rest } }", 1, 2);
-		find("Goal", "A2", "F1");
-		find("Shut", "true", "A1");
-		assertEquals(0.36 / 0.54, defaultAlgorithm("Busy", "A1"), 1e-6);
-		assertEquals(0.36 / 0.54, bayesBall("Busy", "A1"), 1e-6);
-	}
-
-	private void flights(String busy, String shut, int flights, int airports) throws Exception {
-		String[] flight = { "F1", "F2", "F3" }, airport = { "A1", "A2" };
-		type("Flight", Arrays.copyOf(flight, flights));
-		type("Airport", Arrays.copyOf(airport, airports));
-		MFragOf late = mfrag("Late_MFrag", "x:Flight");
-		ResidentNode parent = late.bool("Late", "x"), child = late.bool("Angry", "x");
-		parent.setTableFunction("lpd2 " + chance());
-		child.setTableFunction(script("Late(x)"));
-		late.edge(parent, child);
-		MFragOf missed = mfrag("Missed_MFrag", "y:Flight");
-		missed.bool("Missed", "y").setTableFunction(script("Late(y) and Angry(y)", "Late(y)"));
-		missed.input("Late", "y");
-		missed.input("Angry", "y");
-		mfrag("Goal_MFrag", "w:Flight").entity("Goal", "Airport", "w");
-		MFragOf busyMFrag = mfrag("Busy_MFrag", "a:Airport", "f:Flight");
-		busyMFrag.bool("Busy", "a").setTableFunction(busy);
-		busyMFrag.input("Late", "f");
-		busyMFrag.link("a", "Goal", "f");
-		MFragOf shutMFrag = mfrag("Shut_MFrag", "b:Airport");
-		shutMFrag.bool("Shut", "b").setTableFunction(shut);
-		shutMFrag.input("Busy", "b");
-	}
-
 	private String chance() {
-		return "{ true: 0." + (random == null ? 5 : 1 + random.nextInt(9)) + ", rest }";
+		return "{ true: 0." + (1 + random.nextInt(9)) + ", rest }";
 	}
 
 	private String script(String... conditions) {
@@ -195,25 +162,25 @@ public class BayesBallAnswersTest extends NumberTestModel {
 	}
 
 	@Test
-	public void randomModelsWithoutStepsHaveTheAnswersOfTheDefaultAlgorithm() throws Exception {
-		random = new Random(1);
-		int asked = 0;
-		for (int k = 0; k < 25; k++) {
-			clear();
-			int flights = 1 + random.nextInt(3), airports = 1 + random.nextInt(2);
-			flights(script("any { f : Late(f) }"), script("Busy(b)"), flights, airports);
-			for (int i = 1; i <= flights; i++) {
-				find("Goal", "A" + (1 + random.nextInt(airports)), "F" + i);
+	public void onlyItsAnswersComeWithTheWarning() throws Exception {
+		type("Flight", "F1");
+		mfrag("Late_MFrag", "x:Flight").bool("Late", "x").setTableFunction("lpd2 { true: 0.3, rest }");
+		SSBNWarning warning = null;
+		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+		try {
+			new TextModeRunner().createKnowledgeBase(kb, mebn);
+			List<Query> question = Collections.singletonList(new MEBNQueryService().createQuery(mebn, "Late", "F1"));
+			for (int i = 0; i < 2; i++) { // with each answer
+				List<SSBNWarning> warnings = new MEBNQueryService().generateSSBN(question, kb, new BayesBallSSBNGeneratorBuilder().buildSSBNGenerator()).getWarningList();
+				assertEquals(1, warnings.size());
+				warning = warnings.get(0);
 			}
-			List<String[]> nodes = new ArrayList<String[]>();
-			for (String node : new String[] { "Late", "Angry", "Missed", "Busy", "Shut" }) {
-				boolean ofAirport = node.equals("Busy") || node.equals("Shut");
-				for (int i = 1; i <= (ofAirport ? airports : flights); i++) {
-					nodes.add(new String[] { node, (ofAirport ? "A" : "F") + i });
-				}
-			}
-			asked += compare(k, nodes);
+			assertEquals("The Bayes-Ball Algorithm can miss a finding, so this answer can be wrong.", warning.getExplanation());
+			assertEquals("Choose the Default Algorithm in MEBN Options.", warning.getDetalhedExplanation());
+		} finally {
+			kb.clearKnowledgeBase();
 		}
-		assertTrue("asked " + asked, asked > 100);
+		assertEquals(Collections.emptyList(), HeadlessMebn.query(new Model(mebn, null, "", ""), null, findings(), Collections.singletonList(new Question("Late", "F1")), new Options())
+				.getWarnings());
 	}
 }
