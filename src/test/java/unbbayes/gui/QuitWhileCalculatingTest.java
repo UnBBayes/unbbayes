@@ -214,7 +214,9 @@ public class QuitWhileCalculatingTest {
 			for (QuitDialog.Line line : dialog.getLines()) {
 				ret.add(line.name + ": " + line.message);
 			}
-			assertEquals("each line is on the screen", ret.size(), all(dialog, JTextArea.class).size());
+			List<JTextArea> shown = all(dialog, JTextArea.class);
+			assertEquals("each line, or that it is done, is on the screen", Math.max(1, ret.size()), shown.size());
+			assertEquals(ret.isEmpty(), TEXT.getString("quitCalculated").equals(shown.get(0).getText()));
 			return ret;
 		});
 	}

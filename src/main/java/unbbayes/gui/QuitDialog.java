@@ -152,6 +152,9 @@ class QuitDialog extends JDialog {
 			}
 			addLine(line);
 		}
+		if (lines.isEmpty()) { // what was calculating is done, and there is nothing to save
+			addMessage(resource.getString("quitCalculated"));
+		}
 	}
 
 	/**
@@ -213,18 +216,7 @@ class QuitDialog extends JDialog {
 		name.setFont(name.getFont().deriveFont(Font.BOLD));
 		addLeft(list, name);
 
-		// a text area, because the reason of a failure can be long
-		JTextArea message = new JTextArea(line.message);
-		message.setEditable(false);
-		message.setFocusable(false);
-		message.setOpaque(false);
-		message.setLineWrap(true);
-		message.setWrapStyleWord(true);
-		message.setFont(UIManager.getFont("Label.font"));
-		message.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
-		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
-		addLeft(list, message);
-
+		addMessage(line.message);
 		if (line.calculating) {
 			return;
 		}
@@ -244,6 +236,20 @@ class QuitDialog extends JDialog {
 		check.putClientProperty(MODULE, line.module);
 		checks.add(check);
 		addLeft(list, check);
+	}
+
+	/** Adds a sentence in a text area, because the reason of a failure can be long. */
+	private void addMessage(String text) {
+		JTextArea message = new JTextArea(text);
+		message.setEditable(false);
+		message.setFocusable(false);
+		message.setOpaque(false);
+		message.setLineWrap(true);
+		message.setWrapStyleWord(true);
+		message.setFont(UIManager.getFont("Label.font"));
+		message.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
+		addLeft(list, message);
 	}
 
 	private static void addLeft(JPanel list, JComponent component) {

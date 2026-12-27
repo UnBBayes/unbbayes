@@ -336,6 +336,7 @@ public class GuiResources extends ListResourceBundle {
         {"quitAnyway","Quit anyway"},
         {"quitNow","Quit"},
         {"quitCalculating","Is still calculating. You can quit when it's done."},
+        {"quitCalculated","The calculation is done. You can quit now."},
         {"closeWhileUpdatingTitle","Still calculating"},
         {"closeWhileUpdatingMessage","The beliefs are being updated. You can close this network when that's done."},
         {"quitKeepWorking","Keep working"},
