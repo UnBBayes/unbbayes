@@ -96,7 +96,7 @@
     {
       "name": "mebn",
       "_comment": "Listed one by one, because docs/tutorials/mebn-*.md would also match the pages of mebn-learning. docs/developer/library.md stays with the site tag: it is a core page with a part on MEBN.",
-      "tag": "mebn-v1.26.0",
+      "tag": "docs-v4.54.0.1",
       "tag_prefix": "mebn-v",
       "pages": [
         "docs/get-started/mebn-quick-start.md",

@@ -129,7 +129,7 @@ A misspelt option is named in the error (`unknown option: --x`), followed by the
 On macOS, if the system refuses to run it because it was downloaded from the internet, run
 `xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp` once.
 
-**Or build it from the source.** You need Java 17 or later (21 recommended) and Maven, and a clone
+**Or build it from the source.** You need a JDK 21 or later and Maven, and a clone
 of the repository:
 
 ```sh

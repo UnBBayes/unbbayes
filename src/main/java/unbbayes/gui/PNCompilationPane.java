@@ -123,7 +123,8 @@ public class PNCompilationPane extends JPanel {
         evidenceTreeOrderBox = EvidenceTreeOrderControls.createComboBox(resource);
 
         //setar tooltip para esses bot_es
-        propagate.setToolTipText(resource.getString("propagateToolTip") + " (Ctrl + P)");
+        propagate.setToolTipText(resource.getString("propagateToolTip")
+        		+ (WindowStyle.current() == WindowStyle.NEW ? " (Ctrl + Enter)" : " (Ctrl + P)"));
         expand.setToolTipText(resource.getString("expandToolTip"));
         collapse.setToolTipText(resource.getString("collapseToolTip"));
         editMode.setToolTipText(resource.getString("editToolTip"));
@@ -135,9 +136,11 @@ public class PNCompilationPane extends JPanel {
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
         btnFilterNodes.setToolTipText(resource.getString("filterNodeToolTip"));
 
-		// add key bindings so that we can press ⌘P / Ctrl+P to propagate
+		// add key bindings so that we can press ⌘P / Ctrl+P to propagate; in the window of Core 5.0 it prints, and ⌘↩ /
+		// Ctrl+Enter propagates (#2998)
 		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-				.put(Shortcuts.menuKey(KeyEvent.VK_P), PROPAGATE_ACTION_MAP_KEY);
+				.put(Shortcuts.menuKey(WindowStyle.current() == WindowStyle.NEW ? KeyEvent.VK_ENTER : KeyEvent.VK_P),
+						PROPAGATE_ACTION_MAP_KEY);
 		this.getActionMap().put(PROPAGATE_ACTION_MAP_KEY, new AbstractAction() {
 			private static final long serialVersionUID = 7216994160743385022L;
 			@Override
