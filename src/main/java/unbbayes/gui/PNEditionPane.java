@@ -1448,6 +1448,15 @@ public class PNEditionPane extends JPanel {
 		if (statusLine != null) {
 			statusLine.say(status);
 		}
+		explainStatus(null); // what it said about the text before
+	}
+
+	/** @param explanation what the tooltip says about the status, until the next one; null for nothing */
+	void explainStatus(String explanation) {
+		this.status.setToolTipText(explanation);
+		if (statusLine != null) {
+			statusLine.explain(explanation);
+		}
 	}
 
 	/** @return whether the text on the left still offers to do something about it */

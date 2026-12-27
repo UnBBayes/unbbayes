@@ -169,6 +169,36 @@ public class NumbersInWindowTest extends NumberTestModel {
 		});
 	}
 
+	/** The user reads the line below the answer, which isn't the label that the window keeps the text in (#4259). */
+	@Test
+	public void theLineBelowTheAnswerSaysWhatTheSignsMean() throws Exception {
+		rooms();
+		onEventThread(() -> {
+			askInWindow("Average", "Alarm");
+			assertSignsExplained();
+			controller.getSENController().propagate();
+			assertSignsExplained();
+		});
+	}
+
+	private void assertSignsExplained() {
+		String kept = controller.getScreen().getStatus().getText();
+		assertTrue(kept, kept.contains("\u2248"));
+		java.util.List<String> texts = new java.util.ArrayList<String>();
+		labels(((MEBNNetworkWindow) controller.getScreen()).getSsbnCompilationPane(), texts);
+		assertTrue(texts.toString(), texts.contains(kept));
+	}
+
+	private static void labels(java.awt.Container pane, java.util.List<String> texts) {
+		for (java.awt.Component component : pane.getComponents()) {
+			if (component instanceof javax.swing.JLabel) {
+				texts.add(((javax.swing.JLabel) component).getText());
+			} else if (component instanceof java.awt.Container) {
+				labels((java.awt.Container) component, texts);
+			}
+		}
+	}
+
 	@Test
 	public void statesHaveWords() throws Exception {
 		rooms();

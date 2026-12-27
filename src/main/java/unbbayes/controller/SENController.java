@@ -68,6 +68,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.StatusNotice;
 
 public class SENController {
 
@@ -312,9 +313,25 @@ public class SENController {
 		if (impossibleOptionsStatus != null) {
 			screen.setStatus(impossibleOptionsStatus);
 		} else {
-			screen.setStatus(before + signs());
+			// the notice of the calculation before this one goes
+			showResult(before != null && before.equals(noticeStatus) ? statusUnderNotice : before);
 		}
 		screen.refreshNumber();
+	}
+
+	/** the notice in the status line, as it was last written, and the text that would be there without it (#4259) */
+	private String noticeStatus, statusUnderNotice;
+
+	/**
+	 * Writes the status line after a calculation: if the algorithm has something to say about it, that comes in the place of the
+	 * text (#4259). What the signs mean comes after it.
+	 */
+	private void showResult(String text) {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		StatusNotice notice = algorithm == null ? null : algorithm.getStatusNotice();
+		noticeStatus = notice == null ? null : notice.text();
+		statusUnderNotice = text;
+		screen.setStatus((notice == null ? text : notice.text()) + signs(), notice == null ? null : notice.explanation());
 	}
 
 	/** the part of the status text that explains the signs ! and \u2248, as it was last written */
@@ -642,7 +659,7 @@ public class SENController {
 		if (problem == null && impossibleOptionsStatus == null) {
 			compiledStatus = screen.getStatus().getText();
 			enteredStatus = MessageFormat.format(resource.getString("fileEvidenceEntered"), entered) + " " + compiledStatus;
-			screen.setStatus(enteredStatus);
+			screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
 		}
 		remember();
 		screen.getEvidenceTree().updateTree(problem != null);
@@ -1139,10 +1156,9 @@ public class SENController {
 
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 
-		screen.setStatus(resource.getString("statusTotalTime")
+		showResult(resource.getString("statusTotalTime")
 				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
-				+ resource.getString("statusSeconds")
-				+ signs());
+				+ resource.getString("statusSeconds"));
 	}
 	
 	/**
