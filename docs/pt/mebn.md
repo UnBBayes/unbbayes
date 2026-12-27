@@ -286,8 +286,8 @@ rede bayesiana.
    **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
    **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,73%, Low 4,63%, Medium 7,02%, Un 74,62%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,73%, Low 4,63%, Medium 7,02%, Un 74,62%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,75%, Low 4,76%, Medium 7,04%, Un 74,45%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,75%, Low 4,76%, Medium 7,04%, Un 74,45%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|
