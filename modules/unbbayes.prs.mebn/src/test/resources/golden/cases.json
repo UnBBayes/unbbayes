@@ -536,6 +536,12 @@
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.plm"
   },
   {
+   "id": "module-ServerRoom",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/ServerRoom/ServerRoom.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/ServerRoom/ServerRoom.plm",
+   "issues": []
+  },
+  {
    "id": "module-VehicleIdentification",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm",
