@@ -29,6 +29,8 @@ import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
@@ -851,6 +853,7 @@ public class ModelController {
 	 */
 	public StateLink addPossibleValue(ResidentNode resident, String name)
 			throws DuplicatedNameException, ReservedWordException {
+		checkCanHaveStates(resident); // first, so that a refused state leaves no name behind
 		checkName(name);
 		CategoricalStateEntity value = model.getCategoricalStatesEntityContainer().createCategoricalEntity(name);
 		model.getNamesUsed().add(name);
@@ -871,6 +874,41 @@ public class ModelController {
 		StateLink link = resident.addPossibleValueLink(state);
 		state.addNodeToListIsPossibleValueOf(resident);
 		return link;
+	}
+
+	private static void checkCanHaveStates(ResidentNode resident) {
+		if (resident.getNumber() != null) {
+			throw new IllegalStateException(resident.getName() + " is a number, so it can't have states.");
+		}
+	}
+
+	/**
+	 * Makes a resident node a number, or changes the number that it is (#2595). Its states go away, and so do the findings of
+	 * {@link NumberFindings#thatDoNotFit}: ask the user first. Its table stays as it is.
+	 */
+	public void makeNumber(ResidentNode resident, NodeNumber number) {
+		removeFindings(resident, NumberFindings.thatDoNotFit(resident, number));
+		removeStates(resident);
+		resident.setNumber(number);
+	}
+
+	/** Makes a number a node with states again, which has none yet. Its findings go away, because all of them are numbers. */
+	public void makeNodeWithStates(ResidentNode resident) {
+		removeFindings(resident, NumberFindings.thatDoNotFit(resident, null));
+		resident.setNumber(null);
+	}
+
+	private static void removeFindings(ResidentNode resident, List<RandomVariableFinding> findings) {
+		for (RandomVariableFinding finding : findings) {
+			resident.removeRandomVariableFinding(finding);
+		}
+	}
+
+	private static void removeStates(ResidentNode resident) {
+		for (StateLink link : resident.getPossibleValueLinkList()) {
+			link.getState().removeNodeFromListIsPossibleValueOf(resident);
+		}
+		resident.removeAllPossibleValues();
 	}
 
 	/** Adds false, true and absurd to a resident node, in this order. */
