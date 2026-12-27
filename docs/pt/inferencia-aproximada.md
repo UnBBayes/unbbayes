@@ -149,6 +149,14 @@ A probabilidade de `yes` de cada nó dado `X = yes`:
 mais ruidosa do que 100.000 casos sem peso deixariam, porque poucos casos pesados contam mais que muitos leves;
 quanto mais rara a evidência, mais ruído.
 
+A amostragem para depois de 60 segundos, mesmo que faltem amostras. A linha de status então avisa, por exemplo *A amostragem
+parou depois de 60 segundos. Amostras: 1.234.567 de 3.000.000*, e os números vêm das amostras que foram sorteadas.
+
+!!! warning "UnBBayes 4: números errados depois de 60 segundos"
+    Até o UnBBayes 4.54.0, as amostras que não foram sorteadas a tempo contavam como casos com todos os nós no primeiro
+    estado. Os números saíam errados, sem aviso ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Se **Compilar
+    rede bayesiana** ou **Propagar as evidências** levar 60 segundos ou mais nessas versões, escolha uma amostra menor.
+
 ## 3. Amostragem de Gibbs
 
 A amostragem de Gibbs é uma cadeia de Markov: começa de um caso que concorda com a evidência e então muda um nó

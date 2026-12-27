@@ -143,6 +143,14 @@ The probability of `yes` of each node given `X = yes`:
 estimate noisier than 100,000 unweighted cases would be, because a few heavy cases count more than many
 light ones; the rarer the evidence, the noisier.
 
+The sampling stops after 60 seconds, even if there are samples left. The status line then says so, for example *Sampling
+stopped after 60 seconds, with 1,234,567 of 3,000,000 samples*, and the numbers come from the samples that were drawn.
+
+!!! warning "UnBBayes 4: wrong numbers after 60 seconds"
+    Up to UnBBayes 4.54.0, the samples that weren't drawn in time counted as cases with every node in its first state. The
+    numbers were wrong, and nothing said so ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). If **Compile** or
+    **Propagate evidence** takes 60 seconds or more there, choose a smaller sample size.
+
 ## 3. Gibbs sampling
 
 Gibbs sampling is a Markov chain: it starts from one case that agrees with the evidence and then changes one
