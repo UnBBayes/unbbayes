@@ -37,9 +37,11 @@ UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool
 MEBN. Sections 5 and 6 also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
+MEBN Noisy-MAX also needs the Noisy-MAX plug-in for ordinary networks
+(`unbbayes.prs.bn.inference.extension.NoisyMax-<version>-dist.zip`).
 MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
 (`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
-(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
+(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, the algorithm
 is not in the **SSBN Algorithm** list, and UnBBayes shows a notice at start-up that names the missing plug-in:
 unzip its ZIP too and start UnBBayes again.
 
@@ -472,21 +474,41 @@ From MEBN 1.26.0 a node can stand for a number. The example here is another mode
 and three sensors measure the temperature, give or take 2 °C.
 
 1. **Open the model.** Choose **File > Open...** and open `ServerRoom.ubf`, in the folder `examples/mebn/ServerRoom/` of the plug-in. In the
-   tree, double-click **Room_MFrag**, then click **Temperature(r)**. @@WINDOW@@
+   tree, double-click **Room_MFrag**, then **Temperature(r)**. In the page at the left, the button with the small curve is **A number**. Below
+   it is what the node is: any temperature, in °C, calculated in 64 steps. It has no states.
+
+   ![The page of the node Temperature: Lowest and Highest are empty, Unit °C, Calculation steps 64, Whole numbers only is not checked; Room_MFrag at the right with Cooling(r) and Temperature(r)](../assets/tutorials/mebn-numbers/light/01-type.png#only-light)
+   ![The page of the node Temperature: Lowest and Highest are empty, Unit °C, Calculation steps 64, Whole numbers only is not checked; Room_MFrag at the right with Cooling(r) and Temperature(r)](../assets/tutorials/mebn-numbers/dark/01-type.png#only-dark)
+
 2. **Load the facts.** Load `ServerRoom.plm`, as in [step 2](#2-load-the-situation). Sensor S1 shows 28.4 °C and S2 shows 27.1 °C. S3 is in
    the same room, and nobody has read it yet.
-3. **Ask** for **Cooling(r)** with **R1**, as in [step 3](#3-ask-a-question). Then ask for **Temperature(r)** with **R1**.
-4. **Enter what S3 shows.** Add the finding **Reading(s)** with **S3**, as in [step 4](#4-add-a-finding-and-ask-again). @@WINDOW@@ Type `29.3`.
-5. **Ask both questions again.**
+3. **Ask** for **Cooling(r)** with **R1**, as in [step 3](#3-ask-a-question). The temperature of the room is in the same answer: its curve, its
+   average, and the range that holds it in 9 of 10 cases, 24 to 30 °C.
 
-| Question | Two sensors | Three sensors |
+   ![The answer with two sensors: Cooling__R1 broken 50.44%, Temperature__r1 as a curve with average 27.0 °C, Reading__S1 28.4 °C and Reading__S2 27.1 °C with green ticks](../assets/tutorials/mebn-numbers/light/02-two-sensors.png#only-light)
+   ![The answer with two sensors: Cooling__R1 broken 50.44%, Temperature__r1 as a curve with average 27.0 °C, Reading__S1 28.4 °C and Reading__S2 27.1 °C with green ticks](../assets/tutorials/mebn-numbers/dark/02-two-sensors.png#only-dark)
+
+4. **Enter what S3 shows.** Add the finding **Reading(s)** with **S3**, as in [step 4](#4-add-a-finding-and-ask-again). A number has no list of
+   states: type `29.3` in **Value**, then click **+**. The line below the field says which values the sensor can show. `280` is refused:
+   "Reading goes from -50 to 150 °C."
+
+   ![The findings pane editing Reading: argument S3 (Sensor), Value 29.3 °C, and -50 to 150 °C below it](../assets/tutorials/mebn-numbers/light/03-finding.png#only-light)
+   ![The findings pane editing Reading: argument S3 (Sensor), Value 29.3 °C, and -50 to 150 °C below it](../assets/tutorials/mebn-numbers/dark/03-finding.png#only-dark)
+
+5. **Ask the same question again.** The range is now 26 to 30 °C.
+
+   ![The answer with three sensors: Cooling__R1 broken 72.73%, Temperature__r1 with average 28.0 °C and a narrower curve, Reading__S3 29.3 °C with a green tick](../assets/tutorials/mebn-numbers/light/04-three-sensors.png#only-light)
+   ![The answer with three sensors: Cooling__R1 broken 72.73%, Temperature__r1 with average 28.0 °C and a narrower curve, Reading__S3 29.3 °C with a green tick](../assets/tutorials/mebn-numbers/dark/04-three-sensors.png#only-dark)
+
+| Answer | Two sensors | Three sensors |
 |---|---|---|
 | Cooling is broken | 50.4 % | 72.7 % |
 | Average of Temperature | 27.0 °C | 28.0 °C |
 
 Cooling breaks in 10 % of all rooms. Two readings around 28 °C make it an even chance, and the third one makes it probable.
 
-**≈ means that an answer is approximate.** The right values are 50.6 % and 73.3 %. [Numbers in a MEBN model](../user-guide/mebn-numbers.md)
+**≈ means that an answer is close, not exact.** The exact values are 50.6 % and 73.3 %. Click a node with ≈, and the line at the bottom of
+the window says why. [Numbers in a MEBN model](../user-guide/mebn-numbers.md)
 says why, and has the rest: how to write the table of a number, what a finding can be, and when a question stops.
 
 !!! quote "Cite the MEBN and PR-OWL work"

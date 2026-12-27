@@ -39,9 +39,11 @@ UnBBayes de novo: **Arquivo > Abrir...** (*File > Open...*) passa a abrir arquiv
 barra de ferramentas ganha um botão para uma nova MEBN. As seções 5 e 6 usam também o plug-in
 **MEBN Noisy-MAX** (`unbbayes.prs.mebn.ssbn.noisymax-<versão>-dist.zip`) e o plug-in **MEBN Gibbs**
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<versão>-dist.zip`), instalados do mesmo jeito.
+O MEBN Noisy-MAX precisa também do plug-in Noisy-MAX para redes comuns
+(`unbbayes.prs.bn.inference.extension.NoisyMax-<versão>-dist.zip`).
 O MEBN Gibbs precisa de mais dois plug-ins, instalados do mesmo jeito: o plug-in de amostragem de Gibbs
 (`unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`) e o que ele usa, a amostragem de Monte Carlo
-(`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, **Grounded Gibbs Sampling**
+(`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, o algoritmo
 não aparece na lista **SSBN Algorithm**, e o UnBBayes mostra na abertura um aviso com o nome do plug-in que falta:
 descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os plug-ins ainda aparece em inglês.)
 
@@ -489,15 +491,33 @@ A partir do MEBN 1.26.0, um nó pode ser um número. O exemplo aqui é outro mod
 estar quebrado, e três sensores medem a temperatura, com erro de cerca de 2 °C.
 
 1. **Abra o modelo.** Escolha **Arquivo > Abrir...** e abra `ServerRoom.ubf`, na pasta `examples/mebn/ServerRoom/` do plug-in. Na árvore,
-   clique duas vezes em **Room_MFrag** e depois clique em **Temperature(r)**. @@WINDOW@@
+   clique duas vezes em **Room_MFrag** e depois em **Temperature(r)**. Na página à esquerda, o botão com a pequena curva é **Um número**.
+   Abaixo dele está o que o nó é: uma temperatura qualquer, em °C, calculada em 64 passos. Ele não tem estados.
+
+   ![A página do nó Temperature: Mínimo e Máximo vazios, Unidade °C, Passos de cálculo 64, Só números inteiros desmarcado; à direita, Room_MFrag com Cooling(r) e Temperature(r)](../assets/tutorials/mebn-numbers-pt/light/01-type.png#only-light)
+   ![A página do nó Temperature: Mínimo e Máximo vazios, Unidade °C, Passos de cálculo 64, Só números inteiros desmarcado; à direita, Room_MFrag com Cooling(r) e Temperature(r)](../assets/tutorials/mebn-numbers-pt/dark/01-type.png#only-dark)
+
 2. **Carregue os fatos.** Carregue `ServerRoom.plm`, como no [passo 2](#2-carregue-a-situação). O sensor S1 mostra 28,4 °C, e S2 mostra
    27,1 °C. S3 está na mesma sala, e ninguém o leu ainda.
-3. **Pergunte** por **Cooling(r)** com **R1**, como no [passo 3](#3-faça-uma-pergunta). Depois pergunte por **Temperature(r)** com **R1**.
-4. **Informe o que S3 mostra.** Acrescente a evidência **Reading(s)** com **S3**, como no
-   [passo 4](#4-acrescente-uma-evidência-e-pergunte-de-novo). @@WINDOW@@ Digite `29,3`.
-5. **Faça as duas perguntas de novo.**
+3. **Pergunte** por **Cooling(r)** com **R1**, como no [passo 3](#3-faça-uma-pergunta). A temperatura da sala está na mesma
+   resposta: a curva, a média e a faixa em que ela fica em 9 de 10 casos, 24 a 30 °C.
 
-| Pergunta | Dois sensores | Três sensores |
+   ![A resposta com dois sensores: Cooling__R1 broken 50,44%, Temperature__r1 como curva com média 27,0 °C, Reading__S1 28,4 °C e Reading__S2 27,1 °C com marcas verdes](../assets/tutorials/mebn-numbers-pt/light/02-two-sensors.png#only-light)
+   ![A resposta com dois sensores: Cooling__R1 broken 50,44%, Temperature__r1 como curva com média 27,0 °C, Reading__S1 28,4 °C e Reading__S2 27,1 °C com marcas verdes](../assets/tutorials/mebn-numbers-pt/dark/02-two-sensors.png#only-dark)
+
+4. **Informe o que S3 mostra.** Acrescente a evidência **Reading(s)** com **S3**, como no
+   [passo 4](#4-acrescente-uma-evidência-e-pergunte-de-novo). Um número não tem lista de estados: digite `29,3` em **Valor** e
+   clique em **+**. A linha abaixo do campo diz que valores o sensor pode mostrar. `280` é recusado: "Reading vai de -50 a 150 °C."
+
+   ![O painel de evidências com Reading: argumento S3 (Sensor), Valor 29,3 °C e, abaixo, -50 a 150 °C](../assets/tutorials/mebn-numbers-pt/light/03-finding.png#only-light)
+   ![O painel de evidências com Reading: argumento S3 (Sensor), Valor 29,3 °C e, abaixo, -50 a 150 °C](../assets/tutorials/mebn-numbers-pt/dark/03-finding.png#only-dark)
+
+5. **Faça a mesma pergunta de novo.** A faixa agora é de 26 a 30 °C.
+
+   ![A resposta com três sensores: Cooling__R1 broken 72,73%, Temperature__r1 com média 28,0 °C e uma curva mais estreita, Reading__S3 29,3 °C com marca verde](../assets/tutorials/mebn-numbers-pt/light/04-three-sensors.png#only-light)
+   ![A resposta com três sensores: Cooling__R1 broken 72,73%, Temperature__r1 com média 28,0 °C e uma curva mais estreita, Reading__S3 29,3 °C com marca verde](../assets/tutorials/mebn-numbers-pt/dark/04-three-sensors.png#only-dark)
+
+| Resposta | Dois sensores | Três sensores |
 |---|---|---|
 | Cooling está quebrado (`broken`) | 50,4 % | 72,7 % |
 | Média de Temperature | 27,0 °C | 28,0 °C |
@@ -505,8 +525,8 @@ estar quebrado, e três sensores medem a temperatura, com erro de cerca de 2 °C
 O ar-condicionado quebra em 10 % das salas. Duas leituras em torno de 28 °C deixam a chance em meio a meio, e a terceira torna o defeito
 provável.
 
-**≈ quer dizer que a resposta é aproximada.** Os valores certos são 50,6 % e 73,3 %. [Números em um modelo MEBN](mebn-numeros.md) diz por quê
-e tem o resto: como escrever a tabela de um número, o que uma evidência pode ser e quando uma pergunta para.
+**≈ quer dizer que a resposta é próxima, não exata.** Os valores exatos são 50,6 % e 73,3 %. Clique em um nó com ≈, e a linha no pé da janela
+diz por quê. [Números em um modelo MEBN](mebn-numeros.md) explica mais e tem o resto: como escrever a tabela de um número, o que uma evidência pode ser e quando uma pergunta para.
 
 ## Problemas conhecidos
 

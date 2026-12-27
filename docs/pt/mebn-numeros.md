@@ -38,6 +38,11 @@ Ele está na pasta do plug-in MEBN, em `examples/mebn/ServerRoom/`.
 
 Um número não tem estados no modelo.
 
+**Para transformar um nó em número,** clique nele no editor. Na página dos estados, clique no botão com a pequena curva, **Um número**.
+Preencha o que você sabe e clique em **Transformar em número**. Se o nó tiver estados ou evidências que sumiriam, uma pergunta diz antes quais
+são. A tabela fica como está, então escreva-a de novo para um número. A mesma página muda o número depois, com **Mudar**. Os extremos de
+passos não têm campo ali: ficam como o arquivo ou [um programa](#em-um-programa) os definiu.
+
 ## A tabela de um número
 
 É um script em [LPD 2](lpd2.md). A primeira palavra dele é `lpd2`, e os números usam ponto decimal.

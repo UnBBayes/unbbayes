@@ -38,6 +38,11 @@ You find it in the folder of the MEBN plug-in, in `examples/mebn/ServerRoom/`.
 
 A number has no states in the model.
 
+**To make a node a number,** click it in the editor. In the page of its states, click the button with the small curve, **A number**. Fill in
+what you know, and click **Make it a number**. If the node has states or findings that would go away, a question names them first. The table
+stays as it is, so write it again for a number. The same page changes a number later, with **Change**. The ends of steps have no field there:
+they are kept as the file or [a program](#from-a-program) gives them.
+
 ## The table of a number
 
 It is a script in [LPD 2](lpd2.md). Its first word is `lpd2`.
