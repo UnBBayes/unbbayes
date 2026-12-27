@@ -274,8 +274,17 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 * @throws ImpossibleEvidenceException if there is no answer for the findings, such as when they can't all be true. Then no
 	 *                                     arc has a strength, the nodes have their probabilities without findings, and the
 	 *                                     findings stay.
+	 * @throws IllegalArgumentException    if a finding is uncertain. The Bayes factor of an arc compares two states, and the most
+	 *                                     probable states are calculated from findings that are states (#4286).
 	 */
 	public void propagate() {
+		for (Node node : getNetwork().getNodes()) {
+			if (node instanceof TreeVariable
+					&& (((TreeVariable) node).hasLikelihood() || ((TreeVariable) node).getVectorFinding() != null)) {
+				clearStrength();
+				throw new IllegalArgumentException(LPEText.get("bayesFactorUncertainFinding", node.getName()));
+			}
+		}
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onBeforePropagate(this);
 		}
