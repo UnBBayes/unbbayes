@@ -271,7 +271,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		float[] marginal;
 		for (int i = 0; i < samplingNodeOrderQueue.size(); i++) {
 			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
-			if (!node.hasEvidence()) {
+			if (!isObserved(node)) {
 				marginal = new float[node.getStatesSize()];
 				float sum = 0.0f;
 				for (int j = 0; j < marginal.length; j++) {
@@ -322,7 +322,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			}
 
 			// Compute pmf and sample state of the nth node (one node sampled per trial - in order)
-			if (!node.hasEvidence()) {
+			if (!isObserved(node)) {
 				pmf = getProbabilityMassFunction(sampledStates, getParentsIndexesInQueue(node), getChildrenIndexesInQueue(node), node);
 
 				sampledStates[nodeIndex] = getState(pmf);
@@ -341,7 +341,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			// For every other non-evidence node, compute and
 			// store its pmf (to compute expectation) based on the new sampledStates
 			node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);
-			if (counted && !node.hasEvidence() && (nTrial == 0 || i != nodeIndex)) {
+			if (counted && !isObserved(node) && (nTrial == 0 || i != nodeIndex)) {
 				pmf = getProbabilityMassFunction(sampledStates, getParentsIndexesInQueue(node), getChildrenIndexesInQueue(node), node);
 				addToMarginals(node, pmf);
 			}
@@ -349,6 +349,14 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
 		}
 
+	}
+
+	/**
+	 * @return true if the evidence gives the state of the node, so that nothing is left to sample. False for "not this state",
+	 *         which leaves the other states open (#4260)
+	 */
+	static boolean isObserved(TreeVariable node) {
+		return node.hasEvidence() && !node.isNegativeFinding();
 	}
 
 	/**
@@ -491,6 +499,9 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				probChild = getProbabilityMassFunction(childIndex, sampledStatesCopy)[sampledStatesCopy[childIndex]];
 				pmf[i] *= probChild;
 			}
+		}
+		if (node.isNegativeFinding()) {
+			pmf[node.getEvidence()] = 0;
 		}
 		double total = 0;
 		for (int i = 0; i < pmf.length; i++) {
@@ -766,7 +777,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		if (lastChains == null) {
 			return Double.NaN;
 		}
-		if (((TreeVariable) node).hasEvidence()) {
+		if (isObserved((TreeVariable) node)) {
 			return 0;
 		}
 		return lastChains.standardError(samplingNodeOrderQueue.indexOf(node), state);

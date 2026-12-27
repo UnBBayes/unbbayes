@@ -42,11 +42,11 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 	protected List<Node> positionNodeList;
 
 	/**
-	 * The findings the network had when it was sampled (node to state), which the sample, and
+	 * The findings the network had when it was sampled, which the sample, and
 	 * hence every estimated matrix, is conditioned on. Read before sampling, since computing a
 	 * matrix compiles the network and so removes them.
 	 */
-	protected Map<TreeVariable, Integer> conditions;
+	private Map<TreeVariable, SampledConfusionMatrix.Condition> conditions;
 
 	protected int[] positionTargetNodeList;
 

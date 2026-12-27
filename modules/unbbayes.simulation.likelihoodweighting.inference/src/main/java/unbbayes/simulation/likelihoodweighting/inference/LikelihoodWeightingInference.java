@@ -176,8 +176,8 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 		}
 		for (int i = 0; i < getProbabilisticNetwork().getNodeCount(); i++) {
 			Node node = getProbabilisticNetwork().getNodeAt(i);
-			if (!((TreeVariable)node).hasEvidence()) {
-				updateMarginal(node);
+			if (!((TreeVariable)node).hasEvidence() || ((TreeVariable)node).isNegativeFinding()) {
+				updateMarginal(node); // "not this state" leaves the other states open (#4260)
 			}
 		}
 	}

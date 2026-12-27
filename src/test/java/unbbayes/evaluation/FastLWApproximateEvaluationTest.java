@@ -1,6 +1,7 @@
 package unbbayes.evaluation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static unbbayes.evaluation.SamplingEvaluationTest.STANDARD_ERRORS;
 import static unbbayes.evaluation.SamplingEvaluationTest.assertCMEquals;
 import static unbbayes.evaluation.SamplingEvaluationTest.list;
@@ -79,6 +80,23 @@ public class FastLWApproximateEvaluationTest {
 		quietly(() -> exact.evaluate(load(ASIA), list("L"), evidenceNames, true));
 		assertCMEquals("evidence set", exact.getEvidenceSetCM(),
 				exactCM(load(ASIA), "L", evidenceNames, null, 0), 1e-5);
+	}
+
+	/** The finding "D is not yes" gives the matrices of "D is no" (#4260); it used to give those of "D is yes". */
+	@Test
+	public void testNotThisStateIsACondition() throws Exception {
+		List<String> evidenceNames = list("A", "S", "X");
+		int sampleSize = 200000;
+		ProbabilisticNetwork net = load(ASIA);
+		double delta = STANDARD_ERRORS * 0.5 / Math.sqrt(0.36 * sampleSize * minPrior(net, "L")); // weights 0.1 to 0.9, as above
+		((ProbabilisticNode) net.getNode("D")).addFinding(0, true);
+		FastLWApproximateEvaluation approximate = new FastLWApproximateEvaluation(sampleSize, 4260L);
+		quietly(() -> approximate.evaluate(net, list("L"), evidenceNames, false));
+		ProbabilisticNetwork exactNet = load(ASIA);
+		float[][] exact = exactCM(exactNet, "L", evidenceNames, "D", 1);
+		assertCMEquals("evidence set", exact, approximate.getEvidenceSetCM(), delta);
+		assertEquals("PCC", pcc(exact), approximate.getEvidenceSetPCC(), delta);
+		assertTrue("the wrong condition would show", Math.abs(pcc(exact) - pcc(exactCM(exactNet, "L", evidenceNames, "D", 0))) > delta);
 	}
 
 	/**

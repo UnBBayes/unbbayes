@@ -46,10 +46,13 @@ import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
  */
 final class SampledConfusionMatrix {
 
+	/** A finding that the sample was drawn with: the node is in the state or, if {@code not}, in any other one (#4260). */
+	record Condition(int state, boolean not) { }
+
 	private final ProbabilisticNetwork net;
 	private final TreeVariable target;
 	private final TreeVariable[] evidence;
-	private final Map<TreeVariable, Integer> conditions;
+	private final Map<TreeVariable, Condition> conditions;
 	private final int targetPosition;
 	private final int[] evidencePositions;
 	private final int states;
@@ -71,12 +74,12 @@ final class SampledConfusionMatrix {
 	 * @param net the sampled network.
 	 * @param target the target node T.
 	 * @param evidence the evidence nodes, whose states form e.
-	 * @param conditions the findings c the network had when sampled (node to state), or an empty map.
+	 * @param conditions the findings c the network had when sampled (see {@link #getConditions(ProbabilisticNetwork)}), or an empty map.
 	 * @param targetPosition the column of the target in a trial.
 	 * @param evidencePositions the column of each evidence node in a trial.
 	 */
 	SampledConfusionMatrix(ProbabilisticNetwork net, TreeVariable target, TreeVariable[] evidence,
-			Map<TreeVariable, Integer> conditions, int targetPosition, int[] evidencePositions)
+			Map<TreeVariable, Condition> conditions, int targetPosition, int[] evidencePositions)
 			throws EvaluationException {
 		this.net = net;
 		this.target = target;
@@ -114,8 +117,8 @@ final class SampledConfusionMatrix {
 	private boolean[] findImpossibleStates() throws EvaluationException {
 		boolean[] ret = new boolean[states];
 		if (!conditions.isEmpty()) {
-			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
-				condition.getKey().addFinding(condition.getValue());
+			for (Map.Entry<TreeVariable, Condition> condition : conditions.entrySet()) {
+				condition.getKey().addFinding(condition.getValue().state(), condition.getValue().not());
 			}
 			propagate();
 		}
@@ -173,15 +176,15 @@ final class SampledConfusionMatrix {
 	/**
 	 * Reads the hard findings of the network, which a sampler conditions the sample on.
 	 * Call it before sampling, since compiling the network removes them.
-	 * @return the state of each node that has a finding (empty if none).
+	 * @return what is known about each node that has a finding (empty if none).
 	 */
-	static Map<TreeVariable, Integer> getConditions(ProbabilisticNetwork net) {
-		Map<TreeVariable, Integer> conditions = new HashMap<TreeVariable, Integer>();
+	static Map<TreeVariable, Condition> getConditions(ProbabilisticNetwork net) {
+		Map<TreeVariable, Condition> conditions = new HashMap<TreeVariable, Condition>();
 		for (int i = 0; i < net.getNodeCount(); i++) {
 			if (net.getNodeAt(i) instanceof TreeVariable) {
 				TreeVariable node = (TreeVariable) net.getNodeAt(i);
 				if (node.hasEvidence() && !node.hasLikelihood()) {
-					conditions.put(node, node.getEvidence());
+					conditions.put(node, new Condition(node.getEvidence(), node.isNegativeFinding()));
 				}
 			}
 		}
@@ -226,8 +229,8 @@ final class SampledConfusionMatrix {
 		try {
 			// Removes the findings of the previous configuration and restores the prior beliefs.
 			net.initialize();
-			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
-				condition.getKey().addFinding(condition.getValue());
+			for (Map.Entry<TreeVariable, Condition> condition : conditions.entrySet()) {
+				condition.getKey().addFinding(condition.getValue().state(), condition.getValue().not());
 			}
 			for (int k = 0; k < evidence.length; k++) {
 				evidence[k].addFinding(IMonteCarloSampling.stateIndex(trial[evidencePositions[k]]));

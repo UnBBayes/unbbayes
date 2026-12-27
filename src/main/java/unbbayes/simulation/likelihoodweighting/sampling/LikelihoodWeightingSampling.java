@@ -86,7 +86,9 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 		for(int i = 0 ; i < size; i++){
 			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
 			// If it is an evidence node, then we do not need to sample it.
-			if (node.hasEvidence()) {
+			if (node.isNegativeFinding()) {
+				sampledStates[i] = sampleOtherState(nTrial, getProbabilityMassFunction(i, sampledStates), node.getEvidence());
+			} else if (node.hasEvidence()) {
 				sampledStates[i] = node.getEvidence();
 				// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings)
 				// We are now multiplying the evidence i with all previous evidences (or 1, otherwise).
@@ -98,6 +100,38 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			row[i] = (byte)sampledStates[i];
 		}
+	}
+
+	/**
+	 * Samples a node whose evidence says that it is <b>not</b> in a state (#4260): one of its other states, in proportion to
+	 * their probabilities. The weight of the trial is multiplied by the sum of these, which is the probability of the evidence
+	 * given the parents.
+	 * @param pmf the probability of each state given the sampled parents; it isn't changed
+	 * @param excluded the state that the node is not in
+	 * @return the sampled state. If all the others have the probability 0, any of them, and the weight is 0
+	 */
+	protected int sampleOtherState(int nTrial, double[] pmf, int excluded) {
+		double sum = 0;
+		int last = excluded == 0 ? pmf.length - 1 : 0; // stays if there is nothing to draw
+		for (int state = 0; state < pmf.length; state++) {
+			if (state != excluded && pmf[state] > 0) {
+				sum += pmf[state];
+				last = state;
+			}
+		}
+		probabilityEvidenceGivenParentList[nTrial] *= sum;
+		if (sum > 0) {
+			double left = getRandom().nextDouble() * sum;
+			for (int state = 0; state < last; state++) { // the last one also takes what rounding leaves
+				if (state != excluded && pmf[state] > 0) {
+					left -= pmf[state];
+					if (left < 0) {
+						return state;
+					}
+				}
+			}
+		}
+		return last;
 	}
 
 	/**
