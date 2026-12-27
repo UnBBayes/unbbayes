@@ -571,6 +571,7 @@ public final class BestPlan {
 			} catch (RuntimeException e) {
 				throw new IllegalStateException("The findings contradict each other", e);
 			}
+			JunctionTreeAlgorithm.checkEvidence(algorithm); // else a plan is made of zeros, where every option is a best one (#3188)
 		}
 
 		/** The probabilities of a chance node, or the expected utilities of a decision, in the copy as it is now. */
