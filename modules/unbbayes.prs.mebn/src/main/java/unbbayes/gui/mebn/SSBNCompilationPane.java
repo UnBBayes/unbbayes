@@ -20,10 +20,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
+import javax.swing.UIManager;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.io.BaseIO;
@@ -264,10 +266,14 @@ public class SSBNCompilationPane extends JPanel {
 //								} 
 //    						}
     						try {
-    							if(io != null){
+    							String warning = null;
+    							if (controller instanceof MEBNController) {
+    								warning = ((MEBNController) controller).saveNetworkOfQuestion(io, file, network);
+    							} else {
     								io.save(file, network);
     							}
-    							JOptionPane.showMessageDialog(controller.getScreen(), resource.getString("saveSucess"));
+    							JOptionPane.showMessageDialog(controller.getScreen(), resource.getString("saveSucess") + (warning == null ? "" : "\n\n" + warning), 
+    									UIManager.getString("OptionPane.messageDialogTitle"), warning == null ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
 							} catch (IOException e1) {
 								e1.printStackTrace();
 								setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
