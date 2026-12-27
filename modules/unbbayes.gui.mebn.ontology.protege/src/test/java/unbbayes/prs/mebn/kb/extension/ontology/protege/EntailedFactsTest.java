@@ -21,6 +21,7 @@ import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLDataFactory;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
+import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.reasoner.InconsistentOntologyException;
@@ -123,6 +124,23 @@ public class EntailedFactsTest {
 		assertEquals(set(i0, i3), CheapInstanceRetrieval.allInstances(f.getOWLObjectHasValue(f.getOWLObjectInverseOf(p1), i1), reasoner));
 	}
 
+	/** The same ontology as in {@link #anIndividualThatOnlyPossiblyHasTheValueIsNotListed}, asked from the other side. */
+	@Test
+	public void theValuesOfAPropertyAreThoseThatFollow() {
+		Reasoner reasoner = reasoner(f.getOWLObjectPropertyAssertionAxiom(p1, i1, i0),
+				f.getOWLClassAssertionAxiom(f.getOWLObjectOneOf(i0, i3), i1), f.getOWLObjectPropertyAssertionAxiom(p2, i1, i3));
+		assertEquals(set(i0), CheapInstanceRetrieval.values(i1, p1, reasoner));
+		assertEquals("only possible, if i3 is i1", set(), CheapInstanceRetrieval.values(i3, p1, reasoner));
+		assertEquals(set(i1), CheapInstanceRetrieval.values(i0, f.getOWLObjectInverseOf(p1), reasoner));
+	}
+
+	/** One name is enough: a finding for each name would contradict the others. */
+	@Test
+	public void aValueWithTwoNamesIsNotAddedTwice() {
+		Reasoner reasoner = reasoner(f.getOWLObjectPropertyAssertionAxiom(p1, i1, i0), f.getOWLSameIndividualAxiom(i0, i2));
+		assertEquals(reasoner.getObjectPropertyValues(i1, p1).getFlattened(), CheapInstanceRetrieval.values(i1, p1, reasoner));
+	}
+
 	/** HermiT doesn't write the values of these into its model, so each individual is tested. */
 	@Test
 	public void valuesOfATransitivePropertyAndOfAChainAreListed() {
@@ -130,6 +148,20 @@ public class EntailedFactsTest {
 				f.getOWLObjectPropertyAssertionAxiom(p1, i1, i2), f.getOWLSubPropertyChainOfAxiom(Arrays.asList(p1, p1), p2));
 		assertEquals(set(i0, i1), CheapInstanceRetrieval.allInstances(f.getOWLObjectHasValue(p1, i2), reasoner));
 		assertEquals(set(i0), CheapInstanceRetrieval.allInstances(f.getOWLObjectHasValue(p2, i2), reasoner));
+	}
+
+	/** Each value follows, and each one that follows is there under one of its names. */
+	private void checkValues(Reasoner reasoner, OWLNamedIndividual individual, OWLObjectPropertyExpression property) {
+		if (!ontology.containsObjectPropertyInSignature(property.getNamedProperty().getIRI()) || !ontology.containsIndividualInSignature(individual.getIRI())) {
+			return; // the program doesn't ask that, and HermiT has an error for it
+		}
+		Set<OWLNamedIndividual> values = CheapInstanceRetrieval.values(individual, property, reasoner);
+		Set<OWLNamedIndividual> withNames = new HashSet<OWLNamedIndividual>();
+		for (OWLNamedIndividual value : values) {
+			withNames.addAll(SameIndividuals.of(value, reasoner));
+		}
+		assertEquals(property + " of " + individual + " in " + ontology.getAxioms(),
+				byDefinition(f.getOWLObjectHasValue(f.getOWLObjectInverseOf(property).getSimplified(), individual)), withNames);
 	}
 
 	@Test
@@ -191,6 +223,7 @@ public class EntailedFactsTest {
 				assertEquals(question + " in " + ontology.getAxioms(), byDefinition(question),
 						new HashSet<OWLNamedIndividual>(CheapInstanceRetrieval.allInstances(question, reasoner)));
 				asked++;
+				checkValues(reasoner, individual("i" + random.nextInt(4)), generator.anyProperty(random));
 			}
 		}
 		assertTrue("too few questions: " + asked, asked > 300);

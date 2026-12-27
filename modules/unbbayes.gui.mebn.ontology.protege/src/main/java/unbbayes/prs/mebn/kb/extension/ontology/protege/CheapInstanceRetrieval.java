@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectHasValue;
 import org.semanticweb.owlapi.model.OWLObjectIntersectionOf;
 import org.semanticweb.owlapi.model.OWLObjectOneOf;
+import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 /**
@@ -73,6 +75,34 @@ public final class CheapInstanceRetrieval {
 		} catch (RuntimeException e) {
 			// e.g. an unsupported entailment type: let the reasoner answer the whole query
 			return null;
+		}
+	}
+
+	/**
+	 * The values of an object property, like {@link OWLReasoner#getObjectPropertyValues}, without those that are only possible and with those
+	 * that HermiT misses (#3855).
+	 * <p>
+	 * A value with several names is still listed as HermiT lists it, often under one of them: for a model each name is an entity of its own,
+	 * and one finding for each name would contradict the others.
+	 * @return the values, first those that HermiT lists, in its order
+	 */
+	public static Set<OWLNamedIndividual> values(OWLNamedIndividual individual, OWLObjectPropertyExpression property, OWLReasoner reasoner) {
+		Set<OWLNamedIndividual> listed = reasoner.getObjectPropertyValues(individual, property).getFlattened();
+		try {
+			Set<OWLNamedIndividual> tested = EntailedFacts.having(property.getInverseProperty(), individual, reasoner);
+			if (tested == null || tested.equals(listed)) {
+				return listed;
+			}
+			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>(listed);
+			ret.retainAll(tested);
+			for (OWLNamedIndividual value : tested) {
+				if (Collections.disjoint(SameIndividuals.of(value, reasoner), ret)) {
+					ret.add(value);
+				}
+			}
+			return ret;
+		} catch (RuntimeException e) {
+			return listed; // it couldn't be tested
 		}
 	}
 
