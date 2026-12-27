@@ -143,12 +143,20 @@ public final class TableCheck {
 		if (states == 0) {
 			return ret;
 		}
-		float[] column = new float[states];
 		for (int start = 0; start + states <= size; start += states) {
 			double sum = 0;
+			boolean good = true;
+			for (int i = 0; i < states; i++) {
+				float value = table.getValue(start + i);
+				good &= value >= -NEGATIVE_NOISE; // false for NaN
+				sum += value;
+			}
+			if (good && addsUpTo1(sum, states)) {
+				continue; // almost always, so it is quick
+			}
+			float[] column = new float[states];
 			for (int i = 0; i < states; i++) {
 				column[i] = table.getValue(start + i);
-				sum += column[i];
 			}
 			Kind kind = kindOf(column);
 			if (kind != null) {

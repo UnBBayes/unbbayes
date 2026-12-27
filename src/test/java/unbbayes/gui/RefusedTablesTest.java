@@ -112,7 +112,7 @@ public class RefusedTablesTest {
 				+ "The table of Rain has only zeros. In all, 2 columns in 2 tables are marked.\n\n"
 				+ "If a number is wrong, correct it in the table. Or UnBBayes can divide each of these columns by its total."
 				+ " A column of zeros gets the same probability for every state. Undo brings your numbers back.\n"
-				+ "[Make them add up to 1 and compile, Show the table]"), messages);
+				+ "[Show the table, Make them add up to 1 and compile]"), messages);
 		assertFalse(window.isCompiled());
 		assertFalse("closing the message changes nothing", window.getGraphPane().canUndo());
 		assertArrayEquals(new float[] {0.9f, 0.1f, 0.9f, 0.9f}, values(wet), 0f);
@@ -128,7 +128,7 @@ public class RefusedTablesTest {
 
 	@Test
 	public void theColumnIsShown() throws Throwable {
-		answer = 1;
+		answer = 0;
 		compile();
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(wet, window.getNetWindowEdition().getTableOwner());
@@ -142,7 +142,7 @@ public class RefusedTablesTest {
 	@Test
 	public void theColumnsAddUpTo1AndTheNetworkIsCompiled() throws Throwable {
 		values(rain, 0f, 0f);
-		answer = 0;
+		answer = 1;
 		compile();
 		assertEquals(messages.toString(), 1, messages.size());
 		EdtTestSupport.runOnEdt(() -> {

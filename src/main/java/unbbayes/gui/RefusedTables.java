@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.awt.Component;
+import java.util.Arrays;
 import java.util.List;
 import java.util.ResourceBundle;
 
@@ -35,7 +36,7 @@ class RefusedTables {
 	interface Question {
 		/**
 		 * @param message both paragraphs
-		 * @param buttons in their order; the last one is the default
+		 * @param buttons the first is the default; a Mac shows them from right to left
 		 * @return the number of the button that was pressed, or -1 if the message was only closed
 		 */
 		int ask(Component parent, String title, JComponent message, String text, List<String> buttons);
@@ -62,13 +63,13 @@ class RefusedTables {
 		String text = firstParagraph(refused) + "\n\n" + secondParagraph(refused);
 		int columns = refused.getColumns().size();
 		List<String> buttons = refused.canBeScaled()
-				? List.of(resource.getString(columns == 1 ? "refusedScaleOne" : "refusedScaleMany"), resource.getString("refusedShow"))
-				: List.of(resource.getString("refusedShow"));
+				? Arrays.asList(resource.getString("refusedShow"), resource.getString(columns == 1 ? "refusedScaleOne" : "refusedScaleMany"))
+				: Arrays.asList(resource.getString("refusedShow"));
 		int answer = question.ask(window, refused.getTitle(), message(text), text.replace(BOLD, "").replace(PLAIN, ""), buttons);
-		if (answer == buttons.size() - 1) {
+		if (answer == 0) {
 			window.getGraphPane().selectAndShow(refused.getNamed().getNode());
 			window.getNetWindowEdition().showColumn(refused.getNamed().getIndex());
-		} else if (answer == 0) {
+		} else if (answer == 1) {
 			window.getGraphPane().makeColumnsAddUpTo1(refused.getNodes());
 			window.getNetWindowEdition().getBtnCompile().doClick();
 		}
@@ -125,8 +126,8 @@ class RefusedTables {
 	}
 
 	private static int showDialog(Component parent, String title, JComponent message, String text, List<String> buttons) {
-		String last = buttons.get(buttons.size() - 1);
-		JOptionPane pane = new JOptionPane(message, JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION, null, buttons.toArray(), last);
+		JOptionPane pane = new JOptionPane(message, JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION, null, buttons.toArray(),
+				buttons.get(0));
 		JDialog dialog = pane.createDialog(parent, title);
 		dialog.getAccessibleContext().setAccessibleDescription(text); // a screen reader reads it with the title
 		dialog.setVisible(true);

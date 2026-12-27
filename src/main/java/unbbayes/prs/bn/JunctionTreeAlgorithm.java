@@ -1916,6 +1916,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// use a state with this name if node has no state
 		String stubState = resource.getString("absurdStateName");
 
+		List<Node> withoutNumbers = new ArrayList<Node>();
 		for (Node node : nodes) {
 			// don't handle null entries
 			if (node == null) {
@@ -1931,8 +1932,16 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				Debug.println(getClass(), node
 						+ " has no states. Adding stub state " + stubState);
 				node.appendState(stubState);
+				// its table and those of its children had no cells until now
+				withoutNumbers.add(node);
+				withoutNumbers.addAll(node.getChildren());
 			}
 
+		}
+		for (Node node : withoutNumbers) {
+			if (node instanceof ProbabilisticNode) {
+				new NormalizeTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+			}
 		}
 		TableCheck.prepare(nodes);
 	}
