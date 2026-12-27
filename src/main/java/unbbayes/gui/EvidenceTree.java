@@ -692,10 +692,13 @@ public class EvidenceTree extends JTree {
 	}
 
 	/**
-	 * @return a sentence for the status line about options without an expected utility: what to do if a decision has none yet (#3528),
-	 *         otherwise which options the findings rule out (#3490); null if there are no such options
+	 * @return a sentence for the status line about what has no number: that there is no answer for the evidence (#4153); what to do if
+	 *         a decision has no expected utilities yet (#3528); or which options the findings rule out (#3490). Null if there is none
 	 */
 	public String getImpossibleOptionsText() {
+		if (net.getNodes().stream().anyMatch(EvidenceTree::isWithoutAnswer)) {
+			return resource.getString("noAnswerStatus");
+		}
 		if (!missingUtilities.isEmpty()) {
 			return missingText(missingUtilities.keySet().iterator().next());
 		}

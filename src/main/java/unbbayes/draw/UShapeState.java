@@ -70,7 +70,7 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 		marginal = d;
 	}
 	
-	/** Shows "?" and an empty bar: the algorithm has no answer for the evidence (#4153). */
+	/** Shows "?" and no bar, because an empty bar is how 0% looks: the algorithm has no answer for the evidence (#4153). */
 	public void setWithoutAnswer(boolean withoutAnswer) {
 		this.withoutAnswer = withoutAnswer;
 	}
@@ -111,8 +111,10 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	    // track, then the filled part, both rounded; the bands below are clipped to the track
 	    Shape track = new RoundRectangle2D.Double(barX, barY, barWidth, NodeStyle.BAR_HEIGHT,
 	    		NodeStyle.BAR_HEIGHT, NodeStyle.BAR_HEIGHT);
-	    g2.setColor(palette.divider());
-	    g2.fill(track);
+	    if (!withoutAnswer) {
+	    	g2.setColor(palette.divider());
+	    	g2.fill(track);
+	    }
 	    int marginalWidth = NodeStyle.barFill(marginal, barWidth);
 	    Color stateColor = getBackColor();
 	    if (stateColor == null || CanvasPalette.LEGACY_LINE.equals(stateColor)) {
@@ -209,7 +211,7 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
   	  	Color muted = CanvasPalette.LEGACY_LINE.equals(labelColor) ? getMutedLabelColor(palette) : text;
   	  	int probWidth = fm.stringWidth(probValueLabel);
   	  	int probX = rectTextArea.width - probWidth;
-  	  	g2.setColor(muted);
+  	  	g2.setColor(withoutAnswer ? text : muted); // as in the list, only numbers are muted
   	  	g2.drawString(probValueLabel, probX, baseline);
 
   	  	String name = getName();
