@@ -244,7 +244,7 @@ public class EditorPluginsTest {
 		assertTrue(place.mkdirs());
 		String xml = "<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
 				+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n<plugin id=\"" + id + "\" version=\"1.0.0\">"
-				+ inside.replaceFirst("(?s)^(<doc.*?</doc>)?", "$0<requires><import plugin-id=\"unbbayes.prs.mebn\"/></requires>")
+				+ inside.replaceFirst("(?s)^(<doc.*?</doc>)?", "$0<requires><import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\"/><import plugin-id=\"unbbayes.prs.mebn\"/></requires>")
 				+ "</plugin>";
 		Files.write(new File(place, "plugin.xml").toPath(), xml.getBytes(StandardCharsets.UTF_8));
 	}
