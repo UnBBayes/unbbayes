@@ -538,7 +538,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		if (unobserved[0] != null) {
 			addContextFailureWarning(ssbn, node.getMFragInstance(), unobserved[0]);
 		}
-		if (found.stream().allMatch(SearchedLinks.Found::isSure)) {
+		if (found.stream().allMatch(each -> each.ways.size() == each.combinations && wanted.values().stream().allMatch(names -> names.stream().allMatch(each::isSure)))) {
 			node.setSearchComplete(true);
 			return false;
 		}
@@ -560,9 +560,10 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		NodeSearch search = new NodeSearch();
 		SimpleSSBNNode step = before == null ? null : createRecursiveParents(node, node.getOvArray(), node.getEntityArray(), before, true);
 		for (SearchedLinks.Found each : found) {
-			for (SearchedLinks.Way way : each.isSure() ? each.ways.subList(0, 1) : each.ways) {
+			boolean allSure = wanted.values().stream().allMatch(names -> names.stream().allMatch(each::isSure));
+			for (SearchedLinks.Way way : allSure ? each.ways.subList(0, 1) : each.ways) {
 				Map<SimpleSSBNNode, String> links = new LinkedHashMap<SimpleSSBNNode, String>();
-				if (!each.isSure()) {
+				if (!allSure) {
 					for (Map.Entry<LinkCases.Link, Entity> link : way.links.entrySet()) {
 						search.unknown.add(link.getKey());
 						links.put(parent(node, link.getKey().node, link.getKey().arguments, link.getKey()), link.getValue().getName());
@@ -579,12 +580,12 @@ public class BuilderStructureImpl implements IBuilderStructure{
 							if (!inside) {
 								made.setOVArrayForMFrag(resident.getMFrag(), variables.toArray(new OrdinaryVariable[0]));
 							}
-							search.add(made, inside ? null : variables, links);
+							search.add(made, inside ? null : variables, each.isSure(variables) ? new LinkedHashMap<SimpleSSBNNode, String>() : links);
 						}
 					}
 				}
 				if (step != null) {
-					search.add(step, before.getOrdinaryVariableList(), links);
+					search.add(step, before.getOrdinaryVariableList(), each.ways.size() == each.combinations ? new LinkedHashMap<SimpleSSBNNode, String>() : links);
 				}
 			}
 		}

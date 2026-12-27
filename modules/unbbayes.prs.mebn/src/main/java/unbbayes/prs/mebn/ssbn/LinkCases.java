@@ -306,7 +306,7 @@ final class LinkCases {
 			}
 			Case one = new Case(new LinkedHashMap<Link, Entity>(links), links.isEmpty() ? mfrag.getContextNodeList() : conditions(values, links));
 			one.known.putAll(values);
-			decide(one, known);
+			decide(one);
 			cases.add(one);
 			return;
 		}
@@ -318,7 +318,7 @@ final class LinkCases {
 	}
 
 	/** Takes out the conditions that are now a variable and the entity that it is equal to. */
-	private void decide(Case one, Map<OrdinaryVariable, String> known) {
+	private void decide(Case one) {
 		if (one.links.isEmpty()) {
 			return;
 		}
@@ -334,7 +334,7 @@ final class LinkCases {
 				continue; // the knowledge base knows whether an entity also has another type
 			}
 			OrdinaryVariable name = (OrdinaryVariable) variable.getNodeVariable();
-			String is = ((Entity) entity.getNodeVariable()).getName(), before = known.containsKey(name) ? known.get(name) : one.variables.get(name);
+			String is = ((Entity) entity.getNodeVariable()).getName(), before = one.variables.containsKey(name) ? one.variables.get(name) : one.known.get(name);
 			one.contradiction |= before != null && !before.equalsIgnoreCase(is);
 			one.variables.put(name, is);
 			left.remove();

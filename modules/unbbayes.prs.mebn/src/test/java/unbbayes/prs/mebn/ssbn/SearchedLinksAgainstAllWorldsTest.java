@@ -22,7 +22,7 @@ public class SearchedLinksAgainstAllWorldsTest extends NumberTestModel {
 	/** What the scripts say: chance of true if there are no flights at the airport, then by the number of tired pilots and of pilots. */
 	private enum Script {
 		ANY("if any h.p have ( Tired = true ) [ true = .9, false = .1, absurd = 0 ] else [ true = .2, false = .8, absurd = 0 ]",
-				"lpd2 case { any { h, p : Tired(p) } -> { true: 0.9, rest }; else -> { true: 0.2, rest } }") {
+				"lpd2 case { any { p : Tired(p) } -> { true: 0.9, rest }; else -> { true: 0.2, rest } }") {
 			double chance(int pilots, int tired, boolean windy) {
 				return tired > 0 ? 0.9 : 0.2;
 			}
@@ -30,12 +30,12 @@ public class SearchedLinksAgainstAllWorldsTest extends NumberTestModel {
 		ALL_WITH_AN_ELSE_INSIDE(
 				"if any a have ( Windy = true ) [ if all h.p have ( Tired = true ) [ true = .9, false = .1, absurd = 0 ] else [ true = .4, false = .6, absurd = 0 ] ]"
 						+ " else [ true = .2, false = .8, absurd = 0 ]",
-				"lpd2 case { Windy(b) -> case { all { h, p : Tired(p) } -> { true: 0.9, rest }; else -> { true: 0.4, rest } }; else -> { true: 0.2, rest } }") {
+				"lpd2 case { Windy(b) -> case { all { p : Tired(p) } -> { true: 0.9, rest }; else -> { true: 0.4, rest } }; else -> { true: 0.2, rest } }") {
 			double chance(int pilots, int tired, boolean windy) {
 				return pilots == 0 ? 0.2 : !windy ? 0.2 : tired == pilots ? 0.9 : 0.4; // without a flight, the last else of the whole script
 			}
 		},
-		HOW_MANY(null, "lpd2 case { count { h, p : Tired(p) } >= 2 -> { true: 0.9, rest }; Windy(b) -> { true: 0.5, rest }; else -> { true: 0.2, rest } }") {
+		HOW_MANY(null, "lpd2 case { count { p : Tired(p) } >= 2 -> { true: 0.9, rest }; Windy(b) -> { true: 0.5, rest }; else -> { true: 0.2, rest } }") {
 			double chance(int pilots, int tired, boolean windy) {
 				return tired >= 2 ? 0.9 : pilots > 0 && windy ? 0.5 : 0.2;
 			}

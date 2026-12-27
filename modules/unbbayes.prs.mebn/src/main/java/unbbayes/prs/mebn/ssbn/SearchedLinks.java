@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,9 +41,15 @@ final class SearchedLinks {
 			this.searched = searched;
 		}
 
-		/** @return whether the conditions hold whatever the unknown links are */
+		/** @return whether the conditions hold whatever the unknown links are, and lead to the same entities for all variables */
 		boolean isSure() {
-			return ways.size() == combinations;
+			return isSure(ways.get(0).values.keySet());
+		}
+
+		/** The same for some variables: F1 can go to A1 for sure, though nobody knows its pilot. */
+		boolean isSure(Collection<OrdinaryVariable> variables) {
+			return ways.size() == combinations && ways.stream().allMatch(way -> variables.stream().allMatch(
+					each -> String.valueOf(way.values.get(each)).equalsIgnoreCase(String.valueOf(ways.get(0).values.get(each)))));
 		}
 
 		@Override
