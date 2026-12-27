@@ -1037,7 +1037,7 @@ public class SENController {
 
 	private void compile() throws Exception {
 		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
-		TableCheck.check(singleEntityNetwork.getNodes()); // before anything changes, and whatever the algorithm is (#4250)
+		TableCheck.check(singleEntityNetwork); // before anything changes, and whatever the algorithm is (#4250)
 		singleEntityNetwork.resetEvidences();
 		clearEvidenceNodes();
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);

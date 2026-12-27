@@ -1634,7 +1634,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		if (this.getNet() != null) {
 			// before the listeners: one of a plug-in may change the network until it is compiled
-			TableCheck.check(this.getNet().getNodes());
+			TableCheck.check(this.getNet());
 		}
 
 		// make sure all internal IDs were initialized
@@ -1943,7 +1943,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				new NormalizeTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
 			}
 		}
-		TableCheck.prepare(nodes);
+		TableCheck.prepare(net);
 	}
 
 	/**

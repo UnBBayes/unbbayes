@@ -145,6 +145,21 @@ public class RefusedTablesTest {
 		assertEquals("Correct the numbers in the tables.", secondParagraph());
 	}
 
+	/** The node that the program adds for a likelihood of 3 : 1 has no table that the user could correct. */
+	@Test
+	public void compilesAgainAfterALikelihood() throws Throwable {
+		values(wet, 0.9f, 0.1f, 0.2f, 0.8f);
+		compile();
+		EdtTestSupport.runOnEdt(() -> {
+			wet.addLikeliHood(new float[] {3, 1});
+			window.getController().getInferenceAlgorithm().propagate();
+			assertEquals(3, net.getNodeCount());
+			assertTrue(window.getController().compileNetwork());
+		});
+		assertEquals(Arrays.asList(), messages);
+		assertEquals(2, net.getNodeCount());
+	}
+
 	@Test
 	public void onlyTheMarkedColumnsChange() throws Throwable {
 		values(wet, 0.9f, 0.0995f, 0.9f, 0.9f);

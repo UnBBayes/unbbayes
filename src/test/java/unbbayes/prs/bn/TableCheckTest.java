@@ -169,6 +169,29 @@ public class TableCheckTest {
 		new NetworkSession(wet(0.9f, 0.0995f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f), new UndoManager(), null).compile();
 	}
 
+	/** Likelihood evidence is a ratio, and its node stays in the network until the next compilation. That table isn't the user's. */
+	@Test
+	public void likelihoodIsNoTableOfTheUser() throws Exception {
+		for (float[] ratio : new float[][] { { 3, 1 }, { 100, 50 }, { 0.75f, 0.25f } }) {
+			for (int way = 0; way < 3; way++) {
+				ProbabilisticNetwork net = wet(0.9f, 0.1f, 0.8f, 0.2f, 0.7f, 0.3f, 0.05f, 0.95f);
+				JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+				algorithm.run();
+				float before = ((TreeVariable) net.getNode("Wet")).getMarginalAt(0);
+				((TreeVariable) net.getNode("Wet")).addLikeliHood(ratio.clone());
+				algorithm.propagate();
+				assertTrue("it has a node for the evidence", net.getNodeCount() > 3);
+				if (way == 2) {
+					net.compile();
+				} else {
+					(way == 0 ? algorithm : new JunctionTreeAlgorithm(net)).run();
+					assertEquals(3, net.getNodeCount());
+					assertEquals(before, ((TreeVariable) net.getNode("Wet")).getMarginalAt(0), 1e-6f);
+				}
+			}
+		}
+	}
+
 	/** Every format keeps the numbers that were typed, also after they were refused. */
 	@Test
 	public void aFileKeepsThem() throws Exception {

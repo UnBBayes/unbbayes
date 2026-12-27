@@ -1,10 +1,10 @@
 package unbbayes.prs.bn;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 
@@ -184,15 +184,13 @@ public final class TableCheck {
 	}
 
 	/**
-	 * Refuses the tables of these nodes if a column isn't a distribution. It changes nothing.
+	 * Refuses the tables of this network if a column isn't a distribution. It changes nothing.
 	 * @throws TablesRefusedException it names the first such column, and has them all
 	 */
-	public static void check(Collection<? extends Node> nodes) throws TablesRefusedException {
+	public static void check(Graph net) throws TablesRefusedException {
 		List<Column> refused = new ArrayList<Column>();
-		for (Node node : nodes) {
-			if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).getProbabilityFunction() != null) {
-				refused.addAll(columnsOf(((ProbabilisticNode) node).getProbabilityFunction()));
-			}
+		for (PotentialTable table : tablesOf(net)) {
+			refused.addAll(columnsOf(table));
 		}
 		if (!refused.isEmpty()) {
 			throw new TablesRefusedException(refused);
@@ -200,16 +198,29 @@ public final class TableCheck {
 	}
 
 	/**
-	 * {@link #check Checks} the tables of these nodes, and then divides each column by its sum, which takes rounding away. A refused
+	 * {@link #check Checks} the tables of this network, and then divides each column by its sum, which takes rounding away. A refused
 	 * network keeps every number.
 	 */
-	static void prepare(Collection<? extends Node> nodes) throws TablesRefusedException {
-		check(nodes);
+	static void prepare(Graph net) throws TablesRefusedException {
+		check(net);
 		NormalizeTableFunction scale = new NormalizeTableFunction(true);
-		for (Node node : nodes) {
-			if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).getProbabilityFunction() != null) {
-				scale.applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+		for (PotentialTable table : tablesOf(net)) {
+			scale.applyFunction(table);
+		}
+	}
+
+	/**
+	 * Without the nodes that an algorithm added for likelihood evidence: they aren't the user's, and they have a ratio such as 3 : 1
+	 * as 3 and -2.
+	 */
+	private static List<PotentialTable> tablesOf(Graph net) {
+		List<PotentialTable> ret = new ArrayList<PotentialTable>();
+		for (Node node : net.getNodes()) {
+			if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).getProbabilityFunction() != null
+					&& !(net instanceof SingleEntityNetwork && ((SingleEntityNetwork) net).isEvidenceNode(node))) {
+				ret.add(((ProbabilisticNode) node).getProbabilityFunction());
 			}
 		}
+		return ret;
 	}
 }

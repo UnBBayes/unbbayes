@@ -1287,7 +1287,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 * @deprecated use {@link JunctionTreeAlgorithm#verifyPotentialTables(unbbayes.prs.Graph)} instead
 	 */
 	protected void verifyPotentialTables() throws Exception {
-		TableCheck.prepare(nodeList); // the numbers of JunctionTreeAlgorithm.run(), for a rounded column too (#4250)
+		TableCheck.prepare(this); // the numbers of JunctionTreeAlgorithm.run(), for a rounded column too (#4250)
 	}
 
 	/**
