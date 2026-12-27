@@ -171,7 +171,7 @@ public class UnBBayesPluginContextHolder {
 		if (plugins != null || userPlugins.length > 0) {
 			try {
 				Set<PluginLocation> locations = new LinkedHashSet<PluginLocation>();
-				PluginCopies copies = new PluginCopies();
+				PluginCopies copies = new PluginCopies(getPluginCoreID());
 				if (plugins != null) {
 					Arrays.sort(plugins); // same order on every machine, so which of two copies of the same version loads is stable
 					addPlugins(plugins, copies, locations, false);
@@ -182,7 +182,9 @@ public class UnBBayesPluginContextHolder {
 				Map<String, PluginCopies.Chosen> atNextStart = copies.choose(registries, !running.isEmpty());
 				Map<String, PluginCopies.Chosen> chosen = running.isEmpty() ? atNextStart : chooseBeside(running, copies, registries);
 				for (PluginCopies.Chosen each : chosen.values()) {
-					locations.add(each.getCopy().getLocation());
+					if (!each.isRefused()) { // made for another UnBBayes, or needs one that is (#2395)
+						locations.add(each.getCopy().getLocation());
+					}
 				}
 
 				// enable plugin
@@ -194,6 +196,11 @@ public class UnBBayesPluginContextHolder {
 							.forEach(plugin -> reportCopiesOfRunning(plugin, each.getValue()));
 				}
 				for (Map.Entry<String, PluginCopies.Chosen> each : chosen.entrySet()) {
+					if (each.getValue().isRefused()) {
+						reportRefused(each.getKey(), each.getValue().getCopy().getVersion(), each.getValue().getReason(), null);
+						reportLeftOut(each.getKey(), each.getValue());
+						continue;
+					}
 					reportUnusable(each.getKey(), each.getValue(), each.getValue().getCopy().getVersion());
 					reportLeftOut(each.getKey(), each.getValue());
 				}
@@ -285,13 +292,18 @@ public class UnBBayesPluginContextHolder {
 
 	/** Reports the newer copies of a plug-in that can't be used (#3421), as problems, which the GUI shows too. */
 	private void reportUnusable(String id, PluginCopies.Chosen chosen, Version used) {
-		for (Map.Entry<PluginCopies.Copy, PluginPrerequisite> newer : chosen.getUnusable().entrySet()) {
+		for (Map.Entry<PluginCopies.Copy, PluginCopies.Reason> newer : chosen.getUnusable().entrySet()) {
 			reportUnusable(id, newer.getKey().getVersion(), newer.getValue(), used);
 		}
 	}
 
-	/** @param needed what this version needs and doesn't get, or null if the framework refuses its manifest */
-	private void reportUnusable(String id, Version version, PluginPrerequisite needed, Version used) {
+	/** @param reason why this version can't be used, or null if the framework refuses its manifest */
+	private void reportUnusable(String id, Version version, PluginCopies.Reason reason, Version used) {
+		if (reason != null && reason.isOtherMajor()) {
+			reportRefused(id, version, reason, used);
+			return;
+		}
+		PluginPrerequisite needed = reason == null ? null : reason.getNeeded();
 		String why = needed == null ? "there is a mistake in its plugin.xml, or it extends a plug-in that is not there."
 				: needed.matches() ? "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either."
 				: explainUnsatisfied(needed);
@@ -309,6 +321,35 @@ public class UnBBayesPluginContextHolder {
 						+ ". Remove the copy that you don't need.");
 			}
 		}
+	}
+
+	/**
+	 * Reports a plug-in that isn't loaded because it, or one that it needs, was made for another major version of UnBBayes (#2395):
+	 * a line on the console, and an entry for {@link #takeUnshownRefusals()}. Once per session.
+	 * @param used the older version that is used instead, or null
+	 */
+	private void reportRefused(String id, Version version, PluginCopies.Reason reason, Version used) {
+		boolean itself = reason == null || reason.isOtherMajor();
+		RefusedPlugin refused = new RefusedPlugin(id, version.toString(), itself && reason != null ? reason.getMadeFor() : 0,
+				reason != null && reason.isForNewer(), itself ? null : reason.getNeeded().getPluginId(), used == null ? null : used.toString());
+		if (reportedPluginProblems.add(refused.toString())) {
+			System.err.println("[WARNING] " + refused);
+			unshownRefusals.add(refused);
+		}
+	}
+
+	/** Refusals printed but not yet taken by {@link #takeUnshownRefusals()}. */
+	private final List<RefusedPlugin> unshownRefusals = new ArrayList<RefusedPlugin>();
+
+	/**
+	 * The plug-ins found since the last call that aren't loaded because they were made for another major version of UnBBayes, or need
+	 * one that was. The GUI names all of them in one message, in the user's language.
+	 * @return the new ones, empty if none; never <code>null</code>
+	 */
+	public synchronized List<RefusedPlugin> takeUnshownRefusals() {
+		List<RefusedPlugin> ret = new ArrayList<RefusedPlugin>(unshownRefusals);
+		unshownRefusals.clear();
+		return ret;
 	}
 
 	/** Prints a problem on the console and keeps it for the GUI's notice, unless this session already reported it. */
