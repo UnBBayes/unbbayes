@@ -42,6 +42,7 @@ Releases are published on GitHub. Below, `<version>` stands for the number on th
    page and unzip it into the `plugins/` folder. The release notes list which plug-ins need another one too.
    If a plug-in needs one you have not installed, UnBBayes shows a notice at startup (once per session) that
    names the plug-in and the one it needs: unzip that plug-in's ZIP too and restart.
+   UnBBayes 5 doesn't load plug-ins made for UnBBayes 4: the notice names them, and you install their newer ZIPs.
 
 Older versions, up to 4.22.18 (2020), are on [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 

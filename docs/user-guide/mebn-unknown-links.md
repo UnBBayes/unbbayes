@@ -89,7 +89,7 @@ A condition can also ask for something that is true or false, such as `¬ isClos
 - **Too many possible values.** The table of a node that reads the link doubles with each airport. With 8 GB of memory, 16 airports work, and
   with more MEBN stops at once and says how large the table would be.
 - **A circle.** If the link's possible values would make a node depend on itself, MEBN stops and names the link.
-- **MEDG** (decision models) still gives the old answer, without a message
-  ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
+- **MEDG** (decision models) uses the link's table too, and gives the same message. MEDG 0.1.3 and older stop with an error if a condition has to
+  search for such a link, such as for all flights to one airport ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
 - **Two older algorithms** stop and name the link: *Bayes-Ball Algorithm*, which you can choose in the MEBN options, and `ExplosiveSSBNGenerator`, which only programs can use.
   *Bayes-Ball Algorithm* can also give a wrong answer when all links are known. A warning says so with each answer ([#4204](https://github.com/UnBBayes/unbbayes/issues/4204)). Use the *Default Algorithm*.
