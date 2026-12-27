@@ -47,6 +47,9 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	/** True for the observed state of a node with evidence, see {@link #setObserved(boolean)}. */
 	private boolean observed = false;
 	
+	/** See {@link #setWithoutAnswer(boolean)}. */
+	private boolean withoutAnswer = false;
+	
 	public UShapeState(UCanvas s, Node pNode, int x, int y, int w, int h) 
 	{
 		super(s, pNode, x, y, w, h);
@@ -65,6 +68,11 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	public void	setMarginal( float d )
 	{
 		marginal = d;
+	}
+	
+	/** Shows "?" and an empty bar: the algorithm has no answer for the evidence (#4153). */
+	public void setWithoutAnswer(boolean withoutAnswer) {
+		this.withoutAnswer = withoutAnswer;
 	}
 	
 	public void InitShape() 
@@ -187,6 +195,9 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
   	  		}
 		}
   	  	probValueLabel += "%";
+  	  	if (withoutAnswer) {
+  	  		probValueLabel = "?";
+  	  	}
 
   	  	// texts: probability right-aligned against the bar, name in the space left of it
   	  	Font font = NodeStyle.stateFont();

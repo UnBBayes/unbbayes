@@ -171,6 +171,29 @@ public class EvidenceTreeCellRendererTest {
 		assertEquals(0.0, other.probability, 1e-9);
 	}
 
+	/** Likelihood weighting leaves zeros when no sample agrees with the evidence (#4153): they aren't probabilities. */
+	@Test
+	public void aNodeWithoutAnswerShowsNoNumber() throws Exception {
+		Fixture f = compiledTree();
+		ProbabilisticNode node = (ProbabilisticNode) f.net.getNodes().get(0);
+		assertFalse(node.isWithoutAnswer());
+		node.addFinding(0);
+		node.initMarginalList();
+		assertTrue(node.isWithoutAnswer());
+		f.tree.updateTree(true);
+		FontMetrics fm = f.tree.getFontMetrics(EvidenceTreeCellRenderer.stateFont());
+		DefaultMutableTreeNode nodeRow = treeNodeOf(f.tree, node);
+		for (int state = 0; state < node.getStatesSize(); state++) {
+			EvidenceTreeCellRenderer.Row row = EvidenceTreeCellRenderer.describe(f.tree, nodeRow.getChildAt(state), true, fm);
+			assertEquals("?", row.value);
+			assertTrue("no bar", Double.isNaN(row.probability));
+			assertTrue(row.noNumber, row.noNumber.contains(node.getLabel()));
+		}
+		ProbabilisticNode other = (ProbabilisticNode) f.net.getNodes().get(1);
+		assertTrue("other nodes keep theirs",
+				EvidenceTreeCellRenderer.describe(f.tree, treeNodeOf(f.tree, other).getChildAt(0), true, fm).value.endsWith("%"));
+	}
+
 	@Test
 	public void negativeFindingHighlightsNoState() throws Exception {
 		Fixture f = compiledTree();

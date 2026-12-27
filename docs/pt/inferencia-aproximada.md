@@ -216,6 +216,7 @@ diz isso.
 - **Árvore de junção** sempre que couber na memória: é exata e, na *Asia*, instantânea.
 - **Ponderação pela verossimilhança** para redes grandes em que a evidência não é rara demais. Aumente o tamanho
   da amostra até os números pararem de mudar.
+  Se nenhuma amostra concordar com a evidência, ela avisa que a evidência é impossível ou rara demais, e não mostra números.
 - **Gibbs** para redes grandes, também com nós determinísticos ou evidência rara. Se ela avisar que não
   convergiu, aumente o tamanho da amostra.
 - **Amostragem lógica** para gerar dados a partir de uma rede, para testes ou para aprendizagem.
