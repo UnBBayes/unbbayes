@@ -98,15 +98,15 @@ public class AnswerTest {
 	@Test
 	public void theAnswerAndItsParentsAreAFewOfTheNodes() {
 		assertEquals("DangerToSelf(ST0, T0)", answer.nameOf(answer.getAsked()));
-		assertEquals(38, answer.getNodes().size());
-		assertEquals(62, answer.getArcs());
+		assertEquals(40, answer.getNodes().size());
+		assertEquals(69, answer.getArcs());
 		assertEquals(Arrays.asList("DangerToSelf(ST0, T0)", "HarmPotential(ST1, T0)", "HarmPotential(ST2, T0)",
 				"HarmPotential(ST3, T0)", "HarmPotential(ST4, T0)", "OperatorSpecies(ST1)", "OperatorSpecies(ST2)", "OperatorSpecies(ST3)",
 				"OperatorSpecies(ST4)"), names(answer.shown(Answer.Scope.PARENTS)));
 		List<String> depends = names(answer.shown(Answer.Scope.DEPENDS));
 		assertTrue(depends.contains("ZoneNature(Z2)"));
 		assertFalse("an effect of something else", depends.contains("ItExists(ST1)"));
-		assertEquals(38, answer.shown(Answer.Scope.ALL).size());
+		assertEquals(40, answer.shown(Answer.Scope.ALL).size());
 	}
 
 	/** The engine gives some entities back in lower case, and another algorithm gives no list of nodes. */
@@ -126,7 +126,7 @@ public class AnswerTest {
 
 	@Test
 	public void theObservationsOfTheKnowledgeBaseAreListedAndStay() {
-		assertEquals(18, answer.getKnown().size());
+		assertEquals(19, answer.getKnown().size());
 		assertEquals("CloakMode(ST1)", answer.nameOf(answer.getKnown().get(0)));
 		Node known = node("StarshipClass(ST1)");
 		assertEquals("Freighter", answer.observedState(known));
@@ -223,8 +223,8 @@ public class AnswerTest {
 	public void theMostLikelyStateIsTheOneWithTheHighestNumber() {
 		Node asked = answer.getAsked();
 		assertEquals("Un", asked.getStateAt(answer.mostLikely(asked)));
-		// the knowledge base doesn't say in which zone ST0 is, so one message says what counted and one what was left out (#4173)
-		assertArrayEquals(new int[] {8, 2}, new int[] {answer.parentsOf(asked).size(), answer.getWarnings().size()});
+		// the knowledge base doesn't say in which zone ST0 is, so one message says that each zone counted (#4183)
+		assertArrayEquals(new int[] {8, 1}, new int[] {answer.parentsOf(asked).size(), answer.getWarnings().size()});
 	}
 
 	/**

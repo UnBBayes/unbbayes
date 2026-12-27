@@ -299,14 +299,14 @@ public class BeliefsViewTest {
 		askAboutDanger();
 		on(() -> {
 			assertEquals(2, editor.getHeader().views.getSelectedIndex());
-			assertEquals("9 of 38 nodes", text("beliefsCount"));
+			assertEquals("9 of 40 nodes", text("beliefsCount"));
 			assertEquals("DangerToSelf(ST0, T0)", text("beliefsNode"));
 			assertEquals("Answer", beliefs().getPanel().getTitle());
 			assertSame(answer().getAsked(), beliefs().getNodeList().getSelectedNode());
-			assertEquals("38 nodes, 62 arcs, and 18 of the 36 observations in the knowledge base.", status());
+			assertEquals("40 nodes, 69 arcs, and 19 of the 36 observations in the knowledge base.", status());
 			assertEquals("about the zone of ST0 (#4173)", "2 warnings while building this network", text("beliefsWarnings"));
 			assertNull(text("beliefsRefused"));
-			assertEquals("18", text("evidenceCount"));
+			assertEquals("19", text("evidenceCount"));
 			assertEquals("CloakMode(ST1), false", rows("evidence").get(0));
 			assertEquals(4, rows("evidence").size());
 			assertTrue("the knowledge base's have no \u2715", all(editor, "takeBack").isEmpty());
@@ -327,16 +327,16 @@ public class BeliefsViewTest {
 			chooseInList(zone);
 			assertTrue(beliefs().getCanvas().shows(zone));
 			assertSame(zone, beliefs().getCanvas().getSelectedNode());
-			assertEquals("10 of 38 nodes", text("beliefsCount"));
+			assertEquals("10 of 40 nodes", text("beliefsCount"));
 			assertEquals("Node", beliefs().getPanel().getTitle());
 			((JComboBox<?>) part("beliefsShow", JComboBox.class)).setSelectedIndex(2);
-			assertEquals("38 of 38 nodes", text("beliefsCount"));
+			assertEquals("40 of 40 nodes", text("beliefsCount"));
 			return null;
 		});
 		openWindow();
 		askAboutDanger();
 		on(() -> {
-			assertEquals("38 of 38 nodes", text("beliefsCount"));
+			assertEquals("40 of 40 nodes", text("beliefsCount"));
 			return null;
 		});
 	}
@@ -369,7 +369,7 @@ public class BeliefsViewTest {
 			click("HarmPotential(ST3, T0)", "false");
 			assertFalse(first.equals(beliefs().textOf(answer().getAsked())));
 			assertEquals("HarmPotential(ST3, T0), false", rows("evidence").get(0));
-			assertEquals("19", text("evidenceCount"));
+			assertEquals("20", text("evidenceCount"));
 			String changed = text("beliefsChanged");
 			assertTrue(changed, changed.matches("What you added (raised|lowered) \\w+ from \\d+\\.\\d% to \\d+\\.\\d%\\. The mark on each bar shows where it was before\\."));
 			assertEquals("the knowledge base stays as it is", before, countObservations());
@@ -383,7 +383,7 @@ public class BeliefsViewTest {
 			click("HarmPotential(ST1, T0)", "true");
 			press("nodeValuesAction");
 			assertEquals(first, beliefs().textOf(answer().getAsked()));
-			assertEquals("18", text("evidenceCount"));
+			assertEquals("19", text("evidenceCount"));
 			assertNull(text("beliefsChanged"));
 			assertTrue(all(editor, "nodeValuesAction").isEmpty());
 			return null;
@@ -403,7 +403,7 @@ public class BeliefsViewTest {
 			click("HarmPotential(ST2, T0)", "false"); // 0.0%
 			layOut(editor);
 			assertEquals("HarmPotential(ST2, T0) = false can't be true together with the evidence. It wasn't added.", text("beliefsRefused"));
-			assertEquals("18", text("evidenceCount"));
+			assertEquals("19", text("evidenceCount"));
 			assertEquals(first, beliefs().textOf(answer().getAsked()));
 			assertEquals("the line moves no card", place, placeOf("HarmPotential(ST2, T0)"));
 			beliefs().getActionMap().get("closeRefused").actionPerformed(null); // Esc
@@ -532,7 +532,7 @@ public class BeliefsViewTest {
 		on(() -> {
 			chooseInList(node("CloakMode(ST1)"));
 			click("CloakMode(ST1)", "true");
-			assertEquals("18", text("evidenceCount"));
+			assertEquals("19", text("evidenceCount"));
 			assertTrue(text("beliefsKnown"), text("beliefsKnown").startsWith("The network was built from this observation."));
 			assertFalse("there is nothing to press", part("beliefsBars").isFocusable());
 			return null;
@@ -561,7 +561,7 @@ public class BeliefsViewTest {
 		on(() -> {
 			assertFalse(first == answer());
 			assertEquals("DangerToSelf(ST0, T0)", text("beliefsNode"));
-			assertEquals("38 nodes, 62 arcs, and 18 of the 36 observations in the knowledge base.", status());
+			assertEquals("40 nodes, 69 arcs, and 19 of the 36 observations in the knowledge base.", status());
 			return null;
 		});
 	}
@@ -1051,7 +1051,7 @@ public class BeliefsViewTest {
 			assertFalse(editor.getColumns().isPanelOpen());
 			String map = status();
 			editor.getHeader().views.setSelectedIndex(2);
-			assertEquals("38 nodes, 62 arcs, and 18 of the 36 observations in the knowledge base.", status());
+			assertEquals("40 nodes, 69 arcs, and 19 of the 36 observations in the knowledge base.", status());
 			editor.getHeader().views.setSelectedIndex(1);
 			layOut(editor);
 			assertEquals(map, status());
