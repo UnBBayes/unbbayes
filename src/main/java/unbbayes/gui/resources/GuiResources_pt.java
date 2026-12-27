@@ -422,6 +422,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"printTable","A tabela de {0}"},
         {"printTables","As tabelas dos {0} n\u00f3s selecionados"},
         {"printNoTable","Uma tabela: selecione antes o n\u00f3 dela"},
+        {"printNodeWithoutTable","Uma tabela: {0} n\u00e3o mostra nenhuma"},
         {"printPreview","Visualizar\u2026"},
         {"printNow","Imprimir\u2026"},
         {"pictureSave","Salvar\u2026"},

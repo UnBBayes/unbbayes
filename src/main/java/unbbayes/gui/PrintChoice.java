@@ -20,10 +20,16 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JTable;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.draw.UShape;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
  * <i>Print&hellip;</i> and <i>Save as picture&hellip;</i> of the window of Core 5.0 (#2998): the network or a table, and
@@ -143,27 +149,65 @@ final class PrintChoice extends JDialog {
 
 	private static boolean hasTable(NetworkWindow window, boolean picture) {
 		List<Node> selected = printed(window, picture);
-		for (Node node : selected) {
-			if (node.getStatesSize() == 0) { // a number has no table
-				return false;
+		return selected.isEmpty() ? isTableOnScreen(window) : firstWithoutTable(selected) == null;
+	}
+
+	/** @return whether today's print windows can make a table of the node: its probabilities, or the options of a decision */
+	private static boolean hasTable(Node node) {
+		return node.getStatesSize() > 0 && !(node instanceof ContinuousNode) && (!(node instanceof IRandomVariable)
+				|| ((IRandomVariable) node).getProbabilityFunction() instanceof PotentialTable);
+	}
+
+	/** @return the first node that has no table, such as a continuous one, or null */
+	private static Node firstWithoutTable(List<Node> nodes) {
+		for (Node node : nodes) {
+			if (!hasTable(node)) {
+				return node;
 			}
 		}
-		if (!selected.isEmpty()) {
-			return true;
+		return null;
+	}
+
+	/**
+	 * @return whether the window shows the table it holds. After a node with a panel of its own, such as a continuous one,
+	 *         it still holds the table of the node before
+	 */
+	private static boolean isTableOnScreen(NetworkWindow window) {
+		JTable shown = window.getTable() == null ? null : window.getTable().getTable();
+		return window.getTableOwner() != null && shown != null && shown.getWidth() > 0 && shown.getHeight() > 0
+				&& SwingUtilities.isDescendingFrom(shown, window.getNetWindowEdition().getCenterPanel());
+	}
+
+	/** @return the node's name as the canvas shows it, short or full */
+	private static String nameOf(NetworkWindow window, Node node) {
+		for (Component each : window.getGraphPane().getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() == node) {
+				String shown = ((UShape) each).getLabel();
+				if (shown != null && !shown.trim().isEmpty()) {
+					return shown;
+				}
+			}
 		}
-		return window.getTableOwner() != null && window.getTable() != null && window.getTable().getTable() != null
-				&& window.getTable().getTable().getWidth() > 0 && window.getTable().getTable().getHeight() > 0;
+		return node.getLabel() == null || node.getLabel().isEmpty() ? node.getName() : node.getLabel();
 	}
 
 	private static String tableText(NetworkWindow window, boolean picture, ResourceBundle words) {
-		if (!hasTable(window, picture)) {
-			return words.getString("printNoTable");
-		}
 		List<Node> selected = printed(window, picture);
+		if (!hasTable(window, picture)) {
+			if (picture) {
+				selected = window.getGraphPane().getSelectedGroup();
+			}
+			Node without = window.getTableOwner();
+			if (!selected.isEmpty()) {
+				without = firstWithoutTable(selected) != null ? firstWithoutTable(selected) : selected.get(0);
+			}
+			return without == null ? words.getString("printNoTable")
+					: MessageFormat.format(words.getString("printNodeWithoutTable"), nameOf(window, without));
+		}
 		if (selected.size() > 1) {
 			return MessageFormat.format(words.getString("printTables"), selected.size());
 		}
-		Node node = selected.isEmpty() ? window.getTableOwner() : selected.get(0);
-		return MessageFormat.format(words.getString("printTable"), node.getName());
+		return MessageFormat.format(words.getString("printTable"),
+				nameOf(window, selected.isEmpty() ? window.getTableOwner() : selected.get(0)));
 	}
 }

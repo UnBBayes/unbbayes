@@ -423,6 +423,7 @@ public class GuiResources extends ListResourceBundle {
         {"printTable","The table of {0}"},
         {"printTables","The tables of the {0} selected nodes"},
         {"printNoTable","A table: select its node first"},
+        {"printNodeWithoutTable","A table: {0} shows none"},
         {"printPreview","Preview\u2026"},
         {"printNow","Print\u2026"},
         {"pictureSave","Save\u2026"},

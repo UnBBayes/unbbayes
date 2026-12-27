@@ -47,6 +47,7 @@ import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.hybridbn.ContinuousNode;
 
 /** <i>Print…</i> and <i>Save as picture…</i> of the new main window (#2998). Nothing is printed or saved. */
 public class PrintChoiceTest {
@@ -111,6 +112,18 @@ public class PrintChoiceTest {
 
 	/** Selects nodes on the canvas, and shows the table of the first one, as a click does. */
 	private void select(String... names) throws Throwable {
+		selectOnly(names);
+		EdtTestSupport.runOnEdt(() -> {
+			if (names.length > 0) {
+				Node first = window.getSingleEntityNetwork().getNode(names[0]);
+				window.setTable(window.getController().makeTable(first), first);
+			}
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+	}
+
+	private void selectOnly(String... names) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
 			for (Component each : window.getGraphPane().getComponents()) {
 				if (each instanceof unbbayes.draw.UShape && ((unbbayes.draw.UShape) each).getNode() != null) {
@@ -119,11 +132,6 @@ public class PrintChoiceTest {
 									: unbbayes.draw.UShape.STATE_NONE, null);
 				}
 			}
-			if (names.length > 0) {
-				Node first = window.getSingleEntityNetwork().getNode(names[0]);
-				window.setTable(window.getController().makeTable(first), first);
-			}
-			frame.validate();
 		});
 		EdtTestSupport.settle();
 	}
@@ -245,6 +253,68 @@ public class PrintChoiceTest {
 					button(choice(false), "table").getText());
 			assertEquals("a picture has the one on screen", MessageFormat.format(words.getString("printTable"), "D"),
 					button(choice(true), "table").getText());
+		});
+	}
+
+	private String tableText(boolean picture) {
+		return button(choice(picture), "table").getText();
+	}
+
+	private String text(String key, Object name) {
+		return MessageFormat.format(words.getString(key), name);
+	}
+
+	/** The canvas shows short names, or full ones after <i>View Description</i>. */
+	@Test
+	public void itNamesANodeAsTheCanvasDoes() throws Throwable {
+		open("new", new FlatLightLaf());
+		addAsia();
+		EdtTestSupport.runOnEdt(() -> window.getSingleEntityNetwork().getNode("D").setLabel("Dyspnoea?"));
+		for (String shown : new String[] {"D", "Dyspnoea?"}) {
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().setTextOutputMode("D".equals(shown)
+					? unbbayes.draw.UCanvas.TEXTOUTPUTMODEMODE_USE_NAME : unbbayes.draw.UCanvas.TEXTOUTPUTMODEMODE_USE_DESC));
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().update());
+			select("D");
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(text("printTable", shown), tableText(false));
+				assertEquals(text("printTable", shown), tableText(true));
+			});
+		}
+	}
+
+	/** After D's table comes the panel of a continuous node; the window still holds D's table, and must not offer it. */
+	@Test
+	public void aNodeWithoutATableIsNamed() throws Throwable {
+		open("new", new FlatLightLaf());
+		addAsia();
+		EdtTestSupport.runOnEdt(() -> {
+			ContinuousNode length = new ContinuousNode();
+			length.setName("Length");
+			window.getSingleEntityNetwork().addNode(length);
+			window.getGraphPane().update();
+		});
+		select("D");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(button(choice(true), "table").isEnabled());
+			Object old = window.getTable().getTable();
+			window.getController().getSENController().createContinuousDistribution(
+					(ContinuousNode) window.getSingleEntityNetwork().getNode("Length"));
+			frame.validate();
+			assertEquals("the window keeps the old table", old, window.getTable().getTable());
+		});
+		for (String[] selected : new String[][] {{"Length"}, {}}) {
+			selectOnly(selected);
+			for (boolean picture : new boolean[] {false, true}) {
+				EdtTestSupport.runOnEdt(() -> {
+					assertEquals(text("printNodeWithoutTable", "Length"), tableText(picture));
+					assertFalse(button(choice(picture), "table").isEnabled());
+				});
+			}
+		}
+		selectOnly("D", "Length");
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("one of two has none", text("printNodeWithoutTable", "Length"), tableText(false));
+			assertFalse(button(choice(false), "table").isEnabled());
 		});
 	}
 
