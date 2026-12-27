@@ -246,3 +246,45 @@ def test_a_release_is_not_built_from_a_snapshot_pom(tmp_path, monkeypatch):
     monkeypatch.setattr(build_plugin_zip, "HERE", tmp_path / "python" / "mebn-learning" / "bridge")
     with pytest.raises(SystemExit, match="set_versions.py"):
         build_plugin_zip.build(argparse.Namespace(version=version, core_release="4.50.0", out=str(tmp_path / "out")))
+
+
+def snapshot_args(**given):
+    names = ("core_zip", "mebn_zip", "sums", "mebn_sums", "version")
+    return argparse.Namespace(**{**dict.fromkeys(names), "core_release": "5.0.0-SNAPSHOT", **given})
+
+
+def test_a_snapshot_core_comes_from_this_commit_and_nothing_is_fetched(tmp_path, monkeypatch):
+    """#1438: while the pin is a SNAPSHOT, the check takes the ZIPs just built, and its output says so."""
+    bridge = build_plugin_zip.build_bridge
+    monkeypatch.setattr(bridge, "fetch", lambda *a: pytest.fail("fetched something"))
+    core, mebn = tmp_path / "unbbayes-5.0.0-SNAPSHOT-dist.zip", tmp_path / "unbbayes.prs.mebn-1.27.0-SNAPSHOT-dist.zip"
+    got = bridge.core_and_mebn(snapshot_args(core_zip=str(core), mebn_zip=str(mebn)), "1.25.0", tmp_path)
+    assert got[:2] == (core, mebn)
+    assert "NOT FOR A RELEASE" in got[2] and core.name in got[2] and mebn.name in got[2]
+    for given in ({}, {"core_zip": str(core)}, {"mebn_zip": str(mebn)}):
+        with pytest.raises(SystemExit, match="is not released: give --core-zip and --mebn-zip"):
+            bridge.core_and_mebn(snapshot_args(**given), "1.25.0", tmp_path)
+
+
+def test_a_released_core_is_still_checked_against_its_release(tmp_path):
+    """The same ZIPs under a release's number: their SHA-256 has to be the release's."""
+    bridge = build_plugin_zip.build_bridge
+    core, mebn = tmp_path / "unbbayes-4.50.0.zip", tmp_path / "unbbayes.prs.mebn-1.25.0-dist.zip"
+    core.write_bytes(b"core")
+    mebn.write_bytes(b"mebn")
+    sums, mebn_sums = tmp_path / "sums", tmp_path / "mebn-sums"
+    sums.write_text(f"{bridge.sha256(core)}  {core.name}\n")
+    mebn_sums.write_text(f"{bridge.sha256(mebn)}  {mebn.name}\n")
+    given = {"core_zip": str(core), "mebn_zip": str(mebn), "sums": str(sums), "mebn_sums": str(mebn_sums)}
+    args = snapshot_args(core_release="4.50.0", **given)
+    assert bridge.core_and_mebn(args, "1.25.0", tmp_path) == (core, mebn, "core 4.50.0, mebn 1.25.0")
+    core.write_bytes(b"another core")
+    with pytest.raises(SystemExit, match="is not the release's"):
+        bridge.core_and_mebn(args, "1.25.0", tmp_path)
+
+
+def test_a_release_is_not_built_on_a_snapshot_core(tmp_path, monkeypatch):
+    version, _ = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
+    monkeypatch.setattr(build_plugin_zip, "pom_version", lambda xml: version)
+    with pytest.raises(SystemExit, match="not on 5.0.0-SNAPSHOT"):
+        build_plugin_zip.build(snapshot_args(version=version, core_zip="a", mebn_zip="b", out=str(tmp_path / "out")))

@@ -8,6 +8,9 @@ What goes in, and why nothing unreleased does (Uber TL ruling on #2100):
   * the MEBN plug-in jar and its lib/ from the ``unbbayes.prs.mebn-<v>-dist.zip`` asset of the plug-in's own release mebn-v<v>
     (MEBN_PLUGIN_VERSION below);
   * the core jar and its lib/ from the released ``unbbayes-<core>.zip`` asset of the core release v<core>.
+One exception, for a check and never for a release (#1438): with ``--core-release <version>-SNAPSHOT``, the core and MEBN are the ZIPs that
+were just built from the same commit, given with --core-zip and --mebn-zip. While main is on the way to a new major version, no released
+core takes the plug-in.
 Each asset is checked against its own release's SHA256SUMS.txt before anything is read from them. The result is
 ``mebn-learning-bridge-<version>.jar`` and ``mebn-learning-bridge-<version>.jar.sha256`` in --out (default ``bridge/out``). Run it from a
 checkout of the tag; needs a JDK (javac) and Python 3.11+, no Maven. Without --core-zip/--mebn-zip the assets are downloaded from the
@@ -70,6 +73,32 @@ def checked_asset(name: str, given: str | None, sums: dict[str, str], work: Path
     return path
 
 
+def is_snapshot(core_release: str) -> bool:
+    return core_release.endswith("-SNAPSHOT")
+
+
+def core_and_mebn(args: argparse.Namespace, mebn_version: str, work: Path) -> tuple[Path, Path, str]:
+    """The ZIPs of the core and of MEBN, and what to call them in the output. Of a release, each is checked against its SHA256SUMS.txt; a
+    SNAPSHOT core has none, so both have to be given, built from this commit."""
+    if is_snapshot(args.core_release):
+        if not args.core_zip or not args.mebn_zip:
+            raise SystemExit(
+                f"core {args.core_release} is not released: give --core-zip and --mebn-zip, built from this commit"
+            )
+        core_zip, mebn_zip = Path(args.core_zip), Path(args.mebn_zip)
+        return (
+            core_zip,
+            mebn_zip,
+            f"NOT FOR A RELEASE, built from this commit: core {core_zip.name}, mebn {mebn_zip.name}",
+        )
+    tag, mebn_tag = f"v{args.core_release}", f"mebn-v{mebn_version}"
+    sums = release_sums(tag, args.sums, work / "core-SHA256SUMS.txt")
+    mebn_sums = release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
+    core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
+    mebn_zip = checked_asset(f"unbbayes.prs.mebn-{mebn_version}-dist.zip", args.mebn_zip, mebn_sums, work, mebn_tag)
+    return core_zip, mebn_zip, f"core {args.core_release}, mebn {mebn_version}"
+
+
 def release_sums(tag: str, given: str | None, dest: Path) -> dict[str, str]:
     """The SHA256SUMS.txt of release ``tag`` (or the local copy ``given``): file name to sha256."""
     if given:
@@ -90,18 +119,11 @@ def build(args: argparse.Namespace) -> Path:
     here = Path(__file__).resolve().parent
     repo_root = here.parents[2]
     sources = repo_root / "modules" / "unbbayes.learning.mebn" / "src" / "main" / "java"
-    tag = f"v{args.core_release}"
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mebn-bridge-") as tmp:
         work = Path(tmp)
-        mebn_tag = f"mebn-v{MEBN_PLUGIN_VERSION}"
-        sums = release_sums(tag, args.sums, work / "core-SHA256SUMS.txt")
-        mebn_sums = release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
-        core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
-        mebn_zip = checked_asset(
-            f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, mebn_sums, work, mebn_tag
-        )
+        core_zip, mebn_zip, used = core_and_mebn(args, MEBN_PLUGIN_VERSION, work)
         core_dir, mebn_dir = work / "core", work / "mebn"
         for z, d in ((core_zip, core_dir), (mebn_zip, mebn_dir)):
             with zipfile.ZipFile(z) as zf:
@@ -152,7 +174,7 @@ def build(args: argparse.Namespace) -> Path:
             raise SystemExit("the bridge jar lacks licence or notice files: " + ", ".join(missing))
         digest = sha256(jar)
         (out / (jar.name + ".sha256")).write_text(f"{digest}  {jar.name}\n")
-        print(f"{jar} {digest} ({jar.stat().st_size} bytes; core {args.core_release}, mebn {MEBN_PLUGIN_VERSION})")
+        print(f"{jar} {digest} ({jar.stat().st_size} bytes; {used})")
         return jar
 
 
@@ -239,7 +261,11 @@ def main() -> int:
         required=True,
         help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
     )
-    ap.add_argument("--core-release", default="4.50.0", help="the released core that provides the core jar")
+    ap.add_argument(
+        "--core-release",
+        default="4.50.0",
+        help="the released core that provides the core jar; a SNAPSHOT needs --core-zip and --mebn-zip",
+    )
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument(
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"

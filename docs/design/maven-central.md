@@ -162,6 +162,9 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
      version and pins the tag's core. One run uploads every listed bundle, in order, one attempt each. **Rommel adds
      `plugins-v*` to the `maven-central` environment's tags once.** Adding a plug-in: give it the profile, add it to
      `plugins.txt` and its `pom.xml` to the dry run's paths, in one PR (the note on #1481 has the steps).
+   - **A pin on a SNAPSHOT (#1438).** On the way to a new major version, the modules pin `main`'s own core, because no
+     released core takes them. Then the dry runs of Learning and of the plug-ins are skipped with a warning, but on a
+     Learning or plug-ins tag they fail. As soon as the pin names a released core, they run again.
 
 ## Alternatives considered
 

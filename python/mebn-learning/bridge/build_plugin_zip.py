@@ -7,7 +7,7 @@ The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this co
 core and MEBN plug-in, without Maven, with the plug-in load check passing and its sha256 recorded. What it does:
   * checks ``unbbayes-<core>.zip`` of release v<core> and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release mebn-v<mebn>, each against its
     release's SHA256SUMS.txt (build_bridge.py's checks); MEBN is the oldest version the plug-in accepts, MEBN_MINIMUM_VERSION, not the one
-    in the bridge jar;
+    in the bridge jar. For a check, not for a release, a SNAPSHOT core and MEBN built from the same commit do too (build_bridge.py, #1438);
   * compiles modules/unbbayes.learning.mebn/src/main/java with javac --release 8 against their jars;
   * with ``--program`` and ``--bridge``, puts the addresses and the SHA-256 of the mebn-learning wheel and of the bridge jar into the
     module jar (``program.properties``, #3017): the window's *Install* takes those two files from the release and no others. So they
@@ -187,17 +187,13 @@ def build(args: argparse.Namespace) -> Path:
         raise SystemExit(
             f"the module's pom.xml says version {module_version}, not {args.version}: run tools/release/set_versions.py"
         )
-    tag = f"v{args.core_release}"
+    if args.version is not None and build_bridge.is_snapshot(args.core_release):
+        raise SystemExit(f"a release builds on a released core, not on {args.core_release}")
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mebn-plugin-zip-") as tmp:
         work = Path(tmp)
-        sums = build_bridge.release_sums(tag, args.sums, work / "SHA256SUMS.txt")
-        mebn_tag = f"mebn-v{MEBN_MINIMUM_VERSION}"
-        mebn_sums = build_bridge.release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
-        mebn_name = f"unbbayes.prs.mebn-{MEBN_MINIMUM_VERSION}-dist.zip"
-        core_zip = build_bridge.checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
-        mebn_zip = build_bridge.checked_asset(mebn_name, args.mebn_zip, mebn_sums, work, mebn_tag)
+        core_zip, mebn_zip, used = build_bridge.core_and_mebn(args, MEBN_MINIMUM_VERSION, work)
         core_dir = extract(core_zip, work / "core")
         mebn_dir = extract(mebn_zip, work / "mebn")
         core_root = next(p for p in core_dir.iterdir() if p.is_dir())
@@ -249,9 +245,7 @@ def build(args: argparse.Namespace) -> Path:
         load_check(core_root, [mebn_root, installed], installed, repo_root, work)
     digest = build_bridge.sha256(zip_path)
     (out / (zip_path.name + ".sha256")).write_text(f"{digest}  {zip_path.name}\n")
-    print(
-        f"{zip_path} {digest} ({zip_path.stat().st_size} bytes; core {args.core_release}, mebn {MEBN_MINIMUM_VERSION})"
-    )
+    print(f"{zip_path} {digest} ({zip_path.stat().st_size} bytes; {used})")
     return zip_path
 
 
