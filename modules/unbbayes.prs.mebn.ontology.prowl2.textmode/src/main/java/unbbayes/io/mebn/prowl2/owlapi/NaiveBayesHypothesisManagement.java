@@ -505,6 +505,11 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 				// Apply the remover to each individual we found...
 				.forEach(ind -> ind.accept(remover));
 
+		if (remover.getChanges().isEmpty()) {
+			// Everybody stays. Applying no changes isn't reported as a success, so it would look like a failure below.
+			return;
+		}
+
 		// Apply the changes to the ontology.
 		ChangeApplied status = ontology.getOWLOntologyManager().applyChanges(remover.getChanges());
 		Debug.println(getClass(), "Changes applied. Status: " + status);

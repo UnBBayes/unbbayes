@@ -14,6 +14,8 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -24,6 +26,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.RandomEvidenceCSVGenerator;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.util.Debug;
 
 /**
@@ -94,6 +97,15 @@ public class NaiveBayesUnrankedIndividualsTest {
 		assertEquals(names("sat", "odd"), individuals());
 	}
 
+	/** One ranked individual and one without a probability: nobody has to go. The run used to fail when nothing was removed. */
+	@Test
+	public void nothingToRemoveIsNoFailure() throws Exception {
+		input = ontology("", "sure NEO", "odd NEO");
+		String message = run(1, 0f, ".*", row("sure", "NEO", SURE), row("odd", "NEO", CONTRADICTION));
+		assertEquals(names("sure", "odd"), individuals());
+		assertTrue(message, message.contains("  odd"));
+	}
+
 	/** Without any probability the run stops, names the individuals and writes no file. */
 	@Test
 	public void nothingToRankStopsWithoutAFile() throws Exception {
@@ -109,18 +121,29 @@ public class NaiveBayesUnrankedIndividualsTest {
 		assertFalse("no file may be written", output.exists());
 	}
 
-	/** Findings that are possible, but too improbable for the numbers, give no probability either. The message differs. */
+	/** Very improbable findings are no contradiction: the individual has a probability and is ranked by it. */
 	@Test
-	public void tooImprobableFindingsHaveTheirOwnReason() throws Exception {
+	public void improbableFindingsAreRanked() throws Exception {
 		String tiny = "0.0000000000000000000000000000000000001";
 		model = write("model.net", model("1 " + tiny, "1 " + tiny, "1 " + tiny, "1 " + tiny));
-		input = ontology("", "usual NEO", "rare NEO");
+		input = ontology("", "rare NEO", "usual NEO");
+		assertEquals("", run(2, 0.3f, ".*", row("rare", "NEO", CONTRADICTION), row("usual", "NEO", "false\tfalse")));
+		assertEquals(names("rare", "usual"), individuals());
+	}
 
-		String message = run(1, 0f, ".*", row("rare", "NEO", CONTRADICTION), row("usual", "NEO", "false\tfalse"));
-
-		assertEquals(names("usual", "rare"), individuals());
-		assertTrue(message, message.contains("too improbable to calculate with:" + System.lineSeparator() + "  rare"));
-		assertFalse(message, message.contains("can't all be true"));
+	/**
+	 * When there is no answer because the findings are too improbable for the numbers, the message doesn't call them a
+	 * contradiction. The junction tree nearly always finds the answer in such a small model, so this only checks the text.
+	 */
+	@Test
+	public void theMessageTellsTheTwoReasonsApart() {
+		Map<String, ImpossibleEvidenceException> unranked = new LinkedHashMap<>();
+		unranked.put("rare", new ImpossibleEvidenceException("", true));
+		unranked.put("odd", new ImpossibleEvidenceException("", false));
+		String line = System.lineSeparator();
+		assertEquals("Individuals without a probability: 2." + line + "Their findings can't all be true:" + line + "  odd" + line
+				+ "Their findings are too improbable to calculate with:" + line + "  rare",
+				NaiveBayesHypothesisManagement.getInstance(null, null).describeUnrankedIndividuals(unranked));
 	}
 
 	/** Nothing is printed when every individual has a probability. */
