@@ -42,6 +42,7 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 
 /** The status line and the zoom buttons of a network in the new main window (#2983). */
 public class NetworkStatusLineTest {
@@ -161,6 +162,23 @@ public class NetworkStatusLineTest {
 		int[] arcs = new int[1];
 		EdtTestSupport.runOnEdt(() -> arcs[0] = window.getSingleEntityNetwork().getEdges().size());
 		waitFor(size(7, arcs[0]));
+	}
+
+	/** For uncertain evidence, the junction tree algorithm adds a node and an arc to the network. */
+	@Test
+	public void itLeavesOutWhatUncertainEvidenceAdds() throws Throwable {
+		open("new", new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+			ProbabilisticNode node = (ProbabilisticNode) window.getSingleEntityNetwork().getNode("S");
+			node.addLikeliHood(new float[] {0.8f, 0.3f});
+			window.getController().getInferenceAlgorithm().propagate();
+			assertEquals("the algorithm still adds a node", 9, window.getSingleEntityNetwork().getNodeCount());
+			assertEquals("and an arc", 9, window.getSingleEntityNetwork().getEdges().size());
+			window.setStatus(words.getString("statusReadyLabel"));
+			assertEquals(size(8, 8), all(window.getNetWindowCompilation(), NetworkStatusLine.class).get(0).getText());
+		});
 	}
 
 	@Test
@@ -322,6 +340,7 @@ public class NetworkStatusLineTest {
 			open("new", laf);
 			EdtTestSupport.runOnEdt(() -> window.getGraphPane().zoomToFit());
 			waitFor(size(8, 8));
+			Thread.sleep(500); // Save in the tool bar looks at the window five times a second
 			EdtTestSupport.settle();
 			EdtTestSupport.runOnEdt(() -> {
 				Container root = frame.getRootPane();

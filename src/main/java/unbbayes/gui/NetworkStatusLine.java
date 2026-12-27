@@ -1,13 +1,18 @@
 package unbbayes.gui;
 
 import java.text.MessageFormat;
+import java.util.Collection;
 import java.util.ResourceBundle;
 
 import javax.swing.Timer;
 
+import unbbayes.controller.NetworkController;
 import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.UCanvas;
+import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Network;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 
 /**
@@ -71,11 +76,24 @@ final class NetworkStatusLine extends StatusLine {
 		setValue(CanvasZoom.format(canvas.getZoom()));
 	}
 
-	/** Gives the size that the network has now, unless there is a message. */
+	/**
+	 * Gives the size that the network has now, unless there is a message. While the program calculates, the network can
+	 * change on another thread, so the line waits.
+	 */
 	void refresh() {
-		Network network = ready && canvas.getController() != null ? canvas.getController().getNetwork() : null;
-		if (network != null) {
-			String size = MessageFormat.format(words.getString("networkSize"), network.getNodeCount(), network.getEdges().size());
+		NetworkController controller = canvas.getController();
+		Network network = ready && controller != null ? controller.getNetwork() : null;
+		if (network != null && !(controller.getScreen() != null && controller.getScreen().isCompiling())) {
+			Collection<? extends INode> helpers = NetworkWindow.helpers(controller.getInferenceAlgorithm());
+			int nodes = 0;
+			for (Node node : network.getNodes()) {
+				nodes += helpers.contains(node) ? 0 : 1;
+			}
+			int arcs = 0;
+			for (Edge arc : network.getEdges()) {
+				arcs += helpers.contains(arc.getOriginNode()) || helpers.contains(arc.getDestinationNode()) ? 0 : 1;
+			}
+			String size = MessageFormat.format(words.getString("networkSize"), nodes, arcs);
 			if (!size.equals(getText())) {
 				setText(size);
 			}
