@@ -5522,6 +5522,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		return likelihoodExtractor;
 	}
 
+	/** @return true with {@link JeffreyRuleLikelihoodExtractor}, the option for soft evidence (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		return getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor;
+	}
+
 	/**
 	 * @return if true, this indicates that this junction tree algorithm
 	 *         performs normalization on clique tables in order to maintain

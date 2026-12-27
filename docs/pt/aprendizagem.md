@@ -373,6 +373,26 @@ reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verd
 27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
 com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segundo.
 
+## Treinar uma rede com pistas incertas
+
+**Ferramentas > Virtual Evidence Learning** preenche as tabelas de uma rede que você já tem, a partir de registros em que cada
+pista é um número em vez de um estado: a chance, de 0 a 1, de a pista ser verdadeira. Esses números vêm, por exemplo, de um
+detector. A rede precisa de um arco da classe para cada pista. O arquivo CSV tem a classe na primeira coluna:
+
+```text
+Tipo,Rapido,Grande
+carro,0.9,0.2
+carro,0.7,0.1
+caminhao,0.2,0.95
+```
+
+Cada registro é um caso próprio. Para um estado da classe com *n* registros, a probabilidade aprendida de uma pista ser verdadeira
+é (1 + a soma dos seus números) / (2 + *n*); aqui, P(Rapido é verdadeiro | Tipo = carro) = (1 + 0,9 + 0,7) / (2 + 2) = 0,65. As
+tabelas que a rede tinha antes não contam.
+
+**Treine de novo as redes treinadas antes da versão 1.18.1.** Até então, os números de todos os registros de uma classe eram
+multiplicados, o que dava tabelas erradas sem nenhum aviso ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
+
 ## Aprender a partir de um programa ou de um assistente
 
 Desde a versão 1.16.0 ([#1088](https://github.com/UnBBayes/unbbayes/issues/1088)) a mesma aprendizagem também

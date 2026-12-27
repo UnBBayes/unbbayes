@@ -67,8 +67,10 @@ class GibbsChains {
 	private final int[][] family;
 	/** Linear-index factor of each family member in the node's table. */
 	private final int[][] factor;
-	/** Evidence state of each node; -1 if none. */
+	/** Evidence state of each node; -1 if none. Evidence that leaves states open doesn't count here: see {@link #strengths}. */
 	private final int[] evidence;
+	/** What the evidence multiplies each state by, already in {@link #cpt}; null if none. See {@link GibbsSampling#getStrengths(TreeVariable)}. */
+	private final double[][] strengths;
 	/** Children of each node, as indexes. */
 	private final int[][] children;
 	/** Nodes without evidence, in sampling order: the ones the chains move. */
@@ -122,6 +124,7 @@ class GibbsChains {
 		family = new int[n][];
 		factor = new int[n][];
 		evidence = new int[n];
+		strengths = new double[n][];
 		Map<INode, Integer> index = new IdentityHashMap<INode, Integer>();
 		Map<String, Integer> indexByName = new java.util.HashMap<String, Integer>();
 		for (int i = 0; i < n; i++) {
@@ -163,7 +166,18 @@ class GibbsChains {
 				}
 			}
 			TreeVariable variable = node;
-			evidence[i] = variable.hasEvidence() ? variable.getEvidence() : -1;
+			evidence[i] = GibbsSampling.isObserved(variable) ? variable.getEvidence() : -1;
+			strengths[i] = GibbsSampling.getStrengths(variable);
+			if (strengths[i] != null) {
+				// the chains only use proportions, and never enter a state of probability 0, so this is the evidence (#4260)
+				int own = 0;
+				while (family[i][own] != i) {
+					own++;
+				}
+				for (int j = 0; j < cpt[i].length; j++) {
+					cpt[i][j] *= strengths[i][j / factor[i][own] % states[i]];
+				}
+			}
 			if (evidence[i] < 0) {
 				freeCount++;
 			}
@@ -382,6 +396,9 @@ class GibbsChains {
 					domain[i][evidence[i]] = true;
 				} else {
 					Arrays.fill(domain[i], true);
+					for (int s = 0; strengths[i] != null && s < states[i]; s++) {
+						domain[i][s] = strengths[i][s] > 0;
+					}
 				}
 			}
 			if (!propagate(domain, allTables())) {

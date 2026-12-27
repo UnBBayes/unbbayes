@@ -591,4 +591,10 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	 */
 	public void setMainStates(Map<INode, Integer> mainStates) {
 	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		return wrappedObject.takesNewProbabilities();
+	}
 }

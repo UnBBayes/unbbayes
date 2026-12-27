@@ -50,6 +50,25 @@ public interface IInferenceAlgorithm {
 	}
 	
 	/**
+	 * What the user should know about the last calculation although it has an answer, for example that a sampler stopped at its
+	 * time limit (#4259). The window shows it in the status line until the next calculation.
+	 * @return null if there is nothing to say
+	 */
+	public default StatusNotice getStatusNotice() {
+		return null;
+	}
+	
+	/**
+	 * What the numbers of uncertain evidence mean ({@link unbbayes.prs.bn.TreeVariable#addLikeliHood(float[])}): the probabilities
+	 * that the node should end up with, or likelihoods. The window asks for the ones that the algorithm counts (#4289).
+	 * An algorithm that hands the evidence to another one has to pass on its answer.
+	 * @return true for new probabilities; false, unless an algorithm overrides this, for likelihoods
+	 */
+	public default boolean takesNewProbabilities() {
+		return false;
+	}
+	
+	/**
 	 * Obtains the name of this algorithm
 	 * @return : name of this algorithm.
 	 */

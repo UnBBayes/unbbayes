@@ -1,6 +1,7 @@
 package unbbayes.simulation.montecarlo.sampling;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +52,8 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 	
 	
 	/**
-	 * Returns the generated sample matrix.
+	 * Returns the generated sample matrix. It has a row for each sample that was drawn, which are fewer than asked for
+	 * if the time limit or a {@link SampleGenerationListener} ended the sampling early (#4259).
 	 * @return The generated sample matrix.
 	 */
 	public byte[][] getSampledStatesMatrix() {
@@ -71,7 +73,7 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 	 * @param pn Probabilistic network that will be used for sampling.
 	 * @param nTrials Number of trials to generate.
 	 * @param elapsedTimeMillis : the sampling process will stop after executing this amount of time
-	 * in milliseconds
+	 * in milliseconds. {@link #getSampledStatesMatrix()} then has only the samples that were drawn.
 	 */
 	public void start(ProbabilisticNetwork pn , int nTrials, long elapsedTimeMillis){
 		checkStatesFitInByte(pn);
@@ -83,24 +85,47 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 		createSamplingOrderQueue();
 		sampledStatesMatrix = new byte[nTrials][pn.getNodeCount()];		
 		long startingTimeMillis = System.currentTimeMillis();	// the time when the sampling has started
-		for(int i = 0; i < nTrials; i++){	
+		timeLimitReached = false;
+		int drawn = 0;
+		boolean stopped = false;
+		while (drawn < nTrials && !stopped) {
 			// update the current value of the progress
-			updateProgress(i);
-			simulate(i);
+			updateProgress(drawn);
+			simulate(drawn);
+			drawn++;
 			// check if we shall stop execution due to elapsed time
 			if ((System.currentTimeMillis() - startingTimeMillis) > elapsedTimeMillis) {
 				Debug.println(getClass(), "Stopping simulation because it exeeded time limit of " + elapsedTimeMillis + " ms.");
+				timeLimitReached = drawn < nTrials;
 				break;
 			}
 			if (sampleGenerationListener != null) {
 				for (SampleGenerationListener listener : sampleGenerationListener) {
-					if (!listener.onSampleGenerated(this, i)) {
-						// force loop to break on next iteration
-						i = nTrials;
-					}
+					// every listener hears of this sample, also when an earlier one stops the sampling
+					stopped |= !listener.onSampleGenerated(this, drawn - 1);
 				}
 			}
 		}
+		if (drawn < nTrials) {
+			keepDrawnSamples(drawn);
+		}
+	}
+
+	private boolean timeLimitReached = false;
+
+	/** @return true if the time limit ended the last sampling before all samples were drawn (#4259) */
+	public boolean isTimeLimitReached() {
+		return timeLimitReached;
+	}
+
+	/**
+	 * Called when the sampling ended early. Cuts the table to the samples that were drawn: the other rows are all 0, which
+	 * reads as a sample with every node in its first state (#4259). A subclass that keeps more numbers for each sample cuts
+	 * them too.
+	 * @param drawn how many samples were drawn
+	 */
+	protected void keepDrawnSamples(int drawn) {
+		sampledStatesMatrix = Arrays.copyOf(sampledStatesMatrix, drawn);
 	}
 	
 	/**

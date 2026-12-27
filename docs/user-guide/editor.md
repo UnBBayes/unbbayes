@@ -257,6 +257,8 @@ In the evidence tree:
   **Confirm** applies
   it. The **Use soft evidence instead of likelihood evidence** option in [Global options](#global-options)
   turns these values into soft evidence: the probabilities that the node should end up with (Jeffrey's rule).
+  It is an option of the junction tree. From UnBBayes 5.0, the dialog always asks for what the chosen algorithm counts, so with
+  a sampler it asks for likelihoods again. Before, it could go on asking for new probabilities, which then counted as likelihoods.
   With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
   Other evidence is used first. Probabilities that depend on another node work only when no second node has new
   probabilities. From UnBBayes 4.53.0, your numbers also hold when you add, change or remove other evidence later.
