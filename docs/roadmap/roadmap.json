@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -44,6 +44,18 @@
     }
   ],
   "releases": [
+    {
+      "id": "core-5.0",
+      "project": "core",
+      "name": "Core 5.0 · New design and Java 21",
+      "column": "Now"
+    },
+    {
+      "id": "plugins-core-5",
+      "project": "plugins",
+      "name": "Plug-ins for Core 5.0 · Every plug-in, made for 5.0",
+      "column": "Now"
+    },
     {
       "id": "ci-10x",
       "project": "core",
@@ -103,22 +115,10 @@
       "column": "Next"
     },
     {
-      "id": "core-5.0",
-      "project": "core",
-      "name": "Core 5.0 · New design and Java 21",
-      "column": "Next"
-    },
-    {
-      "id": "plugins-core-5",
-      "project": "plugins",
-      "name": "Plug-ins for Core 5.0 · Every plug-in, made for 5.0",
-      "column": "Next"
-    },
-    {
       "id": "core-5.1",
       "project": "core",
       "name": "Core 5.1 · Shared parts for Learning 2.0",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "core-5.2",
