@@ -59,6 +59,16 @@ public interface IInferenceAlgorithm {
 	}
 	
 	/**
+	 * What the numbers of uncertain evidence mean ({@link unbbayes.prs.bn.TreeVariable#addLikeliHood(float[])}): the probabilities
+	 * that the node should end up with, or likelihoods. The window asks for the ones that the algorithm counts (#4289).
+	 * An algorithm that hands the evidence to another one has to pass on its answer.
+	 * @return true for new probabilities; false, unless an algorithm overrides this, for likelihoods
+	 */
+	public default boolean takesNewProbabilities() {
+		return false;
+	}
+	
+	/**
 	 * Obtains the name of this algorithm
 	 * @return : name of this algorithm.
 	 */

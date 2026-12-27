@@ -487,4 +487,10 @@ public class ApproximateMutualInformationAlgorithmWrapper
 	public void setVirtualZeroProb(float virtualZeroProb) {
 		this.virtualZeroProb = virtualZeroProb;
 	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		return getWrappedAlgorithm().takesNewProbabilities();
+	}
 }
