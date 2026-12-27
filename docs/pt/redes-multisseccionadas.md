@@ -160,6 +160,13 @@ os mesmos números que uma rede grande com todos os nós daria.
 ## Problemas conhecidos
 
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): a ordem das seções depende do sistema operacional.
+- [#4269](https://github.com/UnBBayes/unbbayes/issues/4269): na janela, as probabilidades podem ficar erradas depois que você
+  insere evidências em duas seções. Os números desta página estão certos.
+- [#3093](https://github.com/UnBBayes/unbbayes/issues/3093): *Reiniciar as crenças* limpa só a seção aberta, e as probabilidades ficam
+  erradas. Em vez disso, volte ao modo de edição e compile de novo.
+- Uma seção não pode ter decisões nem utilidades: *Compilar* diz qual é o nó e para.
+- As probabilidades foram comparadas com as da rede inteira em redes aleatórias com até 12 nós e quatro seções. Redes maiores não
+  foram conferidas assim.
 
 ## Próximos passos
 

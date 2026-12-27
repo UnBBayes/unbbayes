@@ -43,6 +43,7 @@ public class Resources_pt extends GuiResources_pt {
 		// MSBNController: the question before moving to another section, and the compile error title (#514)
 		{"shiftAttentionQuestion", "Mudar a atenção para esta seção?"},
 		{"compilationErrorTitle", "Erro de compilação"},
+		{"decisionInSection", "O nó {0} da seção {1} é uma decisão ou uma utilidade. Uma MSBN só pode ter nós de probabilidade."},
 
 	};
 	
