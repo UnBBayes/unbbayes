@@ -107,7 +107,7 @@ each column by its sum when it opens the file, and a column of zeros becomes an 
 - **Saving writes the counts again**, with the attribute, also after the network was compiled.
 - **A table that you changed is saved with its probabilities.** Its node leaves the attribute.
 
-Up to UnBBayes 4.52 the editor shows the counts themselves until the network is compiled, and saving leaves the attribute out.
+Before UnBBayes 5.0, the editor shows the counts themselves until the network is compiled, and saving leaves the attribute out.
 
 **Text mode** reads `.net` with [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java),
 a `NetIO` that keeps every table as counts if the file has no such attribute.

@@ -110,7 +110,7 @@ probabilidades.
 - **Ao salvar, as contagens são gravadas de novo**, com o atributo, mesmo depois de compilar a rede.
 - **Uma tabela que você mudou é salva com as suas probabilidades.** O nó dela sai do atributo.
 
-Até o UnBBayes 4.52, o editor mostra as próprias contagens até a rede ser compilada, e o arquivo salvo fica sem o atributo.
+Antes do UnBBayes 5.0, o editor mostra as próprias contagens até a rede ser compilada, e o arquivo salvo fica sem o atributo.
 
 **O modo texto** lê `.net` com [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java), um
 `NetIO` que guarda todas as tabelas como contagens se o arquivo não tem esse atributo.
