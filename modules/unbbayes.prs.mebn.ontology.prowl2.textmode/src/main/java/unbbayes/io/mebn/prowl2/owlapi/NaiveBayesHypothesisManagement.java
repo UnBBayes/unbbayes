@@ -9,11 +9,14 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
@@ -40,6 +43,7 @@ import unbbayes.io.mebn.prowl2.ssbn.owlapi.IOntologyIndividualGenerator;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.RandomEvidenceCSVGenerator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -76,6 +80,13 @@ import unbbayes.util.Debug;
  * instances whose identifiers do not match with the N likely IDs will be
  * removed from the given OWL file. A new filtered OWL file will be generated as
  * a consequence.
+ * </p>
+ * <p>
+ * An individual whose findings contradict each other has no probability, so it
+ * takes no place in the ranking. It stays in the ontology, and a message on the
+ * error output names it at the end. The new ontology can therefore have more than
+ * N individuals of a class: the N ranked ones and those without a probability
+ * (#4240).
  * </p>
  * 
  * @version 2025/04/06
@@ -179,7 +190,10 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * target node will be the 1st non-evidence root node. If no root node is
 	 * provided, then it's the 1st non-evidence node. If all nodes are evidence
 	 * nodes, then it will simply return the 1st root node. The state to read for
-	 * its marginal probability is {@link #getStateToRead()}.</li>
+	 * its marginal probability is {@link #getStateToRead()}. An individual whose
+	 * findings can't all be true, or are too improbable to calculate with, has no
+	 * such probability: it isn't ranked, and it is never removed. That isn't the same
+	 * as a probability of 0, which is ranked like any other.</li>
 	 * 
 	 * <li>Generate a ranking of IDs by the marginal probability read (descendant
 	 * order). Probabilities below a threshold {@link #getProbThreshold()} will be
@@ -197,7 +211,13 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * 
 	 * <li>Save the resulting ontology in {@link #getOutputPath()}</li>
 	 * 
+	 * <li>If there are individuals without a probability, name them all in one
+	 * message on the error output.</li>
+	 * 
 	 * </ol>
+	 * 
+	 * @throws IllegalStateException if there are individuals to rank, but none of them
+	 *                               has a probability. No file is written then.
 	 * 
 	 * @see #getOWLOntology(String)
 	 * @see #getReasonerFactory()
@@ -208,6 +228,7 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * @see #insertAllEvidence(ProbabilisticNetwork, Map)
 	 * @see #getCurrentTargetNode(ProbabilisticNetwork)
 	 * @see #generateClassNameToIDRanking(Map, Map, String, float, int)
+	 * @see #describeUnrankedIndividuals(Map)
 	 * @see #getOWLOntology(String)
 	 */
 	@Override
@@ -260,6 +281,9 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		// Keep track of posterior marginal probabilities for each ID.
 		Map<String, Float> idToProbMap = new HashMap<>();
 
+		// The individuals without a probability, in the order of the evidence, and why they have none (#4240).
+		Map<String, ImpossibleEvidenceException> unranked = new LinkedHashMap<>();
+
 		// Keep track of the class name of each individual's ID.
 		Map<String, String> idToClassNameMap = new HashMap<>();
 
@@ -279,18 +303,35 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 			// 3. Propagate the evidence
 			algorithm.propagate();
 
-			// Extract and store the posterior probability of the target node.
+			try {
+				// propagate() leaves zeros when there is no answer for the findings. Without this check
+				// they would be read as a real probability of 0 (#4240).
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
 
-			// Find the target node (non-evidence root node).
-			ProbabilisticNode target = this.getCurrentTargetNode(net);
+				// Extract and store the posterior probability of the target node.
 
-			// Keep track of posterior marginal probability of target node (and its ID).
-			idToProbMap.put(id,
-					// The state to read for its marginal probability is getStateToRead().
-					target.getMarginalAt(getStateToRead()));
+				// Find the target node (non-evidence root node).
+				ProbabilisticNode target = this.getCurrentTargetNode(net);
+
+				// Keep track of posterior marginal probability of target node (and its ID).
+				idToProbMap.put(id,
+						// The state to read for its marginal probability is getStateToRead().
+						target.getMarginalAt(getStateToRead()));
+			} catch (ImpossibleEvidenceException e) {
+				unranked.put(id, e);
+			}
 
 			// Remove evidence, to prepare for next iteration.
 			algorithm.reset();
+		}
+
+		// Without any probability there is no ranking, and the output would only be a copy of the input.
+		if (!unranked.isEmpty() && idToProbMap.keySet().stream()
+				.noneMatch(id -> isClassToRank(idToClassNameMap.get(id), getRankingClassNameRegex()))
+				&& unranked.keySet().stream()
+						.anyMatch(id -> isClassToRank(idToClassNameMap.get(id), getRankingClassNameRegex()))) {
+			throw new IllegalStateException("No individual can be ranked, so no ontology was written to '"
+					+ getOutputPath() + "'. " + describeUnrankedIndividuals(unranked));
 		}
 
 		// 4.Generate a ranking of IDs...
@@ -313,12 +354,59 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		// 6.Read the base ontology to filter(getPathOntologyToFilter())
 		OWLOntology ontology = this.getOWLOntology(getPathOntologyToFilter());
 
-		// 7.Remove the individuals not in the ranking.
-		this.removeIndividualsNotInRanking(ontology, classNameToIDRanking);
+		// 7.Remove the individuals not in the ranking, but keep those that couldn't be ranked.
+		this.removeIndividualsNotInRanking(ontology, classNameToIDRanking, unranked.keySet());
 
 		// 8.Save the resulting ontology in getOutputPath()
 		this.saveOntology(ontology, getOutputPath());
 
+		// 9.Name the individuals that are in the output without a rank.
+		// Not with Debug: the user must see this whatever the debug setting is.
+		if (!unranked.isEmpty()) {
+			System.err.println("These individuals have no place in the ranking and stay in the ontology '"
+					+ getOutputPath() + "', in addition to the " + getNumIdsToPick() + " best of each class. "
+					+ describeUnrankedIndividuals(unranked));
+		}
+
+	}
+
+	/**
+	 * Says how many individuals have no probability, names each of them, and says
+	 * why.
+	 * 
+	 * @param unranked : from the individual's ID to the reason why there is no
+	 *                 probability.
+	 * 
+	 * @return the text for the user, with one individual per line.
+	 * 
+	 * @see #run()
+	 */
+	protected String describeUnrankedIndividuals(Map<String, ImpossibleEvidenceException> unranked) {
+		StringBuilder text = new StringBuilder("Individuals without a probability: " + unranked.size() + ".");
+		// The two reasons are different for the user: only the first is surely an error in the findings.
+		for (boolean tooImprobable : new boolean[] { false, true }) {
+			String names = unranked.entrySet().stream()
+					.filter(entry -> entry.getValue().isTooImprobable() == tooImprobable)
+					.map(entry -> System.lineSeparator() + "  " + entry.getKey()).collect(Collectors.joining());
+			if (!names.isEmpty()) {
+				text.append(System.lineSeparator())
+						.append(tooImprobable ? "Their findings are too improbable to calculate with:"
+								: "Their findings can't all be true:")
+						.append(names);
+			}
+		}
+		return text.toString();
+	}
+
+	/**
+	 * @param className  : the name of an individual's class.
+	 * @param classRegex : see {@link #getRankingClassNameRegex()}.
+	 * 
+	 * @return whether the individuals of this class are ranked. Null or empty regex
+	 *         means all classes.
+	 */
+	private static boolean isClassToRank(String className, String classRegex) {
+		return classRegex == null || classRegex.trim().isEmpty() || className.matches(classRegex);
 	}
 
 	/**
@@ -363,11 +451,31 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * 
 	 * @param ontology         : the ontology whose individuals shall be removed.
 	 * 
-	 * @param classNameToIDMap : mapping from class name to individuals to remove.
+	 * @param classNameToIDMap : mapping from class name to the individuals to keep.
+	 * 
+	 * @see #removeIndividualsNotInRanking(OWLOntology, Map, Set)
+	 */
+	protected void removeIndividualsNotInRanking(OWLOntology ontology, Map<String, List<String>> classNameToIDMap) {
+		this.removeIndividualsNotInRanking(ontology, classNameToIDMap, Collections.emptySet());
+	}
+
+	/**
+	 * Remove the OWL individuals not in the ranking, except those that couldn't be
+	 * ranked.
+	 * 
+	 * @param ontology         : the ontology whose individuals shall be removed.
+	 * 
+	 * @param classNameToIDMap : mapping from class name to the individuals to keep.
+	 * 
+	 * @param idsToKeep        : individuals that are never removed, whatever their
+	 *                         class. Adding them to the list of their own class isn't
+	 *                         enough: an individual is also an instance of the classes
+	 *                         above, and their lists would remove it (#4240).
 	 * 
 	 * @see #getReasonerFactory()
 	 */
-	protected void removeIndividualsNotInRanking(OWLOntology ontology, Map<String, List<String>> classNameToIDMap) {
+	protected void removeIndividualsNotInRanking(OWLOntology ontology, Map<String, List<String>> classNameToIDMap,
+			Set<String> idsToKeep) {
 
 		// get a reasoner to access the ontology
 		Debug.println(getClass(), "Retrieving an OWL reasoner to access OWL individuals...");
@@ -386,6 +494,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 						owlClass.getIRI().getFragment()))
 				// Find the instances of that class...
 				.flatMap(owlClass -> reasoner.getInstances(owlClass, false).entities()
+						// Never remove these, whichever class we came from...
+						.filter(ind -> !idsToKeep.contains(ind.getIRI().getFragment()))
 						// Filter out those instances not in the ranking...
 						.filter(ind -> !classNameToIDMap.get(
 								// Again, we assume the IRI fragment is the "name"...
@@ -456,18 +566,12 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	protected Map<String, List<String>> generateClassNameToIDRanking(Map<String, Float> idToProbMap,
 			Map<String, String> idToClassNameMap, String classRegex, float probThreshold, int limitIDs) {
 
-		// Consider null and empty regex equally (to be ignored).
-		if (classRegex != null && classRegex.trim().isEmpty()) {
-			classRegex = null;
-		}
-		final String regexToUse = classRegex;
-
 		return idToProbMap.entrySet().stream()
 				// Apply threshold.
 				.filter(entry -> entry.getValue() >= probThreshold)
 				// Apply regex filter related to name of class.
-				// Do not apply filter if regex was null...
-				.filter(entry -> ((regexToUse == null) || (idToClassNameMap.get(entry.getKey()).matches(regexToUse))))
+				// Do not apply filter if regex was null or empty...
+				.filter(entry -> isClassToRank(idToClassNameMap.get(entry.getKey()), classRegex))
 				// Sorted by marginal probability, in *descendant* order.
 				.sorted((o1, o2) -> o2.getValue().compareTo(o1.getValue()))
 				// Convert to a mapping from class name to ID,
@@ -787,6 +891,7 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	/**
 	 * @return the top N IDs in the probability ranking will be kept and the others
 	 *         will be filtered out at {@link #run()}. This method returns N.
+	 *         Individuals without a probability are kept too and don't count for N.
 	 */
 	public int getNumIdsToPick() {
 		return numIdsToPick;
