@@ -336,6 +336,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 	/**
 	 * Called after the last record: writes the tables of the clues and, if {@link #isUpdateClassVarCPT()}, of the class variable.
+	 * Then it compiles the network again, so that {@link #getAlgorithm()} answers from the new tables.
 	 * 
 	 * @param headerNodes               : the nodes of the columns
 	 * @param classVarAbsoluteFrequency : how many records each state of the class variable had
@@ -375,6 +376,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				table.setValue(cell, average(classVarAbsoluteFrequency[state], records, classVarAbsoluteFrequency.length, prior));
 			}
 		}
+
+		// compile again: the algorithm still has the tables from before, and its next propagate() would write them back
+		getAlgorithm().run();
 	}
 
 	/** (prior + cases) / (states * prior + count), or the same for each state if there is neither a case nor a prior. */

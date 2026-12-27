@@ -364,6 +364,23 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		}
 	}
 
+	/** After the training, the same algorithm answers from the learned tables, and a finding doesn't put the old ones back (#4238). */
+	@Test
+	public final void aFindingAfterTheTrainingUsesTheLearnedTables() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		CSVLikelihoodEvidenceParameterLearning learner = learn(net, "D,E\nyes,0.9\nyes,0.9\nyes,0.9\nno,0.1\n");
+		ProbabilisticNode kind = (ProbabilisticNode) net.getNode("D"), clue = (ProbabilisticNode) net.getNode("E");
+		float no = 1.1f / 3, yes = 3.7f / 5;
+		assertEquals(4f / 6, kind.getMarginalAt(1), 0.00001f);
+		assertEquals((2 * no + 4 * yes) / 6, clue.getMarginalAt(1), 0.00001f);
+
+		kind.addFinding(1);
+		learner.getAlgorithm().propagate();
+		assertEquals(yes, clue.getMarginalAt(1), 0.00001f);
+		// not D's table and the other column of E: this algorithm absorbs findings into the tables
+		assertEquals(yes, clue.getProbabilityFunction().getValue(3), 0.00001f);
+	}
+
 	/** A skipped cell counts neither in the sum nor in the number of records of its clue; NaN is no number from 0 to 1. */
 	@Test
 	public final void aSkippedCellDoesNotCount() throws Exception {
