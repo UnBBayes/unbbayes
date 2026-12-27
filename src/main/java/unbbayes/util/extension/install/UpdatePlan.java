@@ -150,6 +150,9 @@ public final class UpdatePlan {
 		private final Map<String, InstalledPlugin> installed = new LinkedHashMap<String, InstalledPlugin>();
 		/** all versions that are there, also those that can't be used */
 		private final Map<String, Version> present = new HashMap<String, Version>();
+		/** what each step looks up, see {@link #getHomes} and {@link #getUsable} */
+		private final Map<String, List<String>> homes = new HashMap<String, List<String>>();
+		private final Map<String, List<PluginRelease>> usable = new HashMap<String, List<PluginRelease>>();
 		private final PluginList list;
 		private final Version core;
 		/** the chosen ones begin with what the user asked for */
@@ -168,10 +171,10 @@ public final class UpdatePlan {
 				this.installed.put(each.getId(), each);
 				present.put(each.getId(), each.getVersion());
 			}
-			Function<String, Version> usable = id -> this.installed.containsKey(id) ? present.get(id) : null;
+			Function<String, Version> now = id -> this.installed.containsKey(id) ? present.get(id) : null;
 			boolean changed = true;
 			while (changed) { // one that can't be used can take others with it
-				changed = this.installed.values().removeIf(each -> !isMet(each.getNeeds(), usable));
+				changed = this.installed.values().removeIf(each -> !isMet(each.getNeeds(), now));
 			}
 		}
 
@@ -272,27 +275,40 @@ public final class UpdatePlan {
 			return there;
 		}
 
-		/**
-		 * A new version of a ZIP takes the old one's place, and it can hold fewer plug-ins. If the installed version of this one was
-		 * published, only the ZIPs that held this version count: it didn't come with the others.
-		 */
+		/** A new version of a ZIP takes the old one's place, and it can hold fewer plug-ins. */
 		private boolean isDropped(String id, Map<String, PluginRelease> chosen) {
+			return homes.computeIfAbsent(id, this::getHomes).stream()
+					.anyMatch(name -> chosen.containsKey(name) && !chosen.get(name).getContains().containsKey(id));
+		}
+
+		/**
+		 * @return the names of the ZIPs that an installed plug-in can have come with. If its version was published, only those that held
+		 *         this version
+		 */
+		private List<String> getHomes(String id) {
 			List<String> names = list.getNamesWith(id);
 			List<String> homes = names.stream().filter(name -> list.getReleases(name).stream()
 					.anyMatch(each -> present.get(id).equals(each.getContains().get(id)))).collect(Collectors.toList());
-			return (homes.isEmpty() ? names : homes).stream().anyMatch(name -> chosen.containsKey(name) && !chosen.get(name).getContains().containsKey(id));
+			return homes.isEmpty() ? names : homes;
 		}
 
 		/**
 		 * @param there the version that doesn't fit; null if there is none. Only a newer one can help, because the newest is loaded
-		 * @return the versions that this UnBBayes can use and that bring this plug-in as it is needed, newest first. None that would
-		 *         make an installed plug-in older: the newer copy would still be loaded
+		 * @return the versions that bring this plug-in as it is needed, newest first
 		 */
 		private List<PluginRelease> ways(String id, PluginNeed need, Map<String, PluginRelease> chosen, Version there) {
-			return list.getNamesWith(id).stream().filter(name -> !chosen.containsKey(name))
-					.flatMap(name -> list.getReleases(name).stream())
-					.filter(each -> each.getUnBBayes().allows(core) && need.allows(each.getContains().get(id)))
-					.filter(each -> there == null || each.getContains().get(id).compareTo(there) > 0)
+			return usable.computeIfAbsent(id, this::getUsable).stream()
+					.filter(each -> !chosen.containsKey(each.getName()) && need.allows(each.getContains().get(id)))
+					.filter(each -> there == null || each.getContains().get(id).compareTo(there) > 0).collect(Collectors.toList());
+		}
+
+		/**
+		 * @return the versions with this plug-in that this UnBBayes can use. None that would make an installed plug-in older: the newer
+		 *         copy would still be loaded
+		 */
+		private List<PluginRelease> getUsable(String id) {
+			return list.getNamesWith(id).stream().flatMap(name -> list.getReleases(name).stream())
+					.filter(each -> each.getUnBBayes().allows(core) && each.getContains().containsKey(id))
 					.filter(each -> each.getContains().entrySet().stream()
 							.allMatch(one -> !present.containsKey(one.getKey()) || one.getValue().compareTo(present.get(one.getKey())) >= 0))
 					.collect(Collectors.toList());

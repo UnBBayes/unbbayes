@@ -282,6 +282,19 @@ public class UpdatePlanTest {
 		return usable().stream().map(InstalledPlugin::getId).filter(each -> !there.containsKey(each)).collect(Collectors.toCollection(TreeSet::new));
 	}
 
+	/** <i>x</i> has to stop. The newest <i>y</i> would stop <i>z</i> as well, and an older one doesn't. */
+	@Test
+	public void asFewAsPossibleStop() throws Exception {
+		install("base", "2.0.0");
+		install("x.old", "1.0.0", "base", "2.0.0");
+		install("y.user", "1.0.0", "x.old", "1.0.0");
+		install("z.user", "1.0.0", "y.user", "1.0.0");
+		publish("base", "3.0.0");
+		publish("y.user", "2.0.0");
+		publish("y.user", "1.5.0");
+		assertEquals("[base 3.0.0] | [y.user 1.5.0] | [] | [x.old 1.0.0]", plan("base", "3.0.0"));
+	}
+
 	/** The search ends early. Then the plan doesn't say that there is no other way. */
 	@Test
 	public void notEverythingWasTried() throws Exception {
