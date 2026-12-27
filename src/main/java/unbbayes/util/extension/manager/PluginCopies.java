@@ -220,14 +220,17 @@ final class PluginCopies {
 		return 4;
 	}
 
-	/** @return the major version of the core if it refuses plug-ins made for another one, otherwise 0 */
-	private int strictMajor(PluginRegistry registry) {
-		if (!registry.isPluginDescriptorAvailable(coreId)) {
-			return 0;
-		}
-		int major = registry.getPluginDescriptor(coreId).getVersion().getMajor();
+	/**
+	 * The version is the one that the core was added with: on a reload, that of the running core, even if the core on the disk is
+	 * another one by now, or is gone.
+	 * @return the major version of the core if it refuses plug-ins made for another one, otherwise 0
+	 */
+	private int strictMajor(Map<String, Chosen> chosen) {
+		Chosen core = chosen.get(coreId);
+		int major = core == null ? 0 : core.getCopy().getVersion().getMajor();
 		return major < FIRST_STRICT_MAJOR ? 0 : major;
 	}
+
 
 	/** @return whether there is a copy of this plug-in */
 	boolean has(String id) {
@@ -292,7 +295,7 @@ final class PluginCopies {
 		if (refused) {
 			return true; // what needs one of these is looked at with its next copy
 		}
-		Map<String, Reason> unmet = findUnmet(registry.getPluginDescriptors(), strictMajor(registry));
+		Map<String, Reason> unmet = findUnmet(registry.getPluginDescriptors(), strictMajor(chosen));
 		for (Map.Entry<String, Chosen> each : chosen.entrySet()) {
 			each.getValue().unusable = !each.getValue().hasOthers()
 					&& (unmet.containsKey(each.getKey()) || !isRegistered(registry, each.getKey()));

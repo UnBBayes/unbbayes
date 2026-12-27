@@ -1076,7 +1076,6 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"pluginDependencyLogID", "ID do plugin: "},
 		{"pluginDependencyLogDependencies", "Dependências não resolvidas:"},
 		{"pluginDependencyLogPleaseCheck", "Por favor, verifique a existência das dependências na sua pasta de plugins."},
-		// #2377: one-time notice for plug-ins whose prerequisite is missing
 		// plug-ins feitos para outra versao principal (#2395)
 		{"pluginRefusedHeader", "Estes plug-ins n\u00e3o funcionam com esta vers\u00e3o do UnBBayes:"},
 		{"pluginRefusedMadeFor", "feito para o UnBBayes {0}."},
@@ -1084,6 +1083,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"pluginRefusedNeeds", "precisa de {0}, que tamb\u00e9m n\u00e3o funciona."},
 		{"pluginRefusedUsed", "A vers\u00e3o {0} \u00e9 usada no lugar dela."},
 		{"pluginRefusedAdvice", "Instale uma vers\u00e3o mais nova deles, feita para este UnBBayes. Todo o resto funciona como sempre."},
+		// #2377: one-time notice for plug-ins whose prerequisite is missing
 		{"pluginProblemsTitle", "Alguns plug-ins não puderam ser carregados"},
 		{"pluginProblemsHeader", "Estes plug-ins estão na pasta plugins, mas não podem ser usados:"},
 		{"pluginProblemsAdvice", "Baixe o ZIP de cada plug-in que falta na mesma página da versão e descompacte-o dentro da pasta plugins; depois reinicie o UnBBayes. Este aviso aparece uma vez por sessão."},
