@@ -52,7 +52,7 @@ isso confiável.
 
 ## Rode você mesmo
 
-Precisa de Java 17 ou mais novo e do servidor compilado (`mvn -q -DskipTests package` em `mcp/`;
+Precisa de um JDK 21 ou mais novo e do servidor compilado (`mvn -q -DskipTests package` em `mcp/`;
 veja o [guia em inglês](../developer/mcp-server.md)). A partir da raiz do repositório:
 
 ```sh
