@@ -203,6 +203,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 												  stateHeight);
 					stateShape.setName(node.getStateAt(i));
 					stateShape.setMarginal(treeVariable.getMarginalAt(i));
+					stateShape.setWithoutAnswer(treeVariable.isWithoutAnswer());
 					
 					if (finding.isEmpty()) {
 						// we shall retrieve statistics for each state

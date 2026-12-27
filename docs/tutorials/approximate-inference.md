@@ -208,6 +208,7 @@ says so.
 - **Junction tree** whenever it fits in memory: it is exact, and on *Asia* it is instant.
 - **Likelihood weighting** for large networks where the evidence is not too unlikely. Raise the sample size
   until the numbers stop moving.
+  If no sample agrees with the evidence, it says that the evidence is impossible or too unlikely, and shows no numbers.
 - **Gibbs** for large networks, also with deterministic nodes or unlikely evidence. If it warns that it did not
   converge, raise the sample size.
 - **Logic sampling** to make data from a network, for tests or for learning.

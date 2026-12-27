@@ -1215,6 +1215,8 @@ public class GuiResources_pt extends ListResourceBundle {
 
 		// utilidades esperadas das opções que não têm nenhuma (#3490)
 		{"optionImpossible", "impossível"},
+		{"noAnswerStatus", "Sem resposta para estas evidências."},
+		{"noAnswerTooltip", "Não há probabilidade para {0}: o algoritmo não tem resposta para estas evidências."},
 		{"optionImpossibleTooltip", "{0} = {1} é impossível com estas evidências e por isso não tem utilidade esperada."},
 		{"optionsImpossibleStatus", "{0} opções são impossíveis com estas evidências e por isso não têm utilidade esperada."},
 		{"optionNotChosenTooltip", "Não escolhida: você decidiu {0} = {1}."},
