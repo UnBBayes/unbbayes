@@ -133,7 +133,10 @@ public class RefusedPluginTest {
 		plugin(installed, "mebn", "2.0.0", core("5.0.0", "compatible"));
 		plugin(users, "mebn", "3.0.0", core("6.0.0", "compatible"));
 		UnBBayesPluginContextHolder holder = load();
-		assertEquals("[mebn 3.0.0 for 6 uses 2.0.0]", refusals(holder));
+		List<RefusedPlugin> refused = holder.takeUnshownRefusals();
+		assertEquals("The plug-in mebn (version 3.0.0) was not loaded: it was made for UnBBayes 6, which is newer. Update UnBBayes."
+				+ " Version 2.0.0 is used instead.", refused.get(0).toString());
+		assertEquals(1, refused.size());
 		assertEquals("2.0.0", registry(holder).getPluginDescriptor("mebn").getVersion().toString());
 	}
 

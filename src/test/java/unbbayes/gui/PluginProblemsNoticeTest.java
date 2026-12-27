@@ -156,6 +156,21 @@ public class PluginProblemsNoticeTest {
 		assertNull("shown once", PluginProblemsNotice.takeNotice(holder));
 	}
 
+	/** For a plug-in made for a newer UnBBayes the advice is to update UnBBayes, and not to look for a newer plug-in. */
+	@Test
+	public void aPluginMadeForANewerMajorSaysToUpdateUnBBayes() throws IOException {
+		File plugins = tmp.newFolder("newer");
+		write(plugins, "unbbayes.util.extension.core", "5.0.0", "");
+		write(plugins, "test.next", "3.0.0", "<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"6.0.0\"/>");
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder() { };
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+		holder.publishPlugins();
+		String notice = PluginProblemsNotice.text(holder.takeUnshownRefusals(), new java.util.ArrayList<String>(),
+				bundle(Locale.ENGLISH), DocsLinks.installPlugins(Locale.ENGLISH));
+		assertTrue(notice, notice.contains("- test.next 3.0.0: made for UnBBayes 6, which is newer. Update UnBBayes."));
+		assertTrue(notice, !notice.contains("Install a newer version"));
+	}
+
 	private static void write(File plugins, String id, String version, String imports) throws IOException {
 		File dir = new File(plugins, id);
 		assertTrue(dir.mkdirs());

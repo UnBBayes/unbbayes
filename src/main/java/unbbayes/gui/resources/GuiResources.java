@@ -1079,6 +1079,7 @@ public class GuiResources extends ListResourceBundle {
 		// plug-ins made for another major version (#2395)
 		{"pluginRefusedHeader", "These plug-ins do not work with this version of UnBBayes:"},
 		{"pluginRefusedMadeFor", "made for UnBBayes {0}."},
+		{"pluginRefusedNewer", "made for UnBBayes {0}, which is newer. Update UnBBayes."},
 		{"pluginRefusedNeeds", "needs {0}, which does not work either."},
 		{"pluginRefusedUsed", "Version {0} is used instead."},
 		{"pluginRefusedAdvice", "Install a newer version of them, made for this UnBBayes. Everything else works as usual."},
