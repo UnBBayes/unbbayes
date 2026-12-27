@@ -331,7 +331,7 @@ public class UnBBayesPluginContextHolder {
 	private void reportRefused(String id, Version version, PluginCopies.Reason reason, Version used) {
 		boolean itself = reason == null || reason.isOtherMajor();
 		RefusedPlugin refused = new RefusedPlugin(id, version.toString(), itself && reason != null ? reason.getMadeFor() : 0,
-				itself ? null : reason.getNeeded().getPluginId(), used == null ? null : used.toString());
+				reason != null && reason.isForNewer(), itself ? null : reason.getNeeded().getPluginId(), used == null ? null : used.toString());
 		if (reportedPluginProblems.add(refused.toString())) {
 			System.err.println("[WARNING] " + refused);
 			unshownRefusals.add(refused);

@@ -43,10 +43,20 @@ final class PluginCopies {
 
 		private final PluginPrerequisite needed;
 		private final int madeFor;
+		private final boolean newer;
 
-		private Reason(PluginPrerequisite needed, int madeFor) {
+		/** It needs something that isn't there or can't be used. */
+		private Reason(PluginPrerequisite needed) {
 			this.needed = needed;
+			this.madeFor = 0;
+			this.newer = false;
+		}
+
+		/** It was made for another major version of UnBBayes. */
+		private Reason(int madeFor, int running) {
+			this.needed = null;
 			this.madeFor = madeFor;
+			this.newer = madeFor > running;
 		}
 
 		/** @return what the copy needs and doesn't get, or null if it was made for another UnBBayes */
@@ -62,6 +72,11 @@ final class PluginCopies {
 		/** @return the major version of UnBBayes that the copy was made for, if {@link #isOtherMajor()} */
 		int getMadeFor() {
 			return madeFor;
+		}
+
+		/** @return whether that version is newer than this UnBBayes, so that updating UnBBayes helps */
+		boolean isForNewer() {
+			return newer;
 		}
 	}
 
@@ -320,7 +335,7 @@ final class PluginCopies {
 			for (PluginDescriptor plugin : registry.getPluginDescriptors()) {
 				for (PluginPrerequisite needed : plugin.getPrerequisites()) {
 					if (!needed.isOptional() && refused.containsKey(needed.getPluginId()) && !refused.containsKey(plugin.getId())) {
-						refused.put(plugin.getId(), new Reason(needed, 0)); // also when something else is missing
+						refused.put(plugin.getId(), new Reason(needed)); // also when something else is missing
 						added = true;
 					}
 				}
@@ -345,7 +360,7 @@ final class PluginCopies {
 			for (PluginDescriptor plugin : plugins) {
 				int madeFor = majorMadeFor(plugin, coreId);
 				if (madeFor != strictMajor && !plugin.getId().equals(coreId)) {
-					unmet.put(plugin.getId(), new Reason(null, madeFor));
+					unmet.put(plugin.getId(), new Reason(madeFor, strictMajor));
 				}
 			}
 		}
@@ -356,7 +371,7 @@ final class PluginCopies {
 				for (PluginPrerequisite needed : plugin.getPrerequisites()) {
 					if (!needed.isOptional() && !unmet.containsKey(plugin.getId())
 							&& (!needed.matches() || before.contains(needed.getPluginId()))) {
-						unmet.put(plugin.getId(), new Reason(needed, 0));
+						unmet.put(plugin.getId(), new Reason(needed));
 					}
 				}
 			}

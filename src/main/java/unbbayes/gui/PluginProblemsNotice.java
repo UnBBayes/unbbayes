@@ -62,11 +62,13 @@ public final class PluginProblemsNotice {
 		StringBuilder text = new StringBuilder();
 		if (!refused.isEmpty()) {
 			text.append(resource.getString("pluginRefusedHeader")).append("\n\n");
-			text.append(resource.getString("pluginRefusedAdvice")).append("\n\n"); // first: the list may be longer than the window
+			if (!refused.stream().allMatch(RefusedPlugin::isForNewer)) { // those say in their own line that UnBBayes has to be updated
+				text.append(resource.getString("pluginRefusedAdvice")).append("\n\n"); // first: the list may be longer than the window
+			}
 			for (RefusedPlugin each : refused) {
 				text.append("- ").append(each.getId()).append(' ').append(each.getVersion()).append(": ")
 						.append(each.getNeeds() == null
-								? MessageFormat.format(resource.getString("pluginRefusedMadeFor"), String.valueOf(each.getMadeFor()))
+								? MessageFormat.format(resource.getString(each.isForNewer() ? "pluginRefusedNewer" : "pluginRefusedMadeFor"), String.valueOf(each.getMadeFor()))
 								: MessageFormat.format(resource.getString("pluginRefusedNeeds"), each.getNeeds()));
 				if (each.getUsedVersion() != null) {
 					text.append(' ').append(MessageFormat.format(resource.getString("pluginRefusedUsed"), each.getUsedVersion()));
