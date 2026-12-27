@@ -29,8 +29,8 @@ order to review them in are listed in issue
 
 ## Build and test
 
-You need a JDK (the code targets Java 8; JDK 21 works) and Maven
-(3.9 works).
+You need JDK 21 or later and Maven (3.9 works). The core is compiled
+for Java 21; the plug-ins move to it with their versions for Core 5.0.
 
 ```sh
 mvn -q -DskipTests package   # compile and build target/unbbayes-<version>.jar

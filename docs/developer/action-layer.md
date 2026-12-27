@@ -20,7 +20,7 @@ It is useful without any LLM: it is also UnBBayes's scripting layer.
 | **Compilation is a cache** | A fingerprint of the structure and tables tells whether the junction tree is still good, so edits made in the editor are noticed too. `query` compiles by itself. |
 | **Default tables are flagged** | `add_node`, `add_edge` and state changes leave tables the user did not set. They are flagged until `set_cpt` sets them, and `compile` and `query` warn about them (principle 4 of the plan: ask, don't invent). |
 | **Small Bayesian networks first** (decision 6) | Chance, decision and utility nodes can be edited (influence diagrams since #908); `create_network` still builds chance nodes only. Limits on nodes, states and junction-tree size. |
-| **Java 8, no new dependency** | The core compiles for Java 8. |
+| **No new dependency** | The core compiles for Java 21 (Java 8 until Core 4.x). |
 
 ## Using it from Java
 

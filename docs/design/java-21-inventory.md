@@ -38,7 +38,7 @@ and call that Java 21 or 25 breaks, or that a later Java will, with the issue th
 | log4j 1.2 | only inside Protégé 4.1's own bundle, see [below](#log4j-12) | no Java break; end of life | goes with Protégé 4.1 (#1436) | #1382 |
 | Boxed constructors, `finalize()`, the Motif look and feel | core, data mining, learning, others | all work; all are marked for removal | plain replacements | #3122 |
 | FlatLaf 3.8 (native library), protobuf 4.36.1 (`sun.misc.Unsafe`) | core; PRM 2 | JDK 25 warns about FlatLaf; protobuf was found by the scan only | a manifest line; a newer protobuf | #3123 |
-| Language level: `--release 21` | all poms | core and modules compile with it, with no source change | raise it in 5.0 | #1327 |
+| Language level: `--release 21` | the core; the modules still compile for Java 8 (SBN: 11), MCP for 17 | core and modules compile with it, with no source change | the core is at 21. A plug-in follows in the pull request of its version for 5.0, MCP with its first version on 5.0. Until then, what they call from the core uses no newer type, such as a record | #1327 |
 | Plug-in check on JDK 21 and 25 | release gate | 28 load, 1 skipped, on both | repeat before 5.0 ships | #1438 |
 
 ## How it was checked

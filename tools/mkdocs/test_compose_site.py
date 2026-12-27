@@ -47,6 +47,17 @@ class ManifestRulesTest(unittest.TestCase):
         # An older docs release republished must not fail the run.
         self.assertIsNone(compose_site.stale_product("docs-v4.49.0.2", MANIFEST, TIMES.get))
 
+    def test_a_docs_release_that_only_a_product_names_is_current(self):
+        # As docs-v4.52.2.2, which held only pages of the web version (#4162). It is newer than the site tag.
+        manifest = {"site": dict(MANIFEST["site"]), "products": [dict(p) for p in MANIFEST["products"]]}
+        times = dict(TIMES, **{"docs-v4.50.0.1": 600})
+        self.assertIn("docs-v4.50.0.1 was published", compose_site.stale_product("docs-v4.50.0.1", manifest, times.get))
+        manifest["products"][0]["tag"] = "docs-v4.50.0.1"
+        self.assertIsNone(compose_site.stale_product("docs-v4.50.0.1", manifest, times.get))
+        # Another product's own release still needs its line.
+        manifest["products"][0]["tag"] = "v4.50.0"
+        self.assertIsNotNone(compose_site.stale_product("v4.50.0", manifest, times.get))
+
     def test_pre_releases_and_unknown_tags_never_fail(self):
         self.assertIsNone(compose_site.stale_product("learning-v1.17.0-rc1", MANIFEST, lambda t: 999))
         self.assertIsNone(compose_site.stale_product("assistant-v4.49.0-alpha2", MANIFEST, lambda t: 999))

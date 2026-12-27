@@ -114,7 +114,8 @@ such a version is there with its texts only.
 
 1. After plug-ins are released, whoever released them runs `make` and opens a pull request with the new `published.json`. The `checks`
    job reads the published ZIPs again and fails if the list says something else. A corrected text reaches people the same way: whoever
-   corrects it runs `make` too. `make` stops if a plug-in needs a version of another one that isn't published.
+   corrects it runs `make` too. `make` stops if a plug-in needs a version of another one that isn't published,
+   or if the plug-ins of one ZIP name UnBBayes versions with different first numbers, or one of them names none.
 2. After the merge, they run the *Docs site* workflow by hand. It puts the list at the address and checks that it arrived.
 
 **The first list comes with the plug-ins for 5.0, on Rommel's go.** Until then `published.json` isn't in this folder, and nothing is at the address.

@@ -165,6 +165,31 @@ public class RefusedPluginTest {
 		assertNotNull(registry(holder).getPluginDescriptor("old"));
 	}
 
+	/** The core's folder is replaced while UnBBayes 5 runs: what a reload loads has to fit the core that is running. */
+	@Test
+	public void aReloadGoesByTheRunningCore() throws Exception {
+		for (String onDisk : new String[] {"5.1.0", "6.0.0", "4.55.0", null}) {
+			folders();
+			core("5.0.0");
+			UnBBayesPluginContextHolder holder = load();
+			File running = new File(installed, CORE + "-5.0.0");
+			assertTrue(new File(running, "plugin.xml").delete() && running.delete());
+			if (onDisk != null) {
+				write(running, CORE, onDisk, "");
+			}
+			for (int major = 4; major <= 6; major++) {
+				plugin(users, "made.for." + major, "1.0.0", core(major + ".0.0", "compatible"));
+			}
+			holder.publishPlugins();
+			assertEquals("core on the disk: " + onDisk, "[made.for.4 1.0.0 for 4, made.for.6 1.0.0 for 6]", refusals(holder));
+			for (int major = 4; major <= 6; major++) {
+				assertEquals("core on the disk: " + onDisk + ", made for " + major, major == 5,
+						registry(holder).isPluginDescriptorAvailable("made.for." + major));
+			}
+			holder.getPluginManager().activatePlugin("made.for.5");
+		}
+	}
+
 	/**
 	 * The plug-ins in this repository's own <code>plugins</code> folder come with the core: file formats and the probabilistic node.
 	 * Without them UnBBayes opens no file. When the core's major version changes, their descriptors have to name it.
@@ -211,7 +236,10 @@ public class RefusedPluginTest {
 	}
 
 	private static void plugin(File folder, String id, String version, String imports) throws IOException {
-		File dir = new File(folder, id + "-" + version);
+		write(new File(folder, id + "-" + version), id, version, imports);
+	}
+
+	private static void write(File dir, String id, String version, String imports) throws IOException {
 		assertTrue(dir.mkdirs());
 		String xml = "<?xml version=\"1.0\" ?>\n"
 				+ "<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n"

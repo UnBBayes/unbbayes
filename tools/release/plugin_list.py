@@ -48,6 +48,7 @@ def read_zip(name: str, version: str, data: bytes, first_core: str = FIRST_CORE)
     None if it isn't made for first_core or newer; old ones name no UnBBayes at all."""
     where = f"{name} {version}"
     contains, imports = {}, []
+    majors: dict[str, int | None] = {}  # the first number of the UnBBayes that each plug-in names
     with zipfile.ZipFile(io.BytesIO(data)) as file:
         for path in sorted(file.namelist()):
             if not re.fullmatch(r"[^/]+/plugin\.xml", path):
@@ -59,11 +60,15 @@ def read_zip(name: str, version: str, data: bytes, first_core: str = FIRST_CORE)
             if root.get("id") in contains:
                 raise Problem(f"{where}: the ZIP has {root.get('id')} twice")
             contains[root.get("id")] = root.get("version")
-            imports += root.iterfind("requires/import")
-    asked = [needed.get("plugin-version") for needed in imports if needed.get("plugin-id") == CORE]
-    asked = [least for least in asked if least]
-    if not asked or max(map(check_published.number, asked))[0] < check_published.number(first_core)[0]:
+            own = root.findall("requires/import")
+            imports += own
+            asked = [needed.get("plugin-version") for needed in own if needed.get("plugin-id") == CORE]
+            majors[root.get("id")] = max((check_published.number(least)[0] for least in asked if least), default=None)
+    if all(major is None or major < check_published.number(first_core)[0] for major in majors.values()):
         return None
+    if len(set(majors.values())) > 1:  # UnBBayes would load some of them and refuse the others
+        raise Problem(f"{where}: its plug-ins are for different UnBBayes versions: " + ", ".join(
+            f"{plugin} names {'none' if major is None else major}" for plugin, major in sorted(majors.items())))
     if version not in contains.values():
         raise Problem(f"{where}: no plug-in in the ZIP has this version")
     needs: dict[str, dict] = {}

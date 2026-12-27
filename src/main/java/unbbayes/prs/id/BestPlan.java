@@ -571,6 +571,11 @@ public final class BestPlan {
 			} catch (RuntimeException e) {
 				throw new IllegalStateException("The findings contradict each other", e);
 			}
+			if (findings.isEmpty()) {
+				// the user's findings alone, always the first ones: from zeros, every option would be a best one (#3188). The results
+				// that the plan tries out can happen, however rare they are, so they are no reason to refuse the plan
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
+			}
 		}
 
 		/** The probabilities of a chance node, or the expected utilities of a decision, in the copy as it is now. */

@@ -86,6 +86,20 @@ class PluginListTest(unittest.TestCase):
         self.assertEqual(self.make()["plugins"]["b.zip"]["versions"][0]["needs"],
                          {"a.id": {"from": "1.10.0", "sameMajor": True}})
 
+    def test_plug_ins_of_one_zip_for_different_unbbayes_versions(self):
+        none = '<import plugin-id="unbbayes.util.extension.core"/>'
+        for other, named in ((CORE4, "4"), (none, "none"), ("", "none"), (CORE5.replace("5.0.0", "6.0.0"), "6")):
+            with self.subTest(other):
+                self.found.clear()
+                self.publish("a.zip", "2.0.0", dist(("a.id", "2.0.0", CORE5), ("a.part", "1.0", other)))
+                self.assertStops(f"a.zip 2.0.0: its plug-ins are for different UnBBayes versions: a.id names 5, a.part names {named}")
+        self.found.clear()
+        self.publish("a.zip", "2.0.0", dist(("a.id", "2.0.0", CORE5), ("a.part", "1.0", CORE5.replace("5.0.0", "5.1.0"))))
+        self.assertEqual(self.make()["plugins"]["a.zip"]["versions"][0]["unbbayes"], {"from": "5.1.0", "sameMajor": True})
+        self.found.clear()
+        self.publish("a.zip", "1.0.0", dist(("a.id", "1.0.0", CORE4), ("a.part", "1.0", none)))
+        self.assertEqual(self.make()["plugins"]["a.zip"]["versions"], [])  # all for UnBBayes 4: as before
+
     def test_the_texts_keep_their_own_format(self):
         self.write("plugin-pages/a.zip/page.json", '{"format": 2, "name": {"en": "A", "pt": "A"}}')
         made = self.make()
