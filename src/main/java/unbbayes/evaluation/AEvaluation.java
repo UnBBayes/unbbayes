@@ -566,7 +566,7 @@ public abstract class AEvaluation implements IEvaluation {
 		// Avoid updating too much.
 		// Just update if the delta is greater than step (currentProgress - lastProgressUpdated > step)
 		// or every third of one percent (currentProgress % step == 0)
-		int step = (int)(maxProgress * 0.01/3);
+		int step = Math.max(1, (int)(maxProgress * 0.01/3)); // 0 for a small sample, and % 0 ended the run (#3939)
 		boolean update = progress - lastProgressUpdated > step || currentProgress % step == 0;
 		if (update && getPercentageDone() < 9800) {
 			lastProgressUpdated = currentProgress;

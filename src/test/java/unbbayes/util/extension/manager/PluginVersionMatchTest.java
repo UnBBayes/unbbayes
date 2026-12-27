@@ -54,20 +54,22 @@ public class PluginVersionMatchTest {
 		assertRefused("5.0.0", "plugin-version=\"4.22.19\"");
 	}
 
-	/** These two let a plug-in made for 4.x into a 5.0 core, so they can't stand in for "compatible". */
+	/** The framework would let these two into a 5.0 core. The rule of UnBBayes 5 doesn't (#2395); more in RefusedPluginTest. */
 	@Test
-	public void greaterOrEqualAndNoVersionAcceptTheNextMajor() throws Exception {
-		assertAccepted("5.0.0", "plugin-version=\"4.38.64\" match=\"greater-or-equal\"");
-		assertAccepted("5.0.0", "");
+	public void greaterOrEqualAndNoVersionDoNotGetAroundTheMajor() throws Exception {
+		assertRefused("5.0.0", "plugin-version=\"4.38.64\" match=\"greater-or-equal\"");
+		assertRefused("5.0.0", "");
+		assertAccepted("4.55.0", "plugin-version=\"4.38.64\" match=\"greater-or-equal\"");
+		assertAccepted("4.55.0", "");
 	}
 
 	/** The message a person sees names both versions and says which one to change. */
 	@Test
 	public void theRefusalSaysThatThePluginIsForAnotherVersion() throws Exception {
-		List<String> problems = load("5.0.0", "plugin-version=\"4.49.0\" match=\"compatible\"").findPluginProblems();
-		assertEquals(problems.toString(), 1, problems.size());
-		assertTrue(problems.get(0), problems.get(0).contains("it was made for UnBBayes 4.49.0, and this is UnBBayes 5.0.0")
-				&& problems.get(0).endsWith("Install a version of the plug-in made for this UnBBayes."));
+		List<RefusedPlugin> refused = load("5.0.0", "plugin-version=\"4.49.0\" match=\"compatible\"").takeUnshownRefusals();
+		assertEquals(refused.toString(), 1, refused.size());
+		assertEquals("The plug-in test.user (version 1.0.0) was not loaded: it was made for UnBBayes 4."
+				+ " Install a newer version, made for this UnBBayes.", refused.get(0).toString());
 	}
 
 	private void assertAccepted(String core, String rule) throws Exception {
@@ -78,9 +80,14 @@ public class PluginVersionMatchTest {
 		assertTrue(manager.isPluginActivated(manager.getRegistry().getPluginDescriptor("test.user")));
 	}
 
-	/** Refused when it loads: JPF does not start the plug-in, and the problem is reported. */
+	/** Refused when it loads: JPF does not start the plug-in, or UnBBayes 5 does not give it to JPF, and the problem is reported. */
 	private void assertRefused(String core, String rule) throws Exception {
 		UnBBayesPluginContextHolder holder = load(core, rule);
+		if (core.startsWith("5")) { // not even registered
+			assertEquals("core " + core + ", " + rule, 1, holder.takeUnshownRefusals().size());
+			assertFalse(holder.getPluginManager().getRegistry().isPluginDescriptorAvailable("test.user"));
+			return;
+		}
 		assertEquals("core " + core + ", " + rule, 1, holder.findPluginProblems().size());
 		PluginManager manager = holder.getPluginManager();
 		try {

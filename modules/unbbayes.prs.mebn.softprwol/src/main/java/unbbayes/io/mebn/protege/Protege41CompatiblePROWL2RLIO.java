@@ -18,6 +18,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.owlapi.ReadingWarnings;
 import unbbayes.io.mebn.prowl2rl.IPROWL2RLModelUser;
 import unbbayes.io.mebn.prowl2rl.OWLAPICompatiblePROWL2RLIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -38,6 +39,9 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	private long sleepTimeWaitingReasonerInitialization = 8000;
 	
 	private IBundleLauncher protegeBundleLauncher;
+
+	/** Tells whether the reasoner of the file opened last has failed; null before the first one (#4220). */
+	private ReasonerFailure reasonerFailure;
 
 	/** How often, in milliseconds, the reasoner's status is read while waiting for it (#2694). */
 	static final long REASONER_POLL_MILLIS = 25;
@@ -85,9 +89,13 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 			//For the constructor, yes. 
 			if (isToInitializeReasoner()) {
 				// Check if reasoner is set up. Set it as the reasoner to use for I/O operation
-				OWLReasoner reasoner = this.setupOWLReasoner(kit.getOWLModelManager());
-				if (reasoner != null) {
-					this.setLastOWLReasoner(reasoner);
+				// null if it isn't ready: then this file is read without it, never with the reasoner of an earlier file
+				AddressesWithAccents.allow();
+				this.reasonerFailure = ReasonerFailure.watch(kit);
+				try {
+					this.setLastOWLReasoner(this.setupOWLReasoner(kit.getOWLModelManager()));
+				} finally {
+					this.reasonerFailure.stopWatching();
 				}
 			} else {
 				// explicitly indicate that we don't want to use reasoners
@@ -126,6 +134,9 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		} catch (RuntimeException e) {
 			e.printStackTrace();
 			Debug.println(getClass(), "Could not load MTheory, but since we loaded the ontology, we will display it...");
+		}
+		if (this.reasonerFailed()) {
+			this.readingWarnings.add(ReadingWarnings.NO_REASONER, this.reasonerFailure.getMessage()); // after the reading, which starts with an empty list
 		}
 		
 		// fill mebn with protege's storage implementor if we could load protege previously
@@ -273,6 +284,11 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		}
 	}
 
+	/** @return whether the reasoner of the file that is being opened has stopped with an error (#4220) */
+	private boolean reasonerFailed() {
+		return this.reasonerFailure != null && this.reasonerFailure.hasHappened();
+	}
+
 	/**
 	 * This method initializes OWL reasoner from protege bundles.
 	 * If {@link #isToInitializeReasoner()} is false, it will return null.
@@ -296,6 +312,9 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 						
 						// maybe there would be some synchronization problems, because of protege's asynchronous initialization of reasoners. Let's wait until it becomes ready
 						for (long i = 0; i < this.getMaximumBuzyWaitingCount(); i++) {
+							if (reasonerFailed()) {
+								return null; // the file is read without it (#4220)
+							}
 							// TODO Stop using buzy waiting!!!
 							if (ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(protegeModelManager.getOWLReasonerManager().getReasonerStatus())) {
 								// reasoner is not chosen...
@@ -316,7 +335,7 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 							waitUntil(new BooleanSupplier() {
 								public boolean getAsBoolean() {
 									ReasonerStatus status = modelManager.getOWLReasonerManager().getReasonerStatus();
-									return ReasonerStatus.INITIALIZED.equals(status)
+									return reasonerFailed() || ReasonerStatus.INITIALIZED.equals(status)
 											|| ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(status);
 								}
 							}, this.getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS);
