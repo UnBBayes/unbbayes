@@ -117,6 +117,15 @@ outros nós como a amostragem lógica e dá a cada caso um *peso*, a probabilida
 sorteados para os seus pais. Um caso com `E = yes` recebe peso 0,98, porque `P(X = yes | E = yes) = 0,98`; um
 caso com `E = no` recebe 0,05. A estimativa de uma probabilidade é a parcela ponderada dos casos.
 
+A evidência também pode dizer que um nó **não** está em um estado: segure **Ctrl** (**⌘** no Mac) e dê um duplo clique no
+estado. Esse nó é sorteado entre os outros estados, e o peso é a soma das probabilidades deles. Por exemplo, se X não é
+`yes`, a probabilidade de L ser `yes` é de apenas 0,12 %.
+
+!!! warning "UnBBayes 4: números errados quando um nó não está em um estado"
+    Até o UnBBayes 4.54.0, a ponderação pela verossimilhança e a amostragem de Gibbs tomavam "não `yes`" por "`yes`", sem
+    aviso ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): neste exemplo, L fica em `yes` com cerca de 49 %. Para
+    essa evidência, use a árvore de junção nessas versões.
+
 1. Abra `asia.net` (**Arquivo > Abrir...**, *File > Open...*).
 2. Clique no botão **Opções Globais** (*Global Option*, a engrenagem na barra de ferramentas do editor). Na aba
    **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Ponderação pela verossimilhança**
