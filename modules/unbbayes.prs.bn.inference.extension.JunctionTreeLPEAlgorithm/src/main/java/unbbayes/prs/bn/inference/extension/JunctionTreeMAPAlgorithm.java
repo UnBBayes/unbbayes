@@ -96,6 +96,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		}
 		super.propagate();
 		this.updateMarginals(this.getNetwork());
+		IJunctionTree tree = getJunctionTree();
+		if (tree instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) tree).isEvidenceImpossible()) {
+			return; // there is no explanation to mark; checkEvidence() tells the caller, as for other algorithms (#4239)
+		}
 		this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
 	}
 	
