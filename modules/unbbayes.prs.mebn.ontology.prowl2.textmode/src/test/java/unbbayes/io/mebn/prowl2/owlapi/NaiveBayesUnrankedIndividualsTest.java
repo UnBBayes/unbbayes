@@ -178,6 +178,30 @@ public class NaiveBayesUnrankedIndividualsTest {
 				+ "the ontology:" + line + "  missing" + line, message);
 	}
 
+	/** Two rows for one individual, a real 0 and a contradiction, in either order: it stays, as the message says. */
+	@Test
+	public void aContradictionInOneOfTwoRowsKeepsIt() throws Exception {
+		input = ontology("", "sure NEO", "two NEO", "sure2 MEO");
+		String zero = row("two", "NEO", ZERO);
+		String contradiction = row("two", "MEO", CONTRADICTION);
+		for (String[] rows : new String[][] { { zero, contradiction }, { contradiction, zero } }) {
+			String message = run(1, 0f, ".*", row("sure", "NEO", SURE), row("sure2", "MEO", SURE), rows[0], rows[1]);
+			assertEquals(names("sure", "sure2", "two"), individuals());
+			assertTrue(message, message.contains("can't all be true:" + System.lineSeparator() + "  two"));
+		}
+	}
+
+	/** An address without a name at its end is shown in full. */
+	@Test
+	public void anIndividualWithoutANameIsShownWithItsAddress() throws Exception {
+		input = ontology("<http://example.org/x/5> a owl:NamedIndividual , :NEO .\n<http://example.org/x/6> a owl:NamedIndividual , :NEO .",
+				"sure NEO");
+		String message = run(1, 0f, ".*", row("sure", "NEO", SURE));
+		String line = System.lineSeparator();
+		assertTrue(message, message.contains("Individuals without evidence: 2."));
+		assertTrue(message, message.endsWith(line + "  http://example.org/x/5" + line + "  http://example.org/x/6" + line));
+	}
+
 	/** There can be thousands without evidence: all of them stay and are counted, and the first 20 are named. */
 	@Test
 	public void onlyTwentyWithoutEvidenceAreNamed() throws Exception {

@@ -374,6 +374,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		// 7.Remove the individuals not in the ranking of their own class. The other classes
 		// of an individual don't count (#4253).
 		Set<String> idsToRemove = idToProbMap.keySet().stream()
+				// An ID can have two rows in the evidence. If one of them is a contradiction, it stays (#4240).
+				.filter(id -> !unranked.containsKey(id))
 				.filter(id -> isClassToRank(idToClassNameMap.get(id), getRankingClassNameRegex()))
 				.filter(id -> !classNameToIDRanking.getOrDefault(idToClassNameMap.get(id), Collections.emptyList()).contains(id))
 				.collect(Collectors.toSet());
@@ -446,7 +448,11 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		return ontology.individualsInSignature().filter(ind -> !idsInTheData.contains(ind.getIRI().getFragment()))
 				.filter(ind -> reasoner.getTypes(ind, true).entities()
 						.anyMatch(owlClass -> isClassToRank(owlClass.getIRI().getFragment(), getRankingClassNameRegex())))
-				.map(ind -> ind.getIRI().getFragment()).collect(Collectors.toCollection(TreeSet::new));
+				// Without a name at the end of the address, only the whole address tells who it is.
+				.map(ind -> ind.getIRI().getFragment() == null || ind.getIRI().getFragment().isEmpty()
+						? ind.getIRI().toString()
+						: ind.getIRI().getFragment())
+				.collect(Collectors.toCollection(TreeSet::new));
 	}
 
 	/**
