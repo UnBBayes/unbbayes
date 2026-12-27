@@ -36,7 +36,9 @@ import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.bn.numeric.NumericPartText;
 import unbbayes.prs.builder.IProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
@@ -96,6 +98,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 
 	/** The texts of nodes with a distribution (issue #2803), until all nodes and arcs are there: {@link #loadNumericParts}. */
 	private final Map<Node, Map<String, String>> numericTexts = new IdentityHashMap<Node, Map<String, String>>();
+
+	/** The nodes whose tables are counts, as the file being read names them (#4250); null if it doesn't. */
+	private List<String> countTableNames = null;
+
+	/** The nodes whose counts the file being written names in its {@code net} block (#4250). */
+	private final java.util.Set<Node> savedWithCounts = java.util.Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 
 	/** Line of the "tree" declaration of the last load, for the warning of repaired labels (#120). */
 	private int hierarchyLine = 0;
@@ -238,6 +246,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 
 	/** Writes the whole network, in NET format, to the stream (the stream is not closed). */
 	private void writeNetTo(PrintStream stream, SingleEntityNetwork net) {
+		this.savedWithCounts.clear(); // the net block fills it
 		this.saveNetHeader(stream, net);
 
 		
@@ -326,6 +335,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
 		this.lineno = 1;
 		this.hierarchyLine = 0;
+		this.countTableNames = null;
 		this.nodesWithHuginDeclarations.clear();
 		this.huginDeclarations.clear();
 		this.huginDeclarationLine = 0;
@@ -901,6 +911,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
         } else if (st.sval.equals(LEARNED_FROM_FILE)) {
 			getNext(st);
 			LearnedFromFile.setText(net, st.sval); // also one that can't be read
+        } else if (st.sval.equals(CountTables.ATTRIBUTE)) {
+			getNext(st);
+			this.countTableNames = CountTables.names(st.sval);
         }
 		
 	}
@@ -1121,7 +1134,52 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		// links the hierarchy to the description nodes, and adds the missing ones at its top level (#66)
 		net.updateNodeHierarchy();
 		// here, and not in load: the OOBN plug-in has a load of its own, which ends with this call
+		this.separateCounts(net); // first, because a distribution can depend on the probabilities above it
 		this.loadNumericParts(net);
+	}
+
+	/**
+	 * The tables that the file names as counts get the probabilities of those counts, which stay in the network (#4250). A column
+	 * of zeros, a case that was never seen, becomes an even split. The other tables are left as the file has them.
+	 */
+	private void separateCounts(SingleEntityNetwork net) {
+		if (this.countTableNames == null) {
+			return;
+		}
+		NormalizeTableFunction normalizer = new NormalizeTableFunction(true);
+		for (Node node : net.getNodes()) {
+			if (node instanceof ProbabilisticNode && this.countTableNames.contains(node.getName())) {
+				CountTables.keep(net, (ProbabilisticNode) node, true);
+				normalizer.applyFunction((ProbabilisticTable) ((ProbabilisticNode) node).getProbabilityFunction());
+			}
+		}
+		this.countTableNames = null;
+	}
+
+	/**
+	 * Writes the names of the nodes that are saved with their counts, if there are any (#4250).
+	 * @see #getCountsToSave(Node, SingleEntityNetwork)
+	 */
+	protected void saveCountTableNodeList(PrintStream stream, SingleEntityNetwork net) {
+		this.savedWithCounts.clear();
+		StringBuilder names = new StringBuilder();
+		for (Node node : net.getNodes()) {
+			if (getCountsToSave(node, net) != null) {
+				this.savedWithCounts.add(node);
+				names.append(names.length() == 0 ? "" : ",").append(node.getName());
+			}
+		}
+		if (names.length() > 0) {
+			stream.println("     " + CountTables.ATTRIBUTE + " = \"" + escapeString(names.toString()) + "\";");
+		}
+	}
+
+	/**
+	 * @return the counts to write instead of the node's probabilities: those that were read with it, or learned, as long as its
+	 * table still agrees with them. Null to write the table
+	 */
+	protected PotentialTable getCountsToSave(Node node, SingleEntityNetwork net) {
+		return CountTables.ofUnchangedTable(node, net);
 	}
 
 	/**
@@ -1429,6 +1487,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
         //by young
 //      stream.println("     UnBBayes_Color_Utility = \"" + "1" + "\";");
 //		stream.println("     UnBBayes_Color_Decision = \"" + "1" + "\";");
+		saveCountTableNodeList(stream, net);
         //stream.println("     UnBBayes_Color_Utility = \"" + UtilityNode.getColor().getRGB() + "\";");
 		//stream.println("     UnBBayes_Color_Decision = \"" + DecisionNode.getColor().getRGB() + "\";");
 		//by young end
@@ -1614,8 +1673,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			stream.println(" );");
 		
 		} else if (node instanceof IRandomVariable) {
-			PotentialTable auxTabPot =
-				(PotentialTable)((IRandomVariable) node).getProbabilityFunction();
+			PotentialTable auxTabPot = this.savedWithCounts.contains(node) ? getCountsToSave(node, net)
+				: (PotentialTable)((IRandomVariable) node).getProbabilityFunction();
 			int sizeVa1 = auxTabPot.variableCount();
 			
 			// stores whether this node is an utility.

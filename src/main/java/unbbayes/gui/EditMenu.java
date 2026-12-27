@@ -189,12 +189,16 @@ public class EditMenu extends JMenu {
 		if ((command == Command.UNDO && !canvas.canUndo()) || (command == Command.REDO && !canvas.canRedo())) {
 			return Target.NONE; // nothing to undo or redo
 		}
+		if (command != Command.COPY && command != Command.SELECT_ALL && !canvas.isStructureEditable()) {
+			return Target.NONE; // e.g. while the network compiles (#4217); copying and selecting only read
+		}
 		return Target.CANVAS;
 	}
 
 	/** The canvas of a compiled window whose evidence {@code command} can change now, else null. */
 	private static GraphPane evidenceOf(Command command, JInternalFrame window) {
-		if (!(window instanceof NetworkWindow) || !((NetworkWindow) window).isCompiled()) {
+		if (!(window instanceof NetworkWindow) || !((NetworkWindow) window).isCompiled()
+				|| ((NetworkWindow) window).isCompiling()) {
 			return null;
 		}
 		NetworkController controller = ((NetworkWindow) window).getController();

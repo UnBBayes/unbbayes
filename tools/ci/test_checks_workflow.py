@@ -40,8 +40,8 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_every_step_after_the_checkout_runs_even_if_an_earlier_one_failed(self):
         for name, block in self.steps:
-            if block.startswith("uses: actions/checkout"):
-                continue
+            if "uses: actions/checkout" in block or block.startswith("&clear-the-folder"):
+                continue  # the two tries of the checkout and the step between them (#4098)
             self.assertRegex(block, r"if: \$\{\{ !cancelled\(\)", "step %r would be skipped after a failure" % name)
 
     def test_the_checks_still_run_the_same_scripts(self):

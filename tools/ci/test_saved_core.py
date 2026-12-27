@@ -175,7 +175,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("if: github.event_name == 'schedule' || steps.saved.outputs.cache-hit != 'true'\n        uses: ./.github/actions/core\n", job)
         compare = job.split('- name: Compare the saved core')[1].split('- name:')[0]
         self.assertIn('shell: bash', compare)   # pipefail: tee must not hide it
-        self.assertNotIn('continue-on-error', job)
+        # after the checkout, whose first try has one on purpose (#4098)
+        self.assertNotIn("continue-on-error", job[job.index("Second try of the checkout"):])
         self.assertRegex(self.job('nightly-report'), r'needs: \[.*\bsave-core\b')
 
 
