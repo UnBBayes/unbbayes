@@ -151,9 +151,10 @@ public class AnotherAlgorithmTest {
 		in(window, "Effect").addLikeliHood(new float[] { .7f, .3f });
 	}
 
-	/** Each of them after each other one. */
+	/** Each of them after each other one, in one window (a window for each pair takes long), against a new window for each. */
 	private void check(List<Supplier<IInferenceAlgorithm>> algorithms, Consumer<NetworkWindow> evidence) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
+			NetworkWindow window = compiled(algorithms.get(0).get());
 			for (Supplier<IInferenceAlgorithm> second : algorithms) {
 				NetworkWindow expected = compiled(second.get());
 				evidence.accept(expected);
@@ -163,7 +164,8 @@ public class AnotherAlgorithmTest {
 				}
 				for (Supplier<IInferenceAlgorithm> first : algorithms) {
 					for (boolean propagated : new boolean[] { true, false }) {
-						NetworkWindow window = compiled(first.get());
+						window.getController().setInferenceAlgorithm(first.get());
+						window.getController().initialize(); // no evidence
 						evidence.accept(window);
 						if (propagated) {
 							window.getController().propagate();
