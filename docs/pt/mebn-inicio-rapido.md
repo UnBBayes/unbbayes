@@ -148,7 +148,7 @@ downloads. Cada linha está arredondada ao segundo; o total, não.
 | **Total** | **24** | **129** | **9** | **79** |
 
 Um usuário experiente precisa então de cerca de 80 s com os comandos de terminal do passo 3, ou cerca de 57 s
-descompactando num gerenciador de arquivos (3 cliques em vez de 93 caracteres), mais os downloads (37 MB: uns 6 s a 50 Mbit/s, 30 s a
+descompactando num gerenciador de arquivos (3 cliques em vez de 93 caracteres), mais os downloads (36 MB: uns 6 s a 50 Mbit/s, 30 s a
 10 Mbit/s). Quem faz pela primeira vez leva mais, e quanto mais é o que uma pessoa com um cronômetro precisa
 medir. Ler a página em inglês do passo 1 até a resposta (270 palavras), a 200 palavras por minuto, acrescenta
 cerca de 1,4 minuto.
