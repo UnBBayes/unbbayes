@@ -133,6 +133,8 @@ public class Resources extends ListResourceBundle {
 		{"NumberRefused","{0} can''t be calculated. {1}"},
 		{"UsesTheValue","{0} uses the value of {1}"},
 		{"ObservedNumberStays","{0} comes from the findings of the model. To change it, change the finding and ask again."},
+		{"SavedWithObservedNumbers","This file is right only with all its observed numbers entered:{1}{0}.{1}With only some of them, its answers are wrong."},
+		{"AndMore","{0} and {1} more"},
 		{"AnyOtherValue","any other value"},
 		{"OrLess","{0} or less"},
 		{"OrMore","{0} or more"},
