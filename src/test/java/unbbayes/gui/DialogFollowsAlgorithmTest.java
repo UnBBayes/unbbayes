@@ -244,7 +244,7 @@ public class DialogFollowsAlgorithmTest {
 	@Test
 	public void theMessagesNameTheNodesInBothLanguages() {
 		for (ResourceBundle bundle : new ResourceBundle[] { new ControllerResources(), new ControllerResources_pt() }) {
-			for (String key : new String[] { "newProbabilitiesTakenBack", "likelihoodsTakenBack" }) {
+			for (String key : new String[] { "newProbabilitiesTakenBack", "likelihoodsTakenBack", "uncertainBesideStateTakenBack" }) {
 				assertTrue(key, bundle.getString(key).contains("{0}"));
 				assertFalse("MessageFormat would drop it", bundle.getString(key).contains("'"));
 			}

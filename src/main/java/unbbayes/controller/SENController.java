@@ -132,6 +132,13 @@ public class SENController {
 		EnteredEvidence evidence = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
 		List<Node> takenBack = tookNewProbabilities == wanted.takesNewProbabilities() ? Collections.<Node>emptyList() : evidence.getUncertain();
 		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
+		String reason = wanted.takesNewProbabilities() ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack";
+		if (wanted.propagationChangesNetwork() && !kept.getUncertainBesideStates().isEmpty()) {
+			takenBack = kept.getUncertainBesideStates(); // entering both would propagate, and that would change the tables
+			kept = kept.withoutUncertainBesideStates();
+			reason = "uncertainBesideStateTakenBack";
+		}
+		EnteredEvidence entered = kept;
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		clearEvidenceNodes(); // by the algorithm that added them
 		ComponentListener[] listeners = hideCompiled();
@@ -160,26 +167,25 @@ public class SENController {
 			listener.componentShown(new ComponentEvent(screen.getNetWindowCompilation(), ComponentEvent.COMPONENT_SHOWN));
 		}
 		screen.getEvidenceTree().updateTree(true); // so that the old numbers aren't behind a message
-		if (kept.isEmpty()) {
+		if (entered.isEmpty()) {
 			showFindings(false);
 			remember();
 			screen.getEvidenceTree().updateTree(false);
 		} else if (wanted.propagationChangesNetwork()) {
 			remember(); // it waits for Propagate, like evidence that was just entered: Undo couldn't bring a deleted node back
-			kept.enterIntoNodes(wanted);
-			answer.observe(kept.getNumbers());
+			entered.enterIntoNodes(wanted);
+			answer.observe(entered.getNumbers());
 			showFindings(false);
 			screen.getEvidenceTree().updateTree(false);
 			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		} else {
 			propagate(() -> {
-				kept.enterIntoNodes(wanted);
-				answer.observe(kept.getNumbers());
+				entered.enterIntoNodes(wanted);
+				answer.observe(entered.getNumbers());
 			});
 		}
 		if (!takenBack.isEmpty()) {
-			String message = MessageFormat.format(resource.getString(wanted.takesNewProbabilities() ? "likelihoodsTakenBack"
-					: "newProbabilitiesTakenBack"), names(takenBack));
+			String message = MessageFormat.format(resource.getString(reason), names(takenBack));
 			SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
 		}
 	}

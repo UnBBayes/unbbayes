@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import unbbayes.actions.NumericNodes;
 import unbbayes.prs.INode;
@@ -123,6 +124,20 @@ final class EnteredEvidence {
 	EnteredEvidence withoutUncertain() {
 		EnteredEvidence rest = new EnteredEvidence(numbers, extractor);
 		rest.states.putAll(states);
+		return rest;
+	}
+
+	/** @return the nodes with uncertain evidence and a state too. Both can't wait in one node: {@link #enterIntoNodes} propagates in between */
+	List<Node> getUncertainBesideStates() {
+		return uncertain.keySet().stream().filter(states::containsKey).collect(Collectors.toList());
+	}
+
+	/** @return this evidence with only the state in the nodes that have both */
+	EnteredEvidence withoutUncertainBesideStates() {
+		EnteredEvidence rest = new EnteredEvidence(numbers, extractor);
+		rest.states.putAll(states);
+		rest.uncertain.putAll(uncertain);
+		rest.uncertain.keySet().removeAll(states.keySet());
 		return rest;
 	}
 

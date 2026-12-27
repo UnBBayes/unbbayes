@@ -1,5 +1,6 @@
 package unbbayes.prs.bn.inference.extension.edge;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -24,6 +25,7 @@ import unbbayes.gui.option.extension.JunctionTreeMPEOptionPanel;
 import unbbayes.gui.option.extension.edge.BayesFactorEdgeStrengthOptionPanel;
 import unbbayes.gui.option.extension.edge.MutualInfoEdgeStrengthOptionPanel;
 import unbbayes.prs.Edge;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
@@ -203,6 +205,54 @@ public class AnotherAlgorithmTest {
 				window.dispose();
 			}
 		});
+	}
+
+	/** To enter both, the window would propagate in between, and absorption writes uncertain evidence into the tables for good. */
+	@Test
+	public void absorptionChangesNoTableWhenItIsChosen() throws Throwable {
+		List<String> messages = new ArrayList<String>();
+		for (boolean negative : new boolean[] { false, true }) {
+			OnEdt.run(() -> {
+				NetworkWindow window = compiled(junctionTree(true), new ArrayList<String>());
+				try {
+					List<float[]> before = tables(window);
+					in(window, "Effect").addLikeliHood(new float[] { .7f, .3f });
+					in(window, "Other").addLikeliHood(new float[] { .4f, .6f });
+					window.getController().propagate();
+					in(window, "Effect").addFinding(0, negative);
+					window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message.replace('\n', ' ')));
+					choose(window, new AutomaticAbsortionJunctionTreeOptionPanel());
+					List<float[]> after = tables(window);
+					for (int i = 0; i < NAMES.length; i++) {
+						assertArrayEquals(NAMES[i], before.get(i), after.get(i), 0);
+					}
+					assertEquals(0, in(window, "Effect").getEvidence());
+					assertEquals(negative, in(window, "Effect").isNegativeFinding());
+					assertTrue("the evidence of the other node waits", in(window, "Other").hasLikelihood());
+				} finally {
+					window.dispose();
+				}
+			});
+		}
+		OnEdt.run(() -> { // the messages come after what was queued before
+			assertEquals(messages.toString(), 2, messages.size());
+			for (String message : messages) {
+				assertTrue(message, message.contains("Effect") && !message.contains("Other"));
+			}
+		});
+	}
+
+	private static List<float[]> tables(NetworkWindow window) {
+		List<float[]> all = new ArrayList<float[]>();
+		for (String name : NAMES) {
+			PotentialTable table = (PotentialTable) ((ProbabilisticNode) in(window, name)).getProbabilityFunction();
+			float[] values = new float[table.tableSize()];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = table.getValue(i);
+			}
+			all.add(values);
+		}
+		return all;
 	}
 
 	/** Absorption writes its evidence into the network, so there is nothing to enter again, and the beliefs stay. */
