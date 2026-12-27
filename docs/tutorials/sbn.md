@@ -55,7 +55,8 @@ counts.
 
 1. Choose **File > Open...** and open `intruder.net`.
 2. UnBBayes asks which reader to use. Choose **NET (Dirichlet dist.)**, the reader that keeps the counts,
-   and click **OK**. (**NET** would read the counts as plain probabilities.)
+   and click **OK**. (Up to UnBBayes 4.52, **NET** reads the counts as plain probabilities. From
+   UnBBayes 5.0 it keeps them too.)
 
 ![The I/O extension conflict question, with NET (Dirichlet dist.) chosen](../assets/tutorials/sbn/light/01-reader.png#only-light)
 ![The I/O extension conflict question, with NET (Dirichlet dist.) chosen](../assets/tutorials/sbn/dark/01-reader.png#only-dark)
