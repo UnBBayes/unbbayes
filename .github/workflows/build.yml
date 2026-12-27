@@ -528,7 +528,7 @@ jobs:
 
       # Nightly only (#1438): the plug-in tutorials' numbers and API programs, as the `plugins` job runs them on Java 21.
       - name: Check the plug-in tutorials on Java 25 (nightly)
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.head_ref == 'core/1438-java-25-nightly' # TEMPORARY
         run: tools/plugin-check/run-tutorial-checks.sh
 
       - name: Upload test reports (Java 25)
@@ -899,7 +899,7 @@ jobs:
       # reports replace. One module at a time, without the slow profile. A failure fails the shard, so `nightly-report` tells.
       - name: Set up Java 25 (nightly)
         id: java25
-        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.pick.outcome == 'success' }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.head_ref == 'core/1438-java-25-nightly') && steps.pick.outcome == 'success' }} # TEMPORARY
         uses: actions/setup-java@v6
         with:
           distribution: temurin
