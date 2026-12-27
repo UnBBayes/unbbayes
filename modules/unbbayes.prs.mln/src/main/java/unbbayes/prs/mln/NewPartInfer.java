@@ -1,9 +1,12 @@
 package unbbayes.prs.mln;
 
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+
 import tuffy.ground.partition.PartitionScheme;
+import tuffy.infer.InferBucket;
 import tuffy.infer.InferPartitioned;
 import tuffy.parse.CommandOptions;
-import tuffy.util.Config;
 import tuffy.util.Settings;
 import tuffy.util.TuffyThrownError;
 import tuffy.util.UIMan;
@@ -35,12 +38,39 @@ public class NewPartInfer extends NewInfer{
 	}
 
 	/**
-	 * Tuffy infers on threads of its own. An error there ends only that thread, and the answer would be incomplete.
+	 * Runs a part of the inference that Tuffy does on threads of its own. An error there, such as too little memory, ends
+	 * only that thread; Tuffy waits for it and goes on, and the answer would be incomplete without a message (#654).
+	 * Such a thread has no handler for its errors, so this method is the default one while the work runs.
+	 *
+	 * @param work the work; it returns when Tuffy's threads have ended
+	 * @return what the work returns
+	 * @throws TuffyThrownError if one of Tuffy's threads failed, with the first such error as its cause
 	 */
-	private static void stopIfAPartFailed() {
-		if (Config.exiting_mode) {
-			throw new TuffyThrownError(Texts.get("inferPartFailed"));
+	static <T> T withTuffysThreads(Supplier<T> work) {
+		final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+		final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+			if (thread instanceof InferBucket.CompWorker) {
+				failure.compareAndSet(null, error);
+			} else if (before != null) {
+				before.uncaughtException(thread, error);
+				return;
+			}
+			System.err.print("Exception in thread \"" + thread.getName() + "\" "); // as Java does without a handler
+			error.printStackTrace();
+		});
+		T result;
+		try {
+			result = work.get();
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(before);
 		}
+		if (failure.get() != null) {
+			TuffyThrownError stopped = new TuffyThrownError(Texts.get("inferPartFailed", failure.get()));
+			stopped.initCause(failure.get());
+			throw stopped;
+		}
+		return result;
 	}
 
 	private String infer(CommandOptions opt){
@@ -79,8 +109,7 @@ public class NewPartInfer extends NewInfer{
 			settings.put("task", "MAP");
 			settings.put("ntries", new Integer(options.maxTries));
 			settings.put("flipsPerAtom", fpa);
-			double lowCost = ip.infer(settings);
-			stopIfAPartFailed();
+			double lowCost = withTuffysThreads(() -> ip.infer(settings));
 			
 			UIMan.println("### Best answer has cost " + UIMan.decimalRound(2,lowCost));
 			UIMan.println(">>> Writing answer to file: " + mapfout);
@@ -95,8 +124,7 @@ public class NewPartInfer extends NewInfer{
 			settings.put("task", "MARGINAL");
 			settings.put("nsamples", new Integer(options.mcsatSamples));
 			settings.put("flipsPerAtom", fpa);
-			ip.infer(settings);
-			stopIfAPartFailed();
+			withTuffysThreads(() -> ip.infer(settings));
 			
 			UIMan.println(">>> Writing answer to file: " + mfout);
 			result += dmover.newDumpProbsToFile(mln.relAtoms, mfout);

@@ -26,7 +26,7 @@ public class Resources extends ListResourceBundle {
 		// {0} what Tuffy says
 		{ "inferError", "Tuffy found an error, so there is no answer:\n\n{0}\n\n"
 				+ "Correct it and click Infer again." },
-		{ "inferPartFailed", "A part of the inference failed. The log has the details." },
+		{ "inferPartFailed", "A part of the inference failed: {0}" },
 		// {0} the jdbc address, {1} the user, {2} the driver's message, {3} the settings file that was read
 		{ "dbConnectionError", "Infer runs Tuffy, which needs a PostgreSQL database server.\n"
 				+ "Could not connect to {0} as user {1}:\n{2}\n\n"

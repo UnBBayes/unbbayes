@@ -23,7 +23,7 @@ public class Resources_pt extends ListResourceBundle {
 		{ "inferErrorTitle", "MLN: a inferência parou" },
 		{ "inferError", "O Tuffy encontrou um erro, então não há resposta:\n\n{0}\n\n"
 				+ "Corrija-o e clique em Inferir de novo." },
-		{ "inferPartFailed", "Uma parte da inferência falhou. Os detalhes estão no log." },
+		{ "inferPartFailed", "Uma parte da inferência falhou: {0}" },
 		{ "dbConnectionError", "Inferir executa o Tuffy, que precisa de um servidor de banco de dados PostgreSQL.\n"
 				+ "Não foi possível conectar a {0} como usuário {1}:\n{2}\n\n"
 				+ "Inicie um servidor PostgreSQL ou altere as configurações em\n{3}" },
