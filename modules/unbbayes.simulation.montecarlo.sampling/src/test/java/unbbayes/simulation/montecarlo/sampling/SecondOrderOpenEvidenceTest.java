@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -12,6 +13,7 @@ import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -20,10 +22,11 @@ import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * {@link SecondOrderMonteCarloSampling} and {@link IterativeSecondOrderJunctionTreeSampler} with a finding that a node is not
- * in a state (#4260). The first took that state for the observed one; the second forgot the finding after the first sample. The
+ * in a state, or with uncertain evidence (#4260). The first took the excluded state, or the first one, for the observed one; the
+ * second forgot the finding after the first sample. The
  * counts are so large that the sampled tables hardly differ from the tables of the network.
  */
-public class SecondOrderNegativeFindingTest {
+public class SecondOrderOpenEvidenceTest {
 
 	private static final int SAMPLES = 20000;
 
@@ -96,6 +99,24 @@ public class SecondOrderNegativeFindingTest {
 		b.addFinding(2, true);
 		assertArrayEquals(new double[] { 0, .6, .4 }, sample(a), TOLERANCE);
 		assertArrayEquals(new double[] { .6 / 7 + .4 / 2, .6 * 6 / 7 + .4 / 2, 0 }, sample(b), TOLERANCE);
+	}
+
+	@Test
+	public void uncertainEvidenceMultipliesTheProbabilities() {
+		a.addLikeliHood(new float[] { .2f, .3f, .5f }); // .10, .09, .10
+		assertArrayEquals(new double[] { .10 / .29, .09 / .29, .10 / .29 }, sample(a), TOLERANCE);
+		assertArrayEquals(new double[] { .099 / .29, .094 / .29, .097 / .29 }, sample(b), TOLERANCE);
+	}
+
+	@Test
+	public void uncertainEvidenceThatDependsOnAnotherNodeIsRefused() {
+		b.addLikeliHood(new float[9], Arrays.asList((INode) a));
+		try {
+			sample(b);
+			fail("the numbers depend on A");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("\"B\"") && e.getMessage().contains("depends on other nodes"));
+		}
 	}
 
 	/** Its samples follow the answer of the junction tree, so here a finding counts for the nodes before it too. */
