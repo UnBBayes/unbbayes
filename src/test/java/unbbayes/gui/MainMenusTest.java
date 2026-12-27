@@ -12,11 +12,13 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -301,6 +303,7 @@ public class MainMenusTest {
 			NetworkWindow window = addAsia(today);
 			addKeys(today.getRootPane(), before);
 			addKeysOf(window.getNetWindowCompilation(), before);
+			addKeysOf(window.getGraphPane(), before);
 		});
 		UnBBayesFrame frame = open("new");
 		EdtTestSupport.runOnEdt(() -> {
@@ -308,6 +311,7 @@ public class MainMenusTest {
 			Set<String> now = new TreeSet<String>();
 			addKeys(frame.getRootPane(), now);
 			addKeysOf(window.getNetWindowCompilation(), now);
+			addKeysOf(window.getGraphPane(), now);
 			for (KeyStroke key : shortcutsOfToday()) {
 				assertTrue(key + " in today's menus", before.contains("menu " + key));
 			}
@@ -315,6 +319,9 @@ public class MainMenusTest {
 			for (KeyStroke key : new KeyStroke[] { Shortcuts.menuKey(KeyEvent.VK_P), Shortcuts.menuKey(KeyEvent.VK_R),
 					Shortcuts.menuKey(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK) }) {
 				assertTrue(key + " in today's compiled network", before.contains("beliefs " + key));
+			}
+			for (int key : new int[] { KeyEvent.VK_F, KeyEvent.VK_L }) { // search and filter the nodes
+				assertTrue(Shortcuts.menuKey(key) + " on today's canvas", before.contains("canvas " + Shortcuts.menuKey(key)));
 			}
 			Set<String> missing = new TreeSet<String>(before);
 			missing.removeAll(now);
@@ -325,6 +332,36 @@ public class MainMenusTest {
 	private static void addKeysOf(JComponent beliefs, Set<String> keys) {
 		for (KeyStroke key : beliefs.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).allKeys()) {
 			keys.add("beliefs " + key);
+		}
+	}
+
+	/** Adds the shortcuts that the canvas reads by itself, in no input map: they are pressed, and must open a window. */
+	private static void addKeysOf(GraphPane canvas, Set<String> keys) {
+		for (int key : new int[] { KeyEvent.VK_F, KeyEvent.VK_L }) {
+			Set<Window> before = new HashSet<Window>();
+			for (Window window : Window.getWindows()) {
+				if (window.isShowing()) {
+					before.add(window);
+				}
+			}
+			boolean[] opened = new boolean[1];
+			Runnable close = () -> {
+				for (Window window : Window.getWindows()) {
+					if (!before.contains(window) && window instanceof JDialog && window.isShowing()) {
+						opened[0] = true;
+						window.dispose();
+					}
+				}
+			};
+			SwingUtilities.invokeLater(close); // the search waits for an answer
+			for (KeyListener listener : canvas.getKeyListeners()) {
+				listener.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED, 0, Shortcuts.menuMask(), key,
+						KeyEvent.CHAR_UNDEFINED));
+			}
+			close.run();
+			if (opened[0]) {
+				keys.add("canvas " + Shortcuts.menuKey(key));
+			}
 		}
 	}
 
@@ -479,6 +516,10 @@ public class MainMenusTest {
 				java.awt.Point at = SwingUtilities.convertPoint(menu, 0, 0, content);
 				g.translate(at.x, at.y);
 				menu.printAll(g);
+				if (com.formdev.flatlaf.util.SystemInfo.isMacOS) { // there, the system draws the outline of the menu's window
+					g.setColor(UIManager.getColor("PopupMenu.borderColor"));
+					g.drawRect(0, 0, menu.getWidth() - 1, menu.getHeight() - 1);
+				}
 				g.translate(-at.x, -at.y);
 			}
 		}

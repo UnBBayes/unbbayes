@@ -221,6 +221,12 @@ public enum Theme {
 			colors.put("ComboBox.background", hex(p.nodeBorder()));
 			colors.put("ToggleButton.selectedBackground", "lighten(" + hex(p.nodeBorder()) + ",10%)");
 		}
+		// an open menu is a card with an outline; the bar of the menus keeps its grey
+		for (String key : new String[] {"PopupMenu", "Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+			colors.put(key + ".background", hex(p.nodeFill()));
+		}
+		colors.put("PopupMenu.borderColor", hex(p.outline()));
+		colors.put("[mac]PopupMenu.roundedBorderWidth", "1"); // the light theme has none there
 		colors.put("ComboBox.editableBackground", field); // typed into, so it looks like a field
 		colors.putAll(whiteOnBlue());
 		return colors;

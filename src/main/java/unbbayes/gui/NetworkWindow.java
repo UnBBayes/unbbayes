@@ -193,7 +193,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		graphPane = new GraphPane(controller, graphViewport);
 
-		jspGraph = new JScrollPane(graphViewport);
+		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
+				: new JScrollPane(graphViewport);
 		status = new JLabel(resource.getString("statusReadyLabel"));
 		bCompiled = false;
 		

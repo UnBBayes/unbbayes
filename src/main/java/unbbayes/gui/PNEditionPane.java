@@ -120,6 +120,8 @@ public class PNEditionPane extends JPanel {
 	private Node tableOwner;
 
 	private final JLabel status;
+	/** The line at the bottom with the window of Core 5.0, instead of {@link #status}; null in today's window. */
+	private NetworkStatusLine statusLine;
 
 	private final JPanel bottomPanel;
 	/** what the text on the left offers to do, such as <i>Show</i>; else it isn't visible */
@@ -341,7 +343,11 @@ public class PNEditionPane extends JPanel {
 		// PreferredSizes
 		centerPanel.resetToPreferredSizes();
 
-		if (netWindow.getGraphPane() != null) {
+		if (netWindow.getGraphPane() != null && WindowStyle.current() == WindowStyle.NEW) {
+			statusLine = new NetworkStatusLine(netWindow.getGraphPane(), resource);
+			bottomPanel.setLayout(new BorderLayout());
+			bottomPanel.add(statusLine);
+		} else if (netWindow.getGraphPane() != null) {
 			// status on the left, zoom level on the right (#59)
 			ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
 			JPanel left = new JPanel();
@@ -1412,15 +1418,22 @@ public class PNEditionPane extends JPanel {
 	public void setStatus(String status) {
 		this.status.setText(status);
 		statusOffer.setVisible(false); // it belonged to the text before
+		if (statusLine != null) {
+			statusLine.say(status);
+		}
 	}
 
 	/** @return whether the text on the left still offers to do something about it */
 	boolean isOffering() {
-		return statusOffer.isVisible();
+		return statusLine != null ? statusLine.isOffering() : statusOffer.isVisible();
 	}
 
 	/** Shows a text with one thing to do about it: <i>… needs correcting now. &middot; Show</i>. It goes with the next text. */
 	void setStatus(String status, Runnable show) {
+		if (statusLine != null) {
+			statusLine.say(status, show);
+			return;
+		}
 		setStatus(status + " \u00b7");
 		offered = show;
 		statusOffer.getAccessibleContext().setAccessibleDescription(status);

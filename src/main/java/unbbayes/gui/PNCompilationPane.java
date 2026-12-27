@@ -54,6 +54,8 @@ public class PNCompilationPane extends JPanel {
     private final BoundsPanel boundsPanel;
     private final JSplitPane centerPanel;
     private final JLabel status;
+    /** The line at the bottom with the window of Core 5.0, instead of {@link #status}; null in today's window. */
+    private NetworkStatusLine statusLine;
     private final JPanel bottomPanel;
 
 	private final JPanel topPanel;
@@ -323,7 +325,11 @@ public class PNCompilationPane extends JPanel {
         //setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e jspTree
         centerPanel.setDividerSize(7);
 
-        if (netWindow.getGraphPane() != null) {
+        if (netWindow.getGraphPane() != null && WindowStyle.current() == WindowStyle.NEW) {
+        	statusLine = new NetworkStatusLine(netWindow.getGraphPane(), resource);
+        	bottomPanel.setLayout(new BorderLayout());
+        	bottomPanel.add(statusLine);
+        } else if (netWindow.getGraphPane() != null) {
         	// status on the left, zoom level on the right (#59)
         	ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
         } else {
@@ -368,6 +374,9 @@ public class PNCompilationPane extends JPanel {
      */
     public void setStatus(String status) {
         this.status.setText(status);
+        if (statusLine != null) {
+        	statusLine.say(status);
+        }
     }
 
     /**

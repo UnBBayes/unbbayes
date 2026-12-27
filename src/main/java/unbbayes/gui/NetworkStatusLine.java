@@ -1,0 +1,96 @@
+package unbbayes.gui;
+
+import java.text.MessageFormat;
+import java.util.ResourceBundle;
+
+import javax.swing.Timer;
+
+import unbbayes.draw.CanvasZoom;
+import unbbayes.draw.UCanvas;
+import unbbayes.prs.Network;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+
+/**
+ * The line at the bottom of a network window with the window of Core 5.0 (#2983): how large the network is, or what the
+ * last action did, and the zoom.
+ */
+final class NetworkStatusLine extends StatusLine {
+
+	private static final long serialVersionUID = 1L;
+
+	/** Nothing says that a node or an arc was added, so the line looks while it is on screen. */
+	private static final int LOOK_EVERY_MS = 200;
+
+	private final ResourceBundle words;
+	private final GraphPane canvas;
+	private final Timer look = new Timer(LOOK_EVERY_MS, e -> refresh());
+	/** Whether there is no message, so that the line gives the size of the network. */
+	private boolean ready = true;
+	/** Whether the message is about something to do. */
+	private boolean offering;
+
+	NetworkStatusLine(GraphPane canvas, ResourceBundle words) {
+		super(words);
+		this.canvas = canvas;
+		this.words = words;
+		canvas.addPropertyChangeListener(UCanvas.ZOOM_PROPERTY, e -> showZoom());
+		showZoom();
+		refresh();
+	}
+
+	/** Shows what the last action did; the program's word for "nothing going on" gives way to the size of the network. */
+	void say(String message) {
+		offering = false;
+		ready = message == null || message.equals(words.getString("statusReadyLabel"))
+				|| message.equals(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+		if (ready) {
+			refresh();
+		} else {
+			setText(message);
+		}
+	}
+
+	/** Shows a message with one thing to do about it, <i>Show</i>, until the next message. */
+	void say(String message, Runnable show) {
+		ready = false;
+		offering = true;
+		setText(message, words.getString("statusShow"), () -> {
+			show.run();
+			if (offering && message.equals(getText())) {
+				say(message, show); // the line takes an offer away once it is taken, but there is still something to show
+			}
+		});
+	}
+
+	/** @return whether the message is about something to do */
+	boolean isOffering() {
+		return offering;
+	}
+
+	private void showZoom() {
+		setValue(CanvasZoom.format(canvas.getZoom()));
+	}
+
+	/** Gives the size that the network has now, unless there is a message. */
+	void refresh() {
+		Network network = ready && canvas.getController() != null ? canvas.getController().getNetwork() : null;
+		if (network != null) {
+			String size = MessageFormat.format(words.getString("networkSize"), network.getNodeCount(), network.getEdges().size());
+			if (!size.equals(getText())) {
+				setText(size);
+			}
+		}
+	}
+
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		look.start();
+	}
+
+	@Override
+	public void removeNotify() {
+		look.stop();
+		super.removeNotify();
+	}
+}
