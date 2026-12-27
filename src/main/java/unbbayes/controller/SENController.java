@@ -1,11 +1,15 @@
 package unbbayes.controller;
 
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,6 +55,7 @@ import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.bn.TablesRefusedException;
+import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericFinding;
@@ -128,6 +133,7 @@ public class SENController {
 		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		clearEvidenceNodes(); // by the algorithm that added them
+		ComponentListener[] listeners = hideCompiled();
 		if (wanted != getInferenceAlgorithm()) {
 			forgetSteps(); // it may have no answer for them
 		}
@@ -149,6 +155,9 @@ public class SENController {
 			remember(); // Undo goes back to no evidence, as after Compile
 		}
 		compilationSucceeded(start);
+		for (ComponentListener listener : listeners) {
+			listener.componentShown(new ComponentEvent(screen.getNetWindowCompilation(), ComponentEvent.COMPONENT_SHOWN));
+		}
 		screen.getEvidenceTree().updateTree(true); // so that the old numbers aren't behind a message
 		if (kept.isEmpty()) {
 			showFindings(false);
@@ -165,6 +174,29 @@ public class SENController {
 					: "newProbabilitiesTakenBack"), names(takenBack));
 			SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
 		}
+	}
+
+	/**
+	 * The strengths of arcs turn arcs round and change tables in the network itself, and draw it in their own way. Their option
+	 * panels take that back when the compiled view is hidden, as on the way to edit mode, so they are told so here.
+	 * @return the listeners to tell when the network of the next algorithm shows
+	 */
+	private ComponentListener[] hideCompiled() {
+		Component view = screen.getNetWindowCompilation();
+		ComponentListener[] listeners = view == null ? new ComponentListener[0] : view.getComponentListeners();
+		for (ComponentListener listener : listeners) {
+			listener.componentHidden(new ComponentEvent(view, ComponentEvent.COMPONENT_HIDDEN));
+		}
+		List<ComponentListener> left = view == null ? Collections.<ComponentListener>emptyList() : Arrays.asList(view.getComponentListeners());
+		for (ComponentListener listener : listeners) {
+			if (!left.contains(listener)) {
+				view.addComponentListener(listener); // the one of the next algorithm left, because that isn't set yet
+			}
+		}
+		if (getInferenceAlgorithm() instanceof IEdgeStrengthAlgorithm) {
+			((IEdgeStrengthAlgorithm) getInferenceAlgorithm()).restoreNetBackup(true); // if no panel did it; else it does nothing
+		}
+		return listeners;
 	}
 
 	/** Shows an error message to the user. */

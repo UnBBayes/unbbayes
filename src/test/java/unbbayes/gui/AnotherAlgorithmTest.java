@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
@@ -24,12 +25,18 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ApproximateMutualInformationAlgorithmWrapper;
 import unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm;
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedTest;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.hybridbn.GaussianMixture;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.extension.bn.inference.CPTMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -79,7 +86,7 @@ public class AnotherAlgorithmTest {
 		last.getProbabilityFunction().setValues(new float[] { .5f, .5f, .1f, .9f });
 		NetworkWindow window = new NetworkWindow(network);
 		windows.add(window);
-		window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message.replace('\n', ' ')));
+		window.getController().getSENController().setErrorReporter((title, message) -> messages.add(String.valueOf(message).replace('\n', ' ')));
 		return window;
 	}
 
@@ -192,9 +199,16 @@ public class AnotherAlgorithmTest {
 		check(withLikelihoods(), AnotherAlgorithmTest::enterAll);
 	}
 
+	/** The second-order algorithm isn't in the test before: it can't calculate with uncertain evidence. */
 	@Test
-	public void withoutEvidence() throws Throwable {
-		check(withLikelihoods(), window -> { });
+	public void statesOrNothing() throws Throwable {
+		List<Supplier<IInferenceAlgorithm>> all = new ArrayList<Supplier<IInferenceAlgorithm>>(withLikelihoods());
+		all.add(IterativeSecondOrderJunctionTreeAlgorithm::new);
+		check(all, window -> { });
+		check(all, window -> {
+			in(window, "Last").addFinding(0);
+			in(window, "Other").addFinding(1, true);
+		});
 	}
 
 	/** The added nodes hold only what followed from the new probabilities. */
@@ -250,6 +264,60 @@ public class AnotherAlgorithmTest {
 			controller.redoEvidence();
 			assertArrayEquals(with, beliefs(window), 1e-4f);
 		});
+	}
+
+	/** What was observed of a number isn't in its node, but it is evidence too. */
+	@Test
+	public void anObservedNumberStays() throws Throwable {
+		ProbabilisticNetwork oven = DistributionRefusedTest.oven();
+		EdtTestSupport.runOnEdt(() -> {
+			NetworkWindow window = new NetworkWindow(oven);
+			windows.add(window);
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+			SENController controller = window.getController().getSENController();
+			assertNull(controller.observe((ProbabilisticNode) oven.getNode("Temperature"), NumericFinding.value(70)));
+			assertEquals(1, in(window, "Alarm").getMarginalAt(0), 1e-4);
+			window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm()); // the only one that can calculate it
+			assertEquals(1, controller.getAnswer().getObserved().size());
+			assertEquals(1, in(window, "Alarm").getMarginalAt(0), 1e-4);
+		});
+	}
+
+	/** There, a junction tree enters likelihoods without an added node. */
+	@Test
+	public void aNetworkWithADecision() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			for (boolean soft : new boolean[] { false, true }) {
+				NetworkWindow window = open();
+				ProbabilisticNetwork network = (ProbabilisticNetwork) window.getSingleEntityNetwork();
+				DecisionNode act = new DecisionNode();
+				act.setName("Act");
+				act.appendState("yes");
+				act.appendState("no");
+				network.addNode(act);
+				UtilityNode payoff = new UtilityNode();
+				payoff.setName("Payoff");
+				payoff.appendState("u");
+				payoff.getProbabilityFunction().addVariable(payoff);
+				network.addNode(payoff);
+				network.addEdge(new Edge(act, payoff));
+				network.addEdge(new Edge(network.getNode("Cause"), payoff));
+				((PotentialTable) payoff.getProbabilityFunction()).setValues(new float[] { 10, 0, -5, 1 });
+				window.getController().setInferenceAlgorithm(soft ? soft() : new JunctionTreeAlgorithm());
+				assertTrue(window.getController().compileNetwork());
+				window.changeToPNCompilationPane();
+				in(window, "Effect").addLikeliHood(new float[] { .7f, .3f });
+				window.getController().propagate();
+				float[] before = beliefs(window);
+				float yes = act.getMarginalAt(0);
+				assertEquals(soft ? .7f : .628f, in(window, "Effect").getMarginalAt(0), 1e-3f);
+				window.getController().setInferenceAlgorithm(soft ? soft() : new EqualWeightHeuristicsJunctionTreeAlgorithm());
+				assertArrayEquals(before, beliefs(window), 1e-4f);
+				assertEquals(yes, act.getMarginalAt(0), 1e-3f);
+			}
+		});
+		EdtTestSupport.runOnEdt(() -> assertEquals(Collections.emptyList(), messages));
 	}
 
 	/** As MEBN's editor and PRM do. Setting the algorithm that calculated the network must change nothing. */
