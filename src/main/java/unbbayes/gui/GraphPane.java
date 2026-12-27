@@ -31,6 +31,7 @@ import java.util.Arrays;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.UndoManager;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -100,6 +101,7 @@ import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
@@ -2739,6 +2741,30 @@ public class GraphPane extends UCanvas {
 			change.run();
 		} finally {
 			recordNodeEdit(before, resourceKey, null);
+		}
+	}
+
+	/**
+	 * Makes each column of these nodes' tables add up to 1, as one undo step: it is divided by its sum, and a column of zeros gets
+	 * the same probability for every state (#4250).
+	 */
+	void makeColumnsAddUpTo1(Collection<Node> nodes) {
+		List<UndoableEdit> edits = new ArrayList<UndoableEdit>();
+		String name = resource.getString("columnsAddUpTo1Edit");
+		for (Node node : nodes) {
+			NodeEdit.State before = captureNodeForUndo(node);
+			if (before == null) {
+				continue;
+			}
+			new NormalizeTableFunction(true).applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+			UndoableEdit edit = NodeEdit.between(before, name, null, () -> afterNodeEditUndoneOrRedone(node));
+			if (edit != null) {
+				edits.add(edit);
+			}
+		}
+		if (!edits.isEmpty()) {
+			record(NumericNodes.together(name, edits));
+			refreshTablePanel();
 		}
 	}
 

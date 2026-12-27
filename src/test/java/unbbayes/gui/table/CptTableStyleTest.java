@@ -71,7 +71,9 @@ public class CptTableStyleTest {
 		assertTrue(CptTableStyle.isNormalized(new float[] {third, third, third}));
 		// within 0.01 percentage points of 100%, as ProbabilisticTable.verifyConsistency
 		assertTrue(CptTableStyle.isNormalized(new float[] {0.99995f, 0f}));
-		assertFalse(CptTableStyle.isNormalized(new float[] {0.9998f, 0f}));
+		assertTrue("rounded", CptTableStyle.isNormalized(new float[] {0.9992f, 0f}));
+		assertFalse(CptTableStyle.isNormalized(new float[] {0.998f, 0f}));
+		assertFalse("a negative number", CptTableStyle.isNormalized(new float[] {1.2f, -0.2f}));
 		assertFalse(CptTableStyle.isNormalized(new float[] {0.5f, 0.4f}));
 		assertFalse(CptTableStyle.isNormalized(new float[] {0.6f, 0.6f}));
 		assertFalse("an empty column is not a distribution", CptTableStyle.isNormalized(new float[0]));

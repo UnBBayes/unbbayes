@@ -49,6 +49,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericFinding;
@@ -1035,6 +1037,7 @@ public class SENController {
 
 	private void compile() throws Exception {
 		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
+		TableCheck.check(singleEntityNetwork.getNodes()); // before anything changes, and whatever the algorithm is (#4250)
 		singleEntityNetwork.resetEvidences();
 		clearEvidenceNodes();
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
@@ -1066,6 +1069,16 @@ public class SENController {
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
+		if (e instanceof TablesRefusedException) {
+			TablesRefusedException refused = (TablesRefusedException) e;
+			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {
+				screen.tablesRefused(refused); // it can also repair them
+			} else {
+				getErrorReporter().showError(refused.getTitle(), refused.getSentence("", ""));
+			}
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			return;
+		}
 		getErrorReporter().showError(resource.getString("statusError"), e instanceof DistributionRefusedException
 				? refusal((DistributionRefusedException) e, "distributionRefusedCompile")
 				: compilationErrorMessage(e, singleEntityNetwork, getInferenceAlgorithm()));

@@ -1,0 +1,137 @@
+package unbbayes.gui;
+
+import java.awt.Component;
+import java.util.List;
+import java.util.ResourceBundle;
+
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
+import javax.swing.JTextPane;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
+
+import unbbayes.gui.resources.GuiResources;
+import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.bn.TablesRefusedException;
+import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
+
+/**
+ * What the user reads when compiling refuses a table (#4250): which column it is, and two ways on. One shows it. The other makes
+ * all refused columns add up to 1, as one <i>Undo</i> step, and compiles again; it isn't offered when a cell has a negative number
+ * or none, because only the user knows the right one.
+ */
+class RefusedTables {
+
+	/** Marks a name inside a sentence, so that it is shown in bold. A name is always text, never markup. */
+	private static final String BOLD = "\u0001";
+	private static final String PLAIN = "\u0002";
+	private static final int WIDTH = 440;
+
+	/** Shows the message. */
+	interface Question {
+		/**
+		 * @param message both paragraphs
+		 * @param buttons in their order; the last one is the default
+		 * @return the number of the button that was pressed, or -1 if the message was only closed
+		 */
+		int ask(Component parent, String title, JComponent message, String text, List<String> buttons);
+	}
+
+	private final NetworkWindow window;
+	private final ResourceBundle resource = ResourceController.newInstance().getBundle(GuiResources.class.getName());
+	private Question question = RefusedTables::showDialog;
+
+	RefusedTables(NetworkWindow window) {
+		this.window = window;
+	}
+
+	/** For tests: a dialog waits for a click. */
+	void setQuestion(Question question) {
+		this.question = question;
+	}
+
+	/** Shows the message, and does what the user chooses. */
+	void ask(TablesRefusedException refused) {
+		if (window.isClosed()) {
+			return;
+		}
+		String text = firstParagraph(refused) + "\n\n" + secondParagraph(refused);
+		int columns = refused.getColumns().size();
+		List<String> buttons = refused.canBeScaled()
+				? List.of(resource.getString(columns == 1 ? "refusedScaleOne" : "refusedScaleMany"), resource.getString("refusedShow"))
+				: List.of(resource.getString("refusedShow"));
+		int answer = question.ask(window, refused.getTitle(), message(text), text.replace(BOLD, "").replace(PLAIN, ""), buttons);
+		if (answer == buttons.size() - 1) {
+			window.getGraphPane().selectAndShow(refused.getNamed().getNode());
+			window.getNetWindowEdition().showColumn(refused.getNamed().getIndex());
+		} else if (answer == 0) {
+			window.getGraphPane().makeColumnsAddUpTo1(refused.getNodes());
+			window.getNetWindowEdition().getBtnCompile().doClick();
+		}
+	}
+
+	private String firstParagraph(TablesRefusedException refused) {
+		int columns = refused.getColumns().size();
+		int tables = refused.getNodes().size();
+		String sentence = refused.getSentence(BOLD, PLAIN);
+		return columns == 1 ? sentence
+				: sentence + " " + (tables == 1 ? GraphPane.text("refusedInTable", columns) : GraphPane.text("refusedInAll", columns, tables));
+	}
+
+	private String secondParagraph(TablesRefusedException refused) {
+		if (!refused.canBeScaled()) {
+			return resource.getString("refusedOnlyCorrect");
+		}
+		int zeros = 0;
+		for (TableCheck.Column column : refused.getColumns()) {
+			zeros += column.getKind() == TableCheck.Kind.ZEROS ? 1 : 0;
+		}
+		int columns = refused.getColumns().size();
+		StringBuilder ret = new StringBuilder(resource.getString("refusedCorrect"));
+		if (zeros < columns) {
+			ret.append(' ').append(resource.getString(columns == 1 ? "refusedDivideOne" : "refusedDivideMany"));
+		}
+		if (zeros > 0) {
+			ret.append(' ').append(resource.getString("refusedZeros"));
+		}
+		return ret.append(' ').append(resource.getString("refusedUndo")).toString();
+	}
+
+	private static JComponent message(String text) {
+		JTextPane ret = new JTextPane();
+		StyledDocument document = ret.getStyledDocument();
+		SimpleAttributeSet bold = new SimpleAttributeSet();
+		StyleConstants.setBold(bold, true);
+		try {
+			for (String part : text.split(BOLD)) {
+				int end = part.indexOf(PLAIN);
+				document.insertString(document.getLength(), part.substring(0, Math.max(end, 0)), bold);
+				document.insertString(document.getLength(), part.substring(end + 1), null);
+			}
+		} catch (BadLocationException e) {
+			throw new IllegalStateException(e); // it is always the end of the text
+		}
+		ret.setEditable(false);
+		ret.setFocusable(false);
+		ret.setOpaque(false);
+		ret.setBorder(null);
+		ret.setSize(WIDTH, Short.MAX_VALUE); // so that the lines break, and the height is the one they need
+		ret.setPreferredSize(new java.awt.Dimension(WIDTH, ret.getPreferredSize().height));
+		return ret;
+	}
+
+	private static int showDialog(Component parent, String title, JComponent message, String text, List<String> buttons) {
+		String last = buttons.get(buttons.size() - 1);
+		JOptionPane pane = new JOptionPane(message, JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION, null, buttons.toArray(), last);
+		JDialog dialog = pane.createDialog(parent, title);
+		dialog.getAccessibleContext().setAccessibleDescription(text); // a screen reader reads it with the title
+		dialog.setVisible(true);
+		dialog.dispose();
+		Debug.println(RefusedTables.class, "The user chose " + pane.getValue());
+		return buttons.indexOf(pane.getValue());
+	}
+}

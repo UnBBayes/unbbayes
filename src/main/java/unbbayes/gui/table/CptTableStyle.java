@@ -32,6 +32,7 @@ import javax.swing.border.Border;
 import javax.swing.table.JTableHeader;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.bn.TableCheck;
 
 /**
  * The look of the CPT editor (issue #50): a table drawn like the canvas cards, in the
@@ -360,15 +361,20 @@ public final class CptTableStyle {
 	// ------------------------------------------------------------------ column sums
 
 	/**
-	 * True if the values sum to 1, with the test and the tolerance of
-	 * {@code ProbabilisticTable.verifyConsistency()} (the sum of the percentages is within
-	 * 0.01 of 100), so the editor warns about exactly the columns that compiling rejects.
+	 * True if the column is a distribution, as {@link TableCheck} sees it, so the editor warns about exactly the columns that
+	 * compiling refuses (#4250).
 	 *
 	 * @param values a column of a CPT
-	 * @return whether it is a probability distribution
 	 */
 	public static boolean isNormalized(float[] values) {
-		return Math.abs(sumPercent(values) - 100.0) <= 0.01;
+		return TableCheck.kindOf(values) == null;
+	}
+
+	/** The tooltip of a column that isn't a distribution: what is wrong with it. */
+	static String warningText(float[] values) {
+		TableCheck.Kind kind = TableCheck.kindOf(values);
+		return kind == TableCheck.Kind.NEGATIVE ? resources().getString("cptColumnNegativeWarning")
+				: kind == TableCheck.Kind.NOT_A_NUMBER ? resources().getString("cptColumnNoNumberWarning") : warningText(sum(values));
 	}
 
 	/** The sum of the values as a percentage, added up in float as compiling does. */
