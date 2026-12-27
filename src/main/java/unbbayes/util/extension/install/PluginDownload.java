@@ -180,6 +180,8 @@ public final class PluginDownload {
 			throw e;
 		} catch (IOException e) {
 			throw new PluginInstallException(isOffline(e) ? Kind.OFFLINE : otherwise, address + ": " + e, e);
+		} catch (RuntimeException e) { // Java's answer to an address with an impossible port, for example
+			throw new PluginInstallException(otherwise, address + ": " + e, e);
 		}
 	}
 
