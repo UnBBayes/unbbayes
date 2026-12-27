@@ -20,6 +20,7 @@ import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
@@ -215,6 +216,10 @@ public class BayesBallSSBNGenerator implements ISSBNGenerator{
 			}
 		}
 		
+		if (ssbn.getWarningList() == null) {
+			ssbn.setWarningList(new ArrayList<SSBNWarning>());
+		}
+		ssbn.getWarningList().add(0, new SSBNWarning(SSBNWarning.BAYES_BALL, null, null)); // #4204
 		return ssbn;
 	}
 

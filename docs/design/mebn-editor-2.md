@@ -793,7 +793,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
 | Open models in the classic editor | Abrir modelos no editor clássico |
 | Which knowledge base should hold the evidence? | Qual base de conhecimento deve guardar as evidências? |
-| (Bayes-Ball) Also exact. Finds the nodes that matter while it builds the network, not after. | Também exato. Encontra os nós que importam enquanto constrói a rede, não depois. |
+| (Bayes-Ball) Can miss a finding, so an answer can be wrong. Finds the nodes that matter while it builds the network, not after. | Pode deixar uma evidência de fora, então uma resposta pode estar errada. Encontra os nós que importam enquanto constrói a rede, não depois. |
 | Maximum number of nodes · Allow uncertain conditions | Número máximo de nós · Permitir condições incertas |
 | When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node. | Quando as evidências não dizem se uma condição vale, a probabilidade dela é usada. Só para uma condição que é um único nó de verdadeiro ou falso. |
 | {0}: these settings can't be used, so nothing has changed. Correct them and press OK again. | {0}: não é possível usar estas configurações, então nada mudou. Corrija-as e clique em OK de novo. |

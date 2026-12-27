@@ -85,6 +85,17 @@ public class MebnNumbersPageTest extends NumberTestModel {
 	}
 
 	/** Each script names its node in its first line; those of the example are the example's own. */
+	/** The pages say that the example is in the folder of the plug-in; its package has a list of files, dist.xml. */
+	@Test
+	public void theExampleIsInThePackage() throws Exception {
+		String list = page("modules/unbbayes.prs.mebn/dist.xml");
+		String[] files = TutorialPage.projectFile(FOLDER + "ServerRoom.ubf").getParentFile().list();
+		assertEquals(3, files.length);
+		for (String file : files) {
+			assertTrue(file, list.contains("<include>mebn/ServerRoom/" + file + "</include>"));
+		}
+	}
+
 	@Test
 	public void theScriptsCompile() throws Exception {
 		moreNodes();
