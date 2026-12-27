@@ -409,15 +409,67 @@ public class DecisionOrderTest {
 		}
 	}
 
-	/** {@link ProbabilisticNetwork#compile()}, the older way to calculate, can be wrong for several decisions (#4148), so it still refuses. */
+	/**
+	 * {@link ProbabilisticNetwork#compile()}, the older way, gives the numbers of all plans and those of
+	 * {@link JunctionTreeAlgorithm#run()} (#4148), also for what is entered after it, and again after it is taken back.
+	 */
 	@Test
-	public void theOlderWayToCompileStillRefuses() throws Exception {
-		ProbabilisticNetwork net = new Diagram("A", "B").utility("A B", 10, 0, 0, 9).build();
+	public void theOlderWayToCompile() throws Exception {
+		int ordered = 0;
+		int chosen = 0;
+		for (int run = 0; run < 3000; run++) {
+			Random random = new Random(run);
+			Diagram diagram = new Diagram(random);
+			ProbabilisticNetwork net = diagram.build();
+			DecisionOrder order = DecisionOrder.of(net.getNodes());
+			if (!order.isFound()) {
+				continue;
+			}
+			Map<String, Integer> entered = new HashMap<String, Integer>();
+			for (String name : diagram.parents.keySet()) {
+				if (random.nextInt(4) == 0) {
+					entered.put(name, random.nextInt(2));
+				}
+			}
+			List<String> names = order.getDecisions().stream().map(Node::getName).collect(Collectors.toList());
+			net.compile();
+			for (Map<String, Integer> each : Arrays.asList(none(), entered, none())) {
+				String where = "run " + run + ", " + each;
+				net.initialize();
+				each.forEach((name, state) -> ((TreeVariable) net.getNode(name)).addFinding(state));
+				net.updateEvidences();
+				Map<String, Double> numbers = shown(net, each);
+				Map<String, Double> plans = diagram.listPlans(names, each);
+				if (plans != null) {
+					assertSame(where, plans, numbers);
+				}
+				Map<String, Double> right = calculate(diagram.build(), each);
+				assertEquals(where, right.keySet(), numbers.keySet());
+				right.forEach((key, value) -> assertEquals(where + ", " + key, value, numbers.get(key), 1e-6));
+			}
+			ordered += order.isChosen() ? 0 : 1;
+			chosen += order.isChosen() ? 1 : 0;
+		}
+		assertTrue("ordered " + ordered + ", chosen " + chosen, ordered > 300 && chosen > 300);
+	}
+
+	/** Where the order matters and is missing, the older way refuses with the same text and no name of a Java class before it. */
+	@Test
+	public void theOlderWayToCompileRefuses() throws Exception {
+		ProbabilisticNetwork net = new Diagram("X", "A:X", "B").utility("X B", 10, 0, 0, 10).build();
 		try {
 			net.compile();
-			fail("No arc gives the order");
+			fail("The order matters and is missing");
+		} catch (IllegalStateException expected) {
+			assertEquals(DecisionOrder.of(net.getNodes()).getMissingText(Locale.getDefault()), expected.getMessage());
+		}
+		((ProbabilisticNode) net.getNode("X")).getProbabilityFunction().setValue(0, 7); // and .7 for s1
+		net.addEdge(new Edge(net.getNode("A"), net.getNode("B")));
+		try {
+			net.compile();
+			fail("A table doesn't sum to 1");
 		} catch (Exception expected) {
-			assertFalse(String.valueOf(expected.getMessage()).isEmpty());
+			assertTrue(expected.getMessage(), expected.getMessage().contains("770"));
 		}
 	}
 
@@ -465,6 +517,10 @@ public class DecisionOrderTest {
 		algorithm.run();
 		entered.forEach((name, state) -> ((TreeVariable) net.getNode(name)).addFinding(state));
 		algorithm.propagate();
+		return shown(net, entered);
+	}
+
+	private static Map<String, Double> shown(ProbabilisticNetwork net, Map<String, Integer> entered) {
 		Map<DecisionNode, MissingUtilities> missing = MissingUtilities.of(net);
 		Map<String, Double> shown = new HashMap<String, Double>();
 		for (Node node : net.getNodes()) {
