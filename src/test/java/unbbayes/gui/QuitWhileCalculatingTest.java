@@ -263,7 +263,8 @@ public class QuitWhileCalculatingTest {
 		});
 
 		compiling(busy, false);
-		await("the button is on", () -> button(question, "quitSaveAndQuit").isEnabled());
+		await("both can be checked", () -> all(question, JCheckBox.class).size() == 2);
+		assertTrue(onEdt(() -> button(question, "quitSaveAndQuit").isEnabled()));
 		assertEquals(set(line("a.net", "quitUnsaved"), line("b.net", "quitUnsaved")), set(lines(question)));
 		onEdt(() -> {
 			for (JCheckBox check : all(question, JCheckBox.class)) {
@@ -414,6 +415,31 @@ public class QuitWhileCalculatingTest {
 		@Override
 		public String getModuleName() {
 			return "plug-in";
+		}
+
+		@Override
+		public unbbayes.io.BaseIO getIO() {
+			return null;
+		}
+
+		@Override
+		public String getName() {
+			return "plug-in";
+		}
+
+		@Override
+		public unbbayes.prs.Graph getPersistingGraph() {
+			return null;
+		}
+
+		@Override
+		public String getSavingMessage() {
+			return "";
+		}
+
+		@Override
+		public UnBBayesModule openFile(File file) {
+			return null;
 		}
 	}
 
