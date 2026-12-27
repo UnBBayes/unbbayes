@@ -381,13 +381,11 @@ public class SubNetwork extends ProbabilisticNetwork {
 	/** Enters the findings of this section into its tables from the compilation, without the other sections. */
 	void calculateAlone() throws Exception {
 		junctionTree.initBeliefs();
-		boolean isSomethingFound = false;
 		for (Node each : getNodes()) {
 			TreeVariable node = (TreeVariable) each;
 			if (!node.hasEvidence()) {
 				continue;
 			}
-			isSomethingFound = true;
 			// the calculation takes the finding from the probabilities that the node shows
 			if (node.getVectorFinding() != null) {
 				node.setMarginalProbabilities(node.getVectorFinding());
@@ -395,9 +393,8 @@ public class SubNetwork extends ProbabilisticNetwork {
 				node.addFinding(node.getEvidence(), node.isNegativeFinding());
 			}
 		}
-		if (isSomethingFound) {
-			super.updateEvidences(null, false);
-		}
+		// also without a finding: else the tree keeps the total of the last calculation, and a 0 would still give a message (#4287)
+		super.updateEvidences(null, false);
 	}
 
 	/**

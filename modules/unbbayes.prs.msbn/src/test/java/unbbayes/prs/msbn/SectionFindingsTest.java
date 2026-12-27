@@ -282,4 +282,28 @@ public class SectionFindingsTest {
 		assertEquals(Arrays.asList(2, 3, 2),
 				Arrays.asList(msbn.getNetAt(0).getNodeCount(), msbn.getNetAt(1).getNodeCount(), msbn.getNetAt(2).getNodeCount()));
 	}
+
+	/** As in the window: propagate and check. After all findings were taken back, that gives no message, also with one section (#4287). */
+	@Test
+	public void noMessageWithoutFindings() throws Exception {
+		for (int[][] sections : new int[][][] {{{0, 1, 2}}, {{0, 1}, {1, 2}}}) {
+			Cut cut = new Cut(sections, new int[][] {NONE, {0}, {1}}, new int[] {0, 0, sections.length - 1}, new int[] {2, 2, 2}, new Random(1));
+			System.arraycopy(new float[] {1, 0, 0.5f, 0.5f}, 0, cut.tables[1], 0, 4);
+			SingleAgentMSBN msbn = cut.build();
+			msbn.compile();
+			JunctionTreeAlgorithm algorithm = algorithm(msbn.getNetAt(0));
+			node(msbn.getNetAt(0), 0).addFinding(0);
+			node(msbn.getNetAt(0), 1).addFinding(1);
+			try {
+				algorithm.propagate();
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
+				fail("it has an answer");
+			} catch (ImpossibleEvidenceException e) {
+				msbn.clearFindings();
+			}
+			algorithm.propagate();
+			JunctionTreeAlgorithm.checkEvidence(algorithm); // no exception
+			assertAllRight(sections.length + " sections", cut, msbn);
+		}
+	}
 }
