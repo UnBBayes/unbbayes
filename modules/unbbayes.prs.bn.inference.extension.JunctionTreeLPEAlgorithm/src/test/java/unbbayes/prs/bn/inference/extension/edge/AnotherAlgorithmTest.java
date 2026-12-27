@@ -118,6 +118,13 @@ public class AnotherAlgorithmTest {
 			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
 			InferenceAlgorithmOptionPanel wanted = second.get();
 			choose(window, wanted);
+			if (second.get() instanceof AutomaticAbsortionJunctionTreeOptionPanel) { // it deletes nodes, but only on Propagate
+				for (String name : NAMES) {
+					assertTrue(pair, in(window, name) != null);
+				}
+				assertTrue(pair, in(window, "Last").hasEvidence());
+				window.getController().propagate();
+			}
 			expected = compiled(second.get(), expectedMessages);
 			boolean stays = before == expected.getController().getInferenceAlgorithm().takesNewProbabilities();
 			enter(expected, uncertain && stays);
@@ -177,6 +184,25 @@ public class AnotherAlgorithmTest {
 	@Test
 	public void uncertainEvidenceStaysIfItMeansTheSame() throws Throwable {
 		OnEdt.run(() -> checkAll(true));
+	}
+
+	/** The evidence waits for Propagate, and still counts for an algorithm that is chosen next. */
+	@Test
+	public void absorptionWaitsForPropagate() throws Throwable {
+		OnEdt.run(() -> {
+			NetworkWindow window = compiled(junctionTree(true), new ArrayList<String>());
+			try {
+				enter(window, true);
+				double cause = in(window, "Cause").getMarginalAt(0), effect = in(window, "Effect").getMarginalAt(0);
+				choose(window, new AutomaticAbsortionJunctionTreeOptionPanel());
+				assertTrue("it calculated nothing yet", Math.abs(cause - in(window, "Cause").getMarginalAt(0)) > .1);
+				choose(window, junctionTree(true));
+				assertEquals(cause, in(window, "Cause").getMarginalAt(0), 1e-4);
+				assertEquals(effect, in(window, "Effect").getMarginalAt(0), 1e-4);
+			} finally {
+				window.dispose();
+			}
+		});
 	}
 
 	/** Absorption writes its evidence into the network, so there is nothing to enter again, and the beliefs stay. */

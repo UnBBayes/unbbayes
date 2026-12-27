@@ -215,6 +215,13 @@ public class ChainOfResponsibilityInferenceDelegator
 		return algorithm == null ? null : algorithm.getNewProbabilities(node);
 	}
 
+	/** @return the answer of the algorithm that gets the evidence (#4295) */
+	@Override
+	public boolean propagationChangesNetwork() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm != null && algorithm.propagationChangesNetwork();
+	}
+
 	/**
 	 * Returns the direct instance of the network to run inference.
 	 */

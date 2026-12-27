@@ -603,4 +603,10 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	public float[] getNewProbabilities(INode node) {
 		return wrappedObject.getNewProbabilities(node);
 	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4295) */
+	@Override
+	public boolean propagationChangesNetwork() {
+		return wrappedObject.propagationChangesNetwork();
+	}
 }

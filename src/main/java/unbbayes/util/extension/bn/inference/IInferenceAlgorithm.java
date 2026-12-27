@@ -81,6 +81,15 @@ public interface IInferenceAlgorithm {
 	}
 	
 	/**
+	 * Whether {@link #propagate()} changes the user's network for good, for example deletes nodes with a finding. The window then
+	 * enters the evidence when somebody chooses this algorithm, but leaves the propagation to the user (#4295).
+	 * @return true if so; false if it only calculates, or puts everything back
+	 */
+	public default boolean propagationChangesNetwork() {
+		return false;
+	}
+	
+	/**
 	 * Obtains the name of this algorithm
 	 * @return : name of this algorithm.
 	 */

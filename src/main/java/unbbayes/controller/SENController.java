@@ -106,6 +106,7 @@ public class SENController {
 	/**
 	 * If the network is compiled, it is compiled again with this algorithm, and its evidence is entered again (#4295). Uncertain
 	 * evidence is taken back if the new algorithm means something else by its numbers, and a message names the nodes (#4289).
+	 * It is propagated too, unless that would change the network: then it waits for the user to do it.
 	 * If it can't be compiled, a message says why, and the window goes back to edit mode. The options change the object that
 	 * is in use, so the same object counts as another algorithm.
 	 */
@@ -163,6 +164,13 @@ public class SENController {
 			showFindings(false);
 			remember();
 			screen.getEvidenceTree().updateTree(false);
+		} else if (wanted.propagationChangesNetwork()) {
+			remember(); // it waits for Propagate, like evidence that was just entered: Undo couldn't bring a deleted node back
+			kept.enterIntoNodes(wanted);
+			answer.observe(kept.getNumbers());
+			showFindings(false);
+			screen.getEvidenceTree().updateTree(false);
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		} else {
 			propagate(() -> {
 				kept.enterIntoNodes(wanted);
