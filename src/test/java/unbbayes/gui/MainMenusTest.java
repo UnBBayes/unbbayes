@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
@@ -26,6 +27,7 @@ import java.util.TreeSet;
 
 import javax.imageio.ImageIO;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -377,7 +379,18 @@ public class MainMenusTest {
 			press(frame, Shortcuts.menuKey(KeyEvent.VK_MINUS));
 			assertTrue("Zoom Out", canvas.getZoom() < zoom);
 
+			// Saving ends with a message, which waits for an answer: this runs while it does
+			boolean[] answered = new boolean[1];
+			SwingUtilities.invokeLater(() -> {
+				for (Window message : frame.getOwnedWindows()) {
+					if (message instanceof JDialog && message.isShowing()) {
+						answered[0] = true;
+						message.dispose();
+					}
+				}
+			});
 			press(frame, Shortcuts.menuKey(KeyEvent.VK_S));
+			assertTrue("the message about saving", answered[0]);
 		});
 		EdtTestSupport.settle();
 		assertTrue("Save", saved.length() > 0);
