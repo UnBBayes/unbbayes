@@ -4,7 +4,6 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -13,7 +12,6 @@ import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
-import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -101,21 +99,15 @@ public class SecondOrderOpenEvidenceTest {
 		assertArrayEquals(new double[] { .6 / 7 + .4 / 2, .6 * 6 / 7 + .4 / 2, 0 }, sample(b), TOLERANCE);
 	}
 
+	/** It has no weights to count the numbers with, so it says so instead of taking the first state for the observed one. */
 	@Test
-	public void uncertainEvidenceMultipliesTheProbabilities() {
-		a.addLikeliHood(new float[] { .2f, .3f, .5f }); // .10, .09, .10
-		assertArrayEquals(new double[] { .10 / .29, .09 / .29, .10 / .29 }, sample(a), TOLERANCE);
-		assertArrayEquals(new double[] { .099 / .29, .094 / .29, .097 / .29 }, sample(b), TOLERANCE);
-	}
-
-	@Test
-	public void uncertainEvidenceThatDependsOnAnotherNodeIsRefused() {
-		b.addLikeliHood(new float[9], Arrays.asList((INode) a));
+	public void uncertainEvidenceIsRefused() {
+		b.addLikeliHood(new float[] { .2f, .3f, .5f });
 		try {
 			sample(b);
-			fail("the numbers depend on A");
+			fail("uncertain evidence needs weights");
 		} catch (IllegalStateException e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("\"B\"") && e.getMessage().contains("depends on other nodes"));
+			assertTrue(e.getMessage(), e.getMessage().contains("\"B\"") && e.getMessage().contains("uncertain evidence"));
 		}
 	}
 
