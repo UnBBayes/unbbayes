@@ -156,6 +156,9 @@ public class MebnNumbersPageTest extends NumberTestModel {
 		// room R2 has no reading
 		assertEquals(0.1, answer(model, none, "Cooling", "R2").getMarginal("broken"), 1e-6);
 		assertEquals(22.8, answer(model, none, "Temperature", "R2").getAverage(), 1e-6);
+		// a reading above 30: 12.85 % and 6.69 % by the formulas for normal distributions
+		assertEquals(0.1285, answer(model, none, "Alarm", "R1").getMarginal("true"), 5e-4);
+		assertEquals(0.0669, answer(model, none, "Alarm", "R2").getMarginal("true"), 5e-4);
 		// the right values: a mixture of two normal distributions
 		String first = one(100 * right(0.1, 30, 3, 2, 28.4, 27.1)[0]), second = one(100 * right(0.1, 30, 3, 2, 28.4, 27.1, 29.3)[0]);
 		assertTrue(page(ENGLISH).contains("\nThe right values here are " + first + " % and " + second + " %, calculated without UnBBayes.\n"));
