@@ -1989,14 +1989,23 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * {@link CanvasZoom#MAX_FIT_ZOOM}. Does nothing on an empty canvas but return to 100%.
 	 */
 	public void zoomToFit() {
+		zoomToFit(CanvasZoom.MAX_FIT_ZOOM);
+	}
+
+	/**
+	 * As {@link #zoomToFit()}, but never above a zoom of the caller's, such as 1 for a file that opens.
+	 *
+	 * @param largest the largest zoom to use; 1 is 100%
+	 */
+	public void zoomToFit(final double largest) {
 		navigate(new Runnable() {
 			public void run() {
-				applyZoomToFit();
+				applyZoomToFit(largest);
 			}
 		});
 	}
 
-	private void applyZoomToFit() {
+	private void applyZoomToFit(double largest) {
 		Rectangle content = getContentBounds();
 		JViewport viewport = getScrollViewport();
 		if (content == null) {
@@ -2004,7 +2013,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
-		applyZoom(CanvasZoom.fitZoom(content, extent), null);
+		applyZoom(Math.min(largest, CanvasZoom.fitZoom(content, extent)), null);
 		if (viewport != null) {
 			Point origin = canvasOriginInView(viewport);
 			Point wanted = new Point((int) Math.round(content.getCenterX() * zoom) - extent.width / 2 + origin.x,
