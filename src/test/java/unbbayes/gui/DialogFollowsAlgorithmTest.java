@@ -16,6 +16,7 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.controller.SENController;
 import unbbayes.controller.resources.ControllerResources;
 import unbbayes.controller.resources.ControllerResources_pt;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
@@ -64,7 +65,17 @@ public class DialogFollowsAlgorithmTest {
 		other.getProbabilityFunction().setValues(new float[] { .6f, .4f, .5f, .5f });
 		EdtTestSupport.runOnEdt(() -> {
 			window = new NetworkWindow(network);
-			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message.replace('\n', ' ')));
+			window.getController().getSENController().setErrorReporter(new SENController.ErrorReporter() {
+				@Override
+				public void showError(String title, String message) {
+					messages.add("error: " + message); // nothing here is one
+				}
+
+				@Override
+				public void showInformation(String title, String message) {
+					messages.add(message.replace('\n', ' '));
+				}
+			});
 		});
 	}
 

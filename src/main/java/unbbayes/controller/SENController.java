@@ -148,7 +148,7 @@ public class SENController {
 		propagate();
 		String message = MessageFormat.format(resource.getString(newProbabilities ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack"),
 				names(new ArrayList<Node>(uncertain)));
-		SwingUtilities.invokeLater(() -> getErrorReporter().showError(resource.getString("evidenceTakenBackTitle"), broken(message)));
+		SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
 	}
 
 	/** Shows an error message to the user. */
@@ -158,12 +158,26 @@ public class SENController {
 		 * @param message the message
 		 */
 		void showError(String title, String message);
+
+		/**
+		 * Tells the user something that isn't an error (#4289). A reporter that doesn't tell the two apart shows it as one.
+		 * @param title title of the message
+		 * @param message the message
+		 */
+		default void showInformation(String title, String message) {
+			showError(title, message);
+		}
 	}
 
 	/** Shows the error in a modal {@link JOptionPane}. */
 	public static final ErrorReporter DIALOG_ERROR_REPORTER = new ErrorReporter() {
 		public void showError(String title, String message) {
 			JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE);
+		}
+
+		@Override
+		public void showInformation(String title, String message) {
+			JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE);
 		}
 	};
 
