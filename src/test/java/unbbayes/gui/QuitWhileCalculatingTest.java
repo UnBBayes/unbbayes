@@ -251,7 +251,8 @@ public class QuitWhileCalculatingTest {
 		compiling(busy, true);
 		FutureTask<Boolean> quitting = quit();
 		QuitDialog question = question();
-		assertEquals(set(line("a.net", "quitUnsaved"), line("b.net", "quitCalculating")), set(lines(question)));
+		assertEquals("in the order of the tabs", "[" + line("a.net", "quitUnsaved") + ", " + line("b.net", "quitCalculating") + "]",
+				lines(question).toString());
 		onEdt(() -> {
 			assertFalse("nobody can quit yet", button(question, "quitSaveAndQuit").isEnabled());
 			assertEquals("a screen reader hears why", TEXT.getString("quitCalculating"),
@@ -265,7 +266,7 @@ public class QuitWhileCalculatingTest {
 		compiling(busy, false);
 		await("both can be checked", () -> all(question, JCheckBox.class).size() == 2);
 		assertTrue(onEdt(() -> button(question, "quitSaveAndQuit").isEnabled()));
-		assertEquals(set(line("a.net", "quitUnsaved"), line("b.net", "quitUnsaved")), set(lines(question)));
+		assertEquals("[" + line("a.net", "quitUnsaved") + ", " + line("b.net", "quitUnsaved") + "]", lines(question).toString());
 		onEdt(() -> {
 			for (JCheckBox check : all(question, JCheckBox.class)) {
 				boolean isBusy = check.getAccessibleContext().getAccessibleName().contains("b.net");
@@ -281,14 +282,6 @@ public class QuitWhileCalculatingTest {
 
 	private String saved(String name) throws Exception {
 		return ((ProbabilisticNetwork) new NetIO().load(new File(folder.getRoot(), name))).getNodeAt(0).getDescription();
-	}
-
-	private static java.util.Set<String> set(String... values) {
-		return set(java.util.Arrays.asList(values));
-	}
-
-	private static java.util.Set<String> set(List<String> values) {
-		return new java.util.TreeSet<String>(values);
 	}
 
 	/** With nothing to lose the line goes away, and the button then says only Quit. A calculation that begins comes in. */

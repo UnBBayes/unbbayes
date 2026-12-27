@@ -1623,7 +1623,11 @@ public class UnBBayesFrame extends JFrame {
 	private List<QuitDialog.Line> linesForQuitting(List<QuitDialog.Line> before) {
 		Set<UnBBayesModule> calculating = getCalculating();
 		List<QuitDialog.Line> lines = new ArrayList<QuitDialog.Line>();
-		for (JInternalFrame frame : desktop.getAllFrames()) {
+		JInternalFrame[] frames = desktop.getAllFrames(); // the one in front first
+		if (windowTabs != null) {
+			java.util.Arrays.sort(frames, java.util.Comparator.comparingInt(windowTabs::positionOf));
+		}
+		for (JInternalFrame frame : frames) {
 			if (!(frame instanceof UnBBayesModule)) {
 				continue;
 			}
