@@ -1397,8 +1397,15 @@ public class UnBBayesFrame extends JFrame {
 		gallery.setText(resource.getString("fileOpenFromGallery"));
 		getAll.setText(resource.getString("fileGetAllGallery"));
 		saveAs.setText(resource.getString("fileSaveAs"));
+		final JMenuItem print = new JMenuItem();
+		name(print, "filePrint");
+		print.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_P));
+		print.addActionListener(e -> PrintChoice.ask(this, getSelectedWindow(), false, resource));
+		final JMenuItem picture = new JMenuItem();
+		name(picture, "filePicture");
+		picture.addActionListener(e -> PrintChoice.ask(this, getSelectedWindow(), true, resource));
 		for (JMenuItem item : new JMenuItem[] { newNetwork, newMenu, open, example, gallery, getAll, recent, null, save,
-				saveAs, null, exit }) {
+				saveAs, null, print, picture, null, exit }) {
 			if (item == null) {
 				fileMenu.addSeparator();
 			} else {
@@ -1413,6 +1420,8 @@ public class UnBBayesFrame extends JFrame {
 				boolean hasWindow = getSelectedWindow() != null;
 				save.setEnabled(hasWindow);
 				saveAs.setEnabled(hasWindow);
+				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
+				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
 				addRecentFiles(recent);
 				recent.setEnabled(recent.getMenuComponentCount() > 0);
@@ -1421,6 +1430,8 @@ public class UnBBayesFrame extends JFrame {
 			public void menuDeselected(MenuEvent e) {
 				save.setEnabled(true);
 				saveAs.setEnabled(true);
+				print.setEnabled(true);
+				picture.setEnabled(true);
 			}
 
 			public void menuCanceled(MenuEvent e) {
