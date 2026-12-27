@@ -421,6 +421,15 @@ public class UShape extends JComponent implements ActionListener,
 		return m_label;
 	}
 
+	/**
+	 * @return the name to paint: the user's choice of full or short names where the canvas follows it
+	 *         ({@link UCanvas#setNamesPreferred(boolean)}), else {@link #getLabel()}
+	 */
+	protected String getShownName() {
+		return getNode() != null && getCanvas() != null && getCanvas().isNamesPreferred()
+				? NamesPreference.nameOf(getNode()) : getLabel();
+	}
+
 	public void setUseSelection(boolean b) {
 		bUseSelection = b;
 	}
@@ -619,7 +628,7 @@ public class UShape extends JComponent implements ActionListener,
 		if (STATE_WAIT_EDIT.equals(getState())) {
 			return; // the in-place editor shows the name
 		}
-		String label = getLabel();
+		String label = getShownName();
 		if (label == null || label.isEmpty()) {
 			label = getName();
 		}
@@ -657,7 +666,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void resizeToFitText() {
-		String strName = getLabel();
+		String strName = getShownName();
 
 		if (strName.equals(""))
 			strName = getName();

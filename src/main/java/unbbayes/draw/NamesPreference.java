@@ -1,0 +1,72 @@
+package unbbayes.draw;
+
+import java.util.prefs.Preferences;
+
+import unbbayes.prs.Node;
+
+/**
+ * Whether nodes show their full names or their short ones (#2985), remembered in the user preferences
+ * ({@link Preferences#userNodeForPackage(Class)} of this package, key {@value #KEY}). Full names until the user chooses.
+ * <p>
+ * Only the canvases on which {@link UCanvas#setNamesPreferred(boolean)} was called follow it: those of Core's new window.
+ * Nothing in the network changes with it, unlike with {@code GraphPane.setLabelUpdaterChain}, which writes the labels.
+ */
+public final class NamesPreference {
+
+	/** Preference key of the setting. */
+	public static final String KEY = "fullNames";
+
+	/** Where the setting is stored; replaced by tests so they leave the real one alone. */
+	private static Preferences store;
+
+	/** Cached value, because every paint asks for it; null until first read. */
+	private static Boolean cached;
+
+	private NamesPreference() {
+	}
+
+	/** @return true if nodes show their full names, false if their short ones */
+	public static synchronized boolean isFull() {
+		if (cached == null) {
+			cached = store().getBoolean(KEY, true);
+		}
+		return cached;
+	}
+
+	/**
+	 * Saves the choice. Open canvases follow it when they next paint.
+	 *
+	 * @param full whether nodes show their full names
+	 */
+	public static synchronized void setFull(boolean full) {
+		cached = full;
+		store().putBoolean(KEY, full);
+	}
+
+	/**
+	 * @param node a node
+	 * @return its name as chosen: the full one is what the file calls its label, which is read as the node's description;
+	 *         a node without one has only its short name
+	 */
+	static String nameOf(Node node) {
+		String full = isFull() ? node.getDescription() : null;
+		return full == null || full.trim().isEmpty() ? node.getName() : full.trim();
+	}
+
+	private static Preferences store() {
+		if (store == null) {
+			store = Preferences.userNodeForPackage(NamesPreference.class);
+		}
+		return store;
+	}
+
+	/**
+	 * Stores the setting in another node and forgets the cached value. For tests only.
+	 *
+	 * @param preferences the node to use; null goes back to the real user preferences
+	 */
+	static synchronized void useNodeForTests(Preferences preferences) {
+		store = preferences;
+		cached = null;
+	}
+}

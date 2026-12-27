@@ -686,6 +686,25 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return selectedArcsShown;
 	}
 
+	/** Whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)}. */
+	private boolean namesPreferred = false;
+
+	/**
+	 * Shows the nodes' full or short names as the user chose in {@link NamesPreference} (#2985), instead of their labels.
+	 * Off unless a window switches it on.
+	 *
+	 * @param preferred whether to follow the choice
+	 */
+	public void setNamesPreferred(boolean preferred) {
+		this.namesPreferred = preferred;
+		repaint();
+	}
+
+	/** @return whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)} */
+	public boolean isNamesPreferred() {
+		return namesPreferred;
+	}
+
 	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
 	boolean isPaintingSelectedArcs() {
 		return selectedArcsShown && !paintingAtActualSize && !isGridSuppressed() && !isPaintingForPrint();

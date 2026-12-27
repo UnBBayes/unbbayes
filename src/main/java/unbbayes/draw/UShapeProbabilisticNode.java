@@ -454,7 +454,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		}
 
 		// title: bold, left-aligned after the badge, vertically centred in the title row
-		String title = getLabel();
+		String title = getShownName();
 		if (title == null || title.isEmpty()) {
 			title = getName();
 		}

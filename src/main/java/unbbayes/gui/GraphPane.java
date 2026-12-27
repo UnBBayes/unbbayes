@@ -841,7 +841,8 @@ public class GraphPane extends UCanvas {
 		if (SwingUtilities.isRightMouseButton(e)) {
 			// Debug.println(this.getClass(), "Right button released.");
 
-			if (getPaneMode() == PANEMODE_COMPILE) {
+			// View > Names on nodes replaces this menu where the names follow it (#2985)
+			if (getPaneMode() == PANEMODE_COMPILE && !isNamesPreferred()) {
 				resetPopup();
 				popup.setEnabled(true);
 				showPopup(popup, e.getComponent(), e.getX(), e.getY()); // under the pointer at any zoom (#59)
