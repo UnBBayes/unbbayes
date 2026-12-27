@@ -225,11 +225,11 @@
    "args": ["Rpt2"],
    "node": "ImageTypeReport",
    "marginals": [
-    0.62992775,
-    0.29324803,
-    0.07682417
+    0.34268504,
+    0.4955723,
+    0.16174266
    ],
-   "ssbnNodes": 27,
+   "ssbnNodes": 29,
    "states": [
     "NonVehicle",
     "Tracked",
@@ -350,10 +350,10 @@
    "node": "ObjectType",
    "marginals": [
     0.1,
-    0.8,
-    0.1
+    0.7836318,
+    0.11636813
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 18,
    "states": [
     "NonVehicle",
     "Tracked",

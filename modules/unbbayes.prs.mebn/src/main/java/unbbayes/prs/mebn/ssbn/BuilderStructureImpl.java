@@ -538,7 +538,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		if (unobserved[0] != null) {
 			addContextFailureWarning(ssbn, node.getMFragInstance(), unobserved[0]);
 		}
-		if (found.stream().allMatch(each -> each.ways.size() == each.combinations && wanted.values().stream().allMatch(names -> names.stream().allMatch(each::isSure)))) {
+		if (found.stream().allMatch(each -> each.ways.get(0).links.isEmpty())) {
 			node.setSearchComplete(true);
 			return false;
 		}

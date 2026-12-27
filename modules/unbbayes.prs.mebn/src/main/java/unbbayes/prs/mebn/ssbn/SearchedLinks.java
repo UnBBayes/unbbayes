@@ -140,7 +140,7 @@ final class SearchedLinks {
 
 	/**
 	 * A condition that finds an entity is a search, as {@code IsMemberOf(person, a)} for {@code person}: who isn't known to be a member isn't found.
-	 * One that only tests what others found must be known. A condition with a <i>not</i> is always a test.
+	 * One that only tests what others found must be known.
 	 * @return the values of all variables if the conditions hold, else null
 	 */
 	private static Map<OrdinaryVariable, String> values(LinkCases.Case one, List<OVInstance> known, Set<OrdinaryVariable> searched, KnowledgeBase kb,
@@ -152,6 +152,7 @@ final class SearchedLinks {
 		values.putAll(one.variables);
 		values.putAll(one.known);
 		Set<OrdinaryVariable> toFind = new HashSet<OrdinaryVariable>(searched);
+		one.links.keySet().forEach(link -> toFind.removeAll(Arrays.asList(link.variables))); // the link found them
 		List<ContextNode> left = new ArrayList<ContextNode>();
 		for (ContextNode condition : one.conditions) {
 			if (condition.getFormulaTree() != null) {
@@ -184,7 +185,7 @@ final class SearchedLinks {
 				arguments.add(instance(each, values.get(each)));
 			}
 			Boolean holds = kb.evaluateContextNodeFormula(condition, arguments);
-			if (Boolean.FALSE.equals(holds) || holds == null && fewest > 0 && !hasNot(condition.getFormulaTree())) {
+			if (Boolean.FALSE.equals(holds) || holds == null && fewest > 0) {
 				return null;
 			}
 			if (holds == null && missing == null) {
@@ -199,10 +200,6 @@ final class SearchedLinks {
 			return null;
 		}
 		return values;
-	}
-
-	private static boolean hasNot(NodeFormulaTree part) {
-		return part.getSubTypeNode() == EnumSubType.NOT || part.getChildren().stream().anyMatch(SearchedLinks::hasNot);
 	}
 
 	/**
