@@ -32,7 +32,7 @@ import tuffy.util.UIMan;
  * {@code ~/.unbbayes/mln.properties}; the test is skipped if neither exists or nothing listens there. How to set
  * up a server: the MLN tutorial ({@code docs/tutorials/mln.md}, "Infer").
  * <p>
- * Tuffy calls {@code System.exit} on errors (#654): if this test makes the test JVM exit, Tuffy failed.
+ * If Tuffy fails, the test fails with Tuffy's error (#654).
  */
 public class SmokeInferenceTest {
 

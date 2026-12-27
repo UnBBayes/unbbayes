@@ -303,10 +303,14 @@ public class UnBBayesFrame extends JFrame {
 	 * Sets the Dock/taskbar icon where the Java runtime has {@code java.awt.Taskbar} (Java 9 and later).
 	 * It is called by reflection because the core is compiled for Java 8 (#1440), where the class does not exist;
 	 * on Java 8, or on a desktop that refuses it, nothing happens and the window icon is enough.
+	 * The packaged Mac app keeps the icon of its own that the Dock already shows (#3917): see {@link #hasOwnDockIcon()}.
 	 *
 	 * @param image the icon, the largest size available
 	 */
 	static void setTaskbarIcon(java.awt.Image image) {
+		if (hasOwnDockIcon()) {
+			return;
+		}
 		try {
 			Class<?> taskbarClass = Class.forName("java.awt.Taskbar");
 			if (!Boolean.TRUE.equals(taskbarClass.getMethod("isTaskbarSupported").invoke(null))) {
@@ -321,6 +325,11 @@ public class UnBBayesFrame extends JFrame {
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			// Java 8, a security manager or an unusual desktop: the window icon is enough
 		}
+	}
+
+	/** @return whether this is the packaged Mac app: jpackage's launcher sets {@code jpackage.app-path}; the ZIP doesn't have it */
+	static boolean hasOwnDockIcon() {
+		return Shortcuts.isMac() && System.getProperty("jpackage.app-path") != null;
 	}
 
 	/**
