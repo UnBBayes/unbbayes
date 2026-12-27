@@ -185,12 +185,15 @@ probabilidades as [do tutorial com a interface](redes-multisseccionadas.md#5-a-n
 2. **Compilar.** `compile()` confere as seções, liga-as numa árvore (a *hiperárvore*, com raiz na primeira
    seção), triangula-as para que concordem sobre o que compartilham, monta uma árvore de junção em cada uma e
    torna as suas crenças consistentes. `compile(section)` faz o mesmo e torna aquela seção a ativa.
-3. **Mudar a atenção.** Só a seção ativa está atualizada. `shiftAttention(section)` percorre a hiperárvore da
-   seção ativa até aquela, passando à seguinte o que cada seção sabe sobre os nós compartilhados.
+3. **Mudar a atenção.** `shiftAttention(section)` torna aquela seção a ativa. Uma verossimilhança em um nó que
+   ela compartilha passa para ela, para que possa ser mudada ali.
 4. **Inserir evidências.** `addFinding(state)` e `updateEvidences()` na seção ativa, como fazem um duplo clique
-   na árvore de evidências e **Propagar as evidências**. As outras seções a veem depois que `shiftAttention`
-   chega a elas: a evidência em `DistanceTimeslice21` chega a StarShip0 por DistanceTimeslice18 e
-   DistanceTimeslice15.
+   na árvore de evidências e **Propagar as evidências**. Todas as seções ficam atualizadas com as evidências de
+   todas, em qualquer ordem em que tenham sido inseridas: a evidência em `DistanceTimeslice21` chega a StarShip0
+   por DistanceTimeslice18 e DistanceTimeslice15. Se elas não puderem ser todas verdadeiras,
+   `updateEvidences()` lança uma `ImpossibleEvidenceException`.
+5. **Retirar evidências.** `resetEvidence()` no nó e `updateEvidences()` retiram uma evidência, também uma que
+   foi inserida em outra seção em um nó compartilhado. `clearFindings()` da MSBN retira todas.
 
 O plug-in escreve linhas de depuração na saída padrão ([#515](https://github.com/UnBBayes/unbbayes/issues/515)),
 então o programa guarda a saída padrão de verdade em `out` e manda o resto para a saída de erro.
