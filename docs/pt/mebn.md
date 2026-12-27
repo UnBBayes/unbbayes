@@ -155,9 +155,9 @@ cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance
 camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (48,23 %). ST1 é um
 cargueiro (5 %).
 
-!!! note "Duas mensagens sobre StarshipZone"
-    A partir do MEBN 1.26.0, a resposta vem com duas mensagens, porque a situação não diz em que zona está a nossa própria nave ST0. A resposta está
-    certa. [Quando ninguém sabe uma ligação](mebn-ligacoes-desconhecidas.md) as explica.
+!!! note "Uma mensagem sobre StarshipZone"
+    A partir do MEBN 1.26.0, a resposta vem com uma mensagem, porque a situação não diz em que zona está a nossa própria nave ST0. Todas as zonas então contam.
+    [Quando ninguém sabe uma ligação](mebn-ligacoes-desconhecidas.md) explica a mensagem.
 
 !!! note "74,51 % ou 74,58 % em vez de 74,43 %?"
     Você tem uma versão anterior do MEBN: a 1.23.3 responde 74,51 %, e a 1.23.2 e as mais antigas respondem 74,58 %. O

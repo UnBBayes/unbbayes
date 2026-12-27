@@ -51,18 +51,36 @@ Para contornar, crie uma entidade que representa *nenhum* e informe-a como evid�
 ligação, como 0.000001: senão ela também conta como valor possível de toda ligação desconhecida, e outras respostas mudam. Não use 0: o MEBN
 pode então dizer que a evidência é impossível.
 
-## Quando algo fica de fora
+## Ligações que são procuradas
 
-Algumas condições teriam de *procurar* ligações. Um aeroporto está cheio se algum dos seus voos é grande: quais voos vão para lá? O MEBN encontra os
-voos que têm evidência para `Goal` e **ainda deixa os outros de fora**
-([#4183](https://github.com/UnBBayes/unbbayes/issues/4183)). Uma mensagem diz isso:
+Um aeroporto está cheio se algum dos seus voos é grande. Para essa pergunta, o MEBN precisa *procurar*: quais voos vão para lá? **Um voo conta em cada
+aeroporto em que poderia estar,** com a probabilidade de ir para lá. Isso também vale se o destino do voo não tem tabela.
+
+A rede tem então um pequeno nó a mais para cada voo desses e cada aeroporto. Ele diz se o voo conta ali. O UnBBayes não mostra esses nós na resposta.
+
+**Se um voo não vai a lugar nenhum,** deixe-o fora das entidades, ou use uma entidade que representa *nenhum*, como acima. Senão, ele conta em todos os lugares em que poderia estar.
+
+### Quando algo ainda fica de fora
+
+Às vezes a rede com todos os voos possíveis é grande demais, ou o MEBN não consegue montá-la. O MEBN usa então só os voos com destino conhecido, e uma mensagem diz isso:
 
 > O MEBN deixou 2 entidades de fora (F1, F2), porque ninguém sabe Goal para elas.
 >
 > A resposta pode estar errada. Se você souber mais, informe como evidência.
 
-A mensagem é cautelosa: às vezes a resposta está certa mesmo assim. No [exemplo de Star Trek](mebn.md) ela aparece já na primeira pergunta, porque a
-situação não diz em que zona está a nossa própria nave ST0. Aquela resposta está certa.
+Isso acontece se:
+
+- **a rede ficaria grande demais,** porque muitos voos não têm destino conhecido ou há muitos aeroportos;
+- **o script usa o valor de um número** de um voo desses, como em uma soma de pesos;
+- **a procura está dentro de *para todo* ou *existe*.**
+
+## Outras condições que ninguém observou
+
+Uma condição também pode perguntar algo que é verdadeiro ou falso, como `¬ isClosed(a)`. Se ninguém observou isso, há dois casos:
+
+- **É sobre a entidade da sua pergunta, ou sobre um voo que com certeza está lá.** Para a própria entidade, a condição conta como falsa, e vale a distribuição padrão. Para o
+  voo, o MEBN para e diz qual evidência falta.
+- **É sobre um voo que só talvez esteja lá.** A condição então conta como falsa para esse voo.
 
 ## Outros limites
 

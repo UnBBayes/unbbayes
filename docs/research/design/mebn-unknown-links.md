@@ -198,7 +198,7 @@ The Research lead agreed to all five on 26 December 2026 ([comment](https://gith
 
 ## 9. Links that are searched
 
-**Tried in a calculation without MEBN, not built yet:** for StarTrek's Situations 2, 5 and 6, all 102 answers equal the right ones. The sizes below are calculated too, and no time is measured yet.
+**Built in MEBN 1.26.0** ([#4183](https://github.com/UnBBayes/unbbayes/issues/4183)). Of StarTrek's 204 answers, 203 are right, and the other one has the warning. The sizes below were calculated before; [what was measured](#what-was-built) is at the end.
 
 A question about an airport searches the flights: with `a = Goal(f)`, *which flights go to A1?* Up to now MEBN counts only the flights whose destination is known. If nobody said where F1 goes, F1 counts for no airport.
 

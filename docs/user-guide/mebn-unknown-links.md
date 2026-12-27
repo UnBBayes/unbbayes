@@ -51,18 +51,36 @@ As a way around, add an entity that stands for *none*, and enter it as a finding
 table, such as 0.000001: otherwise it also counts as a possible value of every unknown link, and other answers change. Don't use 0: MEBN can
 then call the finding impossible.
 
-## When something is left out
+## Links that are searched
 
-Some conditions would have to *search* for links. An airport is busy if any of its flights is large: which flights go there? MEBN finds the
-flights with a finding for `Goal`, and **still leaves out the others**
-([#4183](https://github.com/UnBBayes/unbbayes/issues/4183)). A message says so:
+An airport is busy if any of its flights is large. For that question MEBN must *search*: which flights go there? **A flight counts at each airport
+where it could be,** with the probability that it goes there. This is also so if the flight has no table for its destination.
+
+The network then has a small extra node for each such flight and airport. It says whether the flight counts there. UnBBayes doesn't list these nodes in the answer.
+
+**If a flight goes nowhere,** leave it out of the entities, or use an entity that stands for *none*, as above. Otherwise it counts wherever it could be.
+
+### When something is still left out
+
+Sometimes the network with all possible flights is too large, or MEBN can't build it. MEBN then uses only the flights whose destination it knows, and a message says so:
 
 > MEBN left 2 entities out (F1, F2), because nobody knows Goal for them.
 >
 > The answer can be wrong. If you know more, enter it as a finding.
 
-The message is careful: sometimes the answer is right all the same. In the [Star Trek example](../tutorials/mebn.md) it comes with the first question, because
-the situation doesn't say in which zone our own ship ST0 is. That answer is right.
+This happens if:
+
+- **the network would be too large,** because many flights have no known destination or there are many airports;
+- **the script uses the value of a number** that belongs to such a flight, as in a sum of weights;
+- **the search is inside *for all* or *exists*.**
+
+## Other conditions that nobody observed
+
+A condition can also ask for something that is true or false, such as `¬ isClosed(a)`. If nobody observed it, there are two cases:
+
+- **It is about the entity that you ask about, or about a flight that is known to be there.** For the entity itself, the condition counts as false, and the default distribution is used. For the
+  flight, MEBN stops and says which finding is missing.
+- **It is about a flight that only might be there.** The condition then counts as false for that flight.
 
 ## Other limits
 
