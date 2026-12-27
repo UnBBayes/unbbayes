@@ -161,14 +161,15 @@ public class DistributionRefusalWindowTest {
 
 	@Test
 	public void newEvidenceInACompiledNetwork() throws Throwable {
-		compileWithTheJunctionTree();
+		EdtTestSupport.runOnEdt(() -> { // a program can show such a network with an algorithm that can't calculate it
+			new JunctionTreeAlgorithm((ProbabilisticNetwork) window.getSingleEntityNetwork()).run();
+			sen.setInferenceAlgorithm(plugIn);
+			window.changeToPNCompilationPane();
+		});
 		float[] beliefs = shown();
 		String returnFirst = "Return to edit mode and open Global Option (the gear in the toolbar). Choose \"Junction tree\" under"
 				+ " Inference Algorithm and press Confirm. Then compile the network again.";
-		EdtTestSupport.runOnEdt(() -> {
-			sen.setInferenceAlgorithm(plugIn); // not from the options, which refuse it: see the next test
-			window.getController().propagate();
-		});
+		EdtTestSupport.runOnEdt(() -> window.getController().propagate());
 		assertMessage(returnFirst);
 		EdtTestSupport.runOnEdt(() -> window.getController().initialize());
 		assertMessage(returnFirst);
@@ -180,6 +181,19 @@ public class DistributionRefusalWindowTest {
 		});
 		assertMessage(returnFirst);
 		assertEquals(0, plugIn.calls);
+	}
+
+	/** The options refuse it before: see the next test. */
+	@Test
+	public void setByAProgramInACompiledNetwork() throws Throwable {
+		compileWithTheJunctionTree();
+		EdtTestSupport.runOnEdt(() -> {
+			sen.setInferenceAlgorithm(plugIn);
+			assertFalse("the numbers of the junction tree don't stay (#4295)", window.isCompiled());
+		});
+		assertEquals(0, plugIn.calls);
+		assertMessage("Open Global Option (the gear in the toolbar), choose \"Junction tree\" under Inference Algorithm and press"
+				+ " Confirm. Then compile the network again.");
 	}
 
 	@Test

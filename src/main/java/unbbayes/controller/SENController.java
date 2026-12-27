@@ -6,10 +6,8 @@ import java.awt.event.ActionListener;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,7 +38,6 @@ import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.prs.Edge;
-import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -102,53 +99,72 @@ public class SENController {
 	}
 
 	/**
-	 * If the network is compiled and the new algorithm means something else by the numbers of uncertain evidence, those that were
-	 * entered are taken back first, and a message names their nodes (#4289). The other evidence stays.
+	 * If the network is compiled, it is compiled again with this algorithm, and its evidence is entered again (#4295). Uncertain
+	 * evidence is taken back if the new algorithm means something else by its numbers, and a message names the nodes (#4289).
+	 * If it can't be compiled, a message says why, and the window goes back to edit mode. The options change the object that
+	 * is in use, so the same object counts as another algorithm.
 	 */
 	public void setInferenceAlgorithm(IInferenceAlgorithm inferenceAlgorithm) {
-		boolean newProbabilities = inferenceAlgorithm != null && inferenceAlgorithm.takesNewProbabilities();
-		if (tookNewProbabilities != null && tookNewProbabilities != newProbabilities && screen != null && screen.isCompiled()) {
-			takeBackUncertainEvidence(newProbabilities);
-			tookNewProbabilities = newProbabilities;
+		if (inferenceAlgorithm != null && tookNewProbabilities != null && screen != null && screen.isCompiled()) {
+			compileWith(inferenceAlgorithm);
+			return;
 		}
 		this.inferenceAlgorithm = inferenceAlgorithm;
+		if (inferenceAlgorithm != null && inferenceAlgorithm.getNetwork() == singleEntityNetwork && singleEntityNetwork != null) {
+			tookNewProbabilities = inferenceAlgorithm.takesNewProbabilities(); // a program compiled it, and shows it here
+		}
 	}
 
 	/**
-	 * What the numbers of uncertain evidence have meant since the network was compiled here; null before that. The algorithm can't be
+	 * What the numbers of uncertain evidence have meant since the network was compiled; null before that. The algorithm can't be
 	 * asked later: the options change the object that is in use, before they set it.
 	 */
 	private Boolean tookNewProbabilities;
 
-	/** Takes the uncertain evidence back, and calculates the rest again with the algorithm that is still set. */
-	private void takeBackUncertainEvidence(boolean newProbabilities) {
-		Collection<INode> added = singleEntityNetwork instanceof ProbabilisticNetwork
-				? new JunctionTreeAlgorithm((ProbabilisticNetwork) singleEntityNetwork).getVirtualNodesToCliquesAndSeparatorsMap().keySet()
-				: Collections.<INode>emptySet();
-		Set<Node> uncertain = new LinkedHashSet<Node>();
-		Map<TreeVariable, Observation> states = new LinkedHashMap<TreeVariable, Observation>();
-		for (Node node : singleEntityNetwork.getNodes()) {
-			if (added.contains(node)) {
-				uncertain.add((Node) node.getParentNodes().get(0)); // once propagated, the numbers are in the added node
-			} else if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()) {
-				TreeVariable variable = (TreeVariable) node;
-				if (variable.hasLikelihood() || variable.getVectorFinding() != null) {
-					uncertain.add(node);
-				} else {
-					states.put(variable, variable.isNegativeFinding() ? Observation.isNot(variable.getEvidence())
-							: Observation.is(variable.getEvidence()));
+	private void compileWith(IInferenceAlgorithm wanted) {
+		long start = System.currentTimeMillis();
+		EnteredEvidence evidence = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+		List<Node> takenBack = tookNewProbabilities == wanted.takesNewProbabilities() ? Collections.<Node>emptyList() : evidence.getUncertain();
+		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		clearEvidenceNodes(); // by the algorithm that added them
+		if (wanted != getInferenceAlgorithm()) {
+			forgetSteps(); // it may have no answer for them
+		}
+		this.inferenceAlgorithm = wanted;
+		try {
+			singleEntityNetwork.resetNodesCopy();
+			for (Node node : singleEntityNetwork.getNodes()) {
+				if (node instanceof TreeVariable) {
+					((TreeVariable) node).initMarginalList(); // an algorithm that doesn't write one leaves no old number
 				}
 			}
-		}
-		if (uncertain.isEmpty()) {
+			compile();
+		} catch (Exception e) {
+			screen.changeToPNEditionPane(); // the numbers of the algorithm before don't stay
+			compilationFailed(e);
 			return;
 		}
-		getInferenceAlgorithm().reset();
-		states.forEach((node, state) -> state.enterInto(node));
-		propagate();
-		String message = MessageFormat.format(resource.getString(newProbabilities ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack"),
-				names(new ArrayList<Node>(uncertain)));
-		SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+		if (steps.isEmpty()) {
+			remember(); // Undo goes back to no evidence, as after Compile
+		}
+		compilationSucceeded(start);
+		screen.getEvidenceTree().updateTree(true); // so that the old numbers aren't behind a message
+		if (kept.isEmpty()) {
+			showFindings(false);
+			remember();
+			screen.getEvidenceTree().updateTree(false);
+		} else {
+			propagate(() -> {
+				kept.enterIntoNodes(wanted);
+				answer.observe(kept.getNumbers());
+			});
+		}
+		if (!takenBack.isEmpty()) {
+			String message = MessageFormat.format(resource.getString(wanted.takesNewProbabilities() ? "likelihoodsTakenBack"
+					: "newProbabilitiesTakenBack"), names(takenBack));
+			SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+		}
 	}
 
 	/** Shows an error message to the user. */
@@ -982,6 +998,11 @@ public class SENController {
 	 * Propagates the network's evidences.
 	 */
 	public void propagate() {
+		propagate(() -> { });
+	}
+
+	/** @param enter enters evidence before; what it throws is reported like an error of the calculation */
+	private void propagate(Runnable enter) {
 		if (refusesToCalculate()) {
 			return;
 		}
@@ -1027,6 +1048,7 @@ public class SENController {
 //			}
 //			// Finally propage evidence
 			clearFindingsStatus();
+			enter.run();
 			calculate();
 			showFindings(true);
 			remember();
@@ -1049,8 +1071,11 @@ public class SENController {
 				// stays after the message is closed, until the next propagation or reset
 				screen.setStatus(bnText("statusWithoutFindings"));
 			}
-			JOptionPane.showMessageDialog(screen, message, resource
-					.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {
+				JOptionPane.showMessageDialog(screen, message, resource.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+			} else {
+				getErrorReporter().showError(resource.getString("statusError"), message);
+			}
 			bReset = true;
 		}
 		

@@ -175,7 +175,7 @@ public class DialogFollowsAlgorithmTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals(Collections.emptyList(), messages));
 	}
 
-	/** Changes the algorithm of a compiled window; only a program does that. The state on Other has to stay. */
+	/** Changes the algorithm of a compiled window. The state on Other has to stay. */
 	private void checkTakenBack(boolean softFirst, boolean sameObject, boolean propagated, String key) throws Throwable {
 		messages.clear();
 		EdtTestSupport.runOnEdt(() -> {
@@ -233,8 +233,10 @@ public class DialogFollowsAlgorithmTest {
 			effect.addLikeliHood(new float[] { .7f, .3f });
 			window.getController().propagate();
 			int nodes = window.getSingleEntityNetwork().getNodeCount();
-			window.getController().setInferenceAlgorithm(new GaussianMixture());
+			float before = effect.getMarginalAt(0);
+			window.getController().setInferenceAlgorithm(new EqualWeightHeuristicsJunctionTreeAlgorithm());
 			assertEquals("likelihoods stay likelihoods", nodes, window.getSingleEntityNetwork().getNodeCount());
+			assertEquals(before, effect.getMarginalAt(0), 1e-4f);
 		});
 		EdtTestSupport.runOnEdt(() -> assertEquals(Collections.emptyList(), messages));
 	}

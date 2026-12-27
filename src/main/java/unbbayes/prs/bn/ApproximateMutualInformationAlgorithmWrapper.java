@@ -493,4 +493,10 @@ public class ApproximateMutualInformationAlgorithmWrapper
 	public boolean takesNewProbabilities() {
 		return getWrappedAlgorithm().takesNewProbabilities();
 	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4295) */
+	@Override
+	public float[] getNewProbabilities(INode node) {
+		return getWrappedAlgorithm().getNewProbabilities(node);
+	}
 }

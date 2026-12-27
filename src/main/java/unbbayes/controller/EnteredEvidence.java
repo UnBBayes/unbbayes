@@ -2,6 +2,7 @@ package unbbayes.controller;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,10 +15,12 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ILikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * All evidence of a compiled window at one moment, so that <i>Undo</i> can bring it back (#4031): states, likelihoods, new
@@ -51,7 +54,7 @@ final class EnteredEvidence {
 	private final Map<TreeVariable, Observation> states = new LinkedHashMap<TreeVariable, Observation>();
 	private final Map<TreeVariable, Uncertain> uncertain = new LinkedHashMap<TreeVariable, Uncertain>();
 	private final Map<ProbabilisticNode, NumericFinding> numbers;
-	/** Says what the numbers in {@link #uncertain} mean: weights or new probabilities. */
+	/** Says what the numbers in {@link #uncertain} mean: weights or new probabilities. Null if no junction tree has them. */
 	private final ILikelihoodExtractor extractor;
 
 	private EnteredEvidence(Map<ProbabilisticNode, NumericFinding> numbers, ILikelihoodExtractor extractor) {
@@ -63,15 +66,17 @@ final class EnteredEvidence {
 	 * @param numbers what was observed of numbers, which isn't in their nodes
 	 * @return the evidence that was propagated in the network; call it before anything new is entered
 	 */
-	static EnteredEvidence of(SingleEntityNetwork network, JunctionTreeAlgorithm algorithm, Map<ProbabilisticNode, NumericFinding> numbers) {
-		EnteredEvidence all = new EnteredEvidence(numbers, algorithm.getLikelihoodExtractor());
+	static EnteredEvidence of(SingleEntityNetwork network, IInferenceAlgorithm algorithm, Map<ProbabilisticNode, NumericFinding> numbers) {
+		EnteredEvidence all = new EnteredEvidence(numbers,
+				algorithm instanceof JunctionTreeAlgorithm ? ((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor() : null);
+		Collection<INode> added = addedNodes(network);
 		for (Node node : network.getNodes()) {
 			if (!(node instanceof TreeVariable) || !((TreeVariable) node).hasEvidence()) {
 				continue;
 			}
 			TreeVariable variable = (TreeVariable) node;
 			float[] given = algorithm.getNewProbabilities(node);
-			if (algorithm.getVirtualNodesToCliquesAndSeparatorsMap().containsKey(node)) {
+			if (added.contains(node)) {
 				List<INode> about = node.getParentNodes();
 				all.uncertain.put((TreeVariable) about.get(0), new Uncertain(given != null ? given : weights((ProbabilisticNode) node),
 						about.subList(1, about.size())));
@@ -83,6 +88,42 @@ final class EnteredEvidence {
 			}
 		}
 		return all;
+	}
+
+	/**
+	 * @param algorithm the one that calculated the network
+	 * @return like {@link #of}, and also the uncertain evidence that is still in its nodes: it waits there to be propagated, and
+	 *         samplers leave it there
+	 */
+	static EnteredEvidence ofAll(SingleEntityNetwork network, IInferenceAlgorithm algorithm, Map<ProbabilisticNode, NumericFinding> numbers) {
+		EnteredEvidence all = of(network, algorithm, numbers);
+		for (Node node : network.getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood()) {
+				TreeVariable variable = (TreeVariable) node;
+				all.uncertain.put(variable, new Uncertain(variable.getLikelihood(),
+						variable.getLikelihoodParents() == null ? Collections.<INode>emptyList() : variable.getLikelihoodParents()));
+			}
+		}
+		return all;
+	}
+
+	/** @return the nodes that a junction tree added for likelihoods. The network knows them, whichever algorithm is chosen now */
+	private static Collection<INode> addedNodes(SingleEntityNetwork network) {
+		return network instanceof ProbabilisticNetwork
+				? new JunctionTreeAlgorithm((ProbabilisticNetwork) network).getVirtualNodesToCliquesAndSeparatorsMap().keySet()
+				: Collections.<INode>emptySet();
+	}
+
+	/** @return the nodes with uncertain evidence */
+	List<Node> getUncertain() {
+		return new ArrayList<Node>(uncertain.keySet());
+	}
+
+	/** @return the rest of this evidence */
+	EnteredEvidence withoutUncertain() {
+		EnteredEvidence rest = new EnteredEvidence(numbers, extractor);
+		rest.states.putAll(states);
+		return rest;
 	}
 
 	/** @return the first row of an added node's table: how likely its finding is in each case */
@@ -118,6 +159,11 @@ final class EnteredEvidence {
 	/** Puts it in the nodes, in the place of all other evidence there. What was observed of numbers isn't entered; propagate after it. */
 	void enter(JunctionTreeAlgorithm algorithm) {
 		algorithm.reset();
+		enterIntoNodes(algorithm);
+	}
+
+	/** Like {@link #enter}, in a network that has no evidence, as after it was compiled. */
+	void enterIntoNodes(IInferenceAlgorithm algorithm) {
 		uncertain.forEach((node, each) -> node.addLikeliHood(each.numbers.clone(), new ArrayList<INode>(each.conditions)));
 		if (uncertain.keySet().stream().anyMatch(states::containsKey)) {
 			algorithm.propagate(); // a state would take the place of a likelihood that waits in the same node

@@ -5,6 +5,7 @@ import java.util.List;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.util.Debug;
 
 /**
@@ -205,6 +206,13 @@ public class ChainOfResponsibilityInferenceDelegator
 	public boolean takesNewProbabilities() {
 		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
 		return algorithm != null && algorithm.takesNewProbabilities();
+	}
+
+	/** @return the answer of the algorithm that this one hands the evidence to (#4295) */
+	@Override
+	public float[] getNewProbabilities(INode node) {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm == null ? null : algorithm.getNewProbabilities(node);
 	}
 
 	/**
