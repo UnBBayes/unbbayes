@@ -75,7 +75,6 @@
 		<exclude>jena-2.4.jar</exclude>
 		<exclude>jpf-1.5*.jar</exclude>
 		<exclude>junit-4.1.jar</exclude>
-		<exclude>log4j-1.2.12.jar</exclude>
 		<exclude>logkit-1.0.1.jar</exclude>
 		<exclude>powerloom-1.0.jar</exclude>
 		<exclude>protege-3.2.jar</exclude>
