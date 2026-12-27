@@ -437,6 +437,24 @@ public class PluginExchangeTest {
 		assertEquals("user -> 1.0.0 NEEDS_ANOTHER", notDone(result));
 	}
 
+	/** The new ZIP of <i>base</i> holds one plug-in less, which has a ZIP of its own now. They change together, or not at all. */
+	@Test
+	public void aPluginGetsAZipOfItsOwn() throws Exception {
+		PluginList list = Folder.list("base, 1.0.0", "base!, 1.1.0", "part.base!, 1.1.0, base 1.0.0", "user, 1.0.0, part.base 1.0.0");
+		folder.install(list, "user 1.0.0", "base 1.0.0");
+		assertEquals("base 1.0.0, user 1.0.0", folder.installed());
+		WaitingChanges waiting = folder.add(list, "base 1.1.0");
+		assertEquals("base 1.0.0 -> 1.1.0, part.base -> 1.1.0", Folder.names(waiting.getChanges()));
+		assertEquals("base 1.0.0 -> 1.1.0, part.base -> 1.1.0", Folder.names(waiting.getTakenBackWith("part.base")));
+
+		Result result = folder.restart(inUse("/ready/part.base-1.1.0/files/part.base"));
+		assertEquals("", done(result));
+		assertEquals("base 1.0.0, user 1.0.0", folder.installed());
+		assertEquals("base 1.0.0 -> 1.1.0, part.base -> 1.1.0", done(folder.restart()));
+		assertEquals("base 1.1.0, part.base 1.1.0, user 1.0.0", folder.installed());
+		assertEquals("part.base 1.1.0", folder.files().get("part.base/code.txt"));
+	}
+
 	/** Another plug-in has a folder with the same name. It isn't touched. */
 	@Test
 	public void theNameOfTheFolderIsTaken() throws Exception {

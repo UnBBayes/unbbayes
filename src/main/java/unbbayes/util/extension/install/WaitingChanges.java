@@ -117,8 +117,12 @@ public final class WaitingChanges {
 	 * Adds everything that an update or an installation brings with it. The files can be downloaded before or after:
 	 * {@link #save()} leaves out what isn't ready.
 	 * @param plan made with {@link #getInstalled()}
+	 * @throws IllegalArgumentException if it isn't {@link UpdatePlan#isPossible()}
 	 */
 	public void add(UpdatePlan plan) {
+		if (!plan.isPossible()) {
+			throw new IllegalArgumentException(plan.getWanted() + " can't be installed");
+		}
 		List<String> asked = plan.getWanted().stream().map(PluginRelease::getName).collect(Collectors.toList());
 		List<String> stops = plan.getStopping().stream().map(InstalledPlugin::getId).collect(Collectors.toList());
 		plan.getWanted().forEach(each -> add(each, true, Collections.<String>emptyList(), stops));

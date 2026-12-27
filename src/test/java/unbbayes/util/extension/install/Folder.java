@@ -94,13 +94,27 @@ final class Folder {
 				ADDRESS + path, zip(name, version, needs));
 	}
 
-	/** @param releases a name, a version and what it needs, with commas between: <code>user, 2.0.0, base 2.0.0</code> */
+	/** The same with one plug-in only, for a ZIP that lost the other one, or for that one. */
+	private static String oneInList(String name, String version, String... needs) throws IOException {
+		String need = Stream.of(needs).map(each -> "'" + each.split(" ")[0] + "': " + Zips.from(each.split(" ")[1])).collect(Collectors.joining(", "));
+		String path = "v1/one-" + name + "-" + version + ".zip";
+		byte[] zip = Zips.zip(name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt", name + " " + version);
+		SERVED.put("/" + path, zip);
+		return Zips.version(version, "5.0.0", "'" + name + "': '" + version + "'", need, ADDRESS + path, zip);
+	}
+
+	/**
+	 * @param releases a name, a version and what it needs, with commas between: <code>user, 2.0.0, base 2.0.0</code>. With a <code>!</code>
+	 *            after the name, the ZIP has only this one plug-in
+	 */
 	static PluginList list(String... releases) throws IOException {
 		Map<String, List<String>> all = new TreeMap<String, List<String>>();
 		for (String each : releases) {
 			String[] parts = each.split(", ");
-			all.computeIfAbsent(parts[0], name -> new ArrayList<String>())
-					.add(inList(parts[0], parts[1], Arrays.copyOfRange(parts, 2, parts.length)));
+			String name = parts[0].replace("!", "");
+			String[] needs = Arrays.copyOfRange(parts, 2, parts.length);
+			all.computeIfAbsent(name, one -> new ArrayList<String>())
+					.add(parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], needs));
 		}
 		return PluginList.read(Zips.list(all.entrySet().stream().map(each -> "'" + each.getKey() + "': {'versions': [" + String.join(", ", each.getValue()) + "]}")
 				.collect(Collectors.joining(", "))));
@@ -113,7 +127,7 @@ final class Folder {
 
 	/** Gets a release ready with the real code, from a server on this computer. */
 	void prepare(PluginRelease release) throws IOException {
-		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker()).prepare(release, null);
+		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker(), new Disk()).prepare(release, null);
 	}
 
 	List<PluginCopy> others() throws IOException {

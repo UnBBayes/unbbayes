@@ -246,6 +246,19 @@ public class WaitingChangesTest {
 	}
 
 	@Test
+	public void aPlanThatIsNotPossible() throws Exception {
+		WaitingChanges waiting = folder.waiting();
+		PluginList list = Folder.list("user, 1.0.0, base 1.0.0");
+		UpdatePlan plan = UpdatePlan.of(Collections.singleton(Folder.release(list, "user 1.0.0")), waiting.getInstalled(), list, Folder.CORE);
+		try {
+			waiting.add(plan);
+			fail("added");
+		} catch (IllegalArgumentException e) {
+			assertEquals("", all(waiting));
+		}
+	}
+
+	@Test
 	public void whatWaitsCannotBeRead() throws Exception {
 		folder.add(list(), "user 1.0.0");
 		File file = new File(folder.plugins, ".arriving/changes.json");

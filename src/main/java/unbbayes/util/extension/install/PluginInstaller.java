@@ -9,7 +9,6 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Map;
 import java.util.UUID;
@@ -52,17 +51,19 @@ public final class PluginInstaller {
 	private final Path arriving;
 	private final PluginDownload download;
 	private final PluginUnpacker unpacker;
+	private final Disk disk;
 
 	/** @param plugins the folder for the user's plug-ins, see {@link #getFolder(int)}. It is made when it is needed */
 	public PluginInstaller(File plugins) {
-		this(plugins, new PluginDownload(), new PluginUnpacker());
+		this(plugins, new PluginDownload(), new PluginUnpacker(), new Disk());
 	}
 
-	/** For tests: with a server on this computer, small limits or a full disk. */
-	PluginInstaller(File plugins, PluginDownload download, PluginUnpacker unpacker) {
+	/** For tests: with a server on this computer, small limits, a full disk, or a file that is in use. */
+	PluginInstaller(File plugins, PluginDownload download, PluginUnpacker unpacker, Disk disk) {
 		this.arriving = plugins.toPath().toAbsolutePath().normalize().resolve(ARRIVING);
 		this.download = download;
 		this.unpacker = unpacker;
+		this.disk = disk;
 	}
 
 	/**
@@ -83,10 +84,10 @@ public final class PluginInstaller {
 
 	/**
 	 * Gets a plug-in ready. The installed ones stay as they are. It takes as long as the download, so don't call it on the interface
-	 * thread.
+	 * thread, and not twice at once for the same plug-in: one of the two is complete then, and the other can fail.
 	 * @param progress hears about the download, on this thread; null if nobody wants to know
 	 * @return the folder in {@value #READY}. If the same version was ready before, the new one takes its place
-	 * @throws PluginInstallException if it isn't ready. Then nothing of it is left
+	 * @throws PluginInstallException if it isn't ready. Then nothing of it is left, and what was ready before still is
 	 */
 	public File prepare(PluginRelease release, Progress progress) throws PluginInstallException {
 		download.check(release); // before there is any folder
@@ -104,11 +105,17 @@ public final class PluginInstaller {
 			Files.delete(zip);
 			writeNote(part.resolve(NOTE), release, unpacked);
 			Path ready = Files.createDirectories(arriving.resolve(READY)).resolve(release.getName() + "-" + release.getVersion());
+			Path old = part.resolveSibling(part.getFileName() + ".old" + PART);
 			if (Files.exists(ready)) {
-				Files.move(ready, part.resolveSibling(part.getFileName() + ".old" + PART)); // in one step, so that it is never half of one
+				disk.move(ready, old); // in one step, so that it is never half of one
 			}
-			Files.move(part, ready, StandardCopyOption.ATOMIC_MOVE);
-			deleteQuietly(part.resolveSibling(part.getFileName() + ".old" + PART));
+			try {
+				disk.move(part, ready);
+			} catch (IOException e) {
+				putBack(old, ready, e);
+				throw e;
+			}
+			deleteQuietly(old);
 			return ready.toFile();
 		} catch (PluginInstallException e) {
 			throw e;
@@ -117,6 +124,17 @@ public final class PluginInstaller {
 		} finally {
 			if (part != null) {
 				deleteQuietly(part); // it isn't there any more if all went well
+			}
+		}
+	}
+
+	/** @param problem hears about it if that fails too */
+	private void putBack(Path old, Path ready, IOException problem) {
+		if (Files.exists(old)) {
+			try {
+				disk.move(old, ready);
+			} catch (IOException e) {
+				problem.addSuppressed(e);
 			}
 		}
 	}

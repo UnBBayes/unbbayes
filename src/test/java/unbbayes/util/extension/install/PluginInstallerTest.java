@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -88,7 +89,7 @@ public class PluginInstallerTest {
 	}
 
 	private PluginInstaller installer() {
-		return new PluginInstaller(plugins, download(), new PluginUnpacker());
+		return new PluginInstaller(plugins, download(), new PluginUnpacker(), new Disk());
 	}
 
 	private static byte[] learning(String text) throws IOException {
@@ -179,7 +180,7 @@ public class PluginInstallerTest {
 				unpacked[0] = true;
 				return super.unpack(zip, into);
 			}
-		});
+		}, new Disk());
 		served.put("/releases/learning-v2.0.0/x.zip", learning("two")); // as long as the published one
 		refused(Kind.WRONG_FILE, installer, release);
 		served.put("/releases/learning-v2.0.0/x.zip", learning("a longer text, which doesn't repeat: 0123456789"));
@@ -240,6 +241,12 @@ public class PluginInstallerTest {
 		refused(Kind.DOWNLOAD_STOPPED, installer(), release);
 		redirects.put("/storage?key=1", "ftp://127.0.0.1/x.zip"); // as from https to http
 		refused(Kind.DOWNLOAD_STOPPED, installer(), release);
+		for (String nowhere : new String[] { "http://127.0.0.1:70000/x.zip", "http://127.0.0.1:x/", "http://", "http:x.zip" }) {
+			redirects.put("/storage?key=1", nowhere);
+			refused(Kind.DOWNLOAD_STOPPED, installer(), release);
+		}
+		redirects.put("/plugins.json", "http://127.0.0.1:70000/");
+		assertEquals(Kind.LIST_UNREADABLE, listRefused(download()));
 	}
 
 	private void stopAndClear() throws IOException {
@@ -272,9 +279,9 @@ public class PluginInstallerTest {
 	public void aZipThatGrows() throws Exception {
 		byte[] zip = Zips.zip("a/plugin.xml", "<plugin/>", "a/large", new String(new char[20 << 20]));
 		assertTrue(zip.length < 30000);
-		refused(Kind.UNSAFE_FILE, new PluginInstaller(plugins, download(), new PluginUnpacker(10 << 20, 10)), publish(zip));
-		refused(Kind.UNSAFE_FILE, new PluginInstaller(plugins, download(), new PluginUnpacker(30 << 20, 1)), publish(zip));
-		new PluginInstaller(plugins, download(), new PluginUnpacker(30 << 20, 2)).prepare(publish(zip), null);
+		refused(Kind.UNSAFE_FILE, new PluginInstaller(plugins, download(), new PluginUnpacker(10 << 20, 10), new Disk()), publish(zip));
+		refused(Kind.UNSAFE_FILE, new PluginInstaller(plugins, download(), new PluginUnpacker(30 << 20, 1), new Disk()), publish(zip));
+		new PluginInstaller(plugins, download(), new PluginUnpacker(30 << 20, 2), new Disk()).prepare(publish(zip), null);
 		assertEquals(3, files().size());
 	}
 
@@ -331,7 +338,7 @@ public class PluginInstallerTest {
 						}
 					};
 				}
-			}), release);
+			}, new Disk()), release);
 			assertEquals("the ZIP, three files and the note", last, count[0]);
 		}
 	}
@@ -349,6 +356,57 @@ public class PluginInstallerTest {
 		} catch (PluginInstallException e) {
 			assertEquals(before, files());
 		}
+	}
+
+	/** The new one is complete, and can't be moved: on Windows, a virus scanner can hold a file in it. */
+	@Test
+	public void theLastMoveFails() throws Exception {
+		boolean[] held = { true };
+		PluginInstaller installer = new PluginInstaller(plugins, download(), new PluginUnpacker(), new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				if (held[0] && to.toFile().equals(new File(plugins, READY).getAbsoluteFile()) && !from.getFileName().toString().contains(".old")) {
+					throw new FileSystemException(from.toString(), null, "used by another process");
+				}
+				super.move(from, to);
+			}
+		});
+		refused(Kind.NOT_SAVED, installer, publish(learning("one")));
+		installer().prepare(publish(learning("one")), null);
+		List<String> before = files();
+		PluginRelease release = publish(learning("two"));
+		try {
+			installer.prepare(release, null);
+			fail("moved");
+		} catch (PluginInstallException e) {
+			assertEquals(Kind.NOT_SAVED, e.getKind());
+		}
+		Path text = plugins.toPath().resolve(READY + "files/" + ID + "-2.0.0/examples/a.txt");
+		assertEquals(before, files());
+		assertArrayEquals("one".getBytes(), Files.readAllBytes(text));
+		held[0] = false;
+		installer.prepare(release, null);
+		assertEquals(before, files());
+		assertArrayEquals("two".getBytes(), Files.readAllBytes(text));
+	}
+
+	/** A file without an end would fill the disk, so it stops where the published one ends. */
+	@Test
+	public void aFileThatIsLongerThanPublished() throws Exception {
+		PluginRelease release = publish(learning("one"));
+		served.put("/releases/learning-v2.0.0/x.zip", new byte[2 << 20]);
+		long[] most = { 0 };
+		try {
+			installer().prepare(release, (done, total) -> {
+				most[0] = Math.max(most[0], done);
+				return true;
+			});
+			fail("not refused");
+		} catch (PluginInstallException e) {
+			assertEquals(Kind.WRONG_FILE, e.getKind());
+		}
+		assertTrue(most[0] + " bytes were saved", most[0] <= release.getSize());
+		assertEquals(Collections.emptyList(), files());
 	}
 
 	@Test
