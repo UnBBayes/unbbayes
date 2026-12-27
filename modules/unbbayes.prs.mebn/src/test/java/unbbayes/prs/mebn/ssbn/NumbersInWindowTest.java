@@ -8,15 +8,23 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 
 import javax.swing.SwingUtilities;
+import javax.swing.tree.TreePath;
 
 import org.junit.Test;
 
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -80,7 +88,7 @@ public class NumbersInWindowTest extends NumberTestModel {
 			RandomVariableFinding own = HeadlessMebn.toFinding(mebn, finding);
 			((ResidentNode) own.getNode()).addRandomVariableFinding(own);
 		}
-		controller = new MEBNController(mebn, new MEBNNetworkWindow(mebn));
+		controller = (MEBNController) new MEBNNetworkWindow(mebn).getController();
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		for (int step : new int[] {LaskeyAlgorithmParameters.DO_INITIALIZATION, LaskeyAlgorithmParameters.DO_BUILDER, LaskeyAlgorithmParameters.DO_PRUNE,
 				LaskeyAlgorithmParameters.DO_CPT_GENERATION}) {
@@ -148,8 +156,8 @@ public class NumbersInWindowTest extends NumberTestModel {
 		onEventThread(() -> {
 			askInWindow("Alarm");
 			assertEquals("28.4 \u00b0C | any other value", states(shown("Temperature__S1")));
-			assertEquals("30 \u00b0C or less | above 30 \u00b0C", states(shown("Temperature__s2#")));
-			assertEquals("Temperature__s2, by limits", shown("Temperature__s2#").getLabel());
+			assertEquals("30 \u00b0C or less | above 30 \u00b0C", states(shown("Temperature__s2__limits")));
+			assertEquals("Temperature__s2, by limits", shown("Temperature__s2__limits").getLabel());
 		});
 	}
 
@@ -191,5 +199,65 @@ public class NumbersInWindowTest extends NumberTestModel {
 			assertNull(controller.getSENController());
 			assertEquals(Collections.singletonList("cold | hot"), Collections.singletonList(states(shown("Season"))));
 		});
+	}
+
+	/** The button that saves the network of a question: other programs and the main window read the file. */
+	@Test
+	public void theSavedNetworkOpensAgain() throws Exception {
+		rooms();
+		File file = File.createTempFile("ssbn", ".net");
+		try {
+			onEventThread(() -> {
+				askInWindow("Alarm");
+				new NetIO().save(file, controller.getSpecificSituationBayesianNetwork());
+				ProbabilisticNetwork again = (ProbabilisticNetwork) new NetIO().load(file);
+				assertEquals(controller.getSpecificSituationBayesianNetwork().getNodeCount(), again.getNodeCount());
+				JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(again);
+				algorithm.run();
+				((ProbabilisticNode) again.getNode(shown("Temperature__S1").getName())).addFinding(0); // a .net file has no findings
+				algorithm.propagate();
+				ProbabilisticNode alarm = (ProbabilisticNode) again.getNode(shown("Alarm").getName());
+				assertEquals(alarm(), alarm.getMarginalAt("true".equals(alarm.getStateAt(0)) ? 0 : 1), 1e-5);
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	/** A double-click on a row of the list enters a state, or for a number opens the core's small window, which MEBN doesn't have. */
+	@Test
+	public void aDoubleClickInTheListSaysWhatToDo() throws Exception {
+		rooms();
+		onEventThread(() -> {
+			askInWindow("Alarm");
+			doubleClick("any other value", "Temperature__S1");
+			assertEquals("28.4 \u00b0C comes from the findings of the model. To change it, change the finding and ask again.",
+					controller.getScreen().getStatus().getText());
+			assertEquals(0, shown("Temperature__S1").getEvidence());
+			doubleClick("average", "Temperature__s2");
+			assertEquals("To observe this number, add a finding to the model and ask again.", controller.getScreen().getStatus().getText());
+			doubleClick("hot", "Season");
+			assertTrue("states are entered as before", shown("Season").hasEvidence());
+			assertFalse(controller.getScreen().getStatus().getText().contains("28.4"));
+		});
+	}
+
+	private void doubleClick(String row, String node) {
+		EvidenceTree tree = controller.getScreen().getEvidenceTree();
+		tree.expandRow(0);
+		for (int i = 0; i < tree.getRowCount(); i++) {
+			tree.expandRow(i);
+		}
+		tree.setSize(tree.getPreferredSize());
+		for (int i = 0; i < tree.getRowCount(); i++) {
+			TreePath path = tree.getPathForRow(i);
+			if (path.getLastPathComponent().toString().startsWith(row) && path.getParentPath().getLastPathComponent().toString().startsWith(node)) {
+				Rectangle at = tree.getRowBounds(i);
+				tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_PRESSED, 0, InputEvent.BUTTON1_DOWN_MASK, at.x + 3, at.y + 3, 2, false,
+						MouseEvent.BUTTON1));
+				return;
+			}
+		}
+		throw new AssertionError("no row " + row + " of " + node);
 	}
 }

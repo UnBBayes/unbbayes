@@ -31,6 +31,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.text.BadLocationException;
@@ -133,6 +134,7 @@ public class PossibleValuesEditionPane extends JPanel {
 
 		add(jtbOptions, BorderLayout.NORTH);
 		add(listStatesPanel, BorderLayout.CENTER);
+		listStatesPanel.setVisible(residentNode.getNumber() == null); // a number has none
 		add(panelStates, BorderLayout.SOUTH);
 	}
 
@@ -183,6 +185,15 @@ public class PossibleValuesEditionPane extends JPanel {
 		cardLayout.show(panelStates, PANEL_NUMBER);
 		numberForm.showNumber();
 		panelStates.revalidate();
+		makeRoom();
+	}
+
+	/** The form of a number is higher than the others. The page can also be part of another panel, or not be shown yet. */
+	private void makeRoom() {
+		Component page = SwingUtilities.getAncestorOfClass(ResidentNodePane.class, this);
+		if (page != null) {
+			mebnController.getMebnEditionPane().makeRoomFor(page);
+		}
 	}
 
 	void setAsk(Predicate<NumberWords.Question> ask) {
@@ -357,6 +368,7 @@ public class PossibleValuesEditionPane extends JPanel {
 
 			listenerActive = false; 
 			statesListModel.clear();
+			setVisible(residentNode.getNumber() == null);
 			
 			statesList = residentNode.getPossibleValueLinkList();
 
@@ -407,7 +419,7 @@ public class PossibleValuesEditionPane extends JPanel {
 			panelObjectStates = new ObjectStatesPanel();
 			panelBooleanStates = new BooleanStatesPanel();
 			numberForm = new NumberForm(residentNode, mebnController.getModelController(), question -> ask.test(question),
-					() -> listStatesPanel.update());
+					() -> listStatesPanel.update(), () -> makeRoom());
 
 			add(PANEL_NUMBER, numberForm);
 			add(PANEL_CATEGORY_STATES, panelCategoryStates);

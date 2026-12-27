@@ -29,6 +29,7 @@ import unbbayes.gui.ParcialStateException;
 import unbbayes.gui.mebn.auxiliary.ListCellRenderer;
 import unbbayes.gui.mebn.util.OrganizerUtils;
 import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
@@ -102,6 +103,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 		upperPanel.removeAll(); 
 		upperPanel.add(new RandomVariableInstanceEditionPane(node), BorderLayout.CENTER); 
 		upperPanel.validate(); 
+		if (NumberFindings.isNumber(node)) {
+			mebnController.getMebnEditionPane().makeRoomFor(this); 
+		}
 	}
 	
 	public void showRandomVariableListPane(){

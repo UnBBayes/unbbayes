@@ -699,12 +699,27 @@ public class MEBNEditionPane extends JPanel {
     		residentNodePane = new ResidentNodePane(mebnController, resident);
         	jpTabSelected.add("ResidentNodeTab", residentNodePane);
         	cardLayout.show(jpTabSelected, "ResidentNodeTab");
+        	if (resident != null && resident.getNumber() != null) {
+        		makeRoomFor(residentNodePane);
+        	}
 //     	    unselectButtonsGroupButtonsTabs(); 
     	}
     }
 
     public void setResidentNodeTabActive(){
     	cardLayout.show(jpTabSelected, "ResidentNodeTab");
+    }
+
+    /**
+     * Moves the line below the pages at the left down, if this page needs more room than it has: the form of a number was cut (#2595). It
+     * never moves it up, and the description keeps a third of the height.
+     */
+    public void makeRoomFor(Component page){
+    	JSplitPane split = getJspTabSelectedAndDescription();
+    	int wanted = Math.min(page.getPreferredSize().height, split.getHeight() * 2 / 3);
+    	if (split.getDividerLocation() < wanted) {
+    		split.setDividerLocation(wanted);
+    	}
     }
 
     public void setEntityFindingEditionPaneActive(){

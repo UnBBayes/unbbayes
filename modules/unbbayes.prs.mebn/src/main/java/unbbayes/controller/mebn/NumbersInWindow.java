@@ -2,6 +2,7 @@ package unbbayes.controller.mebn;
 
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.IdentityHashMap;
@@ -77,17 +78,33 @@ final class NumbersInWindow {
 		for (Node helper : ssbn.getNumbers().getHelperRanges().keySet()) {
 			Node number = ssbn.getNumbers().getNumberOf(helper);
 			int each = count.merge(number, 1, Integer::sum);
-			helper.setLabel(NumberNetwork.text("ByLimits", number.getName()) + (each == 1 ? "" : " (" + each + ")"));
+			String name = NumberNetwork.text("ByLimits", number.getName()) + (each == 1 ? "" : " (" + each + ")");
+			helper.setLabel(name);
+			helper.setDescription(name);
 		}
 	}
 
 	/** Call it when the network is shown, because each answer has a new list of nodes. */
 	void listen() {
 		EvidenceTree tree = window.getEvidenceTree();
+		Node[] pressed = new Node[1];
+		MouseListener[] others = tree.getMouseListeners();
+		for (MouseListener other : others) {
+			tree.removeMouseListener(other);
+		}
+		tree.addMouseListener(new MouseAdapter() { // before the others, because a node with evidence can move to another row
+			@Override
+			public void mousePressed(MouseEvent e) {
+				pressed[0] = nodeAt(tree.getPathForLocation(e.getX(), e.getY()));
+			}
+		});
+		for (MouseListener other : others) {
+			tree.addMouseListener(other);
+		}
 		tree.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent e) {
-				pressed(nodeAt(tree.getPathForLocation(e.getX(), e.getY())), e.getClickCount());
+				pressed(pressed[0], e.getClickCount());
 			}
 		});
 	}

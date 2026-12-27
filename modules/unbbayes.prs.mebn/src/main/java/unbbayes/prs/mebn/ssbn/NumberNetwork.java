@@ -57,7 +57,7 @@ import unbbayes.util.ResourceController;
 public final class NumberNetwork {
 
 	/** between the name of a number and the number of a helper node; no node of a model can have it in its name */
-	private static final String HELPER = "#";
+	private static final String HELPER = "__limits";
 	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 
 	private final SSBN ssbn;
@@ -212,7 +212,11 @@ public final class NumberNetwork {
 		ProbabilisticNode helper = helpers.get(key);
 		if (helper == null) {
 			helper = new ProbabilisticNode();
-			helper.setName(name + HELPER + (helpers.size() + 1));
+			int count = helpers.size() + 1; // only signs that a .net file can have in a name, so that a saved network opens again
+			while (ssbn.getProbabilisticNetwork().getNode(name + HELPER + count) != null) {
+				count++;
+			}
+			helper.setName(name + HELPER + count);
 			for (int i = 0; i <= last; i++) {
 				helper.appendState("r" + i);
 			}

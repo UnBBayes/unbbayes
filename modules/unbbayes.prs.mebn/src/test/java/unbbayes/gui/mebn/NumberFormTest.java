@@ -67,7 +67,7 @@ public class NumberFormTest {
 		SwingUtilities.invokeAndWait(() -> {
 			try {
 				mebn = new MultiEntityBayesianNetwork("Rooms");
-				controller = new MEBNController(mebn, new MEBNNetworkWindow(mebn));
+				controller = (MEBNController) new MEBNNetworkWindow(mebn).getController();
 				controller.getModelController().insertMFrag();
 				node = controller.getModelController().insertResidentNode(10, 20);
 				controller.getModelController().renameResidentNode(node, "Temperature");

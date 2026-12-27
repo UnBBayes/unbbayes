@@ -42,6 +42,7 @@ final class NumberForm extends JPanel {
 	private final transient ModelController controller;
 	private final transient Predicate<NumberWords.Question> ask;
 	private final Runnable changed;
+	private final Runnable higher;
 
 	private final JTextField lowest = field("numberLowest");
 	private final JTextField highest = field("numberHighest");
@@ -56,13 +57,16 @@ final class NumberForm extends JPanel {
 	/**
 	 * @param ask answers whether the user wants the change
 	 * @param changed is run after the node has changed
+	 * @param higher is run when the form has got a line more
 	 */
-	NumberForm(ResidentNode node, ModelController controller, Predicate<NumberWords.Question> ask, Runnable changed) {
+	NumberForm(ResidentNode node, ModelController controller, Predicate<NumberWords.Question> ask, Runnable changed,
+			Runnable higher) {
 		super(new GridBagLayout());
 		this.node = node;
 		this.controller = controller;
 		this.ask = ask;
 		this.changed = changed;
+		this.higher = higher;
 		whole.setName("numberWhole");
 		button.setName("numberButton");
 		addRow(0, lowest, NumberWords.core("numberLowest"), highest, NumberWords.core("numberHighest"));
@@ -185,7 +189,9 @@ final class NumberForm extends JPanel {
 		mark(field, true);
 		say(says, why);
 		field.requestFocusInWindow();
+		says.setSize(says.getWidth() > 0 ? says.getWidth() : getWidth(), Short.MAX_VALUE); // for the height of its lines
 		revalidate();
+		higher.run();
 	}
 
 	/** @return false if the field has something that isn't a number; empty is no limit */
