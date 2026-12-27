@@ -57,10 +57,32 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code
           persist-credentials: false
           # The merge commit and its first parent (the base): enough for the PR's diff.
           fetch-depth: 2
+      # The second try, when the first one stood still for 2 minutes or failed (#4098). GitHub's fetches sometimes stand still for 16 to 21 minutes;
+      # a healthy one takes 13 s, the slowest of 1,477 took 54 s. The folder is emptied first. The second try has no continue-on-error: if it fails, the job fails.
+      - &clear-the-folder
+        name: Second try of the checkout, first clear the folder
+        if: steps.code.outcome == 'failure'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning title=Second try of the checkout::The first one stood still for 2 minutes or failed (#4098)."
+          # What is left of the first try. Only on GitHub's machines: on our own Mac other programs use git too.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM git.exe || true; else pkill -9 -x 'git|git-remote-http.*' || true; fi
+          fi
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code
 
       # Every step below has `!cancelled()`: without it a failed step would skip the ones after it, and one
       # failure would hide another. The job still fails when any step fails.
