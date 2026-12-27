@@ -26,10 +26,10 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
  * <p>
  * Why: for an anonymous class expression HermiT runs one satisfiability test per candidate individual, about 4 ms each on
  * the 255 individuals of the VehicleIdentification example, so every such query took 1.1 s, and a PR-OWL 2 query asks
- * for hundreds. A named individual's property values ({@link OWLReasoner#getObjectPropertyValues}) and a named class's
- * instances are answered by HermiT in under a millisecond, and for these expression shapes they are exactly the same
- * answer: a named individual <code>x</code> is an instance of <code>P value i</code> if and only if the ontology entails
- * <code>P(x, i)</code>, which is what the reasoner's property values list.
+ * for hundreds. For these expression shapes there is a direct answer: a named individual <code>x</code> is an instance of
+ * <code>P value i</code> if and only if the ontology entails <code>P(x, i)</code>. {@link EntailedFacts} reads such facts, and the members
+ * of a named class, from one model of the ontology, and tests those that aren't certain. HermiT's own lists of them are as fast, but
+ * they can be wrong (#3855, #3856), so they are only used for another reasoner.
  * <p>
  * Every other shape (<code>some</code>, <code>only</code>, negation, ...) is not handled: {@link #instances(OWLClassExpression, OWLReasoner)} returns <code>null</code> and the caller asks the
  * reasoner as before. A conjunction is handled when at least one operand is cheap to list; each remaining operand is
@@ -84,7 +84,7 @@ public final class CheapInstanceRetrieval {
 			if (hasValue.getValue().isAnonymous()) {
 				return null;
 			}
-			// each one tested, because the reasoner's own lists below can hold one that is only possible, or miss one (#3856)
+			// each one tested, because HermiT's own lists, used below for other reasoners, can hold one that is only possible, or miss one (#3856)
 			Set<OWLNamedIndividual> tested = EntailedFacts.having(hasValue.getProperty(), hasValue.getValue().asOWLNamedIndividual(), reasoner);
 			if (tested != null) {
 				return tested;

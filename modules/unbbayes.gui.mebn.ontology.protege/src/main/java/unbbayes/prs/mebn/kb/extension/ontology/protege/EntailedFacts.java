@@ -79,8 +79,7 @@ final class EntailedFacts {
 	}
 
 	/**
-	 * @return the named individuals x for which <code>property(x, value)</code> has to be true, or null if this class can't say: for a
-	 *         property that a chain or a transitive property is part of, because HermiT doesn't write all its values into the model
+	 * @return the named individuals x for which <code>property(x, value)</code> has to be true, or null if this class can't say
 	 * @throws RuntimeException if the ontology contradicts itself; the caller then leaves its whole question to the reasoner
 	 */
 	static Set<OWLNamedIndividual> having(OWLObjectPropertyExpression property, OWLNamedIndividual value, OWLReasoner reasoner) {
@@ -98,8 +97,13 @@ final class EntailedFacts {
 			DLOntology ontology = ((Reasoner) reasoner).getDLOntology();
 			AtomicRole role = AtomicRole.create(((OWLObjectProperty) named).getIRI().toString());
 			Individual individual = Individual.create(value.getIRI().toString());
-			if (ontology.isComplexObjectRole(role) || ontology.isComplexObjectRole(role.getInverse()) || !ontology.containsIndividual(individual)) {
+			if (!ontology.containsIndividual(individual)) {
 				return null;
+			}
+			if (ontology.isComplexObjectRole(role) || ontology.isComplexObjectRole(role.getInverse())) {
+				// a chain or a transitive property is part of it, and HermiT doesn't write all values of such a property into the model
+				return JointInstanceCheck.tested(reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory()
+						.getOWLObjectHasValue(property, value), reasoner);
 			}
 			return facts.named(facts.partners(role, individual, inverse, (Reasoner) reasoner), reasoner);
 		} catch (LinkageError e) {
