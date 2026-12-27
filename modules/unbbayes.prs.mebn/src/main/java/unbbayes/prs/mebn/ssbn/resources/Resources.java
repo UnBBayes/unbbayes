@@ -137,6 +137,10 @@ public class Resources extends ListResourceBundle {
 		{"FromTo","{0} to {1}"},
 		{"AboveTo","above {0} to {1}"},
 		{"Above","above {0}"},
+		{"ByLimits","{0}, by limits"},
+		{"CloseNotExact","\u2248 Close, not exact: {0} uses the value of {1} in a formula. UnBBayes calculates it in {2} steps."},
+		{"FarOff","! This can be far off: most of the answer is in one step, {0}. Give {1} more calculation steps."},
+		{"ObserveInModel","To observe this number, add a finding to the model and ask again."},
 		{"IncompleteConditionCut","(and more)"},
 	};
 }

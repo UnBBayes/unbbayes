@@ -130,6 +130,13 @@ public class NumbersInWindowTest extends NumberTestModel {
 			assertEquals("exact", alarm.getLabel());
 			assertFalse(controller.getSENController().getAnswer().isApproximate(shown("Alarm")));
 
+			controller.selectNode(shown); // the reason for the sign
+			String status = controller.getScreen().getStatus().getText();
+			assertTrue(status, status.matches("\u2248 Close, not exact: Average\\(R1\\) uses the value of Temperature\\(s[23]\\) in a formula\\."
+					+ " UnBBayes calculates it in 3[2-9] steps\\."));
+			controller.selectNode(shown("Alarm"));
+			assertFalse("an exact one has no reason", controller.getScreen().getStatus().getText().startsWith("\u2248 Close, not"));
+
 			controller.setEditionMode();
 			assertNull("the editor has no answer", controller.getSENController());
 		});
@@ -142,6 +149,7 @@ public class NumbersInWindowTest extends NumberTestModel {
 			askInWindow("Alarm");
 			assertEquals("28.4 \u00b0C | any other value", states(shown("Temperature__S1")));
 			assertEquals("30 \u00b0C or less | above 30 \u00b0C", states(shown("Temperature__s2#")));
+			assertEquals("Temperature__s2, by limits", shown("Temperature__s2#").getLabel());
 		});
 	}
 
@@ -170,6 +178,7 @@ public class NumbersInWindowTest extends NumberTestModel {
 			assertFalse(controller.getScreen().getStatus().getText().contains("28.4"));
 			controller.initialize();
 			assertEquals(before, alarm(), 1e-7);
+			assertTrue("it is still there", controller.getScreen().getStatus().getText().startsWith("28.4 \u00b0C comes from"));
 		});
 	}
 

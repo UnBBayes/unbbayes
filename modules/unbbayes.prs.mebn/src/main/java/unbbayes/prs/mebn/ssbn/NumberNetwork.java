@@ -512,6 +512,22 @@ public final class NumberNetwork {
 		return out;
 	}
 
+	/** @param node a node of {@link SSBN#getNetwork()}; for a helper node, the answer is about its number. Null if it isn't of the model */
+	public SSBNNode getNodeOfModel(Node node) {
+		Node original = originals.get(node);
+		return numberOfHelper.containsKey(original) ? numberOfHelper.get(original) : nodes.get(original);
+	}
+
+	/** @param node a node of {@link SSBN#getNetwork()} that is of the model; @return such as <i>Temperature(s2)</i> */
+	public String getNameInModel(Node node) {
+		return Lpd2Numbers.label(getNodeOfModel(node));
+	}
+
+	/** @return the number that a helper node of {@link SSBN#getNetwork()} is about */
+	public Node getNumberOf(Node helper) {
+		return numberOfHelper.get(originals.get(helper)).getProbNode();
+	}
+
 	/** @return the helper nodes of {@link SSBN#getNetwork()} that say in which range a number is, with the ranges */
 	public Map<Node, BinEdges> getHelperRanges() {
 		Map<Node, BinEdges> out = new LinkedHashMap<Node, BinEdges>();

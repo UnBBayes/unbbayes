@@ -1,20 +1,34 @@
 package unbbayes.controller.mebn;
 
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.swing.tree.TreePath;
+
 import unbbayes.actions.CaseLines;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.controller.SENController;
+import unbbayes.controller.WindowAnswer;
+import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.NumberTexts;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
 import unbbayes.prs.bn.numeric.BinEdges;
+import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ssbn.NumberNetwork;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNNode;
 
 /**
  * The answer to a question whose network has numbers, for the MEBN window (#2595). The core's cards and list of nodes show the curve, the average and
@@ -24,9 +38,13 @@ final class NumbersInWindow {
 
 	private final SSBN ssbn;
 	private final SENController controller;
+	private final NetworkWindow window;
+	/** the last text of {@link #say}, and what the status line said before it */
+	private String said, before = "";
 
 	private NumbersInWindow(SSBN ssbn, NetworkWindow window) {
 		this.ssbn = ssbn;
+		this.window = window;
 		this.controller = new SENController((ProbabilisticNetwork) ssbn.getNetwork(), window);
 		this.controller.setInferenceAlgorithm(ssbn.getAlgorithm());
 	}
@@ -49,7 +67,113 @@ final class NumbersInWindow {
 		} catch (Exception e) {
 			throw new IllegalStateException(e); // the same calculation has just worked
 		}
+		numbers.nameHelpers();
 		return numbers;
+	}
+
+	/** Gives the helper nodes a name that can be read, on the cards and in the list. Call it before the network is shown. */
+	private void nameHelpers() {
+		Map<Node, Integer> count = new IdentityHashMap<Node, Integer>();
+		for (Node helper : ssbn.getNumbers().getHelperRanges().keySet()) {
+			Node number = ssbn.getNumbers().getNumberOf(helper);
+			int each = count.merge(number, 1, Integer::sum);
+			helper.setLabel(NumberNetwork.text("ByLimits", number.getName()) + (each == 1 ? "" : " (" + each + ")"));
+		}
+	}
+
+	/** Call it when the network is shown, because each answer has a new list of nodes. */
+	void listen() {
+		EvidenceTree tree = window.getEvidenceTree();
+		tree.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				pressed(nodeAt(tree.getPathForLocation(e.getX(), e.getY())), e.getClickCount());
+			}
+		});
+	}
+
+	/** @return the node of a row of the list, or of the row that it is in */
+	private Node nodeAt(TreePath path) {
+		for (TreePath at = path; at != null; at = at.getParentPath()) {
+			Object row = at.getLastPathComponent();
+			for (Node node : ssbn.getNetwork().getNodes()) {
+				if (String.valueOf(row).equals(node.getLabel())) {
+					return node;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** A row of a node was pressed in the list. */
+	void pressed(Node node, int clicks) {
+		if (node == null) {
+			return;
+		}
+		String changed = keepObserved(); // the list has entered the state of the row already
+		if (changed != null) {
+			window.getEvidenceTree().updateTree(false);
+		}
+		say(changed != null ? changed : clicks == 2 && ssbn.getNumbers().isNumber(node) && !ssbn.getNumbers().isObserved(node)
+				? NumberNetwork.text("ObserveInModel") : reason(node));
+	}
+
+	/** Says in the status line why the answer about this node has a sign, or that its number was observed. */
+	void selected(Node node) {
+		say(reason(node));
+	}
+
+	private void say(String text) {
+		String now = window.getStatus().getText();
+		if (text != null) {
+			before = now.equals(said) ? before : now;
+			said = text;
+			window.setStatus(text);
+		} else if (now.equals(said)) {
+			window.setStatus(before);
+		}
+	}
+
+	private String reason(Node node) {
+		NumberNetwork numbers = ssbn.getNumbers();
+		if (numbers.isObserved(node)) {
+			return stays((ProbabilisticNode) node);
+		}
+		WindowAnswer answer = controller.getAnswer();
+		NumberAnswer number = answer == null ? null : answer.getNumber(node);
+		if (number != null && number.getWideStep() != null) {
+			return NumberNetwork.text("FarOff", step(number), numbers.getNodeOfModel(node).getResident().getName());
+		}
+		if (answer == null || !answer.isApproximate(node)) {
+			return null;
+		}
+		AnswerPrecision precision = answer.getPrecision(node);
+		SSBNNode child = precision.isExact() ? null : numbers.getNodeOfModel(precision.getChild());
+		SSBNNode parent = precision.isExact() ? null : numbers.getNodeOfModel(precision.getParent());
+		return child == null || parent == null ? null
+				: NumberNetwork.text("CloseNotExact", numbers.getNameInModel(precision.getChild()), numbers.getNameInModel(precision.getParent()), precision.getParent().getStatesSize());
+	}
+
+	/** @return the step that holds most of the answer, as the core writes it, with four digits */
+	private static String step(NumberAnswer number) {
+		double[] ends = new double[2];
+		for (int i = 0; i < 2; i++) {
+			double end = number.getWideStep()[i];
+			ends[i] = Double.isInfinite(end) ? end : new BigDecimal(end).round(new MathContext(4)).doubleValue();
+		}
+		return NumberTexts.observed(NumericFinding.range(ends[0], ends[1]), number.getType());
+	}
+
+	private static String stays(ProbabilisticNode observed) {
+		return NumberNetwork.text("ObservedNumberStays", observed.getStateAt(0));
+	}
+
+	/** @return what to say after all evidence was taken back: the observed numbers are still there. Null if there is none */
+	String whatStays() {
+		for (ProbabilisticNode node : ssbn.getNumbers().getObservedNumbers().keySet()) {
+			return stays(node);
+		}
+		return null;
 	}
 
 	boolean isAbout(Network network) {
@@ -83,7 +207,7 @@ final class NumbersInWindow {
 				node.resetLikelihood();
 				node.resetEvidence();
 				node.addFinding(0);
-				changed = changed == null ? NumberNetwork.text("ObservedNumberStays", node.getStateAt(0)) : changed;
+				changed = changed == null ? stays(node) : changed;
 			}
 		}
 		return changed;

@@ -1106,6 +1106,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				Debug.println(this.getClass(), "Unknown type of node: " + node);
 				mebnEditionPane.setDescriptionText(node.getDescription(), null); // null means default icon
 				this.nodeActive = node;
+				if (showSSBNGraph && numbersShown() != null) {
+					numbersInWindow.selected(node);
+				}
 			}
 		}
 
@@ -1950,6 +1953,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			if (numbersInWindow != null) {
 				numbersInWindow.show(noAnswer == null);
 				getScreen().getEvidenceTree().updateTree(false);
+				numbersInWindow.listen();
 			}
 			if (noAnswer != null) {
 				showNoAnswer(noAnswer);
@@ -2363,6 +2367,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			clearNoAnswerStatus();
 			if (numbersShown() != null) {
 				numbersInWindow.show(noAnswer == null);
+				if (noAnswer == null && numbersInWindow.whatStays() != null) {
+					this.getScreen().setStatus(numbersInWindow.whatStays());
+				}
 			}
 			// by young2
 			this.getScreen().getEvidenceTree().updateTree(true);

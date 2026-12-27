@@ -896,6 +896,7 @@ public class ModelController {
 	public void makeNodeWithStates(ResidentNode resident) {
 		removeFindings(resident, NumberFindings.thatDoNotFit(resident, null));
 		resident.setNumber(null);
+		resident.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES); // the first state decides, as in a new node
 	}
 
 	private static void removeFindings(ResidentNode resident, List<RandomVariableFinding> findings) {
@@ -1232,7 +1233,8 @@ public class ModelController {
 		}
 	}
 
-	private void checkName(String name) throws DuplicatedNameException, ReservedWordException {
+	/** Refuses a name that something in the model has, or that a script reads as something else. */
+	public void checkName(String name) throws DuplicatedNameException, ReservedWordException {
 		if (model.getNamesUsed().contains(name)) {
 			throw new DuplicatedNameException(name);
 		}

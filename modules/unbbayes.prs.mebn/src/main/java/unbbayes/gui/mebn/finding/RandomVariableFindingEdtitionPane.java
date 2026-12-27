@@ -296,6 +296,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 				public void actionPerformed(ActionEvent e) {
 					try {
 						ObjectEntityInstance[] arguments = findingArgumentPane.getArguments();
+						if (findingArgumentPane.getNumberField() != null && !findingArgumentPane.isNumberRight()) {
+							return;
+						}
 						Entity state = findingArgumentPane.getState(); 
 						if (state instanceof SoftEvidenceEntity) {
 							String commaSeparatedValues = JOptionPane.showInputDialog(mebnController.getMebnEditionPane(), 
@@ -336,6 +339,11 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 							showRandomVariableInstanceListPane(residentNode);
 						}
 					} catch (SecondFindingException e1) { // the node keeps the finding that it has (#3873)
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
+									e1.getMessage(), 
+									resource.getString("error"), 
+									JOptionPane.ERROR_MESSAGE);
+					} catch (IllegalArgumentException e1) { // the node became a number, or got states again, while this form was open (#2595)
 						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
 									e1.getMessage(), 
 									resource.getString("error"), 
