@@ -22,7 +22,10 @@ import unbbayes.util.DirichletSampler;
  * calculates the cumulative density function. Finally, a random number between 0 and 1 is generated 
  * and the sampled state is defined by the state the random number relates based on its cdf. 
  * If a node contain positive hard evidence, the state specified by the evidence
- * will be sampled instead of sampling from the cdf.
+ * will be sampled instead of sampling from the cdf. If the evidence says that the node is not in a state,
+ * the node is sampled among its other states (#4260). In both cases the evidence changes the nodes below it, not
+ * those above it: the samples have no weights. For the same reason it refuses uncertain evidence
+ * ({@link ProbabilisticNode#hasLikelihood()}) with an {@link IllegalStateException}.
  * @author Shou Matsumoto
  * @see unbbayes.io.CountCompatibleNetIO
  */
@@ -80,7 +83,11 @@ public class SecondOrderMonteCarloSampling extends MatrixMonteCarloSampling {
 			ProbabilisticNode node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);
 			
 			
-			if (node.hasEvidence()) {
+			if (node.hasLikelihood()) {
+				throw new IllegalStateException("There is uncertain evidence on node \"" + node.getName()
+						+ "\". This sampler has no weights, so it can't count that. Use second-order likelihood weighting.");
+			}
+			if (node.hasEvidence() && !node.isNegativeFinding()) {
 				// If it is an evidence node, then we do not need to sample it.
 				sampledStates[i] = node.getEvidence();
 			} else {
@@ -88,13 +95,42 @@ public class SecondOrderMonteCarloSampling extends MatrixMonteCarloSampling {
 				this.sampleCPT(node, this.pn, parentsIndexes, sampledStates);
 				// sample based on probability mass function
 				double[] pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);
-				sampledStates[i] = getState(pmf);
+				sampledStates[i] = node.isNegativeFinding() ? sampleOtherState(node, pmf) : getState(pmf);
 			}
 			
 			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
 			
 		}
 		
+	}
+
+	/**
+	 * Samples a node whose evidence says that it is <b>not</b> in the state {@link ProbabilisticNode#getEvidence()} (#4260).
+	 * @param pmf the probability of each state, given the sampled parents
+	 * @return one of the other states, in proportion to their probabilities
+	 * @throws IllegalStateException if all of them have the probability 0, so that there is nothing to sample
+	 */
+	private int sampleOtherState(ProbabilisticNode node, double[] pmf) {
+		double left = 0;
+		for (int state = 0; state < pmf.length; state++) {
+			left += state == node.getEvidence() ? 0 : pmf[state];
+		}
+		left *= getRandom().nextDouble();
+		int last = -1;
+		for (int state = 0; state < pmf.length; state++) {
+			if (state != node.getEvidence() && pmf[state] > 0) {
+				last = state; // stays if rounding leaves something at the end
+				left -= pmf[state];
+				if (left < 0) {
+					break;
+				}
+			}
+		}
+		if (last < 0) {
+			throw new IllegalStateException("Node \"" + node.getName() + "\" can't be in another state than \""
+					+ node.getStateAt(node.getEvidence()) + "\" here, but the evidence says that it isn't in that state.");
+		}
+		return last;
 	}
 
 	/**

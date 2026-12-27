@@ -44,6 +44,9 @@ public class Resources extends GuiResources {
 		{"shiftAttentionQuestion", "Shift Attention?"},
 		{"compilationErrorTitle", "Compilation error"},
 		{"decisionInSection", "The node {0} in the section {1} is a decision or a utility. An MSBN can only have probability nodes."},
+		{"findingsErrorTitle", "No answer for the findings"},
+		{"numberInSection", "A number can't be observed in an MSBN, because the other sections would not know of it. Choose one of its steps instead."},
+		{"impossibleFindings", "The findings of all sections together can't all be true, or they are too improbable for UnBBayes to compute an answer. Remove or change one of them."},
 
 	};
 	

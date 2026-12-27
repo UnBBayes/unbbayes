@@ -5,10 +5,14 @@ import java.util.List;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IJunctionTree;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -21,6 +25,12 @@ public class SubNetwork extends ProbabilisticNetwork {
 	private static final long serialVersionUID = 0;		
 	
 	private char[] visited;
+
+	/** Calculates this section together with the others; null if it wasn't compiled in an MSBN. */
+	private transient SectionFindings findings;
+
+	/** The tree of that compilation: with another one, this network was compiled on its own since. */
+	private transient IJunctionTree treeOfFindings;
 	
 	/**
 	 * Child subnetworks. 
@@ -326,6 +336,70 @@ public class SubNetwork extends ProbabilisticNetwork {
     	visited[nodeIndex] = 2;
     }
     
+	void setFindings(SectionFindings findings) {
+		this.findings = findings;
+		this.treeOfFindings = findings == null ? null : junctionTree;
+	}
+
+	private boolean isPartOfMSBN() {
+		return findings != null && treeOfFindings == junctionTree && !findings.isCalculating();
+	}
+
+	/**
+	 * Calculates the findings of all sections of the MSBN, not only of this one (#4269).
+	 * @throws unbbayes.prs.bn.ImpossibleEvidenceException if there is no answer for them. The findings stay, and the sections have
+	 *         their probabilities without findings
+	 */
+	@Override
+	public void updateEvidences(Clique rootClique, boolean isToUpdateMarginals) throws Exception {
+		if (isPartOfMSBN()) {
+			findings.calculate(this);
+		} else {
+			super.updateEvidences(rootClique, isToUpdateMarginals);
+		}
+	}
+
+	/**
+	 * Takes back the findings of this section, and those on its nodes in other sections. The findings on nodes that it doesn't have
+	 * stay: {@link SingleAgentMSBN#clearFindings()} takes back all.
+	 */
+	@Override
+	public void initialize() throws Exception {
+		if (!isPartOfMSBN()) {
+			super.initialize();
+			return;
+		}
+		resetEvidences();
+		try {
+			findings.calculate(this);
+		} catch (ImpossibleEvidenceException e) {
+			// the other sections contradict each other: this one has its probabilities without findings, and the next calculation says so
+			Debug.println(getClass(), "No answer for the findings of the other sections", e);
+		}
+	}
+
+	/** Enters the findings of this section into its tables from the compilation, without the other sections. */
+	void calculateAlone() throws Exception {
+		junctionTree.initBeliefs();
+		boolean isSomethingFound = false;
+		for (Node each : getNodes()) {
+			TreeVariable node = (TreeVariable) each;
+			if (!node.hasEvidence()) {
+				continue;
+			}
+			isSomethingFound = true;
+			// the calculation takes the finding from the probabilities that the node shows
+			if (node.getVectorFinding() != null) {
+				node.setMarginalProbabilities(node.getVectorFinding());
+			} else {
+				node.addFinding(node.getEvidence(), node.isNegativeFinding());
+			}
+		}
+		if (isSomethingFound) {
+			super.updateEvidences(null, false);
+		}
+	}
+
 	/**
 	 * @see unbbayes.prs.bn.SingleEntityNetwork#updateMarginais()
 	 */

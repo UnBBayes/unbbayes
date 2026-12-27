@@ -159,9 +159,6 @@ public class Linkage {
 			for (int j = 0; j < c.getNodes().size(); j++) {
 				tab.addVariable(c.getNodes().get(j));
 			}
-			for (int j = tab.tableSize()-1; j>=0; j--) {
-				tab.setValue(j, 1);				
-			}
 		}
 
 		
@@ -171,9 +168,17 @@ public class Linkage {
 			for (int c = 0; c < auxSep.getNodes().size(); c++) {
 				tab.addVariable(auxSep.getNodes().get(c));
 			}
-			for (int j = tab.tableSize()-1; j>=0; j--) {
-				tab.setValue(j, 1);				
-			}
+		}
+		resetTables();
+	}
+
+	/** Nothing has passed between the two sections yet. */
+	void resetTables() {
+		for (Link link : linkList) {
+			link.getClique().getProbabilityFunction().fillTable(1);
+		}
+		for (int i = jt.getSeparatorsSize() - 1; i >= 0; i--) {
+			jt.getSeparatorAt(i).getProbabilityFunction().fillTable(1);
 		}
 	}
 	
