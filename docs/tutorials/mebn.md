@@ -4,8 +4,8 @@ A Bayesian network has a fixed set of nodes. A *Multi-Entity Bayesian Network* (
 *MTheory* says how any starship, zone or sensor report relates to the others, and UnBBayes builds a Bayesian
 network for the situation at hand, the *situation-specific Bayesian network* (SSBN), when you ask a question.
 In this tutorial you open the *Starship* MTheory, load a situation with five starships, ask how much danger our
-own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 9 go further: two
-other algorithms, the mistakes in a script, changing the model, and a table that counts.
+own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 10 go further: two
+other algorithms, the mistakes in a script, changing the model, a table that counts, and a number.
 
 *Em português: [Um primeiro modelo MEBN e uma consulta](../pt/mebn.md).
 Without the editor, from Java code: [A first MEBN query with the API](mebn-api.md).*
@@ -466,6 +466,29 @@ this table says something else, not because of the language.
 
 [The LPD 2 guide](../user-guide/lpd2.md) has the rest: conditions, numbers, and what happens when a parent or an entity is missing.
 
+## 10. Ask about a number
+
+From MEBN 1.26.0 a node can stand for a number. The example here is another model: a server room has a cooling system that may be broken,
+and three sensors measure the temperature, give or take 2 °C.
+
+1. **Open the model.** Choose **File > Open...** and open `ServerRoom.ubf`, in the folder `examples/mebn/ServerRoom/` of the plug-in. In the
+   tree, double-click **Room_MFrag**, then click **Temperature(r)**. @@WINDOW@@
+2. **Load the facts.** Load `ServerRoom.plm`, as in [step 2](#2-load-the-situation). Sensor S1 shows 28.4 °C and S2 shows 27.1 °C. S3 is in
+   the same room, and nobody has read it yet.
+3. **Ask** for **Cooling(r)** with **R1**, as in [step 3](#3-ask-a-question). Then ask for **Temperature(r)** with **R1**.
+4. **Enter what S3 shows.** Add the finding **Reading(s)** with **S3**, as in [step 4](#4-add-a-finding-and-ask-again). @@WINDOW@@ Type `29.3`.
+5. **Ask both questions again.**
+
+| Question | Two sensors | Three sensors |
+|---|---|---|
+| Cooling is broken | 50.4 % | 72.7 % |
+| Average of Temperature | 27.0 °C | 28.0 °C |
+
+Cooling breaks in 10 % of all rooms. Two readings around 28 °C make it an even chance, and the third one makes it probable.
+
+**≈ means that an answer is approximate.** The right values are 50.6 % and 73.3 %. [Numbers in a MEBN model](../user-guide/mebn-numbers.md)
+says why, and has the rest: how to write the table of a number, what a finding can be, and when a question stops.
+
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
 
@@ -505,5 +528,6 @@ this table says something else, not because of the language.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md):
   links to the older tutorials, on building an MTheory.
 - [MEBN tables in LPD 2](../user-guide/lpd2.md): the language of step 9.
+- [Numbers in a MEBN model](../user-guide/mebn-numbers.md): the guide for step 10.
 - [LPD script](../wiki/unbbayes-mebn-lpd-script.md): how resident nodes define their probability tables.
 - [Batch insertion of findings](../wiki/batch-insertion-of-findings-in-mebn.md).

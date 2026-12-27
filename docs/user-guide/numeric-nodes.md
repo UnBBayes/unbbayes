@@ -333,4 +333,5 @@ of 75 together with an alarm that starts at 80.
 
 - [Build a network with a number in it](../tutorials/numeric-nodes.md): in the window, step by step.
 - [Ask about a number with the API](../tutorials/numeric-nodes-api.md): build this model and ask it questions.
+- [Numbers in a MEBN model](mebn-numbers.md): the same for a model with many entities.
 - [The design of numeric nodes](../design/lpd2.md#part-a-the-numeric-node): the rules and the measurements behind them.

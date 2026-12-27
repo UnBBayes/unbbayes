@@ -339,4 +339,5 @@ temperatura de 75 junto com um alarme que começa em 80.
 
 - [Montar uma rede com um número](nos-numericos-na-janela.md): na janela, passo a passo.
 - [Perguntar sobre um número com a API](nos-numericos-api.md): construa este modelo e faça perguntas a ele.
+- [Números em um modelo MEBN](mebn-numeros.md): o mesmo para um modelo com muitas entidades.
 - [O projeto dos nós numéricos](../design/lpd2.md#part-a-the-numeric-node) (em inglês): as regras e as medições por trás delas.

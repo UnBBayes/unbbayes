@@ -5,8 +5,8 @@ genérico: uma *MTheory* diz como qualquer nave, zona ou relatório de sensor se
 UnBBayes monta uma rede bayesiana para a situação do momento, a *rede bayesiana específica da situação*
 (SSBN), quando você faz uma pergunta. Neste tutorial você abre a MTheory *Starship*, carrega uma situação com
 cinco naves, pergunta quanto perigo a nossa nave corre, depois acrescenta uma evidência e pergunta de novo.
-Leva uns quinze minutos. As seções 5 a 9 vão além: dois outros algoritmos, os erros de um script,
-mudanças no modelo e uma tabela que conta.
+Leva uns quinze minutos. As seções 5 a 10 vão além: dois outros algoritmos, os erros de um script,
+mudanças no modelo, uma tabela que conta e um número.
 
 *In English: [A first MEBN model and query](../tutorials/mebn.md).
 Sem o editor, em código Java: [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md).*
@@ -483,6 +483,31 @@ do passo 3 porque esta tabela diz outra coisa, não por causa da linguagem.
 
 [O guia da LPD 2](lpd2.md) tem o resto: condições, números e o que acontece quando falta um pai ou uma entidade.
 
+## 10. Pergunte sobre um número
+
+A partir do MEBN 1.26.0, um nó pode ser um número. O exemplo aqui é outro modelo: uma sala de servidores tem um ar-condicionado que pode
+estar quebrado, e três sensores medem a temperatura, com erro de cerca de 2 °C.
+
+1. **Abra o modelo.** Escolha **Arquivo > Abrir...** e abra `ServerRoom.ubf`, na pasta `examples/mebn/ServerRoom/` do plug-in. Na árvore,
+   clique duas vezes em **Room_MFrag** e depois clique em **Temperature(r)**. @@WINDOW@@
+2. **Carregue os fatos.** Carregue `ServerRoom.plm`, como no [passo 2](#2-carregue-a-situação). O sensor S1 mostra 28,4 °C, e S2 mostra
+   27,1 °C. S3 está na mesma sala, e ninguém o leu ainda.
+3. **Pergunte** por **Cooling(r)** com **R1**, como no [passo 3](#3-faça-uma-pergunta). Depois pergunte por **Temperature(r)** com **R1**.
+4. **Informe o que S3 mostra.** Acrescente a evidência **Reading(s)** com **S3**, como no
+   [passo 4](#4-acrescente-uma-evidência-e-pergunte-de-novo). @@WINDOW@@ Digite `29,3`.
+5. **Faça as duas perguntas de novo.**
+
+| Pergunta | Dois sensores | Três sensores |
+|---|---|---|
+| Cooling está quebrado (`broken`) | 50,4 % | 72,7 % |
+| Média de Temperature | 27,0 °C | 28,0 °C |
+
+O ar-condicionado quebra em 10 % das salas. Duas leituras em torno de 28 °C deixam a chance em meio a meio, e a terceira torna o defeito
+provável.
+
+**≈ quer dizer que a resposta é aproximada.** Os valores certos são 50,6 % e 73,3 %. [Números em um modelo MEBN](mebn-numeros.md) diz por quê
+e tem o resto: como escrever a tabela de um número, o que uma evidência pode ser e quando uma pergunta para.
+
 ## Problemas conhecidos
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): Opções para MEBN lista os algoritmos de SSBN numa
@@ -502,3 +527,4 @@ do passo 3 porque esta tabela diz outra coisa, não por causa da linguagem.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)
   (em inglês): links para os tutoriais antigos, sobre como construir uma MTheory.
 - [Tabelas MEBN em LPD 2](lpd2.md): a linguagem do passo 9.
+- [Números em um modelo MEBN](mebn-numeros.md): o guia do passo 10.

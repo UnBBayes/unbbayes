@@ -1,0 +1,171 @@
+% UBF file header
+% This file is complete only if it has the line: % End of file
+Version=0.05
+PrOwl="ServerRoom.owl"
+
+% UBF MTheory declaration
+MTheory=ServerRoom
+NextMFrag=5
+NextResident=6
+NextInput=3
+NextContext=3
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=Location_MFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Location
+Type=DomainResidentNode
+Position=250.0,180.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=Room
+
+% Ordinary Variables
+
+
+Node=s
+Type=OrdinalVar
+Position=90.0,60.0
+Size=80,60
+Color=-5178237
+
+% MFrag
+MFrag=Room_MFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Cooling
+Type=DomainResidentNode
+Position=250.0,140.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=broken,works
+
+Node=Temperature
+Type=DomainResidentNode
+Position=250.0,280.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=
+Number_Type="Real"
+Number_Unit="&#176;C"
+Number_Bins=64
+
+% Ordinary Variables
+
+
+Node=r
+Type=OrdinalVar
+Position=90.0,60.0
+Size=80,60
+Color=-5178237
+
+% MFrag
+MFrag=Reading_MFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=Reading
+Type=DomainResidentNode
+Position=250.0,290.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=
+Number_Type="Real[-50..150]"
+Number_Unit="&#176;C"
+Number_Bins=32
+
+% Input nodes
+
+
+Node=I_Temperature_r_Reading_MFrag
+Type=GenerativeInputNode
+Position=250.0,170.0
+Size=100,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=CX0_Reading_MFrag
+Type=ContextNode
+Position=420.0,60.0
+Size=100,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=s
+Type=OrdinalVar
+Position=90.0,60.0
+Size=80,60
+Color=-5178237
+
+Node=r
+Type=OrdinalVar
+Position=230.0,60.0
+Size=80,60
+Color=-5178237
+
+% MFrag
+MFrag=Alarm_MFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=Alarm
+Type=DomainResidentNode
+Position=250.0,290.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=false,true
+
+% Input nodes
+
+
+Node=I_Reading_s_Alarm_MFrag
+Type=GenerativeInputNode
+Position=250.0,170.0
+Size=100,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=CX0_Alarm_MFrag
+Type=ContextNode
+Position=420.0,60.0
+Size=100,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=r
+Type=OrdinalVar
+Position=90.0,60.0
+Size=80,60
+Color=-5178237
+
+Node=s
+Type=OrdinalVar
+Position=230.0,60.0
+Size=80,60
+Color=-5178237
+
+% Object Entity Instances
+
+% End of file
