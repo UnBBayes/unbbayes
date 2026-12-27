@@ -14,7 +14,8 @@ xvfb-run -a mvn -B test -f modules/pom.xml -pl <module> -am \
   -Dsurefire.failIfNoSpecifiedTests=false        # one plug-in module
 ```
 
-The code targets Java 8 and builds with JDK 21. Some module tests are known to fail or to be
+Everything builds with JDK 21. The core targets Java 21; the plug-ins (mostly Java 8, see each pom) and MCP (17) keep it until
+their versions for Core 5.0, so don't use newer Java in them. Some module tests are known to fail or to be
 flaky: see "Known failures" in the agent-team page. Don't "fix" those by changing the test.
 
 ## Rules
