@@ -102,6 +102,8 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
 - `MebnLpd2Tutorial.java`: a table in LPD 2 in the script editor, an error's line and column, and the answer, for the LPD 2 guide
   (`docs/user-guide/lpd2.md`) and "Count the parents in a table" of the same page (#3950); it needs MEBN 1.25.0 or later. Run it like
   `MebnTutorial`, into `docs/assets/tutorials/mebn-lpd2` (and `mebn-lpd2-pt pt`).
+- `MebnNumbersTutorial.java`: a node that is a number, its findings and its answer, for step 10 of the same page (#2595); run it like
+  `MebnTutorial`, with `ServerRoom/ServerRoom.ubf`, into `docs/assets/tutorials/mebn-numbers` (and `mebn-numbers-pt pt`).
 - `MebnChangeTutorial.java`: a renamed variable and the question before a deletion, for "Rename and delete" of the same page (#3599);
   run it like `MebnTutorial`, into `docs/assets/tutorials/mebn-change` (and `mebn-change-pt pt`).
 - `Prowl2Tutorial.java`: the scenario for "A PR-OWL 2 ontology in the MEBN editor" (#421). It answers the
