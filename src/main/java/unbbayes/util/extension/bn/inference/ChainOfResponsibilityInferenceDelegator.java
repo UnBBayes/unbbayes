@@ -193,6 +193,20 @@ public class ChainOfResponsibilityInferenceDelegator
 		return "Implementation that will delegate to first compatible inference algorithm in a list.";
 	}
 
+	/** Delegate to {@link #getCompatibleAlgorithm()}: null if there is none. */
+	@Override
+	public StatusNotice getStatusNotice() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm == null ? null : algorithm.getStatusNotice();
+	}
+
+	/** @return the answer of the algorithm that this one hands the evidence to (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
+		return algorithm != null && algorithm.takesNewProbabilities();
+	}
+
 	/**
 	 * Returns the direct instance of the network to run inference.
 	 */

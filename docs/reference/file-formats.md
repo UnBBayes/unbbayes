@@ -182,8 +182,6 @@ and node sets.
   enter it.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.
-- **Tables are normalized when saving.** A column that doesn't add up to 1 is written divided by its sum: a
-  column `2.0 6.0` becomes `0.25 0.75`.
 - **Continuous nodes cannot be saved.**
 
 ## libDAI factor graph

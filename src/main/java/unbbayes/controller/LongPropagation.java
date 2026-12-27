@@ -46,6 +46,9 @@ public final class LongPropagation {
 	private volatile boolean canceled;
 	private Throwable failure;
 	private JDialog dialog;
+	/** the one that the event dispatch thread waits for, or null */
+	private static LongPropagation running;
+	private Component window;
 
 	/** What listeners want to do in the window waits until the event dispatch thread is free. */
 	private final class Worker extends Thread {
@@ -111,7 +114,19 @@ public final class LongPropagation {
 		return true;
 	}
 
+	/**
+	 * Call on the event dispatch thread, which can still get here from the dialog, such as by the system's <i>Quit</i> (#2984).
+	 * @return whether a calculation runs for this window
+	 */
+	public static boolean isRunningFor(Component window) {
+		return running != null && running.window != null && running.done.getCount() > 0
+				&& SwingUtilities.isDescendingFrom(running.window, window);
+	}
+
 	private void run(Component window, int shownAfter) {
+		this.window = window;
+		LongPropagation before = running;
+		running = this;
 		algorithm.setFitCanceled(() -> canceled);
 		try {
 			worker.start();
@@ -125,6 +140,7 @@ public final class LongPropagation {
 			}
 		} finally {
 			algorithm.setFitCanceled(null);
+			running = before;
 		}
 		for (Runnable step : worker.afterwards) {
 			step.run();

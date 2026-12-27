@@ -14,14 +14,17 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.MutableTreeNode;
 import javax.swing.tree.TreeNode;
 
+import unbbayes.gui.ConditionalLikelihoodEvidenceDialogBuilder;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.msbn.MSBNWindow;
 import unbbayes.gui.msbn.resources.Resources;
 import unbbayes.io.BaseIO;
 import unbbayes.io.msbn.impl.DefaultMSBNIO;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.msbn.SectionAlgorithm;
 import unbbayes.prs.msbn.SingleAgentMSBN;
 import unbbayes.prs.msbn.SubNetwork;
+import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 
 /**
@@ -95,15 +98,8 @@ public class MSBNController {
 			            	 || JOptionPane.showConfirmDialog(window, text("shiftAttentionQuestion")) != JOptionPane.OK_OPTION) {
 			            	return;
 			            }
-			            try {
-			           		NetworkWindow netWindow = new NetworkWindow(net);
-			            	changeActive(netWindow);
-		            		msbn.shiftAttention(net);
-			            	netWindow.changeToPNCompilationPane();
-			            	tree.scrollRowToVisible(selRow);
-			            } catch (Exception ex) {
-			            	ex.printStackTrace();			            	
-			            }
+			            open(net);
+			            tree.scrollRowToVisible(selRow);
 		             }
 		         }
 		     }
@@ -112,6 +108,58 @@ public class MSBNController {
 		 tree.addMouseListener(ml);	
 	}
 	
+	/** Shows another section of the compiled MSBN. If there is no answer for the findings, a message says so, and it opens without them. */
+	void open(SubNetwork net) {
+		String problem = null;
+		try {
+			msbn.shiftAttention(net);
+		} catch (Exception e) {
+			Debug.println(getClass(), "No answer for the findings in " + net, e);
+			problem = e.getMessage() == null ? e.toString() : e.getMessage();
+		}
+		// after the calculation, because likelihoods can have moved to this section
+		NetworkWindow netWindow = new NetworkWindow(net);
+		changeActive(netWindow);
+		netWindow.changeToPNCompilationPane();
+		if (problem != null) {
+			showProblem(problem);
+		}
+	}
+
+	/** @return the window of the section that is open */
+	NetworkWindow getActive() {
+		return active;
+	}
+
+	/** A test replaces it. */
+	void showProblem(String problem) {
+		JOptionPane.showMessageDialog(window, problem, text("findingsErrorTitle"), JOptionPane.ERROR_MESSAGE);
+	}
+
+	/** The other algorithms, and new probabilities instead of likelihoods, know only one section and would give wrong numbers (#4269). */
+	private void useSectionAlgorithm() {
+		SENController controller = active.getNetworkController().getSENController();
+		SectionAlgorithm algorithm = new SectionAlgorithm();
+		algorithm.setNetwork(active.getSingleEntityNetwork());
+		algorithm.setCheck(() -> {
+			if (!controller.getAnswer().getObserved().isEmpty()) {
+				throw new IllegalArgumentException(text("numberInSection"));
+			}
+		});
+		controller.setInferenceAlgorithm(algorithm);
+		active.getEvidenceTree().setLikelihoodEvidenceDialogBuilder(new ConditionalLikelihoodEvidenceDialogBuilder());
+	}
+
+	/** <i>Reset beliefs</i> takes back the findings of every section (#3093). */
+	private void clearFindings() {
+		try {
+			msbn.clearFindings();
+		} catch (Exception e) {
+			Debug.println(getClass(), "The findings weren't cleared", e);
+			showProblem(e.getMessage() == null ? e.toString() : e.getMessage());
+		}
+	}
+
 	/**
 	 * Gets the MSBNWindow associated with this controller.
 	 * @return JInternalFrame
@@ -142,10 +190,10 @@ public class MSBNController {
 		}
 		active.getNetWindowEdition().getBtnCompile().setVisible(false);
 		active.getNetWindowCompilation().getEditMode().setVisible(false);
+		// Swing calls the listener that was added last first, so the button's own one finds all sections cleared
+		active.getNetWindowCompilation().getReset().addActionListener(e -> clearFindings());
 		
-		// the line below was added here because I don't know where is the best place
-		// to set up the inference algorithm at MSBN...
-		active.getNetworkController().getInferenceAlgorithm().setNetwork(active.getSingleEntityNetwork());
+		useSectionAlgorithm();
 		
 		window.getContentPane().add(active.getContentPane(), BorderLayout.CENTER);
 		window.updateUI();
@@ -172,6 +220,7 @@ public class MSBNController {
 		
 		window.addEditionActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
+				clearFindings(); // edit mode has only the user's nodes, in every section
 				active.changeToPNEditionPane();
 				window.showBtnPanel(MSBNWindow.EDITION_PANE);
 				window.changeToListView();
@@ -223,9 +272,7 @@ public class MSBNController {
 	public void compile() throws Exception {
 		msbn.compile((SubNetwork) active.getSingleEntityNetwork());
 		
-		// the line below was added here because I don't know where is the best place
-		// to set up the inference algorithm at MSBN...
-		active.getNetworkController().getInferenceAlgorithm().setNetwork(active.getSingleEntityNetwork());
+		useSectionAlgorithm(); // the options may have chosen another one in edit mode
 		
 		active.changeToPNCompilationPane();
 		window.changeToTreeView(makeJTree());

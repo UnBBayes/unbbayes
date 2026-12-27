@@ -71,6 +71,7 @@ import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.GroupableTableCellRenderer;
 import unbbayes.gui.table.GroupableTableColumnModel;
 import unbbayes.gui.table.IGUIPotentialTable;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.SplitToggleButton;
@@ -1222,6 +1223,32 @@ public class PNEditionPane extends JPanel {
 	/** what stands above the table of a node below a number, or null (issue #2804) */
 	private JComponent tableHeader;
 
+	/** Scrolls the table that is shown to a column, and selects it. @param index its number in the node's table, from 0 */
+	void showColumn(int index) {
+		IGUIPotentialTable shown = getTable();
+		if (shown == null || shown.getTable() == null) {
+			return;
+		}
+		int column = index + 1; // the names of the states come first
+		if (shown instanceof PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) {
+			PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl pages
+					= (PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl) shown;
+			int states = getTableOwner().getStatesSize();
+			int page = index * states / pages.getPageSize() * pages.getPageSize();
+			if (page != pages.getCurrentPageCell()) {
+				pages.setCurrentPageCell(page);
+			}
+			column = (index * states - page) / states + 1;
+		}
+		JTable cells = shown.getTable();
+		int seen = cells.convertColumnIndexToView(column);
+		if (seen < 0 || seen >= cells.getColumnCount() || cells.getRowCount() == 0) {
+			return;
+		}
+		cells.changeSelection(0, seen, false, false); // it scrolls there too
+		cells.requestFocusInWindow();
+	}
+
 	public JPanel getCPTPane() {
 		final JPanel pane = new JPanel(new BorderLayout());
 		// Only add the combo box with table functions for nodes with
@@ -1420,6 +1447,15 @@ public class PNEditionPane extends JPanel {
 		statusOffer.setVisible(false); // it belonged to the text before
 		if (statusLine != null) {
 			statusLine.say(status);
+		}
+		explainStatus(null); // what it said about the text before
+	}
+
+	/** @param explanation what the tooltip says about the status, until the next one; null for nothing */
+	void explainStatus(String explanation) {
+		this.status.setToolTipText(explanation);
+		if (statusLine != null) {
+			statusLine.explain(explanation);
 		}
 	}
 

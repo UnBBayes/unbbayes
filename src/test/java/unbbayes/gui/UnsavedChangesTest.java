@@ -702,7 +702,7 @@ public class UnsavedChangesTest {
 		onEdt(() -> {
 			unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable) ((unbbayes.prs.bn.ProbabilisticNode) window
 					.getNet().getNodeAt(0)).getProbabilityFunction();
-			table.setValue(0, 0.123f); // its column no longer adds up to 1, so compiling scales it
+			table.setValue(0, table.getValue(0) + 0.0008f); // its column is a little off 1, so compiling scales it
 			window.setCompiling(true);
 			new unbbayes.prs.bn.JunctionTreeAlgorithm((ProbabilisticNetwork) window.getNet()).run();
 			window.setCompiling(false);

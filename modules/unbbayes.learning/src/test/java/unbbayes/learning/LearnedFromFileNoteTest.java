@@ -212,17 +212,19 @@ public class LearnedFromFileNoteTest {
 		assertEquals(3, net.getNodeCount());
 	}
 
-	/** The rows before the one that fails are in the tables already, so the network needs the note. */
+	/** The tables change only after the last row, so a run that stops leaves the network as it was, without a note (#4238). */
 	@Test
-	public void aRunThatStopsHalfwayWritesTheNote() throws Exception {
+	public void aRunThatStopsHalfwayChangesNothing() throws Exception {
 		ProbabilisticNetwork net = kindWithTwoClues();
-		stops(net, "Kind,Clue,Alarm\nzzz,0.9,0.2\na,0.1,0.7\n");
-		assertEquals("no table changed yet", 0.5f, ((ProbabilisticNode) net.getNode("Clue")).getProbabilityFunction().getValue(0), 0);
-		assertNull(net.getProperty(LearnedFromFileNote.PROPERTY));
-
-		stops(net, "Kind,Clue,Alarm\na,0.1,0.2\nzzz,0.9,0.7\n");
-		assertTrue(((ProbabilisticNode) net.getNode("Clue")).getProbabilityFunction().getValue(0) > 0.6f);
-		assertEquals(Arrays.<Object>asList("Kind", "Clue", "Alarm"), columns(net));
+		for (String data : new String[] { "Kind,Clue,Alarm\nzzz,0.9,0.2\na,0.1,0.7\n", "Kind,Clue,Alarm\na,0.1,0.2\nzzz,0.9,0.7\n" }) {
+			stops(net, data);
+			for (Node node : net.getNodes()) {
+				for (float value : ((ProbabilisticNode) node).getProbabilityFunction().getValues()) {
+					assertEquals(node.getName(), 0.5f, value, 0);
+				}
+			}
+			assertNull(net.getProperty(LearnedFromFileNote.PROPERTY));
+		}
 	}
 
 	private static void stops(ProbabilisticNetwork net, String data) {

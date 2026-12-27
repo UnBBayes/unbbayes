@@ -61,6 +61,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.UnBBayesModule;
@@ -192,6 +193,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 
 		graphPane = new GraphPane(controller, graphViewport);
+		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
 				: new JScrollPane(graphViewport);
@@ -469,6 +471,27 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			pnEditionPane.setStatus(status);
 		}
 		this.status.setText(status);
+		this.status.setToolTipText(null); // the explanation of the text before
+	}
+
+	/**
+	 * Shows a text in the status line, with an explanation. The text goes through {@link #setStatus(String)}, because some
+	 * windows, as that of an MTheory, override it to write to a line of their own.
+	 *
+	 * @param explanation what the tooltip says about the text, until the next text; null for nothing
+	 */
+	public void setStatus(String status, String explanation) {
+		setStatus(status);
+		if (explanation == null) {
+			return;
+		}
+		if (pnCompilationPane != null) {
+			pnCompilationPane.explainStatus(explanation);
+		}
+		if (pnEditionPane != null) {
+			pnEditionPane.explainStatus(explanation);
+		}
+		this.status.setToolTipText(explanation); // the other pane gets it when it is shown
 	}
 
 	/**
@@ -485,6 +508,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			rememberEditDividerLocation();
 			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
 			pnCompilationPane.setStatus(status.getText());
+			pnCompilationPane.explainStatus(status.getToolTipText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
 			pnCompilationPane.getEvidenceTree().expandRow(0);
 			pnCompilationPane.getEvidenceTree().setRootVisible(false);
@@ -597,6 +621,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
 			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
+			pnEditionPane.explainStatus(status.getToolTipText());
 
 			bCompiled = false;
 
@@ -743,6 +768,33 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 		this.compiling = compiling;
 		closeToInput(compiling);
+		if (!compiling && afterCompiling != null) {
+			SwingUtilities.invokeLater(afterCompiling);
+			afterCompiling = null;
+		}
+	}
+
+	/** what to do when the compilation has ended, or null */
+	private transient Runnable afterCompiling;
+
+	/**
+	 * Tells the user which table keeps the network from being compiled, and offers to make its columns add up to 1 (#4250). It
+	 * comes when the window is open to input again. Call on the event dispatch thread.
+	 */
+	public void tablesRefused(TablesRefusedException refused) {
+		Runnable ask = () -> refusedTables.ask(refused);
+		if (compiling) {
+			afterCompiling = ask;
+		} else {
+			SwingUtilities.invokeLater(ask);
+		}
+	}
+
+	private transient RefusedTables refusedTables = new RefusedTables(this);
+
+	/** @return what the user is told when a table is refused */
+	RefusedTables getRefusedTables() {
+		return refusedTables;
 	}
 
 	/** Takes the mouse and the keyboard away from this window and refuses to close it, or ends that. */
@@ -864,6 +916,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			return;
 		}
 		Debug.println(getClass(), "Refused to close " + getTitle() + " while it compiles");
+		if (updating) {
+			SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, resource.getString("closeWhileUpdatingMessage"),
+					resource.getString("closeWhileUpdatingTitle"), JOptionPane.WARNING_MESSAGE));
+			throw new PropertyVetoException(resource.getString("closeWhileUpdatingMessage"), evt);
+		}
 		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				showCloseWhileCompilingMessage(NetworkWindow.this,

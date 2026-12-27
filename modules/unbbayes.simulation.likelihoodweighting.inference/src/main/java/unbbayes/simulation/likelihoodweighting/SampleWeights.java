@@ -1,12 +1,18 @@
 package unbbayes.simulation.likelihoodweighting;
 
+import java.text.MessageFormat;
+import java.text.NumberFormat;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.PluginTexts;
+import unbbayes.util.extension.bn.inference.StatusNotice;
 
 /**
  * What the likelihood weighting algorithms do when no sample agrees with the evidence (#4153). Every sample then has the
@@ -52,6 +58,54 @@ public final class SampleWeights {
 	public static IllegalStateException refusal() {
 		return new IllegalStateException(PluginTexts.text(SampleWeights.class.getClassLoader(), PLUGIN, "noSampleAgrees", "message",
 				"No sample agrees with the evidence.", ResourceController.newInstance().getDefaultLocale()));
+	}
+
+	/**
+	 * @param sampler after a sampling with this time limit
+	 * @param limitMillis the time limit
+	 * @param startMillis when the sampling started
+	 * @return whether the time limit ended it. A sampler that can't say so is asked for the time it took
+	 */
+	public static boolean isTimeLimitReached(ILikelihoodWeightingSampling sampler, long limitMillis, long startMillis) {
+		return sampler instanceof MatrixMonteCarloSampling ? ((MatrixMonteCarloSampling) sampler).isTimeLimitReached()
+				: System.currentTimeMillis() - startMillis > limitMillis;
+	}
+
+	/**
+	 * @param isTimeOver true if the time limit ended the sampling, false if a listener of the sampler did
+	 * @param limitMillis the time limit
+	 * @param drawn how many samples were drawn
+	 * @param asked how many samples were asked for
+	 * @return what tells the user, in the language of UnBBayes, that the sampling ended early (#4259); null if all samples were
+	 *         drawn
+	 */
+	public static StatusNotice stoppedEarly(boolean isTimeOver, long limitMillis, long drawn, long asked) {
+		if (drawn >= asked) {
+			return null;
+		}
+		String text = isTimeOver
+				? text("stoppedAtLimit", "Sampling stopped after {0} seconds, with {1} of {2} samples", seconds(limitMillis), drawn, asked)
+				: text("stoppedEarly", "Sampling stopped early, with {0} of {1} samples", drawn, asked);
+		return new StatusNotice(text, text("stoppedExplanation",
+				"The numbers come from these samples, so they are less exact than you asked for."));
+	}
+
+	/** @return what tells the user, in the language of UnBBayes, that the time was over before there was a sample (#4259) */
+	public static IllegalStateException noSampleInTime(long limitMillis) {
+		return new IllegalStateException(text("noSampleInTime", "The time limit of {0} seconds was over before the first sample was "
+				+ "complete, so there is no answer. Use another algorithm, such as the junction tree.", seconds(limitMillis)));
+	}
+
+	private static double seconds(long millis) {
+		return millis / 1000.0;
+	}
+
+	/** @param numbers for the places in the text, with the separators of the language of UnBBayes */
+	private static String text(String key, String fallback, Number... numbers) {
+		Locale locale = ResourceController.newInstance().getDefaultLocale();
+		String pattern = PluginTexts.text(SampleWeights.class.getClassLoader(), PLUGIN, key, "message", fallback, locale);
+		Object[] written = Arrays.stream(numbers).map(NumberFormat.getInstance(locale)::format).toArray();
+		return new MessageFormat(pattern, locale).format(written);
 	}
 
 	/**

@@ -78,7 +78,7 @@ public class StatusLine extends JPanel {
 	private static final String HTML_DISABLE = "html.disable";
 
 	private final ResourceBundle resource;
-	private final JLabel text = new CutLabel();
+	private final CutLabel text = new CutLabel();
 	private final JButton warningCount = new JButton() {
 		private static final long serialVersionUID = 1L;
 
@@ -267,6 +267,7 @@ public class StatusLine extends JPanel {
 	public void setText(String message) {
 		String before = getText();
 		takeActionAway();
+		explain(null);
 		// a blank keeps the line's height
 		text.setText(message == null || message.isEmpty() ? " " : message);
 		// fires a change of the accessible name, which is how a screen reader learns of it; the same text again, such
@@ -276,6 +277,16 @@ public class StatusLine extends JPanel {
 			accessible.setAccessibleName(null);
 		}
 		accessible.setAccessibleName(getText());
+	}
+
+	/**
+	 * Explains the text in its tooltip, until the next text.
+	 *
+	 * @param explanation one or two sentences; null for none
+	 */
+	public void explain(String explanation) {
+		text.setExplanation(explanation);
+		text.getAccessibleContext().setAccessibleDescription(explanation);
 	}
 
 	/** @return the text, or an empty one */

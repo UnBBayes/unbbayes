@@ -134,6 +134,9 @@ can still happen. It is very unlikely indeed:
 |---|---|
 | The LPE and X = yes | 0.00000735 % |
 
+If your findings can't all be true, such as tuberculosis with `E = no`, there is no explanation. A message says so, and the
+nodes show their probabilities without any findings until you change one.
+
 ## Known issues
 
 - [#3183](https://github.com/UnBBayes/unbbayes/issues/3183): with the plug-in installed, saving a `.net` file asks which of two

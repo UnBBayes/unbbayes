@@ -24,6 +24,7 @@ public class LPEResources extends ListResourceBundle {
 		{"mapAlgorithmDescription", "Most Probable Explanation with Junction Tree"},
 		{"entropyArcExplanationName", "Entropy-based arc explanation ({0})"},
 		{"bayesFactorArcExplanationName", "Bayes factor arc explanation ({0})"},
+		{"bayesFactorUncertainFinding", "The Bayes factor can''t be calculated with an uncertain finding ({0}). Enter a state instead, or choose another algorithm."},
 		{"mapSelectNodes", "Select the nodes to consider:"},
 		{"mapIgnoreEvidence", "Ignore evidence in unselected nodes."},
 		{"lpeLabel", "LPE"},

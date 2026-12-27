@@ -655,7 +655,40 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * @param g where to paint
 	 */
 	public void paintAtActualSize(Graphics g) {
-		paintScaled(g, 1.0);
+		boolean before = paintingAtActualSize;
+		paintingAtActualSize = true;
+		try {
+			paintScaled(g, 1.0);
+		} finally {
+			paintingAtActualSize = before;
+		}
+	}
+
+	/** True inside {@link #paintAtActualSize(Graphics)}: the network goes to a printer or a file, not to the screen. */
+	private boolean paintingAtActualSize = false;
+
+	/** Whether the arcs of the selected nodes are blue on the screen, see {@link #setSelectedArcsShown(boolean)}. */
+	private boolean selectedArcsShown = false;
+
+	/**
+	 * Shows the arcs of the selected nodes in the accent colour (#2985). Only the screen has them: a printed page and a saved
+	 * picture keep the arcs' own colours, and nothing in the network changes. Off unless a window switches it on.
+	 *
+	 * @param shown whether to show them
+	 */
+	public void setSelectedArcsShown(boolean shown) {
+		this.selectedArcsShown = shown;
+		repaint();
+	}
+
+	/** @return whether the arcs of the selected nodes are shown, see {@link #setSelectedArcsShown(boolean)} */
+	public boolean isSelectedArcsShown() {
+		return selectedArcsShown;
+	}
+
+	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
+	boolean isPaintingSelectedArcs() {
+		return selectedArcsShown && !paintingAtActualSize && !isGridSuppressed() && !isPaintingForPrint();
 	}
 
 	/** The scale the canvas is being painted at, see {@link #paintGrid(Graphics)}. */

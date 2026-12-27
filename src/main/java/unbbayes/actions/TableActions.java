@@ -692,7 +692,7 @@ public final class TableActions {
 					for (int s = 0; s < values[r].length; s++) {
 						values[r][s] /= sum;
 					}
-				} else if (Math.abs(sum - 1) > CptLayout.SUM_TOLERANCE) {
+				} else if (!layout.addsUpTo1(sum)) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							layout.describeRow(r) + " sums to " + NetworkSession.round(sum) + ", not 1",
 							"Fix the numbers, or pass normalize: true to divide each row by its sum.");

@@ -117,6 +117,19 @@ outros nós como a amostragem lógica e dá a cada caso um *peso*, a probabilida
 sorteados para os seus pais. Um caso com `E = yes` recebe peso 0,98, porque `P(X = yes | E = yes) = 0,98`; um
 caso com `E = no` recebe 0,05. A estimativa de uma probabilidade é a parcela ponderada dos casos.
 
+A evidência também pode dizer que um nó **não** está em um estado: segure **Ctrl** (**⌘** no Mac) e dê um duplo clique no
+estado. Esse nó é sorteado entre os outros estados, e o peso é a soma das probabilidades deles. Por exemplo, se X não é
+`yes`, a probabilidade de L ser `yes` é de apenas 0,12 %.
+
+A **evidência incerta** dá um número a cada estado, em vez de escolher um. O nó é então sorteado em proporção às suas
+probabilidades vezes esses números, e o peso é a soma dos produtos. Se os números dependem de outros nós, use a ponderação
+pela verossimilhança ou a árvore de junção: a amostragem de Gibbs recusa essa evidência com uma mensagem.
+
+!!! warning "UnBBayes 4: números errados para esses dois tipos de evidência"
+    Até o UnBBayes 4.54.0, a ponderação pela verossimilhança e a amostragem de Gibbs tomavam "não `yes`" por "`yes`", e a
+    evidência incerta pelo primeiro estado, sem aviso ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): com "X não é
+    `yes`", L fica em `yes` com cerca de 49 %. Para essa evidência, use a árvore de junção nessas versões.
+
 1. Abra `asia.net` (**Arquivo > Abrir...**, *File > Open...*).
 2. Clique no botão **Opções Globais** (*Global Option*, a engrenagem na barra de ferramentas do editor). Na aba
    **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Ponderação pela verossimilhança**
@@ -148,6 +161,14 @@ A probabilidade de `yes` de cada nó dado `X = yes`:
 **Tolerância: 1,5 ponto.** Nas 200 execuções a maior diferença foi de 1,13 ponto. Os pesos deixam a estimativa
 mais ruidosa do que 100.000 casos sem peso deixariam, porque poucos casos pesados contam mais que muitos leves;
 quanto mais rara a evidência, mais ruído.
+
+A amostragem para depois de 60 segundos, mesmo que faltem amostras. A linha de status então avisa, por exemplo *A amostragem
+parou depois de 60 segundos. Amostras: 1.234.567 de 3.000.000*, e os números vêm das amostras que foram sorteadas.
+
+!!! warning "UnBBayes 4: números errados depois de 60 segundos"
+    Até o UnBBayes 4.54.0, as amostras que não foram sorteadas a tempo contavam como casos com todos os nós no primeiro
+    estado. Os números saíam errados, sem aviso ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Se **Compilar
+    rede bayesiana** ou **Propagar as evidências** levar 60 segundos ou mais nessas versões, escolha uma amostra menor.
 
 ## 3. Amostragem de Gibbs
 
