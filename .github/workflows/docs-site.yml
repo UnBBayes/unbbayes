@@ -77,6 +77,15 @@ jobs:
       - name: Compose the site from the manifest
         run: python3 tools/mkdocs/compose_site.py --out "$RUNNER_TEMP/composed"
 
+      # The plug-in manager of UnBBayes 5 reads this file at https://unbbayes.org/unbbayes/plugins.json (#4065). Programs
+      # that people have installed ask for it for years: the address never changes. Until the first list is on main,
+      # there is none. The pull request that changes the list compares it with the published ZIPs (checks.yml).
+      - name: Add the published list of plug-ins
+        run: |
+          if [ -f plugin-pages/published.json ]; then
+            cp plugin-pages/published.json "$RUNNER_TEMP/composed/docs/plugins.json"
+          fi
+
       - name: Build (strict)
         working-directory: ${{ runner.temp }}/composed
         env:

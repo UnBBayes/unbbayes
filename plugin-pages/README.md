@@ -73,3 +73,36 @@ The published list also brings newer texts to an older UnBBayes, which may be ye
 `python3 tools/checks/plugin_pages.py --all` (Python 3.11 or later) says what is missing or not in this form. It runs on every pull
 request. A plug-in without a folder is in [`missing.txt`](missing.txt), and that list only gets shorter: **take the plug-in out when
 you add its folder.** A new plug-in comes with its texts.
+
+## The published list
+
+**UnBBayes 5 reads the list at `https://unbbayes.org/unbbayes/plugins.json`.** Installed programs ask there for years, so this address
+never changes. A later format stays at the same address: an UnBBayes that doesn't know its number says that it is too old.
+
+`tools/release/plugin_list.py make` writes the list, `published.json`. **Nobody edits it by hand.** It has:
+
+| Field | What it says |
+|---|---|
+| `format` | `1`, the list's form. New fields don't change it: UnBBayes leaves out what it doesn't know |
+| `plugins` | For each plug-in, under the name of its ZIP, its texts from `page.json`, and `versions`, newest first |
+
+Each version comes from its published ZIP:
+
+| Field | What it says |
+|---|---|
+| `version`, `file`, `size`, `sha256` | The ZIP: its version, address, bytes and SHA-256 |
+| `unbbayes` | The UnBBayes it asks for: `from` a version, and with `sameMajor` only up to the next major version |
+| `contains` | The plug-ins in the ZIP, id and version. An id can differ from the ZIP's name, and a ZIP can have several |
+| `needs` | The plug-ins it needs, by id, each perhaps with `from` and `sameMajor`. What needs a plug-in is this, read the other way round |
+| `whatsNew` | The sentences of `whats-new/<version>.json`, if there are any |
+
+**All versions for UnBBayes 5 or newer are in it.** When the newest asks for 5.1, UnBBayes 5.0 still finds the one before. A plug-in without
+such a version is there with its texts only.
+
+**Who publishes it, and when:**
+
+1. After plug-ins are released, whoever released them runs `make` and opens a pull request with the new `published.json`. The `checks`
+   job reads the published ZIPs again and fails if the list says something else.
+2. After the merge, the *Docs site* workflow puts it at the address. It runs after every published release, or by hand.
+
+**The first list comes with the plug-ins for 5.0, on Rommel's go.** Until then `published.json` isn't in this folder, and nothing is at the address.
