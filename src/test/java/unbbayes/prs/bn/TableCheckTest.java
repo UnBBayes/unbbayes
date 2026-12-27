@@ -19,7 +19,10 @@ import org.junit.Test;
 
 import unbbayes.actions.ActionException;
 import unbbayes.actions.NetworkSession;
+import unbbayes.io.BaseIO;
+import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TableCheck.Kind;
@@ -166,16 +169,30 @@ public class TableCheckTest {
 		new NetworkSession(wet(0.9f, 0.0995f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f), new UndoManager(), null).compile();
 	}
 
-	/** The file has the numbers that were typed. */
+	/** Every format keeps the numbers that were typed, also after they were refused. */
 	@Test
 	public void aFileKeepsThem() throws Exception {
-		ProbabilisticNetwork net = wet(0.9f, 0.9f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f);
-		refused(net);
-		File file = File.createTempFile("wet", ".net");
+		for (boolean compiled : new boolean[] { false, true }) {
+			assertSaved(new NetIO(), ".net", compiled);
+			assertSaved(new DneIO(), ".dne", compiled);
+			assertSaved(new XMLBIFIO(), ".xml", compiled);
+		}
+	}
+
+	private static void assertSaved(BaseIO io, String extension, boolean compiled) throws Exception {
+		ProbabilisticNetwork net = wet(0.9f, 0.9f, 0.5f, 0.5f, 0.25f, 0.25f, 0.5f, 0.5f);
+		if (compiled) {
+			refused(net);
+		}
+		File file = File.createTempFile("wet", extension);
 		try {
-			new NetIO().save(file, net);
-			String text = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8");
-			assertTrue(text, text.replaceAll("\\s+", " ").contains("0.9 0.9"));
+			io.save(file, net);
+			String text = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8").replaceAll("[\\s,()]+", " ");
+			if (!".xml".equals(extension)) { // it has an element for each cell
+				assertTrue(extension + "\n" + text, text.contains("0.9 0.9"));
+				assertTrue(extension + "\n" + text, text.contains("0.25 0.25"));
+			}
+			assertArrayEquals(extension, table(net, "Wet"), table((ProbabilisticNetwork) io.load(file), "Wet"), 0f);
 		} finally {
 			file.delete();
 		}

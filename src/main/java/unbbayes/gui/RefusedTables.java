@@ -65,12 +65,12 @@ class RefusedTables {
 		List<String> buttons = refused.canBeScaled()
 				? Arrays.asList(resource.getString("refusedShow"), resource.getString(columns == 1 ? "refusedScaleOne" : "refusedScaleMany"))
 				: Arrays.asList(resource.getString("refusedShow"));
-		int answer = question.ask(window, refused.getTitle(), message(text), text.replace(BOLD, "").replace(PLAIN, ""), buttons);
+		int answer = question.ask(window, refused.getTitle(), message(refused.getTitle(), text), text.replace(BOLD, "").replace(PLAIN, ""), buttons);
 		if (answer == 0) {
 			window.getGraphPane().selectAndShow(refused.getNamed().getNode());
 			window.getNetWindowEdition().showColumn(refused.getNamed().getIndex());
 		} else if (answer == 1) {
-			window.getGraphPane().makeColumnsAddUpTo1(refused.getNodes());
+			window.getGraphPane().makeColumnsAddUpTo1(refused.getColumns());
 			window.getNetWindowEdition().getBtnCompile().doClick();
 		}
 	}
@@ -85,29 +85,35 @@ class RefusedTables {
 
 	private String secondParagraph(TablesRefusedException refused) {
 		if (!refused.canBeScaled()) {
-			return resource.getString("refusedOnlyCorrect");
+			return resource.getString(refused.getColumns().size() == 1 ? "refusedOnlyCorrect"
+					: refused.getNodes().size() == 1 ? "refusedOnlyCorrectMany" : "refusedOnlyCorrectTables");
 		}
 		int zeros = 0;
 		for (TableCheck.Column column : refused.getColumns()) {
 			zeros += column.getKind() == TableCheck.Kind.ZEROS ? 1 : 0;
 		}
 		int columns = refused.getColumns().size();
-		StringBuilder ret = new StringBuilder(resource.getString("refusedCorrect"));
-		if (zeros < columns) {
-			ret.append(' ').append(resource.getString(columns == 1 ? "refusedDivideOne" : "refusedDivideMany"));
+		if (zeros == columns) {
+			return resource.getString("refusedAllZeros");
 		}
+		StringBuilder ret = new StringBuilder(resource.getString("refusedCorrect"));
+		ret.append(' ').append(resource.getString(columns == 1 ? "refusedDivideOne" : "refusedDivideMany"));
 		if (zeros > 0) {
 			ret.append(' ').append(resource.getString("refusedZeros"));
 		}
 		return ret.append(' ').append(resource.getString("refusedUndo")).toString();
 	}
 
-	private static JComponent message(String text) {
+	/** The title stands in the message too, because it is easy to miss in the title bar. */
+	private static JComponent message(String title, String text) {
 		JTextPane ret = new JTextPane();
 		StyledDocument document = ret.getStyledDocument();
 		SimpleAttributeSet bold = new SimpleAttributeSet();
 		StyleConstants.setBold(bold, true);
+		SimpleAttributeSet heading = new SimpleAttributeSet(bold);
+		StyleConstants.setFontSize(heading, ret.getFont().getSize() + 3);
 		try {
+			document.insertString(0, title + "\n\n", heading);
 			for (String part : text.split(BOLD)) {
 				int end = part.indexOf(PLAIN);
 				document.insertString(document.getLength(), part.substring(0, Math.max(end, 0)), bold);

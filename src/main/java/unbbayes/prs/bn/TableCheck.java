@@ -78,6 +78,20 @@ public final class TableCheck {
 			return sum;
 		}
 
+		/**
+		 * Divides the numbers of this column by their sum, or gives each state the same probability if they are zeros.
+		 * @throws IllegalStateException if one of them isn't a probability: only the user knows the right number
+		 */
+		public void makeAddUpTo1() {
+			if (!kind.canBeScaled()) {
+				throw new IllegalStateException(kind.toString());
+			}
+			int states = node.getStatesSize();
+			for (int i = index * states; i < (index + 1) * states; i++) {
+				table.setValue(i, kind == Kind.ZEROS ? 1f / states : (float) (table.getValue(i) / sum));
+			}
+		}
+
 		/** @return the state of each parent in this column, such as "Rain = yes, Sprinkler = no"; empty if the node has no parents */
 		public String getParentStates() {
 			StringBuilder ret = new StringBuilder();

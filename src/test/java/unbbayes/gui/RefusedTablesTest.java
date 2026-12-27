@@ -126,6 +126,39 @@ public class RefusedTablesTest {
 		assertTrue(message, message.startsWith("Rede não compilada: uma coluna não soma 1\nNa tabela de Wet, a coluna Rain = no soma 1,8.\n\n"));
 	}
 
+	private String secondParagraph() {
+		String text = messages.remove(0).split("\n\n")[1];
+		return text.substring(0, text.indexOf('\n'));
+	}
+
+	@Test
+	public void wordsForOneColumnAndForSeveral() throws Throwable {
+		values(wet, 0f, 0f, 0f, 0f);
+		compile();
+		assertEquals("Type the numbers in the table. Or UnBBayes can give every state the same probability. Undo brings the zeros back.",
+				secondParagraph());
+		values(wet, 0.9f, 0.1f, 1.2f, -0.2f);
+		press();
+		assertEquals("Correct it in the table.", secondParagraph());
+		values(rain, 0.4f, 0.4f);
+		press();
+		assertEquals("Correct the numbers in the tables.", secondParagraph());
+	}
+
+	@Test
+	public void onlyTheMarkedColumnsChange() throws Throwable {
+		values(wet, 0.9f, 0.0995f, 0.9f, 0.9f);
+		compile();
+		EdtTestSupport.runOnEdt(() -> {
+			try {
+				new unbbayes.prs.bn.JunctionTreeAlgorithm(net).run();
+			} catch (unbbayes.prs.bn.TablesRefusedException e) {
+				window.getGraphPane().makeColumnsAddUpTo1(e.getColumns());
+			}
+			assertArrayEquals(new float[] {0.9f, 0.0995f, 0.5f, 0.5f}, values(wet), 0f);
+		});
+	}
+
 	@Test
 	public void theColumnIsShown() throws Throwable {
 		answer = 0;
@@ -166,7 +199,7 @@ public class RefusedTablesTest {
 		compile();
 		assertEquals(Arrays.asList("Not compiled: a table needs correcting\n"
 				+ "In the table of Wet, the column Rain = no has a negative number. In all, 2 columns in this table are marked.\n\n"
-				+ "Correct it in the table.\n[Show the table]"), messages);
+				+ "Correct the numbers in the table.\n[Show the table]"), messages);
 		assertArrayEquals(new float[] {0.9f, 0.9f, 1.2f, -0.2f}, values(wet), 0f);
 	}
 }
