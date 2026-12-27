@@ -71,6 +71,8 @@ def read_zip(name: str, version: str, data: bytes, first_core: str = FIRST_CORE)
         plugin, least = needed.get("plugin-id"), needed.get("plugin-version")
         if plugin in contains:
             continue
+        if needed.get("optional", "false") not in ("false", "no"):
+            raise Problem(f"{where}: {plugin} is optional, which the list can't say")
         match = needed.get("match", "compatible")
         if match not in SAME_MAJOR:
             raise Problem(f"{where}: needs {plugin} with match={match!r}, which the list can't say")
@@ -86,6 +88,14 @@ def stricter(one: dict, other: dict) -> dict:
         return one or other
     newest = max(one["from"], other["from"], key=check_published.number)
     return {"from": newest, "sameMajor": one["sameMajor"] or other["sameMajor"]}
+
+
+def fits(version: str, need: dict) -> bool:
+    """Whether this version of a needed plug-in is one that the need allows; {} allows every version."""
+    if not need:
+        return True
+    has, least = check_published.number(version), check_published.number(need["from"])
+    return has >= least and (has[0] == least[0] or not need["sameMajor"])
 
 
 def download(url: str) -> bytes:
@@ -128,21 +138,30 @@ def make(root: Path, found: dict, first_core: str = FIRST_CORE, get=download, co
         folder = root / "plugin-pages" / name
         if not (folder / "page.json").is_file():
             raise Problem(f"plugin-pages/{name}/page.json isn't there: every plug-in needs its texts first")
-        page = json.loads((folder / "page.json").read_text(encoding="utf-8"))
-        page.pop("format")  # the list has its own
+        page = json.loads((folder / "page.json").read_text(encoding="utf-8"))  # with its own format: that of its texts
         entry = {**page, "versions": versions(name, found.get(name, {}), first_core, get)}
         for version in entry["versions"]:
             news = folder / "whats-new" / f"{version['version']}.json"
             if news.is_file():
                 version["whatsNew"] = json.loads(news.read_text(encoding="utf-8"))
         plugins[name] = entry
-    known = {plugin for entry in plugins.values() for version in entry["versions"] for plugin in version["contains"]}
-    known |= core_plugins if core_plugins is not None else own_plugins(root)
+    listed: dict[str, set[str]] = {}
+    for entry in plugins.values():
+        for version in entry["versions"]:
+            for plugin, number in version["contains"].items():
+                listed.setdefault(plugin, set()).add(number)
+    own = core_plugins if core_plugins is not None else own_plugins(root)
     for name, entry in plugins.items():
         for version in entry["versions"]:
-            for needed in version["needs"]:
-                if needed not in known:
+            for needed, need in version["needs"].items():
+                if needed in own:
+                    continue
+                if needed not in listed:
                     raise Problem(f"{name} {version['version']} needs {needed}, which is neither in the list nor in UnBBayes")
+                if not any(fits(number, need) for number in listed[needed]):
+                    raise Problem(f"{name} {version['version']} needs {needed} {need['from']} or newer"
+                                  f"{' with the same first number' if need['sameMajor'] else ''}, but the list has only "
+                                  f"{', '.join(sorted(listed[needed], key=check_published.number))}")
     return {"format": FORMAT, "plugins": plugins}
 
 

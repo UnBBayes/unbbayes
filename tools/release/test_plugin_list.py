@@ -61,7 +61,7 @@ class PluginListTest(unittest.TestCase):
         self.write("plugin-pages/b.zip/whats-new/2.0.0.json", '{"en": ["New."], "pt": ["Novo."]}')
         made = self.make()
         self.assertEqual(made["format"], 1)
-        self.assertEqual(made["plugins"]["b.zip"], {"name": {"en": "b.zip", "pt": "b.zip"}, "versions": [{
+        self.assertEqual(made["plugins"]["b.zip"], {"format": 1, "name": {"en": "b.zip", "pt": "b.zip"}, "versions": [{
             "version": "2.0.0", "unbbayes": {"from": "5.0.0", "sameMajor": True},
             "contains": {"b.id": "2.0.0", "b.part": "0.1"},
             "needs": {"a.id": {"from": "1.9.0", "sameMajor": False}, "unbbayes.io.NetIO": {}},
@@ -79,12 +79,31 @@ class PluginListTest(unittest.TestCase):
         self.assertEqual(plugins["b.zip"]["versions"], [])
 
     def test_two_folders_that_need_the_same_plug_in(self):
-        self.publish("a.zip", "2.0.0", dist(("a.id", "2.0.0", CORE5)))
+        self.publish("a.zip", "1.10.0", dist(("a.id", "1.10.0", CORE5)))
         self.publish("b.zip", "2.0.0", dist(
             ("b.id", "2.0.0", CORE5 + '<import plugin-id="a.id" plugin-version="1.9.0"/>'),
             ("b.part", "1", CORE5 + '<import plugin-id="a.id" plugin-version="1.10.0" match="greater-or-equal"/>')))
         self.assertEqual(self.make()["plugins"]["b.zip"]["versions"][0]["needs"],
                          {"a.id": {"from": "1.10.0", "sameMajor": True}})
+
+    def test_the_texts_keep_their_own_format(self):
+        self.write("plugin-pages/a.zip/page.json", '{"format": 2, "name": {"en": "A", "pt": "A"}}')
+        made = self.make()
+        self.assertEqual((made["format"], made["plugins"]["a.zip"]["format"], made["plugins"]["b.zip"]["format"]), (1, 2, 1))
+
+    def test_a_needed_version_that_is_not_published(self):
+        for version in ("2.0.0", "3.1.0"):
+            self.publish("a.zip", version, dist(("a.id", version, CORE5)))
+        for least, match, there in (("2.0.0", "", True), ("3.0.0", "", True), ("2.5.0", ' match="greater-or-equal"', True),
+                                    ("2.5.0", "", False), ("1.0.0", "", False), ("4.0.0", ' match="greater-or-equal"', False)):
+            with self.subTest(least + match):
+                self.found.pop("b.zip", None)
+                self.publish("b.zip", "2.0.0", dist(
+                    ("b.id", "2.0.0", CORE5 + f'<import plugin-id="a.id" plugin-version="{least}"{match}/>')))
+                if there:
+                    self.make()
+                else:
+                    self.assertStops("but the list has only 2.0.0, 3.1.0")
 
     def test_a_file_that_is_not_the_published_one(self):
         self.publish("a.zip", "2.0.0", dist(("a.id", "2.0.0", CORE5)))
@@ -108,6 +127,7 @@ class PluginListTest(unittest.TestCase):
     def test_what_a_zip_must_say(self):
         for part, plugin in (("no plug-in in the ZIP has this version", ("a.id", "1.0.0", CORE5)),
                              ("match='exact'", ("a.id", "2.0.0", CORE5 + '<import plugin-id="x" plugin-version="1" match="exact"/>')),
+                             ("x is optional", ("a.id", "2.0.0", CORE5 + '<import plugin-id="x" optional="true"/>')),
                              ("neither in the list nor in UnBBayes", ("a.id", "2.0.0", CORE5 + '<import plugin-id="x"/>'))):
             with self.subTest(part):
                 self.files, self.found = {}, {}

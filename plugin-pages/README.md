@@ -68,7 +68,8 @@ The published list also brings newer texts to an older UnBBayes, which may be ye
 - **A new optional field keeps `format` 1.** UnBBayes leaves out a field that it doesn't know and shows the rest.
 - **A `theme` that UnBBayes doesn't know counts as `tools`, and a `status` that it doesn't know as `experimental`.** That promises less, so nobody expects too much.
 - **`format` goes up only when a field changes its meaning or goes away.** An UnBBayes that doesn't know the new number keeps the
-  texts that it came with.
+  texts that it came with. This is the number in `page.json`; it covers the texts of `whats-new` too. The published list has a number of
+  its own, so new texts never keep an old UnBBayes from finding new versions.
 
 ## Rules for the texts
 
@@ -93,8 +94,8 @@ never changes. A later format stays at the same address: an UnBBayes that doesn'
 
 | Field | What it says |
 |---|---|
-| `format` | `1`, the list's form. New fields don't change it: UnBBayes leaves out what it doesn't know |
-| `plugins` | For each plug-in, under the name of its ZIP, its texts from `page.json`, and `versions`, newest first |
+| `format` | `1`, the form of the list and its versions. New fields don't change it: UnBBayes leaves out what it doesn't know |
+| `plugins` | For each plug-in, under the name of its ZIP, its texts from `page.json` with **their own `format`**, and `versions`, newest first |
 
 Each version comes from its published ZIP:
 
@@ -112,7 +113,8 @@ such a version is there with its texts only.
 **Who publishes it, and when:**
 
 1. After plug-ins are released, whoever released them runs `make` and opens a pull request with the new `published.json`. The `checks`
-   job reads the published ZIPs again and fails if the list says something else.
+   job reads the published ZIPs again and fails if the list says something else. A corrected text reaches people the same way: whoever
+   corrects it runs `make` too. `make` stops if a plug-in needs a version of another one that isn't published.
 2. After the merge, they run the *Docs site* workflow by hand. It puts the list at the address and checks that it arrived.
 
 **The first list comes with the plug-ins for 5.0, on Rommel's go.** Until then `published.json` isn't in this folder, and nothing is at the address.
