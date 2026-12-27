@@ -146,7 +146,7 @@ is rounded to the second; the total is not.
 | **Total** | **24** | **129** | **9** | **79** |
 
 So a practised user needs about 80 s with the terminal commands of step 3, or about 57 s when unzipping
-in a file manager (3 clicks instead of 93 characters), plus the downloads (37 MB: about 6 s at 50 Mbit/s, 30 s at
+in a file manager (3 clicks instead of 93 characters), plus the downloads (36 MB: about 6 s at 50 Mbit/s, 30 s at
 10 Mbit/s). A first-time user needs longer, and how much longer is what a person with a stopwatch has to measure.
 Reading this page from step 1 to the answer (270 words), at 200 words a minute, adds about 1.4 minutes.
 
