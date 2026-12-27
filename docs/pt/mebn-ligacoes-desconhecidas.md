@@ -92,3 +92,4 @@ Uma condição também pode perguntar algo que é verdadeiro ou falso, como `¬ 
 - O **MEDG** (modelos de decisão) ainda dá a resposta antiga, sem mensagem
   ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
 - **Dois algoritmos antigos** param e dizem qual é a ligação: o *Bayes-Ball Algorithm*, que você pode escolher nas opções do MEBN, e o `ExplosiveSSBNGenerator`, que só programas podem usar.
+  O *Bayes-Ball Algorithm* também pode dar uma resposta errada com todas as ligações conhecidas. Um alerta avisa em cada resposta ([#4204](https://github.com/UnBBayes/unbbayes/issues/4204)). Use o *Algoritmo Padrão*.
