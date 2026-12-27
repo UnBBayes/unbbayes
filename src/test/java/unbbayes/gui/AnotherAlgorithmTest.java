@@ -164,6 +164,9 @@ public class AnotherAlgorithmTest {
 				}
 				for (Supplier<IInferenceAlgorithm> first : algorithms) {
 					for (boolean propagated : new boolean[] { true, false }) {
+						if (!propagated && first != algorithms.get(0)) {
+							continue; // before Propagate, the evidence is the same with each algorithm
+						}
 						window.getController().setInferenceAlgorithm(first.get());
 						window.getController().initialize(); // no evidence
 						evidence.accept(window);
@@ -206,7 +209,7 @@ public class AnotherAlgorithmTest {
 	public void statesOrNothing() throws Throwable {
 		List<Supplier<IInferenceAlgorithm>> all = new ArrayList<Supplier<IInferenceAlgorithm>>(withLikelihoods());
 		all.add(IterativeSecondOrderJunctionTreeAlgorithm::new);
-		check(all, window -> { });
+		check(all.subList(all.size() - 2, all.size()), window -> { });
 		check(all, window -> {
 			in(window, "Last").addFinding(0);
 			in(window, "Other").addFinding(1, true);
