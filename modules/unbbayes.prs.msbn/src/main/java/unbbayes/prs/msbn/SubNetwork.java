@@ -202,7 +202,24 @@ public class SubNetwork extends ProbabilisticNetwork {
 			if (elimine(caller)) {				
 				updateArcsAux(caller);
 			}
-		}	
+		} else if (adjacents.isEmpty()) {
+			elimineAll();
+		}
+	}
+
+	/** The only section of its network has no neighbor to eliminate for (#201). */
+	private void elimineAll() {
+		nodeEliminationOrder.clear();
+		ArrayList<Node> all = SetToolkit.clone(copiaNos);
+		while (minimumWeightElimination(all)) {
+			// it inserted arcs, and nodes are left
+		}
+		makeAdjacents();
+	}
+
+	/** @return how many arcs moralization and triangulation have added */
+	int getAddedArcsSize() {
+		return arcosMarkov.size();
 	}
 	
 	/**

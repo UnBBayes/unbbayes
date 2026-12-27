@@ -43,6 +43,7 @@ public class Resources extends GuiResources {
 		// MSBNController: the question before moving to another section, and the compile error title (#514)
 		{"shiftAttentionQuestion", "Shift Attention?"},
 		{"compilationErrorTitle", "Compilation error"},
+		{"decisionInSection", "The node {0} in the section {1} is a decision or a utility. An MSBN can only have probability nodes."},
 
 	};
 	

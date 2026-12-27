@@ -155,6 +155,13 @@ one big network with all the nodes would give.
 
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): the order of the sections depends on the operating
   system.
+- [#4269](https://github.com/UnBBayes/unbbayes/issues/4269): in the window, the probabilities can be wrong once you have entered
+  evidence in two sections. The numbers on this page are right.
+- [#3093](https://github.com/UnBBayes/unbbayes/issues/3093): *Reset beliefs* clears only the open section, and the probabilities
+  are then wrong. Go back to edit mode and compile again instead.
+- A section can't have decisions or utilities: *Compile* names the node and stops.
+- The probabilities were compared with those of the whole network as one on random networks with up to 12 nodes and four sections.
+  Larger ones haven't been checked in this way.
 
 ## Next steps
 
