@@ -34,7 +34,7 @@ A text is always in both languages, side by side: `{"en": "…", "pt": "…"}`.
 | `name` | The name in the list | yes |
 | `sentence` | What it does, in one sentence of at most 110 characters | yes |
 | `goodFor` | What it is good for, and for whom: two to four sentences together, in one or two paragraphs | yes |
-| `where` | Where to find it: `item` is the name to look for, `place` says where that is, such as *in the Tools menu* | yes |
+| `where` | Where to find it. `place` says where it shows, such as *in the Tools menu*. `item` is the name to look for there; leave it out if there is none, as for the Japanese words | yes, with `place` |
 | `experimental` | What *Experimental* means for this plug-in: what works, and what doesn't | if `status` is `experimental` |
 | `tutorial` | The pages of its tutorial, as paths in this repository | if it has one |
 | `alsoNeeds` | Something that UnBBayes can't install, such as a server. `what` is its name, `beforeInstall` the line under **Install**, `howTo` the pages that say how to set it up | no |
@@ -50,6 +50,15 @@ A text is always in both languages, side by side: `{"en": "…", "pt": "…"}`.
 | `models` | Kinds of models | Tipos de modelos |
 | `calculate` | Ways to calculate | Formas de calcular |
 | `tools` | Other tools | Outras ferramentas |
+
+## New fields later
+
+The published list also brings newer texts to an older UnBBayes, which may be years old. So:
+
+- **A new optional field keeps `format` 1.** UnBBayes leaves out a field that it doesn't know and shows the rest.
+- **A `theme` that UnBBayes doesn't know counts as `tools`.**
+- **`format` goes up only when a field changes its meaning or goes away.** An UnBBayes that doesn't know the new number keeps the
+  texts that it came with.
 
 ## Rules for the texts
 
