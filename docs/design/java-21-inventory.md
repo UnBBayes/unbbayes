@@ -35,7 +35,7 @@ and call that Java 21 or 25 breaks, or that a later Java will, with the issue th
 | Felix 2.0.4: SecurityManager, `Policy`, `AccessController` | PR-OWL 2 plug-in | `setSecurityManager` fails on both, but Felix calls it only when `org.osgi.framework.security` is set, and we don't set it | a check that keeps it off | #1437 |
 | OWL API 3.1, Protégé 4.1, HermiT; Caffeine 2.6.1, Guava 22 and jsonld-java with `sun.misc.Unsafe` | PR-OWL 2 modules | tests pass; JDK 25 warns about Caffeine | see [mebn-java-21-25.md](mebn-java-21-25.md) | #1436 |
 | Protégé 3.2 (`JApplet`, `sun.rmi.server.LoaderHandler`), Jena 2.4 | PR-OWL 1 (MEBN) | tests pass; we don't use Protégé's server or applet | replace the PR-OWL 1 stack | #345 |
-| log4j 1.2 | 3 modules, see [below](#log4j-12) | no Java break; end of life | Protégé's copy goes with #1436 | #1382 |
+| log4j 1.2 | only inside Protégé 4.1's own bundle, see [below](#log4j-12) | no Java break; end of life | goes with Protégé 4.1 (#1436) | #1382 |
 | Boxed constructors, `finalize()`, the Motif look and feel | core, data mining, learning, others | all work; all are marked for removal | plain replacements | #3122 |
 | FlatLaf 3.8 (native library), protobuf 4.36.1 (`sun.misc.Unsafe`) | core; PRM 2 | JDK 25 warns about FlatLaf; protobuf was found by the scan only | a manifest line; a newer protobuf | #3123 |
 | Language level: `--release 21` | all poms | core and modules compile with it, with no source change | raise it in 5.0 | #1327 |
@@ -97,17 +97,18 @@ These jars name old calls that UnBBayes doesn't reach, or that still work and ar
 
 ## log4j 1.2
 
-The core is clean since 4.50.0: it bans `log4j:log4j` (#1735). `dependency:tree` on 2026-12-27, after #1382's first part:
+No module depends on log4j 1.x any more (`dependency:tree` on 2026-12-27, #1382). The core is clean since 4.50.0: it bans
+`log4j:log4j` (#1735). Old `org.apache.log4j` calls in the plug-ins go to Log4j 2 through the core's `log4j-1.2-api`, and
+`tools/checks/log4j1.py` keeps log4j 1.x from coming back.
 
-| Version | Modules | Comes from |
-|---|---|---|
-| 1.2.16 | the PR-OWL 2 Protégé plug-in, MEDG, prowl2rl | Protégé 4.1, which loads it as a bundle |
+| Where it came from | Now |
+|---|---|
+| core 4.49.0, which nine modules were built with (1.2.17) | they are built with a core from 4.50.0 on |
+| commons-logging 1.1, in two modules (1.2.12) | removed: they didn't use it |
+| the PR-OWL 2 Protégé plug-in's own dependency, also for MEDG and prowl2rl (1.2.16) | removed: Protégé 4.1 gets the package from the core |
 
-Until then, nine modules got 1.2.17 from core 4.49.0, and two got 1.2.12 from commons-logging 1.1. They are built with core
-4.53.0 now, or do without commons-logging, which they didn't use. Old `org.apache.log4j` calls in the plug-ins go to Log4j 2
-through the core's `log4j-1.2-api`. `tools/checks/log4j1.py` keeps log4j 1.x from coming back.
-
-Of the plug-in zips, only the Protégé plug-in and prowl2rl ship it. prowl2rl also has `slf4j-log4j12`.
+**One copy is left:** Protégé 4.1's bundle `org.protege.common.jar` has log4j 1.2.14 inside. Nothing loads it:
+in UnBBayes, all of Protégé's bundles get the package from the core. It goes with Protégé 4.1 (#1436).
 
 ## The old `mvn_lib` copies
 

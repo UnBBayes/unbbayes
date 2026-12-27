@@ -126,9 +126,7 @@
         <library id="sesame-util-2.7.14-2.7.14" path="lib/sesame-util-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="slf4j-api-1.6.1" path="lib/slf4j-api-1.7.5.jar" type="code" >
-        	<export prefix="*"/>
-        </library>                          
+        <!-- No SLF4J here: the core has it (#1382). -->
     </runtime>
     
     <!-- 

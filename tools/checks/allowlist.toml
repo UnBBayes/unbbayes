@@ -73,10 +73,6 @@ files = [
 [log4j1]
 # Poms that can still bring log4j 1.x (#1382).
 files = [
-  # Protégé 4.1 loads log4j 1.2.16 as a bundle. Goes with Protégé 4.1 (#1436).
-  "modules/unbbayes.gui.mebn.ontology.protege/pom.xml",
-  # HermiT's and Pellet's old SLF4J binding. Changes after MEBN 1.26.0 is released.
-  "modules/unbbayes.prs.mebn.softprwol/pom.xml",
   # Not in modules/pom.xml: it doesn't compile, and pomcPlugin replaces it.
   "modules/unbbayes.pomc/generationOfPOPlugin/pom.xml",
 ]
