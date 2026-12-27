@@ -191,42 +191,59 @@ public class UpdatePlanTest {
 		return random.nextInt(100) < percent;
 	}
 
-	/** Five ids, and up to four ZIPs with two or three versions each. Some hold several plug-ins, and some lose one. */
+	/**
+	 * Five ids, and up to four ZIPs with three versions each. Some hold two plug-ins, and some lose one. The same version of a plug-in can be
+	 * in two ZIPs, and has the same needs in both. As in the real list, a need that is met inside the ZIP isn't in the list.
+	 */
 	private void makeUp(Random random) {
 		published.clear();
 		installed.clear();
-		Map<String, String[]> needsOf = new TreeMap<String, String[]>();
 		String[] ids = { "aa", "bb", "cc", "dd", "ee" };
+		Map<String, Map<String, String>> needsOf = new TreeMap<String, Map<String, String>>();
+		for (String id : ids) {
+			for (String version : new String[] { "1.0.0", "1.1.0", "2.0.0" }) {
+				Map<String, String> needs = new TreeMap<String, String>();
+				for (String other : ids) {
+					if (!other.equals(id) && pick(random, 20)) {
+						needs.put(other, pick(random, 60) ? "1.0.0" : pick(random, 50) ? "1.1.0" : "2.0.0");
+					}
+				}
+				needsOf.put(id + version, needs);
+			}
+		}
 		for (int zip = 0; zip < 4; zip++) {
-			for (int i = 1; i <= 3; i++) {
-				String version = (i == 3 ? 2 : 1) + "." + (i == 2 ? 1 : 0) + "." + zip; // no two ZIPs hold the same version of a plug-in
+			for (String version : new String[] { "1.0.0", "1.1.0", "2.0.0" }) {
 				List<String> inside = new ArrayList<String>(Collections.singleton(ids[zip]));
 				if (pick(random, 30)) {
 					inside.add(ids[(zip + 1) % ids.length]);
 				}
-				List<String> needs = new ArrayList<String>();
-				for (String id : ids) {
-					if (!inside.contains(id) && pick(random, 25)) {
-						needs.add(id);
-						needs.add(pick(random, 60) ? "1.0.0" : pick(random, 50) ? "1.1.0" : "2.0.0");
+				Map<String, String> needs = new TreeMap<String, String>();
+				boolean good = pick(random, 85);
+				for (String id : inside) {
+					for (Map.Entry<String, String> need : needsOf.get(id + version).entrySet()) {
+						if (inside.contains(need.getKey())) {
+							good &= PluginNeed.from(Version.parse(need.getValue()), true).allows(Version.parse(version));
+						} else {
+							String before = needs.put(need.getKey(), need.getValue());
+							good &= before == null || before.equals(need.getValue()); // the list has one need for each id
+						}
 					}
 				}
-				if (pick(random, 85)) {
-					StringBuilder all = new StringBuilder();
-					for (int k = 0; k < needs.size(); k += 2) {
-						all.append(k == 0 ? "" : ", ").append("'" + needs.get(k) + "': " + Zips.from(needs.get(k + 1)));
-					}
+				if (good) {
 					publishZip(ids[zip], Zips.version(version, "5.0.0",
-							inside.stream().map(each -> "'" + each + "': '" + version + "'").collect(Collectors.joining(", ")), all.toString()));
-					inside.forEach(each -> needsOf.put(each + version, needs.toArray(new String[0])));
+							inside.stream().map(each -> "'" + each + "': '" + version + "'").collect(Collectors.joining(", ")),
+							needs.entrySet().stream().map(each -> "'" + each.getKey() + "': " + Zips.from(each.getValue())).collect(Collectors.joining(", "))));
 				}
 			}
 		}
 		for (String id : ids) {
 			if (pick(random, 65)) {
-				String version = (pick(random, 70) ? "1.0." : "1.1.") + random.nextInt(5); // some were never published
-				String needed = ids[random.nextInt(ids.length)];
-				install(id, version, needsOf.getOrDefault(id + version, needed.equals(id) ? new String[0] : new String[] { needed, "1.0.0" }));
+				String version = pick(random, 70) ? "1.0.0" : "1.1.0";
+				Map<String, String> needs = needsOf.get(id + version);
+				if (pick(random, 15)) {
+					version = "1.0.7"; // it was never published
+				}
+				install(id, version, needs.entrySet().stream().flatMap(each -> java.util.stream.Stream.of(each.getKey(), each.getValue())).toArray(String[]::new));
 			}
 		}
 	}
@@ -259,14 +276,18 @@ public class UpdatePlanTest {
 				brought.merge(each.getKey(), each.getValue(), (x, y) -> x.compareTo(y) >= 0 ? x : y);
 			}
 		}
-		List<InstalledPlugin> old = new ArrayList<InstalledPlugin>();
-		for (InstalledPlugin each : usable()) {
+		List<InstalledPlugin> old = new ArrayList<InstalledPlugin>(); // those that end up in the installed version, with their own needs
+		List<InstalledPlugin> usable = usable();
+		for (InstalledPlugin each : installed) {
 			Version now = brought.get(each.getId());
 			boolean known = list.getNames().stream().flatMap(name -> list.getReleases(name).stream())
 					.anyMatch(one -> each.getVersion().equals(one.getContains().get(each.getId())));
 			boolean gone = choice.stream().anyMatch(release -> !release.getContains().containsKey(each.getId()) && list.getReleases(release.getName())
 					.stream().map(one -> one.getContains().get(each.getId())).anyMatch(one -> known ? each.getVersion().equals(one) : one != null));
-			if (!gone && (now == null || now.compareTo(each.getVersion()) <= 0)) {
+			if (each.getVersion().equals(now)) {
+				brought.remove(each.getId());
+				old.add(each);
+			} else if (now == null && !gone && usable.contains(each)) {
 				old.add(each);
 			}
 		}
@@ -279,7 +300,42 @@ public class UpdatePlanTest {
 		if (!choice.stream().allMatch(each -> met(each.getNeeds(), there))) {
 			return null;
 		}
-		return usable().stream().map(InstalledPlugin::getId).filter(each -> !there.containsKey(each)).collect(Collectors.toCollection(TreeSet::new));
+		return usable.stream().map(InstalledPlugin::getId).filter(each -> !there.containsKey(each)).collect(Collectors.toCollection(TreeSet::new));
+	}
+
+	/**
+	 * <i>report</i> has to stop. Its ZIP would only bring back the same version, which still needs the old <i>base</i>. The list doesn't say
+	 * that, because the ZIP has one.
+	 */
+	@Test
+	public void theSameVersionAgainDoesNotHelp() throws Exception {
+		install("base", "2.0.0");
+		install("report", "2.0.0", "base", "2.0.0");
+		install("user", "2.0.0", "report", "2.0.0");
+		publishZip("report", Zips.version("2.0.0", "5.0.0", "'report': '2.0.0', 'base': '2.0.0'", ""));
+		publish("base", "3.0.0");
+		assertEquals("[base 3.0.0] | [] | [] | [report 2.0.0, user 2.0.0]", plan("base", "3.0.0"));
+	}
+
+	/** The same with one that leaves its ZIP: another ZIP brings back the version that still needs the old <i>base</i>. */
+	@Test
+	public void theSameVersionFromAnotherZip() throws Exception {
+		install("base", "2.0.0");
+		install("extra", "2.0.0", "base", "2.0.0");
+		publishZip("base", Zips.version("2.0.0", "5.0.0", "'base': '2.0.0', 'extra': '2.0.0'", ""));
+		publish("base", "3.0.0");
+		publishZip("pack", Zips.version("1.0.0", "5.0.0", "'extra': '2.0.0', 'base': '2.0.0'", ""));
+		assertEquals("[base 3.0.0] | [] | [] | [extra 2.0.0]", plan("base", "3.0.0"));
+	}
+
+	/** <i>old</i> can't be used, and its ZIP would bring the same version again. */
+	@Test
+	public void theSameVersionOfOneThatCannotBeUsed() throws Exception {
+		install("base", "3.0.0");
+		install("old", "1.0.0", "base", "2.0.0");
+		publishZip("old", Zips.version("1.0.0", "5.0.0", "'old': '1.0.0', 'base': '3.0.0'", ""));
+		publish("new", "1.0.0", "old", "1.0.0");
+		assertEquals("not possible", plan("new", "1.0.0"));
 	}
 
 	/** <i>x</i> has to stop. The newest <i>y</i> would stop <i>z</i> as well, and an older one doesn't. */
@@ -319,7 +375,7 @@ public class UpdatePlanTest {
 		assertEquals("[base 3.0.0]", plan.getWanted().toString());
 	}
 
-	/** Small lists that are made up, always the same ones. The plan has to be as good as the best of all choices. */
+	/** Small lists that are made up, always the same ones. The plan has to be as good as the best of all choices, with nothing needless. */
 	@Test
 	public void asGoodAsTheBestOfAllChoices() throws Exception {
 		Random random = new Random(Integer.getInteger("plans.seed", 4066));
@@ -358,6 +414,12 @@ public class UpdatePlanTest {
 				Collection<String> said = plan.getStopping().stream().map(InstalledPlugin::getId).collect(Collectors.toCollection(TreeSet::new));
 				boolean right = plan.isCertain() && plan.isPossible() == (best >= 0)
 						&& (best < 0 || said.equals(stoppedBy(all, wanted, list)) && said.size() == best);
+				for (PluginRelease each : all.subList(1, all.size())) { // without it, something else would stop
+					List<PluginRelease> without = new ArrayList<PluginRelease>(all);
+					without.remove(each);
+					Collection<String> then = stoppedBy(without, wanted, list);
+					right &= then == null || !said.containsAll(then);
+				}
 				plans++;
 				stopping += best > 0 ? 1 : 0;
 				impossible += best < 0 ? 1 : 0;
