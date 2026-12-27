@@ -103,6 +103,9 @@ public class UnBBayesFrame extends JFrame {
 	private MDIDesktopPane desktop;
 	/** The windows as tabs, side by side or in a cascade (#2982); null with the classic window. */
 	private WindowTabs windowTabs;
+	/** The one tool bar (#2983); null with the classic window, which has its bars in {@link #topPanel}. */
+	private MainToolBar mainToolBar;
+	private EditMenu editMenu;
 
 	private JPanel topPanel;
 
@@ -394,7 +397,8 @@ public class UnBBayesFrame extends JFrame {
 			windowTabs = new WindowTabs(desktop, UnBBayesFrame::tabName, UnBBayesFrame::fileForTab,
 					UnBBayesFrame::unsavedForTab, resource);
 		}
-		topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		// with the one tool bar, this is only its place for the plug-ins' buttons
+		topPanel = windowTabs != null ? MainToolBar.plugInsPlace() : new JPanel(new FlowLayout(FlowLayout.LEFT));
 		bottomPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
 
 		createActionListeners();
@@ -403,7 +407,7 @@ public class UnBBayesFrame extends JFrame {
 		assignActionListeners();
 
 		// add panels to the content pane
-		contentPane.add(topPanel, BorderLayout.NORTH);
+		contentPane.add(mainToolBar != null ? mainToolBar : topPanel, BorderLayout.NORTH);
 		contentPane.add(windowTabs != null ? windowTabs : new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
@@ -486,6 +490,11 @@ public class UnBBayesFrame extends JFrame {
 			this.getSamplingMenu().setVisible(false);
 		} else {
 			this.getSamplingMenu().setVisible(true);
+		}
+
+		if (mainToolBar != null) {
+			jtbNew.setVisible(jtbNew.getComponentCount() > 0);
+			mainToolBar.plugInsChanged();
 		}
 
 		this.repaint();
@@ -1844,8 +1853,10 @@ public class UnBBayesFrame extends JFrame {
 		// Adding the enable/disable option for plugin toolbar
 		tbMenu.add(tbPlugin);
 
-		viewMenu.add(tbMenu);
-		viewMenu.addSeparator();
+		if (windowTabs == null) { // the new window has one bar, which always shows (#2983)
+			viewMenu.add(tbMenu);
+			viewMenu.addSeparator();
+		}
 		// dot grid of the network canvases, remembered between sessions (issue #32)
 		viewMenu.add(new ShowGridMenuItem(resource));
 		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
@@ -1890,11 +1901,12 @@ public class UnBBayesFrame extends JFrame {
 
 		menu.add(fileMenu);
 		// Edit: undo/redo, cut/copy/paste, delete, select all (issue #5)
-		menu.add(new EditMenu(resource, new EditMenu.WindowSupplier() {
+		editMenu = new EditMenu(resource, new EditMenu.WindowSupplier() {
 			public JInternalFrame getSelectedWindow() {
 				return UnBBayesFrame.this.getSelectedWindow();
 			}
-		}));
+		});
+		menu.add(editMenu);
 		menu.add(viewMenu);
 		menu.add(toolsMenu);
 		menu.add(samplingMenu);
@@ -1959,7 +1971,7 @@ public class UnBBayesFrame extends JFrame {
 		this.getPluginSplitButton().setToolTipText(
 				resource.getString("pluginMenu"));
 
-		topPanel.add(pluginToolBar);
+		topPanel.add(mainToolBar != null ? MainToolBar.inPlace(pluginToolBar) : pluginToolBar);
 	}
 
 	/**
@@ -2499,6 +2511,11 @@ public class UnBBayesFrame extends JFrame {
 		this.getToolsSplitButton().setToolTipText(
 				resource.getString("toolsMenu"));
 
+		if (windowTabs != null) {
+			createMainToolBar();
+			return;
+		}
+
 		// add their buttons
 		jtbNew.add(newNet);
 		// jtbNew.add(newMsbn);
@@ -2511,11 +2528,7 @@ public class UnBBayesFrame extends JFrame {
 		jtbView.add(motif);
 		jtbView.add(homeSystem);
 		jtbWindow.add(cascade);
-		if (windowTabs == null) {
-			jtbWindow.add(tile);
-		} else { // the other way to tile is in the menu
-			offerWithTwoWindows(tileHorizontally);
-		}
+		jtbWindow.add(tile);
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
 		// the assistant, beside help, so it is easy to find (issue #711); like its menu item, only
@@ -2532,6 +2545,24 @@ public class UnBBayesFrame extends JFrame {
 		topPanel.add(jtbWindow);
 		topPanel.add(jtbHelp);
 
+	}
+
+	/**
+	 * The one tool bar of Core 5.0 (#2983). Plug-ins still add their buttons to {@link #getJtbNew()}, {@link #getJtbTools()}
+	 * and {@link #getPluginToolBar()}, which stand at its right end.
+	 */
+	private void createMainToolBar() {
+		mainToolBar = new MainToolBar(resource, () -> editMenu, () -> getSelectedWindow() != null, topPanel);
+		mainToolBar.onNew(alNewBN);
+		mainToolBar.onOpen(alOpen);
+		mainToolBar.onSave(alSave);
+		mainToolBar.addThemes(alMetal, alMotif, alHomeSystem);
+		mainToolBar.addGuide(alHelp);
+		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
+			mainToolBar.addAtTheEnd(unbbayes.gui.assistant.AssistantWindow.toolbarButton(this));
+		}
+		topPanel.add(MainToolBar.inPlace(jtbNew));
+		topPanel.add(MainToolBar.inPlace(jtbTools));
 	}
 
 	/**
