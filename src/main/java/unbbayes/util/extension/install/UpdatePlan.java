@@ -3,6 +3,7 @@ package unbbayes.util.extension.install;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -71,14 +72,17 @@ public final class UpdatePlan {
 			return plan; // nothing stops, so there is nothing better
 		}
 		boolean certain = !search.gaveUp();
+		search.steps = 0;
 		plan = search.start(chosen, Integer.MAX_VALUE, false);
 		certain &= !search.gaveUp();
 		if (plan == null && !certain) { // it is soon found what stops if nothing else is updated for it
+			search.steps = 0;
 			plan = search.start(chosen, Integer.MAX_VALUE, true);
 		}
 		if (plan == null) {
 			return notPossible(wanted, certain);
 		}
+		search.steps = 0; // for all of these together, so that the time doesn't grow with the number of those that stop
 		for (int fewer = 1; certain && fewer < plan.stopping.size(); fewer++) {
 			UpdatePlan better = search.start(chosen, fewer, false);
 			certain = !search.gaveUp();
@@ -135,10 +139,10 @@ public final class UpdatePlan {
 	private static final class Open {
 
 		private final String stops;
-		private final List<PluginRelease> ways;
+		private final Collection<PluginRelease> ways;
 
 		/** @param stops the id of the installed plug-in that would stop; null if a new version needs something */
-		private Open(String stops, List<PluginRelease> ways) {
+		private Open(String stops, Collection<PluginRelease> ways) {
 			this.stops = stops;
 			this.ways = ways;
 		}
@@ -150,6 +154,8 @@ public final class UpdatePlan {
 		private final Map<String, InstalledPlugin> installed = new LinkedHashMap<String, InstalledPlugin>();
 		/** all versions that are there, also those that can't be used */
 		private final Map<String, Version> present = new HashMap<String, Version>();
+		/** those that can't be used, because they miss something */
+		private final Map<String, InstalledPlugin> unusable = new LinkedHashMap<String, InstalledPlugin>();
 		/** what each step looks up, see {@link #getHomes} and {@link #getUsable} */
 		private final Map<String, List<String>> homes = new HashMap<String, List<String>>();
 		private final Map<String, List<PluginRelease>> usable = new HashMap<String, List<PluginRelease>>();
@@ -176,6 +182,7 @@ public final class UpdatePlan {
 			while (changed) { // one that can't be used can take others with it
 				changed = this.installed.values().removeIf(each -> !isMet(each.getNeeds(), now));
 			}
+			installed.stream().filter(each -> !this.installed.containsKey(each.getId())).forEach(each -> unusable.put(each.getId(), each));
 		}
 
 		private static boolean isMet(Map<String, PluginNeed> needs, Function<String, Version> there) {
@@ -187,7 +194,6 @@ public final class UpdatePlan {
 		 * @param atOnce whether they are given up without trying what would keep them
 		 */
 		private UpdatePlan start(Map<String, PluginRelease> chosen, int mostStopping, boolean atOnce) {
-			steps = 0;
 			this.mostStopping = mostStopping;
 			this.atOnce = atOnce;
 			return solve(chosen, Collections.<String>emptySet());
@@ -204,7 +210,7 @@ public final class UpdatePlan {
 			}
 			Open open = findOpen(chosen, stopped);
 			if (open == null) {
-				return plan(chosen, stopped);
+				return plan(withoutNeedless(chosen, stopped), stopped);
 			}
 			boolean givenUp = open.stops != null && atOnce;
 			for (PluginRelease way : givenUp ? Collections.<PluginRelease>emptyList() : open.ways) {
@@ -232,11 +238,9 @@ public final class UpdatePlan {
 			Map<String, Version> there = there(chosen, stopped);
 			List<Open> all = new ArrayList<Open>();
 			for (PluginRelease release : chosen.values()) {
-				release.getNeeds().forEach((id, need) -> {
-					if (!need.allows(there.get(id))) {
-						all.add(new Open(null, ways(id, need, chosen, there.get(id))));
-					}
-				});
+				for (Set<PluginRelease> ways : waysToMeet(release.getNeeds(), chosen, stopped, there)) {
+					all.add(new Open(null, ways));
+				}
 			}
 			for (InstalledPlugin each : installed.values()) {
 				String id = each.getId();
@@ -245,23 +249,52 @@ public final class UpdatePlan {
 				}
 				if (there.get(id) == null) { // it left its ZIP, and can come from another one, also in the same version
 					all.add(new Open(id, ways(id, PluginNeed.ANY, chosen, null)));
-				} else if (there.get(id) == each.getVersion()) { // the same object: not replaced
-					Set<PluginRelease> ways = new LinkedHashSet<PluginRelease>();
-					each.getNeeds().forEach((needed, need) -> {
-						if (!need.allows(there.get(needed))) {
-							ways.addAll(ways(needed, need, chosen, there.get(needed)));
-						}
-					});
-					if (!isMet(each.getNeeds(), there::get)) {
-						ways.addAll(ways(id, PluginNeed.ANY, chosen, each.getVersion()));
-						all.add(new Open(id, new ArrayList<PluginRelease>(ways)));
-					}
+				} else if (each.getVersion().equals(there.get(id)) && !isMet(each.getNeeds(), there::get)) {
+					// either all its needs are met, beginning with the hardest, or a newer version of it comes
+					Set<PluginRelease> ways = new LinkedHashSet<PluginRelease>(waysToMeet(each.getNeeds(), chosen, stopped, there).stream()
+							.min(Comparator.comparingInt(Set::size)).get());
+					ways.addAll(ways(id, PluginNeed.ANY, chosen, each.getVersion()));
+					all.add(new Open(id, ways));
 				}
 			}
 			return all.stream().min((a, b) -> Integer.compare(a.ways.size(), b.ways.size())).orElse(null);
 		}
 
-		/** @return the version of each plug-in after the update. As at the start of UnBBayes, the newest copy counts */
+		/** @return for each need that isn't met, everything that could help */
+		private List<Set<PluginRelease>> waysToMeet(Map<String, PluginNeed> needs, Map<String, PluginRelease> chosen, Set<String> stopped,
+				Map<String, Version> there) {
+			List<Set<PluginRelease>> all = new ArrayList<Set<PluginRelease>>();
+			needs.forEach((id, need) -> {
+				if (!need.allows(there.get(id))) {
+					Set<PluginRelease> ways = new LinkedHashSet<PluginRelease>();
+					addWays(id, need, chosen, stopped, there, ways, new HashSet<String>());
+					all.add(ways);
+				}
+			});
+			return all;
+		}
+
+		private void addWays(String id, PluginNeed need, Map<String, PluginRelease> chosen, Set<String> stopped, Map<String, Version> there,
+				Set<PluginRelease> ways, Set<String> seen) {
+			ways.addAll(ways(id, need, chosen, stopped.contains(id) ? present.get(id) : there.get(id)));
+			InstalledPlugin old = unusable.get(id);
+			boolean isBrought = old != null && need.allows(old.getVersion())
+					&& chosen.values().stream().anyMatch(each -> old.getVersion().equals(each.getContains().get(id)));
+			if (isBrought && seen.add(id)) { // it came in the version that couldn't be used, so what it misses helps
+				old.getNeeds().forEach((next, needed) -> {
+					if (!needed.allows(there.get(next))) {
+						addWays(next, needed, chosen, stopped, there, ways, seen);
+					}
+				});
+			}
+		}
+
+		/**
+		 * As at the start of UnBBayes, the newest copy counts. A plug-in that ends up in its installed version has its installed needs,
+		 * whichever ZIP brings it. The list may not name them, because it leaves out what is met inside a ZIP. So one that was given up
+		 * doesn't come back in the same version, and one that couldn't be used still can't without what it needs.
+		 * @return the version of each plug-in after the update
+		 */
 		private Map<String, Version> there(Map<String, PluginRelease> chosen, Set<String> stopped) {
 			Map<String, Version> there = new HashMap<String, Version>();
 			for (InstalledPlugin each : installed.values()) {
@@ -270,7 +303,21 @@ public final class UpdatePlan {
 				}
 			}
 			for (PluginRelease release : chosen.values()) {
-				release.getContains().forEach((id, version) -> there.merge(id, version, (old, now) -> now.compareTo(old) > 0 ? now : old));
+				release.getContains().forEach((id, version) -> {
+					if (!stopped.contains(id) || !version.equals(present.get(id))) {
+						there.merge(id, version, (old, now) -> now.compareTo(old) > 0 ? now : old);
+					}
+				});
+			}
+			boolean changed = true;
+			while (changed) {
+				changed = false;
+				for (InstalledPlugin each : unusable.values()) {
+					if (each.getVersion().equals(there.get(each.getId())) && !isMet(each.getNeeds(), there::get)) {
+						there.remove(each.getId());
+						changed = true;
+					}
+				}
 			}
 			return there;
 		}
@@ -312,6 +359,25 @@ public final class UpdatePlan {
 					.filter(each -> each.getContains().entrySet().stream()
 							.allMatch(one -> !present.containsKey(one.getKey()) || one.getValue().compareTo(present.get(one.getKey())) >= 0))
 					.collect(Collectors.toList());
+		}
+
+		/** One can have been chosen for a plug-in that was given up later all the same. Then nobody needs it. */
+		private Map<String, PluginRelease> withoutNeedless(Map<String, PluginRelease> chosen, Set<String> stopped) {
+			Map<String, PluginRelease> needed = chosen;
+			for (String name : new ArrayList<String>(chosen.keySet()).subList(wantedCount, chosen.size())) {
+				Map<String, PluginRelease> fewer = new LinkedHashMap<String, PluginRelease>(needed);
+				fewer.remove(name);
+				if (findOpen(fewer, stopped) == null && there(fewer, stopped).keySet().containsAll(getKept(needed, stopped))) {
+					needed = fewer;
+				}
+			}
+			return needed;
+		}
+
+		/** @return the installed plug-ins that can still be used */
+		private List<String> getKept(Map<String, PluginRelease> chosen, Set<String> stopped) {
+			Map<String, Version> there = there(chosen, stopped);
+			return installed.keySet().stream().filter(there::containsKey).collect(Collectors.toList());
 		}
 
 		private UpdatePlan plan(Map<String, PluginRelease> chosen, Set<String> stopped) {
