@@ -24,6 +24,7 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -240,6 +241,103 @@ public class NumbersInWindowTest extends NumberTestModel {
 		} finally {
 			file.delete();
 		}
+	}
+
+	/**
+	 * One table of the file has what both readings say, so with only one of them its answer can be wrong (#4212): right are 24.27 % with S2 alone
+	 * and 50.54 % with S1 alone. If this fails because the file has become right, the message can go.
+	 */
+	@Test
+	public void whoSavesTheNetworkIsToldToEnterAllObservedNumbers() throws Exception {
+		serverRoom(2);
+		File file = File.createTempFile("ssbn", ".net");
+		try {
+			onEventThread(() -> {
+				askInWindow("Cooling");
+				java.awt.Color color = shown("Reading__S1").getColor();
+				String said = controller.saveNetworkOfQuestion(new NetIO(), file, controller.getSpecificSituationBayesianNetwork());
+				assertEquals("This file is right only with all its observed numbers entered:\nReading(S1) = 28.4 \u00b0C, Reading(S2) = 27.1 \u00b0C.\n"
+						+ "With only some of them, its answers are wrong.", said);
+				assertEquals(50.44, broken(file, "Reading__S1", "Reading__S2"), 0.05);
+				double first = broken(file, "Reading__S1"), second = broken(file, "Reading__S2"); // either of them can hold both
+				assertEquals("one has what both say", 50.44, Math.max(first, second), 0.05);
+				assertEquals("the other says nothing", 10, Math.min(first, second), 0.05);
+				assertEquals("the file says it too", said.replace('\n', ' '), ((ProbabilisticNetwork) new NetIO().load(file)).getNode("Reading__S1").getExplanationDescription());
+				assertEquals("only the file", Node.DESCRIPTION_TYPE, shown("Reading__S1").getInformationType());
+				assertEquals("", String.valueOf(shown("Reading__S1").getExplanationDescription()));
+				assertEquals(color, shown("Reading__S1").getColor());
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	@Test
+	public void aLongListOfObservedNumbersIsCounted() throws Exception {
+		serverRoom(7);
+		File file = File.createTempFile("ssbn", ".xml"); // has no place for an explanation
+		try {
+			onEventThread(() -> {
+				askInWindow("Cooling");
+				String said = controller.saveNetworkOfQuestion(new XMLBIFIO(), file, controller.getSpecificSituationBayesianNetwork());
+				assertTrue(said, said.contains("Reading(S5) = 24.1 \u00b0C and 2 more.\n"));
+				assertFalse(said, said.contains("S6"));
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	@Test
+	public void nothingIsSaidAboutAFileWithoutAnObservedNumber() throws Exception {
+		serverRoom(0);
+		File file = File.createTempFile("ssbn", ".net");
+		try {
+			onEventThread(() -> {
+				askInWindow("Cooling", "Temperature");
+				assertNull(controller.saveNetworkOfQuestion(new NetIO(), file, controller.getSpecificSituationBayesianNetwork()));
+				assertEquals(10, broken(file), 0.05);
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	/** The example ServerRoom, with this many sensors that were read. */
+	private void serverRoom(int sensors) throws Exception {
+		type("Room", "R1");
+		type("Sensor", "S1", "S2", "S3", "S4", "S5", "S6", "S7");
+		NodeNumber celsius = new NodeNumber(NumericType.parse("Real").withUnit("\u00b0C"));
+		MFragOf room = mfrag("Room_MFrag", "r:Room");
+		ResidentNode cooling = room.states("Cooling", Arrays.asList("broken", "works"), "r");
+		cooling.setTableFunction("lpd2 { broken: 0.1, works: 0.9 }");
+		ResidentNode temperature = room.number("Temperature", celsius, "r");
+		temperature.setTableFunction("lpd2 case { Cooling(r) = works -> normal(mean: 22, sd: 2); else -> normal(mean: 30, sd: 3) }");
+		room.edge(cooling, temperature);
+		mfrag("Location_MFrag", "s:Sensor").entity("Location", "Room", "s");
+		MFragOf reading = mfrag("Reading_MFrag", "s:Sensor", "r:Room");
+		reading.number("Reading", celsius, "s").setTableFunction("lpd2 normal(mean: mean { r : Temperature(r) }, sd: 2)");
+		reading.input("Temperature", "r");
+		reading.link("r", "Location", "s");
+		for (int i = 1; i <= 7; i++) {
+			find("Location", "R1", "S" + i);
+			if (i <= sensors) {
+				find("Reading", i == 1 ? "28.4" : (29 - i) + ".1", "S" + i);
+			}
+		}
+	}
+
+	/** @return how probable "broken" is in the file, in percent, if only these readings are entered */
+	private static double broken(File file, String... readings) throws Exception {
+		ProbabilisticNetwork network = (ProbabilisticNetwork) new NetIO().load(file);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(network);
+		algorithm.run();
+		for (String reading : readings) {
+			((ProbabilisticNode) network.getNode(reading)).addFinding(0);
+		}
+		algorithm.propagate();
+		ProbabilisticNode cooling = (ProbabilisticNode) network.getNode("Cooling__R1");
+		return 100 * cooling.getMarginalAt("broken".equals(cooling.getStateAt(0)) ? 0 : 1);
 	}
 
 	/** A double-click on a row of the list enters a state, or for a number opens the core's small window, which MEBN doesn't have. */

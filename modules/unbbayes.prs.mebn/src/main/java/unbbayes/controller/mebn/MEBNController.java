@@ -5,6 +5,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.io.File;
+import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.EventObject;
@@ -2347,6 +2348,18 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/** @return null if the network of the last question has no number, or another network took its place */
 	private NumbersInWindow numbersShown() {
 		return numbersInWindow != null && numbersInWindow.isAbout(getSpecificSituationBayesianNetwork()) ? numbersInWindow : null;
+	}
+
+	/**
+	 * Saves the network of a question as an ordinary network.
+	 * @return what the user has to know about the file, or null for nothing (#4212)
+	 */
+	public String saveNetworkOfQuestion(BaseIO io, File file, Graph network) throws IOException {
+		if (numbersShown() != null) {
+			return numbersInWindow.save(io, file, network);
+		}
+		io.save(file, network);
+		return null;
 	}
 
 	/** @return the core's controller of the network of a question, while it is shown and if it has a number (#2595); otherwise null, as before */
