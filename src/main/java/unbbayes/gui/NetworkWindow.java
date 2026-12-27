@@ -864,6 +864,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			return;
 		}
 		Debug.println(getClass(), "Refused to close " + getTitle() + " while it compiles");
+		if (updating) {
+			SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, resource.getString("closeWhileUpdatingMessage"),
+					resource.getString("closeWhileUpdatingTitle"), JOptionPane.WARNING_MESSAGE));
+			throw new PropertyVetoException(resource.getString("closeWhileUpdatingMessage"), evt);
+		}
 		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				showCloseWhileCompilingMessage(NetworkWindow.this,
