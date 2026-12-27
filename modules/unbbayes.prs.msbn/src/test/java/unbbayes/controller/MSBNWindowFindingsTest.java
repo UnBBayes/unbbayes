@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.fail;
 
-import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +13,6 @@ import java.util.List;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -37,7 +35,6 @@ public class MSBNWindowFindingsTest {
 
 	@Before
 	public void open() throws Throwable {
-		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
 		msbn = DefaultMSBNIO.newInstance().loadMSBN(new File("examples/msbn/starTrek"));
 		onEdt(() -> {
 			controller = new MSBNController(msbn) {
