@@ -130,16 +130,15 @@ public class PluginExchangeTest {
 		private static final long serialVersionUID = 1L;
 	}
 
-	/** Stops the program before a step, or after it. */
+	/** Stops the program before a step. That is the same as after the one before it. */
 	private static final class StoppingDisk extends Disk {
 
 		private final int last;
-		private final boolean before;
 		private int steps;
 
-		StoppingDisk(int last, boolean before) {
+		/** @param last the first step that isn't done; 0 to do all of them */
+		StoppingDisk(int last) {
 			this.last = last;
-			this.before = before;
 		}
 
 		private interface Step {
@@ -148,13 +147,10 @@ public class PluginExchangeTest {
 
 		private void step(Step step) throws IOException {
 			steps++;
-			if (steps == last && before) {
-				throw new Stopped();
-			}
-			step.run();
 			if (steps == last) {
 				throw new Stopped();
 			}
+			step.run();
 		}
 
 		@Override
@@ -204,58 +200,56 @@ public class PluginExchangeTest {
 		Map<String, String> old = byPlugin(folder.files());
 		Folder finished = new Folder(new File(root.getRoot(), "finished"));
 		copyTo(original, finished);
-		StoppingDisk counter = new StoppingDisk(-1, false);
+		StoppingDisk counter = new StoppingDisk(0);
 		finished.restart(counter);
 		Map<String, String> now = byPlugin(finished.files());
-		assertEquals("4 groups; the moves of 5 plug-ins with 2 folders each, or 1; the notes, the journal and the list", true, counter.steps > 30);
+		assertTrue("a move for each folder and note, and what is written for each group: " + counter.steps, counter.steps > 30);
 
 		int nextStarts = 0;
 		for (int step = 1; step <= counter.steps; step++) {
-			for (boolean before : new boolean[] { true, false }) {
-				Folder stopped = new Folder(new File(root.getRoot(), "stopped-" + step + before));
-				copyTo(original, stopped);
-				stop(stopped, new StoppingDisk(step, before));
-				// the next start is stopped too, at a step that moves on with the first one, so that all are met
-				Folder twice = new Folder(new File(root.getRoot(), "twice-" + step + before));
-				copyTo(stopped.plugins.getParentFile().toPath(), twice);
-				if (stop(twice, new StoppingDisk(1 + step % 7, before))) {
-					nextStarts++;
-				}
-				for (Folder each : new Folder[] { stopped, twice }) {
-					String where = "stopped " + (before ? "before" : "after") + " step " + step;
-					// a start that can only put the last one in order, because the new files are gone, shows what a user has then
-					Folder onlyOrder = new Folder(new File(root.getRoot(), "order-" + each.plugins.getParentFile().getParentFile().getName()));
-					copyTo(each.plugins.getParentFile().toPath(), onlyOrder);
-					onlyOrder.restart(new Disk() {
-						@Override
-						void flush(FileChannel file) {
-							// the power doesn't fail here
-						}
+			Folder stopped = new Folder(new File(root.getRoot(), "stopped-" + step));
+			copyTo(original, stopped);
+			stop(stopped, new StoppingDisk(step));
+			// the next start is stopped too, at a step that moves on with the first one, so that all are met
+			Folder twice = new Folder(new File(root.getRoot(), "twice-" + step));
+			copyTo(stopped.plugins.getParentFile().toPath(), twice);
+			if (stop(twice, new StoppingDisk(1 + step % 7))) {
+				nextStarts++;
+			}
+			for (Folder each : new Folder[] { stopped, twice }) {
+				String where = "stopped before step " + step;
+				// a start that can only put the last one in order, because the new files are gone, shows what a user has then
+				Folder onlyOrder = new Folder(new File(root.getRoot(), "order-" + each.plugins.getParentFile().getParentFile().getName()));
+				copyTo(each.plugins.getParentFile().toPath(), onlyOrder);
+				onlyOrder.restart(new Disk() {
+					@Override
+					void flush(FileChannel file) {
+						// the power doesn't fail here
+					}
 
-						@Override
-						void move(Path from, Path to) throws IOException {
-							if (from.toString().contains(PluginInstaller.READY) || to.toString().contains(PluginExchange.REPLACED)) {
-								throw new FileSystemException(from.toString());
-							}
-							super.move(from, to);
+					@Override
+					void move(Path from, Path to) throws IOException {
+						if (from.toString().contains(PluginInstaller.READY) || to.toString().contains(PluginExchange.REPLACED)) {
+							throw new FileSystemException(from.toString());
 						}
-					});
-					byPlugin(onlyOrder.files()).forEach((name, files) -> assertTrue(where + ": " + name + " is half of one:\n" + files,
-							files.equals(old.get(name)) || files.equals(now.get(name))));
-					assertTrue(where + ": base and user belong together", onlyOrder.installed().contains("base 1.0.0, ")
-							&& onlyOrder.installed().contains("user 1.0.0") || onlyOrder.installed().contains("base 2.0.0, ")
-							&& onlyOrder.installed().contains("user 2.0.0"));
+						super.move(from, to);
+					}
+				});
+				byPlugin(onlyOrder.files()).forEach((name, files) -> assertTrue(where + ": " + name + " is half of one:\n" + files,
+						files.equals(old.get(name)) || files.equals(now.get(name))));
+				assertTrue(where + ": base and user belong together", onlyOrder.installed().contains("base 1.0.0, ")
+						&& onlyOrder.installed().contains("user 1.0.0") || onlyOrder.installed().contains("base 2.0.0, ")
+						&& onlyOrder.installed().contains("user 2.0.0"));
 
-					Result result = each.restart(new StoppingDisk(-1, false)); // doesn't stop
-					assertEquals(where, "", notDone(result));
-					assertEquals(where, now, byPlugin(each.files()));
-					assertEquals(where, AFTER, each.installed());
-					assertEquals(where, "", Folder.names(each.waiting().getChanges()));
-					assertFalse(where, new File(each.plugins, ".arriving/exchange.json").exists());
-				}
+				Result result = each.restart(new StoppingDisk(0)); // doesn't stop
+				assertEquals(where, "", notDone(result));
+				assertEquals(where, now, byPlugin(each.files()));
+				assertEquals(where, AFTER, each.installed());
+				assertEquals(where, "", Folder.names(each.waiting().getChanges()));
+				assertFalse(where, new File(each.plugins, ".arriving/exchange.json").exists());
 			}
 		}
-		assertTrue("the next start was stopped too", nextStarts > counter.steps);
+		assertTrue("the next start was stopped too", nextStarts > counter.steps / 2);
 	}
 
 	private static void copyTo(Path from, Folder to) throws IOException {
@@ -357,6 +351,40 @@ public class PluginExchangeTest {
 		}).getNotDone().size());
 		assertEquals(ALL, done(folder.restart()));
 		assertEquals(AFTER, folder.installed());
+	}
+
+	/**
+	 * All is taken back, but the journal can't be deleted. Then the user takes back an update. Its download has to stay until the journal is
+	 * gone: without it, no later start could put things in order, and nothing could be changed ever again.
+	 */
+	@Test
+	public void undoBeforeTheOrderIsRestored() throws Exception {
+		folder.install(list(), "alone 1.0.0");
+		folder.add(list(), "alone 2.0.0");
+		Result result = folder.restart(new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				if (from.toString().contains("part.alone-2.0.0")) {
+					throw new FileSystemException(from.toString());
+				}
+				super.move(from, to);
+			}
+
+			@Override
+			void delete(Path file) throws IOException {
+				throw new FileSystemException(file.toString());
+			}
+		});
+		assertEquals("alone 1.0.0 -> 2.0.0 IN_USE", notDone(result));
+		assertEquals("alone 1.0.0", folder.installed());
+		WaitingChanges waiting = folder.waiting();
+		waiting.takeBack("alone");
+		waiting.save();
+		result = folder.restart();
+		assertEquals("", done(result) + notDone(result));
+		assertFalse(new File(folder.plugins, ".arriving/exchange.json").exists());
+		assertEquals("alone 1.0.0", folder.installed());
+		assertEquals("alone 1.0.0", folder.files().get("alone/code.txt"));
 	}
 
 	/** Windows itself refuses to move a folder with an open file. */
