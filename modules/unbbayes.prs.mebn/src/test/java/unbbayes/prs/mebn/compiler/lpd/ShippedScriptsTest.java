@@ -110,6 +110,9 @@ public class ShippedScriptsTest {
 					if (script == null || script.trim().isEmpty() || !LpdParserTest.compiles(node, script)) {
 						continue;
 					}
+					if (Lpd2Parser.isLpd2(script)) {
+						continue; // nothing to translate, as in ServerRoom (#2595)
+					}
 					Lpd2Translator.Result result = Lpd2Translator.translate(script, node);
 					if (result.getScript() == null) {
 						stay.add(model + " " + node.getName() + ": " + result.getReason());

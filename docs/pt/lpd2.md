@@ -179,5 +179,6 @@ A classe Java `Lpd2Translator` traduz um só script.
 ## Próximos passos
 
 - [Um primeiro modelo MEBN e uma consulta](mebn.md): o tutorial, com uma tabela em LPD 2 no passo 9.
+- [Números em um modelo MEBN](mebn-numeros.md): tabelas de uma temperatura ou de uma idade, e tabelas que leem uma.
 - [O projeto da LPD 2](../design/lpd2.md#part-b-the-language) (em inglês): a gramática completa e as razões dela.
 - [LPD script](../wiki/unbbayes-mebn-lpd-script.md) (em inglês): a linguagem antiga.
