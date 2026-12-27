@@ -235,6 +235,22 @@ public class WindowStyleTest {
 		return new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf(), new FlatMacLightLaf(), new FlatMacDarkLaf()};
 	}
 
+	/** An open menu is a card with an outline, on every theme (#2983). */
+	@Test
+	public void openMenusAreCardsWithAnOutline() throws Exception {
+		for (FlatLaf laf : themes()) {
+			CanvasPalette palette = laf.isDark() ? CanvasPalette.DARK : CanvasPalette.LIGHT;
+			install(laf, WindowStyle.NEW);
+			for (String key : new String[] {"PopupMenu", "Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+				assertEquals(laf.getName() + " " + key, palette.nodeFill(), opaque(key + ".background"));
+			}
+			assertEquals(laf.getName(), palette.outline(), opaque("PopupMenu.borderColor"));
+			if (com.formdev.flatlaf.util.SystemInfo.isMacOS) {
+				assertEquals(laf.getName(), 1f, ((Number) UIManager.get("PopupMenu.roundedBorderWidth")).floatValue(), 0);
+			}
+		}
+	}
+
 	/** Installs a theme with UnBBayes's changes for a window, or without any if {@code style} is null. */
 	private static void install(FlatLaf laf, WindowStyle style) throws Exception {
 		FlatLaf.setGlobalExtraDefaults(style == null ? null : Theme.uiOverrides(laf.isDark(), style));

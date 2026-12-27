@@ -193,7 +193,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		graphPane = new GraphPane(controller, graphViewport);
 
-		jspGraph = new JScrollPane(graphViewport);
+		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
+				: new JScrollPane(graphViewport);
 		status = new JLabel(resource.getString("statusReadyLabel"));
 		bCompiled = false;
 		
@@ -838,16 +839,18 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** @return what the network holds now, or null if that cannot be told */
 	private NetworkContent content() {
 		try {
-			Collection<? extends INode> helpers = Collections.<INode>emptyList();
-			IInferenceAlgorithm algorithm = getController().getInferenceAlgorithm();
-			if (algorithm instanceof JunctionTreeAlgorithm) { // likelihood evidence adds virtual nodes
-				helpers = ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet();
-			}
-			return NetworkContent.of((SingleEntityNetwork) net, helpers);
+			return NetworkContent.of((SingleEntityNetwork) net, helpers(getController().getInferenceAlgorithm()));
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "Could not read the network to tell its changes", e);
 			return null;
 		}
+	}
+
+	/** @return the nodes that the algorithm added to the network for likelihood evidence: the user doesn't have them */
+	static Collection<? extends INode> helpers(IInferenceAlgorithm algorithm) {
+		return algorithm instanceof JunctionTreeAlgorithm
+				? ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet()
+				: Collections.<INode>emptyList();
 	}
 
 	/**

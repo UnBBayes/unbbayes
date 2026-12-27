@@ -226,6 +226,7 @@ public class GuiResources extends ListResourceBundle {
 		{"inputOf","Input of:"},	
 		{"arguments", "Args: "}, 
 		{"statusReadyLabel","Ready"},
+		{"networkSize","{0,choice,0#0 nodes|1#1 node|1<{0} nodes} \u00b7 {1,choice,0#0 arcs|1#1 arc|1<{1} arcs}"},
 		{"closeWhileCompilingTitle","Compilation running"},
 		{"closeWhileCompilingMessage","The network is being compiled. Wait for the compilation to finish before closing this window."},
 		{"closeMainWhileCompilingMessage","A network is being compiled. Wait for the compilation to finish before closing UnBBayes."},
