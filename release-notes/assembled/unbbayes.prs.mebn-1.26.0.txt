@@ -1,0 +1,94 @@
+==== release-notes/unbbayes.prs.mebn/3946.fix.md
+Saving a model no longer mixes up variables of the same name and type in two MFrags, in the `.ubf` and in the `.owl`. In rare cases, which depended only on the names of the two MFrags (such as `Aa_MFrag` and `BB_MFrag`), the arguments of one MFrag's nodes were saved as variables of the other. In a file that was saved that way, set those arguments again.
+
+changes.xml: Saving a model no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names.
+==== release-notes/unbbayes.prs.mebn/2595.note.core.md
+Needs core 4.53.0 or later. For an older UnBBayes, use MEBN 1.25.0.
+==== release-notes/unbbayes.prs.mebn/3264.fix.md
+An entity's instance keeps the name you typed after saving and opening, also if it starts with a digit or has a space or a sign. `9` came back as `_9`, and if the model had an instance `_9` too, only one of the two was left. A model that was saved before gets the names back when you open it. If two instances were saved as one, both come back and a message names them, as long as the file still has both names: look at models with such names again. A knowledge base keeps the small letters: `1abc` came back as `1ABC`.
+
+changes.xml: An entity's instance keeps the name you typed after saving and opening: 9 came back as _9, and 9 and _9 became one instance.
+==== release-notes/unbbayes.prs.mebn/3498.fix.md
+Loading a knowledge base brings back the observations about every entity as they were saved. If a name was a number, or had a space, an accent or a sign, such as `9`, `ST 5` or `São Paulo`, its observations were lost or went to an entity that didn't exist, such as `|ST`. If a file has two names that differ only in capitals between bars, such as `|Old Town|` and `|old town|`, the load now says that they are one entity here. Names with letters outside Western European languages, such as `Łódź`, can be saved too; if an older version saved the file, it has them wrong.
+
+changes.xml: Loading a knowledge base no longer loses the observations about entities whose name is a number or has a space, an accent or a sign.
+==== release-notes/unbbayes.prs.mebn/3865.fix.md
+Saving a knowledge base (`.plm`) on a full disk, or where the file can't be written, now gives the same message as for a model, and the old file stays as it was. The old file was emptied, and both editors said that it was saved.
+
+changes.xml: Saving a knowledge base on a full disk no longer empties the old .plm file, and the user gets a message.
+==== release-notes/unbbayes.prs.mebn/2595.api.number.md
+For programs: `ResidentNode.getNumber()` and `setNumber(NodeNumber)` say which number a node stands for; null means a node with states. A file format of your own that can't hold numbers calls `UbfIO.refuseNumbers(mebn)` before it writes. A way of building networks of your own calls `NumberNotAnsweredException.check(queries)`.
+==== release-notes/unbbayes.prs.mebn/2595.note.file.md
+A model in which a node is a number is saved as `.ubf` version 0.05, and versions before 1.26.0 refuse that file. A model without a number is still saved as version 0.04, so older versions open it as before. The type of a number is only in the `.ubf` file: if you open the `.owl` file alone, a message names the nodes whose type is missing. A PR-OWL 2 file can't hold numbers yet, so saving such a model as PR-OWL 2 stops with a message and leaves the old files as they were.
+==== release-notes/unbbayes.prs.mebn/3873.fix.md
+In the classic editor, a second finding for the same node and entities is refused with a message, also when one of them is uncertain evidence. Only one of the two counted before, and nothing said so. *Load Knowledge Base* now names the value that counts when there is more than one.
+
+changes.xml: The classic editor refuses a second finding for the same node and entities, instead of using only one of the two without a message.
+==== release-notes/unbbayes.prs.mebn/2595.feature.scripts.md
+A script in LPD 2 that belongs to a number, or reads one, is checked in the table window and when a question is asked,
+whatever is observed. Each message says where the problem is and what to write instead. Examples are a comparison with a number that isn't a limit of the bins, or a real number
+compared by =. truncate accepts inf and -inf as limits. A script in the older language says that it can't use numbers.
+
+changes.xml: Scripts of numbers in LPD 2 are checked by the core's rules, whatever is observed.
+==== release-notes/unbbayes.prs.mebn/2595.api.findings.md
+For programs: the finding of a node that stands for a number has a `NumberEntity` as its state, with the number in `getValue()`. `HeadlessMebn.Finding` takes the number as its text, such as `28.4`. A knowledge base of your own that can store numbers returns true from `KnowledgeBase.keepsNumbers()`; without that, it gets none.
+==== release-notes/unbbayes.prs.mebn/2595.feature.findings.md
+A number can be a finding. It is saved in a `.plm` file as a plain number, such as `28.4`, and comes back as the same number.
+A value that isn't a number, or that the node's type doesn't have, is refused. In a file, such a line is left out and listed
+with its reason. Knowledge bases other than PowerLoom don't store numbers yet, and say so.
+
+changes.xml: A number can be a finding, also in a .plm file.
+==== release-notes/unbbayes.prs.mebn/2595.api.answers.md
+For programs: `HeadlessMebn.Answer` has `getLabel()`, `getLabelReason()`, `getAverage()`, `getNineOfTen()` and `getWideStep()`, and the JSON has the same fields, only in a network with a number. `SSBN.getNumbers()` gives a `NumberNetwork` with the same for code that builds the network itself, and null in a network without a number. `SSBN.getNetwork()` is then the network that the core calculated on: an observed number has two states there, its value and the rest.
+==== release-notes/unbbayes.prs.mebn/2595.feature.network.md
+Questions work in a model with numbers. Scripts in LPD 2 can use the value of a number, compare it, and use the sum, average, largest or smallest of a set. An observed
+number is used with its exact value, so many readings cost nothing. The answer about a number has its average and the range of 9 of 10 values,
+and each answer in such a network says whether it is exact or approximate, and why. If a table would be too large, the question stops before it starts, and
+the message says what helps. Only Laskey's algorithm with a junction tree, the usual one, answers questions with numbers. categorical, softmax, sum, mean, min
+and max now work for nodes with states too.
+
+changes.xml: Questions work in a model with numbers; each answer says whether it is exact or approximate.
+==== release-notes/unbbayes.prs.mebn/4170.fix.md
+MEBN no longer calls findings impossible when they are possible. This could happen when a node with a finding lost one of its parents before the calculation, because nothing about the question depended on that node.
+
+changes.xml: Possible findings are no longer refused as impossible when a node with a finding loses a parent that the question doesn't need.
+==== release-notes/unbbayes.prs.mebn/4173.fix.md
+Questions about a link that nobody observed get the right answer. In a condition such as *a = Goal(f)*, MEBN used to give every airport the same chance when it had no finding for *Goal*: it didn't use the table of
+*Goal*, and findings on one side of the condition didn't change the other side. Now every possible value counts with its probability, and a message with the answer names the link. **Earlier versions gave wrong
+answers to such questions without a message**, so ask them again if you saved any.
+
+- If the link has no table, each possible value counts with the same chance. The message says that this is an assumption.
+- In a model from MEBN Learning, a row without a link used to count as a row of no group in some questions. Now its link is unknown, and the answer is an average over the groups.
+- You can't yet tell MEBN that a link has no value at all, such as a flight without a destination.
+
+changes.xml: Questions about a link that nobody observed use the link's table and all findings; earlier versions gave wrong answers without a message. A message names the unknown links.
+==== release-notes/unbbayes.prs.mebn/4183.fix.md
+A flight that nobody knows the destination of now counts at every airport where it could be. For a condition that searches, such as *all flights to this airport*, MEBN used to count only the flights with a known destination, without a message.
+Now each of the others counts with the probability that it goes there. **This changes answers in models that list only the links they know,** so ask such questions again.
+
+- If a flight goes nowhere, leave it out of the entities. Otherwise it counts wherever it could be.
+- If the network gets too large, MEBN still uses only the known flights. The answer can then be wrong, and a message says so.
+- Some questions about CGU's procurement example that used to stop now have an answer.
+
+changes.xml: A condition that searches for entities counts those whose link nobody knows, each with its probability, instead of leaving them out without a message.
+==== release-notes/unbbayes.prs.mebn/4183.fix.old-language.md
+A node with a table in the old language could get the table of an earlier question. It happened if a finding changed between two questions and the same parents then stood for other variables of the MFrag: first *Windy(a)* and *Windy(b)* for A1 and A2, then for A2 and A1.
+The answer was wrong, without a message. Tables in LPD 2 were right.
+
+changes.xml: A question asked again after a finding changed could use an earlier table, if the same parents stood for other variables (old table language).
+==== release-notes/unbbayes.prs.mebn/4199.fix.md
+A question about a later time step now uses all parents of the steps before. Before, a step could lose every parent that a condition of its MFrag leads to, such as the region in `r = Location(x, t)`, because MEBN looked for it under the time of the later step.
+The answer was then wrong, without a message, even with all links known. It could change if the question also asked for the steps before.
+
+changes.xml: A question about a later time step could leave out parents of the steps before, and the answer was wrong without a message.
+==== release-notes/unbbayes.prs.mebn/2595.feature.window.md
+A node can be made a number in the current editor. The page of its states has a fourth button, for the lowest and highest value, the unit, whole
+numbers only, and the calculation steps. If states or findings would go away, a question names them first. A finding of a number is typed in a field, which says at once
+if a value doesn't fit. The network of a question shows each number with its curve, its average and the range of 9 of 10 cases. If an answer is only close, or can be far
+off, a click on the node says why in the status line. An observed number can't be changed in that network: change the finding and ask again.
+
+changes.xml: A node can be made a number in the current editor, which also shows the answers about numbers.
+==== release-notes/unbbayes.prs.mebn/2595.fix.state-name.md
+A state that is refused, because its node is a number, no longer leaves its name behind in the model.
+
+changes.xml: A state that a number refuses leaves no name behind in the model.
