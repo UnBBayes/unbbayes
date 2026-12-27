@@ -180,8 +180,6 @@ As linhas de um nó podem estar em qualquer ordem. Um nó feito a partir de um m
   inserem.
 - **Ao salvar, os nomes têm de ser identificadores do Netica**: letras, dígitos e `_`. Os outros caracteres são
   trocados, e `Chest-clinic` vira `Chest_clinic`.
-- **As tabelas são normalizadas ao salvar.** Uma coluna que não soma 1 é dividida pela sua soma: uma coluna
-  `2.0 6.0` vira `0.25 0.75`.
 - **Os nós contínuos não podem ser salvos.**
 
 ## Grafo de fatores do libDAI

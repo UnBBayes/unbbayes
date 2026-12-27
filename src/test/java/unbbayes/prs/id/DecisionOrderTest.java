@@ -28,6 +28,7 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.TreeVariable;
 import javax.swing.undo.UndoManager;
 
@@ -469,7 +470,7 @@ public class DecisionOrderTest {
 			net.compile();
 			fail("A table doesn't sum to 1");
 		} catch (Exception expected) {
-			assertTrue(expected.getMessage(), expected.getMessage().contains("770"));
+			assertEquals("X", ((TablesRefusedException) expected.getCause()).getNamed().getNode().getName());
 		}
 	}
 

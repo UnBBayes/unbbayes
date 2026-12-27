@@ -61,6 +61,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TablesRefusedException;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.UnBBayesModule;
@@ -743,6 +744,33 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 		this.compiling = compiling;
 		closeToInput(compiling);
+		if (!compiling && afterCompiling != null) {
+			SwingUtilities.invokeLater(afterCompiling);
+			afterCompiling = null;
+		}
+	}
+
+	/** what to do when the compilation has ended, or null */
+	private transient Runnable afterCompiling;
+
+	/**
+	 * Tells the user which table keeps the network from being compiled, and offers to make its columns add up to 1 (#4250). It
+	 * comes when the window is open to input again. Call on the event dispatch thread.
+	 */
+	public void tablesRefused(TablesRefusedException refused) {
+		Runnable ask = () -> refusedTables.ask(refused);
+		if (compiling) {
+			afterCompiling = ask;
+		} else {
+			SwingUtilities.invokeLater(ask);
+		}
+	}
+
+	private transient RefusedTables refusedTables = new RefusedTables(this);
+
+	/** @return what the user is told when a table is refused */
+	RefusedTables getRefusedTables() {
+		return refusedTables;
 	}
 
 	/** Takes the mouse and the keyboard away from this window and refuses to close it, or ends that. */
