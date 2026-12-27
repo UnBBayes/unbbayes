@@ -1321,7 +1321,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			// this ontology has this object property and it is not anonymous
 			try {
 				if (this.getLastOWLReasoner() != null) {
-					return (Collection)this.getLastOWLReasoner().getObjectPropertyValues(individual.asOWLNamedIndividual(), property).getFlattened();
+					return (Collection)CheapInstanceRetrieval.values(individual.asOWLNamedIndividual(), property, this.getLastOWLReasoner());
 				}
 				return individual.getObjectPropertyValues(property, ontology);
 			} catch (Exception e) {

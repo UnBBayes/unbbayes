@@ -241,7 +241,7 @@ public class JointInstanceCheckTest {
 		return count;
 	}
 
-	private OWLObjectPropertyExpression anyProperty(Random random) {
+	OWLObjectPropertyExpression anyProperty(Random random) {
 		OWLObjectProperty p = property("p" + random.nextInt(3));
 		return random.nextInt(3) == 0 ? f.getOWLObjectInverseOf(p) : p;
 	}
@@ -288,7 +288,7 @@ public class JointInstanceCheckTest {
 		}
 	}
 
-	private OWLAxiom axiom(Random random) {
+	OWLAxiom axiom(Random random) {
 		OWLNamedIndividual one = individual("i" + random.nextInt(4)), other = individual("i" + random.nextInt(4));
 		switch (random.nextInt(15)) {
 		case 0:
