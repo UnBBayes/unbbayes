@@ -113,9 +113,11 @@ public class SelectedArcsTest {
 		void paint(Graphics2D g) throws Exception;
 	}
 
+	/** Twice the size, so that a thin upright line has its own colour and isn't blurred over two pixels. */
 	private BufferedImage image(Painter painter) throws Exception {
-		BufferedImage image = new BufferedImage(900, 900, BufferedImage.TYPE_INT_RGB);
+		BufferedImage image = new BufferedImage(1800, 1800, BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
+		g.scale(2, 2);
 		g.setClip(0, 0, 900, 900);
 		painter.paint(g);
 		g.dispose();
@@ -129,8 +131,8 @@ public class SelectedArcsTest {
 			if (each instanceof UShapeLine) {
 				UShape from = ((UShapeLine) each).getSource();
 				UShape to = ((UShapeLine) each).getTarget();
-				int x = (from.getX() + from.getWidth() / 2 + to.getX() + to.getWidth() / 2) / 2;
-				int y = (from.getY() + from.getHeight() / 2 + to.getY() + to.getHeight() / 2) / 2;
+				int x = (from.getX() + from.getWidth() / 2 + to.getX() + to.getWidth() / 2);
+				int y = (from.getY() + from.getHeight() / 2 + to.getY() + to.getHeight() / 2);
 				ret.add(from.getNode().getName() + "-" + to.getNode().getName() + ":" + near(image, x, y));
 			}
 		}
