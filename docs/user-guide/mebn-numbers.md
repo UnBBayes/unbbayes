@@ -137,7 +137,12 @@ In a knowledge base file (`.plm`), it is a plain number:
 | A number outside the type, such as 200 for `Reading` | It is refused. In a file, the line is left out and listed with its reason |
 | **A range**, such as *from 28 to 30* | **It isn't possible yet** ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)). Add a node that compares the number with the limits, and enter a finding for that node |
 | Probabilities instead of a value | It is refused for a number. Use a node for the measurement, as `Reading` is here |
-| Numbers that can't be true together | The question stops, and the message says so |
+| Findings that can't be true together | The question stops with a message, if it depends on them (see below) |
+
+**An answer doesn't prove that your findings agree.** MEBN looks only at the findings that matter for your question. If two findings
+contradict each other, you see it when you ask about something that depends on both. For example, S3 shows 31 °C, and you also enter that
+`Alarm(R1)` is false. A question about `Cooling(R1)` still gets an answer: the alarm depends only on the readings, so once they are known, it
+says nothing more about the cooling. A node whose table reads both the alarm and the readings would stop with the message.
 
 Only the PowerLoom knowledge base, the usual one, stores numbers. Those of the PR-OWL 2 plug-ins and the triplestore can't yet.
 
@@ -170,9 +175,12 @@ The right values here are 50.6 % and 73.3 %, calculated without UnBBayes.
 | **The right answer** | **95.7 %** | **29.9 °C** |
 
 The first two are far off. With few steps near 30 °C, one of them holds nearly all of the probability. The answer about
-`Temperature` then has a warning about a **wide step**. The answer about `Cooling` has only its label.
+`Temperature` then has a warning about a **wide step**; the answer about `Cooling` has only its label. The warning can stay when the answer
+is good: here it is still there with 128 steps.
 
-**Ask again with twice as many steps.** If the answer changes, take more. The example has 64 for that reason.
+**So ask again with twice as many steps.** If the answer changes, take more. The example has 64 for that reason.
+
+The most is 1000 steps. Type `1000` in the editor: `1,000` is refused, and `1.000` is read as 1.
 
 ## When a question stops
 

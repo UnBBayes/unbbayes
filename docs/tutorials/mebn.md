@@ -508,8 +508,8 @@ and three sensors measure the temperature, give or take 2 °C.
 Cooling breaks in 10 % of all rooms. Two readings around 28 °C make it an even chance, and the third one makes it probable.
 
 **≈ means that an answer is close, not exact.** The exact values are 50.6 % and 73.3 %. Click a node with ≈, and the line at the bottom of
-the window says why. [Numbers in a MEBN model](../user-guide/mebn-numbers.md)
-says why, and has the rest: how to write the table of a number, what a finding can be, and when a question stops.
+the window says why. [Numbers in a MEBN model](../user-guide/mebn-numbers.md) has the rest: how to write the table of a number, what a
+finding can be, and when a question stops.
 
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:

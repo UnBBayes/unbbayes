@@ -138,7 +138,12 @@ Em um arquivo de base de conhecimento (`.plm`), é um número comum:
 | Um número fora do tipo, como 200 para `Reading` | É recusado. Em um arquivo, a linha fica de fora e aparece em uma lista com o motivo |
 | **Um intervalo**, como *de 28 a 30* | **Ainda não é possível** ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)). Crie um nó que compare o número com os limites e informe a evidência nele |
 | Probabilidades em vez de um valor | É recusado para um número. Use um nó para a medição, como `Reading` aqui |
-| Números que não podem ser verdade juntos | A pergunta para, e a mensagem diz isso |
+| Evidências que não podem ser verdade juntas | A pergunta para com uma mensagem, se depender delas (veja abaixo) |
+
+**Uma resposta não prova que as suas evidências combinam.** O MEBN só olha as evidências que importam para a sua pergunta. Se duas evidências
+se contradizem, você vê isso quando pergunta por algo que depende das duas. Por exemplo, S3 mostra 31 °C, e você também informa que
+`Alarm(R1)` é falso. Uma pergunta por `Cooling(R1)` ainda recebe uma resposta: o alarme só depende das leituras e, quando elas são conhecidas,
+não diz mais nada sobre o ar-condicionado. Um nó cuja tabela lê o alarme e as leituras pararia com a mensagem.
 
 Só a base de conhecimento PowerLoom, a usual, guarda números. As dos plug-ins de PR-OWL 2 e a de triplas ainda não guardam.
 
@@ -171,9 +176,12 @@ mais quente quando ele quebra (32 °C, desvio padrão 4) e os sensores erram cer
 | **A resposta certa** | **95,7 %** | **29,9 °C** |
 
 As duas primeiras estão longe do certo. Com poucos passos perto de 30 °C, um só deles fica com quase toda a probabilidade. A resposta sobre
-`Temperature` traz então um aviso de **passo largo**. A resposta sobre `Cooling` traz só o rótulo.
+`Temperature` traz então um aviso de **passo largo**; a resposta sobre `Cooling` traz só o rótulo. O aviso pode continuar quando a resposta é
+boa: aqui ele ainda aparece com 128 passos.
 
-**Pergunte de novo com o dobro de passos.** Se a resposta mudar, use mais. É por isso que o exemplo tem 64.
+**Por isso, pergunte de novo com o dobro de passos.** Se a resposta mudar, use mais. É por isso que o exemplo tem 64.
+
+O máximo é 1000 passos. No editor, digite `1000`, sem ponto nem vírgula.
 
 ## Quando uma pergunta para
 
