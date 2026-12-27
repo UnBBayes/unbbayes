@@ -98,7 +98,7 @@
     0.18604858,
     0.6120533
    ],
-   "ssbnNodes": 16,
+   "ssbnNodes": 15,
    "states": [
     "Fast",
     "Medium",
@@ -118,7 +118,7 @@
     0.23368907,
     0.5497262
    ],
-   "ssbnNodes": 17,
+   "ssbnNodes": 16,
    "states": [
     "Fast",
     "Medium",
@@ -139,7 +139,7 @@
     0.099652536,
     1.7225495E-4
    ],
-   "ssbnNodes": 15,
+   "ssbnNodes": 14,
    "states": [
     "Fast",
     "Medium",
@@ -161,7 +161,7 @@
     0.15538195,
     2.9868126E-4
    ],
-   "ssbnNodes": 16,
+   "ssbnNodes": 15,
    "states": [
     "Fast",
     "Medium",

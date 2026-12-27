@@ -319,6 +319,8 @@ The Research lead and the Uber TL agreed to all three.
 - **A condition that finds an entity never stops the question.** `IsMemberOf(person, a)` searches for `person`: who isn't observed as a member isn't found. A condition that only tests what others found must be observed, else the question stops with the name of the finding.
   A condition about the node's own arguments counts as false, and the default distribution holds, as always in MEBN.
 - **A link that the node's own cases already count isn't searched again.** Otherwise it would count twice.
+- **A helper also says under which names its parent counts.** With `a = Goal(f)` and `b = Alt(f)`, the wind at A2 can be that at `b` only, or that at both, and the script can treat the two differently. The helper then has the parent's states once for each such set of names.
+- **A link is in the network only if it can still decide something.** If one flight leads to a parent for sure, the links of the others don't matter.
 - **Helper nodes aren't listed** in the answer, in the window, or in the number of nodes.
 
 **Times, with a memory limit of about 2 GB,** for the airport model with 10 airports, where nobody knows any flight's destination:
