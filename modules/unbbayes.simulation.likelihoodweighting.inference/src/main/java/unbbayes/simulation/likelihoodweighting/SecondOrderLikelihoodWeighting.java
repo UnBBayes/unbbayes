@@ -253,8 +253,8 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 	 */
 	protected void updateMarginal(TreeVariable node) {
 		
-		// calculate marginal from samples if not evidence; "not this state" leaves the other states open (#4260)
-		if (!node.hasEvidence() || node.isNegativeFinding()) {
+		// calculate marginal from samples if not evidence; "not this state" and uncertain evidence leave states open (#4260)
+		if (!node.hasEvidence() || node.isNegativeFinding() || node.hasLikelihood()) {
 			
 			// the marginal to set
 			float[] marginal = new float[node.getStatesSize()]; 

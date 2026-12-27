@@ -1,9 +1,9 @@
-package unbbayes.simulation.likelihoodweighting;
+package unbbayes.simulation.sampling;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -11,21 +11,20 @@ import java.util.Random;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
-import unbbayes.simulation.likelihoodweighting.inference.LikelihoodWeightingInference;
-import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
- * A finding that a node is <b>not</b> in a state (#4260): likelihood weighting took that state for the observed one. The answers
- * are compared with those of the junction tree.
+ * Evidence that leaves more than one state open (#4260): "<b>not</b> this state", and uncertain evidence with a number for each
+ * state. Gibbs sampling took the excluded state, or the first one, for the observed one. The answers are compared with those of
+ * the junction tree.
  */
-public class NegativeFindingTest {
+public class OpenEvidenceTest {
 
-	/** More than four standard errors for the samples below. */
-	private static final double TOLERANCE = 0.02;
+	private static final double TOLERANCE = 0.03;
 
 	/** Enters findings into the nodes A &rarr; B &rarr; C. */
 	private interface Findings {
@@ -85,6 +84,17 @@ public class NegativeFindingTest {
 				(a, b, c) -> { // and with an observed state
 					a.addFinding(0, true);
 					c.addFinding(1);
+				},
+				(a, b, c) -> a.addLikeliHood(new float[] { .2f, .3f, .5f }),
+				(a, b, c) -> b.addLikeliHood(new float[] { .2f, .3f, .5f }),
+				(a, b, c) -> { // uncertain on two nodes, once with a state that is ruled out
+					a.addLikeliHood(new float[] { .2f, .3f, .5f });
+					b.addLikeliHood(new float[] { 0, .9f, .4f });
+				},
+				(a, b, c) -> { // all three kinds
+					a.addFinding(0, true);
+					b.addLikeliHood(new float[] { .2f, .3f, .5f });
+					c.addFinding(1);
 				});
 		for (Findings findings : cases) {
 			ProbabilisticNetwork network = network();
@@ -96,42 +106,44 @@ public class NegativeFindingTest {
 		IInferenceAlgorithm create(ProbabilisticNetwork network);
 	}
 
-	private static LikelihoodWeightingInference first(ProbabilisticNetwork network, int samples) {
-		LikelihoodWeightingInference algorithm = new LikelihoodWeightingInference(network, samples);
-		((LikelihoodWeightingSampling) algorithm.getLikelihoodWeightingSampler()).setRandom(new Random(4260));
+	private static GibbsSampling gibbs(ProbabilisticNetwork network, int chains) {
+		GibbsSampling algorithm = new GibbsSampling(network, 60000);
+		algorithm.setChains(chains);
+		algorithm.setRandom(new Random(4260));
 		return algorithm;
 	}
 
 	@Test
-	public void likelihoodWeighting() throws Exception {
-		assertAll(network -> first(network, 50000));
+	public void severalChains() throws Exception {
+		assertAll(network -> gibbs(network, 4));
 	}
 
-	/** Without counts its tables stay as they are, so the junction tree has the right answer. */
 	@Test
-	public void secondOrder() throws Exception {
-		assertAll(network -> {
-			SecondOrderLikelihoodWeighting algorithm = (SecondOrderLikelihoodWeighting) SecondOrderLikelihoodWeighting.getAlgorithmInstance();
-			algorithm.setNumTrialsHyperParam(1); // the nodes show the last round
-			algorithm.setNTrials(50000);
-			((LikelihoodWeightingSampling) algorithm.getLikelihoodWeightingSampler()).setRandom(new Random(4260));
-			return algorithm;
-		});
+	public void oneChain() throws Exception {
+		assertAll(network -> gibbs(network, 1));
 	}
 
-	/** No state is left, so every sample has the weight 0, and the program says so as for other impossible evidence. */
+	/** The chains have no place for such numbers, so they say so instead of a wrong answer. */
 	@Test
-	public void impossibleFindingsAreRefused() throws Exception {
-		ProbabilisticNetwork network = network();
-		try {
-			answer(first(network, 1000), network, (a, b, c) -> {
-				b.addFinding(2);
-				c.addFinding(1, true);
-			});
-			fail("P(C = s0 | B = s2) = 0");
-		} catch (IllegalStateException e) {
-			assertEquals(SampleWeights.refusal().getMessage(), e.getMessage());
+	public void uncertainEvidenceThatDependsOnAnotherNodeIsRefused() throws Exception {
+		for (int chains : new int[] { 1, 4 }) {
+			ProbabilisticNetwork network = network();
+			try {
+				answer(gibbs(network, chains), network, (a, b, c) -> b.addLikeliHood(new float[9], Arrays.asList((INode) a)));
+				fail("the numbers depend on A");
+			} catch (IllegalStateException e) {
+				assertEquals(MessageFormat.format(GibbsSampling.resources().getString("gibbsDependentEvidence"), "B"), e.getMessage());
+			}
 		}
-		assertTrue(((ProbabilisticNode) network.getNode("C")).isNegativeFinding());
+	}
+
+	/** The excluded state can't be left out of the errors by mistake: the node is one that the chains still draw. */
+	@Test
+	public void theNodeHasAStandardError() throws Exception {
+		ProbabilisticNetwork network = network();
+		GibbsSampling algorithm = gibbs(network, 4);
+		answer(algorithm, network, (a, b, c) -> b.addFinding(0, true));
+		assertEquals(0, algorithm.getStandardError(network.getNode("B"), 0), 0);
+		assertEquals(0.01, algorithm.getStandardError(network.getNode("B"), 1), 0.0099);
 	}
 }

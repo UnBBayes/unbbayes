@@ -216,12 +216,17 @@ public class NoSampleAgreesTest {
 		assertArrayEquals(new float[] { 0, 1 }, numbers(test), 0);
 	}
 
-	/** A node with an uncertain finding isn't calculated, so it would have stayed without numbers. */
+	/** P(Sick = yes) = 0.1 &middot; 0.2 / (0.1 &middot; 0.2 + 0.9 &middot; 0.8). Within more than four standard errors, for so few samples. */
+	private void assertUncertainAnswer() {
+		assertArrayEquals(new float[] { 0.027f, 0.973f }, numbers(sick), 0.05f);
+	}
+
+	/** Evidence that is impossible takes the numbers away; the next answer brings them back. */
 	@Test
 	public void anUncertainFindingShowsNumbersAgain() {
 		sick.addLikeliHood(new float[] { 0.2f, 0.8f });
 		algorithm.propagate();
-		float[] shown = numbers(sick);
+		assertUncertainAnswer();
 		assertFalse(sick.isWithoutAnswer());
 		for (int time = 0; time < 2; time++) { // a second refusal doesn't take the numbers of the first one away
 			test.addFinding(0);
@@ -230,7 +235,7 @@ public class NoSampleAgreesTest {
 			refusal();
 			test.addFinding(1);
 			algorithm.propagate();
-			assertArrayEquals("as without the refusal", shown, numbers(sick), 0);
+			assertUncertainAnswer();
 			assertArrayEquals(new float[] { 0, 1 }, numbers(test), 0);
 		}
 	}
@@ -238,13 +243,12 @@ public class NoSampleAgreesTest {
 	/** The finding can come after the refusal, when the node has no numbers any more. */
 	@Test
 	public void anUncertainFindingAfterTheRefusalShowsNumbersToo() {
-		float[] shown = numbers(sick);
 		test.addFinding(0);
 		refusal();
 		sick.addLikeliHood(new float[] { 0.2f, 0.8f });
 		test.addFinding(1);
 		algorithm.propagate();
-		assertArrayEquals(shown, numbers(sick), 0);
+		assertUncertainAnswer();
 	}
 
 	@Test

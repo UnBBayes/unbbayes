@@ -104,8 +104,8 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 			// get the CPT to be used for the sampling
 			pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);
 			// If it is an evidence node, then we do not need to sample it.
-			if (node.isNegativeFinding()) {
-				sampledStates[i] = sampleOtherState(nTrial, pmf, node.getEvidence());
+			if (node.isNegativeFinding() || node.hasLikelihood()) {
+				sampledStates[i] = sampleWithEvidence(nTrial, pmf, node);
 			} else if (((TreeVariable)node).hasEvidence()) {
 				sampledStates[i] = ((TreeVariable)node).getEvidence();
 				// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings)
@@ -116,6 +116,7 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 			}
 			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
 		}	
+		weighDependentEvidence(nTrial, sampledStates);
 	}
 	
 

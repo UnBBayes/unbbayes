@@ -352,11 +352,31 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	}
 
 	/**
-	 * @return true if the evidence gives the state of the node, so that nothing is left to sample. False for "not this state",
-	 *         which leaves the other states open (#4260)
+	 * @return true if the evidence gives the state of the node, so that nothing is left to sample. False for "not this state"
+	 *         and for uncertain evidence, which leave states open (#4260)
 	 */
 	static boolean isObserved(TreeVariable node) {
-		return node.hasEvidence() && !node.isNegativeFinding();
+		return node.hasEvidence() && !node.isNegativeFinding() && !node.hasLikelihood();
+	}
+
+	/**
+	 * What the evidence of a node that isn't observed multiplies the probability of each state by (#4260): its number in
+	 * uncertain evidence; 0 for the excluded state of "not this state", and 1 for the others.
+	 * @return null if the node has no such evidence
+	 * @throws IllegalStateException if the numbers depend on other nodes, which the chains can't count
+	 */
+	static double[] getStrengths(TreeVariable node) {
+		if (!node.isNegativeFinding() && !node.hasLikelihood()) {
+			return null;
+		}
+		if (node.hasLikelihood() && node.getLikelihoodParents() != null && !node.getLikelihoodParents().isEmpty()) {
+			throw new IllegalStateException(MessageFormat.format(resources().getString("gibbsDependentEvidence"), node.getName()));
+		}
+		double[] strengths = new double[node.getStatesSize()];
+		for (int state = 0; state < strengths.length; state++) {
+			strengths[state] = node.hasLikelihood() ? node.getLikelihood()[state] : state == node.getEvidence() ? 0 : 1;
+		}
+		return strengths;
 	}
 
 	/**
@@ -384,6 +404,9 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * evidence is impossible, or too unlikely to reach by sampling
 	 */
 	protected void drawStartingState(int[] sampledStates) {
+		for (Node node : samplingNodeOrderQueue) {
+			getStrengths((TreeVariable) node); // refuses evidence that the chain can't count, before it starts
+		}
 		for (int attempt = 0; attempt < MAX_START_ATTEMPTS; attempt++) {
 			LikelihoodWeightingSampling lw = new LikelihoodWeightingSampling();
 			// share the generator, so a seeded Gibbs run is reproducible (#336)
@@ -500,8 +523,9 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				pmf[i] *= probChild;
 			}
 		}
-		if (node.isNegativeFinding()) {
-			pmf[node.getEvidence()] = 0;
+		double[] strengths = getStrengths(node);
+		for (int i = 0; strengths != null && i < pmf.length; i++) {
+			pmf[i] *= strengths[i];
 		}
 		double total = 0;
 		for (int i = 0; i < pmf.length; i++) {

@@ -2,6 +2,7 @@ package unbbayes.evaluation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static unbbayes.evaluation.SamplingEvaluationTest.STANDARD_ERRORS;
 import static unbbayes.evaluation.SamplingEvaluationTest.assertCMEquals;
 import static unbbayes.evaluation.SamplingEvaluationTest.list;
@@ -9,10 +10,14 @@ import static unbbayes.evaluation.SamplingEvaluationTest.load;
 import static unbbayes.evaluation.SamplingEvaluationTest.minPrior;
 import static unbbayes.evaluation.SamplingEvaluationTest.quietly;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Test;
 
+import unbbayes.evaluation.exception.EvaluationException;
+import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
@@ -97,6 +102,45 @@ public class FastLWApproximateEvaluationTest {
 		assertCMEquals("evidence set", exact, approximate.getEvidenceSetCM(), delta);
 		assertEquals("PCC", pcc(exact), approximate.getEvidenceSetPCC(), delta);
 		assertTrue("the wrong condition would show", Math.abs(pcc(exact) - pcc(exactCM(exactNet, "L", evidenceNames, "D", 0))) > delta);
+	}
+
+	/** Uncertain evidence on D (#4260). In the exact network it is the first state of an extra node below D. */
+	@Test
+	public void testUncertainEvidenceIsACondition() throws Exception {
+		List<String> evidenceNames = list("A", "S", "X");
+		int sampleSize = 200000;
+		float[] numbers = { .2f, .9f };
+		ProbabilisticNetwork net = load(ASIA);
+		double delta = STANDARD_ERRORS * 0.5 / Math.sqrt(0.36 * sampleSize * minPrior(net, "L")); // weights 0.2 to 0.9, as above
+		((ProbabilisticNode) net.getNode("D")).addLikeliHood(numbers);
+		FastLWApproximateEvaluation approximate = new FastLWApproximateEvaluation(sampleSize, 4260L);
+		quietly(() -> approximate.evaluate(net, list("L"), evidenceNames, false));
+		ProbabilisticNetwork exactNet = load(ASIA);
+		ProbabilisticNode report = new ProbabilisticNode();
+		report.setName("report");
+		report.appendState("this");
+		report.appendState("other");
+		report.getProbabilityFunction().addVariable(report);
+		exactNet.addNode(report);
+		exactNet.addEdge(new Edge(exactNet.getNode("D"), report));
+		report.getProbabilityFunction().setValues(new float[] { numbers[0], 1 - numbers[0], numbers[1], 1 - numbers[1] });
+		float[][] exact = exactCM(exactNet, "L", evidenceNames, "report", 0);
+		assertCMEquals("evidence set", exact, approximate.getEvidenceSetCM(), delta);
+		assertEquals("PCC", pcc(exact), approximate.getEvidenceSetPCC(), delta);
+		assertTrue("the first state would show", Math.abs(pcc(exact) - pcc(exactCM(load(ASIA), "L", evidenceNames, "D", 0))) > delta);
+	}
+
+	/** Its exact part has no place for numbers that depend on another node, so it says so (#4260). */
+	@Test
+	public void testDependentEvidenceIsRefused() throws Exception {
+		ProbabilisticNetwork net = load(ASIA);
+		((ProbabilisticNode) net.getNode("D")).addLikeliHood(new float[] { .2f, .9f, .5f, .5f }, Arrays.asList((INode) net.getNode("E")));
+		try {
+			new FastLWApproximateEvaluation(100, 4260L).evaluate(net, list("L"), list("A"), false);
+			fail("the numbers depend on E");
+		} catch (EvaluationException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(" D "));
+		}
 	}
 
 	/**

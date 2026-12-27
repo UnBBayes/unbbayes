@@ -1,15 +1,18 @@
 package unbbayes.evaluation;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import unbbayes.evaluation.exception.EvaluationException;
+import unbbayes.gui.resources.GuiResources;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
+import unbbayes.util.ResourceController;
 
 /**
  * Estimates the confusion matrix of {@link ExactEvaluation} from a sample of the network,
@@ -46,8 +49,30 @@ import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
  */
 final class SampledConfusionMatrix {
 
-	/** A finding that the sample was drawn with: the node is in the state or, if {@code not}, in any other one (#4260). */
-	record Condition(int state, boolean not) { }
+	/**
+	 * What the sample was drawn with, for one node (#4260): the node is in a state, it is in any other state than that, or there
+	 * is a number for each state (uncertain evidence). A class and not a record, because UnBBayes 4 gets it too, with Java 8.
+	 */
+	static final class Condition {
+		private final int state;
+		private final boolean not;
+		/** null if the evidence is about one state */
+		private final float[] likelihood;
+
+		private Condition(TreeVariable node) {
+			state = node.getEvidence();
+			not = node.isNegativeFinding();
+			likelihood = node.hasLikelihood() ? node.getLikelihood().clone() : null;
+		}
+
+		/** Enters it into the compiled network, for the next propagation. */
+		private void enter(TreeVariable node) {
+			node.addFinding(state, not);
+			if (likelihood != null) {
+				node.setMarginalProbabilities(likelihood); // the propagation multiplies these into the tables
+			}
+		}
+	}
 
 	private final ProbabilisticNetwork net;
 	private final TreeVariable target;
@@ -118,7 +143,7 @@ final class SampledConfusionMatrix {
 		boolean[] ret = new boolean[states];
 		if (!conditions.isEmpty()) {
 			for (Map.Entry<TreeVariable, Condition> condition : conditions.entrySet()) {
-				condition.getKey().addFinding(condition.getValue().state(), condition.getValue().not());
+				condition.getValue().enter(condition.getKey());
 			}
 			propagate();
 		}
@@ -174,17 +199,22 @@ final class SampledConfusionMatrix {
 	}
 
 	/**
-	 * Reads the hard findings of the network, which a sampler conditions the sample on.
+	 * Reads the findings of the network, which a sampler conditions the sample on.
 	 * Call it before sampling, since compiling the network removes them.
 	 * @return what is known about each node that has a finding (empty if none).
+	 * @throws EvaluationException if uncertain evidence depends on other nodes: the exact part has no place for it (#4260)
 	 */
-	static Map<TreeVariable, Condition> getConditions(ProbabilisticNetwork net) {
+	static Map<TreeVariable, Condition> getConditions(ProbabilisticNetwork net) throws EvaluationException {
 		Map<TreeVariable, Condition> conditions = new HashMap<TreeVariable, Condition>();
 		for (int i = 0; i < net.getNodeCount(); i++) {
 			if (net.getNodeAt(i) instanceof TreeVariable) {
 				TreeVariable node = (TreeVariable) net.getNodeAt(i);
-				if (node.hasEvidence() && !node.hasLikelihood()) {
-					conditions.put(node, new Condition(node.getEvidence(), node.isNegativeFinding()));
+				if (node.hasLikelihood() && !node.getLikelihoodParents().isEmpty()) {
+					throw new EvaluationException(MessageFormat.format(ResourceController.newInstance()
+							.getBundle(GuiResources.class.getName()).getString("evaluationDependentEvidence"), node.getName()));
+				}
+				if (node.hasEvidence()) {
+					conditions.put(node, new Condition(node));
 				}
 			}
 		}
@@ -230,7 +260,7 @@ final class SampledConfusionMatrix {
 			// Removes the findings of the previous configuration and restores the prior beliefs.
 			net.initialize();
 			for (Map.Entry<TreeVariable, Condition> condition : conditions.entrySet()) {
-				condition.getKey().addFinding(condition.getValue().state(), condition.getValue().not());
+				condition.getValue().enter(condition.getKey());
 			}
 			for (int k = 0; k < evidence.length; k++) {
 				evidence[k].addFinding(IMonteCarloSampling.stateIndex(trial[evidencePositions[k]]));
