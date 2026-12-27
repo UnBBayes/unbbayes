@@ -101,6 +101,9 @@ public class SSBNWarning {
 	 */
 	public final static int LINK_LEFT_OUT = 0x0009; 
 
+	/** The Bayes-Ball Algorithm made the network, and it can miss a finding or a parent (#4204). It comes with each of its answers. */
+	public final static int BAYES_BALL = 0x000A; 
+
 	/** More names than this are only counted. */
 	private static final int MOST_NAMES = 5;
 
@@ -168,7 +171,7 @@ public class SSBNWarning {
 
 	/** @return whether the answer can be wrong because something was left out (#4183), so that nobody may call it exact */
 	public boolean isLeavingOut() {
-		return code == LINK_LEFT_OUT;
+		return code == LINK_LEFT_OUT || code == BAYES_BALL;
 	}
 
 	/** A node with more states than this has only those in its warning that are away from their numbers. */
@@ -263,6 +266,9 @@ public class SSBNWarning {
 
 		case LINK_LEFT_OUT:
 			return MessageFormat.format(resource.getString((Integer) arguments[1] == 1 ? "linkLeftOut" : "linksLeftOut"), arguments);
+
+		case BAYES_BALL:
+			return resource.getString("bayesBall");
 		default: 
 				return ""; 
 		
@@ -332,6 +338,10 @@ public class SSBNWarning {
 
 		case LINK_LEFT_OUT:
 			explanation.append(resource.getString("linkLeftOutAdvice")).append(" ").append(resource.getString("unknownLinkAdvice"));
+			break; 
+
+		case BAYES_BALL:
+			explanation.append(resource.getString("bayesBallAdvice"));
 			break; 
 		default: 
 			break; 
