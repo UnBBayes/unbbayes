@@ -127,6 +127,7 @@ python3 tools/checks/release_kit.py --base origin/main
 python3 tools/checks/security_manager.py     # always reads every file
 python3 tools/checks/plugin_imports.py       # always reads every plug-in
 python3 tools/checks/log4j1.py               # always reads every pom.xml
+python3 tools/checks/plugin_pages.py --all      # the texts of the plug-ins' pages, plugin-pages/
 python3 -m unittest discover tools/checks    # the checks' own tests
 ```
 

@@ -67,3 +67,9 @@ The published list also brings newer texts to an older UnBBayes, which may be ye
 - **Say what it does for the reader,** not how it is built. Somebody who has never heard of the method should understand the sentence.
 - **Nothing that will be wrong with the next version,** such as a version number, a date or a size. That is what `whats-new` and `upTo`
   are for.
+
+## The check
+
+`python3 tools/checks/plugin_pages.py --all` (Python 3.11 or later) says what is missing or not in this form. It runs on every pull
+request. A plug-in without a folder is in [`missing.txt`](missing.txt), and that list only gets shorter: **take the plug-in out when
+you add its folder.** A new plug-in comes with its texts.
