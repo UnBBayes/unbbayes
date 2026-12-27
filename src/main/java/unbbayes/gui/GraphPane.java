@@ -1904,12 +1904,22 @@ public class GraphPane extends UCanvas {
 
 	/**
 	 * True if the network can be edited here: false while its window is in compiled
-	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10).
-	 * Copy and Select All only read, so they work in both modes.
+	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10), and while
+	 * it compiles or its beliefs are updated on a background thread, which would calculate with a network
+	 * that changes under it (#4217). Copy and Select All only read, so they work always.
 	 */
 	public boolean isStructureEditable() {
+		return !isCompiled() && !isCompiling();
+	}
+
+	private boolean isCompiled() {
 		NetworkWindow window = controller == null ? null : controller.getScreen();
-		return window == null || !window.isCompiled();
+		return window != null && window.isCompiled();
+	}
+
+	private boolean isCompiling() {
+		NetworkWindow window = controller == null ? null : controller.getScreen();
+		return window != null && window.isCompiling();
 	}
 
 	/** True if at least one node is selected. */
@@ -2072,18 +2082,21 @@ public class GraphPane extends UCanvas {
 		return undoManager;
 	}
 
-	/** True if there is an edit to undo and the network can be edited (not compiled). */
+	/** True if there is an edit to undo and the network can be edited (neither compiled nor compiling). */
 	public boolean canUndo() {
 		return isStructureEditable() && undoManager.canUndo();
 	}
 
-	/** True if there is an edit to redo and the network can be edited (not compiled). */
+	/** True if there is an edit to redo and the network can be edited (neither compiled nor compiling). */
 	public boolean canRedo() {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
-	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. */
+	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. Does nothing while the network compiles. */
 	public void undo() {
+		if (isCompiling()) {
+			return; // also before the typed text is applied, which changes the network too
+		}
 		applyTypedText(); // it is the last thing the user did
 		if (evidence() != null) {
 			evidence().undoEvidence();
@@ -2112,8 +2125,11 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** Redoes the last undone edit, if any; in compiled mode, the last change of the evidence that was undone. */
+	/** Redoes the last undone edit, if any; in compiled mode, the last change of the evidence that was undone. Does nothing while the network compiles. */
 	public void redo() {
+		if (isCompiling()) {
+			return;
+		}
 		applyTypedText();
 		if (evidence() != null) {
 			evidence().redoEvidence();
@@ -2664,11 +2680,12 @@ public class GraphPane extends UCanvas {
 	/**
 	 * The node's properties now, to pass to {@link #recordNodeEdit} after changing it; null
 	 * if nothing would be recorded (no network, compiled mode, no node, or a node that is
-	 * not in the network).
+	 * not in the network). While the network compiles it is recorded: a field that loses the
+	 * focus when the compilation starts still applies its text, and that must be undoable later.
 	 */
 	public NodeEdit.State captureNodeForUndo(Node node) {
 		Graph graph = controller == null ? null : controller.getGraph();
-		if (node == null || !(graph instanceof Network) || !isStructureEditable()
+		if (node == null || !(graph instanceof Network) || isCompiled()
 				|| !containsSameNode(graph.getNodes(), node)) {
 			return null; // e.g. a table still shown for a node no longer in the network
 		}
