@@ -241,34 +241,50 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 			learning.setData(stream);
 			learning.run();
 		}
-		showSkippedCells(learning);
+		showWarnings(learning);
 
 		return learning.getNet();
 	}
 
 	/**
-	 * Tells the user which cells of the training data were not used (issue #374).
+	 * Tells the user which cells of the training data were not used (issue #374), and which states of the class had no
+	 * record (#4238).
 	 */
-	private void showSkippedCells(VirtualEvidenceParameterLearning learning) {
+	private void showWarnings(VirtualEvidenceParameterLearning learning) {
+		String message = warnings(learning);
+		if (message != null) {
+			JOptionPane.showMessageDialog(getUnbbayesFrame(), message, LearningWindows.text("skippedCellsTitle"),
+					JOptionPane.WARNING_MESSAGE);
+		}
+	}
+
+	/** @return the text of {@link #showWarnings}, or null if there is nothing to say */
+	static String warnings(VirtualEvidenceParameterLearning learning) {
 		if (!(learning instanceof CSVLikelihoodEvidenceParameterLearning)) {
-			return;
+			return null;
 		}
-		java.util.List<String> skipped = ((CSVLikelihoodEvidenceParameterLearning) learning).getSkippedCells();
-		if (skipped.isEmpty()) {
-			return;
+		CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) learning;
+		StringBuilder message = new StringBuilder();
+		java.util.List<String> states = learner.getClassStatesWithoutRecords();
+		if (!states.isEmpty()) {
+			message.append(MessageFormat.format(LearningWindows.text("classStatesWithoutRecords"), String.join(", ", states)));
 		}
-		StringBuilder message = new StringBuilder(
-				MessageFormat.format(LearningWindows.text("skippedCellsMessage"), skipped.size()));
-		int shown = Math.min(skipped.size(), 10);
-		for (int i = 0; i < shown; i++) {
-			message.append("\n").append(skipped.get(i));
+		java.util.List<String> skipped = learner.getSkippedCells();
+		if (!skipped.isEmpty()) {
+			if (message.length() > 0) {
+				message.append("\n\n");
+			}
+			message.append(MessageFormat.format(LearningWindows.text("skippedCellsMessage"), skipped.size()));
+			int shown = Math.min(skipped.size(), 10);
+			for (int i = 0; i < shown; i++) {
+				message.append("\n").append(skipped.get(i));
+			}
+			if (shown < skipped.size()) {
+				message.append("\n")
+						.append(MessageFormat.format(LearningWindows.text("skippedCellsAndMore"), skipped.size() - shown));
+			}
 		}
-		if (shown < skipped.size()) {
-			message.append("\n")
-					.append(MessageFormat.format(LearningWindows.text("skippedCellsAndMore"), skipped.size() - shown));
-		}
-		JOptionPane.showMessageDialog(getUnbbayesFrame(), message.toString(),
-				LearningWindows.text("skippedCellsTitle"), JOptionPane.WARNING_MESSAGE);
+		return (message.length() == 0) ? null : message.toString();
 	}
 
 	/**

@@ -93,6 +93,8 @@ public class Resources extends ListResourceBundle {
 		{"likelihoodParameterLearningName","Likelihood parameter learning"},
 		{"openNetworkToTrain","Open network to train"},
 		{"openTrainingData","Open training data"},
+		{"classStatesWithoutRecords","No record has these states of the class: {0}.\nThere, every state of a clue has the same probability."},
+		{"clueIsNoChildOfClass","The network needs an arc from the class {1} to {0}, or there is no table to learn for {0}. Nothing was changed."},
 		{"skippedCellsMessage","{0} cell(s) of the training data were skipped:\n"},
 		{"skippedCellsAndMore","... and {0} more."},
 		{"skippedCellsTitle","Training data"},
