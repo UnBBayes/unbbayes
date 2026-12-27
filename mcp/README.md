@@ -48,7 +48,7 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
 
 ## Build
 
-Java 17 or later and Maven. From the repository root:
+A JDK 21 or later and Maven: MCP itself targets Java 17, but the core of `main` needs 21. From the repository root:
 
 ```sh
 mvn -q -DskipTests install      # installs the UnBBayes core into the local Maven repository

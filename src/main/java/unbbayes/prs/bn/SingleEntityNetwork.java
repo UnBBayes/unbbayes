@@ -1105,6 +1105,15 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 * TODO stop using exception-driven code (exceptions should not be used as test conditions)
 	 */
 	protected void verifyConsistency() throws Exception {
+		verifyConsistency(true);
+	}
+
+	/**
+	 * @param isOrderNeeded false to leave the order of the decisions to {@link JunctionTreeAlgorithm#run()}, which also accepts
+	 *        decisions without an order where it makes no difference (#4120)
+	 * @see #verifyConsistency()
+	 */
+	void verifyConsistency(boolean isOrderNeeded) throws Exception {
 		if (nodeList.size() != 0) {
 			
 			nodeIndexes.clear();
@@ -1153,7 +1162,9 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 				}
 			}
 			try {
-				sortDecisions();
+				if (isOrderNeeded) {
+					sortDecisions();
+				}
 			} catch (Exception e) {
 				hasError = true;
 				sb.append('\n' + e.getMessage());

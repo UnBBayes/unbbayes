@@ -42,9 +42,8 @@ and `unbbayes.bat`.
 
 ## Build
 
-Requirements: a JDK and Maven. The code is compiled for Java 8
-(`<source>`/`<target>` 1.8 in `pom.xml`); it builds and its tests pass with
-JDK 21 and Maven 3.9. Dependencies that are not on Maven Central are in
+Requirements: JDK 21 or later and Maven 3.9. The core is compiled for
+Java 21 (`maven.compiler.release` in `pom.xml`). Dependencies that are not on Maven Central are in
 `lib/repository`, which `pom.xml` declares as a local repository, so no
 extra step is needed.
 

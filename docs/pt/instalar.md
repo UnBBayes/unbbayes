@@ -7,8 +7,9 @@ ou de uma compilação a partir do código-fonte. Os passos são os mesmos no Wi
 
 ## 1. Instale o Java
 
-O UnBBayes é compilado e testado com o **Java 21**. Instale um Java 21 (JRE ou JDK), por exemplo o
-[Eclipse Temurin](https://adoptium.net/) 21. Confira:
+O UnBBayes precisa do **Java 21 ou mais novo**; as versões antes da 5.0 também funcionavam com versões mais antigas.
+Instale um Java 21 (JRE ou JDK), por exemplo o [Eclipse Temurin](https://adoptium.net/) 21. Os pacotes para desktop já
+trazem o próprio Java: com um deles, pule este passo. Confira:
 
 ```sh
 java -version
@@ -42,6 +43,7 @@ As versões são publicadas no GitHub. Abaixo, `<versão>` é o número que apar
    página e descompacte-o dentro da pasta `plugins/`. As notas da versão dizem quais plug-ins precisam de outro.
    Se um plug-in precisa de outro que você não instalou, o UnBBayes mostra um aviso ao iniciar (uma vez por
    sessão) com o nome do plug-in e do que ele precisa: descompacte o ZIP desse outro também e reinicie.
+   O UnBBayes 5 não carrega plug-ins feitos para o UnBBayes 4: o aviso diz quais são, e você instala os ZIPs mais novos deles.
 
 Versões antigas, até a 4.22.18 (2020), estão no [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 
@@ -136,6 +138,8 @@ java -jar unbbayes.jar -gui -n examples/bn/net/asia.net
 
 - **Nada acontece ao dar duplo clique no jar ou no `.bat`.** Execute pelo terminal para ver o erro. Se o
   `java` não for encontrado, instale o Java (passo 1).
+- **`UnsupportedClassVersionError: unbbayes/Main has been compiled by a more recent version of the Java Runtime`.** O seu
+  Java é mais antigo que o 21: instale o Java 21 (passo 1). Se já instalou, `java -version` mostra qual está em uso.
 - **Mensagens no console ao iniciar**, como `log4j:WARN No appenders could be found`,
   `java.io.FileNotFoundException: config.cfg` ou `Error reading base plugin name from application.properties`.
   Elas não impedem o UnBBayes de funcionar e podem ser ignoradas.
