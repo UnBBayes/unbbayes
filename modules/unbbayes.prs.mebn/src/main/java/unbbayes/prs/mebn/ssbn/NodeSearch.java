@@ -75,6 +75,9 @@ public final class NodeSearch {
 	/** which parents can count together, or null if there are too many combinations to say */
 	private Set<BitSet> possible;
 
+	/** the nodes of the network that the model doesn't have */
+	private final Set<Node> helpers = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Node, Boolean>());
+
 	NodeSearch() {
 		super();
 	}
@@ -85,6 +88,10 @@ public final class NodeSearch {
 		if (names != null) {
 			one.names.add(names);
 		}
+	}
+
+	Set<Node> getHelpers() {
+		return helpers;
 	}
 
 	Collection<Parent> getParents() {
@@ -181,6 +188,7 @@ public final class NodeSearch {
 		}
 		helper.getProbabilityFunction().addVariable(helper);
 		network.addNode(helper);
+		helpers.add(helper);
 		Set<ProbabilisticNode> above = new LinkedHashSet<ProbabilisticNode>();
 		above.add(counted); // it can also be one of the links
 		parent.links().forEach(link -> above.add(nodes.get(link).getProbNode()));
