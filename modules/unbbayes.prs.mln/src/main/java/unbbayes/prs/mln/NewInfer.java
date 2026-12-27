@@ -1,5 +1,7 @@
 package unbbayes.prs.mln;
 
+import java.io.File;
+
 import tuffy.db.RDB;
 import tuffy.infer.DataMover;
 import tuffy.main.Infer;
@@ -7,6 +9,7 @@ import tuffy.mln.MarkovLogicNetwork;
 import tuffy.mln.Predicate;
 import tuffy.parse.CommandOptions;
 import tuffy.util.ExceptionMan;
+import tuffy.util.TuffyThrownError;
 import tuffy.util.UIMan;
 
 
@@ -28,11 +31,11 @@ public class NewInfer extends Infer{
 	protected void loadMLN(MarkovLogicNetwork mln, RDB adb, CommandOptions opt){
 		
 		String[] progFiles = opt.fprog.split(",");
-		mln.loadPrograms(progFiles);
+		load(progFiles, () -> mln.loadPrograms(progFiles));
 
 		if(opt.fquery != null){
 			String[] queryFiles = opt.fquery.split(",");
-			mln.loadQueries(queryFiles);
+			load(queryFiles, () -> mln.loadQueries(queryFiles));
 		}
 		
 		if(opt.queryAtoms != null){
@@ -56,9 +59,24 @@ public class NewInfer extends Infer{
 		mln.prepareDB(adb);
 		
 		String[] evidFiles = opt.fevid.split(",");
-		mln.loadEvidences(evidFiles);
+		load(evidFiles, () -> mln.loadEvidences(evidFiles));
 
 		dmover = new NewDataMover(mln);
+	}
+
+	/** Tuffy's error gives the line but not the file, and there are three files (#654). */
+	private static void load(String[] files, Runnable loading){
+		try {
+			loading.run();
+		} catch (TuffyThrownError e) {
+			StringBuilder names = new StringBuilder();
+			for(String file : files){
+				names.append(names.length() == 0 ? "" : ", ").append(new File(file).getName());
+			}
+			TuffyThrownError withFile = new TuffyThrownError(names + ": " + e.getMessage());
+			withFile.initCause(e);
+			throw withFile;
+		}
 	}
 	
 }

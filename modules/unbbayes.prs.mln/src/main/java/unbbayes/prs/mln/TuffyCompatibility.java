@@ -19,6 +19,9 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import tuffy.db.SQLMan;
+import tuffy.util.Config;
+import tuffy.util.ExceptionMan;
+import tuffy.util.TuffyThrownError;
 
 /**
  * Makes Tuffy 0.3, the engine of the MLN plug-in, work on current PostgreSQL servers (issue #652).
@@ -42,6 +45,10 @@ import tuffy.db.SQLMan;
  * {@link ResultSet#CONCUR_READ_ONLY} (Tuffy never scrolls nor updates a result set), and pass everything else on
  * unchanged. They also keep the driver's own interfaces, because Tuffy casts its connection to
  * {@code org.postgresql.PGConnection} to bulk-load tables with {@code getCopyAPI().copyIn(...)}, which 42.x still has.
+ * <p>
+ * When something goes wrong, Tuffy calls {@code System.exit}, which closed UnBBayes with every open network
+ * (issue #654). All of its exits are in {@link ExceptionMan#die(String)}, which can throw a {@link TuffyThrownError}
+ * instead; {@link #install()} asks for that. {@link #startRun()} must be called before each inference.
  */
 public final class TuffyCompatibility {
 
@@ -64,12 +71,23 @@ public final class TuffyCompatibility {
 
 	/**
 	 * Rewrites Tuffy's {@code random} aggregate ({@link SQLMan#sqlRandomAgg}) and puts {@link TuffyDriver} in front
-	 * of the PostgreSQL driver, as described in the class comment. Call it before Tuffy connects; calling it again
-	 * does nothing.
+	 * of the PostgreSQL driver, and makes Tuffy throw a {@link TuffyThrownError} where it would end the process, as
+	 * described in the class comment. Call it before Tuffy connects; calling it again does nothing.
 	 */
 	public static synchronized void install() {
+		Config.throw_exception_when_dying = true;
 		SQLMan.sqlRandomAgg = compatibleRandomAggregate(SQLMan.sqlRandomAgg);
 		installDriver();
+	}
+
+	/**
+	 * Call it before each inference: {@link #install()}, and Tuffy reports errors again. Tuffy stops reporting them
+	 * after an error and also after a run that went well ({@link Config#exiting_mode}), because it expects the process
+	 * to end; a mistake in the next run would then go unnoticed (#654).
+	 */
+	public static void startRun() {
+		install();
+		Config.exiting_mode = false;
 	}
 
 	/**
