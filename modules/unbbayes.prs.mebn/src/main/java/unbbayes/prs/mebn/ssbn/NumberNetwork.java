@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -33,6 +35,7 @@ import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentReference;
 import unbbayes.prs.bn.numeric.ParentTypes;
 import unbbayes.prs.bn.numeric.TableTooLargeException;
 import unbbayes.prs.exception.InvalidParentException;
@@ -56,8 +59,8 @@ import unbbayes.util.ResourceController;
  */
 public final class NumberNetwork {
 
-	/** between the name of a number and the number of a helper node; no node of a model can have it in its name */
-	private static final String HELPER = "#";
+	/** between the name of a number and the number of a helper node; {@link #helper} takes the next number if a node of the model has that name */
+	private static final String HELPER = "__limits";
 	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 
 	private final SSBN ssbn;
@@ -71,6 +74,7 @@ public final class NumberNetwork {
 	private final Map<String, ProbabilisticNode> helpers = new LinkedHashMap<String, ProbabilisticNode>();
 	/** the number that each helper is about */
 	private final Map<Node, SSBNNode> numberOfHelper = new IdentityHashMap<Node, SSBNNode>();
+	private final Map<Node, BinEdges> rangesOfHelper = new IdentityHashMap<Node, BinEdges>();
 
 	private NumericEvidence evidence;
 	private final Set<Node> observed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
@@ -211,7 +215,11 @@ public final class NumberNetwork {
 		ProbabilisticNode helper = helpers.get(key);
 		if (helper == null) {
 			helper = new ProbabilisticNode();
-			helper.setName(name + HELPER + (helpers.size() + 1));
+			int count = helpers.size() + 1; // only signs that a .net file can have in a name, so that a saved network opens again
+			while (ssbn.getProbabilisticNetwork().getNode(name + HELPER + count) != null) {
+				count++;
+			}
+			helper.setName(name + HELPER + count);
 			for (int i = 0; i <= last; i++) {
 				helper.appendState("r" + i);
 			}
@@ -221,6 +229,7 @@ public final class NumberNetwork {
 			setPart(helper, null, key, name);
 			helpers.put(key, helper);
 			numberOfHelper.put(helper, number);
+			rangesOfHelper.put(helper, ranges);
 		}
 		return helper;
 	}
@@ -499,6 +508,45 @@ public final class NumberNetwork {
 		return !observed.isEmpty();
 	}
 
+	/** @return the nodes of {@link SSBN#getNetwork()} that stand for observed numbers, with the type of each */
+	public Map<ProbabilisticNode, NumericType> getObservedNumbers() {
+		Map<ProbabilisticNode, NumericType> out = new LinkedHashMap<ProbabilisticNode, NumericType>();
+		for (Node node : ssbn.getNetwork().getNodes()) {
+			if (isObserved(node)) {
+				out.put((ProbabilisticNode) node, nodes.get(originals.get(node)).getResident().getNumber().getType());
+			}
+		}
+		return out;
+	}
+
+	/** @param node a node of {@link SSBN#getNetwork()}; for a helper node, the answer is about its number. Null if it isn't of the model */
+	public SSBNNode getNodeOfModel(Node node) {
+		Node original = originals.get(node);
+		return numberOfHelper.containsKey(original) ? numberOfHelper.get(original) : nodes.get(original);
+	}
+
+	/** @param node a node of {@link SSBN#getNetwork()} that is of the model; @return such as <i>Temperature(s2)</i> */
+	public String getNameInModel(Node node) {
+		return Lpd2Numbers.label(getNodeOfModel(node));
+	}
+
+	/** @return the number that a helper node of {@link SSBN#getNetwork()} is about */
+	public Node getNumberOf(Node helper) {
+		return numberOfHelper.get(originals.get(helper)).getProbNode();
+	}
+
+	/** @return the helper nodes of {@link SSBN#getNetwork()} that say in which range a number is, with the ranges */
+	public Map<Node, BinEdges> getHelperRanges() {
+		Map<Node, BinEdges> out = new LinkedHashMap<Node, BinEdges>();
+		for (Node node : ssbn.getNetwork().getNodes()) {
+			BinEdges ranges = rangesOfHelper.get(originals.get(node));
+			if (ranges != null) {
+				out.put(node, ranges);
+			}
+		}
+		return out;
+	}
+
 	/** @return whether this node of {@link SSBN#getNetwork()} stands for a number that was observed; it has only two states then */
 	public boolean isObserved(Node node) {
 		return observed.contains(originals.get(node));
@@ -529,6 +577,33 @@ public final class NumberNetwork {
 	/** @return what is believed about a number, also inside its steps; only for a node for which {@link #isNumber(Node)} is true */
 	public NumericSummary getSummary(Node node) {
 		return evidence.summary(originals.get(node));
+	}
+
+	/**
+	 * An observed number has only two states in {@link SSBN#getNetwork()}, and a table. But its formula may use the value of other numbers, and then the
+	 * answers about them are only close.
+	 * @return for a node with states, a formula that uses the same values, so that the core can find that out. It says nothing about the node's
+	 *         probabilities. Null if the number uses no value of another number that isn't observed
+	 */
+	public NumericPart getUsedValues(Node observedNumber) {
+		NumericPart part = originals.get(observedNumber).getNumericPart();
+		if (part == null) {
+			return null;
+		}
+		Map<String, NumericType> types = new LinkedHashMap<String, NumericType>();
+		for (ParentReference named : part.getDistribution().getParents()) {
+			for (INode parent : observedNumber.getParentNodes()) { // numbers that are only compared aren't there: they have a helper
+				if (parent.getName().equals(named.getName()) && isNumber((Node) parent) && !isObserved((Node) parent)) {
+					types.put(parent.getName(), originals.get(parent).getNumericPart().getType());
+				}
+			}
+		}
+		if (types.isEmpty()) {
+			return null;
+		}
+		String sum = types.keySet().stream().map(name -> "`" + name + "`").collect(Collectors.joining(" + "));
+		return NumericPart.discrete(NumericParser.discrete("bernoulli(" + sum + ")", Arrays.asList("true", "false"),
+				ParentTypes.of(types, Collections.<String, List<String>>emptyMap())));
 	}
 
 	/** @return whether the probabilities of this node are exact */

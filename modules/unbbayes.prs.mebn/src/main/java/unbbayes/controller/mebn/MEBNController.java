@@ -26,6 +26,7 @@ import javax.swing.JToolBar;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.controller.exception.InconsistentArgumentException;
 import unbbayes.controller.exception.InvalidOperationException;
 import unbbayes.draw.UShape;
@@ -180,6 +181,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/*-------------------------------------------------------------------------*/
 
 	private boolean showSSBNGraph = false;
+	/** for the network of the last question, if it has a number (#2595) */
+	private NumbersInWindow numbersInWindow;
 	private Dimension dimensionSSBNGraph = new Dimension(1500, 1500);
 
 	/*-------------------------------------------------------------------------*/
@@ -1103,6 +1106,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				Debug.println(this.getClass(), "Unknown type of node: " + node);
 				mebnEditionPane.setDescriptionText(node.getDescription(), null); // null means default icon
 				this.nodeActive = node;
+				if (showSSBNGraph && numbersShown() != null) {
+					numbersInWindow.selected(node);
+				}
 			}
 		}
 
@@ -1935,6 +1941,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			}
 			logUsedMemory();
 
+			numbersInWindow = NumbersInWindow.of(ssbn, getScreen());
+
 			// before the network is shown, so that its zeros never are
 			String noAnswer = ssbn != null && ssbn.getNetwork() instanceof ProbabilisticNetwork
 					? noAnswerText(ssbn.getAlgorithm(), (ProbabilisticNetwork) ssbn.getNetwork(), null) : null;
@@ -1942,6 +1950,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 			// show on display
 			showSSBN(ssbn);
+			if (numbersInWindow != null) {
+				getScreen().setStatus(resource.getString("statusReady")); // not what the question before left there
+				numbersInWindow.show(noAnswer == null);
+				getScreen().getEvidenceTree().updateTree(false);
+				numbersInWindow.listen();
+			}
 			if (noAnswer != null) {
 				showNoAnswer(noAnswer);
 			}
@@ -2330,6 +2344,17 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 	}
 
+	/** @return null if the network of the last question has no number, or another network took its place */
+	private NumbersInWindow numbersShown() {
+		return numbersInWindow != null && numbersInWindow.isAbout(getSpecificSituationBayesianNetwork()) ? numbersInWindow : null;
+	}
+
+	/** @return the core's controller of the network of a question, while it is shown and if it has a number (#2595); otherwise null, as before */
+	@Override
+	public SENController getSENController() {
+		return showSSBNGraph && numbersShown() != null ? numbersInWindow.getController() : super.getSENController();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -2341,6 +2366,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// the findings of the knowledge base are entered again, and they alone may be impossible
 			String noAnswer = noAnswerText(ssbn.getAlgorithm(), ssbn.getProbabilisticNetwork(), null);
 			clearNoAnswerStatus();
+			if (numbersShown() != null) {
+				numbersInWindow.show(noAnswer == null);
+				if (noAnswer == null && numbersInWindow.whatStays() != null) {
+					this.getScreen().setStatus(numbersInWindow.whatStays());
+				}
+			}
 			// by young2
 			this.getScreen().getEvidenceTree().updateTree(true);
 			if (noAnswer != null) {
@@ -2360,6 +2391,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		boolean temLikeliHood = false;
 		String noAnswer = null;
+		String kept = numbersShown() == null ? null : numbersInWindow.keepObserved();
 		try {
 			// following substitutes getSpecificSituationBayesianNetwork().updateEvidences()
 			IInferenceAlgorithm algorithm = getBNAlgorithm();
@@ -2374,9 +2406,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			algorithm.propagate();
 			noAnswer = noAnswerText(algorithm, netToPropagate, negative);
 			
-			if (!temLikeliHood) {
+			if (numbersShown() != null && numbersInWindow.isAnyObserved()) {
+				this.getScreen().setStatus(resource.getString("statusReady"));
+			} else if (!temLikeliHood) {
 				this.getScreen().setStatus(resourcePN.getString("statusEvidenceProbabilistic")
 						+ df.format(getSpecificSituationBayesianNetwork().PET() * 100.0));
+			}
+			if (numbersShown() != null) {
+				numbersInWindow.show(noAnswer == null); // after the status, because it adds what the signs mean
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -2393,6 +2430,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		if (noAnswer != null) {
 			showNoAnswer(noAnswer); // last, when the tree and the graph show what the message says
+		} else if (kept != null) {
+			this.getScreen().setStatus(kept);
 		}
 	}
 

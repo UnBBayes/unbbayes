@@ -11,6 +11,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,6 +31,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.text.BadLocationException;
@@ -63,6 +65,12 @@ public class PossibleValuesEditionPane extends JPanel {
 	private final String PANEL_CATEGORY_STATES = "category";
 	private final String PANEL_BOOLEAN_STATES = "boolean";
 	private final String PANEL_OBJECT_STATES = "object";
+	private final String PANEL_NUMBER = "number";
+
+	private NumberForm numberForm;
+
+	/** asks before something of the node goes away (#2595); a test has no dialog */
+	private transient Predicate<NumberWords.Question> ask = this::askInDialog;
 	
 	private ResidentNode residentNode;
 
@@ -126,6 +134,7 @@ public class PossibleValuesEditionPane extends JPanel {
 
 		add(jtbOptions, BorderLayout.NORTH);
 		add(listStatesPanel, BorderLayout.CENTER);
+		listStatesPanel.setVisible(residentNode.getNumber() == null); // a number has none
 		add(panelStates, BorderLayout.SOUTH);
 	}
 
@@ -155,17 +164,59 @@ public class PossibleValuesEditionPane extends JPanel {
 
 	public void showCategoryStatesPanel(StateLink entitySelected) {
 		cardLayout.show(panelStates, PANEL_CATEGORY_STATES);
+		panelStates.revalidate();
 		panelCategoryStates.selectState(entitySelected);
 	}
 
 	public void showBooleanStatesPanel(StateLink entitySelected) {
 		cardLayout.show(panelStates, PANEL_BOOLEAN_STATES);
+		panelStates.revalidate();
 		panelBooleanStates.selectState(entitySelected);
 	}
 
 	public void showObjectStatesPanel(StateLink entitySelected) {
 		cardLayout.show(panelStates, PANEL_OBJECT_STATES);
+		panelStates.revalidate();
 		panelObjectStates.selectState(entitySelected);
+	}
+
+	/** Shows the form that makes the node a number, or changes the number that it is (#2595). */
+	public void showNumberPanel() {
+		cardLayout.show(panelStates, PANEL_NUMBER);
+		numberForm.showNumber();
+		panelStates.revalidate();
+		makeRoom();
+	}
+
+	/** The form of a number is higher than the others. The page can also be part of another panel, or not be shown yet. */
+	private void makeRoom() {
+		Component page = SwingUtilities.getAncestorOfClass(ResidentNodePane.class, this);
+		if (page != null) {
+			mebnController.getMebnEditionPane().makeRoomFor(page);
+		}
+	}
+
+	void setAsk(Predicate<NumberWords.Question> ask) {
+		this.ask = ask;
+	}
+
+	/** <i>Enter</i> and <i>Esc</i> keep everything as it is. */
+	private boolean askInDialog(NumberWords.Question question) {
+		Object[] buttons = {question.change, question.keep};
+		return JOptionPane.showOptionDialog(mebnController.getMebnEditionPane(), NumberWords.body(question), question.title,
+				JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, buttons, question.keep) == 0;
+	}
+
+	/** Call it before the node gets a state. @return false if it is a number and the user keeps it one */
+	private boolean canGetStates() {
+		if (residentNode.getNumber() == null) {
+			return true;
+		}
+		if (!ask.test(NumberWords.beforeStates(residentNode))) {
+			return false;
+		}
+		mebnController.getModelController().makeNodeWithStates(residentNode);
+		return true;
 	}
 
 	public void buildListStates() {
@@ -232,6 +283,9 @@ public class PossibleValuesEditionPane extends JPanel {
 
 				Object[] list = (Object[])listAllStates.getSelectedValues(); 
 				
+				if (list.length == 0 || !canGetStates()) {
+					return;
+				}
 				if (!(residentNode.getPossibleValueLinkList().isEmpty())
 						&& (residentNode.getTypeOfStates() != IResidentNode.CATEGORY_RV_STATES)) {
 					int answer = JOptionPane.showConfirmDialog(
@@ -314,6 +368,7 @@ public class PossibleValuesEditionPane extends JPanel {
 
 			listenerActive = false; 
 			statesListModel.clear();
+			setVisible(residentNode.getNumber() == null);
 			
 			statesList = residentNode.getPossibleValueLinkList();
 
@@ -363,7 +418,10 @@ public class PossibleValuesEditionPane extends JPanel {
 			panelCategoryStates = new CategoryStatesPanel();
 			panelObjectStates = new ObjectStatesPanel();
 			panelBooleanStates = new BooleanStatesPanel();
+			numberForm = new NumberForm(residentNode, mebnController.getModelController(), question -> ask.test(question),
+					() -> listStatesPanel.update(), () -> makeRoom());
 
+			add(PANEL_NUMBER, numberForm);
 			add(PANEL_CATEGORY_STATES, panelCategoryStates);
 			add(PANEL_OBJECT_STATES, panelObjectStates);
 			add(PANEL_BOOLEAN_STATES, panelBooleanStates);
@@ -383,7 +441,21 @@ public class PossibleValuesEditionPane extends JPanel {
 				selectedPanel = IResidentNode.BOOLEAN_RV_STATES;
 				break;
 			}
+			if (residentNode.getNumber() != null) {
+				cardLayout.show(this, PANEL_NUMBER);
+			}
 
+		}
+
+		/** Only as high as the form that is shown: the one for a number is higher than the others. */
+		@Override
+		public Dimension getPreferredSize() {
+			for (Component each : getComponents()) {
+				if (each.isVisible()) {
+					return each.getPreferredSize();
+				}
+			}
+			return super.getPreferredSize();
 		}
 
 		public int getSelectedPanel() {
@@ -527,6 +599,22 @@ public class PossibleValuesEditionPane extends JPanel {
 						stateEntity = mebnController.getMultiEntityBayesianNetwork().getCategoricalStatesEntityContainer().getCategoricalState(nameValue);
 					} catch (CategoricalStateDoesNotExistException e1) {
 						// ignore
+					}
+					
+					if (residentNode.getNumber() != null) {
+						if (stateEntity == null) { // a name that is refused must not cost the number
+							try {
+								mebnController.getModelController().checkName(nameValue);
+							} catch (DuplicatedNameException | ReservedWordException e) {
+								JOptionPane.showMessageDialog(mebnController.getScreen(), resource.getString("nameException"),
+										resource.getString(e instanceof DuplicatedNameException ? "nameDuplicated" : "nameReserved"),
+										JOptionPane.ERROR_MESSAGE);
+								return;
+							}
+						}
+						if (!canGetStates()) {
+							return;
+						}
 					}
 					
 					if (stateEntity != null) { // the state exists already. Reuse
@@ -715,7 +803,7 @@ public class PossibleValuesEditionPane extends JPanel {
 			btnAdd.addActionListener(new ActionListener() {
 
 				public void actionPerformed(ActionEvent e) {
-;					if (comboEntities.getSelectedItem() != null) {
+;					if (comboEntities.getSelectedItem() != null && canGetStates()) {
 						if (!(residentNode.getPossibleValueLinkList().isEmpty())) {
 							int answer = JOptionPane.showConfirmDialog(
 									mebnController.getMebnEditionPane(),
@@ -818,6 +906,9 @@ public class PossibleValuesEditionPane extends JPanel {
 
 				public void actionPerformed(ActionEvent e) {
 
+					if (!canGetStates()) {
+						return;
+					}
 					if (!(residentNode.getPossibleValueLinkList().isEmpty())) {
 						int answer = JOptionPane.showConfirmDialog(
 								mebnController.getMebnEditionPane(), resource
@@ -906,10 +997,17 @@ public class PossibleValuesEditionPane extends JPanel {
 				}
 			});
 
-			this.setLayout(new GridLayout(1, 3));
+			JButton btnNumber = new JButton(new NumberForm.CurveIcon());
+			btnNumber.setName("numberType");
+			btnNumber.setToolTipText(resource.getString("numberTip"));
+			btnNumber.getAccessibleContext().setAccessibleName(resource.getString("numberTip"));
+			btnNumber.addActionListener(e -> showNumberPanel());
+
+			this.setLayout(new GridLayout(1, 4));
 			this.add(btnCategoryStates);
 			this.add(btnObjectStates);
 			this.add(btnBooleanStates);
+			this.add(btnNumber);
 		}
 
 	}

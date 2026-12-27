@@ -1,6 +1,6 @@
 # Numbers in a MEBN model
 
-**Status:** Approved; parts A to D are built — **Issue:** [#2595](https://github.com/UnBBayes/unbbayes/issues/2595) — **Updated:** 2026-12-26 —
+**Status:** Approved; parts A to E are built — **Issue:** [#2595](https://github.com/UnBBayes/unbbayes/issues/2595) — **Updated:** 2026-12-26 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** Core 4.53.0 has numeric nodes: a temperature, an age or an amount is a number, and Core splits it into steps to calculate
@@ -276,7 +276,9 @@ The message offers a number of steps only if that number is enough. The compile 
 leaves out nodes without influence would need a rule of its own.
 
 **In the window,** the list of values becomes a field for a number, with the unit beside it. It follows Core's rules for a decimal comma or point. A
-number that the type doesn't have is refused at once: *Temperature goes from -50 to 150 °C.*
+number that the type doesn't have is refused beside the field: *Temperature goes from -50 to 150 °C.*
+
+**When a node gets another type or other limits,** the findings that don't fit any more go away. The window asks first and names them. The table stays as it is.
 
 **In a `.plm` file,** it is a plain number, and the node's function has the range `NUMBER`:
 
@@ -313,10 +315,10 @@ the observed value. This is done only if the node or the parent is a number.
 
 | | In the window | In `HeadlessMebn.Answer` |
 |---|---|---|
-| The belief | Core's curve and panel | the steps, with their probabilities |
-| Average, *9 of 10*, chance of a value or more | Core's panel | `average`, `nineOfTen` |
-| Exact or approximate | ≈ and the reason | `label`, `labelReason` |
-| One step holds nearly everything | Core's warning | `wideStep` |
+| The belief | Core's curve on the card and in the list | the steps, with their probabilities |
+| Average, *9 of 10* | in Core's list of nodes | `average`, `nineOfTen` |
+| Exact or approximate | ≈, and the reason in the status line when the node is selected | `label`, `labelReason` |
+| One step holds nearly everything | !, and in the status line what helps | `wideStep` |
 
 - **Nodes with states have the label too,** in a network with a number.
 - **The field is called `label`,** because `Answer` already has a `precision`, which says `float` or `double`.
@@ -330,9 +332,12 @@ the observed value. This is done only if the node or the parent is a number.
 - **A network without a number** is calculated as today, and its answers have no new fields.
 - **A number without a table** has the same probability everywhere between its limits. Without two limits that isn't possible, and the question stops.
 - **A reason names the node as the model does:** *Reading(M1) uses the value of Room(R1)*. It never names a helper.
+- **Core's small window about a number** (*What do you know about it?*, *Chance of … or more*) doesn't open in MEBN 1.26.0. The status line says what to do instead.
+- **The network window shows the helper nodes,** because Core can't hide a node and still draw the arrows. Their names and states can be read: *Temperature__s2, by
+  limits*, with *30 or less* and *above 30*.
 
-**An observed number is fixed in the network window.** Its value is already in the formulas of its children, so it can't be cleared or changed there. The panel
-says so: *28.4 °C, from the findings of the model. To change it, change the finding and ask again.* Other nodes can be observed there as today.
+**An observed number is fixed in the network window.** Its value is already in the formulas of its children, so it can't be cleared or changed there. The status line
+says so: *28.4 °C comes from the findings of the model. To change it, change the finding and ask again.* Other nodes can be observed there as today.
 
 **Only the usual way of building a network knows numbers.** The other algorithms, and sampling, refuse a model with a number and name the node.
 

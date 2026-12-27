@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.bn.numeric.NumericType;
@@ -50,6 +52,21 @@ public final class NumberFindings {
 			return say("NotANumber", node.getName(), value == null ? null : value.getName());
 		}
 		return fits(node, ((NumberEntity) value).getValue()) ? null : say("NumberNotInType", node.getName(), value.getName(), typeOf(node));
+	}
+
+	/**
+	 * @param number what the node would be; null for a node with states
+	 * @return the findings that the node has now and couldn't have then. Between states and a number, all of them
+	 */
+	public static List<RandomVariableFinding> thatDoNotFit(ResidentNode node, NodeNumber number) {
+		List<RandomVariableFinding> out = new ArrayList<RandomVariableFinding>();
+		for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+			boolean isNumber = finding.getState() instanceof NumberEntity;
+			if (isNumber != (number != null) || isNumber && !number.getType().contains(((NumberEntity) finding.getState()).getValue())) {
+				out.add(finding);
+			}
+		}
+		return out;
 	}
 
 	/** @throws IllegalArgumentException if the model has a number as a finding and the knowledge base can't store one; for the user */

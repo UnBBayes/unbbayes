@@ -29,6 +29,7 @@ import unbbayes.gui.ParcialStateException;
 import unbbayes.gui.mebn.auxiliary.ListCellRenderer;
 import unbbayes.gui.mebn.util.OrganizerUtils;
 import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
@@ -102,6 +103,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 		upperPanel.removeAll(); 
 		upperPanel.add(new RandomVariableInstanceEditionPane(node), BorderLayout.CENTER); 
 		upperPanel.validate(); 
+		if (NumberFindings.isNumber(node)) {
+			mebnController.getMebnEditionPane().makeRoomFor(this); 
+		}
 	}
 	
 	public void showRandomVariableListPane(){
@@ -296,6 +300,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 				public void actionPerformed(ActionEvent e) {
 					try {
 						ObjectEntityInstance[] arguments = findingArgumentPane.getArguments();
+						if (findingArgumentPane.getNumberField() != null && !findingArgumentPane.isNumberRight()) {
+							return;
+						}
 						Entity state = findingArgumentPane.getState(); 
 						if (state instanceof SoftEvidenceEntity) {
 							String commaSeparatedValues = JOptionPane.showInputDialog(mebnController.getMebnEditionPane(), 
@@ -336,6 +343,11 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 							showRandomVariableInstanceListPane(residentNode);
 						}
 					} catch (SecondFindingException e1) { // the node keeps the finding that it has (#3873)
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
+									e1.getMessage(), 
+									resource.getString("error"), 
+									JOptionPane.ERROR_MESSAGE);
+					} catch (IllegalArgumentException e1) { // the node became a number, or got states again, while this form was open (#2595)
 						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
 									e1.getMessage(), 
 									resource.getString("error"), 

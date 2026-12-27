@@ -4,21 +4,32 @@ package unbbayes.gui.mebn.finding;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Vector;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.JToolBar;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
+import unbbayes.actions.CaseLines;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.ParcialStateException;
+import unbbayes.gui.mebn.NumberWords;
 import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -50,6 +61,11 @@ public class FindingArgumentPane extends JPanel{
 	private JComboBox states; 
 	private JComboBox<ObjectEntityInstance> argument[]; 
 	
+	/** in place of the states, if the node is a number */
+	private JTextField number;
+	private final JLabel limits = new JLabel();
+	private String limitsText = " ";
+
 	private final static int MINIMUM_LINE_SIXE_PANEL = 5; 
 	
 	@SuppressWarnings("deprecation")
@@ -128,6 +144,11 @@ public class FindingArgumentPane extends JPanel{
 		 * Objects -> Instances of the type Object Entity. 
 		 * */
 		
+		if (node instanceof ResidentNode && NumberFindings.isNumber((ResidentNode) node)) {
+			addNumberField((ResidentNode) node);
+			return;
+		}
+
 		switch(node.getTypeOfStates()){
 		case IResidentNode.BOOLEAN_RV_STATES:
 			btnLabelType = new JButton(resource.getString("booleanLabel")); 
@@ -184,6 +205,70 @@ public class FindingArgumentPane extends JPanel{
 		add(tbStates); 
 	}
 	
+	/** A field for the value of a number, with its unit, its limits and the reason why a value is refused (#2595). */
+	private void addNumberField(ResidentNode resident) {
+		NodeNumber type = resident.getNumber();
+		setLayout(new GridLayout(Math.max(MINIMUM_LINE_SIXE_PANEL + 1, argument.length + 2), 1)); // a row for the limits
+		number = new JTextField();
+		number.setName("findingNumber");
+		JToolBar row = new JToolBar();
+		row.setFloatable(false);
+		JLabel label = new JLabel(resource.getString("numberValue") + " ");
+		label.setLabelFor(number);
+		row.add(label);
+		row.add(number);
+		if (type != null && type.getType().getUnit() != null) {
+			row.add(new JLabel(" " + type.getType().getUnit()));
+		}
+		add(row);
+		String text = type == null ? "" : NumberWords.limits(type.getType());
+		limits.setName("findingLimits");
+		limits.setBorder(BorderFactory.createEmptyBorder(0, row.getInsets().left, 0, 0)); // it starts where the row above does
+		limits.setText(text.isEmpty() ? " " : text);
+		add(limits);
+		number.getDocument().addDocumentListener(new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				refuse(null);
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				refuse(null);
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				refuse(null);
+			}
+		});
+		limitsText = limits.getText();
+	}
+
+	/** @return the field of a number, or null for a node with states */
+	public JTextField getNumberField() {
+		return number;
+	}
+
+	/** @return whether the field of a number has a value that the node can have. If not, the pane says why */
+	public boolean isNumberRight() {
+		String why = NumberWords.refusal((ResidentNode) node, number.getText());
+		refuse(why);
+		return why == null;
+	}
+
+	/** @param why in the place of the limits, with the field in red; null shows the limits again */
+	public void refuse(String why) {
+		number.putClientProperty("JComponent.outline", why == null ? null : "error");
+		number.repaint();
+		NumberWords.showAsWrong(limits, why != null);
+		// more than one line in a narrow window
+		limits.setText(why == null ? limitsText : "<html>" + why.replace("&", "&amp;").replace("<", "&lt;") + "</html>");
+		if (why != null) {
+			number.requestFocusInWindow();
+		}
+	}
+
 	public ObjectEntityInstance[] getArguments() throws ParcialStateException{
 		
 		ObjectEntityInstance[] argumentVector = new ObjectEntityInstance[argument.length]; 
@@ -209,6 +294,9 @@ public class FindingArgumentPane extends JPanel{
 	}
 	
 	public Entity getState(){
+		if (number != null) {
+			return NumberEntity.of(CaseLines.read(number.getText(), Locale.getDefault()));
+		}
 		Object selected = states.getSelectedItem();
 		if (selected instanceof StateLink) {
 			return ((StateLink) selected).getState();

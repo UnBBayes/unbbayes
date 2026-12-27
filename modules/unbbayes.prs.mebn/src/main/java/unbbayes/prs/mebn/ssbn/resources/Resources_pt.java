@@ -128,6 +128,17 @@ public class Resources_pt extends ListResourceBundle {
 		{"UncertainFindingWithNumbers","Esta pergunta não pode ser respondida. A evidência de {0} dá probabilidades, e isso não é possível em uma rede com um número. O que ajuda: um nó para a leitura, com uma tabela que diga com que frequência ela erra."},
 		{"NumberRefused","{0} não pode ser calculado. {1}"},
 		{"UsesTheValue","{0} usa o valor de {1}"},
+		{"ObservedNumberStays","{0} vem das evidências do modelo. Para mudar, mude a evidência e pergunte de novo."},
+		{"AnyOtherValue","outro valor"},
+		{"OrLess","{0} ou menos"},
+		{"OrMore","{0} ou mais"},
+		{"FromTo","{0} a {1}"},
+		{"AboveTo","mais de {0} a {1}"},
+		{"Above","mais de {0}"},
+		{"ByLimits","{0}, por limites"},
+		{"CloseNotExact","\u2248 Próximo, não exato: {0} usa o valor de {1} em uma fórmula. O UnBBayes o calcula em {2} passos."},
+		{"FarOff","! Pode estar longe do certo: a maior parte da resposta está em um só passo, de {0}. Dê mais passos de cálculo a {1}."},
+		{"ObserveInModel","Para observar este número, adicione uma evidência ao modelo e pergunte de novo."},
 		{"IncompleteConditionCut","(e mais)"},
 	};
 }
