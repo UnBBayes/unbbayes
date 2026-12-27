@@ -15,6 +15,9 @@ import java.nio.file.StandardOpenOption;
 /**
  * Everything that the exchange of plug-ins changes on the disk goes through here, each time as one step that is done or not done, and
  * never half done. Tests stop the program before and after each of these steps.
+ * <p>
+ * That is for a program that is stopped. If the power fails, what was written is on the disk, but a new name may not be: Java can't force a
+ * folder to the disk on every system.
  */
 class Disk {
 

@@ -96,6 +96,9 @@ public final class PluginInstaller {
 	 */
 	public File prepare(PluginRelease release, Progress progress) throws PluginInstallException {
 		download.check(release); // before there is any folder
+		if (Files.exists(arriving.resolve(PluginExchange.JOURNAL))) { // its moves are told by what is where, also in READY
+			throw new PluginInstallException(Kind.RESTART_FIRST, release + ": the next start has to finish the last changes first");
+		}
 		Path part = null;
 		try {
 			Files.createDirectories(arriving);

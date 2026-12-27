@@ -15,9 +15,12 @@ import java.nio.channels.FileChannel;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -130,8 +133,17 @@ public class PluginExchangeTest {
 		private static final long serialVersionUID = 1L;
 	}
 
+	/** Doesn't force files to the disk, which is slow. The power doesn't fail in these tests. */
+	private static class QuickDisk extends Disk {
+
+		@Override
+		void flush(FileChannel file) {
+			// the power doesn't fail here
+		}
+	}
+
 	/** Stops the program before a step. That is the same as after the one before it. */
-	private static final class StoppingDisk extends Disk {
+	private static final class StoppingDisk extends QuickDisk {
 
 		private final int last;
 		private int steps;
@@ -166,11 +178,6 @@ public class PluginExchangeTest {
 		@Override
 		void delete(Path file) throws IOException {
 			step(() -> super.delete(file));
-		}
-
-		@Override
-		void flush(FileChannel file) {
-			// the power doesn't fail here
 		}
 	}
 
@@ -221,12 +228,7 @@ public class PluginExchangeTest {
 				// a start that can only put the last one in order, because the new files are gone, shows what a user has then
 				Folder onlyOrder = new Folder(new File(root.getRoot(), "order-" + each.plugins.getParentFile().getParentFile().getName()));
 				copyTo(each.plugins.getParentFile().toPath(), onlyOrder);
-				onlyOrder.restart(new Disk() {
-					@Override
-					void flush(FileChannel file) {
-						// the power doesn't fail here
-					}
-
+				onlyOrder.restart(new QuickDisk() {
 					@Override
 					void move(Path from, Path to) throws IOException {
 						if (from.toString().contains(PluginInstaller.READY) || to.toString().contains(PluginExchange.REPLACED)) {
@@ -270,7 +272,7 @@ public class PluginExchangeTest {
 
 	/** Refuses to move what is in one folder, as Windows does while a file in it is open. */
 	private static Disk inUse(String name) {
-		return new Disk() {
+		return new QuickDisk() {
 			@Override
 			void move(Path from, Path to) throws IOException {
 				if (from.toString().replace('\\', '/').endsWith(name)) {
@@ -307,7 +309,7 @@ public class PluginExchangeTest {
 			int[] count = { 0 };
 			Folder one = new Folder(new File(root.getRoot(), "one-" + i));
 			copyTo(original, one);
-			Result result = one.restart(new Disk() {
+			Result result = one.restart(new QuickDisk() {
 				@Override
 				void move(Path from, Path to) throws IOException {
 					if (++count[0] == bad) {
@@ -330,7 +332,7 @@ public class PluginExchangeTest {
 	public void theWayBackFailsToo() throws Exception {
 		prepareAll();
 		int[] count = { 0 };
-		Result result = folder.restart(new Disk() {
+		Result result = folder.restart(new QuickDisk() {
 			@Override
 			void move(Path from, Path to) throws IOException {
 				if (++count[0] > 1) {
@@ -343,7 +345,7 @@ public class PluginExchangeTest {
 		assertEquals(5, result.getNotDone().size());
 		assertTrue(new File(folder.plugins, ".arriving/exchange.json").exists());
 		folder.waiting().save(); // the window saves in between, and must not delete what the order needs
-		assertEquals("still in use", 5, folder.restart(new Disk() {
+		assertEquals("still in use", 5, folder.restart(new QuickDisk() {
 			@Override
 			void move(Path from, Path to) throws IOException {
 				throw new FileSystemException(from.toString());
@@ -361,7 +363,7 @@ public class PluginExchangeTest {
 	public void undoBeforeTheOrderIsRestored() throws Exception {
 		folder.install(list(), "alone 1.0.0");
 		folder.add(list(), "alone 2.0.0");
-		Result result = folder.restart(new Disk() {
+		Result result = folder.restart(new QuickDisk() {
 			@Override
 			void move(Path from, Path to) throws IOException {
 				if (from.toString().contains("part.alone-2.0.0")) {
@@ -385,6 +387,162 @@ public class PluginExchangeTest {
 		assertFalse(new File(folder.plugins, ".arriving/exchange.json").exists());
 		assertEquals("alone 1.0.0", folder.installed());
 		assertEquals("alone 1.0.0", folder.files().get("alone/code.txt"));
+	}
+
+	/**
+	 * A plug-in is missing after a failure in both directions, so the user downloads it again. That has to wait until the next start has put
+	 * everything in order: it finds out what was moved by what is where.
+	 */
+	@Test
+	public void aDownloadBeforeTheOrderIsRestored() throws Exception {
+		prepareAll();
+		Path original = root.getRoot().toPath().resolve("5");
+		int journals = 0;
+		for (int first = 2; first <= 14; first++) {
+			Folder one = new Folder(new File(root.getRoot(), "from-" + first));
+			copyTo(original, one);
+			int from = first;
+			int[] count = { 0 };
+			one.restart(new QuickDisk() {
+				@Override
+				void move(Path source, Path to) throws IOException {
+					if (++count[0] >= from) {
+						throw new FileSystemException(source.toString());
+					}
+					super.move(source, to);
+				}
+			});
+			if (new File(one.plugins, ".arriving/exchange.json").exists()) {
+				journals++;
+				Map<String, String> before = one.files();
+				for (String each : new String[] { "base 2.0.0", "user 2.0.0" }) {
+					try {
+						one.prepare(Folder.release(list(), each));
+						fail("downloaded, with moves failing from " + first);
+					} catch (PluginInstallException e) {
+						assertEquals(PluginInstallException.Kind.RESTART_FIRST, e.getKind());
+					}
+				}
+				assertEquals("nothing was touched", before, one.files());
+			}
+			one.restart();
+			assertEquals("moves failing from " + first, AFTER, one.installed());
+			assertEquals("moves failing from " + first, 1, PluginCopy.readUserFolder(one.plugins).stream().filter(each -> each.getName().equals("base")).count());
+		}
+		assertTrue(journals + " times", journals > 5);
+	}
+
+	/**
+	 * <i>top</i> 2 needs <i>lib</i> 2 and not <i>old</i> any more, and <i>old</i> stops, as the user knows. When a file of <i>top</i> is in
+	 * use, <i>top</i> 1 stays, and that one needs <i>old</i>. So <i>lib</i> has to wait too.
+	 */
+	@Test
+	public void theOldVersionNeedsOneThatStops() throws Exception {
+		PluginList list = Folder.list("lib, 1.0.0", "lib, 2.0.0", "old, 1.0.0, lib 1.0.0", "top, 1.0.0, old 1.0.0", "top, 2.0.0, lib 2.0.0");
+		folder.install(list, "top 1.0.0");
+		folder.add(list, "top 2.0.0");
+		Result result = folder.restart(inUse("/plugins/top"));
+		assertEquals("", done(result));
+		assertEquals("lib 1.0.0 -> 2.0.0 IN_USE, top 1.0.0 -> 2.0.0 IN_USE", notDone(result));
+		assertEquals("lib 1.0.0, old 1.0.0, top 1.0.0", folder.installed());
+		assertEquals("lib 1.0.0 -> 2.0.0, top 1.0.0 -> 2.0.0", done(folder.restart()));
+	}
+
+	/** The new version is in place, but that couldn't be written down. Then the user removes it: that is another change. */
+	@Test
+	public void removedBeforeItIsWrittenDown() throws Exception {
+		folder.install(list(), "base 1.0.0");
+		folder.add(list(), "base 2.0.0");
+		Result result = folder.restart(new QuickDisk() {
+			@Override
+			void delete(Path file) throws IOException { // the list of what waits is empty now, so it would be deleted
+				throw new FileSystemException(file.toString());
+			}
+		});
+		assertEquals("base 1.0.0 -> 2.0.0", done(result));
+		WaitingChanges waiting = folder.waiting();
+		waiting.takeBack("base");
+		waiting.remove(waiting.getSet().getCopy("base"));
+		waiting.save();
+		result = folder.restart();
+		assertEquals("base 2.0.0 -> removed", done(result));
+		assertEquals("", folder.installed());
+	}
+
+	/** @return the plug-ins that UnBBayes would load, by its rule: the newest copy of each, if it has what it needs */
+	private static Map<String, String> working(Folder folder) throws IOException {
+		Map<String, PluginCopy> all = new TreeMap<String, PluginCopy>();
+		for (PluginCopy copy : PluginCopy.readUserFolder(folder.plugins)) {
+			copy.getContains().forEach((id, version) -> all.merge(id, copy,
+					(one, other) -> one.getContains().get(id).compareTo(other.getContains().get(id)) >= 0 ? one : other));
+		}
+		while (all.values().removeIf(copy -> !copy.getNeeds().entrySet().stream()
+				.allMatch(need -> need.getValue().allows(all.containsKey(need.getKey()) ? all.get(need.getKey()).getContains().get(need.getKey()) : null)))) {
+			// one that isn't loaded can stop others
+		}
+		Map<String, String> versions = new TreeMap<String, String>();
+		all.forEach((id, copy) -> versions.put(id, copy.getContains().get(id).toString()));
+		return versions;
+	}
+
+	/** Made-up sets, always the same ones. While each folder in turn is in use, nothing stops that the user doesn't know about. */
+	@Test
+	public void nothingStopsWithoutAWord() throws Exception {
+		Random random = new Random(Integer.getInteger("exchange.seed", 4067));
+		String[] names = { "aa", "bb", "cc", "dd", "ee" };
+		int starts = 0;
+		int stopping = 0;
+		int rounds = Integer.getInteger("exchange.rounds", 12);
+		for (int round = 0; round < rounds; round++) {
+			List<String> releases = new ArrayList<String>();
+			for (int i = 0; i < names.length; i++) {
+				for (int major = 1; major <= 2; major++) {
+					StringBuilder release = new StringBuilder(names[i] + ", " + major + ".0.0");
+					for (int j = 0; j < i; j++) {
+						if (random.nextInt(100) < 40) {
+							release.append(", " + names[j] + " " + (major == 2 && random.nextInt(100) < 70 ? 2 : 1) + ".0.0");
+						}
+					}
+					releases.add(release.toString());
+				}
+			}
+			PluginList list = Folder.list(releases.toArray(new String[0]));
+			Folder first = new Folder(new File(root.getRoot(), "set-" + round));
+			first.install(list, names[random.nextInt(5)] + " 1.0.0");
+			first.install(list, "ee 1.0.0");
+			try {
+				first.add(list, names[random.nextInt(5)] + " 2.0.0");
+			} catch (IllegalArgumentException e) {
+				continue; // not possible
+			}
+			Map<String, String> before = working(first);
+			List<String> folders = new ArrayList<String>();
+			for (String each : first.plugins.list()) {
+				if (!each.startsWith(".")) {
+					folders.add(each);
+				}
+			}
+			Path original = first.plugins.getParentFile().toPath();
+			Folder finished = new Folder(new File(root.getRoot(), "finished-" + round));
+			copyTo(original, finished);
+			finished.restart(new StoppingDisk(0));
+			for (String busy : folders) {
+				Folder one = new Folder(new File(root.getRoot(), "busy-" + round + "-" + busy));
+				copyTo(original, one);
+				Result result = one.restart(inUse("/plugins/" + busy));
+				Map<String, String> now = working(one);
+				Set<String> known = result.getDone().stream().flatMap(each -> each.getStops().stream()).collect(Collectors.toSet());
+				for (String id : before.keySet()) {
+					assertTrue("round " + round + ", " + busy + " is in use: " + id + " stopped. " + releases + "; before " + before + "; now " + now
+							+ "; done " + result.getDone() + "; not done " + result.getNotDone(), now.containsKey(id) || known.contains(id));
+				}
+				one.restart(new StoppingDisk(0));
+				assertEquals("round " + round + ", " + busy, working(finished), working(one));
+				starts++;
+				stopping += known.isEmpty() ? 0 : 1;
+			}
+		}
+		assertTrue(starts + " starts, " + stopping + " with one that stops", starts > rounds && stopping > rounds / 10);
 	}
 
 	/** Windows itself refuses to move a folder with an open file. */
@@ -430,7 +588,7 @@ public class PluginExchangeTest {
 		Files.move(ready, old);
 		assertTrue(old.toFile().setLastModified(1000000000000L));
 
-		Result result = folder.restart(new Disk() {
+		Result result = folder.restart(new QuickDisk() {
 			@Override
 			void move(Path from, Path to) throws IOException {
 				if (from.equals(old)) {

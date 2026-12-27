@@ -1,8 +1,10 @@
 package unbbayes.util.extension.install;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -166,7 +168,7 @@ final class PluginSet {
 				if (unit.change != null) {
 					more.add(unit.change.getKey());
 				} else if (!notToBlame.contains(unit.copy) && Collections.disjoint(stops, unit.contains.keySet())) {
-					Set<String> causes = causes(left, state.missing(unit));
+					Set<String> causes = causes(left, state, unit);
 					more.addAll(causes);
 					blameless = causes.isEmpty() ? unit.copy : blameless;
 				}
@@ -181,14 +183,30 @@ final class PluginSet {
 		}
 	}
 
-	/** @return the changes that take a plug-in away, or bring another version of it */
-	private Set<String> causes(List<WaitingChange> changes, List<String> ids) {
+	/**
+	 * @return the changes that take away what a plug-in needs, or bring another version of it. If what it needs is unchanged and stopped
+	 *         itself, it is what stopped that one, and so on: the user may have agreed to that one, but not to this
+	 */
+	private Set<String> causes(List<WaitingChange> changes, State state, Unit stopped) {
 		Set<String> causes = new LinkedHashSet<String>();
-		for (WaitingChange each : changes) {
-			PluginCopy old = getCopy(each.getKey());
-			if (old != null && !Collections.disjoint(old.getContains().keySet(), ids)
-					|| each.getRelease() != null && !Collections.disjoint(each.getRelease().getContains().keySet(), ids)) {
-				causes.add(each.getKey());
+		Set<String> seen = new HashSet<String>();
+		Deque<String> missing = new ArrayDeque<String>(state.missing(stopped));
+		while (!missing.isEmpty()) {
+			String id = missing.remove();
+			if (!seen.add(id)) {
+				continue;
+			}
+			boolean isChanged = false;
+			for (WaitingChange each : changes) {
+				PluginCopy old = getCopy(each.getKey());
+				if (old != null && old.getContains().containsKey(id)
+						|| each.getRelease() != null && each.getRelease().getContains().containsKey(id)) {
+					causes.add(each.getKey());
+					isChanged = true;
+				}
+			}
+			if (!isChanged) {
+				state.broken.stream().filter(each -> each.contains.containsKey(id)).forEach(each -> missing.addAll(state.missing(each)));
 			}
 		}
 		return causes;

@@ -345,7 +345,8 @@ public final class PluginExchange {
 
 	private void writeJournal(List<WaitingChange> group, List<Path[]> moves, boolean done) throws IOException {
 		JSONArray changes = new JSONArray();
-		group.forEach(each -> changes.put(each.getKey()));
+		// with the version, because the user can want something else for the same plug-in before the next start
+		group.forEach(each -> changes.put(new JSONArray().put(each.getKey()).put(each.getTo() == null ? "" : each.getTo())));
 		JSONArray all = new JSONArray();
 		moves.forEach(each -> all.put(new JSONArray().put(relative(plugins, each[0])).put(relative(plugins, each[1]))));
 		disk.write(arriving.resolve(JOURNAL),
@@ -380,7 +381,7 @@ public final class PluginExchange {
 	private void recover() throws IOException {
 		Path file = arriving.resolve(JOURNAL);
 		boolean done;
-		Set<String> keys = new HashSet<String>();
+		Map<String, String> made = new LinkedHashMap<String, String>();
 		List<Path[]> moves = new ArrayList<Path[]>();
 		try {
 			JSONObject text = new JSONObject(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
@@ -389,7 +390,7 @@ public final class PluginExchange {
 			}
 			done = text.getBoolean("done");
 			for (Object each : text.getJSONArray("changes")) {
-				keys.add((String) each);
+				made.put(((JSONArray) each).getString(0), ((JSONArray) each).getString(1));
 			}
 			for (Object each : text.getJSONArray("moves")) {
 				moves.add(new Path[] { inside(((JSONArray) each).getString(0)), inside(((JSONArray) each).getString(1)) });
@@ -399,7 +400,8 @@ public final class PluginExchange {
 		}
 		if (done) {
 			List<WaitingChange> waiting = WaitingChanges.read(arriving);
-			List<WaitingChange> group = waiting.stream().filter(each -> keys.contains(each.getKey())).collect(Collectors.toList());
+			List<WaitingChange> group = waiting.stream()
+					.filter(each -> (each.getTo() == null ? "" : each.getTo()).equals(made.get(each.getKey()))).collect(Collectors.toList());
 			finish(group, waiting);
 			result.done.addAll(group);
 		} else {
