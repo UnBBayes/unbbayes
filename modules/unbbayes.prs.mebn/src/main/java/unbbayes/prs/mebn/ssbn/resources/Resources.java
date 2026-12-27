@@ -130,6 +130,13 @@ public class Resources extends ListResourceBundle {
 		{"UncertainFindingWithNumbers","This question can''t be answered. The finding of {0} gives probabilities, and that isn''t possible in a network with a number. What helps: a node for the reading, with a table that says how often it is wrong."},
 		{"NumberRefused","{0} can''t be calculated. {1}"},
 		{"UsesTheValue","{0} uses the value of {1}"},
+		{"ObservedNumberStays","{0} comes from the findings of the model. To change it, change the finding and ask again."},
+		{"AnyOtherValue","any other value"},
+		{"OrLess","{0} or less"},
+		{"OrMore","{0} or more"},
+		{"FromTo","{0} to {1}"},
+		{"AboveTo","above {0} to {1}"},
+		{"Above","above {0}"},
 		{"IncompleteConditionCut","(and more)"},
 	};
 }

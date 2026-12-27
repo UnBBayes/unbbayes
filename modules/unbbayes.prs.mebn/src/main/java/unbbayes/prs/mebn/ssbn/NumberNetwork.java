@@ -71,6 +71,7 @@ public final class NumberNetwork {
 	private final Map<String, ProbabilisticNode> helpers = new LinkedHashMap<String, ProbabilisticNode>();
 	/** the number that each helper is about */
 	private final Map<Node, SSBNNode> numberOfHelper = new IdentityHashMap<Node, SSBNNode>();
+	private final Map<Node, BinEdges> rangesOfHelper = new IdentityHashMap<Node, BinEdges>();
 
 	private NumericEvidence evidence;
 	private final Set<Node> observed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
@@ -221,6 +222,7 @@ public final class NumberNetwork {
 			setPart(helper, null, key, name);
 			helpers.put(key, helper);
 			numberOfHelper.put(helper, number);
+			rangesOfHelper.put(helper, ranges);
 		}
 		return helper;
 	}
@@ -497,6 +499,29 @@ public final class NumberNetwork {
 	/** @return whether the value of a number in this network was observed */
 	public boolean hasObservedNumber() {
 		return !observed.isEmpty();
+	}
+
+	/** @return the nodes of {@link SSBN#getNetwork()} that stand for observed numbers, with the type of each */
+	public Map<ProbabilisticNode, NumericType> getObservedNumbers() {
+		Map<ProbabilisticNode, NumericType> out = new LinkedHashMap<ProbabilisticNode, NumericType>();
+		for (Node node : ssbn.getNetwork().getNodes()) {
+			if (isObserved(node)) {
+				out.put((ProbabilisticNode) node, nodes.get(originals.get(node)).getResident().getNumber().getType());
+			}
+		}
+		return out;
+	}
+
+	/** @return the helper nodes of {@link SSBN#getNetwork()} that say in which range a number is, with the ranges */
+	public Map<Node, BinEdges> getHelperRanges() {
+		Map<Node, BinEdges> out = new LinkedHashMap<Node, BinEdges>();
+		for (Node node : ssbn.getNetwork().getNodes()) {
+			BinEdges ranges = rangesOfHelper.get(originals.get(node));
+			if (ranges != null) {
+				out.put(node, ranges);
+			}
+		}
+		return out;
 	}
 
 	/** @return whether this node of {@link SSBN#getNetwork()} stands for a number that was observed; it has only two states then */

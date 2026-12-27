@@ -1,0 +1,186 @@
+package unbbayes.prs.mebn.ssbn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.GraphicsEnvironment;
+import java.util.Arrays;
+import java.util.Collections;
+
+import javax.swing.SwingUtilities;
+
+import org.junit.Test;
+
+import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+
+/** The MEBN window shows the answer to a question with numbers as {@link HeadlessMebn} gives it (#2595). Nothing is opened on the screen. */
+public class NumbersInWindowTest extends NumberTestModel {
+
+	private interface Work {
+		void run() throws Exception;
+	}
+
+	private MEBNController controller;
+
+	private static void onEventThread(Work work) throws Exception {
+		assumeFalse("needs a display (use xvfb-run)", GraphicsEnvironment.isHeadless());
+		Throwable[] thrown = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				work.run();
+			} catch (Throwable e) {
+				thrown[0] = e;
+			}
+		});
+		if (thrown[0] instanceof Error) {
+			throw (Error) thrown[0];
+		} else if (thrown[0] != null) {
+			throw (Exception) thrown[0];
+		}
+	}
+
+	/** Two rooms' worth of sensors in one room: S1 is read, S2 and S3 aren't. */
+	private void rooms() throws Exception {
+		type("Room", "R1");
+		type("Sensor", "S1", "S2", "S3");
+		mfrag("Room_MFrag", "r:Room").states("Season", Arrays.asList("hot", "cold"), "r").setTableFunction("lpd2 { hot: 0.3, cold: 0.7 }");
+		mfrag("Place_MFrag", "s:Sensor").entity("PlaceOf", "Room", "s");
+		MFragOf sensors = mfrag("Sensor_MFrag", "s:Sensor", "r:Room");
+		sensors.number("Temperature", new NodeNumber(NumericType.parse("Real[-50..150]").withUnit("\u00b0C")), "s")
+				.setTableFunction("lpd2 case { any { r : Season(r) = hot } -> truncate(normal(30, 4), -50, 150); else -> truncate(normal(22, 5), -50, 150) }");
+		sensors.input("Season", "r");
+		sensors.link("r", "PlaceOf", "s");
+		MFragOf alarm = mfrag("Alarm_MFrag", "s:Sensor", "r:Room");
+		alarm.number("Average", "Real", "r").setTableFunction("lpd2 normal(mean: mean { s : Temperature(s) }, sd: 2)");
+		alarm.bool("Alarm", "r").setTableFunction("lpd2 case { any { s : Temperature(s) > 30 } -> true; else -> false }");
+		alarm.input("Temperature", "s");
+		alarm.link("r", "PlaceOf", "s");
+		for (String sensor : new String[] {"S1", "S2", "S3"}) {
+			find("PlaceOf", "R1", sensor);
+		}
+		find("Temperature", "28.4", "S1");
+	}
+
+	private void askInWindow(String... nodes) throws Exception {
+		for (HeadlessMebn.Finding finding : findings()) {
+			RandomVariableFinding own = HeadlessMebn.toFinding(mebn, finding);
+			((ResidentNode) own.getNode()).addRandomVariableFinding(own);
+		}
+		controller = new MEBNController(mebn, new MEBNNetworkWindow(mebn));
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+		for (int step : new int[] {LaskeyAlgorithmParameters.DO_INITIALIZATION, LaskeyAlgorithmParameters.DO_BUILDER, LaskeyAlgorithmParameters.DO_PRUNE,
+				LaskeyAlgorithmParameters.DO_CPT_GENERATION}) {
+			parameters.setParameterValue(step, "true");
+		}
+		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		controller.setSSBNGenerator(generator);
+		java.util.List<Query> questions = new java.util.ArrayList<Query>();
+		for (String node : nodes) {
+			questions.add(new MEBNQueryService().createQuery(mebn, node, "R1"));
+		}
+		controller.executeQuery(questions);
+	}
+
+	private ProbabilisticNode shown(String prefix) {
+		ProbabilisticNetwork network = controller.getSpecificSituationBayesianNetwork();
+		return (ProbabilisticNode) network.getNodes().stream().filter(node -> node.getName().toLowerCase().startsWith(prefix.toLowerCase())).findFirst().get();
+	}
+
+	private static String states(ProbabilisticNode node) {
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			out.append(i == 0 ? "" : " | ").append(node.getStateAt(i));
+		}
+		return out.toString();
+	}
+
+	private double alarm() {
+		ProbabilisticNode alarm = shown("Alarm");
+		return alarm.getMarginalAt("true".equals(alarm.getStateAt(0)) ? 0 : 1);
+	}
+
+	@Test
+	public void theWindowShowsTheAnswerOfTheEngine() throws Exception {
+		rooms();
+		Answer average = ask("Average", "R1");
+		Answer alarm = ask("Alarm", "R1");
+		onEventThread(() -> {
+			askInWindow("Average", "Alarm");
+			assertNotNull(controller.getSENController());
+			ProbabilisticNode shown = shown("Average");
+			assertEquals(average.getAverage(), controller.getSENController().getAnswer().getNumber(shown).getAverage(), 0.05); // more nodes, other steps
+			assertEquals("approximate", average.getLabel());
+			assertTrue(controller.getSENController().getAnswer().isApproximate(shown));
+			assertEquals(alarm.getMarginal("true"), alarm(), 1e-6);
+			assertEquals("exact", alarm.getLabel());
+			assertFalse(controller.getSENController().getAnswer().isApproximate(shown("Alarm")));
+
+			controller.setEditionMode();
+			assertNull("the editor has no answer", controller.getSENController());
+		});
+	}
+
+	@Test
+	public void statesHaveWords() throws Exception {
+		rooms();
+		onEventThread(() -> {
+			askInWindow("Alarm");
+			assertEquals("28.4 \u00b0C | any other value", states(shown("Temperature__S1")));
+			assertEquals("30 \u00b0C or less | above 30 \u00b0C", states(shown("Temperature__s2#")));
+		});
+	}
+
+	/** Its value is in the formulas of its children, so another one would give a wrong answer without a message. */
+	@Test
+	public void anObservedNumberStaysInTheWindow() throws Exception {
+		rooms();
+		onEventThread(() -> {
+			askInWindow("Alarm");
+			double before = alarm();
+
+			ProbabilisticNode read = shown("Temperature__S1");
+			read.addFinding(1);
+			controller.propagate();
+			assertEquals(before, alarm(), 1e-7);
+			assertEquals("28.4 \u00b0C comes from the findings of the model. To change it, change the finding and ask again.",
+					controller.getScreen().getStatus().getText());
+			read.resetEvidence();
+			controller.propagate();
+			assertEquals(before, alarm(), 1e-7);
+			assertEquals(0, read.getEvidence());
+
+			shown("Season").addFinding(shown("Season").getStateAt(0).equals("hot") ? 0 : 1); // other nodes can be observed as before
+			controller.propagate();
+			assertTrue(alarm() > before + 0.1);
+			assertFalse(controller.getScreen().getStatus().getText().contains("28.4"));
+			controller.initialize();
+			assertEquals(before, alarm(), 1e-7);
+		});
+	}
+
+	@Test
+	public void aNetworkWithoutANumberIsShownAsBefore() throws Exception {
+		type("Room", "R1");
+		mfrag("Room_MFrag", "r:Room").states("Season", Arrays.asList("hot", "cold"), "r").setTableFunction("lpd2 { hot: 0.3, cold: 0.7 }");
+		onEventThread(() -> {
+			askInWindow("Season");
+			assertNull(controller.getSENController());
+			assertEquals(Collections.singletonList("cold | hot"), Collections.singletonList(states(shown("Season"))));
+		});
+	}
+}
