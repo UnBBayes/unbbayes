@@ -457,6 +457,9 @@ public class SSBN {
 	 * {@link Network} to this {@link SSBN} (through
 	 * {@link Network#addProperty(String, Object)} with the key
 	 * {@link #SSBN_NETWORK_PROPERTY_KEY}) is lazily updated in this method as well.
+	 * <p>
+	 * If numbers were observed ({@link NumberNetwork#hasObservedNumber()}), this network is right only with all of them entered. One table can hold
+	 * what several of them say, and the tables of the others nothing. So a file or a copy of it gives wrong answers with only some of them (#4212).
 	 * 
 	 * @return
 	 * @see #SSBN_NETWORK_PROPERTY_KEY

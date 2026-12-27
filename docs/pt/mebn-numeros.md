@@ -200,6 +200,9 @@ diminui os passos sem avisar. Só contam os números que **ninguém observou**
 - **O `.ubf` guarda tudo.** O MEBN 1.25.0 e os mais antigos recusam o arquivo de um modelo com número e nunca o leem errado. Um modelo sem
   números é salvo como antes.
 - **Abra o arquivo `.ubf`, não o `.owl` ao lado dele.** Só o `.owl` não tem o tipo; uma mensagem diz quais são os nós.
+- **Uma resposta salva precisa de todos os seus números observados.** *Salvar ssbn gerada* salva a rede de uma resposta como uma rede comum. Nesse arquivo
+  uma leitura pode guardar o que várias dizem, então insira todas de novo. Com apenas algumas, as respostas dele estão erradas. Uma mensagem
+  avisa e diz quais são os números ([#4212](https://github.com/UnBBayes/unbbayes/issues/4212)).
 - **O PR-OWL 2 ainda não guarda números.** A gravação para antes de escrever qualquer coisa.
 - **Só o *Algoritmo Padrão* responde perguntas sobre um modelo assim.** O Noisy-MAX, a amostragem de Gibbs e os outros recusam e dizem qual
   é o nó.

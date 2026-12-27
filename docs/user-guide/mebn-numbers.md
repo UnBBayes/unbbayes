@@ -199,6 +199,9 @@ takes fewer steps without saying so. Only numbers that **nobody observed** count
 - **`.ubf` keeps everything.** MEBN 1.25.0 and older refuse the file of a model with a number, and never read it wrongly. A model without
   a number is saved as before.
 - **Open the `.ubf` file, not the `.owl` file beside it.** The `.owl` file alone doesn't have the type; a message names the nodes.
+- **A saved answer needs all its observed numbers.** *Save generated SSBN* saves the network of an answer as an ordinary network. In that file
+  one reading can hold what several say, so enter all of them again. With only some of them its answers are wrong. A message says so and
+  names the numbers ([#4212](https://github.com/UnBBayes/unbbayes/issues/4212)).
 - **PR-OWL 2 can't hold a number yet.** Saving stops before anything is written.
 - **Only the *Default Algorithm* answers questions about such a model.** Noisy-MAX, Gibbs sampling and the others refuse them and name the node.
 

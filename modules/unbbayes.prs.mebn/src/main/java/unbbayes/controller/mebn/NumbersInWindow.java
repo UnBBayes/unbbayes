@@ -5,7 +5,12 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -13,6 +18,8 @@ import java.util.function.Supplier;
 
 import javax.swing.tree.TreePath;
 
+import unbbayes.io.BaseIO;
+import unbbayes.prs.Graph;
 import unbbayes.actions.CaseLines;
 import unbbayes.actions.NumberAnswer;
 import unbbayes.controller.SENController;
@@ -38,6 +45,9 @@ import unbbayes.prs.mebn.ssbn.SSBNNode;
  * the sign \u2248 of a number. They take them from the {@link SENController} of their window, so such a network gets one.
  */
 final class NumbersInWindow {
+
+	/** More observed numbers than this are only counted. */
+	private static final int MOST_NAMES = 5;
 
 	private final SSBN ssbn;
 	private final SENController controller;
@@ -185,6 +195,43 @@ final class NumbersInWindow {
 
 	private static String stays(ProbabilisticNode observed) {
 		return NumberNetwork.text("ObservedNumberStays", observed.getStateAt(0));
+	}
+
+	/**
+	 * Saves the network of the question. One table of it can hold what several observed numbers say, and the tables of the others nothing, so the file
+	 * is right only with all of them (#4212). Each of these nodes says so in the file, if the format keeps the explanation of a node.
+	 * @return what to tell the user, or null if no number was observed
+	 */
+	String save(BaseIO io, File file, Graph network) throws IOException {
+		Set<ProbabilisticNode> nodes = ssbn.getNumbers().getObservedNumbers().keySet();
+		if (nodes.isEmpty()) {
+			io.save(file, network);
+			return null;
+		}
+		List<String> names = new ArrayList<String>();
+		for (ProbabilisticNode node : nodes) {
+			names.add(node.getDescription() + " = " + node.getStateAt(0));
+		}
+		Collections.sort(names);
+		String all = String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())));
+		if (names.size() > MOST_NAMES) {
+			all = NumberNetwork.text("AndMore", all, names.size() - MOST_NAMES);
+		}
+		Map<ProbabilisticNode, String> texts = new IdentityHashMap<ProbabilisticNode, String>();
+		Map<ProbabilisticNode, Integer> types = new IdentityHashMap<ProbabilisticNode, Integer>();
+		try {
+			for (ProbabilisticNode node : nodes) {
+				texts.put(node, node.getExplanationDescription());
+				types.put(node, node.getInformationType());
+				node.setExplanationDescription(NumberNetwork.text("SavedWithObservedNumbers", all, " "));
+				node.setInformationType(Node.EXPLANATION_TYPE); // a .net file keeps the text of such nodes only
+			}
+			io.save(file, network);
+		} finally {
+			texts.forEach(ProbabilisticNode::setExplanationDescription);
+			types.forEach(ProbabilisticNode::setInformationType);
+		}
+		return NumberNetwork.text("SavedWithObservedNumbers", all, "\n");
 	}
 
 	/** @return what to say after all evidence was taken back: the observed numbers are still there. Null if there is none */
