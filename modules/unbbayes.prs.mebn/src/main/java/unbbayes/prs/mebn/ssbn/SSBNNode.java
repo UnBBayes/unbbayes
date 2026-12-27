@@ -37,6 +37,7 @@ public class SSBNNode implements INode {
 	
 	// TODO unbbayes.prs.mebn.ssbn.SimpleSSBNNode is already playing a similar role. We should join SimpleSSBNNode and SSBNNode (e.g., wrap SimpleSSBNNode within SSBNNode).
 	
+	private boolean withoutInfluence;
 	private static int count = 0; 
 	private int id; 
 	
@@ -78,6 +79,9 @@ public class SSBNNode implements INode {
 	
 	private Entity value = null; //setted when this node is a finding
 	
+	private List<LinkCase> linkCases;
+	private NodeSearch search;
+
 	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
 	
 	private String strongOVSeparator = ".";	// When creating names for sets of strong OVs, this string/char separates the compound names. Ex. When separator is ".", ovs = {st,z} -> name= "st.z"
@@ -576,6 +580,31 @@ public class SSBNNode implements INode {
 		
 	}
 		
+	/**
+	 * Adds a parent that stands for a number, without an edge: {@link NumberNetwork} decides what the network needs of it (#2595).
+	 */
+	void addNumberParent(SSBNNode parent) {
+		if (!getParents().contains(parent)) {
+			getParents().add(parent);
+			parent.getChildren().add(this);
+		}
+	}
+
+	/** @return see {@link SimpleSSBNNode#isWithoutInfluence()} */
+	public boolean isWithoutInfluence() {
+		return withoutInfluence;
+	}
+
+	void setWithoutInfluence(boolean withoutInfluence) {
+		this.withoutInfluence = withoutInfluence;
+	}
+
+	/** Points to another node in another network that is the same as this one's, without changing either (#2595). */
+	void setNodeInNetwork(ProbabilisticNode node, ProbabilisticNetwork network) {
+		this.probabilisticNode = node;
+		this.probabilisticNetwork = network;
+	}
+
 	/**
 	 * Remove all parents of the ssbnnode. 
 	 * The references of the probabilistic nodes will be updated. 
@@ -1508,6 +1537,9 @@ public class SSBNNode implements INode {
 			return;
 		}
 		
+		if (stateList.isEmpty() && this.getResident() != null && this.getResident().getNumber() != null) {
+			this.getProbNode().appendState("number"); // until its steps are known: a table needs a state (#2595)
+		}
 		for(String state: stateList){
 			this.getProbNode().appendState(state);
 		}
@@ -1521,6 +1553,34 @@ public class SSBNNode implements INode {
 		this.children = children;
 	}
 	
+	/** @return the parts of the table, one for each combination of the unknown links (#4173); null if no link is unknown */
+	public List<LinkCase> getLinkCases() {
+		return linkCases;
+	}
+
+	/** @return the parents that a search through unknown links finds, with the helper nodes that say which ones count (#4183); null if there are none */
+	public NodeSearch getSearch() {
+		return search;
+	}
+
+	void setSearch(NodeSearch search) {
+		this.search = search;
+	}
+
+	void setLinkCases(List<LinkCase> linkCases) {
+		this.linkCases = linkCases;
+	}
+
+	/** Replaces all namings of the arguments in this MFrag; {@link #turnArgumentsForMFrag(MFrag)} selects the last one. */
+	void setAllArgumentsForMFrag(MFrag mFrag, List<List<OVInstance>> namings) {
+		allArgumentsForMFrag.put(mFrag, new ArrayList<List<OVInstance>>(namings));
+		if (namings.isEmpty()) {
+			argumentsForMFrag.remove(mFrag);
+		} else {
+			argumentsForMFrag.put(mFrag, namings.get(namings.size() - 1));
+		}
+	}
+
 	public void setRecursiveOVInstanceList(List<OVInstance> listOVInstanceInputNode){
 		
 		isRecursive = true; 

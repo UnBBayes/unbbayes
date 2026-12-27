@@ -57,6 +57,33 @@ def flights(folder: Path, n: int = 240, seed: int = 0) -> Path:
     return write(folder, {"Airport": airports, "Plane": planes, "Flight": rows}, keys, links)
 
 
+def test_a_copy_of_a_links_column_in_the_other_table_explains_the_delay(tmp_path):
+    """The advice about the columns of a link, followed to its end (#4008): the hour of the day causes the delay."""
+    rng = np.random.default_rng(0)
+    weather = [
+        {"hour_of_day": h, "airport": a, "day": d, "hour": h, "rain": rng.choice(["yes", "no"])}
+        for a in ("JFK", "LGA")
+        for d in range(1, 16)
+        for h in ("6", "18")
+    ]
+    flight = []
+    for i in range(400):
+        w = weather[rng.integers(len(weather))]
+        late = rng.random() < (0.85 if w["hour"] == "18" else 0.1)
+        row = {"id": i, "airport": w["airport"], "day": w["day"], "dep_hour": w["hour"]}
+        flight.append(row | {"late": "yes" if late else "no"})
+    src = write(tmp_path / "f", {"Weather": weather, "Flight": flight}, {"Flight": "id"}, [])
+    spec = json.loads((src / "database.json").read_text())
+    parts = ["airport", "day", "hour"]
+    spec["tables"]["Weather"]["primary_key"] = parts
+    spec["foreign_keys"] = [
+        {"table": "Flight", "columns": ["airport", "day", "dep_hour"], "references": "Weather", "ref_columns": parts}
+    ]
+    (src / "database.json").write_text(json.dumps(spec))
+    arcs = saved_model_arcs(loaded(src))
+    assert [a[0] for a in arcs["Flight.late"]] == ["Weather.hour_of_day"]
+
+
 # --- the numbers of the pictures -------------------------------------------------------------------------------------
 
 
@@ -561,9 +588,9 @@ def test_a_parent_that_is_a_copy_of_the_other_gets_no_tick(tmp_path, monkeypatch
     """The learner would take only one of them, so both arcs are put in by hand."""
     real = heldout.learn_column
 
-    def both(data, g, column, rows, max_parents=2, among=None):
+    def both(data, g, column, rows, max_parents=2, among=None, *more):
         if column != "Object.Kind" or among is not None:
-            return real(data, g, column, rows, max_parents, among)
+            return real(data, g, column, rows, max_parents, among, *more)
         slots = heldout.candidates(data.schema, data.order, column, 2, frozenset(heldout.AGGREGATORS))
         feats = [Feature(x, ("VALUE",)) for x in slots if x.attr.startswith("Region.") and len(x.path) == 1]
         assert len(feats) == 2

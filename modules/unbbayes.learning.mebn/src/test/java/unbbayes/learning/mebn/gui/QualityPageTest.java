@@ -666,8 +666,8 @@ public class QualityPageTest {
 		assertEquals(new File(dir, "a.md"), QualitySaver.named(new File(dir, "a.html"), true));
 		assertEquals(new File(dir, "v1.2.md"), QualitySaver.named(new File(dir, "v1.2"), true));
 		assertEquals(new File(dir, "a.HTM"), QualitySaver.named(new File(dir, "a.HTM"), false));
-		assertTrue(QualityExport.isMarkdown(new File("A.MD")));
-		assertFalse(QualityExport.isMarkdown(new File("a.html")));
+		assertTrue(PageExport.isMarkdown(new File("A.MD")));
+		assertFalse(PageExport.isMarkdown(new File("a.html")));
 	}
 
 	/** A file is only replaced on <i>Replace</i>; Enter alone cancels. */

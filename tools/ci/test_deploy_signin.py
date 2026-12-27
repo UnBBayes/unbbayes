@@ -31,7 +31,7 @@ SECRETS = {
 DATABASE_SECRET = {"SPRING_DATASOURCE_PASSWORD": "unbbayes-db-password"}
 # What every preview takes from service.yaml, whatever the live revision has (#3592).
 LIMITS = {name: re.search(r'- name: %s\b.*\n +value: "?([^"\n]+)' % name, (CLOUDRUN / "service.yaml").read_text())[1]
-          for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT")}
+          for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT", "UNBBAYES_WEB_LIMITS_NETWORKS")}
 
 # Cloud Run, as far as the script uses it. state.json: revisions (oldest first), live, tags, secrets and their states.
 GCLOUD = r'''#!/usr/bin/env python3

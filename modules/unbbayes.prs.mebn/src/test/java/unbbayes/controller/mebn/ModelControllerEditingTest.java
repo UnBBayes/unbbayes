@@ -19,13 +19,20 @@ import org.junit.Test;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -364,5 +371,71 @@ public class ModelControllerEditingTest {
 		} catch (EntityInstanceAlreadyExistsException expected) {
 			assertEquals("ST1", first.getName());
 		}
+	}
+
+	private static NodeNumber number(String type) {
+		return new NodeNumber(NumericType.parse(type));
+	}
+
+	private void find(ResidentNode node, Entity value) {
+		node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[0], value, model));
+	}
+
+	/** The name stayed taken, and nothing in the model had it (#2595). */
+	@Test
+	public void aStateThatANumberRefusesLeavesNoNameBehind() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		controller.makeNumber(node, number("Real[0..100]"));
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		try {
+			controller.addPossibleValue(node, "high");
+			fail("a number has no states");
+		} catch (IllegalStateException expected) {
+			assertEquals(names, model.getNamesUsed());
+			assertFalse(controller.existsPossibleValue("high"));
+		}
+	}
+
+	/** Its states and findings go away, and nothing else (#2595). */
+	@Test
+	public void aNodeWithStatesBecomesANumberAndGoesBack() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		node.setTableFunction("[ high = 1 ]");
+		controller.addPossibleValue(node, "high");
+		CategoricalStateEntity high = model.getCategoricalStatesEntityContainer().getCategoricalState("high");
+		find(node, high);
+		assertEquals(node.getRandomVariableFindingList(), NumberFindings.thatDoNotFit(node, number("Real")));
+
+		controller.makeNumber(node, number("Real[0..100]"));
+		assertEquals(number("Real[0..100]"), node.getNumber());
+		assertTrue(node.getPossibleValueLinkList().isEmpty());
+		assertTrue(node.getRandomVariableFindingList().isEmpty());
+		assertFalse("the state no longer names the node", high.isPossibleValueOf(node));
+		assertEquals("[ high = 1 ]", node.getTableFunction());
+
+		find(node, NumberEntity.of(30));
+		controller.makeNodeWithStates(node);
+		assertNull(node.getNumber());
+		assertTrue(node.getRandomVariableFindingList().isEmpty());
+		controller.addPossibleValue(node, high);
+		assertTrue(high.isPossibleValueOf(node));
+	}
+
+	/** With new limits, only the findings outside go away (#2595). */
+	@Test
+	public void aFindingOutsideTheNewLimitsGoesAway() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		controller.makeNumber(node, number("Real[0..100]"));
+		find(node, NumberEntity.of(30));
+		RandomVariableFinding outside = new RandomVariableFinding(node, new ObjectEntityInstance[0], NumberEntity.of(80.5), model);
+		node.addRandomVariableFinding(outside);
+		assertTrue(NumberFindings.thatDoNotFit(node, number("Real[0..200]")).isEmpty());
+		assertEquals("80.5 isn't a whole number", Arrays.asList(outside), NumberFindings.thatDoNotFit(node, number("Int")));
+		controller.makeNumber(node, number("Real[0..50]"));
+		assertEquals(1, node.getRandomVariableFindingList().size());
+		assertEquals("30", node.getRandomVariableFindingList().get(0).getState().getName());
 	}
 }

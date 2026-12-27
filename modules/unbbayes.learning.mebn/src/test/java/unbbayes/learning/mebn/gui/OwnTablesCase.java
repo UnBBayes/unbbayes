@@ -42,12 +42,15 @@ public abstract class OwnTablesCase {
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
-	final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
+	ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
 	Preferences prefs;
 	LearningWindow w;
+	/** What the window asked UnBBayes to do. */
+	final List<String> askedHost = new ArrayList<String>();
 
 	@Before
 	public void setUp() throws Exception {
+		TimeCheck.pauseMillis = 0; // about 70 pauses of the tests of Columns took more than half of their time (#3628)
 		prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
 		File bin = tmp.newFolder("bin");
 		File program = new File(bin, System.getProperty("os.name").startsWith("Windows") ? "mebn-learning.exe" : "mebn-learning");
@@ -59,7 +62,10 @@ public abstract class OwnTablesCase {
 		return on(new Callable<LearningWindow>() {
 			public LearningWindow call() {
 				WindowHost host = (WindowHost) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { WindowHost.class },
-						(proxy, method, args) -> null);
+						(proxy, method, args) -> {
+							askedHost.add(method.getName() + " " + (args == null ? "" : args[0]));
+							return null;
+						});
 				LearningWindow made = new LearningWindow(words, host, new ProgramLocator(prefs, bin.getPath(), System.getProperty("os.name").startsWith("Windows")), new RunFolders(new File(tmp.getRoot(), "runs.jsonl")));
 				made.places = new File(tmp.getRoot(), "places");
 				return made;
@@ -76,6 +82,7 @@ public abstract class OwnTablesCase {
 		until(() -> now() == null); // the program has ended, and the folder can be removed
 		until(() -> !words.getString("readingRuns").equals(((JLabel) Ui.named(((Container) startPage()), "startStatus")).getText()));
 		prefs.removeNode();
+		TimeCheck.pauseMillis = TimeCheck.USUAL_PAUSE_MILLIS;
 	}
 
 	Component startPage() throws Exception {

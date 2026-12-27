@@ -1,0 +1,534 @@
+{
+ "Broken": {
+  "error": "Broken.ubf: no PrOwl=\"...\" line: not a UBF file"
+ },
+ "VehicleIdentification": {
+  "described": {
+   "attributes": [
+    "GISReport",
+    "ImageTypeReport",
+    "MTI",
+    "ObjectType",
+    "Speed",
+    "TerrainType",
+    "Weather"
+   ],
+   "arcs": 8,
+   "learnable": 6,
+   "not_learnable": [
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)",
+     "code": "several-chains"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    }
+   ]
+  }
+ },
+ "VehicleIdentification p60": {
+  "described": {
+   "attributes": [
+    "GISReport",
+    "ImageTypeReport",
+    "MTI",
+    "ObjectType",
+    "Speed",
+    "TerrainType",
+    "Weather"
+   ],
+   "arcs": 8,
+   "learnable": 6,
+   "not_learnable": [
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)",
+     "code": "several-chains"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    }
+   ],
+   "not_given": [],
+   "partly_given": [],
+   "no_values": [],
+   "things": [
+    {
+     "type": "Region",
+     "many": 10,
+     "rows": [
+      10
+     ]
+    },
+    {
+     "type": "Object",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "Report",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "TimeStep",
+     "many": 2,
+     "rows": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "VehicleIdentification VehicleIdentification.population": {
+  "described": {
+   "attributes": [
+    "GISReport",
+    "ImageTypeReport",
+    "MTI",
+    "ObjectType",
+    "Speed",
+    "TerrainType",
+    "Weather"
+   ],
+   "arcs": 8,
+   "learnable": 6,
+   "not_learnable": [
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)",
+     "code": "several-chains"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    }
+   ],
+   "not_given": [],
+   "partly_given": [],
+   "no_values": [],
+   "things": [
+    {
+     "type": "Region",
+     "many": 10,
+     "rows": [
+      10
+     ]
+    },
+    {
+     "type": "Object",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "Report",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "TimeStep",
+     "many": 2,
+     "rows": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "VehicleIdentification no-links": {
+  "described": {
+   "attributes": [
+    "GISReport",
+    "ImageTypeReport",
+    "Location",
+    "MTI",
+    "ObjectType",
+    "ReportedObject",
+    "ReportedRegion",
+    "Speed",
+    "TerrainType",
+    "Weather"
+   ],
+   "arcs": 8,
+   "learnable": 1,
+   "not_learnable": [
+    {
+     "child": "GISReport",
+     "parent": "TerrainType",
+     "arc": "GISReport(rpt) <- TerrainType(rgn)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "ImageTypeReport",
+     "parent": "ObjectType",
+     "arc": "ImageTypeReport(rpt) <- ObjectType(obj)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "ImageTypeReport",
+     "parent": "Weather",
+     "arc": "ImageTypeReport(rpt) <- Weather(rgn)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "no relation given as data ties the two as the model does (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "ObjectType",
+     "parent": "TerrainType",
+     "arc": "ObjectType(obj) <- TerrainType(rgn)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    },
+    {
+     "child": "Speed",
+     "parent": "TerrainType",
+     "arc": "Speed(obj, t) <- TerrainType(rgn)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    }
+   ],
+   "not_given": [
+    "Location",
+    "ReportedObject",
+    "ReportedRegion"
+   ],
+   "partly_given": [],
+   "no_values": [],
+   "things": [
+    {
+     "type": "Region",
+     "many": 10,
+     "rows": [
+      10
+     ]
+    },
+    {
+     "type": "Object",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "Report",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "TimeStep",
+     "many": 2,
+     "rows": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "VehicleIdentification one-link-missing": {
+  "described": {
+   "attributes": [
+    "GISReport",
+    "ImageTypeReport",
+    "MTI",
+    "ObjectType",
+    "Speed",
+    "TerrainType",
+    "Weather"
+   ],
+   "arcs": 8,
+   "learnable": 6,
+   "not_learnable": [
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)",
+     "code": "several-chains"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    }
+   ],
+   "not_given": [],
+   "partly_given": [
+    {
+     "variable": "Location",
+     "given": 59,
+     "of": 60
+    }
+   ],
+   "no_values": [],
+   "things": [
+    {
+     "type": "Region",
+     "many": 10,
+     "rows": [
+      10
+     ]
+    },
+    {
+     "type": "Object",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "Report",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "TimeStep",
+     "many": 2,
+     "rows": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "VehicleIdentification no-objects": {
+  "described": {
+   "attributes": [
+    "GISReport",
+    "ImageTypeReport",
+    "MTI",
+    "ReportedObject",
+    "TerrainType",
+    "Weather"
+   ],
+   "arcs": 8,
+   "learnable": 1,
+   "not_learnable": [
+    {
+     "child": "ImageTypeReport",
+     "parent": "ObjectType",
+     "arc": "ImageTypeReport(rpt) <- ObjectType(obj)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "ImageTypeReport",
+     "parent": "Weather",
+     "arc": "ImageTypeReport(rpt) <- Weather(rgn)",
+     "reason": "no relation given as data ties the two (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "no relation given as data ties the two as the model does (A3)",
+     "code": "no-link"
+    },
+    {
+     "child": "ObjectType",
+     "parent": "TerrainType",
+     "arc": "ObjectType(obj) <- TerrainType(rgn)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "Speed",
+     "parent": "ObjectType",
+     "arc": "Speed(obj, t) <- ObjectType(obj)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    },
+    {
+     "child": "Speed",
+     "parent": "TerrainType",
+     "arc": "Speed(obj, t) <- TerrainType(rgn)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    }
+   ],
+   "not_given": [
+    "ReportedObject"
+   ],
+   "partly_given": [],
+   "no_values": [
+    {
+     "variable": "ReportedObject",
+     "type": "Object"
+    }
+   ],
+   "things": [
+    {
+     "type": "Region",
+     "many": 10,
+     "rows": [
+      10
+     ]
+    },
+    {
+     "type": "Object",
+     "many": 0,
+     "rows": [
+      0
+     ]
+    },
+    {
+     "type": "Report",
+     "many": 60,
+     "rows": [
+      60,
+      120
+     ]
+    },
+    {
+     "type": "TimeStep",
+     "many": 2,
+     "rows": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "VehicleIdentification nothing": {
+  "described": {
+   "attributes": [],
+   "arcs": 8,
+   "learnable": 0,
+   "not_learnable": [
+    {
+     "child": "GISReport",
+     "parent": "TerrainType",
+     "arc": "GISReport(rpt) <- TerrainType(rgn)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "ImageTypeReport",
+     "parent": "ObjectType",
+     "arc": "ImageTypeReport(rpt) <- ObjectType(obj)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "ImageTypeReport",
+     "parent": "Weather",
+     "arc": "ImageTypeReport(rpt) <- Weather(rgn)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "MTI",
+     "parent": "Speed",
+     "arc": "MTI(rpt, t) <- Speed(obj, t)",
+     "reason": "tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)",
+     "code": "several-chains"
+    },
+    {
+     "child": "ObjectType",
+     "parent": "TerrainType",
+     "arc": "ObjectType(obj) <- TerrainType(rgn)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "Speed",
+     "parent": "ObjectType",
+     "arc": "Speed(obj, t) <- ObjectType(obj)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    },
+    {
+     "child": "Speed",
+     "parent": "Speed",
+     "arc": "Speed(obj, t) <- Speed(obj, tPrev)",
+     "reason": "on its own instances (A2)",
+     "code": "own-instances"
+    },
+    {
+     "child": "Speed",
+     "parent": "TerrainType",
+     "arc": "Speed(obj, t) <- TerrainType(rgn)",
+     "reason": "an end is no column of the data (A1)",
+     "code": "no-column"
+    }
+   ],
+   "not_given": [],
+   "partly_given": [],
+   "no_values": [],
+   "things": [
+    {
+     "type": "Region",
+     "many": 0,
+     "rows": [
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "VehicleIdentification wrong-type": {
+  "error": "wrong-type.json: the model has no entity type 'Planet'; it has Object, Region, Report, TimeStep"
+ }
+}

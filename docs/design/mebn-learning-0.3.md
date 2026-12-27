@@ -75,8 +75,9 @@ buttons disabled and the words *After you install it* beside them:
 - **The Java that runs it** is the one UnBBayes runs on, since many users of the desktop packages have none on the `PATH`.
 - **Never from PyPI** (the public Python package index) under the name `mebn-learning`: UnBBayes doesn't publish there, so anyone could take that name.
   The program's own libraries do come from PyPI, and the card says so.
-- **The line for the terminal** installs the same version from the source on GitHub:
-  `uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"`.
+- **The line for the terminal** installs the same file from the release on GitHub:
+  `uv tool install https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl`.
+  Not from the source: that needs Git, and on Windows Git stops at the repository's longest paths ("Filename too long").
 - **For the release:** the program's file and the Java part are built before the plug-in, so that the plug-in can carry their SHA-256.
 - **Without `uv`** (the installer for Python programs), UnBBayes doesn't install that too: the button is disabled, and the card says *Installing needs uv, a free
   installer for Python programs.* with **Get uv…**, which opens its page in the browser.
@@ -108,8 +109,8 @@ shows its links and first rows.
 
 **Edit keys…** answers two questions for one table: what names a row, and where its links go. It says at once whether the ticked columns tell
 all rows apart, and how many rows each link matches. A link to a table with a key of several columns needs one column for each part.
-Under such a link stands a note ([#3313](https://github.com/UnBBayes/unbbayes/issues/3313)): *The columns airport, day and hour are used to find the row in Weather, so they aren't learned themselves. If one of them matters, add a copy of it to Flights under another name, then read the tables again. The copy can be learned, unless it is a date.*
-**Read the tables again** stands at its end. When the file already states the link, the note is on the *Data* page, under the link.
+Under such a link stands a note ([#3313](https://github.com/UnBBayes/unbbayes/issues/3313)): *The columns airport, day and hour are used to find the row in Weather, so they aren't learned at first. If one of them matters, tick it on Columns, where it is listed with Weather. A date, or a column that is a link by itself, can't be learned.*
+Until 0.3.1 it asked for a copy of the column instead. When the file already states the link, the note is on the *Data* page, under the link.
 
 ![Edit keys: two columns that name a row together](../assets/design/mebn-learning-0.3/light/17-keys.png#only-light)
 ![Edit keys: two columns that name a row together](../assets/design/mebn-learning-0.3/dark/17-keys.png#only-dark)
@@ -157,8 +158,15 @@ Under such a link stands a note ([#3313](https://github.com/UnBBayes/unbbayes/is
 - **A column of numbers with at most 6 different values is a category,** with one state for each number, and the row says *Few different numbers, so each is a state.*
   An empty value learned as *missing* is a state of its own, on top of these limits.
 - Columns that look like identifiers or free text start unticked, with the reason.
+- **A column that is part of a key or a link of several columns** starts unticked, from 0.4.0 on ([#3315](https://github.com/UnBBayes/unbbayes/issues/3315)). It is listed once, with the table that the link points at, before that table's other columns. The row says
+  *Part of the key. Flight.hour points here. Tick it to learn it as a number.* The panel on the right says what it can explain.
+  When two tables have the same values, only one of them can be learned. A tick on the second one moves it there, and the status line says *Staff.hour is learned instead of Weather.hour.*
 - **Columns that give the answer away** can be left out here, and the panel on the right says when to. The user often notices only later, so
   Review offers it too: *TerrainType gives the answer away…* asks *Leave TerrainType out and learn again?*
+
+![Columns with parts of keys: the hour is learned with the staff, so the one of the weather is unticked](../assets/design/mebn-learning-0.3/light/26-key-columns.png#only-light)
+![Columns with parts of keys: the hour is learned with the staff, so the one of the weather is unticked](../assets/design/mebn-learning-0.3/dark/26-key-columns.png#only-dark)
+
 - **What the learner can and can't find** states the limits before the user waits for a result.
 - **Learning settings…** holds **Most parents**, the fewest cases before a warning (20) and the seed. The defaults suit
   a first run.
@@ -336,7 +344,30 @@ A machine has many readings. So an arc from a reading's column to the machine's 
 - **The same column through two links** can be in the model twice, such as an object's own region and the region it was reported in. There is still one arc in the picture. The panel has one sentence, support and mark for each link, and **Remove** is beside each. The arc shows the lower support, and **?** if either of them has it. Through one link the learner takes at most one value of a column.
 - **As the parent chosen in a list,** where a node has two parents, it reads *When a Temperature over 71.6 is in: at least one* or *none*.
 - **The list form** reads *Temperature to Stopped, whether at least one Reading is over 71.6, support 1.00, helps on hidden rows*.
-- **Room for 0.4.0:** the same sentence takes *how many* and *most*. The signs are **#** and **most**, and the table's rows are *0, 1, 2 or more* or the values.
+- **Room for 0.5.0:** the same sentence takes *how many* ([#4048](https://github.com/UnBBayes/unbbayes/issues/4048)). Its sign is **#**, and the table's rows are *0, 1, 2 or more*.
+
+**The most common value** ([#3684](https://github.com/UnBBayes/unbbayes/issues/3684), from 0.4.0). On links with few enough rows, an arc can take the most common value of all linked rows instead:
+
+| Where | English | Português |
+|---|---|---|
+| Sign on the arc, in the place of *≥1* | most | + comum |
+| Legend | **most** looks at many rows, and takes their most common value | **+ comum** olha muitas linhas e usa o valor mais comum delas |
+| What it looks at | The **most common** Paint of the House rows linked to this Town. | O valor **mais comum** de Paint nas linhas de House ligadas a esta linha de Town. |
+| … through another table | … linked to this Town through Street. | … ligadas a esta linha de Town por Street. |
+| … the other rows of the same table | The **most common** Paint of the other House rows with the same town. | O valor **mais comum** de Paint nas outras linhas de House com o mesmo town. |
+| Title of the table | Style for each most common Paint | Style para cada valor mais comum de Paint |
+| Its rows | the values in their order, then *no House* | os valores na sua ordem, depois *sem House*, com *nenhuma linha de House* na dica |
+| Line below it | If several values are equally common, the first of them in this table counts. | Se vários valores forem igualmente comuns, vale o primeiro deles nesta tabela. |
+| As the parent chosen in a list | When the most common Paint is | Quando o valor mais comum de Paint é |
+| Ask, *Cases behind it* | when the most common Paint is red · when there is no House | quando o valor mais comum de Paint é red · quando não há linha de House |
+| Below the arcs, when a link has too many rows for it | The most common value wasn't tried on every link. Show where | O valor mais comum não foi tentado em todas as ligações. Mostrar onde |
+| On a line of its own above *Save as…*, when the model uses it | On another computer, this model needs the MEBN plug-in 1.25.0 or later. | Em outro computador, este modelo precisa do plug-in MEBN 1.25.0 ou mais novo. |
+| Its list, a line for each column at a link's end | Paint to Style, over House.town: one row of Town has up to 12 linked rows of House. With 3 values, at most 11 fit. | Paint para Style, por House.town: uma linha de Town tem até 12 linhas de House ligadas. Com 3 valores, cabem no máximo 11. |
+| Learning settings, below *Most parents*, ticked | Also try the most common value of linked rows | Tentar também o valor mais comum das linhas ligadas |
+| The limits on *Columns*, when it is off | Without the most common value of linked rows | Sem o valor mais comum das linhas ligadas |
+
+- **The line below the arcs opens the reason and the links,** and it is a fact and not a warning, so it has no ⚠.
+- **When the box changes,** the time beside *Most parents* is worked out again. If no link in the data can use it, the box is off and says why: *No link in your data can use it.*
 
 #### The table when a column has several parents
 
@@ -452,8 +483,9 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 | Release | Function | Where it goes |
 |---|---|---|
 | **0.3.0** | More than 19 known rows on one link (#3230) | No control. The note in *Data* counts only rows whose values aren't known. A known row still counts when something else in the answer needs it |
-| **0.4.0** | Learn a column that is part of a link (#3315, Rommel: "Add it") | *Columns* lists it with its usual treatment and the words *Also finds the row in Weather*. It starts unticked. If both linked tables have it, ticking the second one says *The same values as Weather.hour, so learn only one.* and unticks the first. Then the note of #3313 becomes *Tick them in Columns if they matter*, and no copy is needed |
-| **0.4.0** | Counts, and the most common value | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows). The note in *Data* on too many rows goes away where it no longer holds |
+| **0.4.0** | Learn a column that is part of a link (#3315, Rommel: "Add it") | [Columns](#2-columns) lists it, unticked, with the table that the link points at. If two tables have the same values, a tick moves from one to the other. The note of #3313 sends the user there, and no copy is needed. When the user changes such a value on *Ask*, a note says *Changing hour doesn't change which rows are linked, so the other values stay the same.* |
+| **0.4.0** | The most common value ([#3684](https://github.com/UnBBayes/unbbayes/issues/3684)) | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows), and a box in **Learning settings…** |
+| **0.5.0** | Counts, and links with many rows ([#4048](https://github.com/UnBBayes/unbbayes/issues/4048)) | The same places. The note in *Data* on too many rows goes away where it no longer holds |
 | **0.5.0** | Numeric columns ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398), [#3400](https://github.com/UnBBayes/unbbayes/issues/3400)) | *Columns* says that the column becomes a number and shows the learner's groups, which stay as they are, with the first and the last one open. A column with *missing* as a value of its own stays a category. *Review*: the same groups with their limits, and no average, because the outer ones have no end. *Ask* takes a typed number, and says *87 is more than any value in the data (31 to 84)* when it lies beyond the data, and still answers. A short addition to this page comes first |
 | **0.5.0** | The new usual prior, CELL1 ([#3399](https://github.com/UnBBayes/unbbayes/issues/3399), decided in #2002) | *Learn*, in **Learning settings…**: **Prior**, with *CELL1 (usual)* and *The one before 0.5.0*. *Recent* and the report name the prior of a run. Repeating a run made with an older version says that the usual prior has changed and how to get the old one |
 | **0.6.0** | Inside the MEBN 2.0 editor ([#3402](https://github.com/UnBBayes/unbbayes/issues/3402) to [#3405](https://github.com/UnBBayes/unbbayes/issues/3405)) | The six steps open as a tab of that window, and can start from the model that is open there. Support, ✓ and ? and cases stand on its canvas and in its details, read from the run. The result opens as a new model. *Check the learner* draws its differences on the canvas, with a list beside it; one difference at a time can be taken over into the open model, with *Undo*. One question goes to both models, with the answers side by side. It gets a page of its own first (#3402) |

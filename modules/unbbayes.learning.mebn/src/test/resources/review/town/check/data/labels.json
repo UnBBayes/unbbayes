@@ -1,0 +1,31 @@
+{
+  "Town.Climate": [
+    "cold",
+    "hot"
+  ],
+  "Town.Style": [
+    "blue",
+    "red",
+    "white"
+  ],
+  "Town.Festival": [
+    "no",
+    "yes"
+  ],
+  "House.Paint": [
+    "blue",
+    "red",
+    "white"
+  ],
+  "House.Door": [
+    "blue",
+    "red",
+    "white"
+  ],
+  "Visit.Season": [
+    "autumn",
+    "spring",
+    "summer",
+    "winter"
+  ]
+}

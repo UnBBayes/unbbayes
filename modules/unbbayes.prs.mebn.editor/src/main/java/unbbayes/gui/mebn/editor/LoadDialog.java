@@ -141,6 +141,10 @@ final class LoadDialog extends JDialog {
 		switch (problem.getReason()) {
 		case NOT_A_STATE:
 			return words.get("notAState", parts.toArray());
+		case NOT_A_NUMBER:
+			return words.get("notANumber", parts.toArray());
+		case NOT_IN_TYPE:
+			return words.get("notInType", parts.toArray());
 		case WRONG_TYPE:
 			return words.get("wrongType", parts.toArray());
 		case NO_NODE:
@@ -151,6 +155,12 @@ final class LoadDialog extends JDialog {
 			return words.get("twoValues", parts.toArray());
 		case REFUSED:
 			return words.get("valueRefused", parts.toArray());
+		case REFUSED_NAME:
+			return words.get("nameRefused", parts.toArray());
+		case NOT_READ:
+			return words.get("notRead", parts.toArray());
+		case SAME_NAME:
+			return words.get("sameName", parts.toArray());
 		default:
 			return words.get("notDeclared", parts.toArray());
 		}

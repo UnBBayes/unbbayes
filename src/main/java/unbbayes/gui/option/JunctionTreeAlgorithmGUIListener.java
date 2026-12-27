@@ -241,7 +241,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 * @param probability the probability as a float
 	 * @param log its natural logarithm, see {@link unbbayes.prs.bn.IJunctionTree#getLogN()}
 	 */
-	static String percentText(float probability, double log) {
+	public static String percentText(float probability, double log) {
 		if (!(probability < Float.MIN_NORMAL) || Double.isNaN(log) || Double.isInfinite(log)) {
 			return (probability * 100.0) + "%";
 		}

@@ -12,6 +12,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
 import unbbayes.prs.mebn.ssbn.BuilderLocalDistributionImpl;
 import unbbayes.prs.mebn.ssbn.IBuilderLocalDistribution;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
@@ -19,6 +20,7 @@ import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
@@ -60,6 +62,7 @@ public class BayesBallSSBNGenerator implements ISSBNGenerator{
 				   OVInstanceFaultException, 
 				   InvalidParentException {
 		
+		NumberNotAnsweredException.check(queryList);
 		this.kb = kb; 
 		
 		long initialTime = System.currentTimeMillis(); 
@@ -213,6 +216,10 @@ public class BayesBallSSBNGenerator implements ISSBNGenerator{
 			}
 		}
 		
+		if (ssbn.getWarningList() == null) {
+			ssbn.setWarningList(new ArrayList<SSBNWarning>());
+		}
+		ssbn.getWarningList().add(0, new SSBNWarning(SSBNWarning.BAYES_BALL, null, null)); // #4204
 		return ssbn;
 	}
 

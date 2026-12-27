@@ -1,3 +1,5 @@
+import java.awt.Component;
+import java.awt.Container;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -7,6 +9,8 @@ import java.util.Random;
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
 import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
+import javax.swing.text.JTextComponent;
 
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.prs.Node;
@@ -23,7 +27,7 @@ import unbbayes.prs.bn.TreeVariable;
  * <li>{@code 03-starship.png}: File &gt; Open, {@code StarTrek.ubf}; Load Knowledge Base, the situation;
  * Grounded Gibbs Sampling again (each MTheory window has its own algorithm); the query DangerToSelf(ST0, T0)
  * and its sampled probabilities. Since #675 Gibbs converges here and shows no warning; the scenario fails if
- * a warning dialog appears.</li>
+ * a warning about the sampling appears.</li>
  * </ol>
  * The GUI has no seed option (#551), so every run would show other numbers. To keep the screenshots equal to
  * the page, the scenario gives the sampler a {@link Random} with the seed {@link #SEED} and removes its time
@@ -95,15 +99,27 @@ public final class MebnGibbsTutorial {
 		Shots.quit();
 	}
 
+	/** @return whether a text below {@code root} has the words "R-hat", which are the same in both languages */
+	private static boolean saysRHat(Container root) {
+		for (Component each : root.getComponents()) {
+			String text = each instanceof JTextComponent ? ((JTextComponent) each).getText()
+					: each instanceof JLabel ? ((JLabel) each).getText() : null;
+			if (text != null && text.contains("R-hat") || each instanceof Container && saysRHat((Container) each)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
-	 * Fails if a dialog is showing: the editor shows Gibbs's warning (a plain JDialog titled Result, or
-	 * Resultado) when the estimate is not reliable, and the page says it does not appear (#675).
+	 * Fails if Gibbs warns that the estimate is not reliable, which the page says it does not (#675). The warning is in the dialog Result (or
+	 * Resultado) and gives the R-hat. The same dialog can say that nobody knows where ST0 is, which is right (step 3 of the page).
 	 */
 	private static void noWarning() throws Exception {
 		Shots.onEdt(() -> {
 			for (java.awt.Window window : java.awt.Window.getWindows()) {
-				if (window instanceof JDialog && window.isShowing()) {
-					throw new IllegalStateException("unexpected dialog: " + ((JDialog) window).getTitle());
+				if (window instanceof JDialog && window.isShowing() && saysRHat((JDialog) window)) {
+					throw new IllegalStateException("a warning about the sampling: " + ((JDialog) window).getTitle());
 				}
 			}
 		});

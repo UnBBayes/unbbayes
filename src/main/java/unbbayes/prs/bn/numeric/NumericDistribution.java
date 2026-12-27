@@ -3,6 +3,8 @@ package unbbayes.prs.bn.numeric;
 /**
  * A distribution of a numeric node with all its parameters known: one row of its table before the bins. Immutable.
  * For whole numbers, the density is the probability of the value.
+ * <p>
+ * For reading only: a program shouldn't implement it, as later versions can add methods without a default.
  */
 public interface NumericDistribution {
 

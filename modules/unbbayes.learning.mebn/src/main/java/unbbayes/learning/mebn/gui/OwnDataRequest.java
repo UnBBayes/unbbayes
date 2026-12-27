@@ -37,12 +37,7 @@ final class OwnDataRequest implements RunRequest {
 		if (parent == null || !parent.canWrite()) {
 			parent = home;
 		}
-		String name = (source.isDirectory() ? source.getName() : source.getName().replaceFirst("\\.[^.]+$", "")) + "-learned";
-		File dir = new File(parent, name);
-		for (int i = 2; !E2eRequest.isEmptyOrAbsent(dir) || LearnRun.going(dir) != null; i++) {
-			dir = new File(parent, name + "-" + i);
-		}
-		return dir;
+		return E2eRequest.newDir(parent, (source.isDirectory() ? source.getName() : source.getName().replaceFirst("\\.[^.]+$", "")) + "-learned");
 	}
 
 	File getSource() {

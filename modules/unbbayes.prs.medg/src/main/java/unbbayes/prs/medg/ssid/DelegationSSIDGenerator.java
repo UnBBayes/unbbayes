@@ -117,6 +117,7 @@ public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISS
 			                         MEBNException, 
 			                         OVInstanceFaultException, 
 			                         InvalidParentException {
+		unbbayes.prs.mebn.ssbn.NumberNotAnsweredException.check(listQueries); // the delegator may answer them, but a decision graph can't hold a number
 		this.preprocess(listQueries, kb);
 		SSBN ssbn = this.getDelegator().generateSSBN(listQueries, kb);
 		ssbn = this.postprocess(listQueries, kb, ssbn);

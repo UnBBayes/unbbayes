@@ -9,11 +9,11 @@
    ],
    "node": "SocioLaranja",
    "marginals": [
-    0.999,
-    0.001,
+    0.85147345,
+    0.14852668,
     0
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 5,
    "states": [
     "false",
     "true",
@@ -27,11 +27,11 @@
    ],
    "node": "SocioLaranja",
    "marginals": [
-    0.999,
-    0.001,
+    0.85147345,
+    0.14852668,
     0
    ],
-   "ssbnNodes": 1,
+   "ssbnNodes": 5,
    "states": [
     "false",
     "true",

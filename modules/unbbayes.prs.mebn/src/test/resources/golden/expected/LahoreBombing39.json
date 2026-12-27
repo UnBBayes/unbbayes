@@ -144,8 +144,8 @@
    ],
    "node": "MissingCarReport",
    "marginals": [
-    0.9870028,
-    0.012998621
+    0.9870016,
+    0.012998606
    ],
    "ssbnNodes": 56,
    "states": [
@@ -160,8 +160,8 @@
    ],
    "node": "MissingCarReport",
    "marginals": [
-    0.9870028,
-    0.012998621
+    0.9870016,
+    0.012998606
    ],
    "ssbnNodes": 56,
    "states": [
@@ -176,8 +176,8 @@
    ],
    "node": "HUMINTLocationReport",
    "marginals": [
-    0.99159175,
-    0.008409781
+    0.9915908,
+    0.00840977
    ],
    "ssbnNodes": 56,
    "states": [
@@ -192,8 +192,8 @@
    ],
    "node": "HUMINTLocationReport",
    "marginals": [
-    0.99159175,
-    0.008409781
+    0.9915908,
+    0.00840977
    ],
    "ssbnNodes": 56,
    "states": [
@@ -364,8 +364,8 @@
    ],
    "node": "AgentAt",
    "marginals": [
-    0.9818326,
-    0.018168692
+    0.98183155,
+    0.018168671
    ],
    "ssbnNodes": 55,
    "states": [
@@ -380,8 +380,8 @@
    ],
    "node": "AgentAt",
    "marginals": [
-    0.9818326,
-    0.018168692
+    0.98183155,
+    0.018168671
    ],
    "ssbnNodes": 55,
    "states": [
@@ -428,8 +428,8 @@
    ],
    "node": "IsMeetingVenue",
    "marginals": [
-    0.99900097,
-    0.0010005661
+    0.9989999,
+    0.001000565
    ],
    "ssbnNodes": 52,
    "states": [
@@ -444,8 +444,8 @@
    ],
    "node": "IsMeetingVenue",
    "marginals": [
-    0.99900097,
-    0.0010005661
+    0.9989999,
+    0.001000565
    ],
    "ssbnNodes": 52,
    "states": [
@@ -457,8 +457,8 @@
    "args": ["AD"],
    "node": "ExplosiveResidueReport",
    "marginals": [
-    0.9995013,
-    5.0000707E-4
+    0.99949986,
+    5.0000637E-4
    ],
    "ssbnNodes": 31,
    "states": [
@@ -470,8 +470,8 @@
    "args": ["C"],
    "node": "ExplosiveResidueReport",
    "marginals": [
-    0.9995013,
-    5.0000707E-4
+    0.99949986,
+    5.0000637E-4
    ],
    "ssbnNodes": 31,
    "states": [
@@ -486,8 +486,8 @@
    ],
    "node": "Executes",
    "marginals": [
-    1.0000013,
-    8.791909E-9
+    0.9999999,
+    8.7919E-9
    ],
    "ssbnNodes": 28,
    "states": [
@@ -502,8 +502,8 @@
    ],
    "node": "Executes",
    "marginals": [
-    1.0000013,
-    8.791909E-9
+    0.9999999,
+    8.7919E-9
    ],
    "ssbnNodes": 28,
    "states": [
@@ -518,8 +518,8 @@
    ],
    "node": "PlantsExplosives",
    "marginals": [
-    1.000001,
-    3.4478077E-7
+    0.9999995,
+    3.4478037E-7
    ],
    "ssbnNodes": 27,
    "states": [
@@ -534,8 +534,8 @@
    ],
    "node": "PlantsExplosives",
    "marginals": [
-    1.000001,
-    3.4478077E-7
+    0.9999995,
+    3.4478037E-7
    ],
    "ssbnNodes": 27,
    "states": [

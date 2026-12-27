@@ -54,6 +54,8 @@ public class IoMebnResources extends ListResourceBundle {
 		{"FileNotWrittenNoReason", "The model was not saved: {0} could not be written. Free some space or check the drive, and save again, or save somewhere else. The old files are as they were."},
 		{"FileNotReplaced", "The model was not saved: {0} is in use by another program or cannot be replaced. Close it there and save again. The old files are as they were."},
 		{"OldFilesKept", "The model was not saved, and these old files could not be put back in their place: {0}. They are safe in the folder {1}. Copy them from there."},
+		{"InstancesSavedAsOne", "An earlier version of UnBBayes saved these instances as one: {0}. They are separate again.\nCheck their descriptions, and the context nodes that name one of them: the file doesn''t say which one was meant."},
+		{"InstancesOfTwoEntitiesSavedAsOne", "An earlier version of UnBBayes saved these instances of different entities as one: {0}. The file doesn''t say which entity each belongs to, so the model has only {1}.\nAdd the missing one again and save the model."},
 		{"NoOVariableContextIdentifier", "No Ordinary Variable scope identifier was found in its name"}	
 	};
 }

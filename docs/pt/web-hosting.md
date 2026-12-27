@@ -22,12 +22,12 @@ Em resumo:
    serviço à parte, `unbbayes-web-gate`, com um banco vazio que some junto com ele. Os testes que criam redes rodam nele, e não no banco
    dos visitantes. Depois, apague-o: `PROJECT=unbbayes GATE_DROP=1 deploy/cloudrun/deploy.sh`. A conta de serviço dele é criada uma
    vez e não recebe nenhum papel; veja os comandos em [The gate copy](../developer/web-hosting.md#the-gate-copy) (em inglês).
-7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
-   cria uma revisão com **0% do tráfego** na tag `v110` do Cloud Run, com as configurações da revisão atual (banco
+7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
+   cria uma revisão com **0% do tráfego** na tag `v120` do Cloud Run, com as configurações da revisão atual (banco
    incluído, sem digitar nada dele), e mostra a URL da tag. Ele também põe essa URL em
    `UNBBAYES_WEB_ALLOWED_ORIGINS`; sem isso, o WebSocket do editor recebe 403 na prévia. Rode nela o portão de
    lançamento da web; ela usa o banco de produção, então só fluxos que não criam redes. Pelo menos 60 minutos
-   depois, com o "vai", `PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
+   depois, com o "vai", `PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
    mostra a linha para voltar à revisão anterior. O build usa BuildKit (`DOCKER_BUILDKIT=1`), porque o
    `FROM --platform=$BUILDPLATFORM` do `web/Dockerfile` não funciona no builder clássico.
    **`LIVE_DATABASE=1` deixa a nova versão iniciar no banco de produção,** e as migrações dela o alteram na hora, antes de
@@ -40,14 +40,20 @@ Em resumo:
    precisar de login. A saída não contém endereço do banco, senha nem segredo.
 9. **Login** (#3557): o Rommel cria um aplicativo no Google e outro no GitHub e guarda quatro segredos no Secret Manager; o script
    só usa os nomes deles. `PREVIEW=signin` cria uma prévia para testar o login, que nunca recebe tráfego. No banco de produção, só
-   depois que a Web 1.2.0 estiver no ar. `PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete` prepara o login para todos, que
-   começa com o `PROMOTE` e abre junto a API REST, `/api/v1`; `GRACE_END` é a data em que as redes de antes das contas deixam de abrir pelo link, 90 dias depois, e
+   depois que a Web 1.2.0 estiver no ar. `PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete` prepara o login para todos, que
+   começa com o `PROMOTE` e abre junto a API REST, `/api/v1`; `GRACE_END` é a data em que as redes de antes das contas deixam de abrir pelo link, 90 dias depois (use o meio-dia em UTC: com a meia-noite, o editor mostra o dia anterior a quem está no Brasil), e
    `PRIVACY_NOTICE=/privacy` é o aviso de privacidade do próprio programa (#3830), sem o qual não haveria barra de cookies: o script para se a página não abrir. Com ele vêm os termos de uso, em `/terms` (#3863), e sem eles não dá para ligar a entrada: `SIGN_IN=on` não aceita um aviso de outro endereço. `ACCOUNT_PURGE=delete` remove, depois de 7 dias, o que resta de uma conta excluída, como diz o aviso (#3824).
    Os segredos, os endereços de retorno e os comandos estão em [Sign-in](../developer/web-hosting.md#sign-in) (em inglês).
 
 Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc3: veja o [aviso de segurança](seguranca-lista-redes-web.md)), exclusão de redes desligada (`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`: ela só é ligada junto com o login; antes da Web 1.2.0, `false`), no máximo 1 instância, mínimo 0 (escala a zero), tempo limite de 3600 s para os
 WebSockets, 1 GiB de memória. O plano gratuito do Neon tem 0,5 GB: reduza
 `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` para cerca de 400000000.
+
+**O que mantém o banco acordado** (#3875): o Neon conta as horas em que o banco está acordado e o deixa dormir depois de 5 minutos sem consultas. A partir da Web 1.2.0,
+um editor aberto que ninguém usa não o mantém mais acordado. O que o acorda: alguém usar o site; as limpezas, todas juntas, um minuto depois de o servidor iniciar e
+então a cada hora; e um editor que se conecta de novo, porque o Cloud Run encerra cada conexão depois de 60 minutos. A primeira ação depois disso espera o
+banco acordar e então funciona; nenhuma edição se perde. Não ligue o keep-alive nem um mínimo de conexões ociosas (`spring.datasource.hikari.*`), e não deixe um monitor
+chamar `/actuator/health` a cada poucos minutos: isso consulta o banco. `/actuator/health/readiness` não consulta.
 
 ## Login no seu próprio servidor
 
@@ -91,7 +97,7 @@ em que `uni` é um id que você escolhe. Como variáveis de ambiente: `UNBBAYES_
 **Antes de ligá-lo para outras pessoas:**
 
 - **As redes que já existem** não são de ninguém e continuam abrindo pelo link. Defina `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` com o momento em que isso acaba, data e
-  hora, como `2030-01-31T00:00:00Z`, e avise que cada pessoa pode reivindicar as suas até lá. As que ninguém reivindicou são excluídas 7 dias depois dessa data. Por isso, confira o
+  hora, como `2030-01-31T12:00:00Z`, e avise que cada pessoa pode reivindicar as suas até lá. As que ninguém reivindicou são excluídas 7 dias depois dessa data. Por isso, confira o
   ano: com uma data há mais de 7 dias no passado, o servidor as exclui um minuto depois de iniciar, menos as editadas ou restauradas nos últimos 7 dias
   ([detalhes, em inglês](../developer/web-hosting.md#turning-sign-in-on-check-the-end-date)).
 - **O seu aviso de privacidade.** Defina `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` com o endereço completo dele, e não com `/privacy`: essa página diz quem mantém o web.unbbayes.org. A janela para entrar e o menu da conta passam a

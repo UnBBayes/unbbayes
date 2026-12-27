@@ -6,7 +6,10 @@ package unbbayes.gui.util;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
@@ -18,6 +21,12 @@ import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.plaf.basic.BasicArrowButton;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.WindowStyle;
+import unbbayes.gui.WordTool;
 
 /**
  * SplitToggleButton class provides a drop down menu when the right side arrow
@@ -69,7 +78,8 @@ public class SplitToggleButton extends JToggleButton implements ActionListener{
 
     this.dropDownMenu = new JPopupMenu();
     
-    this.dropDownButton  = new BasicArrowButton(orientation);
+    this.dropDownButton  = WindowStyle.current() == WindowStyle.NEW ? new SmallArrow(orientation)
+        : new BasicArrowButton(orientation);
     dropDownButton.addActionListener(this);
     nameAfterOwnToolTip(dropDownButton);
     dropDownButton.setPreferredSize(new Dimension(15, 40));
@@ -332,4 +342,29 @@ public class SplitToggleButton extends JToggleButton implements ActionListener{
 		}
 	}
 
+
+	/** The arrow in the window of Core 5.0 (#2983): the small one of {@link WordTool}, without a box. */
+	private static class SmallArrow extends BasicArrowButton {
+
+		private static final long serialVersionUID = 1L;
+
+		private SmallArrow(int orientation) {
+			super(orientation);
+			setRolloverEnabled(true);
+		}
+
+		@Override
+		public void paint(Graphics g) {
+			CanvasPalette palette = CanvasPalette.current();
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			if (getModel().isRollover() || getModel().isPressed()) {
+				g2.setColor(palette.canvas());
+				g2.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(8), UIScale.scale(8));
+			}
+			WordTool.paintArrow(g2, palette, (getWidth() + UIScale.scale(7f)) / 2, getHeight() / 2f);
+			g2.dispose();
+		}
+	}
 }

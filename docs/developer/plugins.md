@@ -62,8 +62,11 @@ plug-ins it finds there (`UnBBayesPluginContextHolder`). So:
   time UnBBayes starts). Put your own plug-ins there, unzipped the same way. This is the folder to use with the
   zero-install desktop app, whose own `plugins` folder is read-only. To use another folder, start UnBBayes with
   `-Dunbbayes.user.plugins=<folder>`;
-- a plug-in in your folder with the **same id** as one that is already installed is not loaded: UnBBayes says so
-  on its error output and keeps the installed one. Remove one of the two;
+- if there are several copies of a plug-in, **the newest one loads**, whichever of the two folders it is in. Of the same
+  version, the one in `plugins/` loads. If the newest can't be used, for example because it needs a newer UnBBayes, the
+  newest one that can be used loads, and a notice at start-up says so. The error output names each copy that was left out
+  (since version 4.53.0; before, a copy in your folder was refused, also a newer one).
+  A copy of UnBBayes' own core (`unbbayes.util.extension.core`) in your folder never loads;
 - **Plugins > Reload Plugins** loads plug-ins added while UnBBayes is running.
 
 When a plug-in is loaded, its menu items and buttons appear: with the hello-world example unzipped into

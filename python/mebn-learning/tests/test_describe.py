@@ -211,3 +211,38 @@ def test_a_population_without_relations_draws_them_all(tmp_path):
     for none in ({}, {"relations": None}, {"relations": []}):
         p.write_text(json.dumps({"entities": json.loads(VI_60.read_text())["entities"], **none}))
         assert describe.describe(VI, p)["not_given"] == ["Location", "ReportedObject", "ReportedRegion"]
+
+
+def _without(tmp_path: Path, population: Path, *types: str) -> Path:
+    """The population with no entity of these types, nor a relation that names one."""
+    doc = json.loads(population.read_text())
+    gone = {n for t in types for n in doc["entities"][t]}
+    doc["entities"].update({t: [] for t in types})
+    doc["relations"] = [r for r in doc["relations"] if not gone & {*r["args"], r["value"]}]
+    (tmp_path / "p.json").write_text(json.dumps(doc))
+    return tmp_path / "p.json"
+
+
+def test_a_relation_of_a_type_without_entities_is_not_drawn_and_not_named(tmp_path):
+    before = describe.describe(FRAUD, FRAUD_POPULATION)["not_given"]
+    d = describe.describe(FRAUD, _without(tmp_path, FRAUD_POPULATION, "Person"))
+    types = coverage.analyse_file(describe.owl_of(FRAUD)).variables
+    of_a_person = [v for v in types if "Person" in types[v].arguments]
+    assert of_a_person and not set(of_a_person) & {*d["not_given"], *d["attributes"]}
+    assert set(before) - set(of_a_person) <= set(d["not_given"]) <= set(d["attributes"])
+
+
+def test_a_variable_without_a_value_to_take_is_named(tmp_path):
+    d = describe.describe(VI, _without(tmp_path, VI_60, "Object"))
+    assert d["no_values"] == [{"variable": "ReportedObject", "type": "Object"}]
+    assert "ReportedObject can't be drawn: its values are entities of Object" in describe.says(d)
+    assert describe.describe(VI, VI_60)["no_values"] == []
+
+
+def test_a_condition_on_what_is_no_column_is_no_gate():
+    owl = describe.owl_of(MEBN / "StarTrek" / "StarTrek.ubf")
+    every = coverage.analyse_file(owl)
+    assert ("CloakMode", "not IsOwnStarship", "gate") in every.gates
+    rest = coverage.analyse_file(owl, set(every.variables) - {"IsOwnStarship"})
+    assert rest.gates == [g for g in every.gates if "IsOwnStarship" not in (g[0], g[1].removeprefix("not "))]
+    assert 0 < len(rest.gates) < len(every.gates)

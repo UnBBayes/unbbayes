@@ -50,6 +50,17 @@ public class Resources_pt extends ControllerResources_pt {
 		{"numbersWithoutFindings", "At\u00e9 l\u00e1, os outros n\u00f3s mostram suas probabilidades sem nenhuma evid\u00eancia."},
 		{"statusWithoutFindings", "Sem resposta para estas evid\u00eancias. Os n\u00fameros mostrados n\u00e3o as incluem."},
 
+		/* A second finding for the same entities (#3873); the new editor says the same */
+		{"findingAlready", "{0} j\u00e1 tem o valor {1}. Remova-o antes."},
+		{"findingAlreadyAlone", "J\u00e1 tem o valor {0}. Remova-o antes."},
+		{"findingUncertain", "{0} j\u00e1 tem uma evid\u00eancia incerta. Remova-a antes."},
+		{"findingUncertainAlone", "J\u00e1 tem uma evid\u00eancia incerta. Remova-a antes."},
+		{"findingUncertainValue", "evid\u00eancia incerta"},
+		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
+		{"findingLeftOut", "{0} tem mais de um valor. Este vale: {1}. Este ficou de fora: {2}."},
+		{"findingsLeftOutMore", "... e mais {0}."},
+		{"loadedButLeftOut", "O arquivo foi carregado, mas nem todas as suas evid\u00eancias."},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "Nenhuma MFrag encontrada"}, 
 		

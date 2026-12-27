@@ -50,6 +50,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
+import unbbayes.io.FileEvidence;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
@@ -192,7 +193,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		graphPane = new GraphPane(controller, graphViewport);
 
-		jspGraph = new JScrollPane(graphViewport);
+		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
+				: new JScrollPane(graphViewport);
 		status = new JLabel(resource.getString("statusReadyLabel"));
 		bCompiled = false;
 		
@@ -265,6 +267,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
 								&& !graphPane.isNavigating()) {
 							graphPane.updateKeepingSelection(); // #64
+							numberWindow.place();
 						}
 					}
 				});
@@ -278,6 +281,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
 								&& !graphPane.isNavigating()) {
 							graphPane.updateKeepingSelection(); // #64
+							numberWindow.place();
 						}
 					}
 				});
@@ -419,6 +423,23 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
+	/** Applies text that was typed in a field of the node that is shown, as when the field is left (issue #2804). */
+	void applyTypedText() {
+		if (pnEditionPane != null) {
+			pnEditionPane.getNumbers().applyTypedText();
+		}
+	}
+
+	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
+	List<MarkedLines> getMarkedLines() {
+		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();
+	}
+
+	/** Shows the first place that needs correcting. */
+	void showMarkedLines() {
+		pnEditionPane.getNumbers().showsUnfinished();
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}
@@ -458,6 +479,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		if (mode == NetworkWindow.PN_MODE) {
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 
 			rememberEditDividerLocation();
@@ -476,14 +498,51 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			pnCompilationPane.getEvidenceTree().updateTree(false);
 			
 			pnCompilationPane.updateToPreferredSize();
+			controller.getSENController().enterFileEvidence();
 		}
 
 	}
 	
+	/** The small window about a number of the compiled network (#4031). */
+	private final NumberWindow numberWindow = new NumberWindow(this);
+
+	/**
+	 * Opens the small window about a number, where it can be observed.
+	 * @return false if the network isn't compiled or the node isn't a number: then nothing opens
+	 */
+	boolean openNumber(Node node) {
+		return numberWindow.open(node);
+	}
+
+	/** If the small window is open and this is a number, the window shows this one. */
+	void followNumber(Node node) {
+		numberWindow.follow(node);
+	}
+
+	/** the steps of a number were changed in the compiled window, and the panel above the canvas doesn't show it yet */
+	private boolean isTableOld;
+
+	/** Call it if the steps of a number changed while the network is compiled: edit mode then shows the new ones. */
+	public void stepsChanged() {
+		isTableOld = true;
+	}
+
+	/** Call it when the answer about the numbers has changed. */
+	public void refreshNumber() {
+		numberWindow.refresh();
+	}
+
+	/** @return the small window about a number */
+	NumberWindow getNumberWindow() {
+		return numberWindow;
+	}
+
 	public void changeToPNEvaluationPane(JPanel evaluationPane) {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			numberWindow.close();
 			graphPane.setAction(GraphAction.NONE);
+			pnEditionPane.getNumbers().closeTables(); // a compiled network isn't changed
 			graphPane.removeKeyListener(controller);
 			
 			rememberEditDividerLocation();
@@ -529,6 +588,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	public void changeToPNEditionPane() {
 
 		if (mode == NetworkWindow.PN_MODE) {
+			numberWindow.close();
+			if (controller.getSENController() != null) {
+				controller.getSENController().clearEvidenceNodes(); // edit mode has only the user's nodes (#3972)
+			}
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
@@ -543,9 +606,27 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			//by young
 			graphPane.update();
 			graphPane.resizeAllToFitText();
+			bringPanelUpToDate();
 			
 			card.show(getContentPane(), "pnEditionPane");
 		}
+	}
+
+	/**
+	 * Makes the name, the description, <i>Values</i> and the table belong to one node again. While the network was compiled, a click
+	 * on another node changed only the name and the description (#4084). It is the selected node, or without one the node whose table
+	 * is there. If that is still the same, nothing is built again, so its panel stays as the user left it.
+	 */
+	private void bringPanelUpToDate() {
+		Node shown = getTableOwner();
+		Node selected = controller.getSelectedNode();
+		boolean isNew = selected != null && selected != shown && graphPane.showPanelOf(selected);
+		if (!isNew && shown == null) {
+			clearTable();
+		} else if (!isNew && (isTableOld || !shown.getName().equals(getTxtName().getText()))) {
+			graphPane.refreshTablePanel(); // another node was clicked for a while, and a click in the evidence tree gives no name
+		}
+		isTableOld = false;
 	}
 
 	/**
@@ -758,16 +839,18 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** @return what the network holds now, or null if that cannot be told */
 	private NetworkContent content() {
 		try {
-			Collection<? extends INode> helpers = Collections.<INode>emptyList();
-			IInferenceAlgorithm algorithm = getController().getInferenceAlgorithm();
-			if (algorithm instanceof JunctionTreeAlgorithm) { // likelihood evidence adds virtual nodes
-				helpers = ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet();
-			}
-			return NetworkContent.of((SingleEntityNetwork) net, helpers);
+			return NetworkContent.of((SingleEntityNetwork) net, helpers(getController().getInferenceAlgorithm()));
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "Could not read the network to tell its changes", e);
 			return null;
 		}
+	}
+
+	/** @return the nodes that the algorithm added to the network for likelihood evidence: the user doesn't have them */
+	static Collection<? extends INode> helpers(IInferenceAlgorithm algorithm) {
+		return algorithm instanceof JunctionTreeAlgorithm
+				? ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet()
+				: Collections.<INode>emptyList();
 	}
 
 	/**
@@ -899,8 +982,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	}
 	
 	public void setAddRemoveStateButtonVisible(boolean visible) {
-		pnEditionPane.getBtnAddState().setVisible(visible);
-		pnEditionPane.getBtnRemoveState().setVisible(visible);
+		// the steps of a number that is edited here aren't states to add or remove (issue #2804)
+		boolean shown = visible && !pnEditionPane.getNumbers().isEditableNumber(pnEditionPane.getTableOwner());
+		pnEditionPane.getBtnAddState().setVisible(shown);
+		pnEditionPane.getBtnRemoveState().setVisible(shown);
 	}
 
 	/**
@@ -1041,7 +1126,11 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		} catch (Exception e) {
 			throw new RuntimeException(this.resource.getString("unsupportedGraphFormat"),e);
 		}
-		window.loadWarnings = new ArrayList<LoadWarning>(usedIO.getLoadWarnings());
+		// this window enters the evidence of the file, so the message says so (#4119)
+		window.loadWarnings = FileEvidence.whenEntered(usedIO.getLoadWarnings());
+		if (window.controller.getSENController() != null) {
+			window.controller.getSENController().setFileEvidence(usedIO.getEvidence());
+		}
 		
 		this.dispose();
 		

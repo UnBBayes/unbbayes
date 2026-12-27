@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 
+import pytest
 from test_owndata import folder, pick
 
 from mebn_learning.owndata import CHECK_FILE, LEFT_OUT_FILE, DataCheckError, check_to_folder
@@ -90,6 +91,34 @@ ALARM_KEYS = {"keys": {"Reading": ["Machine", "Day"]}}
 
 def _alarm(*links: dict, key: tuple = ("id",)) -> list[dict]:
     return [pick("no-key", "Alarm", [], "choose-key", key=list(key), links=list(links))]
+
+
+TO_WEATHER = {"columns": ["Airport", "Day", "Hour"], "references": "Weather"}
+TO_STAFF = {"columns": ["Airport", "Hour"], "references": "Staff"}
+
+
+def _flight(*links: dict) -> dict:
+    return pick("no-key", "Flight", [], "choose-key", key=["id"], links=list(links))
+
+
+HOURS = {
+    "Weather": _rows(
+        "Airport,Day,Hour,Wind",
+        96,
+        lambda i: (f"p{i // 24}", f"d{i // 12 % 2}", 6 + i % 12, "strong" if i % 5 == 0 else "weak"),
+    ),
+    "Staff": _rows("Airport,Hour,People", 48, lambda i: (f"p{i // 12}", 6 + i % 12, "many" if i % 3 else "few")),
+    "Flight": _rows(
+        "id,Airport,Day,Hour,Late",
+        96,
+        lambda i: (f"f{i}", f"p{i % 4}", f"d{i // 4 % 2}", 6 + i * 5 % 12, "yes" if i % 7 < 2 else "no"),
+    ),
+}
+WEATHER_KEY = pick("no-key", "Weather", [], "choose-key", key=["Airport", "Day", "Hour"], links=[])
+HOURS_KEYS = {
+    "keys": {"Weather": ["Airport", "Day", "Hour"], "Staff": ["Airport", "Hour"], "Flight": ["id"]},
+    "foreign_keys": [{"table": "Flight", **k} for k in (TO_WEATHER, TO_STAFF)],
+}
 
 
 # Each case: the tables, their links (None: no database.json, so no keys are stated either), and the choices asked for, for each answer: a list for the problems, or
@@ -235,6 +264,61 @@ CASES: dict[str, tuple] = {
             _treat(*(f"{c} as leave-out" for c in ("Plane.Maker", "Flight.Delay", "Plane.Size", "Flight.From"))),
         ],
     ),
+    # The weather of an airport on a day at an hour, and its staff at an hour: the hour is part of both keys, and a flight finds both rows with it (#3315)
+    "hours": (
+        HOURS,
+        [],
+        [
+            [],
+            _treat("Weather.Hour as number"),
+            _treat("Staff.Hour as number"),
+            _treat("Weather.Hour as category"),
+            _treat("Weather.Hour as number", "Weather.Airport as category"),
+            _treat("Weather.Airport as category"),
+            [_flight(TO_WEATHER, TO_STAFF)],
+            {"choices": [_flight(TO_WEATHER, TO_STAFF)], **_treat("Weather.Hour as number")},
+            [_flight(TO_WEATHER)],
+            {"choices": [_flight(TO_WEATHER)], **_treat("Weather.Hour as number")},
+            [_flight(TO_STAFF)],
+            {"choices": [_flight(TO_STAFF)], **_treat("Flight.Day as category")},
+            {"choices": [_flight(TO_STAFF)], **_treat("Weather.Hour as number")},
+            [_flight()],
+            {"choices": [_flight()], **_treat("Weather.Hour as number")},
+            {"choices": [_flight()], **_treat("Weather.Hour as number", "Staff.Hour as number")},
+            [WEATHER_KEY],
+            {"choices": [WEATHER_KEY], **_treat("Weather.Hour as number")},
+            _treat("Staff.Hour as number", "Weather.Wind as number"),
+        ],
+        HOURS_KEYS,
+    ),
+    # The same, with an order in database.json that doesn't name the hours
+    "hours-order": (
+        HOURS,
+        [],
+        [[], _treat("Weather.Hour as number")],
+        {**HOURS_KEYS, "order": ["Flight.Late", "Staff.People", "Weather.Wind"]},
+    ),
+    # A key with a column that has only one value, and with a date: neither can be learned
+    "hours-dates": (
+        {
+            "Weather": _rows(
+                "Airport,Day,Hour,Wind",
+                24,
+                lambda i: ("p0", f"2024-01-0{1 + i // 12}", 6 + i % 12, "strong" if i % 5 == 0 else "weak"),
+            ),
+            "Flight": _rows(
+                "id,Airport,Day,Hour,Late",
+                48,
+                lambda i: (f"f{i}", "p0", f"2024-01-0{1 + i % 2}", 6 + i * 5 % 12, "yes" if i % 7 < 2 else "no"),
+            ),
+        },
+        [],
+        [[]],
+        {
+            "keys": {"Weather": ["Airport", "Day", "Hour"], "Flight": ["id"]},
+            "foreign_keys": [{"table": "Flight", **TO_WEATHER}],
+        },
+    ),
     "dates": (
         {
             "Shop": _rows("id,Size,Opened", 6, lambda i: (f"s{i}", "big" if i % 2 else "small", f"20{10 + i}-03-01")),
@@ -285,6 +369,17 @@ def test_the_windows_tests_play_back_what_the_program_says(tmp_path):
         ANSWERS.parent.mkdir(parents=True, exist_ok=True)
         ANSWERS.write_text(json.dumps(said, indent=1) + "\n", encoding="utf-8")
     assert said == json.loads(ANSWERS.read_text(encoding="utf-8"))
+
+
+def test_an_hour_in_two_keys_is_learned_in_only_one_place(tmp_path):
+    """What the window relies on when a tick moves from one table to the other (#3315)."""
+    (tmp_path / "hours").mkdir()
+    tables, _, _, more = CASES["hours"]
+    src = folder(tmp_path / "hours", tables, **more)
+    mine = tmp_path / "mine.json"
+    mine.write_text(json.dumps({"v": 1, "choices": [], **_treat("Weather.Hour as number", "Staff.Hour as number")}))
+    with pytest.raises(DataCheckError, match="have the same values, because Flight.Hour finds a row in both"):
+        check_to_folder(src, tmp_path / "out", mine)
 
 
 def test_the_cases_have_what_the_windows_tests_need(tmp_path):

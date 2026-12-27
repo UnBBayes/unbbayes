@@ -46,6 +46,30 @@ test('is dark where the system is, unless the person chose light in the editor',
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+// #3921: the last column, how long data is kept, was cut on a phone, and nothing showed that the table scrolled
+for (const lang of ['en', 'pt']) {
+  test(`the tables are read whole on a phone (${lang})`, async ({ page }) => {
+    const tables = page.getByRole('table');
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto(`/privacy?lang=${lang}`);
+    await expect(tables).toHaveCount(3);
+    const cell = tables.first().getByRole('cell').nth(2);
+    const title = () => cell.evaluate((td) => getComputedStyle(td, '::before').content);
+    expect(await title()).toBe('none');
+    expect(await cell.evaluate((td) => getComputedStyle(td).display)).toBe('table-cell');
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      const wider = await page.locator('.table, .table *').evaluateAll((all) =>
+        all.filter((e) => !e.closest('thead') && (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 || e.getBoundingClientRect().right > innerWidth)).map((e) => e.outerHTML.slice(0, 80)));
+      expect(wider, `${width} px`).toEqual([]);
+      expect(await title()).toContain(lang === 'en' ? 'How long: ' : 'Por quanto tempo: ');
+      // still a table, with its titles, for a screen reader
+      await expect(tables.first().getByRole('columnheader')).toHaveCount(3);
+      await expect(tables.first().getByRole('row').nth(1).getByRole('cell')).toHaveCount(3);
+    }
+  });
+}
+
 // the terms of use are the same kind of page (#3863)
 test('the terms of use open in both languages on a phone, and the start page does not name them', async ({ page, request }) => {
   expect(await (await request.get('/')).text()).not.toMatch(/terms of use|termos de uso/i); // deploy.sh looks for these words

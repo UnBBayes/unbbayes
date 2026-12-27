@@ -5,9 +5,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import org.slf4j.Logger;
@@ -15,11 +12,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 
-import jakarta.annotation.PreDestroy;
+import unbbayes.web.HourlyCleanUp;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
@@ -35,7 +33,8 @@ import unbbayes.web.auth.SignedOut;
  * <p>It knows the sockets of this server process only, which is right while there is one (ADR §2).
  */
 @Component
-public class SignedInSockets {
+@Order(HourlyCleanUp.SOCKETS)
+public class SignedInSockets implements HourlyCleanUp.Task {
 
 	private static final Logger log = LoggerFactory.getLogger(SignedInSockets.class);
 
@@ -50,16 +49,9 @@ public class SignedInSockets {
 	/** Set on a socket whose sign-in ended, so that nothing more is taken from it while it closes. */
 	private static final String ENDED = SignedInSockets.class.getName() + ".ended";
 
-	/**
-	 * How often sockets of sessions that expired are looked for: a session that expires announces nothing. Hourly, like
-	 * the session cleanup, so that one forgotten tab does not keep a database awake that sleeps when idle.
-	 */
-	private static final long EXPIRY_CHECK_MINUTES = 60;
-
 	/** By account id. */
 	private final Map<String, Set<WebSocketSession>> open = new ConcurrentHashMap<>();
 	private final Predicate<String> signedIn;
-	private final ScheduledExecutorService expiry;
 
 	@Autowired
 	public SignedInSockets(ObjectProvider<LiveSessions> sessions) {
@@ -69,27 +61,19 @@ public class SignedInSockets {
 	/** @param signedIn whether a session id still signs someone in; null with {@code auth.mode=off} */
 	SignedInSockets(Predicate<String> signedIn) {
 		this.signedIn = signedIn;
-		if (signedIn == null) {
-			this.expiry = null;
-			return;
-		}
-		this.expiry = Executors.newSingleThreadScheduledExecutor(runnable -> {
-			Thread thread = new Thread(runnable, "signed-in-sockets");
-			thread.setDaemon(true);
-			return thread;
-		});
-		expiry.scheduleWithFixedDelay(this::closeExpired, EXPIRY_CHECK_MINUTES, EXPIRY_CHECK_MINUTES, TimeUnit.MINUTES);
 	}
 
 	private static Predicate<String> live(LiveSessions sessions) {
 		return sessions == null ? null : sessions::isSignedIn;
 	}
 
-	@PreDestroy
-	void shutdown() {
-		if (expiry != null) {
-			expiry.shutdownNow();
-		}
+	/**
+	 * Looks for sockets of sessions that expired, since a session that expires announces nothing. Hourly with the other jobs,
+	 * so that one forgotten tab does not keep a database awake that sleeps when idle. Asks nothing while nobody has signed in.
+	 */
+	@Override
+	public void cleanUp() {
+		closeExpired();
 	}
 
 	/**

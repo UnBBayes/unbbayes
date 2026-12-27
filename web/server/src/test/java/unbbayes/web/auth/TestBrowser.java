@@ -27,6 +27,17 @@ final class TestBrowser {
 	final Map<String, String> headers = new LinkedHashMap<>(
 			Map.of("X-Forwarded-For", "198.51.100." + NEXT.getAndIncrement()));
 
+	private final String base;
+
+	TestBrowser() {
+		this(SERVER.base);
+	}
+
+	/** @param base the address of another server of the test's own */
+	TestBrowser(String base) {
+		this.base = base;
+	}
+
 	HttpResponse<String> send(String method, String path, String body) throws Exception {
 		return send(method, path, body, "application/x-www-form-urlencoded");
 	}
@@ -42,7 +53,7 @@ final class TestBrowser {
 	}
 
 	HttpResponse<String> send(String method, String path, String body, String type) throws Exception {
-		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(SERVER.base + path)).method(method,
+		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path)).method(method,
 				body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
 		headers.forEach(request::header);
 		if (body != null) {

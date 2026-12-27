@@ -328,6 +328,7 @@ public class StandaloneSSIDGenerator extends LaskeySSBNGenerator implements IMed
 			OVInstanceFaultException, InvalidParentException {
 
 		
+		unbbayes.prs.mebn.ssbn.NumberNotAnsweredException.check(queryList);
 		long time0 = System.currentTimeMillis(); 
 		
 		SSID ssid = null; 

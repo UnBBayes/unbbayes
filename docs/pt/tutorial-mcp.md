@@ -132,7 +132,8 @@ As chamadas para as duas partes:
 
 A última linha vem de `set_evidence` e `query`. `soft` dá a probabilidade com que um achado deve ficar, aqui 70% positivo e 30%
 negativo (regra de Jeffrey). Na rede que `bayes_update` monta, um resultado positivo é o estado `yes`. Com vários nós assim,
-cada um fica com os seus números, e o resto da rede muda o mínimo possível. As outras evidências são usadas primeiro.
+cada um fica com os seus números, e o resto da rede muda o mínimo possível. As outras evidências são usadas primeiro. Se isso levar mais de 20 segundos em uma
+rede grande, a chamada para com `timeout` e não muda nada.
 
 - **Dê você mesmo todos os números:** a taxa base e, de cada exame, a sensibilidade e a taxa de falsos positivos. Se faltar
   algum, o assistente deve perguntar.

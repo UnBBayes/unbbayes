@@ -195,7 +195,7 @@ issue #525). Phase 1, the service, is tracked in #715.
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol (with sign-in `on` the server sets the author and ignores `author`)
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
-    whole `state`, and so does one that may only view, whatever its `since` (#3885); other clients' accepted ops arrive as `op`, and
+    whole `state`, and so does one that may only view and missed something (#3885); other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
@@ -217,7 +217,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-1.2.0-SNAPSHOT.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.3.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves

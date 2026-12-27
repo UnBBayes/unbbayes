@@ -98,6 +98,7 @@ public interface KnowledgeBase {
 	 * @param file
 	 *            the file to save the concepts. If {@link #supportsLocalFile(boolean)} is false, a null
 	 *            value will be passed.
+	 * @throws java.io.UncheckedIOException as in {@link #saveFindings(MultiEntityBayesianNetwork, File)}
 	 */
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file);
 
@@ -111,6 +112,8 @@ public interface KnowledgeBase {
 	 *            the file to save the findings. 
 	 *            If {@link #supportsLocalFile()} is false, a null value
 	 *            will be passed.
+	 * @throws java.io.UncheckedIOException if the file can't be written, for example because the disk is full. Its message is for
+	 *            the user.
 	 */
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file);
 
@@ -139,6 +142,17 @@ public interface KnowledgeBase {
 	 */
 	public default FindingsFile readFindings(File file) throws UBIOException {
 		return null;
+	}
+
+	/**
+	 * Whether this knowledge base stores a number as the value of a finding (#2595). One that doesn't isn't given any, so that 28.4 doesn't
+	 * become the name of an entity.
+	 *
+	 * @return false unless it says otherwise
+	 * @see unbbayes.prs.mebn.entity.NumberEntity
+	 */
+	public default boolean keepsNumbers() {
+		return false;
 	}
 
 	/**

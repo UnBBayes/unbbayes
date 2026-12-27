@@ -29,11 +29,13 @@ import unbbayes.gui.ParcialStateException;
 import unbbayes.gui.mebn.auxiliary.ListCellRenderer;
 import unbbayes.gui.mebn.util.OrganizerUtils;
 import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.exception.SecondFindingException;
 import unbbayes.util.Debug;
 
 /**
@@ -101,6 +103,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 		upperPanel.removeAll(); 
 		upperPanel.add(new RandomVariableInstanceEditionPane(node), BorderLayout.CENTER); 
 		upperPanel.validate(); 
+		if (NumberFindings.isNumber(node)) {
+			mebnController.getMebnEditionPane().makeRoomFor(this); 
+		}
 	}
 	
 	public void showRandomVariableListPane(){
@@ -295,6 +300,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 				public void actionPerformed(ActionEvent e) {
 					try {
 						ObjectEntityInstance[] arguments = findingArgumentPane.getArguments();
+						if (findingArgumentPane.getNumberField() != null && !findingArgumentPane.isNumberRight()) {
+							return;
+						}
 						Entity state = findingArgumentPane.getState(); 
 						if (state instanceof SoftEvidenceEntity) {
 							String commaSeparatedValues = JOptionPane.showInputDialog(mebnController.getMebnEditionPane(), 
@@ -309,7 +317,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 										}
 										softEvidence.add(prob);
 									}
-									((SoftEvidenceEntity) state).setSoftEvidence(softEvidence);
+									// a new one: the form stays open, and the finding added before has the one of the form (#3873)
+									state = new SoftEvidenceEntity(state.getName(), softEvidence, 
+											((SoftEvidenceEntity) state).getLikelihoodExtractor());
 								} catch (Exception e2) {
 									JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
 											e2.getMessage(), 
@@ -332,6 +342,16 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
                             mebnController.createRandomVariableFinding(residentNode, arguments, state); 
 							showRandomVariableInstanceListPane(residentNode);
 						}
+					} catch (SecondFindingException e1) { // the node keeps the finding that it has (#3873)
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
+									e1.getMessage(), 
+									resource.getString("error"), 
+									JOptionPane.ERROR_MESSAGE);
+					} catch (IllegalArgumentException e1) { // the node became a number, or got states again, while this form was open (#2595)
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
+									e1.getMessage(), 
+									resource.getString("error"), 
+									JOptionPane.ERROR_MESSAGE);
 					} catch (ParcialStateException e1) {
 						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), 
 									resource.getString("argumentMissing"), 

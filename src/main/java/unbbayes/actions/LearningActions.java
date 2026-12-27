@@ -616,11 +616,9 @@ public final class LearningActions {
 			final Map<Node, Node> copyOf = new IdentityHashMap<Node, Node>();
 			final ProbabilisticNetwork copy = copy(net, copyOf);
 			final AtomicBoolean cancel = new AtomicBoolean();
-			JSONObject report = worker.run(session, "fit_cpts", cancel, new Callable<JSONObject>() {
-				public JSONObject call() throws Exception {
-					return learner.fit(copy, data, weight, pseudocount, reader(cancel));
-				}
-			});
+			// in a batch, soft evidence after this action still has its time, however long the learner takes (#3886)
+			JSONObject report = session.outsideSoftEvidenceLimit(() -> worker.run(session, "fit_cpts", cancel,
+					() -> learner.fit(copy, data, weight, pseudocount, reader(cancel))));
 			JSONArray fittedNames = report.optJSONArray("fitted");
 			if (fittedNames == null) {
 				fittedNames = new JSONArray();

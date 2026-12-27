@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from multiprocessing import connection, resource_tracker
 from typing import Self
 
-from .progress import uninterrupted
+from .progress import ends_with_us, uninterrupted
 
 # One thread for the matrix products of each job, or 8 jobs on 8 cores would start 64 threads. Read when numpy is loaded
 _ONE_THREAD = dict.fromkeys(
@@ -88,6 +88,7 @@ class Pool:
                 with self._ended(BrokenPipeError):  # newer Pythons see at once that nobody reads what they send
                     process.start()
                 self._processes[here] = process
+                ends_with_us.add(process)
                 there.close()  # on Windows the program has this end once more, until the process takes it over
         for pipe, process in self._processes.items():
             with self._ended():
@@ -124,6 +125,7 @@ class Pool:
         """Every result has been taken, or nobody wants them any more."""
         with uninterrupted():
             for process in self._processes.values():
+                ends_with_us.discard(process)
                 process.kill()
             for pipe, process in self._processes.items():
                 process.join()

@@ -51,6 +51,8 @@ class QuitDialog extends JDialog {
 		boolean needsAnotherFile = false;
 		/** Whether to save it before quitting. */
 		boolean save = true;
+		/** Whether there is something to save; if not, the line only says what no file has. */
+		boolean canSave = true;
 
 		Line(UnBBayesModule module, String name, String message) {
 			this.module = module;
@@ -64,6 +66,8 @@ class QuitDialog extends JDialog {
 	private final JButton quit = new JButton();
 	private final JButton keepWorking;
 	private boolean quitting = false;
+	/** whether quitting loses something that can't be saved */
+	private boolean loses = false;
 
 	/**
 	 * Builds the dialog; it is not shown.
@@ -108,7 +112,7 @@ class QuitDialog extends JDialog {
 		content.add(scroll, BorderLayout.CENTER);
 		content.add(buttons, BorderLayout.SOUTH);
 		setContentPane(content);
-		getRootPane().setDefaultButton(quit);
+		getRootPane().setDefaultButton(loses ? keepWorking : quit); // Enter must not lose what no file has
 		getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
 				JComponent.WHEN_IN_FOCUSED_WINDOW);
 		pack();
@@ -136,6 +140,11 @@ class QuitDialog extends JDialog {
 		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
 		addLeft(list, message);
 
+		if (!line.canSave) {
+			line.save = false;
+			loses = true;
+			return;
+		}
 		String action = resource.getString(line.needsAnotherFile ? "closeSaveAs" : "quitSaveIt");
 		final JCheckBox check = new JCheckBox(action, line.save);
 		// a screen reader reads the box alone, so its name says which network
@@ -159,7 +168,7 @@ class QuitDialog extends JDialog {
 		for (JCheckBox check : checks) {
 			any |= check.isSelected();
 		}
-		quit.setText(resource.getString(any ? "quitSaveAndQuit" : "quitWithoutSaving"));
+		quit.setText(resource.getString(any ? "quitSaveAndQuit" : checks.isEmpty() ? "quitAnyway" : "quitWithoutSaving"));
 	}
 
 	/** Shows the question and waits. @return whether to quit, after saving the checked lines */

@@ -236,13 +236,13 @@ que dá 48,87 % para câncer de pulmão depois de um raio X positivo. Já a visi
 
 Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) e salve-a como `.net`.
 
-**A anotação *aprendida de um arquivo*.** Desde a versão 1.18.0 do plug-in, a rede tem uma anotação com os nomes das colunas
-que você usou e um número aleatório. Ela não tem o nome do arquivo, o número de linhas nem nenhum valor. Serve para que o
-Assistente possa perguntar a você antes que um modelo on-line veja uma rede aprendida dos seus dados. Desde o UnBBayes
-4.53.0, a anotação é salva com a rede e continua lá quando você a abre de novo
-([onde cada formato a guarda](referencia-formatos.md#o-que-cada-formato-guarda)). Os nomes das colunas continuam na
-anotação, mesmo depois que você apaga os nós delas. Antes de compartilhar a rede, abra o arquivo dela em um editor de texto
-e procure por `FromFile`.
+**A anotação *aprendida de um arquivo*.** Desde a versão 1.18.0 do plug-in, a rede tem uma anotação com os nomes das
+colunas que você usou e um número aleatório. Ela não tem o nome do arquivo, o número de linhas nem nenhum valor. Com
+ela, uma versão posterior do Assistente poderá perguntar a você antes que um modelo on-line veja uma rede aprendida dos
+seus dados. **O Assistente ainda não pergunta.** O UnBBayes 4.52 também não salva a anotação, então ela some quando você
+abre a rede de novo. Uma versão posterior a salva com a rede. Os nomes das colunas então continuam na anotação, mesmo
+depois que você apaga os nós delas. Antes de compartilhar uma rede, abra o arquivo dela em um editor de texto e procure
+por `FromFile`.
 
 **Valores faltantes.** Um arquivo de dados marca um valor faltante com `?` (a pasta `examples` do plug-in tem
 `contact-lenses_missing.txt`). As tabelas de probabilidade são então aprendidas com EM sobre a rede inteira:

@@ -12,6 +12,8 @@ import java.util.ResourceBundle;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -38,6 +40,7 @@ public final class LongPropagation {
 	static final int SHOWN_AFTER = 1000;
 
 	private final JunctionTreeAlgorithm algorithm;
+	private final Consumer<BooleanSupplier> work;
 	private final CountDownLatch done = new CountDownLatch(1);
 	private final Worker worker = new Worker();
 	private volatile boolean canceled;
@@ -56,7 +59,7 @@ public final class LongPropagation {
 		@Override
 		public void run() {
 			try {
-				algorithm.propagate();
+				work.accept(() -> canceled);
 			} catch (Throwable e) {
 				failure = e;
 			} finally {
@@ -70,8 +73,9 @@ public final class LongPropagation {
 		}
 	}
 
-	private LongPropagation(JunctionTreeAlgorithm algorithm) {
+	private LongPropagation(JunctionTreeAlgorithm algorithm, Consumer<BooleanSupplier> work) {
 		this.algorithm = algorithm;
+		this.work = work;
 	}
 
 	/**
@@ -83,8 +87,16 @@ public final class LongPropagation {
 		propagate(algorithm, window, SHOWN_AFTER);
 	}
 
+	/**
+	 * As {@link #propagate(JunctionTreeAlgorithm, Component)}, for a calculation of which that is only a part.
+	 * @param work runs on another thread; it is given what tells whether the user canceled it
+	 */
+	static void run(JunctionTreeAlgorithm algorithm, Component window, Consumer<BooleanSupplier> work) {
+		new LongPropagation(algorithm, work).run(window, SHOWN_AFTER);
+	}
+
 	static void propagate(JunctionTreeAlgorithm algorithm, Component window, int shownAfter) {
-		new LongPropagation(algorithm).run(window, shownAfter);
+		new LongPropagation(algorithm, canceled -> algorithm.propagate()).run(window, shownAfter);
 	}
 
 	/**

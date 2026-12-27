@@ -105,10 +105,13 @@ c) Zip the remain files again (without the '-dist' part).
 checklist in docs/developer/docs-on-release.md; nothing is deployed with Maven. (Steps 7 to 10 were about the old
 SourceForge site.)
 
--> AFTER THE RELEASE (merge back and open the next version)
-11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
-publishing, merge that branch into main with a plain "git merge" (not cherry-picks), so the tag's history is on main.
-Take main's side of the poms and application.properties, and of the plug-in descriptors that belong to other plug-ins.
+-> AFTER THE RELEASE (bring the release's pages to main and open the next version)
+11. The release is tagged on a release branch (release/<version>), and that branch is not merged back into main. After
+the tag nothing more goes into it: the upload to Maven Central (step 13 on) needs the tag to be the tip of the branch.
+Main gets what it lacks in pull requests: each fix by itself, the final release notes before the tag (steps 2a and 2e),
+and right after publishing the release's pages. These are what's new and its pictures (docs/project/whats-new,
+docs/pt/novidades, docs/assets/whats-new), their lines in mkdocs.yml, and tools/release/announce. Without them, the
+next docs release cut from main takes the pages offline. Take the files from the tag only if main didn't change them since the cut.
 12. Open the next version on main: in tools/release/versions.txt set the core to the next version (4.49.0 for the
 first release with a feature, the next patch, 4.48.86, for fixes only) and every plug-in to its released number with the PATCH
 raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the release 1.14.10), then run

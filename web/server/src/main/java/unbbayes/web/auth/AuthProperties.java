@@ -152,7 +152,7 @@ public class AuthProperties {
 			return Optional.of(OffsetDateTime.parse(legacyGraceEnd).toInstant());
 		} catch (DateTimeParseException e) {
 			throw new IllegalStateException("unbbayes.web.auth.legacy-grace-end must be a date and time with its offset, "
-					+ "for example 2030-01-31T00:00:00Z, not " + legacyGraceEnd + ".", e);
+					+ "for example 2030-01-31T12:00:00Z, not " + legacyGraceEnd + ".", e);
 		}
 	}
 

@@ -122,6 +122,8 @@ With a node selected:
 
 - **+** (**Add state**) adds a state named `State` followed by its index, for example `State 2`.
 - **−** (**Remove state**) removes the last state.
+- In the tables of the nodes below it, every column that still exists keeps its numbers. The columns of a new state get the
+  average of the others: look at them, and type the right numbers.
 - To rename a state, double-click its name in the first column of the table, type the new name and press
   **Enter**.
 
@@ -185,8 +187,7 @@ per combination of its parents' states, so when a parent goes away its columns h
 
 - **Inference Algorithm**: **Available algorithms** lists **Junction tree**, and more if you add plug-ins (see
   [Inference and learning algorithms](../reference/algorithms.md)). **Parameters for the algorithm**:
-  **Delete virtual nodes when returning to edit mode**, **Use soft evidence instead of likelihood
-  evidence**, **Show Junction Tree structure (beta)**.
+  **Use soft evidence instead of likelihood evidence**, **Show Junction Tree structure (beta)**.
 - **Miscellaneous**: **Create Log**, **Group headers of conditional probability tables**, **Freeze 1st
   column of CPT (1st column will follow the scroll bar)**, **Use the 'description' field as the labels of
   the nodes**, **Use paged CPTs**.
@@ -246,6 +247,8 @@ In the evidence tree:
   With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
   Other evidence is used first. Probabilities that depend on another node work only when no second node has new
   probabilities. From UnBBayes 4.53.0, your numbers also hold when you add, change or remove other evidence later.
+  When you propagate, the drawing gets a node for this evidence. Its name starts with `V_`. From UnBBayes 4.53.0, it is gone
+  when you go back to edit mode, and saved files never have it.
 - **Click a node's name** to select the node in the drawing.
 
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate

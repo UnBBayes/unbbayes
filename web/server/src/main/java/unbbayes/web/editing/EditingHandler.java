@@ -417,8 +417,9 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		// replay and join on the network's executor, between two ops: no op is missed or sent twice
 		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
-			// past edits are for people who may edit (#3885): anyone else who comes back gets the network as it is now
-			long from = since > 0 && authorizer.may(caller, networkId, Need.HISTORY, null) ? since : 0;
+			// past edits are for people who may edit (#3885): anyone else who comes back gets the network as it is now, or
+			// nothing if they missed nothing
+			long from = since > 0 && (since == version || authorizer.may(caller, networkId, Need.HISTORY, null)) ? since : 0;
 			if (from == 0) {
 				// a client starting from scratch gets the state, not every op since the start
 				// it may be bigger than the outbound limit on its own, so it is not counted

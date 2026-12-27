@@ -275,15 +275,15 @@ public class MainWindowTabsTest {
 	public void withOneWindowTheWaysToTileAreOffAndSayWhy() throws Throwable {
 		open("new");
 		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
-		AbstractButton[] ways = new AbstractButton[3];
+		AbstractButton[] ways = new AbstractButton[2];
 		EdtTestSupport.runOnEdt(() -> {
-			ways[0] = button(frame.getContentPane(), IconController.getInstance().getTileHorizontallyIcon());
-			ways[1] = item(frame.getJMenuBar(), words.getString("windowTileItem"));
-			ways[2] = item(frame.getJMenuBar(), words.getString("windowTileDownItem"));
+			assertNull("only in the menu since the window has one tool bar (#2983)",
+					button(frame.getContentPane(), IconController.getInstance().getTileHorizontallyIcon()));
+			ways[0] = item(frame.getJMenuBar(), words.getString("windowTileItem"));
+			ways[1] = item(frame.getJMenuBar(), words.getString("windowTileDownItem"));
 			for (AbstractButton way : ways) {
 				assertTrue(way.isEnabled());
 			}
-			assertEquals(words.getString("tileHorizontallyToolTip"), ways[0].getToolTipText());
 			second.doDefaultCloseAction();
 		});
 		EdtTestSupport.settle();

@@ -4,23 +4,21 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: examples one click away, and no more lost changes
+**Subject:** UnBBayes {{core}} released: Netica files give the right answers
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.51.1 (December 2026).
+It follows 4.53.0 (December 2026).
 
 What is new:
 
-- File > Open Example lists the networks that come with UnBBayes and with each plug-in. An example opens as a copy.
-- UnBBayes asks before unsaved changes are lost, when you close a network and when you quit, and before saving
-  replaces another file.
-- For influence diagrams, the action layer gives the best plan: what follows if the best choice is made.
-- XMLBIF files with a picture in them open again.
-
-Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
+- UnBBayes enters the evidence that a Netica file (.dne) was saved with, when you compile it the first time.
+- A node without a table no longer gets a result that Netica had saved as its table. Some answers change, so please open such
+  files again, as Netica saved them.
+- More Netica files open. When one can't be read, the message names the node and says why.
+- Influence diagrams no longer need an order between decisions that don't depend on each other.
 
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
@@ -42,14 +40,14 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: the examples are one click away, and it asks before unsaved changes are lost or a file is replaced. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: Netica files open with the evidence they were saved with, and give the right answers. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] The examples are now one click away, in
-File > Open Example, and UnBBayes asks before it discards unsaved changes or replaces a file.
+[Optional personal line from Rommel.] Netica files now open with the evidence
+they were saved with, and give the right answers.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

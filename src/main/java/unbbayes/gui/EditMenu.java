@@ -20,6 +20,8 @@ import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import javax.swing.text.JTextComponent;
 
+import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.gui.util.Shortcuts;
 
 /**
@@ -69,6 +71,8 @@ public class EditMenu extends JMenu {
 		FOCUSED_COMPONENT,
 		/** The selected window's canvas handles it. */
 		CANVAS,
+		/** The selected window is compiled: undo and redo act on its evidence (#4031). */
+		EVIDENCE,
 		/** Nothing can handle it right now. */
 		NONE
 	}
@@ -146,14 +150,15 @@ public class EditMenu extends JMenu {
 
 	/** Runs {@code command} on the current target; does nothing if there is none. */
 	public void perform(Command command) {
-		Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
+		Component focus = focusOwner();
 		JInternalFrame window = windows.getSelectedWindow();
 		switch (resolveTarget(command, focus, window)) {
 		case FOCUSED_COMPONENT:
 			performOnFocusedComponent(command, (JComponent) focus);
 			break;
 		case CANVAS:
-			GraphPane canvas = editableCanvasOf(window);
+		case EVIDENCE:
+			GraphPane canvas = editableCanvasOf(window) != null ? editableCanvasOf(window) : evidenceOf(command, window);
 			if (isDuplicateOfKeyboardShortcut(command, canvas, System.nanoTime())) {
 				break; // the canvas already ran this key press itself
 			}
@@ -179,12 +184,24 @@ public class EditMenu extends JMenu {
 		}
 		GraphPane canvas = editableCanvasOf(selectedWindow);
 		if (canvas == null) {
-			return Target.NONE;
+			return evidenceOf(command, selectedWindow) != null ? Target.EVIDENCE : Target.NONE;
 		}
 		if ((command == Command.UNDO && !canvas.canUndo()) || (command == Command.REDO && !canvas.canRedo())) {
 			return Target.NONE; // nothing to undo or redo
 		}
 		return Target.CANVAS;
+	}
+
+	/** The canvas of a compiled window whose evidence {@code command} can change now, else null. */
+	private static GraphPane evidenceOf(Command command, JInternalFrame window) {
+		if (!(window instanceof NetworkWindow) || !((NetworkWindow) window).isCompiled()) {
+			return null;
+		}
+		NetworkController controller = ((NetworkWindow) window).getController();
+		SENController evidence = controller == null ? null : controller.getSENController();
+		boolean can = evidence != null && (command == Command.UNDO ? evidence.canUndoEvidence()
+				: command == Command.REDO && evidence.canRedoEvidence());
+		return can ? ((NetworkWindow) window).getGraphPane() : null;
 	}
 
 	/** The canvas that {@code window} says can be edited now, else null. */
@@ -258,16 +275,40 @@ public class EditMenu extends JMenu {
 	 * Undo and Redo would act on ("Undo Delete", "Redo Paste").
 	 */
 	void refreshEnabledState() {
-		Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
-		JInternalFrame window = windows.getSelectedWindow();
 		for (Map.Entry<Command, JMenuItem> entry : items.entrySet()) {
-			entry.getValue().setEnabled(resolveTarget(entry.getKey(), focus, window) != Target.NONE);
+			entry.getValue().setEnabled(canPerform(entry.getKey()));
 		}
+		items.get(Command.UNDO).setText(nameNow(Command.UNDO));
+		items.get(Command.REDO).setText(nameNow(Command.REDO));
+	}
+
+	/** @return whether {@code command} has something to act on right now */
+	boolean canPerform(Command command) {
+		return resolveTarget(command, focusOwner(), windows.getSelectedWindow()) != Target.NONE;
+	}
+
+	/** @return the command's label; for Undo and Redo with the step they would act on now, if it has a name */
+	String nameNow(Command command) {
+		JInternalFrame window = windows.getSelectedWindow();
 		GraphPane canvas = editableCanvasOf(window);
-		items.get(Command.UNDO).setText(canvas != null && canvas.canUndo()
-				? canvas.getUndoManager().getUndoPresentationName() : labels.get(Command.UNDO));
-		items.get(Command.REDO).setText(canvas != null && canvas.canRedo()
-				? canvas.getUndoManager().getRedoPresentationName() : labels.get(Command.REDO));
+		if (canvas != null && !isForFocus(command, focusOwner(), window)) {
+			if (command == Command.UNDO && canvas.canUndo()) {
+				return canvas.getUndoManager().getUndoPresentationName();
+			}
+			if (command == Command.REDO && canvas.canRedo()) {
+				return canvas.getUndoManager().getRedoPresentationName();
+			}
+		}
+		return labels.get(command);
+	}
+
+	private static Component focusOwner() {
+		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
+	}
+
+	/** The edit of the network isn't named when a text takes back its own typing. */
+	private static boolean isForFocus(Command command, Component focus, JInternalFrame window) {
+		return resolveTarget(command, focus, window) == Target.FOCUSED_COMPONENT;
 	}
 
 	/**

@@ -128,7 +128,8 @@ def things(c: coverage.Coverage, attributes: list[str], g: Given) -> list[dict]:
 def describe(mtheory_file: Path, population: Path | None = None) -> dict:
     """The JSON-ready description: ``attributes``, ``arcs`` (how many), ``learnable`` (how many of them) and ``not_learnable`` (each other
     arc, with its reason). With a population also ``not_given`` (the relations it leaves out, which are then drawn like an attribute and
-    link nothing), ``partly_given`` and ``things``. Without a population, every relation counts as given."""
+    link nothing), ``partly_given``, ``no_values`` (the ones that can't be drawn, because their values are entities of a type that has none) and
+    ``things``. Without a population, every relation counts as given."""
     owl = owl_of(mtheory_file)
     c = model(owl)
     attributes = sorted(set(c.variables) - c.relations)
@@ -138,9 +139,15 @@ def describe(mtheory_file: Path, population: Path | None = None) -> dict:
         attributes = sorted(
             v for v, x in c.variables.items() if v not in g.relations and all(g.many.get(t) for t in x.arguments)
         )
+        drawn_from = {
+            v: c.variables[v].values.removeprefix("entity:")
+            for v in attributes
+            if c.variables[v].values.startswith("entity:")
+        }
         more = {
-            "not_given": sorted(c.relations - g.relations),
+            "not_given": [v for v in attributes if v in c.relations],
             "partly_given": g.partly,
+            "no_values": [{"variable": v, "type": t} for v, t in drawn_from.items() if not g.many.get(t)],
             "things": things(c, attributes, g),
         }
         c = model(owl, attributes)
@@ -170,6 +177,10 @@ def says(d: Mapping) -> str:
         *(
             f"The population gives {p['variable']} for {p['given']:,} of {p['of']:,} only. A run may refuse that."
             for p in d.get("partly_given", [])
+        ),
+        *(
+            f"{n['variable']} can't be drawn: its values are entities of {n['type']}, and the population has none. A run stops there."
+            for n in d.get("no_values", [])
         ),
         *(
             f"{t['type']}: {t['many']:,}, which gives {' + '.join(f'{r:,}' for r in t['rows'])} rows"

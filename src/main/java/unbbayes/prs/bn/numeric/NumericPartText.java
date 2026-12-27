@@ -21,7 +21,7 @@ import unbbayes.prs.bn.numeric.BinEdges.Origin;
  * A node's {@link NumericPart} as the texts that a file holds, and back. The file also has the node's states and its table, as for
  * any other node, so a program that doesn't know these texts reads an ordinary node.
  * <p>
- * <b>Not yet public API:</b> only the readers and writers of the core use it.
+ * <b>Not yet public API:</b> only the readers and writers of the core use it. A program saves and opens files with those.
  */
 public final class NumericPartText {
 

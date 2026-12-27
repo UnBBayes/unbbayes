@@ -307,6 +307,16 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 
 	/**
+	 * Called when the user double-clicks a shape, before its name can be edited in place.
+	 *
+	 * @param s the shape
+	 * @return true if something else was opened, so that the name isn't edited
+	 */
+	protected boolean onShapeOpened(UShape s) {
+		return false;
+	}
+
+	/**
 	 * Called when the user presses the mouse on a shape or a resize handle, i.e. a drag
 	 * (move or resize) may start. Does nothing here; the network editor overrides it to
 	 * remember where every node is, so the whole drag becomes one undo step.

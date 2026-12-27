@@ -217,7 +217,7 @@ public class HeadlessMebnTest {
 	@Test
 	public void starTrekOperatorSpecies() throws Exception {
 		Result r = ask(starTrek, none(), new Question("OperatorSpecies", "ST1"));
-		assertEquals(30, r.getSsbnNodes());
+		assertEquals(32, r.getSsbnNodes());
 		Answer a = r.getAnswers().get(0);
 		assertEquals(0.0, a.getMarginal("Absurd"), 0.0); // derived golden: exactly 0
 		check(a, "OperatorSpecies__ST1", SPECIES, SPECIES_ST1); // regression
@@ -552,10 +552,10 @@ public class HeadlessMebnTest {
 		assertArrayEquals("float32 answer unchanged", plain.getMarginals(), a.getMarginals(), 0);
 		assertTrue(r.toJson(), r.toJson().contains("\"doublePosterior\":\"" + HeadlessMebn.DOUBLE_LABEL + "\""));
 		assertTrue(r.toJson(), r.toJson().contains("\"doubleMarginals\":["));
-		// StarTrek: a 30-node SSBN since the knowledge-base findings reach it (#2406); it used to be four nodes
+		// StarTrek: 32 nodes since ST0 counts wherever it may be (#4183), 30 since the findings reach it (#2406); it used to be four nodes
 		Result starTrekResult = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
 				new Options().doublePosterior(true));
-		assertEquals(30, starTrekResult.getSsbnNodes());
+		assertEquals(32, starTrekResult.getSsbnNodes());
 		Answer st = starTrekResult.getAnswers().get(0);
 		assertArrayEquals(st.getMarginals(), st.getDoubleMarginals(), TOL);
 	}
@@ -611,7 +611,7 @@ public class HeadlessMebnTest {
 	public void unknownContextNodeFailsWithAClearError() throws Exception {
 		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
 		try {
-			HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("IrregularidadeLicitacao", "Licitacao1")),
 					new Options().timeoutMillis(120000));
 			fail("an UNKNOWN context node must not be read as false (Uber TL ruling on #2536)");
 		} catch (HeadlessMebnException e) {

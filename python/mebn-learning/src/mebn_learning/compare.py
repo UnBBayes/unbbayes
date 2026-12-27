@@ -112,6 +112,9 @@ def read_run(folder: Path) -> Run:
     folder = Path(folder)
     run = _read_json(folder / "run.json")
     mapping = _read_json(folder / "mapping.json")
+    if not isinstance(mapping.get("attributes"), dict):
+        # else every arc would count as one that can't be learned (#3024)
+        raise InputError(f"{folder / 'mapping.json'}: it has no 'attributes', the columns that the run learned")
     learned = _read_json(folder / "learned" / "theory.json")
     asked = _read_json(folder / "queries.json")
     queries = asked.get("queries", [])
@@ -553,13 +556,7 @@ def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | 
             lr = _answer(runner(learned_model, _learned_call(run, q)))
         row = {"question": q["question"], "original": o, "learned": lr}
         if "error" not in o and "error" not in lr:
-            attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
-            m = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {})
-            names = m.get("states", {})
-            lm = {_state_name(st, names): v for st, v in zip(lr["states"], lr["marginals"])}
-            # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
-            for s in m.get("original_states", []):
-                lm.setdefault(s, 0.0)
+            lm = in_original_names(run, q["question"]["node"], lr)
             diffs = [abs(om - lm.get(s, float("nan"))) for s, om in zip(o["states"], o["marginals"])]
             if any(math.isnan(d) for d in diffs):
                 row["state_mismatch"] = {"original": o["states"], "learned": lr["states"]}
@@ -568,6 +565,18 @@ def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | 
                 row["tv"] = 0.5 * sum(diffs)
         out[q["id"]] = row
     return dict(sorted(out.items()))
+
+
+def in_original_names(run: Run, node: str, learned: Mapping) -> dict[str, float]:
+    """The learned model's answer about the original's ``node``, by the original's states."""
+    attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
+    m = run.mapping.get("attributes", {}).get(attr_of.get(node, ""), {})
+    names = m.get("states", {})
+    found = {_state_name(st, names): v for st, v in zip(learned["states"], learned["marginals"])}
+    # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
+    for s in m.get("original_states", []):
+        found.setdefault(s, 0.0)
+    return found
 
 
 def _peak_child_mb() -> float | None:

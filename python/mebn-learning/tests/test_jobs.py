@@ -91,7 +91,8 @@ def test_learn_data_finds_the_same_with_several_jobs(tmp_path):
 
 @pytest.mark.parametrize("jobs", [None, 2])
 def test_learn_data_takes_the_jobs_it_is_told(tmp_path, monkeypatch, jobs):
-    """Without a number, this short work gets one."""
+    """Without a number, this short work gets one. Less than a minute is short here, also on a slow computer (#3978)."""
+    monkeypatch.setattr(estimate, "WORTH_SECONDS", 60.0)
     given, share = [], Pool.share
     monkeypatch.setattr(Pool, "share", lambda self, n, shared: (given.append(n), share(self, n, shared))[1])
     out = tmp_path / "run"

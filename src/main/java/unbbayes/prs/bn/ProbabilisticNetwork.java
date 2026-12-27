@@ -2,7 +2,10 @@ package unbbayes.prs.bn;
 
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -22,6 +25,12 @@ public class ProbabilisticNetwork
 	  private static final long serialVersionUID = 0;
 	
 	private IJunctionTreeBuilder junctionTreeBuilder = new DefaultJunctionTreeBuilder();
+
+	/** see {@link JunctionTreeAlgorithm#getVirtualNodesToCliquesAndSeparatorsMap()}; null for none */
+	private transient Map<INode, Collection<IRandomVariable>> virtualNodes;
+
+	/** see {@link JunctionTreeAlgorithm#isToKeepVirtualNodes()} */
+	private transient boolean isToKeepVirtualNodes;
 	
 	/**
 	 * Creates a new probabilistic network. Clears log file and initializes the vector of node elimination.
@@ -33,6 +42,35 @@ public class ProbabilisticNetwork
 		firstInitialization = true;
 	}
 	
+
+	/**
+	 * The nodes that a junction tree algorithm added for likelihood evidence, each with its cliques and separators. They are here
+	 * and not in the algorithm, because the next algorithm object on this network has to know them too (#3967).
+	 */
+	Map<INode, Collection<IRandomVariable>> getVirtualNodes() {
+		if (virtualNodes == null) {
+			virtualNodes = new HashMap<INode, Collection<IRandomVariable>>();
+		}
+		return virtualNodes;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public boolean isEvidenceNode(INode node) {
+		return virtualNodes != null && virtualNodes.containsKey(node);
+	}
+
+	void setVirtualNodes(Map<INode, Collection<IRandomVariable>> virtualNodes) {
+		this.virtualNodes = virtualNodes;
+	}
+
+	boolean isToKeepVirtualNodes() {
+		return isToKeepVirtualNodes;
+	}
+
+	void setToKeepVirtualNodes(boolean isToKeepVirtualNodes) {
+		this.isToKeepVirtualNodes = isToKeepVirtualNodes;
+	}
 
 	/**
 	 *  Do the triangularization process

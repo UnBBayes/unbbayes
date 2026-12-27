@@ -105,8 +105,8 @@
    "args": ["procurement2"],
    "node": "isCompetitionCompromised",
    "marginals": [
-    0.7212166,
-    0.2787845
+    0.7212158,
+    0.2787842
    ],
    "ssbnNodes": 54,
    "states": [
@@ -387,8 +387,8 @@
    "args": ["procurement2"],
    "node": "doFurtherInvestigation",
    "marginals": [
-    0.24424396,
-    0.7557593
+    0.24424325,
+    0.7557571
    ],
    "ssbnNodes": 92,
    "states": [
