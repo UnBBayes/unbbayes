@@ -17,10 +17,10 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Result;
 
 /**
- * Something moves between two time steps, and all links are known (#4199). The step before has to use the conditions as they were then. It used those of
- * the later step, unless it was asked for too.
+ * All links are known, and a question is about a later time step (#4199). The steps before need the parents that the conditions give at their own time.
+ * They lost these parents, unless they were asked for too.
  */
-public class MovingBetweenStepsTest extends NumberTestModel {
+public class StepsBeforeTest extends NumberTestModel {
 
 	private static final String LPD2 = "lpd2 case { any { r : Rough(r) } -> { true: 0.8, rest }; any { p : Slow(x, p) } -> { true: 0.6, rest }; else -> { true: 0.1, rest } }";
 	private static final String OLD = "if any r have ( Rough = true ) [ true = 0.8, false = 0.2, absurd = 0 ] else if any p have ( Slow = true ) [ true = 0.6, false = 0.4, absurd = 0 ]"
@@ -38,6 +38,18 @@ public class MovingBetweenStepsTest extends NumberTestModel {
 				Result result = HeadlessMebn.query(HeadlessMebn.load(new File(file + ".ubf"), new File(file + ".plm")), findings, questions, new Options().prune(prune));
 				assertEquals(0.019124, result.getAnswers().get(0).getMarginal("Fast"), 1e-6);
 			}
+		}
+	}
+
+	/** Nothing has to move: ST3 is in Z1 all the time. */
+	@Test
+	public void everyStepHasTheStarshipInTheZone() throws Exception {
+		String directory = "examples/mebn/StarTrek/";
+		Result result = HeadlessMebn.query(HeadlessMebn.load(new File(directory + "StarTrek.ubf"), new File(directory + "KnowledgeBase_Situation1.plm")),
+				Arrays.asList(new Finding("StarshipZone", new String[] { "ST0" }, "Z0")), Arrays.asList(new Question("ZoneMD", "Z1", "T3")), new Options().nodeTables(true));
+		for (int step = 1; step <= 3; step++) {
+			assertEquals("[ZoneMD__Z1_T" + step + ", CloakMode__st3, ZoneMD__Z1_T" + (step - 1) + ", ZoneNature__Z1]",
+					result.getNodeTables().get("ZoneMD__Z1_T" + step).getVariables().toString());
 		}
 	}
 
