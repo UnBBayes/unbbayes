@@ -13,11 +13,11 @@
   "goodFor": {
     "en": [
       "You have a table, with one row for each patient or each sale, and no network yet. Learning finds which columns depend on each other, and fills in the probabilities.",
-      "It can also learn to predict one column from the others."
+      "It can also learn to predict one column from the others: choose TAN or BAN in the Tools menu."
     ],
     "pt": [
       "Você tem uma tabela, com uma linha para cada paciente ou cada venda, e ainda não tem uma rede. A Aprendizagem descobre quais colunas dependem umas das outras e preenche as probabilidades.",
-      "Ela também pode aprender a prever uma coluna a partir das outras."
+      "Ela também pode aprender a prever uma coluna a partir das outras: escolha TAN ou BAN no menu Ferramentas."
     ]
   },
   "where": {
