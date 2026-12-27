@@ -102,14 +102,12 @@ public class SearchedLinksTest extends NumberTestModel {
 	public void tooManyAreRefused() throws Exception {
 		MFragOf busy = flights();
 		busy.link("a", "Goal", "f");
-		search(busy, 9, "a", "A1");
-		for (int most : new int[] { 2, 8 }) {
-			try {
-				search(busy, most, "a", "A1");
-				fail("three flights with three airports each are nine questions");
-			} catch (SearchedLinks.TooManyException e) {
-				// as it should be
-			}
+		search(busy, 3, "a", "A1");
+		try {
+			search(busy, 2, "a", "A1");
+			fail("each of the three flights can go to A1");
+		} catch (SearchedLinks.TooManyException e) {
+			// as it should be
 		}
 	}
 }

@@ -43,8 +43,10 @@ final class LinkCases {
 		final List<String> arguments;
 		/** what the conditions call the arguments */
 		final OrdinaryVariable[] variables;
+		private final String name;
 
 		Link(ResidentNode node, List<String> arguments, OrdinaryVariable[] variables) {
+			this.name = String.join(",", arguments).toLowerCase(java.util.Locale.ROOT); // ST4 and st4 are the same entity, as for the nodes of the network
 			this.node = node;
 			this.arguments = arguments;
 			this.variables = variables;
@@ -52,17 +54,12 @@ final class LinkCases {
 
 		@Override
 		public boolean equals(Object other) {
-			return other instanceof Link && ((Link) other).node == node && name(((Link) other).arguments).equals(name(arguments));
+			return other instanceof Link && ((Link) other).node == node && ((Link) other).name.equals(name);
 		}
 
 		@Override
 		public int hashCode() {
-			return 31 * System.identityHashCode(node) + name(arguments).hashCode();
-		}
-
-		/** ST4 and st4 are the same entity, as for the nodes of the network */
-		private static String name(List<String> arguments) {
-			return String.join(",", arguments).toLowerCase(java.util.Locale.ROOT);
+			return 31 * System.identityHashCode(node) + name.hashCode();
 		}
 
 		@Override
@@ -158,7 +155,10 @@ final class LinkCases {
 	private final MFrag mfrag;
 	private final KnowledgeBase kb;
 	private final int most;
-	private final List<Case> cases = new ArrayList<Case>();
+	final List<Case> cases = new ArrayList<Case>();
+	private boolean onlyPossible;
+	/** whether some cases aren't in the list because they are impossible */
+	boolean skipped;
 	/** what is known about each link; null for one that nobody knows */
 	private final Map<Link, String> found = new HashMap<Link, String>();
 	/** links with more than one value, all true at once, such as an individual's classes in an ontology */
@@ -179,12 +179,24 @@ final class LinkCases {
 	 */
 	static List<Case> of(MFrag mfrag, List<OVInstance> known, Map<Link, Entity> links, KnowledgeBase kb, int most) {
 		LinkCases all = new LinkCases(mfrag, kb, most);
+		all.split(values(known), new LinkedHashMap<Link, Entity>(links));
+		return all.cases;
+	}
+
+	/** @return like {@link #of}, without the cases in which a link contradicts a value that is known: see {@link #cases} and {@link #skipped} */
+	static LinkCases possible(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, int most) {
+		LinkCases all = new LinkCases(mfrag, kb, most);
+		all.onlyPossible = true;
+		all.split(values(known), new LinkedHashMap<Link, Entity>());
+		return all;
+	}
+
+	private static Map<OrdinaryVariable, String> values(List<OVInstance> known) {
 		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
 		for (OVInstance each : known) {
 			values.put(each.getOv(), each.getEntity().getInstanceName());
 		}
-		all.split(values, new LinkedHashMap<Link, Entity>(links));
-		return all.cases;
+		return values;
 	}
 
 	/** @return whether a link is unknown for a node with these arguments */
@@ -194,11 +206,7 @@ final class LinkCases {
 
 	/** @return an unknown link of a node with these arguments, or null */
 	static Link first(MFrag mfrag, List<OVInstance> known, KnowledgeBase kb) {
-		Map<OrdinaryVariable, String> values = new HashMap<OrdinaryVariable, String>();
-		for (OVInstance each : known) {
-			values.put(each.getOv(), each.getEntity().getInstanceName());
-		}
-		return new LinkCases(mfrag, kb, 0).next(values, Collections.<Link, Entity>emptyMap());
+		return new LinkCases(mfrag, kb, 0).next(values(known), Collections.<Link, Entity>emptyMap());
 	}
 
 	/**
@@ -312,9 +320,41 @@ final class LinkCases {
 		}
 		for (Entity entity : open.node.getPossibleValueListIncludingEntityInstances()) {
 			links.put(open, entity);
+			if (onlyPossible && isContradiction(values, links)) {
+				skipped = true;
+				continue;
+			}
 			split(known, links);
 		}
 		links.remove(open);
+	}
+
+	/** @return whether a condition says that a variable with a value is equal to a link that is something else, whatever the other links are */
+	private boolean isContradiction(Map<OrdinaryVariable, String> values, Map<Link, Entity> links) {
+		for (ContextNode condition : mfrag.getContextNodeList()) {
+			NodeFormulaTree formula = condition.getFormulaTree();
+			if (formula == null || formula.getSubTypeNode() != EnumSubType.EQUALTO || formula.getChildren().size() != 2) {
+				continue;
+			}
+			for (int side = 0; side < 2; side++) {
+				NodeFormulaTree variable = formula.getChildren().get(side);
+				if (variable.getSubTypeNode() != EnumSubType.OVARIABLE) {
+					continue;
+				}
+				String value = values.get(variable.getNodeVariable());
+				Link link = value == null ? null : link(formula.getChildren().get(1 - side), values);
+				Entity entity = link == null ? null : links.get(link);
+				if (entity != null && isOfItsType(entity, (OrdinaryVariable) variable.getNodeVariable()) && !value.equalsIgnoreCase(entity.getName())) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return false if only the knowledge base knows whether the entity also has the variable's type */
+	private static boolean isOfItsType(Entity entity, OrdinaryVariable variable) {
+		return entity instanceof ObjectEntityInstance && ((ObjectEntityInstance) entity).getInstanceOf().getType() == variable.getValueType();
 	}
 
 	/** Takes out the conditions that are now a variable and the entity that it is equal to. */
@@ -329,8 +369,8 @@ final class LinkCases {
 			}
 			boolean first = formula.getChildren().get(0).getSubTypeNode() == EnumSubType.OVARIABLE;
 			NodeFormulaTree variable = formula.getChildren().get(first ? 0 : 1), entity = formula.getChildren().get(first ? 1 : 0);
-			if (variable.getSubTypeNode() != EnumSubType.OVARIABLE || !(entity.getNodeVariable() instanceof ObjectEntityInstance)
-					|| ((ObjectEntityInstance) entity.getNodeVariable()).getInstanceOf().getType() != ((OrdinaryVariable) variable.getNodeVariable()).getValueType()) {
+			if (variable.getSubTypeNode() != EnumSubType.OVARIABLE || !(entity.getNodeVariable() instanceof Entity)
+					|| !isOfItsType((Entity) entity.getNodeVariable(), (OrdinaryVariable) variable.getNodeVariable())) {
 				continue; // the knowledge base knows whether an entity also has another type
 			}
 			OrdinaryVariable name = (OrdinaryVariable) variable.getNodeVariable();

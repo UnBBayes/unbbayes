@@ -34,7 +34,7 @@ final class SearchedLinks {
 		final Map<OrdinaryVariable, String> searched;
 		/** the combinations of unknown links in which all conditions hold; a single one without links if they hold for sure */
 		final List<Way> ways = new ArrayList<Way>();
-		/** how many combinations there are; if all are ways, the links make no difference here */
+		/** how many combinations there are, with those that a known value rules out counted once; if all are ways, the links make no difference here */
 		int combinations;
 
 		Found(Map<OrdinaryVariable, String> searched) {
@@ -118,13 +118,14 @@ final class SearchedLinks {
 			for (Map.Entry<OrdinaryVariable, String> one : each.entrySet()) {
 				now.add(instance(one.getKey(), one.getValue()));
 			}
-			List<LinkCases.Case> cases = LinkCases.of(mfrag, now, Collections.<LinkCases.Link, Entity>emptyMap(), kb, BuilderStructureImpl.MAX_LINK_CASES);
+			LinkCases possible = LinkCases.possible(mfrag, now, kb, BuilderStructureImpl.MAX_LINK_CASES);
+			List<LinkCases.Case> cases = possible.cases;
 			asked += cases.size();
 			if (asked > most) {
 				throw new TooManyException();
 			}
 			Found found = new Found(each);
-			found.combinations = cases.size();
+			found.combinations = cases.size() + (possible.skipped ? 1 : 0);
 			for (LinkCases.Case one : cases) {
 				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(mfrag, one, now, each.keySet(), kb, unobserved);
 				if (values != null) {
