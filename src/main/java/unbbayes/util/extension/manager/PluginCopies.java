@@ -231,7 +231,6 @@ final class PluginCopies {
 		return major < FIRST_STRICT_MAJOR ? 0 : major;
 	}
 
-
 	/** @return whether there is a copy of this plug-in */
 	boolean has(String id) {
 		return copies.containsKey(id);
