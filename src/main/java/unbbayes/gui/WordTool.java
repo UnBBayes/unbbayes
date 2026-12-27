@@ -172,11 +172,14 @@ public class WordTool extends PartButton {
 		if (menu == null || shapeOnly) {
 			return;
 		}
+		paintArrow(g, palette, getWidth() - getInsets().right, getHeight() / 2f);
+	}
+
+	/** Draws the small arrow that says "opens a menu", 7 px wide at 100%, with its right end and its middle here. */
+	public static void paintArrow(Graphics2D g, CanvasPalette palette, float right, float middle) {
 		g.setColor(palette.text());
 		g.setStroke(new BasicStroke(UIScale.scale(1.4f)));
 		float half = UIScale.scale(3.5f);
-		float right = getWidth() - getInsets().right;
-		float middle = getHeight() / 2f;
 		Path2D arrow = new Path2D.Float();
 		arrow.moveTo(right - 2 * half, middle - half / 2);
 		arrow.lineTo(right - half, middle + half / 2);

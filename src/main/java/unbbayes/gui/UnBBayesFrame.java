@@ -2552,7 +2552,7 @@ public class UnBBayesFrame extends JFrame {
 	 * and {@link #getPluginToolBar()}, which stand at its right end.
 	 */
 	private void createMainToolBar() {
-		mainToolBar = new MainToolBar(resource, () -> editMenu, topPanel);
+		mainToolBar = new MainToolBar(resource, () -> editMenu, () -> getSelectedWindow() != null, topPanel);
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
 		mainToolBar.onSave(alSave);

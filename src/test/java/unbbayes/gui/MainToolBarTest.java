@@ -139,6 +139,19 @@ public class MainToolBarTest {
 		return names;
 	}
 
+	/** @return whether the arrow paints something along its edge */
+	private static boolean hasBox(JButton arrow) {
+		arrow.setSize(16, 30);
+		BufferedImage image = new BufferedImage(16, 30, BufferedImage.TYPE_INT_ARGB);
+		arrow.paint(image.getGraphics());
+		for (int y = 0; y < 30; y++) {
+			if (image.getRGB(15, y) >>> 24 != 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private JMenu menu(String key) {
 		JMenuBar bar = frame.getJMenuBar();
 		for (int i = 0; i < bar.getMenuCount(); i++) {
@@ -190,8 +203,11 @@ public class MainToolBarTest {
 		EdtTestSupport.runOnEdt(() -> {
 			bar().refresh();
 			assertFalse("no window", tool("undoItem").isEnabled());
+			assertFalse("nothing to save", tool("saveItem").isEnabled());
 			NetworkWindow other = addAsia();
 			NetworkWindow window = addAsia();
+			bar().refresh();
+			assertTrue(tool("saveItem").isEnabled());
 			window.getGraphPane().selectAllNodes();
 			window.getGraphPane().deleteSelection();
 			assertEquals(0, window.getGraphPane().getController().getNetwork().getNodeCount());
@@ -251,6 +267,7 @@ public class MainToolBarTest {
 			frame.validate();
 			assertEquals(had + 1, frame.getJtbNew().getComponentCount());
 			SplitToggleButton tools = frame.getToolsSplitButton();
+			assertFalse("the small arrow, without a box", hasBox(tools.getDropDownButton()));
 			for (Component shown : new Component[] { own, tools }) {
 				assertSame(bar(), SwingUtilities.getAncestorOfClass(MainToolBar.class, shown));
 				assertTrue(shown.isShowing() && shown.getWidth() > 0);
@@ -286,6 +303,7 @@ public class MainToolBarTest {
 		open("classic", new FlatLightLaf());
 		EdtTestSupport.runOnEdt(() -> {
 			assertNull(bar());
+			assertTrue("the arrow of today", hasBox(frame.getToolsSplitButton().getDropDownButton()));
 			List<String> tips = new ArrayList<String>();
 			for (JToolBar one : all(JToolBar.class, (Container) frame.getJtbNew().getParent(), new ArrayList<JToolBar>())) {
 				for (Component c : one.getComponents()) {
