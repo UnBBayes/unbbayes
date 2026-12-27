@@ -12,6 +12,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import org.json.JSONObject;
@@ -27,7 +28,7 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  * <pre>
  * ~/.unbbayes/5/plugins/
  *     .arriving/
- *         1234567.part/                    while it works; deleted when something goes wrong
+ *         a1b2-c3d4.part/                       while it works; deleted when something goes wrong
  *         ready/
  *             unbbayes.learning-2.0.0/     complete: it comes here in one step, at the very end
  *                 files/                   the folders from the ZIP, one for each plug-in
@@ -93,8 +94,7 @@ public final class PluginInstaller {
 		try {
 			Files.createDirectories(arriving);
 			deleteLeftovers();
-			part = Files.createTempDirectory(arriving, "").toAbsolutePath();
-			part = Files.move(part, part.resolveSibling(part.getFileName() + PART));
+			part = Files.createDirectory(arriving.resolve(UUID.randomUUID() + PART));
 			Path zip = part.resolve("download");
 			try (OutputStream out = unpacker.create(zip)) {
 				download.download(release, out, progress);

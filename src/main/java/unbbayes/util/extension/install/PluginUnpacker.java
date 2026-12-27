@@ -28,7 +28,7 @@ import unbbayes.util.extension.install.PluginInstallException.Kind;
  * that not every system can have, for a link, and when there is more in it than a plug-in can have. All names are looked at before
  * the first file is written; how large the files are shows only while they are written, because a ZIP can lie about that.
  */
-final class PluginUnpacker {
+class PluginUnpacker {
 
 	/** The largest plug-in of 2026 has 120 MB and 710 files. */
 	static final long MOST_BYTES = 1024L * 1024 * 1024;
