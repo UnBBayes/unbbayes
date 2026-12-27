@@ -84,6 +84,11 @@ public final class CheapInstanceRetrieval {
 			if (hasValue.getValue().isAnonymous()) {
 				return null;
 			}
+			// each one tested, because the reasoner's own lists below can hold one that is only possible, or miss one (#3856)
+			Set<OWLNamedIndividual> tested = EntailedFacts.having(hasValue.getProperty(), hasValue.getValue().asOWLNamedIndividual(), reasoner);
+			if (tested != null) {
+				return tested;
+			}
 			// x is an instance of "P value i" iff P(x, i), that is, iff x is a value of i for the inverse of P;
 			// i stands for every individual the ontology entails to be the same as i (no unique name assumption)
 			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
@@ -109,7 +114,9 @@ public final class CheapInstanceRetrieval {
 			return ret;
 		}
 		if (type == ClassExpressionType.OWL_CLASS && !expression.isAnonymous()) {
-			return flatten(reasoner.getInstances(expression, false).getFlattened());
+			// the same for the members of a class (#3855)
+			Set<OWLNamedIndividual> tested = EntailedFacts.membersOf(expression.asOWLClass(), reasoner);
+			return tested != null ? tested : flatten(reasoner.getInstances(expression, false).getFlattened());
 		}
 		if (type == ClassExpressionType.OBJECT_INTERSECTION_OF) {
 			Set<OWLNamedIndividual> candidates = null;
