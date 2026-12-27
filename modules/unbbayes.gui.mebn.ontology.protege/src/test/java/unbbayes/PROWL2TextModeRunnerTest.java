@@ -160,7 +160,8 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 		 *   - Weather__Rgn1
 		 */
 		assertNotNull(net);
-		assertEquals(7, net.getNodeCount());
+		// and since #4183 ReportedObject of Rpt3 and Rpt4, which nobody knows, and what they connect: the same nodes of Obj2
+		assertEquals(net.getNodes().toString(), 14, net.getNodeCount());
 		assertNotNull(net.getNode("MTI__Rpt1_T1"));
 		assertNotNull(net.getNode("TerrainType__Rgn1"));
 		assertNotNull(net.getNode("ImageTypeReport__Rpt1"));

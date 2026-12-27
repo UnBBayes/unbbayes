@@ -126,7 +126,7 @@ final class SearchedLinks {
 			Found found = new Found(each);
 			found.combinations = cases.size();
 			for (LinkCases.Case one : cases) {
-				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(one, now, each.keySet(), kb, unobserved);
+				Map<OrdinaryVariable, String> values = one.contradiction ? null : values(mfrag, one, now, each.keySet(), kb, unobserved);
 				if (values != null) {
 					found.ways.add(new Way(one.links, values));
 				}
@@ -140,10 +140,10 @@ final class SearchedLinks {
 
 	/**
 	 * A condition that finds an entity is a search, as {@code IsMemberOf(person, a)} for {@code person}: who isn't known to be a member isn't found.
-	 * One that only tests what others found must be known.
+	 * One that only tests what others found must be known. One about the node's own arguments counts as false, as always in MEBN: the default holds.
 	 * @return the values of all variables if the conditions hold, else null
 	 */
-	private static Map<OrdinaryVariable, String> values(LinkCases.Case one, List<OVInstance> known, Set<OrdinaryVariable> searched, KnowledgeBase kb,
+	private static Map<OrdinaryVariable, String> values(MFrag mfrag, LinkCases.Case one, List<OVInstance> known, Set<OrdinaryVariable> searched, KnowledgeBase kb,
 			Unobserved unobserved) {
 		Map<OrdinaryVariable, String> values = new LinkedHashMap<OrdinaryVariable, String>();
 		for (OVInstance each : known) {
@@ -151,6 +151,9 @@ final class SearchedLinks {
 		}
 		values.putAll(one.variables);
 		values.putAll(one.known);
+		Set<OrdinaryVariable> own = new HashSet<OrdinaryVariable>(); // what the node itself is about
+		known.forEach(each -> own.add(each.getOv()));
+		own.removeAll(searched);
 		Set<OrdinaryVariable> toFind = new HashSet<OrdinaryVariable>(searched);
 		one.links.keySet().forEach(link -> toFind.removeAll(Arrays.asList(link.variables))); // the link found them
 		List<ContextNode> left = new ArrayList<ContextNode>();
@@ -184,8 +187,18 @@ final class SearchedLinks {
 				}
 				arguments.add(instance(each, values.get(each)));
 			}
-			Boolean holds = kb.evaluateContextNodeFormula(condition, arguments);
-			if (Boolean.FALSE.equals(holds) || holds == null && fewest > 0) {
+			Boolean holds;
+			try {
+				holds = kb.evaluateContextNodeFormula(condition, arguments);
+			} catch (RuntimeException e) {
+				for (ContextNode original : mfrag.getContextNodeList()) { // so that the message has what the author wrote, not a possible value
+					if (original != condition && original.getName().equals(condition.getName())) {
+						kb.evaluateContextNodeFormula(original, arguments);
+					}
+				}
+				throw e;
+			}
+			if (Boolean.FALSE.equals(holds) || holds == null && (fewest > 0 || own.containsAll(used))) {
 				return null;
 			}
 			if (holds == null && missing == null) {
