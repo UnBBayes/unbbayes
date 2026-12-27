@@ -29,9 +29,18 @@ public enum Theme {
 
 	private static final String PREF_KEY = "theme";
 
+	/** The theme chosen since the program started, or null. Package-private for tests. */
+	static volatile Theme chosen;
+
 	/** Returns the theme to use: system property, then saved preference, then {@link #SYSTEM}. */
 	public static Theme current() {
 		return resolve(System.getProperty(PROPERTY), prefs().get(PREF_KEY, null));
+	}
+
+	/** The theme that is on: the last one chosen in the menus, or else {@link #current()}. */
+	static Theme shown() {
+		Theme last = chosen;
+		return last != null ? last : current();
 	}
 
 	/**
@@ -103,6 +112,7 @@ public enum Theme {
 	 */
 	public void apply() {
 		prefs().put(PREF_KEY, name());
+		chosen = this;
 		setup(isDark());
 		FlatLaf.updateUI();
 	}

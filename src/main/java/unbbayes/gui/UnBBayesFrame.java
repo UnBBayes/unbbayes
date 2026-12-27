@@ -54,6 +54,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.JPopupMenu.Separator;
 import javax.swing.JScrollPane;
 import javax.swing.JToolBar;
+import javax.swing.event.MenuListener;
+import javax.swing.event.MenuEvent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -492,6 +494,9 @@ public class UnBBayesFrame extends JFrame {
 			this.getSamplingMenu().setVisible(true);
 		}
 
+		if (windowTabs != null) { // New network is an entry of its own there
+			newMenu.setVisible(newMenu.getMenuComponentCount() > 0);
+		}
 		if (mainToolBar != null) {
 			jtbNew.setVisible(jtbNew.getComponentCount() > 0);
 			mainToolBar.plugInsChanged();
@@ -1371,6 +1376,64 @@ public class UnBBayesFrame extends JFrame {
 		return window instanceof UnBBayesModule ? nameOf((UnBBayesModule) window) : window.getTitle();
 	}
 
+	private void addRecentFiles(JMenu recentFilesMenu) {
+		for (String nameOfFile : ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles()) {
+			JMenuItem fileMenuItem = new JMenuItem(nameOfFile);
+			fileMenuItem.addActionListener(new OpenFileUsingModulesActionListener(new File(nameOfFile)));
+			recentFilesMenu.add(fileMenuItem);
+		}
+	}
+
+	/** Fills <i>File</i> as on the page of Core 5.0 (#2983): <i>New network</i> first, and what plug-ins make after it. */
+	private void fillFileMenu(JMenu fileMenu, final JMenu recent, JMenuItem newNetwork, JMenuItem open, JMenuItem example,
+			JMenuItem gallery, JMenuItem getAll, final JMenuItem save, final JMenuItem saveAs, JMenuItem exit) {
+		// New from a plug-in has only what plug-ins add to it, and hides without them
+		newMenu.remove(newNetwork);
+		name(newNetwork, "fileNewNetwork");
+		name(newMenu, "fileNewFromPlugIn");
+		name(recent, "fileOpenRecent");
+		open.setText(resource.getString("barOpen"));
+		example.setText(resource.getString("fileOpenExample"));
+		gallery.setText(resource.getString("fileOpenFromGallery"));
+		getAll.setText(resource.getString("fileGetAllGallery"));
+		saveAs.setText(resource.getString("fileSaveAs"));
+		for (JMenuItem item : new JMenuItem[] { newNetwork, newMenu, open, example, gallery, getAll, recent, null, save,
+				saveAs, null, exit }) {
+			if (item == null) {
+				fileMenu.addSeparator();
+			} else {
+				item.setIcon(null);
+				fileMenu.add(item);
+			}
+		}
+		recent.setEnabled(recent.getMenuComponentCount() > 0);
+		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
+		fileMenu.addMenuListener(new MenuListener() {
+			public void menuSelected(MenuEvent e) {
+				boolean hasWindow = getSelectedWindow() != null;
+				save.setEnabled(hasWindow);
+				saveAs.setEnabled(hasWindow);
+				recent.removeAll();
+				addRecentFiles(recent);
+				recent.setEnabled(recent.getMenuComponentCount() > 0);
+			}
+
+			public void menuDeselected(MenuEvent e) {
+				save.setEnabled(true);
+				saveAs.setEnabled(true);
+			}
+
+			public void menuCanceled(MenuEvent e) {
+				menuDeselected(e);
+			}
+		});
+	}
+
+	private void name(JMenuItem item, String key) {
+		item.setText(resource.getString(key));
+		item.setMnemonic(resource.getString(key + "Mn").charAt(0));
+	}
+
 	/** Adds the two ways to tile, <i>Cascade</i> and <i>Tabs</i> to the <i>Window</i> menu, with a mark at the one of now (#2982). */
 	private void addArrangements(JMenu windowMenu) {
 		ButtonGroup group = new ButtonGroup();
@@ -1812,36 +1875,31 @@ public class UnBBayesFrame extends JFrame {
 		// newMenu.add(newMSBN);
 		// newMenu.add(newMEBN);
 		// newMenu.add(newOOBN);
-		fileMenu.add(newMenu);
-		fileMenu.add(openItem);
-		fileMenu.add(exampleItem);
-		fileMenu.add(galleryItem);
-		fileMenu.add(galleryAllItem);
-		fileMenu.add(saveItem);
-		fileMenu.add(saveAsItem);
-		fileMenu.addSeparator();
+		addRecentFiles(recentFilesMenu);
+		if (windowTabs != null) {
+			fillFileMenu(fileMenu, recentFilesMenu, newBN, openItem, exampleItem, galleryItem, galleryAllItem, saveItem,
+					saveAsItem, exitItem);
+			ThemeItems.addTo(lafMenu, resource, alMetal, alMotif, alHomeSystem);
+			helpItem.setIcon(null); // the design's menus are words only
+		} else {
+			fileMenu.add(newMenu);
+			fileMenu.add(openItem);
+			fileMenu.add(exampleItem);
+			fileMenu.add(galleryItem);
+			fileMenu.add(galleryAllItem);
+			fileMenu.add(saveItem);
+			fileMenu.add(saveAsItem);
+			fileMenu.addSeparator();
 
-		fileMenu.add(recentFilesMenu);
+			fileMenu.add(recentFilesMenu);
 
-		ConfigurationsController configController = ConfigurationsController
-				.getInstance();
-		for (String nameOfFile : configController.getConfigurations()
-				.getPreviewOpenFiles()) {
-			File file = new File(nameOfFile);
-			JMenuItem fileMenuItem = new JMenuItem(nameOfFile);
-			fileMenuItem
-					.addActionListener(new OpenFileUsingModulesActionListener(
-							file));
+			fileMenu.addSeparator();
+			fileMenu.add(exitItem);
 
-			recentFilesMenu.add(fileMenuItem);
+			lafMenu.add(metalItem);
+			lafMenu.add(motifItem);
+			lafMenu.add(homeItem);
 		}
-
-		fileMenu.addSeparator();
-		fileMenu.add(exitItem);
-
-		lafMenu.add(metalItem);
-		lafMenu.add(motifItem);
-		lafMenu.add(homeItem);
 
 		tbMenu.add(tbNewProject);
 		tbMenu.add(tbFile);
