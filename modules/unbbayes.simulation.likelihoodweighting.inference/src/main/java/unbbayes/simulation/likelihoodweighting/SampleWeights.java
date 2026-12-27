@@ -1,5 +1,7 @@
 package unbbayes.simulation.likelihoodweighting;
 
+import java.util.Map;
+
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
@@ -55,25 +57,42 @@ public final class SampleWeights {
 	/**
 	 * Sets every probability to 0, also those of the observed nodes, so that nobody takes the numbers of an earlier answer for
 	 * this one. The findings stay entered.
+	 * @param before gets the numbers that each node had, for {@link #restoreFindings(Graph, Map)}. Those of a node that has none
+	 *            now, because of an earlier refusal, stay
 	 */
-	public static void clearNumbers(Graph network) {
+	public static void clearNumbers(Graph network, Map<Node, float[]> before) {
 		for (Node node : network.getNodes()) {
 			if (node instanceof TreeVariable) {
-				((TreeVariable) node).initMarginalList();
+				TreeVariable variable = (TreeVariable) node;
+				if (!isCleared(variable)) {
+					float[] numbers = new float[variable.getStatesSize()];
+					for (int state = 0; state < numbers.length; state++) {
+						numbers[state] = variable.getMarginalAt(state);
+					}
+					before.put(node, numbers);
+				}
+				variable.initMarginalList();
 			}
 		}
 	}
 
 	/**
-	 * To call before sampling: the observed nodes that {@link #clearNumbers(Graph)} left without numbers show their findings
-	 * again. The algorithms calculate only the other nodes.
+	 * To call before sampling: the observed nodes that {@link #clearNumbers(Graph, Map)} left without numbers get some again,
+	 * because the algorithms calculate only the other nodes. A finding on a state shows as 1 and 0. A node with an uncertain
+	 * finding shows what it did before the refusal, as it does when nothing was refused.
 	 */
-	public static void restoreFindings(Graph network) {
+	public static void restoreFindings(Graph network, Map<Node, float[]> before) {
 		for (Node node : network.getNodes()) {
 			if (node instanceof TreeVariable) {
 				TreeVariable variable = (TreeVariable) node;
-				if (variable.hasEvidence() && !variable.hasLikelihood() && isCleared(variable)) {
+				if (!variable.hasEvidence() || !isCleared(variable)) {
+					continue;
+				}
+				if (!variable.hasLikelihood()) {
 					variable.addFinding(variable.getEvidence(), variable.isNegativeFinding());
+				} else if (before.containsKey(node) && before.get(node).length == variable.getStatesSize()) {
+					variable.initMarginalList();
+					variable.setMarginalProbabilities(before.get(node));
 				}
 			}
 		}

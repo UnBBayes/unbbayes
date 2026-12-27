@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.text.NumberFormat;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import unbbayes.io.BaseIO;
@@ -36,6 +38,9 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * @see unbbayes.simulation.likelihoodweighting.sampling.SecondOrderLikelihoodWeightingSampling
  */
 public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm implements IAlgorithmChainEntry {
+
+	/** What each node showed before the last evidence that no sample agrees with (#4153) */
+	private final Map<Node, float[]> numbersBefore = new IdentityHashMap<Node, float[]>();
 	
 	private ILikelihoodWeightingSampling sampler;
 	
@@ -163,10 +168,10 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	 * @see #propagate()
 	 */
 	public void runSampler() {
-		SampleWeights.restoreFindings(getProbabilisticNetwork());
+		SampleWeights.restoreFindings(getProbabilisticNetwork(), numbersBefore);
 		getLikelihoodWeightingSampler().start(getProbabilisticNetwork(), getNTrials(), getTimeMillis());
 		if (!SampleWeights.isAnyAboveZero(getLikelihoodWeightingSampler().getFullStatesSetWeight())) {
-			SampleWeights.clearNumbers(getProbabilisticNetwork());
+			SampleWeights.clearNumbers(getProbabilisticNetwork(), numbersBefore);
 			throw SampleWeights.refusal();
 		}
 		for (int i = 0; i < getProbabilisticNetwork().getNodeCount(); i++) {

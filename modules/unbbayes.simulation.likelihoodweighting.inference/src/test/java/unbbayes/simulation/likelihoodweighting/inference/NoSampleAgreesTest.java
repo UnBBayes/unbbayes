@@ -216,6 +216,37 @@ public class NoSampleAgreesTest {
 		assertArrayEquals(new float[] { 0, 1 }, numbers(test), 0);
 	}
 
+	/** A node with an uncertain finding isn't calculated, so it would have stayed without numbers. */
+	@Test
+	public void anUncertainFindingShowsNumbersAgain() {
+		sick.addLikeliHood(new float[] { 0.2f, 0.8f });
+		algorithm.propagate();
+		float[] shown = numbers(sick);
+		assertFalse(sick.isWithoutAnswer());
+		for (int time = 0; time < 2; time++) { // a second refusal doesn't take the numbers of the first one away
+			test.addFinding(0);
+			refusal();
+			assertNoNumbers();
+			refusal();
+			test.addFinding(1);
+			algorithm.propagate();
+			assertArrayEquals("as without the refusal", shown, numbers(sick), 0);
+			assertArrayEquals(new float[] { 0, 1 }, numbers(test), 0);
+		}
+	}
+
+	/** The finding can come after the refusal, when the node has no numbers any more. */
+	@Test
+	public void anUncertainFindingAfterTheRefusalShowsNumbersToo() {
+		float[] shown = numbers(sick);
+		test.addFinding(0);
+		refusal();
+		sick.addLikeliHood(new float[] { 0.2f, 0.8f });
+		test.addFinding(1);
+		algorithm.propagate();
+		assertArrayEquals(shown, numbers(sick), 0);
+	}
+
 	@Test
 	public void theTablesStayAsTheyWere() {
 		test.addFinding(0);

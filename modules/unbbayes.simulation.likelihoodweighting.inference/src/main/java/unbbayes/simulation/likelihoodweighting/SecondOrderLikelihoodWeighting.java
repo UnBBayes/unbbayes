@@ -8,6 +8,7 @@ import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,6 +46,9 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * @author Shou Matsumoto
  */
 public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeightingSampling implements IInferenceAlgorithm, IAlgorithmChainEntry {
+
+	/** What each node showed before the last evidence that no sample agrees with (#4153) */
+	private final Map<Node, float[]> numbersBefore = new IdentityHashMap<Node, float[]>();
 
 	private Graph network;
 	
@@ -159,7 +163,7 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		}
 		ProbabilisticNetwork probNet = (ProbabilisticNetwork) graph;
 		
-		SampleWeights.restoreFindings(probNet);
+		SampleWeights.restoreFindings(probNet, numbersBefore);
 		boolean isAnswered = false;
 		boolean isRefused = false;
 		
@@ -230,7 +234,7 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 
 	/** Takes away the probabilities and the statistics, which belong to an earlier answer. The findings stay entered. */
 	private void clearAnswer(ProbabilisticNetwork network) {
-		SampleWeights.clearNumbers(network);
+		SampleWeights.clearNumbers(network, numbersBefore);
 		for (Node node : network.getNodes()) {
 			node.setMean(null);
 			node.setStandardDeviation(null);
