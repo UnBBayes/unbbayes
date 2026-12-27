@@ -53,6 +53,60 @@ public class ImpossibleEvidenceCallersTest {
 		assertEquals(Arrays.asList("go"), BestPlan.of(net).getEntries().iterator().next().getBest());
 	}
 
+	/** The same when the decision waits for a result, C, that isn't known yet: the plan is made for each of its states. */
+	@Test
+	public void theBestPlanForEachResult() throws Exception {
+		ProbabilisticNetwork net = network(true);
+		net.addEdge(new Edge(net.getNode("C"), net.getNode("D")));
+		new JunctionTreeAlgorithm(net).run();
+		assertEquals(2, resultsOfD(net).size());
+		contradict(net);
+		try {
+			BestPlan.of(net);
+			fail("There is no plan for these findings");
+		} catch (ImpossibleEvidenceException expected) {
+			assertFalse(expected.isTooImprobable());
+		}
+	}
+
+	/**
+	 * Without findings there is a plan, however rare a result is. Here all four alarms are on with a probability of 1e-40, which
+	 * is no reason to refuse the plan: nobody entered that they are.
+	 */
+	@Test
+	public void theBestPlanWithRareResults() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("alarms");
+		Node fault = chance(net, "Fault", null, .01f, .99f);
+		DecisionNode decision = decision(net, "repair", "wait");
+		for (int i = 0; i < 4; i++) {
+			net.addEdge(new Edge(chance(net, "Alarm" + i, fault, 2e-10f, 1, 1e-10f, 1), decision));
+		}
+		utility(net, fault, decision, -100, -200, -1000, 0); // repair with and without a fault, then wait
+		new JunctionTreeAlgorithm(net).run();
+		List<BestPlan.Result> results = resultsOfD(net);
+		assertEquals(16, results.size());
+		BestPlan.Result allOn = null;
+		for (BestPlan.Result result : results) {
+			if (!result.getGiven().containsValue("no")) {
+				allOn = result;
+			}
+		}
+		double faultIfAllOn = .01 * 16 / (.01 * 16 + .99); // each alarm is twice as likely with a fault
+		assertEquals(1.15e-40, allOn.getProbability(), 1e-43);
+		assertEquals(-100 * faultIfAllOn - 200 * (1 - faultIfAllOn), allOn.getExpectedUtilities()[0], .01);
+		assertEquals(-1000 * faultIfAllOn, allOn.getExpectedUtilities()[1], .01);
+		assertEquals(Arrays.asList("wait"), allOn.getBest());
+	}
+
+	private static List<BestPlan.Result> resultsOfD(ProbabilisticNetwork net) {
+		for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+			if (entry.getNode() == net.getNode("D")) {
+				return entry.getResults();
+			}
+		}
+		throw new AssertionError("no entry for D");
+	}
+
 	/** From zeros, no state of X could happen, and the PCC would be 0. */
 	@Test
 	public void theSampledEvaluation() throws Exception {
@@ -110,20 +164,30 @@ public class ImpossibleEvidenceCallersTest {
 		chance(net, "B", x, 1, 0, 0, 1);
 		chance(net, "C", x, .8f, .2f, .4f, .6f);
 		if (isDiagram) {
-			DecisionNode decision = new DecisionNode();
-			decision.setName("D");
-			decision.appendState("go");
-			decision.appendState("stop");
-			net.addNode(decision);
-			UtilityNode utility = new UtilityNode();
-			utility.setName("U");
-			utility.getProbabilityFunction().addVariable(utility);
-			net.addNode(utility);
-			net.addEdge(new Edge(x, utility));
-			net.addEdge(new Edge(decision, utility));
-			fill(utility.getProbabilityFunction(), 10, -5, 1, 2);
+			utility(net, x, decision(net, "go", "stop"), 10, -5, 1, 2);
 		}
 		return net;
+	}
+
+	private static DecisionNode decision(ProbabilisticNetwork net, String... options) {
+		DecisionNode decision = new DecisionNode();
+		decision.setName("D");
+		for (String option : options) {
+			decision.appendState(option);
+		}
+		net.addNode(decision);
+		return decision;
+	}
+
+	/** @param values for the first option and each state of the chance node, then for the second option */
+	private static void utility(ProbabilisticNetwork net, Node chance, DecisionNode decision, float... values) throws Exception {
+		UtilityNode utility = new UtilityNode();
+		utility.setName("U");
+		utility.getProbabilityFunction().addVariable(utility);
+		net.addNode(utility);
+		net.addEdge(new Edge(chance, utility));
+		net.addEdge(new Edge(decision, utility));
+		fill(utility.getProbabilityFunction(), values);
 	}
 
 	private static Node chance(ProbabilisticNetwork net, String name, Node parent, float... values) throws Exception {
