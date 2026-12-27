@@ -994,17 +994,9 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				//CREATION OF NEW NODES: POINT 2/4 
 				//Assume that one of the arguments has linear order property 
 				// (i.e. automatically assume T0 < T1 < T2 < ...)
-				SimpleSSBNNode newNode = createRecursiveParents(node, 
-						node.getOvArray(), node.getEntityArray(), 
-						inputNodeParent, true);
-				
-				if(newNode != null){
-					if (building != null) {
-						building.sameMFrag.add(newNode); // evaluated when all cases have their parents
-					} else if (!hasLinks(newNode)) {
-						evaluateNodeInMFragInstance(node.getMFragInstance(), newNode); 
-					}
-				}
+				// The node of the step before stays unfinished. It then gets an MFrag instance of its own, because a condition
+				// such as r = Location(x, t) can have another answer at that step (#4199).
+				createRecursiveParents(node, node.getOvArray(), node.getEntityArray(), inputNodeParent, true);
 			} else {
 				//CREATION OF NEW NODES: POINT 3/4
 				//Treat it the same way of any other node. 

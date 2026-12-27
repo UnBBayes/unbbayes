@@ -170,30 +170,30 @@ public abstract class NumberTestModel {
 			mfrag.addEdge(new Edge(parent, child));
 		}
 
-		/** The condition {@code variable = node(argument)}. If nobody says what the node is, the link is unknown. */
-		public void link(String variable, String node, String argument) throws Exception {
+		/** The condition {@code variable = node(arguments)}. If nobody says what the node is, the link is unknown. */
+		public void link(String variable, String node, String... arguments) throws Exception {
 			condition(operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO,
-					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, argument)));
+					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, arguments)));
 		}
 
-		/** The same as {@code node(argument) = variable}. */
-		public void linkReversed(String variable, String node, String argument) throws Exception {
-			condition(operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, node(node, argument),
+		/** The same as {@code node(arguments) = variable}. */
+		public void linkReversed(String variable, String node, String... arguments) throws Exception {
+			condition(operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, node(node, arguments),
 					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable))));
 		}
 
-		/** The condition {@code node(argument)}, a Boolean node. */
-		public void holds(String node, String argument) throws Exception {
-			condition(node(node, argument));
+		/** The condition {@code node(arguments)}, a Boolean node. */
+		public void holds(String node, String... arguments) throws Exception {
+			condition(node(node, arguments));
 		}
 
-		public NodeFormulaTree isLink(String variable, String node, String argument) throws Exception {
+		public NodeFormulaTree isLink(String variable, String node, String... arguments) throws Exception {
 			return operator(new BuiltInRVEqualTo(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO,
-					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, argument));
+					new NodeFormulaTree(variable, EnumType.OPERAND, EnumSubType.OVARIABLE, variables.get(variable)), node(node, arguments));
 		}
 
-		public NodeFormulaTree isTrue(String node, String argument) throws Exception {
-			return node(node, argument);
+		public NodeFormulaTree isTrue(String node, String... arguments) throws Exception {
+			return node(node, arguments);
 		}
 
 		public NodeFormulaTree and(NodeFormulaTree a, NodeFormulaTree b) {
@@ -214,9 +214,11 @@ public abstract class NumberTestModel {
 			context.setFormulaTree(formula);
 		}
 
-		private NodeFormulaTree node(String name, String argument) throws Exception {
+		private NodeFormulaTree node(String name, String... arguments) throws Exception {
 			ResidentNodePointer pointer = new ResidentNodePointer(mebn.getDomainResidentNode(name), null);
-			pointer.addOrdinaryVariable(variables.get(argument), 0);
+			for (int i = 0; i < arguments.length; i++) {
+				pointer.addOrdinaryVariable(variables.get(arguments[i]), i);
+			}
 			return new NodeFormulaTree(name, EnumType.OPERAND, EnumSubType.NODE, pointer);
 		}
 
