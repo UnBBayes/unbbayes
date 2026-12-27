@@ -8,7 +8,9 @@ import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -17,6 +19,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
@@ -77,9 +80,9 @@ import unbbayes.util.Debug;
  * (user-specified number) top most probable individuals represented with the
  * IDs in the above tab/whitespace separated file. In other words, the
  * naive-bayes classifier will classify an ID with a give likelihood, and the
- * instances whose identifiers do not match with the N likely IDs will be
- * removed from the given OWL file. A new filtered OWL file will be generated as
- * a consequence.
+ * instances that it has classified, but that are not among the N likely ones of
+ * their class, will be removed from the given OWL file. Instances that it hasn't
+ * classified stay. A new filtered OWL file will be generated as a consequence.
  * </p>
  * <p>
  * An individual whose findings contradict each other has no probability, so it
@@ -88,11 +91,21 @@ import unbbayes.util.Debug;
  * N individuals of a class: the N ranked ones and those without a probability
  * (#4240).
  * </p>
+ * <p>
+ * Each individual is judged once, in the class that its row of the data names. The
+ * ranking of another class never removes it, neither that of a class above nor
+ * that of a second class of the individual. So a class can have more than N
+ * individuals when those of the classes below it are counted. An individual without
+ * a row isn't judged at all: it stays, and the message names it (#4253).
+ * </p>
  * 
  * @version 2025/04/06
  * @author cardialfly
  */
 public class NaiveBayesHypothesisManagement implements Runnable {
+
+	/** How many individuals without evidence the message names. The others are only counted. */
+	private static final int MAX_NAMES_WITHOUT_EVIDENCE = 20;
 
 	private IdAwareCSVMultiEvidenceIO idAwareEvidenceIO;
 
@@ -205,14 +218,17 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * <li>Read the base ontology to filter
 	 * ({@link #getPathOntologyToFilter()})</li>
 	 * 
-	 * <li>Remove the individuals not in the top N in the ranking. Only those
-	 * individuals of the OWL class whose names match with
-	 * {@link #getRankingClassNameRegex()} will be considered.</li>
+	 * <li>Remove the individuals not in the top N in the ranking of their own class,
+	 * the one in the evidence. If nobody in a class reaches the threshold, all its
+	 * individuals with a probability are removed. Only those individuals of the OWL
+	 * class whose names match with {@link #getRankingClassNameRegex()} will be
+	 * considered.</li>
 	 * 
 	 * <li>Save the resulting ontology in {@link #getOutputPath()}</li>
 	 * 
-	 * <li>If there are individuals without a probability, name them all in one
-	 * message on the error output.</li>
+	 * <li>Write one message on the error output, if there is something to say. It names
+	 * the individuals without a probability, those without evidence, and the classes in
+	 * which nobody reached the threshold.</li>
 	 * 
 	 * </ol>
 	 * 
@@ -331,7 +347,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 				&& unranked.keySet().stream()
 						.anyMatch(id -> isClassToRank(idToClassNameMap.get(id), getRankingClassNameRegex()))) {
 			throw new IllegalStateException("No individual can be ranked, so no ontology was written to '"
-					+ getOutputPath() + "'. " + describeUnrankedIndividuals(unranked));
+					+ getOutputPath() + "'. " + (isOldOutputThere() ? "The file that is there is from an earlier run. " : "")
+					+ describeUnrankedIndividuals(unranked));
 		}
 
 		// 4.Generate a ranking of IDs...
@@ -354,20 +371,82 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		// 6.Read the base ontology to filter(getPathOntologyToFilter())
 		OWLOntology ontology = this.getOWLOntology(getPathOntologyToFilter());
 
-		// 7.Remove the individuals not in the ranking, but keep those that couldn't be ranked.
-		this.removeIndividualsNotInRanking(ontology, classNameToIDRanking, unranked.keySet());
+		// 7.Remove the individuals not in the ranking of their own class. The other classes
+		// of an individual don't count (#4253).
+		Set<String> idsToRemove = idToProbMap.keySet().stream()
+				.filter(id -> isClassToRank(idToClassNameMap.get(id), getRankingClassNameRegex()))
+				.filter(id -> !classNameToIDRanking.getOrDefault(idToClassNameMap.get(id), Collections.emptyList()).contains(id))
+				.collect(Collectors.toSet());
+		this.removeIndividuals(ontology, idsToRemove);
 
 		// 8.Save the resulting ontology in getOutputPath()
 		this.saveOntology(ontology, getOutputPath());
 
-		// 9.Name the individuals that are in the output without a rank.
-		// Not with Debug: the user must see this whatever the debug setting is.
+		// 9.Say what the user can't see in the output.
+		List<String> messages = new ArrayList<>();
 		if (!unranked.isEmpty()) {
-			System.err.println("These individuals have no place in the ranking and stay in the ontology '"
-					+ getOutputPath() + "', in addition to the " + getNumIdsToPick() + " best of each class. "
+			messages.add("These individuals have no place in the ranking and stay in the ontology '" + getOutputPath()
+					+ "', in addition to the " + getNumIdsToPick() + " best of each class. "
 					+ describeUnrankedIndividuals(unranked));
 		}
+		Set<String> withoutEvidence = this.getIndividualsWithoutEvidence(ontology, idToClassNameMap.keySet());
+		if (!withoutEvidence.isEmpty()) {
+			// With evidence for a part of a large ontology there can be thousands: name only the first ones.
+			int more = withoutEvidence.size() - MAX_NAMES_WITHOUT_EVIDENCE;
+			messages.add("Individuals without evidence: " + withoutEvidence.size()
+					+ ". Their class is ranked, but the evidence has no row for them. They stay in the ontology:"
+					+ toLines(withoutEvidence.stream().limit(MAX_NAMES_WITHOUT_EVIDENCE).collect(Collectors.toList()))
+					+ (more > 0 ? System.lineSeparator() + "  and " + more + " more" : ""));
+		}
+		// A class with a probability but without a ranking: everybody was below the threshold.
+		Set<String> belowThreshold = idToProbMap.keySet().stream().map(idToClassNameMap::get)
+				.filter(name -> isClassToRank(name, getRankingClassNameRegex()) && !classNameToIDRanking.containsKey(name))
+				.collect(Collectors.toCollection(TreeSet::new));
+		if (!belowThreshold.isEmpty()) {
+			messages.add("Nobody in these classes reaches the threshold of " + getProbThreshold()
+					+ ", so all their individuals with a probability were removed:" + toLines(belowThreshold));
+		}
+		// Not with Debug: the user must see this whatever the debug setting is.
+		if (!messages.isEmpty()) {
+			System.err.println(String.join(System.lineSeparator(), messages));
+		}
 
+	}
+
+	/** One indented line for each name. */
+	private static String toLines(Collection<String> names) {
+		return names.stream().map(name -> System.lineSeparator() + "  " + name).collect(Collectors.joining());
+	}
+
+	/**
+	 * @return whether there is a file at {@link #getOutputPath()} that isn't the input
+	 *         ontology itself.
+	 */
+	private boolean isOldOutputThere() {
+		File output = new File(getOutputPath());
+		try {
+			return output.exists() && !Files.isSameFile(output.toPath(), new File(getPathOntologyToFilter()).toPath());
+		} catch (IOException e) {
+			return true; // it exists, and only the comparison failed
+		}
+	}
+
+	/**
+	 * Finds the individuals that nobody calculated anything for.
+	 * 
+	 * @param ontology     : the ontology with the individuals.
+	 * @param idsInTheData : the individuals that have a row in the evidence.
+	 * 
+	 * @return the names of the other individuals of the classes to rank, sorted.
+	 * 
+	 * @see #getRankingClassNameRegex()
+	 */
+	protected Set<String> getIndividualsWithoutEvidence(OWLOntology ontology, Set<String> idsInTheData) {
+		OWLReasoner reasoner = getReasonerFactory().createReasoner(ontology);
+		return ontology.individualsInSignature().filter(ind -> !idsInTheData.contains(ind.getIRI().getFragment()))
+				.filter(ind -> reasoner.getTypes(ind, true).entities()
+						.anyMatch(owlClass -> isClassToRank(owlClass.getIRI().getFragment(), getRankingClassNameRegex())))
+				.map(ind -> ind.getIRI().getFragment()).collect(Collectors.toCollection(TreeSet::new));
 	}
 
 	/**
@@ -385,9 +464,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		StringBuilder text = new StringBuilder("Individuals without a probability: " + unranked.size() + ".");
 		// The two reasons are different for the user: only the first is surely an error in the findings.
 		for (boolean tooImprobable : new boolean[] { false, true }) {
-			String names = unranked.entrySet().stream()
-					.filter(entry -> entry.getValue().isTooImprobable() == tooImprobable)
-					.map(entry -> System.lineSeparator() + "  " + entry.getKey()).collect(Collectors.joining());
+			String names = toLines(unranked.keySet().stream()
+					.filter(id -> unranked.get(id).isTooImprobable() == tooImprobable).collect(Collectors.toList()));
 			if (!names.isEmpty()) {
 				text.append(System.lineSeparator())
 						.append(tooImprobable ? "Their findings are too improbable to calculate with:"
@@ -447,62 +525,20 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	}
 
 	/**
-	 * Remove the OWL individuals not in the ranking.
+	 * Remove individuals and everything that the ontology says about them.
 	 * 
-	 * @param ontology         : the ontology whose individuals shall be removed.
+	 * @param ontology    : the ontology whose individuals shall be removed.
 	 * 
-	 * @param classNameToIDMap : mapping from class name to the individuals to keep.
-	 * 
-	 * @see #removeIndividualsNotInRanking(OWLOntology, Map, Set)
+	 * @param idsToRemove : the individuals to remove. We assume the IRI fragment is
+	 *                    the individual's "name".
 	 */
-	protected void removeIndividualsNotInRanking(OWLOntology ontology, Map<String, List<String>> classNameToIDMap) {
-		this.removeIndividualsNotInRanking(ontology, classNameToIDMap, Collections.emptySet());
-	}
-
-	/**
-	 * Remove the OWL individuals not in the ranking, except those that couldn't be
-	 * ranked.
-	 * 
-	 * @param ontology         : the ontology whose individuals shall be removed.
-	 * 
-	 * @param classNameToIDMap : mapping from class name to the individuals to keep.
-	 * 
-	 * @param idsToKeep        : individuals that are never removed, whatever their
-	 *                         class. Adding them to the list of their own class isn't
-	 *                         enough: an individual is also an instance of the classes
-	 *                         above, and their lists would remove it (#4240).
-	 * 
-	 * @see #getReasonerFactory()
-	 */
-	protected void removeIndividualsNotInRanking(OWLOntology ontology, Map<String, List<String>> classNameToIDMap,
-			Set<String> idsToKeep) {
-
-		// get a reasoner to access the ontology
-		Debug.println(getClass(), "Retrieving an OWL reasoner to access OWL individuals...");
-		OWLReasoner reasoner = getReasonerFactory().createReasoner(ontology);
+	protected void removeIndividuals(OWLOntology ontology, Set<String> idsToRemove) {
 
 		// A class responsible for removing individuals from the ontology.
 		OWLEntityRemover remover = new OWLEntityRemover(ontology);
 
-		// Retrieve individuals in the ontology and apply remover when applicable.
 		Debug.println(getClass(), "Applying the OWL entity remover to individuals...");
-		// First, get all subclasses of owl:Thing (i.e., get all valid named classes)...
-		reasoner.getSubClasses(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), false).entities()
-				// Find those classes that are present in the ranking...
-				.filter(owlClass -> classNameToIDMap.containsKey(
-						// We assume the IRI fragment is the "name"...
-						owlClass.getIRI().getFragment()))
-				// Find the instances of that class...
-				.flatMap(owlClass -> reasoner.getInstances(owlClass, false).entities()
-						// Never remove these, whichever class we came from...
-						.filter(ind -> !idsToKeep.contains(ind.getIRI().getFragment()))
-						// Filter out those instances not in the ranking...
-						.filter(ind -> !classNameToIDMap.get(
-								// Again, we assume the IRI fragment is the "name"...
-								owlClass.getIRI().getFragment()).contains(
-										// We also assume the IRI fragment is the individual's "name"...
-										ind.getIRI().getFragment())))
-				// Apply the remover to each individual we found...
+		ontology.individualsInSignature().filter(ind -> idsToRemove.contains(ind.getIRI().getFragment()))
 				.forEach(ind -> ind.accept(remover));
 
 		if (remover.getChanges().isEmpty()) {
@@ -517,7 +553,7 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		if (!ChangeApplied.SUCCESSFULLY.equals(status)) {
 			throw new UnsupportedOperationException(
 					"Failed to remove instances in ontology '" + ontology.getOntologyID().getOntologyIRI()
-							+ "'. Status = " + status + "; ranking = " + classNameToIDMap);
+							+ "'. Status = " + status + "; individuals = " + idsToRemove);
 		}
 	}
 
