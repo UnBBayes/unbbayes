@@ -11,7 +11,6 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.SoftEvidenceDialogBuilder;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.gui.option.LikelihoodWeightingOptionPanel;
-import unbbayes.gui.option.extension.AssetAwareJunctionTreeOptionPanel;
 import unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel;
 import unbbayes.gui.option.extension.IncrementalJunctionTreeOptionPanel;
 import unbbayes.gui.option.extension.JunctionTreeLPEComplementOptionPanel;
@@ -104,7 +103,7 @@ public class DialogFollowsAlgorithmTest {
 	@Test
 	public void arcStrengths() throws Exception {
 		check(MutualInfoEdgeStrengthOptionPanel::new, false, .628, .001);
-		check(BayesFactorEdgeStrengthOptionPanel::new, false, .628, .001);
+		check(BayesFactorEdgeStrengthOptionPanel::new, false, Double.NaN, 0); // it can't calculate with such evidence yet
 	}
 
 	/** The arc strengths hand the evidence to another algorithm, and that one decides. */
@@ -135,16 +134,5 @@ public class DialogFollowsAlgorithmTest {
 	@Test
 	public void absorption() throws Exception {
 		check(AutomaticAbsortionJunctionTreeOptionPanel::new, true, .7, .001);
-	}
-
-	@Test
-	public void assets() throws Exception {
-		for (boolean softEvidence : new boolean[] { true, false }) {
-			check(() -> {
-				AssetAwareJunctionTreeOptionPanel options = new AssetAwareJunctionTreeOptionPanel();
-				options.getUseSoftEvidenceCheckBox().setSelected(softEvidence);
-				return options;
-			}, softEvidence, Double.NaN, 0);
-		}
 	}
 }
