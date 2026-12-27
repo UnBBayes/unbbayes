@@ -1951,6 +1951,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// show on display
 			showSSBN(ssbn);
 			if (numbersInWindow != null) {
+				getScreen().setStatus(resource.getString("statusReady")); // not what the question before left there
 				numbersInWindow.show(noAnswer == null);
 				getScreen().getEvidenceTree().updateTree(false);
 				numbersInWindow.listen();

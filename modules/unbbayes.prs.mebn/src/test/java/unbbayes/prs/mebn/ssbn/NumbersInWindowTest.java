@@ -24,6 +24,7 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -102,6 +103,22 @@ public class NumbersInWindowTest extends NumberTestModel {
 			questions.add(new MEBNQueryService().createQuery(mebn, node, "R1"));
 		}
 		controller.executeQuery(questions);
+		if (controller.getSSBN().getNumbers() != null) {
+			signsAreRight();
+		}
+	}
+
+	/** The core finds the signs from the network in the window, and the engine from its own: they must agree about each node. */
+	private void signsAreRight() {
+		ProbabilisticNetwork network = controller.getSpecificSituationBayesianNetwork();
+		NumberNetwork numbers = controller.getSSBN().getNumbers();
+		for (Node node : network.getNodes()) {
+			if (numbers.isObserved(node)) {
+				assertNull("its formula was only lent", ((ProbabilisticNode) node).getNumericPart());
+			} else {
+				assertEquals(node.getName(), !numbers.getPrecision(node).isExact(), controller.getSENController().getAnswer().isApproximate(node));
+			}
+		}
 	}
 
 	private ProbabilisticNode shown(String prefix) {
@@ -156,7 +173,7 @@ public class NumbersInWindowTest extends NumberTestModel {
 		onEventThread(() -> {
 			askInWindow("Alarm");
 			assertEquals("28.4 \u00b0C | any other value", states(shown("Temperature__S1")));
-			assertEquals("30 \u00b0C or less | above 30 \u00b0C", states(shown("Temperature__s2__limits")));
+			assertEquals("30 or less | above 30", states(shown("Temperature__s2__limits")));
 			assertEquals("Temperature__s2, by limits", shown("Temperature__s2__limits").getLabel());
 		});
 	}
@@ -259,5 +276,39 @@ public class NumbersInWindowTest extends NumberTestModel {
 			}
 		}
 		throw new AssertionError("no row " + row + " of " + node);
+	}
+
+	/** A reading says something about the temperature, and its formula uses the temperature's value: so both answers are only close. */
+	@Test
+	public void anObservedNumberMakesTheAnswerAboveItClose() throws Exception {
+		type("Room", "R1");
+		type("Sensor", "S1", "S2");
+		MFragOf rooms = mfrag("Room_MFrag", "r:Room");
+		ResidentNode source = rooms.states("Cooling", Arrays.asList("works", "broken"), "r");
+		source.setTableFunction("lpd2 { works: 0.9, broken: 0.1 }");
+		ResidentNode temperature = rooms.number("Temperature", "Real", "r");
+		temperature.setTableFunction("lpd2 case { Cooling(r) = works -> normal(mean: 22, sd: 2); else -> normal(mean: 30, sd: 3) }");
+		rooms.edge(source, temperature);
+		mfrag("Place_MFrag", "s:Sensor").entity("PlaceOf", "Room", "s");
+		MFragOf sensors = mfrag("Sensor_MFrag", "s:Sensor", "r:Room");
+		sensors.number("Reading", "Real", "s").setTableFunction("lpd2 normal(mean: mean { r : Temperature(r) }, sd: 2)");
+		sensors.input("Temperature", "r");
+		sensors.link("r", "PlaceOf", "s");
+		find("PlaceOf", "R1", "S1");
+		find("PlaceOf", "R1", "S2");
+		find("Reading", "28.4", "S1");
+		Answer cooling = ask("Cooling", "R1");
+		assertEquals("approximate", cooling.getLabel());
+		onEventThread(() -> {
+			askInWindow("Cooling", "Temperature");
+			ProbabilisticNode shown = shown("Cooling");
+			assertEquals(cooling.getMarginal(shown.getStateAt(0)), shown.getMarginalAt(0), 1e-4);
+			assertTrue(controller.getSENController().getAnswer().isApproximate(shown));
+			controller.selectNode(shown);
+			String status = controller.getScreen().getStatus().getText();
+			assertTrue(status, status.startsWith("\u2248 Close, not exact: Reading(S1) uses the value of Temperature(R1) in a formula."));
+			controller.propagate();
+			signsAreRight();
+		});
 	}
 }

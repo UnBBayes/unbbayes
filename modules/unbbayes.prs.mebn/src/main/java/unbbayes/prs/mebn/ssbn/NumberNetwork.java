@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -33,6 +35,7 @@ import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.bn.numeric.NumericTables;
 import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentReference;
 import unbbayes.prs.bn.numeric.ParentTypes;
 import unbbayes.prs.bn.numeric.TableTooLargeException;
 import unbbayes.prs.exception.InvalidParentException;
@@ -574,6 +577,33 @@ public final class NumberNetwork {
 	/** @return what is believed about a number, also inside its steps; only for a node for which {@link #isNumber(Node)} is true */
 	public NumericSummary getSummary(Node node) {
 		return evidence.summary(originals.get(node));
+	}
+
+	/**
+	 * An observed number has only two states in {@link SSBN#getNetwork()}, and a table. But its formula may use the value of other numbers, and then the
+	 * answers about them are only close.
+	 * @return for a node with states, a formula that uses the same values, so that the core can find that out. It says nothing about the node's
+	 *         probabilities. Null if the number uses no value of another number that isn't observed
+	 */
+	public NumericPart getUsedValues(Node observedNumber) {
+		NumericPart part = originals.get(observedNumber).getNumericPart();
+		if (part == null) {
+			return null;
+		}
+		Map<String, NumericType> types = new LinkedHashMap<String, NumericType>();
+		for (ParentReference named : part.getDistribution().getParents()) {
+			for (INode parent : observedNumber.getParentNodes()) { // numbers that are only compared aren't there: they have a helper
+				if (parent.getName().equals(named.getName()) && isNumber((Node) parent) && !isObserved((Node) parent)) {
+					types.put(parent.getName(), originals.get(parent).getNumericPart().getType());
+				}
+			}
+		}
+		if (types.isEmpty()) {
+			return null;
+		}
+		String sum = types.keySet().stream().map(name -> "`" + name + "`").collect(Collectors.joining(" + "));
+		return NumericPart.discrete(NumericParser.discrete("bernoulli(" + sum + ")", Arrays.asList("true", "false"),
+				ParentTypes.of(types, Collections.<String, List<String>>emptyMap())));
 	}
 
 	/** @return whether the probabilities of this node are exact */

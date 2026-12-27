@@ -1,7 +1,6 @@
 package unbbayes.gui.mebn.finding;
 
 
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,11 +10,11 @@ import java.util.Vector;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
-import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
@@ -224,6 +223,7 @@ public class FindingArgumentPane extends JPanel{
 		add(row);
 		String text = type == null ? "" : NumberWords.limits(type.getType());
 		limits.setName("findingLimits");
+		limits.setBorder(BorderFactory.createEmptyBorder(0, row.getInsets().left, 0, 0)); // it starts where the row above does
 		limits.setText(text.isEmpty() ? " " : text);
 		add(limits);
 		number.getDocument().addDocumentListener(new DocumentListener() {
@@ -261,8 +261,7 @@ public class FindingArgumentPane extends JPanel{
 	public void refuse(String why) {
 		number.putClientProperty("JComponent.outline", why == null ? null : "error");
 		number.repaint();
-		Color error = UIManager.getColor("Actions.Red");
-		limits.setForeground(why == null ? UIManager.getColor("Label.foreground") : error == null ? Color.RED.darker() : error);
+		NumberWords.showAsWrong(limits, why != null);
 		// more than one line in a narrow window
 		limits.setText(why == null ? limitsText : "<html>" + why.replace("&", "&amp;").replace("<", "&lt;") + "</html>");
 		if (why != null) {

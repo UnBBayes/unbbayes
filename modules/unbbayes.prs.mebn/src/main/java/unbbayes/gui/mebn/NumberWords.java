@@ -4,6 +4,7 @@ import java.awt.Dimension;
 import java.math.BigDecimal;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -13,6 +14,7 @@ import javax.swing.JTextArea;
 import javax.swing.UIManager;
 
 import unbbayes.actions.CaseLines;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
@@ -151,7 +153,12 @@ public final class NumberWords {
 
 	/** Whether it has only what every new node has, the states of a Boolean one, so that nothing of the user would go away. */
 	private static boolean isNew(ResidentNode node) {
-		return node.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES && !hasTable(node) && children(node).isEmpty();
+		List<String> states = new ArrayList<String>();
+		for (StateLink link : node.getPossibleValueLinkList()) {
+			states.add(link.getState().getName());
+		}
+		return node.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES && states.size() == 3
+				&& states.containsAll(Arrays.asList("true", "false", "absurd")) && !hasTable(node) && children(node).isEmpty();
 	}
 
 	private static boolean hasTable(ResidentNode node) {
@@ -233,4 +240,9 @@ public final class NumberWords {
 	}
 
 	static final int MOST_STEPS = 1000;
+
+	/** Gives a line of text the core's colour for a mistake, which can be read on both themes, or its usual one. */
+	public static void showAsWrong(JComponent line, boolean wrong) {
+		line.setForeground(wrong ? CanvasPalette.current().warning() : UIManager.getColor("Label.foreground"));
+	}
 }

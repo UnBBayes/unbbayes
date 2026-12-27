@@ -117,8 +117,7 @@ final class NumberForm extends JPanel {
 		area.setWrapStyleWord(true);
 		area.setBorder(null);
 		area.setFont(UIManager.getFont("Label.font"));
-		java.awt.Color error = UIManager.getColor("Actions.Red");
-		area.setForeground(error == null ? java.awt.Color.RED.darker() : error);
+		NumberWords.showAsWrong(area, true);
 		area.setVisible(false);
 		return area;
 	}

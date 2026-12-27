@@ -213,6 +213,8 @@ public class MEBNEditionPane extends JPanel {
 			unbbayes.gui.mebn.resources.Resources.class.getName());
 
 	private JSplitPane jspTabSelectedAndDescription;
+	/** where {@link #makeRoomFor} has put the line above the description; negative if it hasn't yet */
+	private int roomMade = -1;
 
 	private EditAliasNodePanel editAliasNodeTab;
 
@@ -716,9 +718,13 @@ public class MEBNEditionPane extends JPanel {
      */
     public void makeRoomFor(Component page){
     	JSplitPane split = getJspTabSelectedAndDescription();
+    	if (roomMade >= 0 && split.getDividerLocation() != roomMade) {
+    		return; // the user has moved it since, so it stays there
+    	}
     	int wanted = Math.min(page.getPreferredSize().height, split.getHeight() * 2 / 3);
     	if (split.getDividerLocation() < wanted) {
     		split.setDividerLocation(wanted);
+    		roomMade = split.getDividerLocation();
     	}
     }
 

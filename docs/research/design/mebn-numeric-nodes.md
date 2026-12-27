@@ -334,7 +334,7 @@ the observed value. This is done only if the node or the parent is a number.
 - **A reason names the node as the model does:** *Reading(M1) uses the value of Room(R1)*. It never names a helper.
 - **Core's small window about a number** (*What do you know about it?*, *Chance of … or more*) doesn't open in MEBN 1.26.0. The status line says what to do instead.
 - **The network window shows the helper nodes,** because Core can't hide a node and still draw the arrows. Their names and states can be read: *Temperature__s2, by
-  limits*, with *30 °C or less* and *above 30 °C*.
+  limits*, with *30 or less* and *above 30*.
 
 **An observed number is fixed in the network window.** Its value is already in the formulas of its children, so it can't be cleared or changed there. The status line
 says so: *28.4 °C comes from the findings of the model. To change it, change the finding and ask again.* Other nodes can be observed there as today.

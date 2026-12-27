@@ -8,6 +8,8 @@ import java.math.MathContext;
 import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 
 import javax.swing.tree.TreePath;
 
@@ -164,7 +166,7 @@ final class NumbersInWindow {
 		if (answer == null || !answer.isApproximate(node)) {
 			return null;
 		}
-		AnswerPrecision precision = answer.getPrecision(node);
+		AnswerPrecision precision = withFormulas(() -> answer.getPrecision(node));
 		SSBNNode child = precision.isExact() ? null : numbers.getNodeOfModel(precision.getChild());
 		SSBNNode parent = precision.isExact() ? null : numbers.getNodeOfModel(precision.getParent());
 		return child == null || parent == null ? null
@@ -203,7 +205,29 @@ final class NumbersInWindow {
 
 	/** @param counts false if the nodes show the probabilities without any finding */
 	void show(boolean counts) {
-		controller.showFindings(counts);
+		withFormulas(() -> {
+			controller.showFindings(counts);
+			return null;
+		});
+	}
+
+	/**
+	 * The core finds out from the formulas whether an answer is exact. An observed number says something about its parents, and its formula may use their
+	 * values, but in this network it is only a node with two states. So it gets a formula for the time of the work, and not for longer, because the
+	 * formula doesn't belong to the table of such a node: it would be saved with the network.
+	 */
+	private <T> T withFormulas(Supplier<T> work) {
+		Set<ProbabilisticNode> observed = ssbn.getNumbers().getObservedNumbers().keySet();
+		try {
+			for (ProbabilisticNode node : observed) {
+				node.setNumericPart(ssbn.getNumbers().getUsedValues(node));
+			}
+			return work.get();
+		} finally {
+			for (ProbabilisticNode node : observed) {
+				node.setNumericPart(null);
+			}
+		}
 	}
 
 	/** @return whether a number was observed. Then the network has no probability of its findings, because a number has a density */
@@ -245,7 +269,7 @@ final class NumbersInWindow {
 	}
 
 	/**
-	 * @return such as "30 or less", "above 20 to 30" or "above 30". For real numbers it doesn't matter to which side 30 itself belongs, because it alone
+	 * @return such as "30 or less", "above 20 to 30" or "above 30", without the unit, which is at the number above. For real numbers it doesn't matter to which side 30 itself belongs, because it alone
 	 * has no probability, and the core doesn't keep it apart
 	 */
 	static String range(BinEdges edges, int range) {
@@ -254,12 +278,12 @@ final class NumbersInWindow {
 		double from = edges.getEdge(range);
 		double to = whole ? edges.getEdge(range + 1) - 1 : edges.getEdge(range + 1);
 		if (range == 0) {
-			return NumberNetwork.text("OrLess", write(to) + unit(type));
+			return NumberNetwork.text("OrLess", write(to));
 		}
 		if (range == edges.getBinCount() - 1) {
-			return NumberNetwork.text(whole ? "OrMore" : "Above", write(from) + unit(type));
+			return NumberNetwork.text(whole ? "OrMore" : "Above", write(from));
 		}
-		return whole && from == to ? write(from) + unit(type) : NumberNetwork.text(whole ? "FromTo" : "AboveTo", write(from), write(to) + unit(type));
+		return whole && from == to ? write(from) : NumberNetwork.text(whole ? "FromTo" : "AboveTo", write(from), write(to));
 	}
 
 	private static String write(double value) {
