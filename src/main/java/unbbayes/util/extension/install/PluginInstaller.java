@@ -143,7 +143,7 @@ public final class PluginInstaller {
 	}
 
 	/** On Windows, a virus scanner can hold a file for a moment. What stays isn't taken for a plug-in, and goes another day. */
-	private static void deleteQuietly(Path folder) {
+	static void deleteQuietly(Path folder) {
 		if (!Files.exists(folder)) {
 			return;
 		}

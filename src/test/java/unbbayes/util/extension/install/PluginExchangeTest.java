@@ -1,0 +1,493 @@
+package unbbayes.util.extension.install;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.channels.FileChannel;
+import java.nio.file.FileSystemException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.java.plugin.registry.Version;
+import org.java.plugin.standard.StandardPluginLocation;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.util.extension.install.PluginExchange.Result;
+import unbbayes.util.extension.install.WaitingChange.Failure;
+
+/** What happens to the files at the start (#4067). */
+public class PluginExchangeTest {
+
+	@Rule
+	public TemporaryFolder root = new TemporaryFolder();
+
+	private Folder folder;
+
+	@Before
+	public void setUp() {
+		folder = new Folder(root.getRoot());
+	}
+
+	private static PluginList list() throws IOException {
+		return Folder.list("base, 1.0.0", "base, 2.0.0", "user, 1.0.0, base 1.0.0", "user, 2.0.0, base 2.0.0", "alone, 1.0.0", "alone, 2.0.0",
+				"new, 1.0.0, base 2.0.0");
+	}
+
+	private static String done(Result result) {
+		return Folder.names(result.getDone());
+	}
+
+	private static String notDone(Result result) {
+		return result.getNotDone().stream().map(each -> each + " " + each.getFailure()).sorted().collect(Collectors.joining(", "));
+	}
+
+	private List<String> inside(String name) {
+		String[] all = new File(folder.plugins, name).list();
+		return all == null ? Collections.<String>emptyList() : Stream.of(all).sorted().collect(Collectors.toList());
+	}
+
+	/** An update of two that need each other, one that is new, one that goes, and one that nobody needs. */
+	private void prepareAll() throws IOException {
+		folder.install(list(), "user 1.0.0", "alone 1.0.0");
+		Folder.unzip(folder.plugins, "by-hand", Folder.manifest("hand", "1.0.0", "5.0.0"));
+		WaitingChanges waiting = folder.add(list(), "base 2.0.0", "new 1.0.0", "alone 2.0.0");
+		waiting.remove(waiting.getSet().getCopy("by-hand/"));
+		waiting.save();
+	}
+
+	private static final String BEFORE = "alone 1.0.0, base 1.0.0, hand 1.0.0, user 1.0.0";
+	private static final String AFTER = "alone 2.0.0, base 2.0.0, new 1.0.0, user 2.0.0";
+	private static final String ALL = "alone 1.0.0 -> 2.0.0, base 1.0.0 -> 2.0.0, hand 1.0.0 -> removed, new -> 1.0.0, user 1.0.0 -> 2.0.0";
+
+	@Test
+	public void everythingAtOnce() throws Exception {
+		prepareAll();
+		assertEquals("nothing changes before the restart", BEFORE, folder.installed());
+		Result result = folder.restart();
+		assertEquals(ALL, done(result));
+		assertEquals("", notDone(result));
+		assertEquals(AFTER, folder.installed());
+		assertEquals("base 2.0.0", folder.files().get("base/code.txt"));
+		assertFalse(folder.files().containsKey("by-hand/code.txt"));
+		assertFalse("the old part has another folder name", folder.files().containsKey("part.base-1.0.0/plugin.xml"));
+		assertEquals("[]", inside(".arriving/ready").toString());
+		assertEquals("[ready]", inside(".arriving").toString());
+		assertEquals("the next start has nothing to do", "", done(folder.restart()));
+		assertEquals(AFTER, folder.installed());
+	}
+
+	/** The user can have saved a file in a folder that goes. Part 3b keeps it; until then, everything stays. */
+	@Test
+	public void nothingThatIsTakenOutIsDeleted() throws Exception {
+		folder.install(list(), "user 1.0.0");
+		Path mine = Files.write(folder.plugins.toPath().resolve("base/mine.net"), "my model".getBytes());
+		WaitingChanges waiting = folder.waiting();
+		waiting.remove(waiting.getSet().getCopy("base"));
+		waiting.save();
+		folder.restart();
+		assertFalse(Files.exists(mine));
+		assertEquals("", folder.installed());
+		String place = inside(".replaced").stream().filter(each -> each.startsWith("base-1.0.0-")).findFirst().get();
+		assertEquals("my model", new String(Files.readAllBytes(folder.plugins.toPath().resolve(".replaced/" + place + "/files/base/mine.net"))));
+		assertTrue("the note tells which files are the user's", inside(".replaced/" + place).contains("files.json"));
+	}
+
+	/** What the loader finds is exactly what is in place, before and after. */
+	@Test
+	public void theLoaderFindsOnlyWhatIsInPlace() throws Exception {
+		prepareAll();
+		for (int i = 0; i < 2; i++) {
+			for (File each : folder.plugins.listFiles()) {
+				assertEquals(each.getName(), !each.getName().startsWith("."), StandardPluginLocation.create(each) != null);
+			}
+			folder.restart();
+		}
+	}
+
+	// ---- the program is stopped in the middle
+
+	/** Not an exception that anything catches: the program is gone. */
+	private static final class Stopped extends Error {
+
+		private static final long serialVersionUID = 1L;
+	}
+
+	/** Stops the program before a step, or after it. */
+	private static final class StoppingDisk extends Disk {
+
+		private final int last;
+		private final boolean before;
+		private int steps;
+
+		StoppingDisk(int last, boolean before) {
+			this.last = last;
+			this.before = before;
+		}
+
+		private interface Step {
+			void run() throws IOException;
+		}
+
+		private void step(Step step) throws IOException {
+			steps++;
+			if (steps == last && before) {
+				throw new Stopped();
+			}
+			step.run();
+			if (steps == last) {
+				throw new Stopped();
+			}
+		}
+
+		@Override
+		void move(Path from, Path to) throws IOException {
+			step(() -> super.move(from, to));
+		}
+
+		@Override
+		void write(Path file, String text) throws IOException {
+			step(() -> super.write(file, text));
+		}
+
+		@Override
+		void delete(Path file) throws IOException {
+			step(() -> super.delete(file));
+		}
+
+		@Override
+		void flush(FileChannel file) {
+			// the power doesn't fail here
+		}
+	}
+
+	private static void copy(Path from, Path to) throws IOException {
+		try (Stream<Path> all = Files.walk(from)) {
+			for (Path each : all.collect(Collectors.toList())) {
+				Files.copy(each, to.resolve(from.relativize(each).toString()));
+			}
+		}
+	}
+
+	/** Every file of each plug-in, by the name of its folder without the version: so a half one shows. */
+	private static Map<String, String> byPlugin(Map<String, String> files) {
+		Map<String, String> all = new TreeMap<String, String>();
+		files.forEach((name, text) -> all.merge(name.replaceAll("^part\\.|[-/].*", ""), name + "=" + text + "\n", String::concat));
+		return all;
+	}
+
+	/**
+	 * Stops the exchange at each step. The next start finishes, and in between every plug-in that is in place as a whole is an old or a new
+	 * one. Then it stops the next start at each of its steps too.
+	 */
+	@Test
+	public void theProgramIsStoppedAtEachStep() throws Exception {
+		prepareAll();
+		Path original = root.getRoot().toPath().resolve("5");
+		Map<String, String> old = byPlugin(folder.files());
+		Folder finished = new Folder(new File(root.getRoot(), "finished"));
+		copyTo(original, finished);
+		StoppingDisk counter = new StoppingDisk(-1, false);
+		finished.restart(counter);
+		Map<String, String> now = byPlugin(finished.files());
+		assertEquals("4 groups; the moves of 5 plug-ins with 2 folders each, or 1; the notes, the journal and the list", true, counter.steps > 30);
+
+		int nextStarts = 0;
+		for (int step = 1; step <= counter.steps; step++) {
+			for (boolean before : new boolean[] { true, false }) {
+				Folder stopped = new Folder(new File(root.getRoot(), "stopped-" + step + before));
+				copyTo(original, stopped);
+				stop(stopped, new StoppingDisk(step, before));
+				// the next start is stopped too, at a step that moves on with the first one, so that all are met
+				Folder twice = new Folder(new File(root.getRoot(), "twice-" + step + before));
+				copyTo(stopped.plugins.getParentFile().toPath(), twice);
+				if (stop(twice, new StoppingDisk(1 + step % 7, before))) {
+					nextStarts++;
+				}
+				for (Folder each : new Folder[] { stopped, twice }) {
+					String where = "stopped " + (before ? "before" : "after") + " step " + step;
+					// a start that can only put the last one in order, because the new files are gone, shows what a user has then
+					Folder onlyOrder = new Folder(new File(root.getRoot(), "order-" + each.plugins.getParentFile().getParentFile().getName()));
+					copyTo(each.plugins.getParentFile().toPath(), onlyOrder);
+					onlyOrder.restart(new Disk() {
+						@Override
+						void flush(FileChannel file) {
+							// the power doesn't fail here
+						}
+
+						@Override
+						void move(Path from, Path to) throws IOException {
+							if (from.toString().contains(PluginInstaller.READY) || to.toString().contains(PluginExchange.REPLACED)) {
+								throw new FileSystemException(from.toString());
+							}
+							super.move(from, to);
+						}
+					});
+					byPlugin(onlyOrder.files()).forEach((name, files) -> assertTrue(where + ": " + name + " is half of one:\n" + files,
+							files.equals(old.get(name)) || files.equals(now.get(name))));
+					assertTrue(where + ": base and user belong together", onlyOrder.installed().contains("base 1.0.0, ")
+							&& onlyOrder.installed().contains("user 1.0.0") || onlyOrder.installed().contains("base 2.0.0, ")
+							&& onlyOrder.installed().contains("user 2.0.0"));
+
+					Result result = each.restart(new StoppingDisk(-1, false)); // doesn't stop
+					assertEquals(where, "", notDone(result));
+					assertEquals(where, now, byPlugin(each.files()));
+					assertEquals(where, AFTER, each.installed());
+					assertEquals(where, "", Folder.names(each.waiting().getChanges()));
+					assertFalse(where, new File(each.plugins, ".arriving/exchange.json").exists());
+				}
+			}
+		}
+		assertTrue("the next start was stopped too", nextStarts > counter.steps);
+	}
+
+	private static void copyTo(Path from, Folder to) throws IOException {
+		Files.createDirectories(to.plugins.getParentFile().getParentFile().toPath());
+		copy(from, to.plugins.getParentFile().toPath());
+	}
+
+	private static boolean stop(Folder folder, StoppingDisk disk) throws IOException {
+		try {
+			folder.restart(disk);
+			return false;
+		} catch (Stopped e) {
+			return true;
+		}
+	}
+
+	// ---- a file is in use
+
+	/** Refuses to move what is in one folder, as Windows does while a file in it is open. */
+	private static Disk inUse(String name) {
+		return new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				if (from.toString().replace('\\', '/').endsWith(name)) {
+					throw new FileSystemException(from.toString(), null, "used by another process");
+				}
+				super.move(from, to);
+			}
+		};
+	}
+
+	@Test
+	public void aFileIsInUse() throws Exception {
+		prepareAll();
+		// base has gone already when its second folder can't go
+		Result result = folder.restart(inUse("/plugins/part.base-1.0.0"));
+		assertEquals("alone 1.0.0 -> 2.0.0, hand 1.0.0 -> removed", done(result));
+		assertEquals("base 1.0.0 -> 2.0.0 IN_USE, new -> 1.0.0 NEEDS_ANOTHER, user 1.0.0 -> 2.0.0 IN_USE", notDone(result));
+		assertEquals("alone 2.0.0, base 1.0.0, user 1.0.0", folder.installed());
+		assertEquals("base 1.0.0", folder.files().get("base/code.txt"));
+		assertEquals("it can be told later too", Failure.IN_USE, folder.waiting().get("base").getFailure());
+
+		assertEquals("base 1.0.0 -> 2.0.0, new -> 1.0.0, user 1.0.0 -> 2.0.0", done(folder.restart()));
+		assertEquals(AFTER, folder.installed());
+	}
+
+	/** Each move fails once. The others go on, and the next start does the rest. */
+	@Test
+	public void eachMoveFails() throws Exception {
+		prepareAll();
+		Path original = root.getRoot().toPath().resolve("5");
+		boolean failed = true;
+		for (int i = 1; failed; i++) {
+			int bad = i;
+			int[] count = { 0 };
+			Folder one = new Folder(new File(root.getRoot(), "one-" + i));
+			copyTo(original, one);
+			Result result = one.restart(new Disk() {
+				@Override
+				void move(Path from, Path to) throws IOException {
+					if (++count[0] == bad) {
+						throw new FileSystemException(from.toString());
+					}
+					super.move(from, to);
+				}
+			});
+			failed = count[0] >= bad;
+			assertEquals("move " + i, 5, result.getDone().size() + result.getNotDone().size());
+			assertEquals("move " + i, !failed, result.getNotDone().isEmpty());
+			assertTrue("something else is done", result.getDone().size() > 0);
+			one.restart();
+			assertEquals("move " + i, AFTER, one.installed());
+		}
+	}
+
+	/** Not even the way back works. The rest isn't tried, and the next start puts it in order. */
+	@Test
+	public void theWayBackFailsToo() throws Exception {
+		prepareAll();
+		int[] count = { 0 };
+		Result result = folder.restart(new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				if (++count[0] > 1) {
+					throw new FileSystemException(from.toString());
+				}
+				super.move(from, to);
+			}
+		});
+		assertEquals("", done(result));
+		assertEquals(5, result.getNotDone().size());
+		assertTrue(new File(folder.plugins, ".arriving/exchange.json").exists());
+		folder.waiting().save(); // the window saves in between, and must not delete what the order needs
+		assertEquals("still in use", 5, folder.restart(new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				throw new FileSystemException(from.toString());
+			}
+		}).getNotDone().size());
+		assertEquals(ALL, done(folder.restart()));
+		assertEquals(AFTER, folder.installed());
+	}
+
+	/** Windows itself refuses to move a folder with an open file. */
+	@Test
+	public void anOpenFileOnWindows() throws Exception {
+		Assume.assumeTrue("only Windows refuses it", System.getProperty("os.name").startsWith("Windows"));
+		prepareAll();
+		try (InputStream open = new FileInputStream(new File(folder.plugins, "part.base-1.0.0/lib/code.txt"))) {
+			Result result = folder.restart();
+			assertNotNull(open);
+			assertEquals("base 1.0.0 -> 2.0.0 IN_USE, new -> 1.0.0 NEEDS_ANOTHER, user 1.0.0 -> 2.0.0 IN_USE", notDone(result));
+			assertEquals("alone 2.0.0, base 1.0.0, user 1.0.0", folder.installed());
+			assertEquals("base 1.0.0", folder.files().get("base/code.txt"));
+		}
+		assertEquals("base 1.0.0 -> 2.0.0, new -> 1.0.0, user 1.0.0 -> 2.0.0", done(folder.restart()));
+		assertEquals(AFTER, folder.installed());
+	}
+
+	// ---- something isn't as it was
+
+	@Test
+	public void whatWasDownloadedWasChanged() throws Exception {
+		prepareAll();
+		Files.write(folder.plugins.toPath().resolve(".arriving/ready/base-2.0.0/files/base/code.txt"), "something else".getBytes());
+		Files.write(folder.plugins.toPath().resolve(".arriving/ready/alone-2.0.0/files/alone/more.txt"), "added".getBytes());
+		Result result = folder.restart();
+		assertEquals("hand 1.0.0 -> removed", done(result));
+		assertEquals("alone 1.0.0 -> 2.0.0 NOT_READY, base 1.0.0 -> 2.0.0 NOT_READY, new -> 1.0.0 NEEDS_ANOTHER, user 1.0.0 -> 2.0.0 NEEDS_ANOTHER",
+				notDone(result));
+		assertEquals("alone 1.0.0, base 1.0.0, user 1.0.0", folder.installed());
+	}
+
+	/** The user started an older UnBBayes, which can't use what a newer one got ready. */
+	@Test
+	public void anotherUnBBayes() throws Exception {
+		prepareAll();
+		Result result = PluginExchange.run(folder.plugins, folder.others(), Version.parse("4.60.0"), true, new Disk());
+		assertEquals("hand 1.0.0 -> removed", done(result));
+		assertTrue(notDone(result), notDone(result).startsWith("alone 1.0.0 -> 2.0.0 OTHER_UNBBAYES, base 1.0.0 -> 2.0.0 OTHER_UNBBAYES"));
+	}
+
+	/** Somebody deleted base in the meantime. What needs it isn't installed, and the rest is. */
+	@Test
+	public void whatItNeedsIsGone() throws Exception {
+		folder.install(list(), "base 1.0.0");
+		folder.add(list(), "user 1.0.0", "alone 1.0.0");
+		Files.move(folder.plugins.toPath().resolve("base"), root.getRoot().toPath().resolve("elsewhere"));
+		Result result = folder.restart();
+		assertEquals("alone -> 1.0.0", done(result));
+		assertEquals("user -> 1.0.0 NEEDS_ANOTHER", notDone(result));
+	}
+
+	/** Another plug-in has a folder with the same name. It isn't touched. */
+	@Test
+	public void theNameOfTheFolderIsTaken() throws Exception {
+		Folder.unzip(folder.plugins, "alone", Folder.manifest("something", "1.0.0", "5.0.0"));
+		folder.install(list(), "alone 1.0.0");
+		assertEquals("alone 1.0.0, something 1.0.0", folder.installed());
+		assertEquals("alone 1.0.0", folder.files().get("alone-2/code.txt"));
+		folder.install(list(), "alone 2.0.0");
+		assertEquals("alone 2.0.0, something 1.0.0", folder.installed());
+		assertEquals("alone 2.0.0", folder.files().get("alone-2/code.txt"));
+	}
+
+	/** Somebody unzipped another version over an installed one. It counts as added by hand, and isn't replaced. */
+	@Test
+	public void anotherVersionWasUnzippedOverIt() throws Exception {
+		folder.install(list(), "alone 1.0.0");
+		Folder.unzip(folder.plugins, "alone", Folder.manifest("alone", "1.5.0", "5.0.0"));
+		Folder.unzip(folder.plugins, "part.alone-1.0.0", Folder.manifest("part.alone", "1.5.0", "5.0.0"));
+		folder.install(list(), "alone 2.0.0");
+		assertEquals("alone 1.5.0, alone 2.0.0, part.alone 1.5.0", folder.installed());
+	}
+
+	@Test
+	public void aZipThatWasAddedByHand() throws Exception {
+		Files.createDirectories(folder.plugins.toPath());
+		Files.write(folder.plugins.toPath().resolve("hand.zip"), Zips.zip("plugin.xml", Folder.manifest("hand", "1.0.0", "5.0.0")));
+		Files.write(folder.plugins.toPath().resolve("notes.txt"), "mine".getBytes());
+		WaitingChanges waiting = folder.waiting();
+		assertEquals("hand 1.0.0", folder.installed());
+		waiting.remove(waiting.getSet().getCopy("hand.zip/"));
+		waiting.save();
+		assertEquals("hand 1.0.0 -> removed", done(folder.restart()));
+		assertEquals("[notes.txt]", folder.files().keySet().toString());
+	}
+
+	@Test
+	public void theJournalPointsOutside() throws Exception {
+		prepareAll();
+		Path file = folder.plugins.toPath().resolve(".arriving/exchange.json");
+		Path outside = Files.write(root.getRoot().toPath().resolve("outside.txt"), new byte[1]);
+		Files.write(file, "{\"format\": 1, \"done\": false, \"changes\": [], \"moves\": [[\"moved.txt\", \"../../outside.txt\"]]}".getBytes());
+		assertEquals(5, folder.restart().getNotDone().size());
+		assertTrue(Files.exists(outside));
+		assertEquals(BEFORE, folder.installed());
+	}
+
+	@Test
+	public void nothingWaits() throws Exception {
+		assertEquals("", done(folder.restart()));
+		assertFalse("no folder is made", folder.plugins.exists());
+	}
+
+	/** What is there is written down as the user sees it after the restart. */
+	@Test
+	public void fromAndTo() throws Exception {
+		prepareAll();
+		for (WaitingChange each : folder.restart().getDone()) {
+			if (each.getName().equals("base")) {
+				assertEquals("1.0.0", each.getFrom());
+				assertEquals("2.0.0", each.getTo());
+			} else if (each.getName().equals("new")) {
+				assertNull(each.getFrom());
+			} else if (each.getName().equals("hand")) {
+				assertNull(each.getTo());
+			}
+		}
+	}
+
+	@Test
+	public void aNewerFormatOfWhatWaits() throws Exception {
+		prepareAll();
+		Path file = folder.plugins.toPath().resolve(".arriving/changes.json");
+		Files.write(file, "{\"format\": 2}".getBytes());
+		try {
+			folder.restart();
+			fail("read");
+		} catch (IOException e) {
+			assertEquals(BEFORE, folder.installed());
+			assertTrue("it is left for the UnBBayes that wrote it", Files.exists(file));
+		}
+	}
+}

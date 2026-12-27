@@ -1,0 +1,180 @@
+package unbbayes.util.extension.install;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.java.plugin.registry.Version;
+
+import com.sun.net.httpserver.HttpServer;
+
+/** A folder for plug-ins, for the tests of what waits for the restart. */
+final class Folder {
+
+	static final Version CORE = Version.parse("5.0.0");
+	private static final Map<String, byte[]> SERVED = new ConcurrentHashMap<String, byte[]>();
+	private static final String ADDRESS;
+
+	static {
+		try {
+			HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+			server.createContext("/", exchange -> {
+				byte[] zip = SERVED.get(exchange.getRequestURI().getPath());
+				exchange.sendResponseHeaders(200, zip.length);
+				exchange.getResponseBody().write(zip);
+				exchange.close();
+			});
+			server.setExecutor(Executors.newCachedThreadPool(work -> {
+				Thread thread = new Thread(work);
+				thread.setDaemon(true);
+				return thread;
+			}));
+			server.start();
+			ADDRESS = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+		} catch (IOException e) {
+			throw new ExceptionInInitializerError(e);
+		}
+	}
+
+	final File plugins;
+	/** what came with UnBBayes */
+	final File program;
+
+	Folder(File root) {
+		plugins = new File(root, "5/plugins");
+		program = new File(root, "program/plugins");
+	}
+
+	/** @param needs an id and a version for each plug-in that it needs, such as <code>base 2.0.0</code> */
+	static String manifest(String id, String version, String core, String... needs) {
+		StringBuilder requires = new StringBuilder("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"" + core + "\"/>");
+		for (String need : needs) {
+			requires.append("<import plugin-id=\"" + need.split(" ")[0] + "\" plugin-version=\"" + need.split(" ")[1] + "\"/>");
+		}
+		return "<?xml version=\"1.0\" ?><!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
+				+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\"><plugin id=\"" + id + "\" version=\"" + version + "\"><requires>" + requires
+				+ "</requires></plugin>";
+	}
+
+	/** Puts a folder there as a user does who unzips a plug-in, or as the download of UnBBayes has it. */
+	static void unzip(File plugins, String folder, String manifest) throws IOException {
+		Path to = Files.createDirectories(plugins.toPath().resolve(folder));
+		Files.write(to.resolve("plugin.xml"), manifest.getBytes(StandardCharsets.UTF_8));
+		Files.write(to.resolve("code.txt"), manifest.substring(manifest.indexOf("<plugin ")).getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * One published version. Its ZIP has two folders, <code>NAME</code>, which is the same for each version, and <code>part.NAME-VERSION</code>.
+	 */
+	static byte[] zip(String name, String version, String... needs) throws IOException {
+		String part = "part." + name + "-" + version;
+		return Zips.zip(name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt", name + " " + version,
+				part + "/plugin.xml", manifest("part." + name, version, "5.0.0", name + " " + version), part + "/lib/code.txt", version);
+	}
+
+	private static String inList(String name, String version, String... needs) throws IOException {
+		String need = Stream.of(needs).map(each -> "'" + each.split(" ")[0] + "': " + Zips.from(each.split(" ")[1])).collect(Collectors.joining(", "));
+		String path = "v1/" + name + "-" + version + ".zip";
+		SERVED.put("/" + path, zip(name, version, needs));
+		return Zips.version(version, "5.0.0", "'" + name + "': '" + version + "', 'part." + name + "': '" + version + "'", need,
+				ADDRESS + path, zip(name, version, needs));
+	}
+
+	/** @param releases a name, a version and what it needs, with commas between: <code>user, 2.0.0, base 2.0.0</code> */
+	static PluginList list(String... releases) throws IOException {
+		Map<String, List<String>> all = new TreeMap<String, List<String>>();
+		for (String each : releases) {
+			String[] parts = each.split(", ");
+			all.computeIfAbsent(parts[0], name -> new ArrayList<String>())
+					.add(inList(parts[0], parts[1], Arrays.copyOfRange(parts, 2, parts.length)));
+		}
+		return PluginList.read(Zips.list(all.entrySet().stream().map(each -> "'" + each.getKey() + "': {'versions': [" + String.join(", ", each.getValue()) + "]}")
+				.collect(Collectors.joining(", "))));
+	}
+
+	static PluginRelease release(PluginList list, String nameAndVersion) {
+		String[] parts = nameAndVersion.split(" ");
+		return list.getReleases(parts[0]).stream().filter(each -> each.getVersion().equals(parts[1])).findFirst().get();
+	}
+
+	/** Gets a release ready with the real code, from a server on this computer. */
+	void prepare(PluginRelease release) throws IOException {
+		new PluginInstaller(plugins, new PluginDownload(ADDRESS, ADDRESS), new PluginUnpacker()).prepare(release, null);
+	}
+
+	List<PluginCopy> others() throws IOException {
+		return PluginCopy.readOtherFolder(program);
+	}
+
+	WaitingChanges waiting() throws IOException {
+		return new WaitingChanges(plugins, others(), CORE);
+	}
+
+	/** Adds an update or an installation with all that it brings, ready for the restart. */
+	WaitingChanges add(PluginList list, String... wanted) throws IOException {
+		WaitingChanges waiting = waiting();
+		List<PluginRelease> releases = Stream.of(wanted).map(each -> release(list, each)).collect(Collectors.toList());
+		waiting.add(UpdatePlan.of(releases, waiting.getInstalled(), list, CORE));
+		for (WaitingChange each : waiting.getChanges()) {
+			if (each.getRelease() != null) {
+				prepare(each.getRelease());
+			}
+		}
+		waiting.save();
+		return waiting;
+	}
+
+	PluginExchange.Result restart() throws IOException {
+		return restart(new Disk());
+	}
+
+	PluginExchange.Result restart(Disk disk) throws IOException {
+		return PluginExchange.run(plugins, others(), CORE, true, disk);
+	}
+
+	/** Installs something at once. */
+	void install(PluginList list, String... wanted) throws IOException {
+		add(list, wanted);
+		restart();
+	}
+
+	/** @return the copies in the user's folder, as <code>base 2.0.0</code> */
+	String installed() throws IOException {
+		return names(PluginCopy.readUserFolder(plugins));
+	}
+
+	static String names(Collection<?> all) {
+		return all.stream().map(String::valueOf).sorted().collect(Collectors.joining(", "));
+	}
+
+	/** @return each file that the loader would find, with what is in it: everything outside the folders of this package */
+	Map<String, String> files() throws IOException {
+		if (!plugins.isDirectory()) {
+			return Collections.emptyMap();
+		}
+		Map<String, String> files = new TreeMap<String, String>();
+		try (Stream<Path> all = Files.walk(plugins.toPath())) {
+			for (Path each : all.filter(Files::isRegularFile).collect(Collectors.toList())) {
+				String name = plugins.toPath().relativize(each).toString().replace('\\', '/');
+				if (!name.startsWith(".")) {
+					files.put(name, new String(Files.readAllBytes(each), StandardCharsets.UTF_8));
+				}
+			}
+		}
+		return files;
+	}
+}
