@@ -70,6 +70,17 @@ files = [
   "modules/unbbayes.gui.mebn.ontology.protege/src/test/java/unbbayes/prs/mebn/ontology/protege/ProtegeBundleLauncherNewerJavaTest.java",
 ]
 
+[log4j1]
+# Poms that can still bring log4j 1.x (#1382).
+files = [
+  # Protégé 4.1 loads log4j 1.2.16 as a bundle. Goes with Protégé 4.1 (#1436).
+  "modules/unbbayes.gui.mebn.ontology.protege/pom.xml",
+  # HermiT's and Pellet's old SLF4J binding. Changes after MEBN 1.26.0 is released.
+  "modules/unbbayes.prs.mebn.softprwol/pom.xml",
+  # Not in modules/pom.xml: it doesn't compile, and pomcPlugin replaces it.
+  "modules/unbbayes.pomc/generationOfPOPlugin/pom.xml",
+]
+
 [plugin_imports]
 # Plug-ins whose plugin.xml doesn't say which core they need yet (#3167). Each one changes its import, and leaves this
 # list, with its next version. Don't add one: a new plug-in follows the rule. Empty before Core 5.0's cut (#1438).
