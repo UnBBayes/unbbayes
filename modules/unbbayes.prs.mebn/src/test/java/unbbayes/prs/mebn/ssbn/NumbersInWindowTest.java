@@ -32,6 +32,7 @@ import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -310,5 +311,51 @@ public class NumbersInWindowTest extends NumberTestModel {
 			controller.propagate();
 			signsAreRight();
 		});
+	}
+
+	/** The window shows the message of the exception, so it must be the sentence alone, without the names of classes. */
+	@Test
+	public void impossibleFindingsAreRefusedWithOneSentence() throws Exception {
+		type("Room", "R1");
+		MFragOf rooms = mfrag("Room_MFrag", "r:Room");
+		ResidentNode source = rooms.states("Cooling", Arrays.asList("works", "broken"), "r");
+		source.setTableFunction("lpd2 { works: 0.9, broken: 0.1 }");
+		for (String name : new String[] {"Inside", "Outside"}) {
+			ResidentNode number = rooms.number(name, "Real", "r");
+			number.setTableFunction("lpd2 case { Cooling(r) = works -> uniform(10, 20); else -> uniform(30, 40) }");
+			rooms.edge(source, number);
+		}
+		find("Inside", "15", "R1"); // only if it works
+		find("Outside", "35", "R1"); // only if it is broken
+		String refusal = refusal("Cooling");
+		assertTrue(refusal, refusal.startsWith("The observed values of the nodes with the same parents as "));
+		assertFalse(refusal, refusal.contains("Exception"));
+	}
+
+	@Test
+	public void aTableThatIsTooLargeIsRefusedWithOneSentence() throws Exception {
+		type("Room", "R1");
+		type("Sensor", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8");
+		mfrag("Sensor_MFrag", "s:Sensor").number("Reading", "Real", "s").setTableFunction("lpd2 normal(20, 5)");
+		MFragOf rooms = mfrag("Room_MFrag", "r:Room", "s:Sensor");
+		rooms.number("Average", "Real", "r").setTableFunction("lpd2 normal(mean: mean { s : Reading(s) }, sd: 2)");
+		rooms.input("Reading", "s");
+		String refusal = refusal("Average");
+		assertTrue(refusal, refusal.contains("Average"));
+		assertFalse(refusal, refusal.contains("Exception"));
+	}
+
+	private String refusal(String node) throws Exception {
+		String[] said = new String[1];
+		onEventThread(() -> {
+			try {
+				askInWindow(node);
+			} catch (MEBNException e) {
+				assertNotNull("the exception itself isn't lost", e.getCause());
+				said[0] = e.getMessage();
+			}
+		});
+		assertNotNull("refused", said[0]);
+		return said[0];
 	}
 }

@@ -378,9 +378,16 @@ public class ModelController {
 			} catch (unbbayes.prs.mebn.ssbn.NumberNotAnsweredException e) {
 				throw e; // its message is for the user
 			} catch (Exception e) {
-				throw new MEBNException(e);
+				throw new MEBNException(sentenceOf(e), e);
 			}
 		}
+	}
+
+	/** @return the text that somebody wrote: an exception that only wraps another one has that one's class name and text as its own */
+	private static String sentenceOf(Throwable e) {
+		Throwable cause = e.getCause();
+		boolean onlyWraps = cause != null && (e.getMessage() == null || e.getMessage().equals(cause.toString()));
+		return onlyWraps ? sentenceOf(cause) : e.getMessage() == null ? e.toString() : e.getMessage();
 	}
 
 	/** @return a service with this controller's polymorphism and soft evidence settings */

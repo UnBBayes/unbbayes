@@ -59,7 +59,7 @@ import unbbayes.util.ResourceController;
  */
 public final class NumberNetwork {
 
-	/** between the name of a number and the number of a helper node; no node of a model can have it in its name */
+	/** between the name of a number and the number of a helper node; {@link #helper} takes the next number if a node of the model has that name */
 	private static final String HELPER = "__limits";
 	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 
