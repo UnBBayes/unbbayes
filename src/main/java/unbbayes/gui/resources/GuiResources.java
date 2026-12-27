@@ -1076,6 +1076,13 @@ public class GuiResources extends ListResourceBundle {
 		{"pluginDependencyLogDependencies", "Unsolved dependencies: "},
 		{"pluginDependencyLogPleaseCheck", "Please, add these dependencies into your plugins folder."},
 		// #2377: one-time notice for plug-ins whose prerequisite is missing
+		// plug-ins made for another major version (#2395)
+		{"pluginRefusedHeader", "These plug-ins do not work with this version of UnBBayes:"},
+		{"pluginRefusedMadeFor", "made for UnBBayes {0}."},
+		{"pluginRefusedNewer", "made for UnBBayes {0}, which is newer. Update UnBBayes."},
+		{"pluginRefusedNeeds", "needs {0}, which does not work either."},
+		{"pluginRefusedUsed", "Version {0} is used instead."},
+		{"pluginRefusedAdvice", "Install a newer version of them, made for this UnBBayes. Everything else works as usual."},
 		{"pluginProblemsTitle", "Some plug-ins could not be loaded"},
 		{"pluginProblemsHeader", "These plug-ins are in the plugins folder but cannot be used:"},
 		{"pluginProblemsAdvice", "Download the ZIP of each missing plug-in from the same release page and unzip it into the plugins folder, then restart UnBBayes. This notice is shown once per session."},
@@ -1096,6 +1103,11 @@ public class GuiResources extends ListResourceBundle {
 		
 		{"evaluationUnsampledTargetStates", "Never sampled: {0}. Raise the sample size."},
 		{"evaluationUnsampledTargetStatesToolTip", "These target states did not occur in any trial: their confusion matrix columns are zeros instead of estimates, the PCC is too low and the error cannot be estimated."},
+		// below the PCC: target states with probability 0, which don't count in it (#3846)
+		{"evaluationImpossibleTargetStates", "Target states that can''t happen: {0}. Left out of the PCC."},
+		{"evaluationImpossibleTargetStatesToolTip", "Their probability is 0, given the conditions if there are any. Their rows and columns in the confusion matrix are zeros, and each PCC is the average over the other states."},
+		// {0} of the two lines when there are more than 5 states: the first 5, and how many more
+		{"evaluationStatesAndMore", "{0} and {1} more"},
 		
 		// Evaluation dialog, unbbayes.evaluation.gui.EvaluationPane and its controller (#74)
 		{"evaluationTitle", "Evaluation"},

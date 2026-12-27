@@ -555,6 +555,9 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 		// iterate on a new/cloned list, because original list of nodes can be modified in the iteration
 		for (ProbabilisticNode oldNode : new ArrayList<ProbabilisticNode>((List)net.getNodes())) {	
 			SSBNNode ssbnNode = ssbnNodeMap.get(oldNode);
+			if (ssbnNode == null) {
+				continue;	// a node that MEBN added to the network, such as one for a searched link (#4183): it stays a chance node
+			}
 			Node newNode = null;
 			PotentialTable utilityTableToFill = null;
 			if (ssbnNode.getResident() instanceof MultiEntityDecisionNode) {

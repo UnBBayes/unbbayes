@@ -89,7 +89,7 @@ Uma condição também pode perguntar algo que é verdadeiro ou falso, como `¬ 
 - **Valores possíveis demais.** A tabela de um nó que lê a ligação dobra a cada aeroporto. Com 8 GB de memória, 16 aeroportos funcionam; com
   mais, o MEBN para na hora e diz qual seria o tamanho da tabela.
 - **Um círculo.** Se os valores possíveis da ligação fizessem um nó depender de si mesmo, o MEBN para e diz qual é a ligação.
-- O **MEDG** (modelos de decisão) ainda dá a resposta antiga, sem mensagem
-  ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
+- O **MEDG** (modelos de decisão) também usa a tabela da ligação e mostra a mesma mensagem. O MEDG 0.1.3 e os anteriores param com um erro se uma
+  condição precisa procurar essa ligação, como todos os voos para um aeroporto ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
 - **Dois algoritmos antigos** param e dizem qual é a ligação: o *Bayes-Ball Algorithm*, que você pode escolher nas opções do MEBN, e o `ExplosiveSSBNGenerator`, que só programas podem usar.
   O *Bayes-Ball Algorithm* também pode dar uma resposta errada com todas as ligações conhecidas. Um alerta avisa em cada resposta ([#4204](https://github.com/UnBBayes/unbbayes/issues/4204)). Use o *Algoritmo Padrão*.
