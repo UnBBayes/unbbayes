@@ -274,8 +274,8 @@ Bayesian network.
    **ST0** and **T0**. After a few seconds the SSBN appears, with no warning about the sampling, and **DangerToSelf__ST0_T0** is
    close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.75%, Low 4.76%, Medium 7.04%, Un 74.45%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.75%, Low 4.76%, Medium 7.04%, Un 74.45%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|

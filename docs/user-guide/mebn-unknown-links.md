@@ -91,4 +91,5 @@ A condition can also ask for something that is true or false, such as `¬ isClos
 - **A circle.** If the link's possible values would make a node depend on itself, MEBN stops and names the link.
 - **MEDG** (decision models) still gives the old answer, without a message
   ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
-- **Two older algorithms**, `BayesBallSSBNGenerator` and `ExplosiveSSBNGenerator`, which only programs can use, stop and name the link.
+- **Two older algorithms** stop and name the link: *Bayes-Ball Algorithm*, which you can choose in the MEBN options, and `ExplosiveSSBNGenerator`, which only programs can use.
+  *Bayes-Ball Algorithm* can also give a wrong answer when all links are known. A warning says so with each answer ([#4204](https://github.com/UnBBayes/unbbayes/issues/4204)). Use the *Default Algorithm*.

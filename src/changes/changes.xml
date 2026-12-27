@@ -9,6 +9,54 @@
 	<body>
 	
 		<release version="4.55.0" date="unreleased" description="Changes after 4.54.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3946">
+				Plug-in MEBN 1.26.0: Saving a model no longer mixes up variables of the same name in two MFrags, which happened with some rare pairs of MFrag names. (3946)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3264">
+				Plug-in MEBN 1.26.0: An entity's instance keeps the name you typed after saving and opening: 9 came back as _9, and 9 and _9 became one instance. (3264)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3498">
+				Plug-in MEBN 1.26.0: Loading a knowledge base no longer loses the observations about entities whose name is a number or has a space, an accent or a sign. (3498)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3865">
+				Plug-in MEBN 1.26.0: Saving a knowledge base on a full disk no longer empties the old .plm file, and the user gets a message. (3865)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3873">
+				Plug-in MEBN 1.26.0: The classic editor refuses a second finding for the same node and entities, instead of using only one of the two without a message. (3873)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: Scripts of numbers in LPD 2 are checked by the core's rules, whatever is observed. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: A number can be a finding, also in a .plm file. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: Questions work in a model with numbers; each answer says whether it is exact or approximate. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4170">
+				Plug-in MEBN 1.26.0: Possible findings are no longer refused as impossible when a node with a finding loses a parent that the question doesn't need. (4170)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4173">
+				Plug-in MEBN 1.26.0: Questions about a link that nobody observed use the link's table and all findings; earlier versions gave wrong answers without a message. A message names the unknown links. (4173)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4183">
+				Plug-in MEBN 1.26.0: A condition that searches for entities counts those whose link nobody knows, each with its probability, instead of leaving them out without a message. (4183)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4183">
+				Plug-in MEBN 1.26.0: A question asked again after a finding changed could use an earlier table, if the same parents stood for other variables (old table language). (4183)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4199">
+				Plug-in MEBN 1.26.0: A question about a later time step could leave out parents of the steps before, and the answer was wrong without a message. (4199)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2595">
+				Plug-in MEBN 1.26.0: A node can be made a number in the current editor, which also shows the answers about numbers. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2595">
+				Plug-in MEBN 1.26.0: A state that a number refuses leaves no name behind in the model. (2595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4204">
+				Plug-in MEBN 1.26.0: Each answer of the Bayes-Ball Algorithm comes with a warning, because it can miss a finding or a parent. Some of its wrong answers in models with time steps are repaired. (4204)
+			</action>
 		</release>
 
 		<release version="4.54.0" date="2026-12-26" description="Changes after 4.53.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

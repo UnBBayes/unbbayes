@@ -201,7 +201,7 @@ diminui os passos sem avisar. Só contam os números que **ninguém observou**
   números é salvo como antes.
 - **Abra o arquivo `.ubf`, não o `.owl` ao lado dele.** Só o `.owl` não tem o tipo; uma mensagem diz quais são os nós.
 - **O PR-OWL 2 ainda não guarda números.** A gravação para antes de escrever qualquer coisa.
-- **Só o *Default Algorithm* responde perguntas sobre um modelo assim.** O Noisy-MAX, a amostragem de Gibbs e os outros recusam e dizem qual
+- **Só o *Algoritmo Padrão* responde perguntas sobre um modelo assim.** O Noisy-MAX, a amostragem de Gibbs e os outros recusam e dizem qual
   é o nó.
 
 ## Em um programa
