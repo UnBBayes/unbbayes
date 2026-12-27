@@ -3,6 +3,7 @@ package unbbayes.util.extension.bn.inference;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 
 /**
  * This is a interface which every inference algorithm should implement.
@@ -65,6 +66,26 @@ public interface IInferenceAlgorithm {
 	 * @return true for new probabilities; false, unless an algorithm overrides this, for likelihoods
 	 */
 	public default boolean takesNewProbabilities() {
+		return false;
+	}
+	
+	/**
+	 * The new probabilities that were given for a node, as they were entered. Once they are propagated, the network holds only
+	 * likelihoods that followed from them, so the window asks for them here before another algorithm calculates (#4295).
+	 * An algorithm that overrides {@link #takesNewProbabilities()} has to override this too.
+	 * @param node a node that the algorithm added to the network for uncertain evidence, or the node with the evidence if it adds none
+	 * @return the probability of each state; null if the evidence is a likelihood, or there is none
+	 */
+	public default float[] getNewProbabilities(INode node) {
+		return null;
+	}
+	
+	/**
+	 * Whether {@link #propagate()} changes the user's network for good, for example deletes nodes with a finding. The window then
+	 * enters the evidence when somebody chooses this algorithm, but leaves the propagation to the user (#4295).
+	 * @return true if so; false if it only calculates, or puts everything back
+	 */
+	public default boolean propagationChangesNetwork() {
 		return false;
 	}
 	

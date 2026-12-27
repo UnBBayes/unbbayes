@@ -3682,6 +3682,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @return the new probabilities that were given, for each state of the node, and of its conditions if it has any; null if the
 	 *         evidence is a likelihood, or no such evidence
 	 */
+	@Override
 	public float[] getNewProbabilities(INode node) {
 		if (!getVirtualNodesToCliquesAndSeparatorsMap().containsKey(node)) {
 			return newProbabilities.containsKey(node) ? newProbabilities.get(node).clone() : null;
