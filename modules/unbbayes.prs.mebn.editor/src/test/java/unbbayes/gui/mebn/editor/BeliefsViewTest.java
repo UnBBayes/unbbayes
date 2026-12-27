@@ -304,7 +304,7 @@ public class BeliefsViewTest {
 			assertEquals("Answer", beliefs().getPanel().getTitle());
 			assertSame(answer().getAsked(), beliefs().getNodeList().getSelectedNode());
 			assertEquals("40 nodes, 69 arcs, and 19 of the 36 observations in the knowledge base.", status());
-			assertEquals("about the zone of ST0 (#4173)", "2 warnings while building this network", text("beliefsWarnings"));
+			assertEquals("about the zone of ST0 (#4173)", "1 warning while building this network", text("beliefsWarnings"));
 			assertNull(text("beliefsRefused"));
 			assertEquals("19", text("evidenceCount"));
 			assertEquals("CloakMode(ST1), false", rows("evidence").get(0));

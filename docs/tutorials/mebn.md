@@ -279,7 +279,7 @@ Bayesian network.
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.73 % | 74.43 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.45 % | 74.43 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8

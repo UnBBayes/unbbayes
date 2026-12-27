@@ -291,7 +291,7 @@ rede bayesiana.
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87,62 % | 87,50 % | não |
 | OR(a) | Parent__A = Yes | 50,00 % | 50,00 % | não |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,73 % | 74,43 % | não |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,45 % | 74,43 % | não |
 
 *Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco; uma execução
 sem alerta fica a no máximo **2 pontos percentuais** do valor exato. Em 20 execuções a maior diferença foi 0,8
