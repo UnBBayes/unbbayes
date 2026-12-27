@@ -184,7 +184,7 @@
     0.33333334,
     0.3333333
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "Z0",
     "Z1",
@@ -199,7 +199,7 @@
     0.33333334,
     0.33333328
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "Z0",
     "Z1",
@@ -216,7 +216,7 @@
     0.18165897,
     0.100273944
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",
@@ -235,7 +235,7 @@
     0.18165897,
     0.10027395
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",
@@ -255,7 +255,7 @@
     0.5,
     0.3
    ],
-   "ssbnNodes": 37,
+   "ssbnNodes": 25,
    "states": [
     "High",
     "Low",
@@ -273,7 +273,7 @@
     0.3988153,
     0.2780847
    ],
-   "ssbnNodes": 45,
+   "ssbnNodes": 26,
    "states": [
     "High",
     "Low",
@@ -288,7 +288,7 @@
     0.39495417,
     0.5770134
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "BlackHoleBoundary",
     "DeepSpace",
@@ -303,7 +303,7 @@
     0.3949542,
     0.5770134
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "BlackHoleBoundary",
     "DeepSpace",
@@ -320,7 +320,7 @@
     0.19813183,
     0.098452225
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",
@@ -339,7 +339,7 @@
     0.19813183,
     0.09845222
    ],
-   "ssbnNodes": 25,
+   "ssbnNodes": 19,
    "states": [
     "C0",
     "C1",

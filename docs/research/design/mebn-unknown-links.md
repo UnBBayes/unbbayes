@@ -166,6 +166,7 @@ A throwaway version has the first part of the design: the real node for a condit
 **A second error came up: possible findings were called impossible.** In StarTrek_Simple_TwoSTs, pruning takes the parent `ZoneNature(Z0)` away from the observed `ZoneEShips(Z0) = C1`. The script then
 uses its last `else`, where C1 has the probability 0. 14 questions stopped for this reason before the repair, and 8 more with it. Now an observed node that loses a parent no longer counts, because nothing about the question depends on it. All 22 questions
 give the same answer as without pruning, and three questions of StarTrek_Laxmi have an answer again.
+StarTrek_Laxmi isn't quite the same case: its findings do contradict each other. Without pruning, the three questions are still refused as impossible. With pruning, the contradiction is in the part that was taken away.
 
 ## 6. How it will be tested
 
@@ -242,7 +243,7 @@ If a script fails and MEBN can't tell whether the combination is possible, the q
 | 20 | about 2 × 10²⁶ | about 7 × 10⁹: too large | 60 |
 
 **For 20 flights the table itself must be split.** MEBN can do that already for scripts in the old language that only ask *any*, *all* or *how many*: a chain of small tables, one for each parent. The helpers become the parents in that chain. *At least one leads there* is split in the same way.
-These chains come with this repair. If they take more than a day on top, they move to [#4188](https://github.com/UnBBayes/unbbayes/issues/4188), in MEBN 1.27.0, and 20 flights get the warning until then.
+These chains didn't come with this repair. They moved to [#4188](https://github.com/UnBBayes/unbbayes/issues/4188), in MEBN 1.27.0, and 20 flights get the warning until then.
 
 | StarTrek | Plain way | Largest table with helpers |
 |---|---:|---:|
@@ -309,3 +310,36 @@ The Research lead and the Uber TL agreed to all three.
 - **D6. Helpers instead of the plain way,** from the first flight on, so that there is only one way to test.
 - **D7. One helper for each parent,** so that a script that counts doesn't count one object twice.
 - **D8. A flight without a known destination counts wherever it could be,** also in models that list only their known links.
+
+### What was built
+
+**The design held, with these additions:**
+
+- **If the network with helpers is too large, MEBN builds it again without the search,** as before the repair, and the warning names what was left out. The same happens if the memory runs out. A cell of the network counts as 48 bytes of memory in this check, because of what the junction tree keeps beside it.
+- **A condition that finds an entity never stops the question.** `IsMemberOf(person, a)` searches for `person`: who isn't observed as a member isn't found. A condition that only tests what others found must be observed, else the question stops with the name of the finding.
+  A condition about the node's own arguments counts as false, and the default distribution holds, as always in MEBN.
+- **A link that the node's own cases already count isn't searched again.** Otherwise it would count twice.
+- **Helper nodes aren't listed** in the answer, in the window, or in the number of nodes.
+
+**Times, with a memory limit of about 2 GB,** for the airport model with 10 airports, where nobody knows any flight's destination:
+
+| Flights | One airport | Three airports at once | All ten at once |
+|---:|---:|---:|---:|
+| 3 | less than 0.5 s | 0.02 s | 0.03 s |
+| 5 | 0.03 s | 0.01 s | left out, with the warning |
+| 10 | 0.1 s | left out, with the warning | left out, with the warning |
+| 11 | 0.2 s | left out, with the warning | left out, with the warning |
+| 20 | left out, with the warning | left out, with the warning | left out, with the warning |
+
+`DangerToSelf(ST0, T1)` in Situation 5 of StarTrek takes about 0.5 s, 42 million cells and about 1 GB of memory.
+
+**StarTrek, 204 answers:**
+
+| | Before the repair of searched links | After |
+|---|---:|---:|
+| Right | 176 | 203 |
+| Right, but with *The answer can be wrong* | 47 | 2 |
+| Wrong, with the warning | 28 | 1 |
+| Wrong without a warning | 0 | 0 |
+
+**No question of the shipped examples stops now that had an answer before.** 27 questions about CGU's procurements that used to stop have an answer.

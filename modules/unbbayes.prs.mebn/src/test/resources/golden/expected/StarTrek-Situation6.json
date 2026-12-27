@@ -86,7 +86,7 @@
     0.28843844,
     0
    ],
-   "ssbnNodes": 22,
+   "ssbnNodes": 16,
    "states": [
     "false",
     "true",
@@ -101,7 +101,7 @@
     0.28843844,
     0
    ],
-   "ssbnNodes": 22,
+   "ssbnNodes": 16,
    "states": [
     "false",
     "true",
@@ -184,7 +184,7 @@
     0.3333333,
     0.33333334
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "Z0",
     "Z1",
@@ -199,7 +199,7 @@
     0.3333333,
     0.33333334
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "Z0",
     "Z1",
@@ -216,7 +216,7 @@
     0.080029875,
     0.04292608
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "C0",
     "C1",
@@ -235,7 +235,7 @@
     0.080029875,
     0.042926084
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "C0",
     "C1",
@@ -255,7 +255,7 @@
     0.5000001,
     0.30000013
    ],
-   "ssbnNodes": 35,
+   "ssbnNodes": 23,
    "states": [
     "High",
     "Low",
@@ -288,7 +288,7 @@
     0.6023855,
     0.35791203
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "BlackHoleBoundary",
     "DeepSpace",
@@ -303,7 +303,7 @@
     0.60238546,
     0.35791203
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "BlackHoleBoundary",
     "DeepSpace",
@@ -320,7 +320,7 @@
     0.08885517,
     0.04236871
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "C0",
     "C1",
@@ -339,7 +339,7 @@
     0.08885518,
     0.042368714
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "C0",
     "C1",
@@ -560,7 +560,7 @@
     0.11194012,
     0.11208427
    ],
-   "ssbnNodes": 27,
+   "ssbnNodes": 21,
    "states": [
     "Nothing",
     "OutOfRange",
@@ -584,7 +584,7 @@
     0.106564164,
     0.11398235
    ],
-   "ssbnNodes": 28,
+   "ssbnNodes": 22,
    "states": [
     "Nothing",
     "OutOfRange",
@@ -608,7 +608,7 @@
     0.44013378,
     0.11344692
    ],
-   "ssbnNodes": 26,
+   "ssbnNodes": 20,
    "states": [
     "Cruiser",
     "Explorer",
@@ -632,7 +632,7 @@
     0.44013378,
     0.11344692
    ],
-   "ssbnNodes": 26,
+   "ssbnNodes": 20,
    "states": [
     "Cruiser",
     "Explorer",

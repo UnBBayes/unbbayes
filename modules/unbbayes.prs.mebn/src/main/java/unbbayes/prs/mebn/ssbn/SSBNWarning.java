@@ -136,6 +136,15 @@ public class SSBNWarning {
 		return LeftOutLinks.of(ssbn, kb);
 	}
 
+	/** A knowledge base can answer h0 for the model's H0. */
+	private static List<String> inTheModelsSpelling(LinkCases.Link link) {
+		List<String> out = new ArrayList<String>(link.arguments);
+		for (unbbayes.prs.mebn.entity.ObjectEntityInstance entity : link.node.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getListEntityInstances()) {
+			out.replaceAll(name -> name.equalsIgnoreCase(entity.getName()) ? entity.getName() : name);
+		}
+		return out;
+	}
+
 	private static void add(int code, Set<?> links, List<SSBNWarning> out) {
 		Map<ResidentNode, List<LinkCases.Link>> byNode = new LinkedHashMap<ResidentNode, List<LinkCases.Link>>();
 		for (Object each : links) {
@@ -145,11 +154,12 @@ public class SSBNWarning {
 		for (Map.Entry<ResidentNode, List<LinkCases.Link>> each : byNode.entrySet()) {
 			List<String> names = new ArrayList<String>();
 			for (LinkCases.Link link : each.getValue()) {
-				names.add(link.arguments.size() == 1 ? link.arguments.get(0) : "(" + String.join(", ", link.arguments) + ")");
+				String arguments = String.join(", ", inTheModelsSpelling(link));
+				names.add(link.arguments.size() == 1 ? arguments : "(" + arguments + ")");
 			}
 			names.sort(java.util.Comparator.comparing(String::length).thenComparing(name -> name)); // F2 before F10
 			boolean one = names.size() == 1;
-			String some = one ? each.getValue().get(0).toString() : String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())))
+			String some = one ? each.getKey().getName() + "(" + String.join(", ", inTheModelsSpelling(each.getValue().get(0))) + ")" : String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())))
 					+ (names.size() > MOST_NAMES ? ", …" : "");
 			String table = each.getKey().getTableFunction();
 			out.add(new SSBNWarning(code, null, null, each.getKey().getName(), names.size(), some, table == null || table.trim().isEmpty()));

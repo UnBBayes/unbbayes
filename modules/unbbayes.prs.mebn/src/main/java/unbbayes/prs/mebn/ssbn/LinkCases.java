@@ -445,7 +445,7 @@ final class LinkCases {
 		}
 	}
 
-	/** @return the node of a link that this part of a condition is, or null */
+	/** Takes out the links that the node's own cases already count: they aren't searched. */
 	static void removeCovered(Set<Link> open, MFrag mfrag, List<OVInstance> known, KnowledgeBase kb, int most) {
 		if (open.isEmpty()) {
 			return;
@@ -459,6 +459,7 @@ final class LinkCases {
 		}
 	}
 
+	/** @return the node of a link that this part of a condition is, or null */
 	static ResidentNodePointer pointer(NodeFormulaTree part) {
 		if (part.getTypeNode() != EnumType.OPERAND || !(part.getNodeVariable() instanceof ResidentNodePointer)) {
 			return null;

@@ -101,7 +101,7 @@
     0.2846159,
     0
    ],
-   "ssbnNodes": 17,
+   "ssbnNodes": 13,
    "states": [
     "false",
     "true",
@@ -235,7 +235,7 @@
     0.009816667,
     0.0059462967
    ],
-   "ssbnNodes": 9,
+   "ssbnNodes": 8,
    "states": [
     "C0",
     "C1",
@@ -255,7 +255,7 @@
     1,
     0
    ],
-   "ssbnNodes": 17,
+   "ssbnNodes": 14,
    "states": [
     "High",
     "Low",
@@ -273,7 +273,7 @@
     0.24720302,
     0.3052017
    ],
-   "ssbnNodes": 21,
+   "ssbnNodes": 15,
    "states": [
     "High",
     "Low",
@@ -339,7 +339,7 @@
     0.011716669,
     0.0058583347
    ],
-   "ssbnNodes": 9,
+   "ssbnNodes": 8,
    "states": [
     "C0",
     "C1",

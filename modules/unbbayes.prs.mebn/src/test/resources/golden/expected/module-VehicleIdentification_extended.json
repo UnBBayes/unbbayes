@@ -229,7 +229,7 @@
     0.4955723,
     0.16174266
    ],
-   "ssbnNodes": 29,
+   "ssbnNodes": 27,
    "states": [
     "NonVehicle",
     "Tracked",
@@ -353,7 +353,7 @@
     0.7836318,
     0.11636813
    ],
-   "ssbnNodes": 18,
+   "ssbnNodes": 16,
    "states": [
     "NonVehicle",
     "Tracked",

@@ -184,7 +184,7 @@
     0.32228255,
     0.34777072
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "Z0",
     "Z1",
@@ -216,7 +216,7 @@
     0.10085141,
     0.0617657
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "C0",
     "C1",
@@ -235,7 +235,7 @@
     0.05737188,
     0.032623503
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "C0",
     "C1",
@@ -273,7 +273,7 @@
     0.6999999,
     0.18
    ],
-   "ssbnNodes": 50,
+   "ssbnNodes": 46,
    "states": [
     "High",
     "Low",
@@ -320,7 +320,7 @@
     0.061031125,
     0.03532805
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "C0",
     "C1",
@@ -339,7 +339,7 @@
     0.08439985,
     0.046080414
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "C0",
     "C1",
@@ -380,7 +380,7 @@
     0.14561243,
     0.26242107
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "Absurd",
     "Cardassian",
@@ -434,7 +434,7 @@
     0.099999994,
     0
    ],
-   "ssbnNodes": 48,
+   "ssbnNodes": 45,
    "states": [
     "false",
     "true",
@@ -584,7 +584,7 @@
     0.041046426,
     0.25038314
    ],
-   "ssbnNodes": 49,
+   "ssbnNodes": 46,
    "states": [
     "Nothing",
     "OutOfRange",
