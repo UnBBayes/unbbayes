@@ -113,6 +113,19 @@ nodes as logic sampling does, and gives each case a *weight*, the probability of
 drawn for its parents. A case where `E = yes` gets weight 0.98, because `P(X = yes | E = yes) = 0.98`; a case
 where `E = no` gets 0.05. The estimate of a probability is the weighted share of cases.
 
+Evidence can also say that a node is **not** in a state: hold **Ctrl** (**⌘** on a Mac) and double-click the state. Such a
+node is drawn among its other states, and the weight is the sum of their probabilities. For example, if X is not `yes`, the
+probability that L is `yes` is only 0.12 %.
+
+**Uncertain evidence** gives a number to each state instead of choosing one. The node is then drawn in proportion to its
+probabilities times these numbers, and the weight is the sum of the products. If the numbers depend on other nodes, use
+likelihood weighting or the junction tree: Gibbs sampling refuses such evidence with a message.
+
+!!! warning "UnBBayes 4: wrong numbers for these two kinds of evidence"
+    Up to UnBBayes 4.54.0, likelihood weighting and Gibbs sampling took "not `yes`" for "`yes`", and uncertain evidence for the
+    first state. Nothing said so ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): with "X is not `yes`", L is `yes`
+    with about 49 %. Use the junction tree for such evidence there.
+
 1. Open `asia.net` (**File > Open**).
 2. Click the **Global Option** button (the gear in the editor toolbar). On the **Inference Algorithm** tab,
    choose **Likelihood weighting**. Keep the sample size, 100000, and click **Confirm**.

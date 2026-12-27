@@ -1175,6 +1175,7 @@ public class GuiResources extends ListResourceBundle {
 		{"evaluationNoDecisionNodes", "Evaluation works on Bayesian networks only; this network has decision or utility nodes."},
 		// a number in the network (#4031)
 		{"evaluationNumber", "This network can''t be evaluated, because {0} is a number.\nEvaluate works only when every node has states."},
+		{"evaluationDependentEvidence", "The uncertain evidence on {0} depends on other nodes, and Evaluate can''t count that.\nRemove this evidence and try again."},
 		
 		// non-fatal problems found when opening a file (issue #116)
 		{"loadWarningsTitle", "Opened with warnings: {0}"},

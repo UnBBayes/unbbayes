@@ -149,7 +149,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		// optimistic (#56): see SampledConfusionMatrix. The forward sample ignores findings, so
 		// there are no conditions.
 		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
-				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
+				evidenceNodeList, Collections.<TreeVariable, SampledConfusionMatrix.Condition>emptyMap(),
 				positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int i = 0; i < sampleMatrix.length; i++) {
 			checkCancelled(); // stop once this evaluation is cancelled (#121)

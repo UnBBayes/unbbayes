@@ -20,6 +20,8 @@ public class GibbsResources extends ListResourceBundle {
 				+ "Largest R-hat: {0} (reliable up to {2}); largest standard error: {1} percentage points "
 				+ "(reliable up to {3}).\n"
 				+ "Raise the sample size in Global Option, or use the junction tree." },
+		{ "gibbsDependentEvidence", "Gibbs sampling can''t count the uncertain evidence on {0}, because it depends on other nodes.\n"
+				+ "Use likelihood weighting or the junction tree." },
 		{ "chainsLabel", "Chains (1: a single chain, without diagnostics):" },
 	};
 }
