@@ -46,8 +46,8 @@ import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.kohsuke.args4j.Option;
@@ -56,9 +56,30 @@ import tuffy.learn.DNLearner;
 import tuffy.main.NonPartInfer;
 import tuffy.parse.CommandOptions;
 import tuffy.util.Config;
+import tuffy.util.TuffyThrownError;
 import unbbayes.util.ResourceController;
 
 public class Janela extends JPanel implements KeyListener{
+
+	/**
+	 * Says why Infer stopped: the database no longer answers, or what Tuffy found (#654).
+	 * @param error what Tuffy threw
+	 * @param settings the database that Infer used
+	 * @param locale the language
+	 */
+	private void showInferError(Throwable error, DatabaseConfiguration settings, Locale locale) {
+		try (Connection connection = DriverManager.getConnection(Config.db_url, Config.db_username, Config.db_password)) {
+			showError(DatabaseErrors.inferError(error, locale), DatabaseErrors.inferErrorTitle(locale));
+		} catch (SQLException ex) {
+			showError(DatabaseErrors.connectionError(settings, ex, locale), DatabaseErrors.connectionErrorTitle(locale));
+		}
+	}
+
+	/** Shows an error message; tests replace it. */
+	void showError(String message, String title) {
+		JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
+	}
+
 	
 	private static final long serialVersionUID = 1L;
 
@@ -281,11 +302,6 @@ public class Janela extends JPanel implements KeyListener{
 			parametersProblem = null; // once
 			SwingUtilities.invokeLater(() -> showError(problem, Texts.get("operationError")));
 		}
-	}
-
-	/** Shows an error message; tests replace it. */
-	void showError(String message, String title) {
-		JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
 	}
 
 	/** Writes the values of the Parameters tab to the file they were read from, for the next time (#3096). */
@@ -683,7 +699,7 @@ public class Janela extends JPanel implements KeyListener{
 				}
 				
 				// Tuffy's schema set-up must work on PostgreSQL 14 or later (#652); NonPartInfer doesn't load NewInfer
-				TuffyCompatibility.install();
+				TuffyCompatibility.startRun();
 				
 				
 				if(jCB.getSelectedIndex() == MARGINAL){
@@ -708,6 +724,10 @@ public class Janela extends JPanel implements KeyListener{
 				// Tuffy also writes its answer to files (out.txt.map, out.txt.marginal): not in the working folder (#657)
 				options.fout = new File(System.getProperty("java.io.tmpdir"), "unbbayes-mln-out.txt").getPath();
 				
+				// Tuffy's errors end this run, not UnBBayes (#654). No earlier answer stays, as it isn't this run's.
+				result = "";
+				jTAInfer.setText(result);
+				try {
 				if(!options.isDLearningMode){
 					System.out.println("disablePartition" + options.disablePartition);
 					// INFERENCE
@@ -732,6 +752,11 @@ public class Janela extends JPanel implements KeyListener{
 								JOptionPane.ERROR_MESSAGE);
 						return; 
 					}
+				}
+				} catch (TuffyThrownError | RuntimeException ex) {
+					ex.printStackTrace();
+					showInferError(ex, databaseConfiguration, locale);
+					return;
 				}
 //				janela.criarPopup(container);
 				jTAInfer.setText(result);

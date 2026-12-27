@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import javax.swing.AbstractButton;
@@ -96,7 +97,7 @@ public class ParametersTabTest {
 
 	private static List<String> sorted(Janela window) {
 		List<String> labels = new ArrayList<String>(window.parameterGuiMap.keySet());
-		java.util.Collections.sort(labels);
+		Collections.sort(labels);
 		return labels;
 	}
 
@@ -114,6 +115,15 @@ public class ParametersTabTest {
 		assertTrue(messages.get(0), messages.get(0).contains("parameters.txt"));
 		((AbstractButton) get(window, "paramApplyButton")).doClick(); // nowhere to write
 		assertEquals(2, messages.size());
+	}
+
+	/** What File > Open does with each installed module: it makes the window and asks for its file types, no more. */
+	@Test
+	public void fileOpenSaysNothingAboutAMissingFile() throws Exception {
+		assertTrue(file.delete());
+		MlnModule module = new MlnModule();
+		module.getIO();
+		assertTrue("the message waits until the window is shown", get(module.getJanela(), "parametersProblem") != null);
 	}
 
 	/** Apply and Save write what the next window reads; before, it didn't open. */
