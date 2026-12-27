@@ -92,3 +92,8 @@ changes.xml: A node can be made a number in the current editor, which also shows
 A state that is refused, because its node is a number, no longer leaves its name behind in the model.
 
 changes.xml: A state that a number refuses leaves no name behind in the model.
+==== release-notes/unbbayes.prs.mebn/4204.fix.md
+The *Bayes-Ball Algorithm*, which you can choose in the MEBN options, can miss a finding or a parent, so its answers can be wrong. **Each of its answers now comes with a warning.** Before, there was none. Choose the *Default Algorithm*.
+Some of its wrong answers in models with time steps are repaired. Others remain: in our example models, 74 of 1,489 questions still get a wrong answer from it.
+
+changes.xml: Each answer of the Bayes-Ball Algorithm comes with a warning, because it can miss a finding or a parent. Some of its wrong answers in models with time steps are repaired.

@@ -54,6 +54,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2595">
 				Plug-in MEBN 1.26.0: A state that a number refuses leaves no name behind in the model. (2595)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4204">
+				Plug-in MEBN 1.26.0: Each answer of the Bayes-Ball Algorithm comes with a warning, because it can miss a finding or a parent. Some of its wrong answers in models with time steps are repaired. (4204)
+			</action>
 		</release>
 
 		<release version="4.54.0" date="2026-12-26" description="Changes after 4.53.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

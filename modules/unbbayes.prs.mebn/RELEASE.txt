@@ -25,6 +25,7 @@ Number	Request ID	Summary
 9	4183		A node with a table in the old language could get the table of an earlier question. It happened if a finding changed between two questions and the same parents then stood for other variables of the MFrag: first *Windy(a)* and *Windy(b)* for A1 and A2, then for A2 and A1. The answer was wrong, without a message. Tables in LPD 2 were right.
 10	4199		A question about a later time step now uses all parents of the steps before. Before, a step could lose every parent that a condition of its MFrag leads to, such as the region in `r = Location(x, t)`, because MEBN looked for it under the time of the later step. The answer was then wrong, without a message, even with all links known. It could change if the question also asked for the steps before.
 11	2595		A state that is refused, because its node is a number, no longer leaves its name behind in the model.
+12	4204		The *Bayes-Ball Algorithm*, which you can choose in the MEBN options, can miss a finding or a parent, so its answers can be wrong. **Each of its answers now comes with a warning.** Before, there was none. Choose the *Default Algorithm*. Some of its wrong answers in models with time steps are repaired. Others remain: in our example models, 74 of 1,489 questions still get a wrong answer from it.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
