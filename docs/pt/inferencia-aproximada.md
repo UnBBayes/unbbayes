@@ -121,10 +121,14 @@ A evidência também pode dizer que um nó **não** está em um estado: segure *
 estado. Esse nó é sorteado entre os outros estados, e o peso é a soma das probabilidades deles. Por exemplo, se X não é
 `yes`, a probabilidade de L ser `yes` é de apenas 0,12 %.
 
-!!! warning "UnBBayes 4: números errados quando um nó não está em um estado"
-    Até o UnBBayes 4.54.0, a ponderação pela verossimilhança e a amostragem de Gibbs tomavam "não `yes`" por "`yes`", sem
-    aviso ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): neste exemplo, L fica em `yes` com cerca de 49 %. Para
-    essa evidência, use a árvore de junção nessas versões.
+A **evidência incerta** dá um número a cada estado, em vez de escolher um. O nó é então sorteado em proporção às suas
+probabilidades vezes esses números, e o peso é a soma dos produtos. Se os números dependem de outros nós, use a ponderação
+pela verossimilhança ou a árvore de junção: a amostragem de Gibbs recusa essa evidência com uma mensagem.
+
+!!! warning "UnBBayes 4: números errados para esses dois tipos de evidência"
+    Até o UnBBayes 4.54.0, a ponderação pela verossimilhança e a amostragem de Gibbs tomavam "não `yes`" por "`yes`", e a
+    evidência incerta pelo primeiro estado, sem aviso ([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)): com "X não é
+    `yes`", L fica em `yes` com cerca de 49 %. Para essa evidência, use a árvore de junção nessas versões.
 
 1. Abra `asia.net` (**Arquivo > Abrir...**, *File > Open...*).
 2. Clique no botão **Opções Globais** (*Global Option*, a engrenagem na barra de ferramentas do editor). Na aba
