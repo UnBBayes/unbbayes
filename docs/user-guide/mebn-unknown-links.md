@@ -92,4 +92,3 @@ A condition can also ask for something that is true or false, such as `¬ isClos
 - **MEDG** (decision models) still gives the old answer, without a message
   ([#4193](https://github.com/UnBBayes/unbbayes/issues/4193)).
 - **Two older algorithms** stop and name the link: *Bayes-Ball Algorithm*, which you can choose in the MEBN options, and `ExplosiveSSBNGenerator`, which only programs can use.
-  With time steps, *Bayes-Ball Algorithm* can also give a wrong answer, without a message ([#4204](https://github.com/UnBBayes/unbbayes/issues/4204)). Use the *Default Algorithm*.
