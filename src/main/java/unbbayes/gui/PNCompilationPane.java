@@ -376,9 +376,16 @@ public class PNCompilationPane extends JPanel {
      * @param status mensagem de status.
      */
     public void setStatus(String status) {
+        setStatus(status, null);
+    }
+
+    /** @param explanation what the tooltip says about the status; null for nothing */
+    void setStatus(String status, String explanation) {
         this.status.setText(status);
+        this.status.setToolTipText(explanation);
         if (statusLine != null) {
         	statusLine.say(status);
+        	statusLine.explain(explanation);
         }
     }
 

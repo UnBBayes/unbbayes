@@ -462,13 +462,23 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 *            mensagem de status.
 	 */
 	public void setStatus(String status) {
+		setStatus(status, null);
+	}
+
+	/**
+	 * Shows a text in the status line, with an explanation.
+	 *
+	 * @param explanation what the tooltip says about the text, until the next text; null for nothing
+	 */
+	public void setStatus(String status, String explanation) {
 		if (pnCompilationPane != null) {
-			pnCompilationPane.setStatus(status);
+			pnCompilationPane.setStatus(status, explanation);
 		}
 		if (pnEditionPane != null) {
-			pnEditionPane.setStatus(status);
+			pnEditionPane.setStatus(status, explanation);
 		}
 		this.status.setText(status);
+		this.status.setToolTipText(explanation); // the other pane gets both when it is shown
 	}
 
 	/**
@@ -484,7 +494,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 			rememberEditDividerLocation();
 			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
-			pnCompilationPane.setStatus(status.getText());
+			pnCompilationPane.setStatus(status.getText(), status.getToolTipText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
 			pnCompilationPane.getEvidenceTree().expandRow(0);
 			pnCompilationPane.getEvidenceTree().setRootVisible(false);
@@ -596,7 +606,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
 			restoreEditDividerLocation();
-			pnEditionPane.setStatus(status.getText());
+			pnEditionPane.setStatus(status.getText(), status.getToolTipText());
 
 			bCompiled = false;
 

@@ -1416,10 +1416,17 @@ public class PNEditionPane extends JPanel {
 	 *            mensagem de status.
 	 */
 	public void setStatus(String status) {
+		setStatus(status, (String) null);
+	}
+
+	/** @param explanation what the tooltip says about the status; null for nothing */
+	void setStatus(String status, String explanation) {
 		this.status.setText(status);
+		this.status.setToolTipText(explanation);
 		statusOffer.setVisible(false); // it belonged to the text before
 		if (statusLine != null) {
 			statusLine.say(status);
+			statusLine.explain(explanation);
 		}
 	}
 
