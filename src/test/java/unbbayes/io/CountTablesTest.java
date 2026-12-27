@@ -1,5 +1,6 @@
 package unbbayes.io;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -9,6 +10,8 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Random;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -19,6 +22,7 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 
 /**
  * A {@code .net} file with tables of counts (#4250): the network gets the probabilities, and opening and saving the file doesn't
@@ -157,6 +161,105 @@ public class CountTablesTest {
 		NetIO plain = new NetIO();
 		open(plain, file("Rain"));
 		assertTable(open(plain, file(null)), "Rain", 8, 2);
+	}
+
+	/**
+	 * Learning keeps its counts in the network too, but it adds 1 to each before it divides them. With many rows that is a small
+	 * difference, and it is what keeps a rare event possible.
+	 */
+	@Test
+	public void learnedProbabilitiesStay() throws Exception {
+		for (float rows : new float[] { 10, 2000, 40000, 5000000 }) {
+			ProbabilisticNetwork net = open(new NetIO(), file("Rain,Wet"));
+			learned(net, "Rain", rows, rows / 4);
+			learned(net, "Wet", rows, 0, rows / 2, 3);
+			float[] rain = cells(net, "Rain");
+			float[] wet = cells(net, "Wet");
+			assertTrue(wet[1] > 0);
+			new JunctionTreeAlgorithm(net).run();
+			ProbabilisticNetwork again = open(new NetIO(), save(new NetIO(), net));
+			assertArrayEquals(rows + " rows", rain, cells(again, "Rain"), 3e-7f);
+			assertArrayEquals(rows + " rows", wet, cells(again, "Wet"), 3e-7f);
+			assertTrue("an event that was never seen stays possible, with " + rows + " rows", cells(again, "Wet")[1] > 0);
+		}
+	}
+
+	private static void learned(ProbabilisticNetwork net, String node, float... counts) {
+		PotentialTable table = ((ProbabilisticNode) net.getNode(node)).getProbabilityFunction();
+		PotentialTable kept = (PotentialTable) net.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node);
+		for (int i = 0; i < counts.length; i += 2) {
+			for (int state = 0; state < 2; state++) {
+				kept.setValue(i + state, counts[i + state]);
+				table.setValue(i + state, (1 + counts[i + state]) / (2 + counts[i] + counts[i + 1]));
+			}
+		}
+	}
+
+	private static float[] cells(ProbabilisticNetwork net, String node) {
+		PotentialTable table = ((ProbabilisticNode) net.getNode(node)).getProbabilityFunction();
+		return Arrays.copyOf(table.getValues(), table.tableSize());
+	}
+
+	@Test
+	public void aSmallChangeIsKept() throws Exception {
+		ProbabilisticNetwork net = open(new NetIO(), file("Rain,Wet"));
+		PotentialTable rain = ((ProbabilisticNode) net.getNode("Rain")).getProbabilityFunction();
+		rain.setValue(0, 0.80001f);
+		rain.setValue(1, 0.19999f);
+		assertTable(open(new NetIO(), save(new NetIO(), net)), "Rain", 0.80001f, 0.19999f);
+	}
+
+	/** With 300 states that each have 8,000 rows or more, no probability is off by more than one part in 10,000; it is still another table. */
+	@Test
+	public void learnedWithManyStates() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+		ProbabilisticNode node = many(300);
+		net.addNode(node);
+		float sum = 0;
+		for (int state = 0; state < 300; state++) {
+			node.getProbabilityFunction().setValue(state, 8000 + 20 * state);
+			sum += 8000 + 20 * state;
+		}
+		CountTables.keep(net, node, false);
+		for (int state = 0; state < 300; state++) {
+			node.getProbabilityFunction().setValue(state, (1 + 8000 + 20 * state) / (300 + sum));
+		}
+		assertNull(CountTables.ofUnchangedTable(node, net));
+	}
+
+	private static ProbabilisticNode many(int states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName("Many");
+		for (int state = 0; state < states; state++) {
+			node.appendState("s" + state);
+		}
+		node.getProbabilityFunction().addVariable(node);
+		return node;
+	}
+
+	/** The counts stay counts for columns with many states and for large numbers, whose sums are rounded. */
+	@Test
+	public void manyStatesAndLargeCounts() throws Exception {
+		Random random = new Random(4250);
+		for (int trial = 0; trial < 400; trial++) {
+			int states = 2 + random.nextInt(trial % 10 == 0 ? 300 : 20);
+			ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+			ProbabilisticNode node = many(states);
+			net.addNode(node);
+			float[] counts = new float[states];
+			for (int state = 0; state < states; state++) {
+				counts[state] = random.nextInt(4) == 0 ? 0 : (float) (random.nextDouble() * Math.pow(10, random.nextInt(8)));
+				node.getProbabilityFunction().setValue(state, counts[state]);
+			}
+			counts[0] += 1;
+			node.getProbabilityFunction().setValue(0, counts[0]);
+			CountTables.keep(net, node, true);
+			new NormalizeTableFunction(true).applyFunction(node.getProbabilityFunction());
+			new JunctionTreeAlgorithm(net).run();
+			ProbabilisticNetwork again = open(new NetIO(), save(new NetIO(), net));
+			new JunctionTreeAlgorithm(again).run();
+			assertCounts(open(new NetIO(), save(new NetIO(), again)), "Many", counts);
+		}
 	}
 
 	private void assertKept(File saved) throws Exception {

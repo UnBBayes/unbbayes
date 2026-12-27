@@ -22,8 +22,11 @@ final class CountTables {
 	/** The network's property with the nodes that the file named in {@link #ATTRIBUTE}, as a list. */
 	private static final String NAMED_IN_FILE = "UnBBayes_Count_Tables_Of_File";
 
-	/** How far a column of the table may be from its counts and still be the same: compiling rounds. */
-	private static final double SAME = 1e-4;
+	/**
+	 * How far a probability may be from the one of its counts, as a part of it, and still be the same number. The sum of a column may
+	 * be this far from 1 for each of its states, because floats were added up.
+	 */
+	private static final double ROUNDING = 4 * Math.ulp(1f);
 
 	/** How far from 1 a sum has to be to be one of counts, and not of rounded probabilities. */
 	private static final double NOT_ROUNDING = .01;
@@ -75,7 +78,8 @@ final class CountTables {
 
 	/**
 	 * @return the counts of the node if its table still has their probabilities; null if there are none, if the user changed the
-	 * table, or if they are only a copy of probabilities, which {@link CountCompatibleNetIO} makes for files without the attribute
+	 * table, if learning added something to each count before it divided them, or if they are only a copy of probabilities, which
+	 * {@link CountCompatibleNetIO} makes for files without the attribute
 	 */
 	static PotentialTable ofUnchangedTable(Node node, SingleEntityNetwork net) {
 		PotentialTable counts = node instanceof ProbabilisticNode ? of(node, net) : null;
@@ -93,12 +97,19 @@ final class CountTables {
 		}
 		for (int first = 0; first < table.tableSize(); first += states) {
 			double sum = 0;
+			double sumInTable = 0; // rounding made the whole column this much larger or smaller
 			for (int state = 0; state < states; state++) {
 				sum += counts.getValue(first + state);
+				sumInTable += table.getValue(first + state);
+			}
+			if (!(Math.abs(sumInTable - 1) <= states * ROUNDING)) {
+				return null;
 			}
 			for (int state = 0; state < states; state++) {
 				double probability = sum == 0 ? 1d / states : counts.getValue(first + state) / sum;
-				if (!(Math.abs(probability - table.getValue(first + state)) <= SAME)) {
+				double inTable = table.getValue(first + state) / sumInTable;
+				// so a 0 is only the same as a 0: a rare event must not become an impossible one
+				if (!(Math.abs(probability - inTable) <= ROUNDING * Math.min(probability, inTable))) {
 					return null;
 				}
 			}
