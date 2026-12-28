@@ -359,7 +359,7 @@ final class SamplerMethods {
 
 		@Override
 		public int rarest() {
-			return 50; // more would take too long
+			return 10; // more would take too long
 		}
 	}
 
