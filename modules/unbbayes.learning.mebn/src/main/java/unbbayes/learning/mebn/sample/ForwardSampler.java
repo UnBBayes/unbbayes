@@ -130,8 +130,8 @@ public final class ForwardSampler {
 	/**
 	 * Refuses evidence other than one observed state: {@link ProbabilisticNode#getEvidence()} is then the excluded state, or just the first one.
 	 * An observed state has a marginal above 0, from the finding on and after a propagation. An excluded state has 0, and so has every state when a
-	 * propagation showed that the finding is impossible. This is read from the marginals because {@code isNegativeFinding()} came with core
-	 * 4.51.1, and the plug-in works from 4.50.0 on.
+	 * propagation showed that the finding is impossible. This is read from the marginals because one test then finds both;
+	 * {@code isNegativeFinding()} finds only the excluded state.
 	 */
 	private static void requireOneState(ProbabilisticNode node) {
 		if (node.hasEvidence() && (node.hasLikelihood() || !(node.getMarginalAt(node.getEvidence()) > 0))) {
