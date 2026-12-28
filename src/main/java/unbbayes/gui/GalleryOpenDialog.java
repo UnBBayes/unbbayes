@@ -58,6 +58,10 @@ public class GalleryOpenDialog extends JDialog {
 	private final DefaultListModel<GalleryEntry> listModel = new DefaultListModel<GalleryEntry>();
 	private final JList<GalleryEntry> list = new JList<GalleryEntry>(listModel);
 	private final JTextField search = new JTextField();
+	/** Stands in the list's place when the search finds nothing. */
+	private final JLabel noModel = new JLabel("", javax.swing.SwingConstants.CENTER);
+	private final java.awt.CardLayout listCards = new java.awt.CardLayout();
+	private final JPanel listArea = new JPanel(listCards);
 	private final JTextPane details = new JTextPane();
 	private final JRadioButton modelRadio, urlRadio;
 	private final JTextField urlField = new JTextField();
@@ -121,10 +125,12 @@ public class GalleryOpenDialog extends JDialog {
 		details.setEditable(false);
 		details.setContentType("text/html");
 		JScrollPane listPane = new JScrollPane(list);
-		listPane.setPreferredSize(new Dimension(260, 260));
+		listArea.setPreferredSize(new Dimension(290, 260));
+		listArea.add(listPane, "list");
+		listArea.add(noModel, "none");
 		JPanel top = new JPanel(new BorderLayout(6, 6));
 		top.add(search, BorderLayout.NORTH);
-		top.add(listPane, BorderLayout.CENTER);
+		top.add(listArea, BorderLayout.CENTER);
 		JPanel center = new JPanel(new BorderLayout(8, 8));
 		center.add(top, BorderLayout.WEST);
 		center.add(new JScrollPane(details), BorderLayout.CENTER);
@@ -189,24 +195,47 @@ public class GalleryOpenDialog extends JDialog {
 				javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
 	}
 
-	/** @return the entries whose name or id contains the query, ignoring case; all of them for an empty query. */
-	static List<GalleryEntry> filter(List<GalleryEntry> entries, String query) {
-		String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+	/**
+	 * @return the entries whose name, id, authors, line on what it is about or decisions contain the query, ignoring case
+	 *         and accents; all of them for an empty query.
+	 */
+	static List<GalleryEntry> filter(List<GalleryEntry> entries, String query, ResourceBundle resource) {
+		String q = plain(query).trim();
+		String language = resource.getLocale().getLanguage();
 		List<GalleryEntry> out = new ArrayList<GalleryEntry>();
 		for (GalleryEntry e : entries) {
-			if (q.isEmpty() || e.getTitle().toLowerCase(Locale.ROOT).contains(q) || e.getId().contains(q)) {
+			StringBuilder text = new StringBuilder(e.getTitle()).append('\n').append(e.getId());
+			for (String part : new String[] { e.getOriginalTitle(), e.getAuthors(), e.getAbout(language) }) {
+				if (part != null) {
+					text.append('\n').append(part);
+				}
+			}
+			if (e.getDecisions() > 0) { // both words, so that "decisions" also finds a model with one
+				text.append('\n').append(resource.getString("galleryOneDecision")).append('\n')
+						.append(resource.getString("galleryDecisions"));
+			}
+			if (q.isEmpty() || plain(text.toString()).contains(q)) {
 				out.add(e);
 			}
 		}
 		return out;
 	}
 
+	/** @return the text in lower case, without accents. */
+	private static String plain(String s) {
+		return s == null ? "" : java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
+				.toLowerCase(Locale.ROOT);
+	}
+
 	private void fill(String query) {
 		GalleryEntry selected = list.getSelectedValue();
 		listModel.clear();
-		for (GalleryEntry e : filter(catalogue.getEntries(), query)) {
+		for (GalleryEntry e : filter(catalogue.getEntries(), query, resource)) {
 			listModel.addElement(e);
 		}
+		noModel.setText(listModel.isEmpty() ? "<html><div style='width:180px;text-align:center'>"
+				+ esc(resource.getString("galleryNoModel").replace("{0}", query.trim())) + "</div></html>" : "");
+		listCards.show(listArea, listModel.isEmpty() ? "none" : "list");
 		if (selected != null && listModel.contains(selected)) {
 			list.setSelectedValue(selected, true);
 		} else if (!listModel.isEmpty()) {
@@ -218,6 +247,9 @@ public class GalleryOpenDialog extends JDialog {
 		String l = e.getLicence() == null ? "" : e.getLicence();
 		if (l.contains("LGPL")) {
 			return "LGPL";
+		}
+		if (l.startsWith("CC BY")) {
+			return "CC BY";
 		}
 		return l.contains("permitted") ? "✓" : "—";
 	}
@@ -242,17 +274,40 @@ public class GalleryOpenDialog extends JDialog {
 		}
 		StringBuilder h = new StringBuilder("<html><body style='font-family:sans-serif'>");
 		h.append("<h3>").append(esc(e.getTitle())).append("</h3>");
-		h.append("<p>").append(esc(MessageFormat.format(resource.getString("galleryNodesArcs"), e.getNodes(), e.getArcs()))).append("</p>");
+		String language = resource.getLocale().getLanguage();
+		if (e.getAbout(language) != null) {
+			h.append("<p>").append(esc(e.getAbout(language))).append("</p>");
+		}
+		h.append("<p>").append(esc(MessageFormat.format(resource.getString("galleryNodesArcs"), e.getNodes(), e.getArcs())));
+		if (e.getDecisions() > 0) {
+			h.append(" - ").append(esc(MessageFormat.format(
+					resource.getString(e.getDecisions() == 1 ? "galleryOneDecision" : "galleryDecisions"), e.getDecisions())));
+		}
+		h.append("</p>");
+		if (e.getNote(language) != null) {
+			h.append("<p><b>").append(esc(resource.getString("galleryNote"))).append("</b> ").append(esc(e.getNote(language))).append("</p>");
+		}
 		if (e.getModelBy() != null) {
 			h.append("<p><b>").append(esc(resource.getString("galleryModelBy"))).append("</b> ").append(esc(e.getModelBy())).append("</p>");
 		}
-		h.append("<p>").append(esc(e.getCitation()));
-		if (e.getDoi() != null) {
-			h.append(" doi:").append(esc(e.getDoi()));
+		if (e.getOriginalTitle() != null) {
+			h.append("<p><b>").append(esc(resource.getString("galleryOriginalTitle"))).append("</b> ")
+					.append(esc(e.getOriginalTitle())).append("</p>");
+		}
+		if (e.getCitation() != null || e.getDoi() != null) {
+			h.append("<p>").append(esc(e.getCitation()));
+			if (e.getDoi() != null) {
+				h.append(" doi:").append(esc(e.getDoi()));
+			}
+			h.append("</p>");
+		}
+		h.append("<p><b>").append(esc(resource.getString("gallerySource"))).append("</b> ").append(esc(e.getSource())).append("<br>")
+				// of our converted copy: the authors' page, and that the file comes from us
+				.append(esc(e.getChanges() == null ? e.getUrl() : e.getSourcePage()));
+		if (e.getChanges() != null) {
+			h.append("<br>").append(esc(resource.getString("galleryConverted")));
 		}
 		h.append("</p>");
-		h.append("<p><b>").append(esc(resource.getString("gallerySource"))).append("</b> ").append(esc(e.getSource())).append("<br>")
-				.append(esc(e.getUrl())).append("</p>");
 		h.append("<p><b>").append(esc(resource.getString("galleryLicence"))).append("</b><br>")
 				.append(esc(resource.getString("galleryLicenceFiles"))).append(": ").append(esc(e.getLicence()));
 		if (e.getLicenceEvidence() != null) {
@@ -262,8 +317,11 @@ public class GalleryOpenDialog extends JDialog {
 			h.append("<br>").append(esc(resource.getString("galleryLicencePages"))).append(": ").append(esc(e.getLicencePages()));
 		}
 		h.append("</p>");
-		if (e.getNote() != null) {
-			h.append("<p><b>").append(esc(resource.getString("galleryNote"))).append("</b> ").append(esc(e.getNote())).append("</p>");
+		if (e.getChanges() != null) {
+			h.append("<p><b>").append(esc(resource.getString("galleryChanges"))).append("</b> ").append(esc(e.getChanges())).append("</p>");
+		}
+		if (e.getTerms() != null) {
+			h.append("<p>").append(esc(e.getTerms())).append("</p>");
 		}
 		return h.append("</body></html>").toString();
 	}
@@ -397,6 +455,16 @@ public class GalleryOpenDialog extends JDialog {
 	/** Test hook: the selected entry. */
 	GalleryEntry selected() {
 		return list.getSelectedValue();
+	}
+
+	/** Test hook: types into the search field. */
+	void searchFor(String query) {
+		search.setText(query);
+	}
+
+	/** Test hook: what stands in the list's place when nothing was found; empty otherwise. */
+	String noModelText() {
+		return noModel.getText();
 	}
 
 	/** Test hook: presses Open. */

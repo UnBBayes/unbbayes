@@ -197,9 +197,12 @@ public class GalleryFetcherTest {
 		java.util.Set<String> ids = new java.util.HashSet<String>();
 		for (GalleryEntry e : c.getEntries()) {
 			assertTrue(e.getId() + " unique", ids.add(e.getId()));
-			assertTrue(e.getId() + " is https", e.getUrl().startsWith("https://www.bnlearn.com/"));
+			// a classic network comes from bnlearn; a model from the BNMA repository is our converted copy (#4141)
+			boolean ours = e.getChanges() != null;
+			assertTrue(e.getId() + " is https", e.getUrl().startsWith(ours ? "https://raw.githubusercontent.com/UnBBayes/unbbayes/"
+					: "https://www.bnlearn.com/"));
 			assertTrue(e.getId() + " has a 64-digit pin", e.getSha256().matches("[0-9a-f]{64}"));
-			assertNotNull(e.getCitation());
+			assertNotNull(e.getId() + " has a credit", ours && e.getCitation() == null ? e.getModelBy() : e.getCitation());
 			assertNotNull(e.getLicence());
 		}
 		assertEquals("UnBBayes's own file, LGPL", c.find("asia").getLicence());
