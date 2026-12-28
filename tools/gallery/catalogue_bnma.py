@@ -38,6 +38,8 @@ NO_ENDORSEMENT = "The authors have not checked this copy and do not endorse UnBB
 #: The models of which the gallery has a converted copy. ``bnma`` is the number in the model's address;
 #: ``copyright`` would be the author's copyright line, and no page or file has one.
 MODELS = {
+    # Why the copy is allowed: the page names three authors and the paper that it cites names nine, but the title box in
+    # the original file says "Modelers" and names exactly the three on the page. The import leaves that box out.
     "brown-trout": {
         "bnma": 2892,
         "title": "BrownTroutBDN_v250804",
@@ -204,25 +206,25 @@ LINKED = {
         "bnma": 108,
         "title": "Amniocentesis Test",
         "authors": "Dan Rogers",
-        "why": "We don't know who chose the licence.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
     "marten-age": {
         "bnma": 230,
         "title": "Predicting Age of Martens From Capture Data",
         "authors": "Bruce G. Marcot",
-        "why": "The page names fewer authors than the paper of the model.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
     "film-risk": {
         "bnma": 2889,
         "title": "35mm B&W Film risk rating 240319 EM",
         "authors": "Bruce G. Marcot",
-        "why": "The page names fewer authors than the paper of the model.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
     "ruth-3d": {
         "bnma": 2891,
         "title": "Ruth_3D",
         "authors": "John Xie",
-        "why": "The page names fewer authors than the paper of the model.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
 }
 
