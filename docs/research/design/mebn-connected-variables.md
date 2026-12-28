@@ -156,6 +156,7 @@ and today's. With `Goal` and `Team` unknown:
 
 **So 4 flights fitted in 2 GB before and don't now.** They gave 0.443 where 0.374 is right, so the Uber TL accepted this: a refusal with a warning is better than a
 wrong number. With 2 GB, knowing the airport of one flight or the crews of two is enough to get an answer.
+A smaller calculation is [#4374](https://github.com/UnBBayes/unbbayes/issues/4374), for after MEBN 2.0.
 
 **More parents, or more states, make the helper larger,** because it has a state for each combination of its parents' values. So *smaller than today* isn't a
 general promise. Run with 2 GB of memory, with `Goal` and `Team` unknown:
