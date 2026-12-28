@@ -39,6 +39,9 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: the .ubf file gives some entities, such as time steps, no place in their order (#3502). */
 	public static final String ORDER_INCOMPLETE = "UbfOrderIncomplete";
 
+	/** {@link LoadWarning#getCode()}: Prot&eacute;g&eacute;'s reasoner failed, so the file was read without it (#4220). */
+	public static final String NO_REASONER = "ReadWithoutReasoner";
+
 	static final String NAMES_MORE = "UbfNamesMore";
 
 	/** So many names are shown in a list at most. */

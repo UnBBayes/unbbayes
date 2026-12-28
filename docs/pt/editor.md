@@ -141,6 +141,19 @@ A lista à esquerda da tabela aplica uma função à tabela inteira quando você
 - **Normalizar tabela**: cada coluna é dividida pela sua soma, para somar 1 (0,5 e 0,1 viram 0,8333 e 0,1667).
 - **Completar células de valor zero usando distribuição uniforme**.
 
+**Para compilar, as colunas precisam somar 1.** Desde o UnBBayes 5.0, **Compilar rede bayesiana** recusa uma rede com uma
+coluna que não soma 1. A mensagem diz qual é a coluna e oferece dois caminhos:
+
+- **Mostrar a tabela** seleciona o nó e vai até a coluna, para você corrigir o número.
+- **Fazer somar 1 e compilar** divide cada coluna marcada pelo seu total. Uma coluna de zeros fica com a mesma probabilidade
+  para todos os estados. Um só **Desfazer** traz todos os seus números de volta.
+
+Quando uma célula tem um número negativo, só você pode corrigi-lo. Por isso, a mensagem não tem o segundo botão.
+
+Números arredondados são aceitos: 0,333 três vezes compila, e 0,33 três vezes não. O limite é de 0,0005 para cada estado do
+nó, e nunca mais que 0,01. Antes do UnBBayes 5.0, qualquer coluna era dividida pelo seu total sem mensagem, e um arquivo salvo
+depois disso ficava com os números mudados.
+
 ### Copiar, colar e desfazer
 
 Os comandos estão no menu **Editar**. Copiar `A` e colar dá um nó `A_1`. Excluir, recortar e colar também mudam as
@@ -207,7 +220,9 @@ Na árvore de evidências:
   de outros nós do mesmo clique da árvore de junção (um grupo de nós ligados entre si). **Confirmar** a aplica. Com a
   opção **Use soft evidence instead of likelihood
   evidence** das [Opções Globais](#opções-globais), esses valores viram evidência suave (*soft*): as probabilidades que o
-  nó deve ter no fim (regra de Jeffrey). Com vários nós assim, cada um fica com os seus números, e o resto da rede muda o
+  nó deve ter no fim (regra de Jeffrey). A opção é da árvore de junção. Desde o UnBBayes 5.0, a janela sempre pede o que o
+  algoritmo escolhido entende, então com uma amostragem ela volta a pedir verossimilhanças. Antes, ela podia continuar pedindo
+  novas probabilidades, que contavam como verossimilhanças. Com vários nós assim, cada um fica com os seus números, e o resto da rede muda o
   mínimo possível. As outras evidências são usadas primeiro. Probabilidades que dependem de outro nó só funcionam quando
   nenhum outro nó tem novas probabilidades. Desde o UnBBayes 4.53.0, os seus números também valem quando você inclui, muda ou
   remove outra evidência depois.

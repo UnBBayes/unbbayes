@@ -32,7 +32,7 @@
 			<artifactId>unbbayes</artifactId>
 			<version>${unbbayes.core.release}</version>
 		</dependency>
-		<!-- Derby 10.14.2.0: the last line that runs on Java 8, which the core still targets.
+		<!-- Derby 10.14.2.0: the last line that runs on Java 8, which this module still targets.
 		     It fixes CVE-2015-1832 and CVE-2018-1313 of 10.1. CVE-2022-46337 (LDAP authentication,
 		     which PRM.ru does not use) is fixed only in 10.16+, which need Java 17; move up with the
 		     core's Java 21 release (#322). -->

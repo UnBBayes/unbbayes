@@ -71,6 +71,7 @@ import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.controller.IconController;
+import unbbayes.controller.LongPropagation;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
@@ -164,6 +165,8 @@ public class UnBBayesFrame extends JFrame {
 
 	/** Client property of a window that asks about its unsaved changes when it closes (#2908). */
 	private static final String ASKS_BEFORE_CLOSING = "unbbayes.asksBeforeClosing";
+	/** Whether the windows close because UnBBayes quits: the one question has been answered for all of them (#2984). */
+	private boolean closingToQuit;
 
 	/** Client property of a module's window: the file name Save offers for an example (#2905). */
 	private static final String EXAMPLE_FILE_NAME = "unbbayes.exampleFileName";
@@ -566,7 +569,7 @@ public class UnBBayesFrame extends JFrame {
 				boolean closing = JInternalFrame.IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
 						&& Boolean.TRUE.equals(evt.getNewValue());
 				boolean compiling = module instanceof NetworkWindow && ((NetworkWindow) module).isCompiling();
-				if (closing && !compiling && !confirmClose(module)) {
+				if (closing && !compiling && !closingToQuit && !confirmClose(module)) {
 					throw new PropertyVetoException(module.getTitle(), evt);
 				}
 			}
@@ -1406,8 +1409,15 @@ public class UnBBayesFrame extends JFrame {
 		gallery.setText(resource.getString("fileOpenFromGallery"));
 		getAll.setText(resource.getString("fileGetAllGallery"));
 		saveAs.setText(resource.getString("fileSaveAs"));
+		final JMenuItem print = new JMenuItem();
+		name(print, "filePrint");
+		print.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_P));
+		print.addActionListener(e -> PrintChoice.ask(this, getSelectedWindow(), false, resource));
+		final JMenuItem picture = new JMenuItem();
+		name(picture, "filePicture");
+		picture.addActionListener(e -> PrintChoice.ask(this, getSelectedWindow(), true, resource));
 		for (JMenuItem item : new JMenuItem[] { newNetwork, newMenu, open, example, gallery, getAll, recent, null, save,
-				saveAs, null, exit }) {
+				saveAs, null, print, picture, null, exit }) {
 			if (item == null) {
 				fileMenu.addSeparator();
 			} else {
@@ -1422,6 +1432,8 @@ public class UnBBayesFrame extends JFrame {
 				boolean hasWindow = getSelectedWindow() != null;
 				save.setEnabled(hasWindow);
 				saveAs.setEnabled(hasWindow);
+				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
+				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
 				addRecentFiles(recent);
 				recent.setEnabled(recent.getMenuComponentCount() > 0);
@@ -1430,6 +1442,8 @@ public class UnBBayesFrame extends JFrame {
 			public void menuDeselected(MenuEvent e) {
 				save.setEnabled(true);
 				saveAs.setEnabled(true);
+				print.setEnabled(true);
+				picture.setEnabled(true);
 			}
 
 			public void menuCanceled(MenuEvent e) {
@@ -1523,7 +1537,7 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/** Brings a window to the front, so that the file window and the question are about what the user sees. */
-	private static void bringToFront(UnBBayesModule module) {
+	private static void bringToFront(JInternalFrame module) {
 		try {
 			if (module.isIcon()) {
 				module.setIcon(false);
@@ -1580,46 +1594,26 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether UnBBayes can quit
 	 */
 	boolean confirmQuit() {
-		if (refuseToCloseWhileCompiling()) {
+		boolean isNew = windowTabs != null;
+		if (!isNew && refuseToCloseWhileCompiling()) {
 			return false;
 		}
-		Map<UnBBayesModule, QuitDialog.Line> before = new HashMap<UnBBayesModule, QuitDialog.Line>();
+		List<QuitDialog.Line> lines = Collections.<QuitDialog.Line>emptyList();
 		while (true) {
-			Map<UnBBayesModule, QuitDialog.Line> lines = new java.util.LinkedHashMap<UnBBayesModule, QuitDialog.Line>();
-			for (JInternalFrame frame : desktop.getAllFrames()) {
-				if (!(frame instanceof UnBBayesModule)) {
-					continue;
-				}
-				UnBBayesModule module = (UnBBayesModule) frame;
-				applyTypedText(module);
-				if (!hasUnsavedChanges(module)) {
-					String notInFile = notInAnyFile(module);
-					if (notInFile != null) {
-						QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), notInFile);
-						line.canSave = false;
-						lines.put(module, line);
-					}
-					continue;
-				}
-				String notKept = notKept(module);
-				QuitDialog.Line line = before.get(module);
-				if (line == null) {
-					line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
-				}
-				line.needsAnotherFile = notKept != null;
-				if (notKept != null && !line.failed) { // the reason of a failed save matters more
-					line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
-				}
-				lines.put(module, line);
-			}
+			lines = linesForQuitting(lines);
 			if (lines.isEmpty()) {
-				return true;
+				return !isNew || closeAllToQuit();
 			}
-			if (!new QuitDialog(this, new ArrayList<QuitDialog.Line>(lines.values()), resource).ask()) {
+			final QuitDialog dialog = new QuitDialog(this, lines, resource);
+			if (isNew) {
+				dialog.follow(this::getCalculating, () -> linesForQuitting(dialog.getLines()));
+			}
+			if (!dialog.ask()) {
 				return false;
 			}
+			lines = dialog.getLines();
 			boolean allSaved = true;
-			for (QuitDialog.Line line : lines.values()) {
+			for (QuitDialog.Line line : lines) {
 				if (line.save) {
 					bringToFront(line.module);
 					String problem = saveModule(line.module, notKept(line.module) != null, true);
@@ -1633,10 +1627,117 @@ public class UnBBayesFrame extends JFrame {
 					allSaved &= problem == null && !hasUnsavedChanges(line.module);
 				}
 			}
-			if (allSaved) {
+			if (allSaved && !isNew) {
 				return true;
 			}
-			before = lines;
+			if (allSaved && getCalculating().isEmpty()) {
+				return closeAllToQuit();
+			}
+		}
+	}
+
+	/**
+	 * @param before the lines that were shown before: what the user checked, and why a file wasn't saved, stays
+	 * @return a line for each window that would lose something, or that is still calculating
+	 */
+	private List<QuitDialog.Line> linesForQuitting(List<QuitDialog.Line> before) {
+		Set<UnBBayesModule> calculating = getCalculating();
+		List<QuitDialog.Line> lines = new ArrayList<QuitDialog.Line>();
+		JInternalFrame[] frames = desktop.getAllFrames(); // the one in front first
+		if (windowTabs != null) {
+			java.util.Arrays.sort(frames, java.util.Comparator.comparingInt(windowTabs::positionOf));
+		}
+		for (JInternalFrame frame : frames) {
+			if (!(frame instanceof UnBBayesModule)) {
+				continue;
+			}
+			UnBBayesModule module = (UnBBayesModule) frame;
+			if (calculating.contains(module)) { // its changes can't be told until it is done
+				QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitCalculating"));
+				line.calculating = true;
+				line.before = lineToKeep(before, module);
+				line.save = false;
+				lines.add(line);
+				continue;
+			}
+			applyTypedText(module);
+			if (!hasUnsavedChanges(module)) {
+				String notInFile = notInAnyFile(module);
+				if (notInFile != null) {
+					QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), notInFile);
+					line.canSave = false;
+					lines.add(line);
+				}
+				continue;
+			}
+			String notKept = notKept(module);
+			QuitDialog.Line line = lineToKeep(before, module);
+			if (line == null) {
+				line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
+			}
+			line.needsAnotherFile = notKept != null;
+			if (notKept != null && !line.failed) { // the reason of a failed save matters more
+				line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
+			}
+			lines.add(line);
+		}
+		return lines;
+	}
+
+	/** @return the module's last line with something to save, also if it has calculated since then; or null */
+	private static QuitDialog.Line lineToKeep(List<QuitDialog.Line> before, UnBBayesModule module) {
+		for (QuitDialog.Line each : before) {
+			if (each.module == module) {
+				QuitDialog.Line line = each.calculating ? each.before : each;
+				return line != null && line.canSave ? line : null;
+			}
+		}
+		return null;
+	}
+
+	/** @return the networks that compile or update now; the classic window has refused to quit before it asks for them */
+	private Set<UnBBayesModule> getCalculating() {
+		Set<UnBBayesModule> calculating = new java.util.HashSet<UnBBayesModule>();
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (windowTabs != null && frame instanceof NetworkWindow
+					&& (((NetworkWindow) frame).isCompiling() || LongPropagation.isRunningFor(frame))) {
+				calculating.add((NetworkWindow) frame);
+			}
+		}
+		return calculating;
+	}
+
+	/**
+	 * Closes every window by its own close action, without the question of {@link #confirmClose}, which was asked for all. What
+	 * can refuse to close, such as a plug-in's window, still does. Core's networks close last, because they don't refuse.
+	 * @return whether UnBBayes can quit: no window refused
+	 */
+	private boolean closeAllToQuit() {
+		List<JInternalFrame> frames = new ArrayList<JInternalFrame>(java.util.Arrays.asList(desktop.getAllFrames()));
+		Collections.sort(frames, java.util.Comparator.comparing(frame -> frame.getClass() == NetworkWindow.class));
+		closingToQuit = true;
+		try {
+			for (JInternalFrame frame : frames) {
+				// a window that never closes by its own action can't refuse either
+				if (!frame.isVisible() || !frame.isClosable()
+						|| frame.getDefaultCloseOperation() == JInternalFrame.DO_NOTHING_ON_CLOSE) {
+					continue;
+				}
+				try {
+					frame.doDefaultCloseAction();
+				} catch (RuntimeException | LinkageError e) { // a plug-in's mistake: it must not keep UnBBayes open for ever
+					Debug.println(getClass(), frame.getTitle() + " failed to close; UnBBayes quits without it", e);
+					continue;
+				}
+				if (frame.isVisible()) {
+					Debug.println(getClass(), frame.getTitle() + " refused to close, so UnBBayes doesn't quit");
+					bringToFront(frame);
+					return false;
+				}
+			}
+			return true;
+		} finally {
+			closingToQuit = false;
 		}
 	}
 

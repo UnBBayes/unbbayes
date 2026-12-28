@@ -29,8 +29,8 @@ order to review them in are listed in issue
 
 ## Build and test
 
-You need a JDK (the code targets Java 8; JDK 21 works) and Maven
-(3.9 works).
+You need JDK 21 or later and Maven (3.9 works). The core is compiled
+for Java 21; the plug-ins move to it with their versions for Core 5.0.
 
 ```sh
 mvn -q -DskipTests package   # compile and build target/unbbayes-<version>.jar
@@ -127,6 +127,7 @@ python3 tools/checks/release_kit.py --base origin/main
 python3 tools/checks/security_manager.py     # always reads every file
 python3 tools/checks/plugin_imports.py       # always reads every plug-in
 python3 tools/checks/log4j1.py               # always reads every pom.xml
+python3 tools/checks/plugin_pages.py --all      # the texts of the plug-ins' pages, plugin-pages/
 python3 -m unittest discover tools/checks    # the checks' own tests
 ```
 

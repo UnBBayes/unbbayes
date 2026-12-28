@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "experimental",
+  "name": {
+    "en": "Markov logic networks",
+    "pt": "Redes lógicas de Markov"
+  },
+  "sentence": {
+    "en": "Rules with weights, such as “friends of smokers smoke”.",
+    "pt": "Regras com pesos, como “amigos de fumantes fumam”."
+  },
+  "goodFor": {
+    "en": [
+      "You know rules that are usually true, but not always. Each one gets a weight: the higher it is, the less likely it is that somebody breaks the rule.",
+      "Add what you know, such as who is friends with whom, and ask who smokes."
+    ],
+    "pt": [
+      "Você conhece regras que quase sempre valem, mas nem sempre. Cada uma recebe um peso: quanto maior ele é, menos provável é que alguém quebre a regra.",
+      "Acrescente o que você sabe, como quem é amigo de quem, e pergunte quem fuma."
+    ]
+  },
+  "experimental": {
+    "en": "You can load a model and ask it questions, but the answers are rough estimates that change from run to run.",
+    "pt": "Você pode carregar um modelo e fazer perguntas a ele, mas as respostas são estimativas grosseiras que mudam a cada execução."
+  },
+  "goodToKnow": [
+    {
+      "en": "Save your other work before you click Infer: an error there closes UnBBayes.",
+      "pt": "Salve seus outros trabalhos antes de clicar em Inferir: um erro ali fecha o UnBBayes.",
+      "upTo": "1.0.8"
+    },
+    {
+      "en": "Without the server you can read a model, but not calculate.",
+      "pt": "Sem o servidor, você pode ler um modelo, mas não calcular."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "MLN",
+      "pt": "MLN"
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "alsoNeeds": {
+    "what": {
+      "en": "A PostgreSQL server",
+      "pt": "Um servidor PostgreSQL"
+    },
+    "beforeInstall": {
+      "en": "Calculating also needs a server",
+      "pt": "Para calcular, é preciso também um servidor"
+    },
+    "howTo": {
+      "en": "docs/tutorials/mln.md#3-set-up-postgresql-once",
+      "pt": "docs/pt/mln.md#3-prepare-o-postgresql-uma-vez"
+    }
+  },
+  "reads": [".mln", ".db"],
+  "tutorial": {
+    "en": "docs/tutorials/mln.md",
+    "pt": "docs/pt/mln.md"
+  }
+}

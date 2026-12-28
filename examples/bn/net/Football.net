@@ -170,15 +170,15 @@ potential (FieldGoalPartial)
 
 potential (FieldGoal | FieldGoalPartial FieldGoalPartial1)
 {
- data = ((( 8.0 0.0 0.0 0.0 )
-( 8.0 0.0 0.0 0.0 )
-( 8.0 0.0 0.0 0.0 ))
-(( 8.0 0.0 0.0 0.0 )
-( 8.0 0.0 0.0 0.0 )
-( 8.0 0.0 0.0 0.0 ))
-(( 8.0 0.0 0.0 0.0 )
-( 8.0 0.0 0.0 0.0 )
-( 8.0 0.0 0.0 0.0 )));
+ data = ((( 1.0 0.0 0.0 0.0 )
+( 1.0 0.0 0.0 0.0 )
+( 1.0 0.0 0.0 0.0 ))
+(( 1.0 0.0 0.0 0.0 )
+( 1.0 0.0 0.0 0.0 )
+( 1.0 0.0 0.0 0.0 ))
+(( 1.0 0.0 0.0 0.0 )
+( 1.0 0.0 0.0 0.0 )
+( 1.0 0.0 0.0 0.0 )));
 }
 
 potential (S1 | FieldGoal Safety)
@@ -242,15 +242,15 @@ potential (FinalScore | S3 TouchdownExtra)
 
 potential (TouchdownNoExtra | TouchdownNoExtraPartial TouchdownNoExtraPartial1)
 {
- data = ((( 4.0 )
-( 4.0 )
-( 4.0 ))
-(( 4.0 )
-( 4.0 )
-( 4.0 ))
-(( 4.0 )
-( 4.0 )
-( 4.0 )));
+ data = ((( 1.0 )
+( 1.0 )
+( 1.0 ))
+(( 1.0 )
+( 1.0 )
+( 1.0 ))
+(( 1.0 )
+( 1.0 )
+( 1.0 )));
 }
 
 potential (TouchdownNoExtraPartial)
@@ -275,28 +275,28 @@ potential (TouchdownConversionPartial1)
 
 potential (TouchdownConversion | TouchdownConversionPartial TouchdownConversionPartial1)
 {
- data = ((( 4.0 )
-( 4.0 )
-( 4.0 ))
-(( 4.0 )
-( 4.0 )
-( 4.0 ))
-(( 4.0 )
-( 4.0 )
-( 4.0 )));
+ data = ((( 1.0 )
+( 1.0 )
+( 1.0 ))
+(( 1.0 )
+( 1.0 )
+( 1.0 ))
+(( 1.0 )
+( 1.0 )
+( 1.0 )));
 }
 
 potential (TouchdownExtra | TouchdownExtraPartial TouchdownExtraPartial1)
 {
- data = ((( 4.0 )
-( 4.0 )
-( 4.0 ))
-(( 4.0 )
-( 4.0 )
-( 4.0 ))
-(( 4.0 )
-( 4.0 )
-( 4.0 )));
+ data = ((( 1.0 )
+( 1.0 )
+( 1.0 ))
+(( 1.0 )
+( 1.0 )
+( 1.0 ))
+(( 1.0 )
+( 1.0 )
+( 1.0 )));
 }
 
 potential (TouchdownExtraPartial)

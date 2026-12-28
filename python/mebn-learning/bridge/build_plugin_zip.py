@@ -2,12 +2,14 @@
 """Build the preview plug-in zip of unbbayes.learning.mebn (Tools > MEBN Learning...) from released UnBBayes (#2714, #2582).
 
     python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
+    python3 bridge/build_plugin_zip.py --which-mebn --core-release 5.0.0    # prints "commit" or "release"; the reason goes to stderr
 
 The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this committed script at the release tag, from the released
 core and MEBN plug-in, without Maven, with the plug-in load check passing and its sha256 recorded. What it does:
   * checks ``unbbayes-<core>.zip`` of release v<core> and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release mebn-v<mebn>, each against its
     release's SHA256SUMS.txt (build_bridge.py's checks); MEBN is the oldest version the plug-in accepts, MEBN_MINIMUM_VERSION, not the one
-    in the bridge jar. For a check, not for a release, a SNAPSHOT core and MEBN built from the same commit do too (build_bridge.py, #1438);
+    in the bridge jar. For a check, never on a tag, a SNAPSHOT core or MEBN built from the same commit do too (build_bridge.py, #1438);
+    ``--which-mebn`` builds nothing and says which MEBN the check has to take;
   * compiles modules/unbbayes.learning.mebn/src/main/java with javac --release 8 against their jars;
   * with ``--program`` and ``--bridge``, puts the addresses and the SHA-256 of the mebn-learning wheel and of the bridge jar into the
     module jar (``program.properties``, #3017): the window's *Install* takes those two files from the release and no others. So they
@@ -189,6 +191,8 @@ def build(args: argparse.Namespace) -> Path:
         )
     if args.version is not None and build_bridge.is_snapshot(args.core_release):
         raise SystemExit(f"a release builds on a released core, not on {args.core_release}")
+    if args.version is not None and args.mebn_from_commit:
+        raise SystemExit("a release takes a released MEBN, not --mebn-from-commit")
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mebn-plugin-zip-") as tmp:
@@ -266,11 +270,24 @@ def main() -> int:
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
     )
     ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
+    ap.add_argument("--mebn-from-commit", help="for a check: the MEBN dist ZIP just built from this commit")
+    ap.add_argument(
+        "--which-mebn",
+        action="store_true",
+        help="build nothing; print whether a check takes the released MEBN or the one of this commit",
+    )
     ap.add_argument("--sums", help="a local SHA256SUMS.txt of the core release (else downloaded)")
     ap.add_argument("--mebn-sums", help="a local SHA256SUMS.txt of the MEBN release (else downloaded)")
     args = ap.parse_args()
     if (args.program is None) != (args.bridge is None):
         ap.error("--program and --bridge go together")
+    if args.which_mebn:
+        versions = sorted({build_bridge.MEBN_PLUGIN_VERSION, MEBN_MINIMUM_VERSION})
+        with tempfile.TemporaryDirectory(prefix="which-mebn-") as tmp:
+            answer, why = build_bridge.which_mebn(args, versions, Path(tmp))
+        print(why, file=sys.stderr)
+        print(answer)
+        return 0
     build(args)
     return 0
 

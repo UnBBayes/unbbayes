@@ -1620,12 +1620,21 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * evidence entered later could then give wrong answers (#3967).
 	 * <p>
 	 * Whoever enters the findings again after the compilation keeps the virtual nodes: see {@link #isToKeepVirtualNodes()}.
+	 * <p>
+	 * A column of a table that doesn't add up to 1, but for rounding, is refused (#4250). The network then keeps its numbers. A
+	 * program that builds tables divides its columns by their sums itself, with {@link NormalizeTableFunction}.
+	 * @throws TablesRefusedException if a column of a table isn't a distribution
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() throws IllegalStateException {
 
 		if (Debug.isDebugMode() && isPrintNetDebugMetrics()) {
 			this.printNetworkMetrics(getNet());
+		}
+
+		if (this.getNet() != null) {
+			// before the listeners: one of a plug-in may change the network until it is compiled
+			TableCheck.check(this.getNet());
 		}
 
 		// make sure all internal IDs were initialized
@@ -1888,10 +1897,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	/**
 	 * Make sure the nodes in provided network have a state. A state with name
 	 * extracted from {@link BnResources#getString(String)} with
-	 * ("absurdStateName" as argument) will be added to nodes with no states.
+	 * ("absurdStateName" as argument) will be added to nodes with no states. Also takes rounding away from the tables.
 	 * 
 	 * @param net
-	 * 
+	 * @throws TablesRefusedException if a column of a table isn't a distribution
 	 */
 	public void ensureState(Graph net) {
 
@@ -1907,8 +1916,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// use a state with this name if node has no state
 		String stubState = resource.getString("absurdStateName");
 
-		NormalizeTableFunction norm = new NormalizeTableFunction(true);
-
+		List<Node> withoutNumbers = new ArrayList<Node>();
 		for (Node node : nodes) {
 			// don't handle null entries
 			if (node == null) {
@@ -1924,14 +1932,18 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				Debug.println(getClass(), node
 						+ " has no states. Adding stub state " + stubState);
 				node.appendState(stubState);
-			}
-
-			if (node instanceof ProbabilisticNode) {
-				norm.applyFunction(
-						((ProbabilisticNode) node).getProbabilityFunction());
+				// its table and those of its children had no cells until now
+				withoutNumbers.add(node);
+				withoutNumbers.addAll(node.getChildren());
 			}
 
 		}
+		for (Node node : withoutNumbers) {
+			if (node instanceof ProbabilisticNode) {
+				new NormalizeTableFunction().applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+			}
+		}
+		TableCheck.prepare(net);
 	}
 
 	/**
@@ -3670,6 +3682,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @return the new probabilities that were given, for each state of the node, and of its conditions if it has any; null if the
 	 *         evidence is a likelihood, or no such evidence
 	 */
+	@Override
 	public float[] getNewProbabilities(INode node) {
 		if (!getVirtualNodesToCliquesAndSeparatorsMap().containsKey(node)) {
 			return newProbabilities.containsKey(node) ? newProbabilities.get(node).clone() : null;
@@ -5508,6 +5521,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public ILikelihoodExtractor getLikelihoodExtractor() {
 		return likelihoodExtractor;
+	}
+
+	/** @return true with {@link JeffreyRuleLikelihoodExtractor}, the option for soft evidence (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		return getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor;
 	}
 
 	/**

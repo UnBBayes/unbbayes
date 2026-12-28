@@ -8,8 +8,11 @@ import java.awt.Font;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.function.Supplier;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -23,13 +26,15 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 
 import unbbayes.util.extension.UnBBayesModule;
 
 /**
  * The one question of quitting with unsaved changes (#2908): every changed window with its own <i>Save it</i>, already
- * checked, instead of one dialog after another. See "Closing and quitting" in docs/design/core-5.md.
+ * checked, instead of one dialog after another. In the new window of Core 5.0 a network that is still calculating has a line
+ * too, and the button is off until it is done (#2984). See "Closing and quitting" in docs/design/core-5.md.
  * @see UnBBayesFrame#confirmQuit()
  */
 class QuitDialog extends JDialog {
@@ -38,6 +43,11 @@ class QuitDialog extends JDialog {
 
 	/** Lines taller than this scroll. */
 	private static final int MAX_LIST_HEIGHT = 360;
+
+	/** How often it looks whether a calculation is done. In milliseconds. */
+	private static final int FOLLOW_EVERY = 250;
+
+	private static final String MODULE = "unbbayes.quitModule";
 
 	/** One changed window, and what the user wants for it. */
 	static final class Line {
@@ -53,6 +63,10 @@ class QuitDialog extends JDialog {
 		boolean save = true;
 		/** Whether there is something to save; if not, the line only says what no file has. */
 		boolean canSave = true;
+		/** Whether the network compiles or updates: nobody can quit until that is done. */
+		boolean calculating = false;
+		/** While it calculates: its line from before, with what the user chose and why it wasn't saved; or null. */
+		Line before = null;
 
 		Line(UnBBayesModule module, String name, String message) {
 			this.module = module;
@@ -63,6 +77,11 @@ class QuitDialog extends JDialog {
 
 	private final ResourceBundle resource;
 	private final List<JCheckBox> checks = new ArrayList<JCheckBox>();
+	private final JPanel list = new JPanel();
+	private final JScrollPane scroll;
+	/** looks whether a calculation has ended or begun; null if nothing is calculated */
+	private Timer follow;
+	private List<Line> lines;
 	private final JButton quit = new JButton();
 	private final JButton keepWorking;
 	private boolean quitting = false;
@@ -79,15 +98,9 @@ class QuitDialog extends JDialog {
 		this.resource = resource;
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE); // the same as "Keep working"
 
-		JPanel list = new JPanel();
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-		for (final Line line : lines) {
-			if (list.getComponentCount() > 0) {
-				list.add(Box.createVerticalStrut(14));
-			}
-			addLine(list, line);
-		}
-		JScrollPane scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+		fill(lines);
+		scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -112,34 +125,103 @@ class QuitDialog extends JDialog {
 		content.add(scroll, BorderLayout.CENTER);
 		content.add(buttons, BorderLayout.SOUTH);
 		setContentPane(content);
-		getRootPane().setDefaultButton(loses ? keepWorking : quit); // Enter must not lose what no file has
+		updateDefaultButton();
 		getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
 				JComponent.WHEN_IN_FOCUSED_WINDOW);
 		pack();
-		int height = Math.min(list.getPreferredSize().height, MAX_LIST_HEIGHT);
-		scroll.setPreferredSize(new Dimension(Math.max(420, list.getPreferredSize().width + 20), height));
+		scroll.setPreferredSize(sizeOfList());
 		pack();
 		setLocationRelativeTo(owner);
 	}
 
-	private void addLine(JPanel list, final Line line) {
+	private Dimension sizeOfList() {
+		return new Dimension(Math.max(420, list.getPreferredSize().width + 20),
+				Math.min(list.getPreferredSize().height, MAX_LIST_HEIGHT));
+	}
+
+	private void updateDefaultButton() {
+		getRootPane().setDefaultButton(loses ? keepWorking : quit); // Enter must not lose what no file has
+	}
+
+	private void fill(List<Line> newLines) {
+		lines = newLines;
+		checks.clear();
+		loses = false;
+		list.removeAll();
+		for (final Line line : lines) {
+			if (list.getComponentCount() > 0) {
+				list.add(Box.createVerticalStrut(14));
+			}
+			addLine(line);
+		}
+		if (lines.isEmpty()) { // what was calculating is done, and there is nothing to save
+			addMessage(resource.getString("quitCalculated"));
+		}
+	}
+
+	/**
+	 * Keeps the list right while networks calculate: when one is done, or another begins, the lines are made again.
+	 * @param calculating the windows that are calculating now
+	 * @param newLines the lines as they are now, with what the user has checked
+	 */
+	void follow(Supplier<Set<UnBBayesModule>> calculating, Supplier<List<Line>> newLines) {
+		follow = new Timer(FOLLOW_EVERY, e -> {
+			Set<UnBBayesModule> shown = new HashSet<UnBBayesModule>();
+			for (Line line : lines) {
+				if (line.calculating) {
+					shown.add(line.module);
+				}
+			}
+			if (!shown.equals(calculating.get())) {
+				replace(newLines.get());
+			}
+		});
+	}
+
+	private void replace(List<Line> newLines) {
+		UnBBayesModule focused = null;
+		for (JCheckBox check : checks) {
+			if (check.isFocusOwner()) {
+				focused = (UnBBayesModule) check.getClientProperty(MODULE);
+			}
+		}
+		fill(newLines);
+		updateQuitButton();
+		updateDefaultButton();
+		// it grows, but never shrinks: the buttons must not move away from the mouse
+		Dimension needed = sizeOfList();
+		Dimension now = scroll.getSize();
+		if (needed.width > now.width || needed.height > now.height) {
+			scroll.setPreferredSize(new Dimension(Math.max(needed.width, now.width), Math.max(needed.height, now.height)));
+			pack();
+		}
+		list.revalidate();
+		list.repaint();
+		if (focused != null) {
+			keepWorking.requestFocusInWindow();
+			for (JCheckBox check : checks) {
+				if (check.getClientProperty(MODULE) == focused) {
+					check.requestFocusInWindow();
+				}
+			}
+		}
+	}
+
+	/** @return the lines of now, with what the user has checked */
+	List<Line> getLines() {
+		return lines;
+	}
+
+	private void addLine(final Line line) {
 		JLabel name = new JLabel(line.name);
 		name.putClientProperty("html.disable", Boolean.TRUE); // a file's name is text, never markup
 		name.setFont(name.getFont().deriveFont(Font.BOLD));
 		addLeft(list, name);
 
-		// a text area, because the reason of a failure can be long
-		JTextArea message = new JTextArea(line.message);
-		message.setEditable(false);
-		message.setFocusable(false);
-		message.setOpaque(false);
-		message.setLineWrap(true);
-		message.setWrapStyleWord(true);
-		message.setFont(UIManager.getFont("Label.font"));
-		message.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
-		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
-		addLeft(list, message);
-
+		addMessage(line.message);
+		if (line.calculating) {
+			return;
+		}
 		if (!line.canSave) {
 			line.save = false;
 			loses = true;
@@ -153,8 +235,23 @@ class QuitDialog extends JDialog {
 			line.save = check.isSelected();
 			updateQuitButton();
 		});
+		check.putClientProperty(MODULE, line.module);
 		checks.add(check);
 		addLeft(list, check);
+	}
+
+	/** Adds a sentence in a text area, because the reason of a failure can be long. */
+	private void addMessage(String text) {
+		JTextArea message = new JTextArea(text);
+		message.setEditable(false);
+		message.setFocusable(false);
+		message.setOpaque(false);
+		message.setLineWrap(true);
+		message.setWrapStyleWord(true);
+		message.setFont(UIManager.getFont("Label.font"));
+		message.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
+		addLeft(list, message);
 	}
 
 	private static void addLeft(JPanel list, JComponent component) {
@@ -164,16 +261,32 @@ class QuitDialog extends JDialog {
 
 	/** The button says what it does. */
 	private void updateQuitButton() {
+		boolean calculating = false;
+		for (Line line : lines) {
+			calculating |= line.calculating;
+		}
+		quit.setEnabled(!calculating);
+		quit.getAccessibleContext().setAccessibleDescription(calculating ? resource.getString("quitCalculating") : null);
 		boolean any = false;
 		for (JCheckBox check : checks) {
 			any |= check.isSelected();
 		}
-		quit.setText(resource.getString(any ? "quitSaveAndQuit" : checks.isEmpty() ? "quitAnyway" : "quitWithoutSaving"));
+		quit.setText(resource.getString(any ? "quitSaveAndQuit" : !checks.isEmpty() ? "quitWithoutSaving"
+				: loses ? "quitAnyway" : "quitNow"));
 	}
 
 	/** Shows the question and waits. @return whether to quit, after saving the checked lines */
 	boolean ask() {
-		setVisible(true);
+		if (follow != null) {
+			follow.start();
+		}
+		try {
+			setVisible(true);
+		} finally {
+			if (follow != null) {
+				follow.stop();
+			}
+		}
 		return quitting;
 	}
 }

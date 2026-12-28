@@ -644,4 +644,21 @@ public class CPTMutualInformationAlgorithm
 		this.errorMargin = errorMargin;
 	}
 
+	/** @return the answer of the algorithm that gets the evidence (#4289) */
+	@Override
+	public boolean takesNewProbabilities() {
+		return getWrappedObject().takesNewProbabilities();
+	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4295) */
+	@Override
+	public float[] getNewProbabilities(INode node) {
+		return getWrappedObject().getNewProbabilities(node);
+	}
+
+	/** @return the answer of the algorithm that gets the evidence (#4295) */
+	@Override
+	public boolean propagationChangesNetwork() {
+		return getWrappedObject().propagationChangesNetwork();
+	}
 }

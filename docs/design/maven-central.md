@@ -165,6 +165,8 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
    - **A pin on a SNAPSHOT (#1438).** On the way to a new major version, the modules pin `main`'s own core, because no
      released core takes them. Then the dry runs of Learning and of the plug-ins are skipped with a warning, but on a
      Learning or plug-ins tag they fail. As soon as the pin names a released core, they run again.
+     MEBN Learning's bridge check goes on: it takes the core of the same commit, and MEBN too as long as the released MEBN is
+     made for another major version than the pinned core. On a MEBN Learning tag it stops and names what is missing.
 
 ## Alternatives considered
 

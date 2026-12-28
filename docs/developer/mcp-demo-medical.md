@@ -51,7 +51,7 @@ for how to make it dependable.
 
 ## Run it yourself
 
-You need Java 17 or later and the built server (`mvn -q -DskipTests package` in `mcp/`; see
+You need a JDK 21 or later and the built server (`mvn -q -DskipTests package` in `mcp/`; see
 [Get it](mcp-server.md)). From the repository root:
 
 ```sh

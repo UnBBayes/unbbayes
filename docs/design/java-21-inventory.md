@@ -23,7 +23,7 @@ and call that Java 21 or 25 breaks, or that a later Java will, with the issue th
 |---|---|---|---|---|
 | JaxMe 0.5.1: `sun.misc.BASE64Decoder` and `BASE64Encoder`, removed in Java 9 | core, reading XMLBIF 0.4 to 0.6 | a file with a picture (`mmedia`) stops with `NoClassDefFoundError`; other files load | our own converter on `java.util.Base64`; doesn't need to wait for 5.0 | #3119 |
 | Protégé 4.1's mdock 1.0.0: `com.sun.org.apache.xml.internal.serialize`, closed to other code | PR-OWL 2 plug-in: Protégé saving its window layout (`ViewsPane.saveViews`) | `IllegalAccessError`, seen in the running Protégé | `Add-Exports` for that package in the core jar's manifest (tried as a launch option, it works), or with the OWL stack | #1436 |
-| Spring Boot 2.7.6 | SBN REST server | compiled for 21, it doesn't start: "Unsupported class file major version 65". Compiled for 8 it isn't affected | Spring Boot 2.7.18 (its tests pass on 21) | #3120 |
+| Spring Boot 2.7.6 | SBN REST server | compiled for 21, it doesn't start: "Unsupported class file major version 65". Compiled for 8 it isn't affected | done: Spring Boot 2.7.18; compiled for 21, the server starts and its tests pass on 21 and 25 | #3120 |
 | Private field of `java.io.ObjectOutputStream` | data mining, `DebuggingObjectOutputStream`; nothing uses it | the class can't load (`InaccessibleObjectException`) | remove the class | #3121 |
 
 ### Works on 21 and 25, but has to move
@@ -38,7 +38,7 @@ and call that Java 21 or 25 breaks, or that a later Java will, with the issue th
 | log4j 1.2 | only inside Protégé 4.1's own bundle, see [below](#log4j-12) | no Java break; end of life | goes with Protégé 4.1 (#1436) | #1382 |
 | Boxed constructors, `finalize()`, the Motif look and feel | core, data mining, learning, others | all work; all are marked for removal | plain replacements | #3122 |
 | FlatLaf 3.8 (native library), protobuf 4.36.1 (`sun.misc.Unsafe`) | core; PRM 2 | JDK 25 warns about FlatLaf; protobuf was found by the scan only | a manifest line; a newer protobuf | #3123 |
-| Language level: `--release 21` | all poms | core and modules compile with it, with no source change | raise it in 5.0 | #1327 |
+| Language level: `--release 21` | the core; the modules still compile for Java 8 (SBN: 11), MCP for 17 | core and modules compile with it, with no source change | the core is at 21. A plug-in follows in the pull request of its version for 5.0, MCP with its first version on 5.0. Until then, what they call from the core uses no newer type, such as a record | #1327 |
 | Plug-in check on JDK 21 and 25 | release gate | 28 load, 1 skipped, on both | repeat before 5.0 ships | #1438 |
 
 ## How it was checked

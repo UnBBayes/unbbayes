@@ -227,17 +227,29 @@ jobs:
           tools/ci/unzip-any.sh packages/unbbayes-mcp-*-${{ matrix.platform }}.zip bundle
           tools/release/mcp/smoke-test.sh bundle/unbbayes-mcp-* --no-system-java
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Check the zip that needs Java, with Java 17
+      # The server is made for Java 17, but main's core needs 21 since #1327. So the zip is checked with 17 when it has a
+      # released core, as every MCP release does, and with 21 when it has main's.
+      - name: Unzip the one that needs Java, and pick the Java for it
+        id: plain
         run: |
           mkdir plain
           zip=$(ls packages/unbbayes-mcp-*.zip | grep -Ev -- '-(linux|macos|windows)-')
           tools/ci/unzip-any.sh "$zip" plain
-          tools/release/mcp/smoke-test.sh plain/unbbayes-mcp-*
+          core=$(ls plain/unbbayes-mcp-*/lib | grep -E '^unbbayes-[0-9].*[.]jar$')
+          case "$core" in
+          *-SNAPSHOT.jar) java=21 ;;
+          *) java=17 ;;
+          esac
+          echo "$core: Java $java"
+          echo "java=$java" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ steps.plain.outputs.java }}
+
+      - name: Check it with Java ${{ steps.plain.outputs.java }}
+        run: tools/release/mcp/smoke-test.sh plain/unbbayes-mcp-*
 
   # On an MCP tag (mcp-v*) every file the checks passed on goes to the GitHub release, so the release
   # page carries all five zips, the extension, the skill and SHA256SUMS (#739). Before this job the

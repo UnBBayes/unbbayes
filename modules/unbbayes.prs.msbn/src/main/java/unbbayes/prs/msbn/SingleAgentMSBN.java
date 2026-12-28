@@ -1,6 +1,6 @@
 package unbbayes.prs.msbn;
 
-import java.util.List;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 
 /**
  * A multi-sectioned network. 
@@ -8,6 +8,8 @@ import java.util.List;
  */
 public class SingleAgentMSBN extends AbstractMSBN {
 	protected SubNetwork activeNet;
+
+	private final SectionFindings findings = new SectionFindings(this);
 	
 	/**
 	 * Creates a new multi-sectioned network with the specified id.
@@ -25,18 +27,23 @@ public class SingleAgentMSBN extends AbstractMSBN {
 
 	
 	/**
-	 * Shifts attention from the active sub-network to the specified sub-network.
+	 * Shifts attention from the active sub-network to the specified sub-network, which then has the probabilities given the
+	 * findings of all sections. Likelihoods on nodes that it shares move to it, so that they can be changed there.
 	 * @param net	the subnetwork to shift attention.
+	 * @throws unbbayes.prs.bn.ImpossibleEvidenceException if there is no answer for the findings of all sections together. The
+	 *         findings stay, and the sections have their probabilities without findings
 	 */
 	public void shiftAttention(SubNetwork net) throws Exception {
-		List caminho = activeNet.makePath(net);		
-		for (int i = 1; i < caminho.size(); i++) {
-			SubNetwork netAux = (SubNetwork) caminho.get(i);
-			updateBelief(netAux, activeNet);
-			activeNet = netAux;
-		}
-		
-//		assert activeNet == net;
+		activeNet = net;
+		findings.moveLikelihoods(net);
+		findings.calculate(net);
+	}
+
+	/**
+	 * Takes back the findings of every section (#3093). Each section then has its probabilities from before any finding.
+	 */
+	public void clearFindings() throws Exception {
+		findings.clear();
 	}
 
 	/* (non-Javadoc)
@@ -45,7 +52,15 @@ public class SingleAgentMSBN extends AbstractMSBN {
 	@Override
 	public void compile(SubNetwork activeNet) throws Exception {
 		this.activeNet = activeNet;
+		for (SubNetwork net : nets) {
+			net.setFindings(null);
+			new JunctionTreeAlgorithm(net).clearVirtualNodes(); // the nodes of likelihoods aren't the user's
+		}
 		super.compile(activeNet);
+		findings.compiled();
+		for (SubNetwork net : nets) {
+			net.setFindings(findings);
+		}
 	}
 	
 	

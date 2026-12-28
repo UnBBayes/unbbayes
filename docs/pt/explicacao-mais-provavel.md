@@ -136,6 +136,9 @@ acontecer. Ela é mesmo muito improvável:
 |---|---|
 | A LPE e X = yes | 0,00000735 % |
 
+Se as suas evidências não puderem ser todas verdadeiras, como tuberculose com `E = no`, não há explicação. Uma mensagem avisa, e
+os nós mostram suas probabilidades sem nenhuma evidência até você mudar uma delas.
+
 ## Problemas conhecidos
 
 - [#3183](https://github.com/UnBBayes/unbbayes/issues/3183): com o plug-in instalado, salvar um arquivo `.net` pergunta qual de

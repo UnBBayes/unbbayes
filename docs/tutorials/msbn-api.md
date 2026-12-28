@@ -185,11 +185,15 @@ The sections and shared nodes are those of [The model](msbn.md#the-model), and t
 2. **Compile.** `compile()` checks the sections, links them into a tree (the *hypertree*, rooted at the first
    section), triangulates them so that they agree on what they share, builds a junction tree in each one and
    makes their beliefs consistent. `compile(section)` does the same and makes that section the active one.
-3. **Shift attention.** Only the active section is up to date. `shiftAttention(section)` walks the hypertree
-   from the active section to that one, passing what each section knows about the shared nodes to the next.
+3. **Shift attention.** `shiftAttention(section)` makes that section the active one. A likelihood on a node that
+   it shares moves to it, so that it can be changed there.
 4. **Enter evidence.** `addFinding(state)` and `updateEvidences()` in the active section, as a double-click in
-   the evidence tree and **Propagate evidence** do. Other sections see it after `shiftAttention` reaches them:
-   the evidence on `DistanceTimeslice21` reaches StarShip0 through DistanceTimeslice18 and DistanceTimeslice15.
+   the evidence tree and **Propagate evidence** do. Every section is then up to date with the evidence of all
+   sections, in whatever order it was entered: the evidence on `DistanceTimeslice21` reaches StarShip0 through
+   DistanceTimeslice18 and DistanceTimeslice15. If it can't all be true, `updateEvidences()` throws an
+   `ImpossibleEvidenceException`.
+5. **Take evidence back.** `resetEvidence()` on the node and `updateEvidences()` take back one finding, also one
+   that was entered in another section on a shared node. `clearFindings()` of the MSBN takes back all.
 
 The plug-in writes debugging lines to standard output ([#515](https://github.com/UnBBayes/unbbayes/issues/515)),
 so the program keeps the real standard output in `out` and sends the rest to the error output.
