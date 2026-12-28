@@ -479,6 +479,7 @@ distribution, and an observation that was added or removed.
 ![After: the accuracy of Reading, with an end of its own and one that Alarm needs](../assets/design/mebn-editor-2/dark/25-number-accuracy.png#only-dark)
 
 - **Accuracy › Change…** opens this page: *Steps*, from 1 to 1,000, and the values at which a step always ends. An end that a table of any MFrag compares with is listed too, with the name of that node, and can't be removed here.
+- **How many steps are good:** 32 is the usual number, and the page says so beside the field while it has that number. Nobody has to guess when more are needed: the answer says it, with a button that [adds them](#the-answer).
 - **There is no size of a table here.** The steps are chosen for each question, because they depend on the entities, and the page says so.
 - **A number that is given in shares,** `bins { … }`, has the steps of its shares. *Steps* is off then and says why, in Core's words.
 
@@ -508,9 +509,10 @@ distribution, and an observation that was added or removed.
   these nodes. *Depends on* lists the number, and the counts are those of what is drawn.
 - **A number can't be observed in the answer's network,** because its steps were chosen without that value. So *What do you know about it?* has **Add an observation…**, which opens the form above with the node and its entities filled in. After *Add*, the status line offers
   **Ask again**. Nodes with states are observed with a click, as before.
-- **When most of the answer is in one step,** the panel says so above the average, in Core's words: *! This can be far off. Most of the answer is in one step, 29.5 to 31 °C. With more steps it gets closer.* **Use 128 steps** doubles
+- **When most of the answer is in one step,** the panel says so above the average, in Core's words: *! This can be far off. Most of the answer is in one step, 29.5 to 31 °C. With more steps it gets closer.* **Use 128 steps and ask** doubles
   the steps of that number in the model and asks again with what was added here. It is a step of Undo. With 1,000 steps there is only the sentence.
   When Core adds steps by itself, on the copy that it calculates with ([#3439](https://github.com/UnBBayes/unbbayes/issues/3439)), the line and the button are there only where that wasn't enough. The steps it adds belong to one answer and never go into the model.
+- **The cards have no coloured dot.** In Core's networks it says the kind of a node. Here every node is of one kind, so it would only look like a warning. This holds for every answer in [Beliefs](#beliefs).
 - **No small window for a number.** The panel has *Chance of … or more* and nothing to observe with, which is what [#4201](https://github.com/UnBBayes/unbbayes/issues/4201) asks for. So part 3 closes that issue for the new editor. What it needs from Core is the panel itself, public and without its fields to observe, in the
   place of a public way to open the window.
 - **Save network…** warns, as 1.26.0 does, that the file is right only with all its observed numbers entered ([#4212](https://github.com/UnBBayes/unbbayes/issues/4212)).
@@ -525,7 +527,7 @@ distribution, and an observation that was added or removed.
 
 The question stops before it calculates, as for [any table that is too large](#asking-a-question). For numbers, the panel also names those that nobody observed, and what helps.
 
-- **Use 16 steps** is there only if the engine says that this many are enough. It changes *Steps* of that number, as one step of Undo, and asks again.
+- **Use 16 steps and ask** is there only if the engine says that this many are enough. It changes *Steps* of that number, as one step of Undo, and asks again at once. It takes the place of **Ask**, which would only stop at the same table; another node or another entity brings **Ask** back.
 - **Add an observation…** is always there, because an observation makes the table smaller and the answer no less close. It opens the form with the first of these numbers filled in.
 - **When the numbers belong to several nodes,** such as *Temperature* and *Reading*, the engine suggests no number of steps, so there is no button. The panel says to observe some of them. Core plans a button for all nodes involved ([#4051](https://github.com/UnBBayes/unbbayes/issues/4051)); the same for a question is [#4356](https://github.com/UnBBayes/unbbayes/issues/4356).
 - **An algorithm that doesn't know numbers** says so here, with a link to *Options*.
@@ -545,6 +547,7 @@ The question stops before it calculates, as for [any table that is too large](#a
 | After *Make it a number*, the old table stays and has to be written again | The new number has the starting distribution and can answer at once |
 | *Value:* in the form for a finding | *Value*, with the unit and the limits |
 | Average, 9 of 10 cases and ≈ in the list; the reason in the status line | The panel, the cards and the list |
+| The probability of the evidence in the status line, except when a number was observed | [**More › Show log**](#beliefs), with the reason when there is none |
 | *any other value* under an observed number | Dropped: the value alone says it |
 | The message after a double-click on a number, *add a finding to the model and ask again* | **Add an observation…** |
 | The warnings about one wide step and about a table that is too large | The same, with a button that helps |
@@ -561,7 +564,7 @@ Each part is a pull request with its own design review. **1 to 3 are what #4151 
 
 1. The step of Undo; *Values* and *Accuracy*; the questions; the number without a type.
 2. The observation, and what a file does.
-3. The answer: panel, cards, list, arcs, *Add an observation…*, *Use 16 steps* and *Use 128 steps*. It needs Core's panel in public, without its fields to observe.
+3. The answer: panel, cards, list, arcs, *Add an observation…*, *Use 16 steps and ask* and *Use 128 steps and ask*. It needs Core's panel in public, without its fields to observe.
 4. Core's lines for the distribution.
 5. *By limits*, also over several numbers.
 
@@ -593,7 +596,10 @@ on the right.
   partly contradicts its evidence. Here `OperatorSpecies(ST3)` has a 0.007% chance of being absurd, which the card shows as *<0.1%*. No other state is ever hidden.
 - **Numbers never round to certainty.** One decimal, as in Core: *0.0%* and *100.0%* only for exactly 0 and 1; *<0.1%* and *>99.9%* for what is close to them. A percentage outside a card
   always names its state.
-- The cards are Core's belief cards. An observation updates them at once.
+- The cards are Core's belief cards, without the dot for the kind of a node, because here all are of one kind. An observation updates them at once.
+- **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. **More › Show log** has it after each question and after each
+  observation that is added or taken back: *The probability of the evidence is 0.042%.* · *A probabilidade das evidências é 0,042%.* When a number was observed there is none, as in the classic window, and the log says why, in Core's words:
+  *There is no probability here, because one exact value of Reading(S1) has none.*
 - Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
   since this answer.*, with **Ask again**.
 

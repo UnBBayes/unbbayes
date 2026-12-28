@@ -141,8 +141,8 @@ final class MebnNumberMockups {
 
 	/** 25: the steps in which a number is calculated, and the values where one always ends. */
 	static JComponent accuracy() {
-		JComponent page = inspector(true, t("Accuracy", "Precisão"), DesignKit.row(6, DesignKit.link("‹ Reading(s)"), DesignKit.push()), DesignKit.gap(12), DesignKit.caption(t("Steps", "Passos")), DesignKit.gap(3), DesignKit.row(8, small("32", 72), DesignKit.push()), DesignKit.gap(6),
-				quiet(t("UnBBayes calculates with numbers in steps, like a ruler. With more steps, the answers are closer and take longer.", "O UnBBayes calcula números em passos, como em uma régua. Com mais passos, o resultado fica mais próximo e demora mais.")), DesignKit.gap(16),
+		JComponent page = inspector(true, t("Accuracy", "Precisão"), DesignKit.row(6, DesignKit.link("‹ Reading(s)"), DesignKit.push()), DesignKit.gap(12), DesignKit.caption(t("Steps", "Passos")), DesignKit.gap(3), DesignKit.row(8, small("32", 72), DesignKit.body(t("the usual number", "o número usual")), DesignKit.push()), DesignKit.gap(6),
+				quiet(t("UnBBayes calculates with numbers in steps, like a ruler. With more steps, the answers are closer and take longer. When an answer needs more steps, it says so.", "O UnBBayes calcula números em passos, como em uma régua. Com mais passos, a resposta fica mais próxima e demora mais. Quando uma resposta precisa de mais passos, ela avisa.")), DesignKit.gap(16),
 				DesignKit.strong(t("A step always ends at", "Um passo sempre termina em")), DesignKit.gap(6), end("25 °C", null), DesignKit.gap(4), end("30 °C", t("for Alarm(r)", "para Alarm(r)")), DesignKit.gap(8),
 				DesignKit.row(8, small("", 72), DesignKit.body("°C"), DesignKit.button(t("Add", "Adicionar")), DesignKit.push()), DesignKit.gap(6), quiet(t("30 stays while the table of Alarm(r) compares with it.", "30 fica enquanto a tabela de Alarm(r) comparar com ele.")), DesignKit.gap(16),
 				quiet(t("The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps.", "Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos.")));
@@ -330,7 +330,7 @@ final class MebnNumberMockups {
 					words(g, t("observed", "observado"), r.getX() + 12, r.getY() + 50, Font.PLAIN, 12f, DesignKit.p.mutedText(), -1);
 					words(g, n(seen[i][1]), r.getMaxX() - 12, r.getY() + 50, Font.BOLD, 13f, DesignKit.p.text(), 1);
 				}
-				DesignKit.beliefCard(g, cool.getX(), cool.getY(), cool.getWidth(), "Cooling(R1)", new Object[][] { { "works", 1 - cooling }, { "broken", cooling } }, false);
+				DesignKit.beliefCard(g, cool.getX(), cool.getY(), cool.getWidth(), "Cooling(R1)", new Object[][] { { "works", 1 - cooling }, { "broken", cooling } }, false, false);
 				words(g, "≈", cool.getMaxX() - 12, cool.getY() + 20, Font.PLAIN, 12f, DesignKit.p.mutedText(), 1);
 				card(g, temp, "Temperature(R1)", DesignKit.p.accent(), 2.4f);
 				words(g, "≈", temp.getMaxX() - 12, temp.getY() + 20, Font.PLAIN, 12f, DesignKit.p.mutedText(), 1);
@@ -394,7 +394,7 @@ final class MebnNumberMockups {
 				DesignKit.note(t("<b>The table of Alarm(R1) would have " + cells + " numbers, and the limit is " + limit + ".</b> Its formula uses 5 numbers that nobody observed: Reading(S1), Reading(S2), Reading(S3), Reading(S4), Reading(S5).",
 						"<b>A tabela de Alarm(R1) teria " + cells + " números, e o limite é " + limit + ".</b> Sua fórmula usa 5 números que ninguém observou: Reading(S1), Reading(S2), Reading(S3), Reading(S4), Reading(S5)."), 178, true),
 				DesignKit.gap(10), DesignKit.wrapped(t("What helps: observe one of them, or give Reading 16 steps. With fewer steps, the answer is less close.", "O que ajuda: observar um deles, ou dar 16 passos a Reading. Com menos passos, a resposta fica menos próxima."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(10),
-				DesignKit.row(8, DesignKit.primary(t("Use 16 steps", "Usar 16 passos")), DesignKit.button(t("Ask", "Perguntar")), DesignKit.push()), DesignKit.gap(10), DesignKit.row(0, DesignKit.link(t("Add an observation…", "Adicionar observação…")), DesignKit.push()), DesignKit.gap(8), DesignKit.row(0, DesignKit.link(t("Show details", "Mostrar detalhes")), DesignKit.push())));
+				DesignKit.row(8, DesignKit.primary(t("Use 16 steps and ask", "Usar 16 passos e perguntar")), DesignKit.push()), DesignKit.gap(10), DesignKit.row(0, DesignKit.link(t("Add an observation…", "Adicionar observação…")), DesignKit.push()), DesignKit.gap(8), DesignKit.row(0, DesignKit.link(t("Show details", "Mostrar detalhes")), DesignKit.push())));
 		return MebnEditor2Mockups.editor(doc(5), 0, model("Alarm(r)", true), alarm(false), MebnEditor2Mockups.inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0])), loaded(5));
 	}
 

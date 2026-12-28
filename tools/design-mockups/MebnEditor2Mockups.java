@@ -922,10 +922,10 @@ public class MebnEditor2Mockups extends JComponent {
 				}
 				for (int i = 0; i < 4; i++) {
 					double x = x0 + i * (w + gap);
-					DesignKit.beliefCard(g, x, 86, w, "OperatorSpecies(ST" + (i + 1) + ")", species[i], false);
-					DesignKit.beliefCard(g, x, 300, w, "HarmPotential(ST" + (i + 1) + ", T0)", new Object[][] { { "true", harm[i][0] }, { "false", harm[i][1] } }, false);
+					DesignKit.beliefCard(g, x, 86, w, "OperatorSpecies(ST" + (i + 1) + ")", species[i], false, false);
+					DesignKit.beliefCard(g, x, 300, w, "HarmPotential(ST" + (i + 1) + ", T0)", new Object[][] { { "true", harm[i][0] }, { "false", harm[i][1] } }, false, false);
 				}
-				DesignKit.beliefCard(g, qx, qy, 220, "DangerToSelf(ST0, T0)", java.util.Arrays.stream(ANSWER).map(r -> new Object[] { r[0], r[now] }).toArray(Object[][]::new), true);
+				DesignKit.beliefCard(g, qx, qy, 220, "DangerToSelf(ST0, T0)", java.util.Arrays.stream(ANSWER).map(r -> new Object[] { r[0], r[now] }).toArray(Object[][]::new), true, false);
 				if (added) {
 					double x = x0 + 2 * (w + gap);
 					g.setColor(DesignKit.p.evidence());
