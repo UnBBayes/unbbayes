@@ -254,12 +254,17 @@ public class ForwardSamplerTest {
 		}
 	}
 
-	/** A number for each state is refused: it was taken for the first state (#4288). */
+	/** A number for each state is refused, also in a compiled network, where every state has a marginal: it was taken for the first state (#4288). */
 	@Test
 	public void uncertainEvidenceIsRefused() throws Exception {
-		ProbabilisticNetwork n = chain();
-		((ProbabilisticNode) n.getNode("A")).addLikeliHood(new float[] { 0.2f, 0.8f });
-		assertNotOneState(n, "A");
+		for (boolean compiled : new boolean[] { false, true }) {
+			ProbabilisticNetwork n = chain();
+			if (compiled) {
+				new JunctionTreeAlgorithm(n).run();
+			}
+			((ProbabilisticNode) n.getNode("A")).addLikeliHood(new float[] { 0.2f, 0.8f });
+			assertNotOneState(n, "A");
+		}
 	}
 
 	/** The same after a propagation, which replaces the marginals: "not x" is refused and an observed state is kept (#4288). */
