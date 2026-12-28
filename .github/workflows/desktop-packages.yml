@@ -171,9 +171,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple silicon only from macos-latest, a pool that cancelled jobs with 0 steps on 2026-12-15 (#2070), so it runs
-        # on main, tags and dispatch, not on a pull request (as in mcp-packages.yml)
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"}]' || '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]') }}
+        # A pull request builds one Mac, on Apple silicon: with the disk image (#3903) its job takes 2 minutes, and 6 on the
+        # old Intel runner, which runs on main, tags and dispatch. Until 2026-12-28 it was the other way round, because the pool
+        # of macos-latest cancelled jobs with 0 steps on 2026-12-15 (#2070); the 20 jobs on main looked at since then all ran.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]' || '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often unavailable in Dec 2026; a macOS miss does not turn main red. A tag needs
     # all four archives, so there every platform must pass.
@@ -272,7 +273,8 @@ jobs:
           tools/release/desktop/check-size.sh "$dmg"
           python3 tools/release/desktop/disk_image.py check "$dmg"
 
-      # started from the open disk image, which can't be written to, and from a copy outside it, as in Applications
+      # the whole test in the open disk image, which can't be written to; then the launcher of a copy outside it, as in
+      # Applications: the step above has run the whole test on the same app outside a disk image
       - name: Smoke test of the app in the disk image and of a copy
         if: startsWith(matrix.platform, 'macos-')
         env:
@@ -286,7 +288,7 @@ jobs:
           tools/release/desktop/smoke-test.sh open smoke/test-classes smoke/smoke-junit .
           python3 tools/release/desktop/icons.py check open
           hdiutil detach open -force
-          tools/release/desktop/smoke-test.sh copied smoke/test-classes smoke/smoke-junit .
+          tools/release/desktop/check-launcher.sh copied examples/bn/net/asia.net
           # running it changed nothing in the app
           codesign --verify --deep --strict copied/UnBBayes.app
 
