@@ -18,7 +18,7 @@ import unbbayes.gui.Theme;
  *
  * <pre>
  * export JAVA_TOOL_OPTIONS="-javaagent:.../window-placement.jar -Dapple.awt.UIElement=true"
- * javac -d out -cp unbbayes.jar:lib/* DesignKit.java MebnEditor2Mockups.java
+ * javac -d out -cp unbbayes.jar:lib/* *.java
  * java -Dunbbayes.theme=light -cp out:unbbayes.jar:lib/* MebnEditor2Mockups docs/assets/design/mebn-editor-2/light [screen]
  * java -Dunbbayes.theme=dark -cp out:unbbayes.jar:lib/* MebnEditor2Mockups - contrast
  * </pre>
@@ -68,6 +68,13 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("20-load-clash", MebnEditor2Mockups::clash);
 			s.put("21-new-language", () -> editor(star(), 0, modelTab(), withNewTable(), residentInspector(), t("DangerToSelf(s, t): translated. Apply puts it in the model.", "DangerToSelf(s, t): traduzido. Aplicar põe no modelo.")));
 			s.put("22-number", MebnEditor2Mockups::number);
+			s.put("23-number-values", MebnNumberMockups::values);
+			s.put("24-number-question", MebnNumberMockups::question);
+			s.put("25-number-accuracy", MebnNumberMockups::accuracy);
+			s.put("26-number-observation", MebnNumberMockups::finding);
+			s.put("27-number-answer", MebnNumberMockups::beliefs);
+			s.put("28-number-too-large", MebnNumberMockups::tooLarge);
+			s.put("29-number-limits", MebnNumberMockups::limits);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
