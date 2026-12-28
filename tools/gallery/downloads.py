@@ -73,7 +73,7 @@ COPY = {
         "bnma": "Models from the BNMA repository",
         "bnma_lead": "The Bayesian Network Modelling Association (BNMA) keeps a [repository]({url}) of models that their "
         "authors share. The files to download are converted copies, with the same answers as the original files. Their "
-        "licence is CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28. The authors give no "
+        "licence is CC BY, version 3.0 according to the upload form of the site, read on 28 December 2026. The authors give no "
         "warranty, have not checked the copies and do not endorse UnBBayes.",
         "one_decision": "1 decision",
         "decisions": "{n} decisions",
@@ -99,7 +99,7 @@ COPY = {
         "bnma": "Modelos do repositório da BNMA",
         "bnma_lead": "A Bayesian Network Modelling Association (BNMA) mantém um [repositório]({url}) de modelos que os "
         "autores compartilham. Os arquivos para baixar são cópias convertidas, com as mesmas respostas dos arquivos "
-        "originais. A licença é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28/12/2026. Os autores não "
+        "originais. A licença é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28 de dezembro de 2026. Os autores não "
         "dão garantia, não conferiram as cópias e não endossam o UnBBayes.",
         "one_decision": "1 decisão",
         "decisions": "{n} decisões",
@@ -382,7 +382,7 @@ def render_bnma_entry(model_id, manifest, prefix, lang="en"):
     if model_id in bnma.NOTES:
         parts.append('<p class="gallery-note">%s</p>' % html.escape(bnma.NOTES[model_id][i]))
     if entry:
-        parts.append('??? note "%s"\n\n    <p>%s</p>' % (c["changes"], html.escape(entry["notice"]["changes"])))
+        parts.append('??? quote "%s"\n\n    <p>%s</p>' % (c["changes"], html.escape(entry["notice"]["changes"])))
         cite = entry["citation"] or "%s. %s. BNMA, %s" % (m["authors"], m["title"], bnma.page(model_id))
         parts.append('??? quote "%s"\n\n    ```text\n    %s\n    ```'
                      % (c["cite"], cite + (" doi:" + entry["doi"] if entry["doi"] else "")))

@@ -295,10 +295,10 @@ SHOWN = {
     "marten-age": ("Predicting Age of Martens From Capture Data",
                    "Ecology: the age of a marten, from what is measured when it is caught",
                    "Ecologia: a idade de uma marta, pelo que se mede na captura"),
-    "film-risk": ("35mm B&W Film risk rating 240319 EM",
+    "film-risk": ("Risk to black-and-white film",
                   "Industry: the risk to old black-and-white film",
                   "Indústria: o risco para filmes antigos em preto e branco"),
-    "ruth-3d": ("Ruth_3D",
+    "ruth-3d": ("Female rib cage",
                 "Medicine: the size and shape of the female rib cage",
                 "Medicina: o tamanho e a forma da caixa torácica feminina"),
 }
