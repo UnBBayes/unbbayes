@@ -196,7 +196,6 @@ public class Resources extends ListResourceBundle {
 		{"NoChain.UnknownOperator","unknown operator: {0}"},
 		{"NoChain.Function","the function {0}"},
 		{"NoChain.UnknownExpression","unknown expression: {0}"},
-		{"NoChain.SameParent","two parents are called {0}"},
 		{"NoChain.NoInstance","the parent {0} belongs to no instance"},
 		{"NoChain.OtherVariables","the parent {0} is over {1}, not over {2}"},
 		{"NoChain.OnlyCase","two instances differ only in case, and the compiler takes them for one: {0}"},

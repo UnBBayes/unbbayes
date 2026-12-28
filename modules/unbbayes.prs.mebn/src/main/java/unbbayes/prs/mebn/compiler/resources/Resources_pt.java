@@ -196,7 +196,6 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.UnknownOperator","operador desconhecido: {0}"},
 		{"NoChain.Function","a função {0}"},
 		{"NoChain.UnknownExpression","expressão desconhecida: {0}"},
-		{"NoChain.SameParent","dois pais se chamam {0}"},
 		{"NoChain.NoInstance","o pai {0} não pertence a nenhuma instância"},
 		{"NoChain.OtherVariables","o pai {0} é sobre {1}, não sobre {2}"},
 		{"NoChain.OnlyCase","duas instâncias só diferem em maiúsculas e minúsculas, e o compilador as toma por uma: {0}"},
