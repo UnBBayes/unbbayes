@@ -234,6 +234,18 @@ class UsageTest(unittest.TestCase):
         self.assertIn("OVER the limit", r.stdout)
         self.assertNotIn("parts", r.stdout)
 
+    def test_a_disk_image_has_the_same_limit(self):
+        """The Mac's download (#3903)."""
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "unbbayes-4.55.0-macos-aarch64.dmg")
+            for size, code in ((LIMIT, 0), (LIMIT + 1, 1)):
+                with open(f, "wb") as out:
+                    out.truncate(size)
+                r = run(f)
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+        self.assertIn("OVER the limit", r.stdout)
+        self.assertNotIn("parts", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

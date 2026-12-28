@@ -21,6 +21,10 @@ The Mac app is a zip today. It unpacks in the Downloads folder, and nothing tell
 
 *A drawing, not a screenshot. The Applications folder is Apple's own icon in the real window. Left: a light Mac. Right: a dark one.*
 
+![The real window on macOS 26, light and dark](../assets/design/mac-disk-image/real-window.png)
+
+*The real window, built and photographed on GitHub's Mac with macOS 26, light and dark. Not a Retina display.*
+
 - On the left is the app, on the right the Applications folder, and an arrow between them. At the bottom is the curve of the UnBBayes logo.
 - **There are no words in the picture,** so one picture serves every language. Finder writes the two names below the icons.
 - **Nothing else is in the window.** With a third file, `jpackage` makes the icons smaller and the window taller. The licence is already inside the app, with the examples and plug-ins. The Mac download has no `README.txt` any more: its words are on the download page and in the guide, where people read them before they need them.
@@ -40,6 +44,10 @@ The Mac app is a zip today. It unpacks in the Downloads folder, and nothing tell
 | **The disk image** | The logo on a drive | On the desktop and in Finder's side bar, while the disk image is open |
 
 **Why the app's icon changes.** Today it is the round logo alone. Since macOS 26, an app icon that isn't a rounded square is put on a grey one by the system ([9to5Mac](https://9to5mac.com/2025/08/08/macos-tahoe-fix-gray-box-icons/)). With a square of our own, it looks as we drew it. Windows, Linux, the web and the site keep the round logo.
+
+![UnBBayes in Applications and in the Dock on macOS 26](../assets/design/mac-disk-image/real-applications.png)
+
+*The real icon on macOS 26, in Applications and in the Dock: no grey square around it.*
 
 **While UnBBayes runs,** the program itself puts the round logo in the Dock (`UnBBayesFrame.setTaskbarIcon`). In the packaged Mac app it must leave the Dock alone, or the icon changes shape at the start. That is a change in the core, [#3917](https://github.com/UnBBayes/unbbayes/issues/3917), for Core 4.53.0. The desktop app is planned on a published 4.52 core, so **until the app is built on 4.53.0, the icon may change shape at the start.** That doesn't hold the disk image.
 
@@ -100,7 +108,7 @@ The sources are in [`docs/assets/design/mac-disk-image`](https://github.com/UnBB
 
 | File | From |
 |---|---|
-| `UnBBayes-background.tiff` | `background.svg` at 520 × 340 and at 1040 × 680, joined with `tiffutil -cathidpicheck`. With the small one alone, the picture is blurred on a Retina display |
+| `UnBBayes-background.tiff` | `background.svg` at 520 × 340 and at 1040 × 680, joined as 72 and 144 dpi by `mac_pictures.py` (`tiffutil -cathidpicheck` marked both as 72 on macOS 27). With the small one alone, the picture is blurred on a Retina display |
 | `UnBBayes-volume.icns` | `disk-icon.svg`, in the sizes of today's `UnBBayes.icns`: 32, 64, 128, 256, 512 and 1024 pixels. A plain 16 isn't needed |
 | `UnBBayes.icns` (`--icon`, as today) | `app-icon.svg`, the same sizes |
 
