@@ -335,7 +335,7 @@ public final class Main {
 				RoundTrip.Result result = check ? RoundTrip.queryChecked(mebn, gates, node, entities.get(i))
 						: RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
-				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(node))) {
+				for (String s : TheoryExporter.stateNames(NumberNodes.learned(mebn, node))) {
 					states.put(s);
 				}
 				for (double p : result.marginals) {

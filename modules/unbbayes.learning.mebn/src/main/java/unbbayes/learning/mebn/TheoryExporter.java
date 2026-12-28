@@ -30,6 +30,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 
@@ -267,6 +268,22 @@ public class TheoryExporter {
 	}
 
 	private JSONObject mapping;
+	/** The cuts of the columns of numbers, by the learner's name; null when they are written as states. */
+	private JSONObject numbers;
+	/** The two nodes of each column of numbers in the last export: the node of its groups, by the name of its number. */
+	private final Map<String, ResidentNode> groupNodes = new java.util.LinkedHashMap<String, ResidentNode>();
+	private final List<String> numbersAsStates = new ArrayList<String>();
+
+	/**
+	 * Writes the columns of numbers as numbers (#3398), each with a second node for its groups. Without this, as before, only the groups are
+	 * in the MTheory, as states.
+	 *
+	 * @param numbers {@code groups.json} of the data folder: column -> its {@code cuts}, and {@code whole} for whole numbers
+	 */
+	public void setNumbers(JSONObject numbers) {
+		this.numbers = numbers;
+	}
+
 	/** The state names of each attribute's node, in the learner's order; empty for the learner's own {@code <node>_s<k>}. */
 	private Map<String, List<String>> namedStates = Collections.emptyMap();
 
@@ -283,12 +300,16 @@ public class TheoryExporter {
 		gateSub.clear();
 		addedByExporter.clear();
 		sharedNodes.clear();
+		groupNodes.clear();
+		numbersAsStates.clear();
 		hubReport = new JSONArray();
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork(name);
 		// #2700: UnBBayes' table compiler reads a node name as letters, digits and underscores; import's names have dots
 		// (Table.Column). Every name is written as its identifier, and the report maps them back.
 		Map<String, String> names;
+		Map<String, NumberNodes.Cuts> cuts;
 		try {
+			cuts = cutsOf(theory.getJSONObject("schema"));
 			names = Identifiers.plan(theory.getJSONObject("schema"));
 			if (!names.isEmpty()) {
 				theory = Identifiers.renameTheory(theory, names); // schema positions only (#2711)
@@ -327,8 +348,8 @@ public class TheoryExporter {
 					throw new IllegalArgumentException(attr + ": the family disagrees with the schema (entity type or number of states)");
 				}
 				if (features.length() == 0) {
-					residents.put(attr, addMarginalAttribute(mebn, attr, fam.getString("entity_type"),
-							fam.getInt("states"), map.getJSONArray("table")));
+					ResidentNode node = addMarginalAttribute(mebn, attr, fam.getString("entity_type"), fam.getInt("states"), map.getJSONArray("table"));
+					residents.put(attr, cuts.containsKey(attr) ? splitNumber(mebn, node, cuts.get(attr)) : node);
 					continue;
 				}
 				String why = unsupported(schema, fam, features);
@@ -342,7 +363,8 @@ public class TheoryExporter {
 					notExported.add(attr + ": " + why + " (not exported yet)");
 					continue;
 				}
-				residents.put(attr, addFamilyWithParents(mebn, schema, residents, subs, theory.optJSONObject("subclass_shares"), attr, fam, features));
+				ResidentNode node = addFamilyWithParents(mebn, schema, residents, subs, theory.optJSONObject("subclass_shares"), attr, fam, features);
+				residents.put(attr, cuts.containsKey(attr) ? splitNumber(mebn, node, cuts.get(attr)) : node);
 			}
 			report = buildReport(schema, order, families, residents);
 			if (!names.isEmpty()) {
@@ -360,6 +382,65 @@ public class TheoryExporter {
 			layOut(mfrag);
 		}
 		return mebn;
+	}
+
+	/** The cuts of each column of numbers that can be a number in the MTheory, by its node's name. */
+	private Map<String, NumberNodes.Cuts> cutsOf(JSONObject schema) throws JSONException {
+		Map<String, NumberNodes.Cuts> out = new HashMap<String, NumberNodes.Cuts>();
+		JSONArray attrs = schema.getJSONArray("attrs");
+		for (int i = 0; numbers != null && i < attrs.length(); i++) {
+			String attr = attrs.getJSONObject(i).getString("name");
+			JSONObject column = numbers.optJSONObject(attr);
+			if (column == null) {
+				continue;
+			}
+			NumberNodes.Cuts read = NumberNodes.read(column);
+			int groups = read.edges.size() + 1, states = attrs.getJSONObject(i).getInt("r");
+			if (states == groups + 1) {
+				numbersAsStates.add(attr); // empty cells are a state of their own, and no number stands for them
+			} else if (states != groups) {
+				throw new IllegalArgumentException("The cuts are not of this theory: " + attr + " has " + states + " states and " + groups + " groups");
+			} else {
+				out.put(Identifiers.of(attr), read);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Makes the learned node a number and adds the node of its groups.
+	 *
+	 * @return the node of the groups, which the other tables read
+	 */
+	private ResidentNode splitNumber(MultiEntityBayesianNetwork mebn, ResidentNode node, NumberNodes.Cuts cuts) {
+		List<Entity> entities = new ArrayList<Entity>(node.getPossibleValueList());
+		List<String> states = StateNames.of(mebn, node.getName());
+		if (states == null) {
+			states = new ArrayList<String>();
+			for (int k = 0; k < entities.size(); k++) {
+				states.add(node.getName() + "_s" + k);
+			}
+		}
+		NumberNodes.makeNumber(node, states, cuts);
+		String name = node.getName() + NumberNodes.GROUP;
+		for (int n = 2; mebn.getNamesUsed().contains(name) || mebn.getNamesUsed().contains(name + "_MFrag"); n++) {
+			name = node.getName() + NumberNodes.GROUP + "_" + n;
+		}
+		// in an MFrag of its own: where the number's context fails, the group must still follow from the number
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		OrdinaryVariable learned = node.getOrdinaryVariableList().get(0);
+		ResidentNode group = addResident(mebn, mfrag, name, entity(mebn, learned.getValueType().getName().replaceAll("_label$", "")));
+		group.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		for (Entity state : entities) {
+			group.addPossibleValueLink(state);
+			((CategoricalStateEntity) state).addNodeToListIsPossibleValueOf(group);
+		}
+		StateNames.remember(mebn, name, states);
+		OrdinaryVariable own = group.getOrdinaryVariableList().get(0);
+		addInput(mebn, mfrag, group, node, own, name + "_in0");
+		group.setTableFunction(NumberNodes.groupOf(node, own.getName(), states, cuts.edges));
+		groupNodes.put(node.getName(), group);
+		return group;
 	}
 
 	/** {@code text} with each identifier of {@code names} that stands as a whole word put back as the learner's name. */
@@ -482,7 +563,7 @@ public class TheoryExporter {
 		for (unbbayes.prs.mebn.entity.Entity e : node.getPossibleValueList()) {
 			listed.add(e.getName());
 		}
-		String prefix = node.getName() + "_s";
+		String prefix = NumberNodes.stateOwner(node) + "_s";
 		String[] byIndex = new String[listed.size()];
 		for (String name : listed) {
 			int k = stateIndex(prefix, name);
