@@ -24,6 +24,13 @@
     "en": "The decision trees and neural networks work. Some windows are too small for what they show, and the Help buttons open a page about something else.",
     "pt": "As árvores de decisão e as redes neurais funcionam. Algumas janelas são pequenas demais para o que mostram, e os botões de ajuda abrem uma página sobre outro assunto."
   },
+  "goodToKnow": [
+    {
+      "en": "Missing values are not recognized, and naive Bayes ignores some columns of numbers, so an answer can be wrong without a message.",
+      "pt": "Valores ausentes não são reconhecidos, e o Bayes ingênuo ignora algumas colunas de números; por isso, uma resposta pode estar errada sem nenhum aviso.",
+      "upTo": "1.3.2"
+    }
+  ],
   "where": {
     "item": {
       "en": "Data Mining Project",
