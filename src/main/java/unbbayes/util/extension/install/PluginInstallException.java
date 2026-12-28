@@ -30,6 +30,11 @@ public final class PluginInstallException extends IOException {
 		WRONG_FILE,
 		/** The file is the published one, but it holds something that is never unpacked, such as a name that points outside. */
 		UNSAFE_FILE,
+		/**
+		 * The last start couldn't finish its changes, because a file was in use. Restart UnBBayes first: the next start puts everything in
+		 * order, and a new download would get in its way. Nothing was asked for.
+		 */
+		RESTART_FIRST,
 		/** The disk is full, or the folder can't be written. */
 		NOT_SAVED
 	}
