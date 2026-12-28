@@ -475,7 +475,7 @@ public class GuiResources extends ListResourceBundle {
         {"optionsDecimalsWrong","Type a whole number from 0 to 4."},
         {"optionsWhatToLog","What should be kept from a calculation?"},
         {"optionsCreateLog","Create a log when the network compiles"},
-        {"optionsNumberWrong","Type a number."},
+        {"optionsNumberWrong","Type a number in the marked field."},
         {"optionsNotUsed","These settings can''t be used: {0}"},
         {"optionsRestore","Restore defaults"},
         {"optionsOk","OK"},

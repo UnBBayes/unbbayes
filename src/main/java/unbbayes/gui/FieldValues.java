@@ -20,7 +20,8 @@ import javax.swing.text.JTextComponent;
  */
 final class FieldValues {
 
-	private static final Pattern NUMBER = Pattern.compile("[-+]?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?");
+	/** With a point or a comma, because some panels take both. One that doesn't says so when its settings are used. */
+	private static final Pattern NUMBER = Pattern.compile("[-+]?(\\d+[.,]?\\d*|[.,]\\d+)([eE][-+]?\\d+)?");
 
 	private final Map<Component, Object> values = new IdentityHashMap<Component, Object>();
 	private final Map<Component, Boolean> enabled = new IdentityHashMap<Component, Boolean>();
@@ -108,6 +109,17 @@ final class FieldValues {
 			}
 		}
 		return texts;
+	}
+
+	/** @return the fields that offer a choice, in no order */
+	Iterable<JComboBox<?>> getChoices() {
+		java.util.List<JComboBox<?>> choices = new java.util.ArrayList<JComboBox<?>>();
+		for (Component each : values.keySet()) {
+			if (each instanceof JComboBox) {
+				choices.add((JComboBox<?>) each);
+			}
+		}
+		return choices;
 	}
 
 	/**

@@ -2,14 +2,20 @@ package unbbayes.gui;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.Set;
+
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JComboBox;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.gui.table.IPagedGUIPotentialTableFactory;
+import unbbayes.prs.INode;
 import unbbayes.util.Debug;
 import unbbayes.util.PercentText;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -39,6 +45,15 @@ final class NetworkOptions {
 
 		String getName() {
 			return String.valueOf(panel.getInferenceAlgorithm().getName());
+		}
+
+		/** Lets the panel read its algorithm again. Some panels change their algorithm at once, and some do nothing here. */
+		void takeBack() {
+			try {
+				panel.revertChanges();
+			} catch (Exception e) {
+				Debug.println(getClass(), "Could not take back the settings of " + getName(), e);
+			}
 		}
 
 		/** @return whether these are the settings of Core's own junction tree, not of a plug-in's that is made from it */
@@ -106,9 +121,12 @@ final class NetworkOptions {
 
 	/**
 	 * @return Core's algorithms and then those of the plug-ins, each by name. A plug-in that was loaded since the last time is
-	 *         there too, and the others keep their settings
+	 *         there too. The others keep what their fields say, but show the nodes that the network has now
 	 */
 	List<Algorithm> getAlgorithms() {
+		for (Algorithm each : algorithms) {
+			showTheNodesOfNow(each);
+		}
 		CoreInferenceAlgorithmOptionPanelPluginManager manager = CoreInferenceAlgorithmOptionPanelPluginManager.newInstance();
 		try {
 			if (manager.getAllLoadedPluginOptionPanelClasses() == null || manager.getAllLoadedPluginOptionPanelClasses().isEmpty()) {
@@ -125,6 +143,41 @@ final class NetworkOptions {
 		algorithms.sort((a, b) -> a.fromPlugIn != b.fromPlugIn ? (a.fromPlugIn ? 1 : -1)
 				: collator.compare(a.getName(), b.getName()));
 		return new ArrayList<Algorithm>(algorithms);
+	}
+
+	/**
+	 * Some settings list the nodes of the network, as those of <i>Maximum a Posteriori</i> do. UnBBayes 4 makes the panels anew
+	 * each time; here they are kept, so their nodes would get old.
+	 */
+	private void showTheNodesOfNow(Algorithm algorithm) {
+		FieldValues said = FieldValues.of(algorithm.panel);
+		algorithm.takeBack(); // makes such a list again
+		for (JComboBox<?> each : said.getChoices()) { // the Bayes factor's choice of a node; taking back leaves it as it is
+			chooseFromTheNodesOfNow(each);
+		}
+		said.restore(); // what was typed for an algorithm that isn't in use stays too
+	}
+
+	/** Gives a choice of nodes the network's nodes, and leaves any other choice alone. The chosen node stays if it is still there. */
+	private void chooseFromTheNodesOfNow(JComboBox<?> choice) {
+		Set<Object> offered = new HashSet<Object>();
+		for (int i = 0; i < choice.getItemCount(); i++) {
+			if (!(choice.getItemAt(i) instanceof INode)) {
+				return;
+			}
+			offered.add(choice.getItemAt(i));
+		}
+		List<? extends INode> nodes = controller.getNetwork().getNodes();
+		if (offered.isEmpty() || nodes.size() == offered.size() && offered.containsAll(nodes)) {
+			return; // a new name shows by itself, because the choice holds the nodes
+		}
+		Object chosen = choice.getSelectedItem();
+		@SuppressWarnings("unchecked") // it holds nothing but nodes
+		JComboBox<INode> ofNodes = (JComboBox<INode>) choice;
+		ofNodes.setModel(new DefaultComboBoxModel<INode>(nodes.toArray(new INode[0]))); // chooses the first
+		if (chosen == null || nodes.contains(chosen)) {
+			ofNodes.setSelectedItem(chosen);
+		}
 	}
 
 	private void add(Collection<? extends IInferenceAlgorithmOptionPanelDataTransferObject> loaded, boolean fromPlugIn) {

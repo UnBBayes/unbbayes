@@ -96,6 +96,7 @@ public class OptionsDialogTest {
 		final JTextField samples = new JTextField("1000", 8);
 
 		public SamplingPanel() {
+			algorithm.setOptionPanel(this); // without it the panel can't get the window
 			setLayout(new GridLayout(0, 1));
 			add(new JLabel("Sample size"));
 			samples.setName("samples");
@@ -132,6 +133,75 @@ public class OptionsDialogTest {
 		@Override
 		Sampling algorithm() {
 			return new Silent();
+		}
+	}
+
+	public static class Explaining extends Sampling {
+		final java.util.Set<unbbayes.prs.Node> ignored = new java.util.HashSet<unbbayes.prs.Node>();
+		Object main;
+
+		@Override
+		public String getName() {
+			return "Explaining";
+		}
+	}
+
+	/** Settings that list the nodes: by name in a list, as Maximum a Posteriori, and in a choice, as the Bayes factor. */
+	public static class NodesPanel extends SamplingPanel {
+		private static final long serialVersionUID = 1L;
+		final javax.swing.DefaultListModel<JCheckBox> names = new javax.swing.DefaultListModel<JCheckBox>();
+		final javax.swing.JComboBox<Object> main = new javax.swing.JComboBox<Object>();
+		final javax.swing.JComboBox<Object> other = new javax.swing.JComboBox<Object>(new Object[] {"fast", "exact"});
+
+		@Override
+		Sampling algorithm() {
+			return new Explaining();
+		}
+
+		@Override
+		public void setMediator(unbbayes.controller.INetworkMediator mediator) {
+			super.setMediator(mediator);
+			JList<JCheckBox> list = new JList<JCheckBox>(names);
+			list.setName("nodes");
+			main.setName("main");
+			other.setName("other");
+			add(list);
+			add(main);
+			add(other);
+			for (unbbayes.prs.Node each : mediator.getNetwork().getNodes()) {
+				main.addItem(each);
+			}
+			readNodes();
+		}
+
+		private void readNodes() {
+			names.clear();
+			for (unbbayes.prs.Node each : getMediator().getNetwork().getNodes()) {
+				names.addElement(new JCheckBox(each.getName(), !((Explaining) algorithm).ignored.contains(each)));
+			}
+		}
+
+		@Override
+		public void commitChanges() {
+			super.commitChanges();
+			Explaining explaining = (Explaining) algorithm;
+			explaining.ignored.clear();
+			explaining.main = main.getSelectedItem();
+			for (int i = 0; i < names.size(); i++) {
+				unbbayes.prs.Node node = getMediator().getNetwork().getNode(names.get(i).getText());
+				if (node == null) {
+					throw new IllegalStateException("no node " + names.get(i).getText());
+				}
+				if (!names.get(i).isSelected()) {
+					explaining.ignored.add(node);
+				}
+			}
+		}
+
+		@Override
+		public void revertChanges() {
+			super.revertChanges();
+			readNodes();
 		}
 	}
 
@@ -447,6 +517,105 @@ public class OptionsDialogTest {
 			assertFalse("nothing changes", controller.getSingleEntityNetwork().isCreateLog());
 			button(dialog, "cancel").doClick(0);
 			assertFalse(dialog.isDisplayable());
+		});
+	}
+
+	/** The settings are kept between two openings, and the network may change in between. */
+	@Test
+	public void settingsThatListTheNodesFollowTheNetwork() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			options.add(NodesPanel.class, true);
+			ProbabilisticNetwork net = (ProbabilisticNetwork) controller.getNetwork();
+			unbbayes.prs.Node renamed = net.getNodeAt(0), kept = net.getNodeAt(1), gone = net.getNodeAt(2);
+			OptionsDialog dialog = dialog();
+			algorithm(dialog, "Explaining").doClick(0);
+			((JCheckBox) find(dialog, JList.class, "nodes").getModel().getElementAt(1)).setSelected(false);
+			find(dialog, javax.swing.JComboBox.class, "main").setSelectedItem(kept);
+			find(dialog, javax.swing.JComboBox.class, "other").setSelectedItem("exact");
+			text(dialog, "samples").setText("88");
+			button(dialog, "ok").doClick(0);
+			Explaining used = (Explaining) controller.getInferenceAlgorithm();
+			assertEquals(java.util.Collections.singleton(kept), used.ignored);
+
+			renamed.setName("Renamed");
+			net.removeNode(gone);
+			unbbayes.prs.bn.ProbabilisticNode added = new unbbayes.prs.bn.ProbabilisticNode();
+			added.setName("Added");
+			added.appendState("yes");
+			added.initMarginalList();
+			added.getProbabilityFunction().addVariable(added);
+			net.addNode(added);
+
+			dialog = dialog();
+			List<String> names = new ArrayList<String>(), wanted = new ArrayList<String>();
+			javax.swing.ListModel<?> listed = find(dialog, JList.class, "nodes").getModel();
+			for (int i = 0; i < listed.getSize(); i++) {
+				names.add(((JCheckBox) listed.getElementAt(i)).getText());
+			}
+			List<Object> offered = new ArrayList<Object>();
+			javax.swing.JComboBox<?> main = find(dialog, javax.swing.JComboBox.class, "main");
+			for (int i = 0; i < main.getItemCount(); i++) {
+				offered.add(main.getItemAt(i));
+			}
+			for (unbbayes.prs.Node each : net.getNodes()) {
+				wanted.add(each.getName());
+			}
+			assertEquals(wanted, names);
+			assertEquals(net.getNodes(), offered);
+			assertSame("the chosen node stays", kept, main.getSelectedItem());
+			assertFalse("and so does the one that was left out", ((JCheckBox) listed.getElementAt(1)).isSelected());
+			assertEquals("a choice of something else stays", "exact",
+					find(dialog, javax.swing.JComboBox.class, "other").getSelectedItem());
+			assertEquals("88", text(dialog, "samples").getText());
+			button(dialog, "ok").doClick(0);
+			assertFalse("the settings can be used", dialog.isDisplayable());
+
+			net.removeNode(kept);
+			dialog = dialog();
+			assertSame("the chosen node is gone", net.getNodeAt(0), find(dialog, javax.swing.JComboBox.class, "main").getSelectedItem());
+			button(dialog, "cancel").doClick(0);
+		});
+	}
+
+	/** <i>Restore defaults</i> fills in the settings of every algorithm, so <i>Cancel</i> must take all of them back. */
+	@Test
+	public void cancelTakesTheDefaultsOfHiddenSettingsBack() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			OptionsDialog dialog = dialog();
+			algorithm(dialog, "Sampling").doClick(0);
+			text(dialog, "samples").setText("77");
+			button(dialog, "ok").doClick(0);
+			dialog = dialog();
+			algorithm(dialog, junctionTree()).doClick(0);
+			button(dialog, "ok").doClick(0);
+
+			dialog = dialog(); // the settings of Sampling never show in this one
+			button(dialog, "restore").doClick(0);
+			button(dialog, "cancel").doClick(0);
+			dialog = dialog();
+			algorithm(dialog, "Sampling").doClick(0);
+			assertEquals("77", text(dialog, "samples").getText());
+			button(dialog, "cancel").doClick(0);
+		});
+	}
+
+	@Test
+	public void aNumberMayHaveAPointOrAComma() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			OptionsDialog dialog = dialog();
+			algorithm(dialog, "Sampling").doClick(0);
+			for (String right : new String[] {"0,01", "0.01", ",5", "5,0E-5", "-3"}) {
+				text(dialog, "samples").setText(right);
+				assertTrue(right, button(dialog, "ok").isEnabled());
+			}
+			for (String wrong : new String[] {"", ",", "1,2,3", "1.000,5", "0,01x"}) {
+				text(dialog, "samples").setText(wrong);
+				assertFalse(wrong, button(dialog, "ok").isEnabled());
+			}
+			button(dialog, "cancel").doClick(0);
 		});
 	}
 

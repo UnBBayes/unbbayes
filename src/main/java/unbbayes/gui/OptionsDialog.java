@@ -19,11 +19,9 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.text.MessageFormat;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
-import java.util.Set;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -84,8 +82,6 @@ final class OptionsDialog extends JDialog {
 	private final Map<JRadioButton, Algorithm> algorithms = new LinkedHashMap<JRadioButton, Algorithm>();
 	/** What the settings of each algorithm said when this window opened. */
 	private final transient Map<Algorithm, FieldValues> before = new LinkedHashMap<Algorithm, FieldValues>();
-	/** The algorithms whose settings were on the screen. */
-	private final transient Set<Algorithm> shown = new HashSet<Algorithm>();
 	/** The algorithm that the network has; null if it isn't one of these. */
 	private final transient Algorithm current;
 	private final JPanel settings = column();
@@ -169,7 +165,7 @@ final class OptionsDialog extends JDialog {
 		check();
 		pack();
 		setSize(UIScale.scale(WIDTH), UIScale.scale(HEIGHT));
-		setMinimumSize(new Dimension(UIScale.scale(620), UIScale.scale(320)));
+		setMinimumSize(new Dimension(UIScale.scale(WIDTH), UIScale.scale(320)));
 		setLocationRelativeTo(owner);
 	}
 
@@ -279,7 +275,6 @@ final class OptionsDialog extends JDialog {
 	private void showSettings() {
 		settings.removeAll();
 		Algorithm chosen = getChosen();
-		shown.add(chosen);
 		if (chosen != null && chosen.panel.getComponentCount() > 0) {
 			settings.add(Box.createVerticalStrut(UIScale.scale(14)));
 			addTo(settings, heading(chosen.isCoreJunctionTree() ? words.getString("optionsJunctionTreeSettings")
@@ -379,14 +374,8 @@ final class OptionsDialog extends JDialog {
 
 	private void cancel() {
 		for (Map.Entry<Algorithm, FieldValues> each : before.entrySet()) {
-			if (shown.contains(each.getKey())) {
-				try {
-					each.getKey().panel.revertChanges(); // some panels change their algorithm at once
-				} catch (Exception e) {
-					Debug.println(getClass(), "Could not take back the settings of " + each.getKey().getName(), e);
-				}
-				each.getValue().restore();
-			}
+			each.getKey().takeBack(); // each, because Restore defaults changes those that aren't on the screen too
+			each.getValue().restore();
 		}
 		close();
 	}

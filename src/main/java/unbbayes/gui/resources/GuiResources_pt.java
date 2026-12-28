@@ -474,7 +474,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"optionsDecimalsWrong","Digite um número inteiro de 0 a 4."},
         {"optionsWhatToLog","O que guardar de um cálculo?"},
         {"optionsCreateLog","Gerar um registro ao compilar a rede"},
-        {"optionsNumberWrong","Digite um número."},
+        {"optionsNumberWrong","Digite um número no campo marcado."},
         {"optionsNotUsed","Não é possível usar estas opções: {0}"},
         {"optionsRestore","Restaurar padrões"},
         {"optionsOk","OK"},
