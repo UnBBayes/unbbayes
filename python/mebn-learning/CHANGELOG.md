@@ -6,7 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.5.0 (unreleased)
 
-- **For programs: `ForwardSampler` refuses evidence that doesn't name one observed state** (#4288). It took "not this state" for that very state, and a number for each state for the first state, with no message. Now it names the node and stops. No command of this package could meet this, because the worlds that `e2e` samples have no evidence, so no result changes. See [docs/sampling.md](docs/sampling.md#what-is-grounded-and-drawn).
+- **For programs: `ForwardSampler` refuses evidence that isn't one observed state** (#4288). It took "not this state" for that very state, and a number for each state for the first state, with no message. Now it names the node and stops. No command of this package could meet this, because the worlds that `e2e` samples have no evidence, so no result changes. See [docs/sampling.md](docs/sampling.md#what-is-grounded-and-drawn).
 
 ## 0.4.0 (2026-12-26)
 

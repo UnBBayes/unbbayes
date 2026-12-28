@@ -232,7 +232,7 @@ public class ForwardSamplerTest {
 				ForwardSampler.sample(n, given, new Random(1));
 				fail("the evidence of " + node + " was taken for one observed state");
 			} catch (IllegalArgumentException e) {
-				assertTrue(e.getMessage(), e.getMessage().startsWith(node + " has evidence that doesn't name one observed state"));
+				assertTrue(e.getMessage(), e.getMessage().startsWith(node + " has evidence that isn't one observed state"));
 			}
 			given.put(node, "x");
 		}
@@ -276,6 +276,26 @@ public class ForwardSamplerTest {
 			} else {
 				assertEquals("y", ForwardSampler.sample(n, new HashMap<String, String>(), new Random(1)).get("A"));
 			}
+		}
+	}
+
+	/**
+	 * A finding that contradicts the network leaves 0 for every state after the propagation, so "not x" can't be told from x: both are refused,
+	 * since there is no such world (#4288, the reviewer on #4314).
+	 */
+	@Test
+	public void anImpossibleFindingIsRefusedAfterAPropagation() throws Exception {
+		for (boolean not : new boolean[] { true, false }) {
+			ProbabilisticNetwork n = chain();
+			ProbabilisticNode a = (ProbabilisticNode) n.getNode("A");
+			a.getProbabilityFunction().setValue(0, 1f); // x is certain
+			a.getProbabilityFunction().setValue(1, 0f);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(n);
+			algorithm.run();
+			a.addFinding(not ? 0 : 1, not);
+			algorithm.propagate();
+			assertEquals("the propagation leaves nothing", 0f, a.getMarginalAt(0) + a.getMarginalAt(1), 0f);
+			assertNotOneState(n, "A");
 		}
 	}
 

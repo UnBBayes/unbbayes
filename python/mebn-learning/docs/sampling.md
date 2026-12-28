@@ -50,8 +50,8 @@ any Java run. Exit status: 0 written, 2 bad arguments or input (the message name
 4. **A kept node, given or with evidence, must have only kept parents.** Otherwise the world would follow do() semantics instead of
    P(world | given), and that node's table would generate no data. Such a node is refused by name (reviewer and TL on #2608). Neither data
    set below has one: their given relations have no parents.
-5. **Evidence must name one observed state.** "Not this state", or a number for each state, is refused by name (#4288), because a sampled
-   world has no weight to count it with. `SampleTables` can't meet this: the grounding enters no evidence. A program that calls
+5. **Evidence must be one observed state.** "Not this state", or a number for each state, is refused by name (#4288), because a sampled
+   world has no weight to count it with. So is a finding that a propagation showed to be impossible. `SampleTables` can't meet this: the grounding enters no evidence. A program that calls
    `ForwardSampler` with its own network can.
 
 ## Two passes: a context-read variable with parents
@@ -160,7 +160,7 @@ Bigger populations, the sizes and the seeds of a learn-back run are fixed in tha
 - parents before children, and a fixed order;
 - the frequencies of parentless nodes against their tables over 4,000 worlds (4.5 standard errors);
 - a row with no mass is refused;
-- the refusal of a kept node with a drawn parent, and of evidence that doesn't name one observed state;
+- the refusal of a kept node with a drawn parent, and of evidence that isn't one observed state;
 - no evidence in a ground network;
 - argument order and a wrongly typed argument;
 - every node's variable spells its name;

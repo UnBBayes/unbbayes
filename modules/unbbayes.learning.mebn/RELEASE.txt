@@ -4,9 +4,8 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes t
 Needs core 4.50.0 or later and the MEBN plug-in 1.25.0 or later. A preview asset of the mebn-learning 0.5.0 GitHub release; not on Maven Central.
 Base: 0.4.0 (cut, release/mebn-learning-0.4.0).
 
-BUG LIST
-Number	Request ID	Summary
-1	4288		For programs that call ForwardSampler with their own network: evidence that says "not this state", or gives a number for each state, is refused with a message. It was taken for one observed state. The window and the mebn-learning program never enter such evidence, so their results don't change.
+NOTES
+- No changes yet.
 
 
 UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.4.0
