@@ -252,7 +252,10 @@ public class OpenCopyTest {
 		NetworkWindow window = open(four());
 		File file = new File(folder.getRoot(), "asia.net");
 		List<String> recent = new ArrayList<String>(ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles());
-		EdtTestSupport.runOnEdt(() -> window.setFile(file));
+		EdtTestSupport.runOnEdt(() -> {
+			window.setFile(file);
+			window.setDecimals(3);
+		});
 		NetworkWindow copy = copy(window);
 		NetworkWindow second = copy(window);
 		EdtTestSupport.runOnEdt(() -> {
@@ -260,6 +263,7 @@ public class OpenCopyTest {
 			assertFalse(copy.isCompiled());
 			assertTrue(copy.hasUnsavedChanges());
 			assertNull(copy.getFile());
+			assertEquals(3, copy.getDecimals());
 			String word = "pt".equals(Locale.getDefault().getLanguage()) ? "c\u00f3pia" : "copy";
 			assertEquals("asia (" + word + ")", copy.getTitle());
 			assertEquals("asia (" + word + " 2)", second.getTitle());

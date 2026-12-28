@@ -1147,6 +1147,7 @@ public class UnBBayesFrame extends JFrame {
 		copy.updateTitle();
 		addWindow(copy);
 		copy.markUnsavedCopy();
+		copy.setDecimals(original.getDecimals());
 		original.getController().getSENController().copyEvidenceTo(copy.getController().getSENController());
 		if (original.isCompiled()) {
 			new unbbayes.controller.CompilationThread(copy.getController(), copy);

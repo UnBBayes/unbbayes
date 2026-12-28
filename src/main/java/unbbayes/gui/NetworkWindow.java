@@ -1382,6 +1382,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		return options == null ? new PercentText() : options.getPercentText();
 	}
 
+	int getDecimals() {
+		return getOptions().getDecimals();
+	}
+
 	/** Chooses the decimals, from 0 to 4, and tells the listeners of {@link #PERCENT_TEXT}. */
 	void setDecimals(int decimals) {
 		PercentText old = getPercentText();
