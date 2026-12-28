@@ -79,4 +79,9 @@ interface Method {
 	default int rarest() {
 		return 2000;
 	}
+
+	/** @return what has to be shown: a list of numbers for each node. Here the probabilities of its states */
+	default RandomCase.Answer right(RandomCase now, RandomCase.Evidence[] evidence) {
+		return expected(now).answer(evidence);
+	}
 }

@@ -88,7 +88,7 @@ public final class WrongAnswers {
 				}
 				RandomCase.Evidence each = evidence(kind, node, random.nextInt(now.states[node]));
 				evidence[node] = each;
-				RandomCase.Answer right = method.expected(now).answer(evidence);
+				RandomCase.Answer right = method.right(now, evidence);
 				if (right.total > 0 && right.probabilities != null && right.samplesForOne < method.rarest()) {
 					enter(node, kind, each);
 					return node;
@@ -155,7 +155,7 @@ public final class WrongAnswers {
 
 		private void check(long wanted) throws Exception {
 			steps.append(" | =");
-			RandomCase.Answer right = method.expected(now).answer(evidence);
+			RandomCase.Answer right = method.right(now, evidence);
 			// rare findings need more samples: this many are worth 5,000 without weights
 			long needed = right.probabilities == null ? wanted : (long) Math.min(2e7, Math.max(wanted, 5000 * right.samplesForOne));
 			compare(right, method.calculate(needed));
@@ -166,7 +166,7 @@ public final class WrongAnswers {
 			Method.Shown shown = method.shown();
 			if (shown != null) {
 				steps.append(" | look");
-				compare(method.expected(now).answer(evidence), shown);
+				compare(method.right(now, evidence), shown);
 			}
 		}
 
@@ -177,9 +177,9 @@ public final class WrongAnswers {
 			square = Double.NaN;
 			result.isOfRuns = shown.standardErrors != null;
 			List<Double> squares = new ArrayList<>();
-			for (int i = 0; i < now.states.length; i++) {
+			for (int i = 0; i < right.probabilities.length; i++) {
 				boolean isKnown = evidence[i] != null && Arrays.stream(evidence[i].numbers).filter(n -> n > 0).count() == 1;
-				for (int s = 0; s < now.states[i]; s++) {
+				for (int s = 0; s < right.probabilities[i].length; s++) {
 					double expected = right.probabilities[i][s];
 					double distance = shown.probabilities[i][s] - expected;
 					double error = 0;
@@ -203,7 +203,7 @@ public final class WrongAnswers {
 						result.largest = Math.max(result.largest, Math.abs(distance));
 					}
 					if (!(Math.abs(distance) <= limit)) { // also true for NaN
-						throw new Wrong(String.format("N%d state %d shows %.6f, right is %.6f (limit %.6f)", i, s, shown.probabilities[i][s], expected, limit));
+						throw new Wrong(String.format("N%d number %d shows %.6f, right is %.6f (limit %.6f)", i, s, shown.probabilities[i][s], expected, limit));
 					}
 				}
 			}
@@ -292,7 +292,7 @@ public final class WrongAnswers {
 				if (random.nextBoolean()) {
 					find(anyKind());
 				}
-				double forOne = method.expected(now).answer(evidence).samplesForOne;
+				double forOne = method.right(now, evidence).samplesForOne;
 				long end = (long) (5000 * forOne) + random.nextInt(20000);
 				steps.append(" | ends after ").append(end);
 				method.stopAfter(end);

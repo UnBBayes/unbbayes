@@ -7,7 +7,8 @@ final class Methods {
 	}
 
 	static List<Method> all() {
-		return List.of(new JunctionTreeMethod(), new SamplerMethods.Logic(false), new SamplerMethods.Logic(true), new SamplerMethods.LikelihoodWeighting(),
+		return List.of(new JunctionTreeMethod(), new ExplanationMethods.MostProbable(), new ExplanationMethods.LeastProbable(false), new ExplanationMethods.LeastProbable(true), new ExplanationMethods.MutualInformation(), new ExplanationMethods.BayesFactor(),
+				new SamplerMethods.Logic(false), new SamplerMethods.Logic(true), new SamplerMethods.LikelihoodWeighting(),
 				new SamplerMethods.Gibbs(4), new SamplerMethods.Gibbs(1), new SamplerMethods.SecondOrderWeighting(true), new SamplerMethods.SecondOrderWeighting(false),
 				new SamplerMethods.SecondOrderSampling(true), new SamplerMethods.SecondOrderSampling(false));
 	}

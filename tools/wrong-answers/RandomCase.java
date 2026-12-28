@@ -139,6 +139,8 @@ final class RandomCase {
 	static final class Answer {
 		/** The probability of each state of each node; null if the findings can't all be true. */
 		double[][] probabilities;
+		/** The probability of each combination, without dividing by their sum; {@link #stateOf} gives its states. */
+		double[] joint;
 		/** The probability of the findings. */
 		double total;
 		/** For likelihood weighting: how far a number from one sample is from the right one, squared and on average, for each state. */
@@ -197,6 +199,7 @@ final class RandomCase {
 			ret.total = 0;
 			return ret;
 		}
+		ret.joint = joint;
 		ret.probabilities = sums(joint);
 		ret.largestWeight = largest / total;
 		ret.samplesForOne = squares / (total * total);
@@ -284,5 +287,12 @@ final class RandomCase {
 			ret.append("  N").append(i).append(" | ").append(Arrays.toString(parents[i])).append(" = ").append(Arrays.toString(tables[i])).append('\n');
 		}
 		return ret.toString();
+	}
+
+	/** @return the state of each node in this combination */
+	int[] stateOf(int combination) {
+		int[] ret = new int[states.length];
+		decode(combination, ret);
+		return ret;
 	}
 }

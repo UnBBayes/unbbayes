@@ -66,6 +66,10 @@ For the first three networks that need a look, the output has the seed, the step
 - The networks for second-order samplers have no rare findings, because they would take too long (#4325).
 - Second-order Monte Carlo sampling is only tested without findings. By its documentation, a finding there changes only the nodes below it.
 
+- **Most probable explanation:** all nodes are checked in it. With some unchecked it can be wrong (#3105).
+- **Least probable explanation:** there are two methods, one for the numbers on the nodes and one for the combination in the status line. What a node shows for its other states has no written meaning, so it isn't compared.
+- **Arc strength by Bayes factor:** only with one finding, and only in networks without a loop. Its documentation promises no more.
+
 ## Adding a method
 
 Write a class that implements `Method`, or extends `UnBBayesMethod` for an ordinary network, and add it to `Methods.java`. Then check that it finds something: run it on a version with a known fault, or put one in.
