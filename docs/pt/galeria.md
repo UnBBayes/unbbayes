@@ -181,7 +181,7 @@ O bnlearn converteu a maioria das suas redes a partir do repositório HUJI. O `t
 
 O [repositório da Bayesian Network Modelling Association](https://bnma.co/bnrepo/) tem modelos que os autores compartilham, cada um com uma licença que o site mostra. Além dos vinte modelos acima, a galeria tem (#4141):
 
-- **16 cópias convertidas,** em [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). A licença delas é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28/12/2026. A [página da pasta](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) (em inglês) diz quem são os autores de cada modelo e o que mudamos.
+- **16 cópias convertidas,** em [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). A licença delas é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28 de dezembro de 2026. A [página da pasta](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) (em inglês) diz quem são os autores de cada modelo e o que mudamos.
 - **5 links,** sem cópia.
 
 As respostas foram conferidas com um cálculo feito a partir dos arquivos originais, sem o UnBBayes. **Se você é autor, ou detém os direitos,** e quer tirar o seu nome ou o seu modelo, abra uma [issue](https://github.com/UnBBayes/unbbayes/issues), e nós tiramos na hora.
