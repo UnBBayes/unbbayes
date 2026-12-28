@@ -174,6 +174,26 @@ public abstract class OpLogContract {
 		assertTrue(log().find(newId(), "ana", "c1").isEmpty());
 	}
 
+	/** By id alone, whoever the author is (#3809): in version order, and only in this network. */
+	@Test
+	void findsOpsByTheirIdsWhoeverMadeThem() {
+		String id = newId();
+		String other = newId();
+		log().create(id);
+		log().create(other);
+		OpRecord first = op(id, 1, "guest:1", "c1");
+		OpRecord second = op(id, 2, "user:7", "c2");
+		OpRecord sameId = op(id, 3, "user:7", "c1");
+		for (OpRecord r : List.of(first, second, sameId, op(other, 1, "guest:1", "c3"))) {
+			log().append(r);
+		}
+		assertEquals(List.of(first, sameId), log().findByIds(id, List.of("c1")));
+		assertEquals(List.of(first, second, sameId), log().findByIds(id, List.of("c2", "c3", "c1")));
+		assertEquals(List.of(), log().findByIds(id, List.of("c3")));
+		assertEquals(List.of(), log().findByIds(id, List.of()));
+		assertEquals(List.of(), log().findByIds(newId(), List.of("c1")));
+	}
+
 	@Test
 	void refusesAnOpForAnUnknownNetwork() {
 		String id = newId();

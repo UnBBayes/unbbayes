@@ -52,6 +52,7 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  * @deprecated classes involving {@link unbbayes.prs.medg.ssid.SSID} and {@link unbbayes.prs.medg.ssid.SSIDNode} should be avoided and use {@link unbbayes.prs.medg.ssid.SSIDGenerator} to generate ID from SSBN directly
  */
+@Deprecated
 public class SSIDBuilderStructure implements IBuilderStructure {
 
 	/** How many parents a resident node with {@link ResidentNode#isToLimitQuantityOfParentsInstances()} will have. */

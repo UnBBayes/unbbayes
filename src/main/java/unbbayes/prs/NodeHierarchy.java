@@ -258,6 +258,53 @@ public class NodeHierarchy implements Serializable {
 	}
 
 	/**
+	 * Keeps a node in its folder when its description changes (#969): the leaf that stood for it takes the new description.
+	 *
+	 * @param node           the node, which has its new description already
+	 * @param oldDescription its description before
+	 */
+	public void relabel(Node node, String oldDescription) {
+		if (!relabelLinked(node, oldDescription)) {
+			relabel(node, oldDescription, null);
+		}
+	}
+
+	/**
+	 * Like {@link #relabel(Node, String)}, but only for a leaf that is linked to this node already: to take a change back, when
+	 * the leaf of another node may have the same label.
+	 *
+	 * @return whether there was one
+	 */
+	public boolean relabelLinked(Node node, String oldDescription) {
+		return relabel(node, oldDescription, node);
+	}
+
+	private boolean relabel(Node node, String oldDescription, Node linkedTo) {
+		if (oldDescription == null || oldDescription.equals(node.getDescription())) {
+			return false;
+		}
+		for (Entry entry : root.breadthFirst()) {
+			if (entry != root && entry.isLeaf() && entry.getNode() == linkedTo && entry.getLabel().equals(oldDescription)) {
+				entry.setLabel(node.getDescription());
+				entry.setNode(node);
+				fireChanged();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether a folder, an entry with children, has this label. Files tell nodes from folders by their labels. */
+	public boolean hasFolder(String label) {
+		for (Entry entry : root.breadthFirst()) {
+			if (entry != root && !entry.isLeaf() && entry.getLabel().equals(label)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Replaces the whole tree.
 	 * @param root : the new root. Null means an empty hierarchy with the default root label.
 	 */

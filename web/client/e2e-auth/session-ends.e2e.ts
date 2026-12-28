@@ -77,13 +77,13 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   await expect(chip(page)).toBeVisible();
   expect(page.url()).toBe(network);
   await expect(nodes(page)).toHaveCount(2);
-  await expect(page.getByText("1 change made while you were signed out couldn't be applied.")).toBeVisible();
+  await expect(page.getByText("1 change kept in this browser couldn't be made.")).toBeVisible();
   await page.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(page.getByText('Move Rain (Rain was deleted)')).toBeVisible();
   await shot(page, '31-dropped');
   await page.reload();
   await expect(nodes(page)).toHaveCount(2); // the server has the kept edit now
-  await expect(page.getByText(/while you were signed out/)).toHaveCount(0);
+  await expect(page.getByText(/kept in this browser couldn/)).toHaveCount(0);
 
   // a stranger to the network, in the dark, in Portuguese and on a phone
   const stranger = await (await page.context().browser()!.newContext({ colorScheme: 'dark', locale: 'pt-BR' })).newPage();

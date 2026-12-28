@@ -33,8 +33,13 @@ CORE_VERSION=$("$here/pom-version.sh" "$learning" unbbayes.core.release)
 incremental_core=$("$here/pom-version.sh" "$incremental" unbbayes.core.release)
 test "$CORE_VERSION" = "$incremental_core" || {
   echo "::error::the plug-ins pin different cores: learning $CORE_VERSION, incrementalLearning $incremental_core"; exit 1; }
-case "$CORE_VERSION" in
-  *-SNAPSHOT) echo "::error::unbbayes.core.release is $CORE_VERSION; a release builds on a released core"; exit 1;;
+# a SNAPSHOT pin: skipped with a ::warning::, but an error on a Learning tag (#1438)
+pin=0
+"$here/learning-core-gate.sh" --pin "$CORE_VERSION" || pin=$?
+case $pin in
+  0) ;;
+  3) exit 0;;
+  *) exit "$pin";;
 esac
 
 work=$(mktemp -d)

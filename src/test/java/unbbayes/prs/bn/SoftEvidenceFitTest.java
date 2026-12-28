@@ -104,6 +104,27 @@ public class SoftEvidenceFitTest {
 		assertArrayEquals(new float[] { .8f, .2f }, algorithm.getSoftEvidenceFit().getVector(b), 1e-4f);
 	}
 
+	/**
+	 * B is a copy of A, so the vectors move apart until the tables are all 0. With these numbers that happens in the middle of a
+	 * round, and the message named no node (#4309).
+	 */
+	@Test
+	public void theMessageNamesTheNodesAlsoIfTheTablesRunDownToZero() throws Exception {
+		a = node("A", 2, new float[] { .5f, .5f });
+		b = node("B", 2, new float[] { 1, 0, 0, 1 }, a);
+		c = node("C", 2, new float[] { .7f, .3f, .4f, .6f }, a);
+		compile();
+		give(a, .9, .1);
+		give(b, .2, .8);
+		give(c, .5, .5);
+		try {
+			propagate();
+			fail("A and B can't be different");
+		} catch (NewProbabilitiesException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("A = yes 90%, B = yes 20%"));
+		}
+	}
+
 	/** The order in which the nodes are entered, together or one propagation after the other, doesn't matter. */
 	@Test
 	public void anyOrderGivesTheSame() throws Exception {

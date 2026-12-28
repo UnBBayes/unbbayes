@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ownerToken } from './api';
 import { Canvas } from './canvas/Canvas';
 import type { Messages } from './i18n';
+import { watchLeaving } from './protocol/leaving';
 import { NetworkStore, type StoreOptions } from './protocol/store';
 
 export interface EditorProps {
@@ -20,7 +21,11 @@ export function Editor({ networkId, author, messages, storeOptions }: EditorProp
 
   useEffect(() => {
     store.connect();
-    return () => store.close();
+    const stop = watchLeaving(store);
+    return () => {
+      stop();
+      store.close();
+    };
   }, [store]);
 
   return <Canvas store={store} messages={messages} />;

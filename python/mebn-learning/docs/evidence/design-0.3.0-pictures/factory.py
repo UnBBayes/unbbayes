@@ -1,7 +1,8 @@
-"""The made-up factory tables behind pictures 22 to 25 of the MEBN Learning 0.3.0 design, and their numbers.
+"""The made-up factory tables behind pictures 22 to 25 and 27 to 32 of the MEBN Learning 0.3.0 design, and their numbers.
 
-usage: python factory.py tables DIR     writes Machine.csv, Reading.csv, Alarm.csv and database.json
-       python factory.py numbers DIR    prints each arc's own gain, the random halves and the answer of picture 25
+usage: python factory.py tables DIR [MACHINES]   writes Machine.csv, Reading.csv, Alarm.csv and database.json
+       python factory.py numbers DIR             prints each arc's own gain, the random halves, the answers of 25 and 29
+       python factory.py parts DIR               counts the rows of 31 and 32 (made with 4000 machines)
 
 The tables are drawn with seed 7. A reading is named by its machine and its day, and an alarm finds its reading by both.
 A machine often stops when at least one of its readings is over 74 degrees.
@@ -35,11 +36,11 @@ def write(folder: Path, name: str, head: list[str], rows: list[list]) -> None:
         w.writerows(rows)
 
 
-def tables(folder: Path) -> None:
+def tables(folder: Path, size: int = 400) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     r = random.Random(7)
     machines, readings, alarms = [], [], []
-    for i in range(1, 401):
+    for i in range(1, size + 1):
         kind = r.choices(["Press", "Saw", "Lathe"], [0.4, 0.35, 0.25])[0]
         hot = False
         for d in range(1, r.randint(3, 8) + 1):
@@ -147,10 +148,11 @@ def numbers(folder: Path) -> None:
         # "at least one" is true exactly when this one is.
         table = {c: learn(np.arange(n), c)[3][2] for c in {c for _, c in ARCS}}
         press, yes, heat = 1, 1, 0  # states in alphabetical order; a Load of 46.1 is in the first of three groups
-        prior = table["Reading.Temperature"][3 * 0 + press]
         stopped, kind = table["Machine.Stopped"], table["Alarm.Kind"]
-        p = np.array([prior[s] * stopped[int(s == 2), yes] * kind[s, heat] for s in range(3)])
-        print("Temperature of m3, d3:", ", ".join(f"{x:.4f}" for x in p / p.sum()))
+        for group, note in ((0, ""), (2, " with a Load of 120")):  # picture 29: 120 counts as the last group
+            prior = table["Reading.Temperature"][3 * group + press]
+            p = np.array([prior[s] * stopped[int(s == 2), yes] * kind[s, heat] for s in range(3)])
+            print(f"Temperature of m3, d3{note}:", ", ".join(f"{x:.4f}" for x in p / p.sum()))
 
         # Before any of them, only the links are known: Load and Type at their learned shares, and nothing below Temperature.
         load, kinds = (learn(np.arange(n), c)[3][2][0] for c in ("Reading.Load", "Machine.Type"))
@@ -158,5 +160,26 @@ def numbers(folder: Path) -> None:
         print("Before any of them:", ", ".join(f"{x:.4f}" for x in shares @ table["Reading.Temperature"]))
 
 
+def parts(folder: Path) -> None:
+    machine, reading, alarm = (read(folder, t) for t in ("Machine", "Reading", "Alarm"))
+    print(f"all: {len(machine) + len(reading) + len(alarm)} rows")
+
+    def count(name: str, machines: set, readings: list) -> None:
+        keys = {(x["Machine"], x["Day"]) for x in readings}
+        alarms = sum((a["Machine"], a["Day"]) in keys for a in alarm)
+        cut = sum(x["Machine"] in machines for x in reading) - len(readings)
+        total = len(machines) + len(readings) + alarms
+        print(f"{name}: {total} rows, {len(machines)} + {len(readings)} + {alarms}; {cut} linked readings missing")
+
+    first = {m["id"] for m in machine[:1100]}
+    count("the first 1100 machines", first, [x for x in reading if x["Machine"] in first])
+    chosen = [x for x in reading if (x["Machine"], x["Day"]) in {("m3", "d3"), ("m7", "d2")}]
+    for name, rows in (("the first 6500 readings", reading[:6500]), ("m3, d3 and m7, d2", chosen)):
+        count(name, {x["Machine"] for x in rows}, rows)
+    both = {"m3", "m7"}
+    count("the machines m3 and m7", both, [x for x in reading if x["Machine"] in both])
+
+
 if __name__ == "__main__":
-    {"tables": tables, "numbers": numbers}[sys.argv[1]](Path(sys.argv[2]))
+    command = {"tables": tables, "numbers": numbers, "parts": parts}[sys.argv[1]]
+    command(Path(sys.argv[2]), *map(int, sys.argv[3:]))

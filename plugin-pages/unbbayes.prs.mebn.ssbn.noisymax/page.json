@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Noisy-MAX for MEBN",
+    "pt": "Noisy-MAX para MEBN"
+  },
+  "sentence": {
+    "en": "Faster answers when a node has many independent causes.",
+    "pt": "Respostas mais rápidas quando um nó tem muitas causas independentes."
+  },
+  "goodFor": {
+    "en": [
+      "In a MEBN model, one node can depend on all the ships nearby, and its table can double with each ship. When each cause acts on its own, this way of calculating uses many small tables instead.",
+      "The answer is the same, and large questions need far less memory."
+    ],
+    "pt": [
+      "Em um modelo MEBN, um nó pode depender de todos os navios próximos, e sua tabela pode dobrar a cada navio. Quando cada causa age por conta própria, esta forma de calcular usa muitas tabelas pequenas.",
+      "A resposta é a mesma, e perguntas grandes precisam de muito menos memória."
+    ]
+  },
+  "where": {
+    "item": {
+      "en": "NoisyMaxSSBN",
+      "pt": "NoisyMaxSSBN"
+    },
+    "place": {
+      "en": "in MEBN Options (the gear in a MEBN model's window), under SSBN Algorithm",
+      "pt": "em Opções para MEBN (a engrenagem na janela de um modelo MEBN), na aba Algoritmos de SSBN"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/mebn.md#5-another-ssbn-algorithm-noisy-max",
+    "pt": "docs/pt/mebn.md#5-outro-algoritmo-de-ssbn-noisy-max"
+  }
+}

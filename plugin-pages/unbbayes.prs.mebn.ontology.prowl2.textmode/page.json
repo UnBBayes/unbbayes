@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "supported",
+  "name": {
+    "en": "PR-OWL 2",
+    "pt": "PR-OWL 2"
+  },
+  "sentence": {
+    "en": "Keeps a MEBN model and its facts in one ontology.",
+    "pt": "Guarda um modelo MEBN e seus fatos em uma só ontologia."
+  },
+  "goodFor": {
+    "en": [
+      "You already describe your field in an OWL ontology, with its classes, properties and individuals. PR-OWL 2 adds the probabilities to that same ontology.",
+      "The facts are then the ontology's own, and a reasoner finds them when you ask a question. You don't write them a second time."
+    ],
+    "pt": [
+      "Você já descreve sua área em uma ontologia OWL, com classes, propriedades e indivíduos. O PR-OWL 2 acrescenta as probabilidades a essa mesma ontologia.",
+      "Os fatos são então os da própria ontologia, e um raciocinador os encontra quando você faz uma pergunta. Você não precisa escrevê-los de novo."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "If two states differ only in upper and lower case, such as High and HIGH, one can be lost without a message when you open the file.",
+      "pt": "Se dois estados diferem só em maiúsculas e minúsculas, como High e HIGH, um deles pode se perder sem aviso quando você abre o arquivo.",
+      "upTo": "1.1.2"
+    },
+    {
+      "en": "Some conditions, such as those with “for all” or “exists”, can't be saved in this format: save the model as UnBBayes File instead.",
+      "pt": "Algumas condições, como as com “para todo” ou “existe”, não podem ser salvas neste formato: salve o modelo como Arquivo UnBBayes."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "PR-OWL 2 adaptive reasoner",
+      "pt": "PR-OWL 2 adaptive reasoner"
+    },
+    "place": {
+      "en": "in MEBN Options (the gear in a MEBN model's window), under Knowledge Base",
+      "pt": "em Opções para MEBN (a engrenagem na janela de um modelo MEBN), na aba Base de Conhecimento"
+    }
+  },
+  "reads": [".ubf", ".owl"],
+  "tutorial": {
+    "en": "docs/tutorials/prowl2.md",
+    "pt": "docs/pt/prowl2.md"
+  }
+}
