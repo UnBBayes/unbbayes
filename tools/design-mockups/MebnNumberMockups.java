@@ -370,7 +370,7 @@ final class MebnNumberMockups {
 				MebnEditor2Mockups.head(t("Depends on", "Depende de"), t("Open its MFrag", "Abrir a MFrag")), DesignKit.gap(4), DesignKit.item(-8, null, "Cooling(R1)", coolingNow, false), DesignKit.gap(12),
 				MebnEditor2Mockups.head(t("≈ Close, not exact", "≈ Próximo, não exato"), t("Accuracy…", "Precisão…")), DesignKit.gap(3),
 				quiet(t("Reading(S2) uses the value of Temperature(R1) in a formula. UnBBayes calculates it in 64 steps.", "Reading(S2) usa o valor de Temperature(R1) em uma fórmula. O UnBBayes o calcula em 64 passos.")));
-		return MebnEditor2Mockups.editor(doc(8), 2, left, centre, answer, t("5 nodes, 4 arcs, and 3 of the 8 observations in the knowledge base.", "5 nós, 4 arcos e 3 das 8 observações da base de conhecimento."));
+		return MebnEditor2Mockups.editor(doc(8), 2, left, centre, answer, t("Built from 8 observations: 5 nodes, 4 arcs.", "Construída com 8 observações: 5 nós, 4 arcos."));
 	}
 
 	// ---- a question that doesn't fit ----
@@ -393,7 +393,7 @@ final class MebnNumberMockups {
 		c.addAll(List.of(DesignKit.gap(16), DesignKit.strong(t("For which entities?", "Para quais entidades?")), DesignKit.gap(8), DesignKit.caption("r · Room"), DesignKit.gap(3), DesignKit.combo("R1"), DesignKit.gap(14),
 				DesignKit.note(t("<b>The table of Alarm(R1) would have " + cells + " numbers, and the limit is " + limit + ".</b> Its formula uses 5 numbers that nobody observed: Reading(S1), Reading(S2), Reading(S3), Reading(S4), Reading(S5).",
 						"<b>A tabela de Alarm(R1) teria " + cells + " números, e o limite é " + limit + ".</b> Sua fórmula usa 5 números que ninguém observou: Reading(S1), Reading(S2), Reading(S3), Reading(S4), Reading(S5)."), 178, true),
-				DesignKit.gap(10), DesignKit.wrapped(t("What helps: observe one of them, or give Reading 16 steps. With fewer steps, the answer is less close.", "O que ajuda: observar um deles, ou dar 16 passos a Reading. Com menos passos, a resposta fica menos próxima."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(10),
+				DesignKit.gap(10), DesignKit.wrapped(t("What helps: observe one of them, or give Reading 16 steps in place of 32. With fewer steps, the answer is less close. Undo brings the 32 back.", "O que ajuda: observar um deles, ou dar 16 passos a Reading no lugar de 32. Com menos passos, a resposta fica menos próxima. Desfazer traz os 32 de volta."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(10),
 				DesignKit.row(8, DesignKit.primary(t("Use 16 steps and ask", "Usar 16 passos e perguntar")), DesignKit.push()), DesignKit.gap(10), DesignKit.row(0, DesignKit.link(t("Add an observation…", "Adicionar observação…")), DesignKit.push()), DesignKit.gap(8), DesignKit.row(0, DesignKit.link(t("Show details", "Mostrar detalhes")), DesignKit.push())));
 		return MebnEditor2Mockups.editor(doc(5), 0, model("Alarm(r)", true), alarm(false), MebnEditor2Mockups.inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0])), loaded(5));
 	}

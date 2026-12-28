@@ -509,7 +509,7 @@ distribution, and an observation that was added or removed.
   these nodes. *Depends on* lists the number, and the counts are those of what is drawn.
 - **A number can't be observed in the answer's network,** because its steps were chosen without that value. So *What do you know about it?* has **Add an observation…**, which opens the form above with the node and its entities filled in. After *Add*, the status line offers
   **Ask again**. Nodes with states are observed with a click, as before.
-- **When most of the answer is in one step,** the panel says so above the average, in Core's words: *! This can be far off. Most of the answer is in one step, 29.5 to 31 °C. With more steps it gets closer.* **Use 128 steps and ask** doubles
+- **When most of the answer is in one step,** the panel says so above the average, in Core's words: *! This can be far off. Most of the answer is in one step, 29.5 to 31 °C. With more steps it gets closer.* *Undo brings the 64 back.* **Use 128 steps and ask** doubles
   the steps of that number in the model and asks again with what was added here. It is a step of Undo. With 1,000 steps there is only the sentence.
   When Core adds steps by itself, on the copy that it calculates with ([#3439](https://github.com/UnBBayes/unbbayes/issues/3439)), the line and the button are there only where that wasn't enough. The steps it adds belong to one answer and never go into the model.
 - **The cards have no coloured dot.** In Core's networks it says the kind of a node. Here every node is of one kind, so it would only look like a warning. This holds for every answer in [Beliefs](#beliefs).
@@ -527,7 +527,7 @@ distribution, and an observation that was added or removed.
 
 The question stops before it calculates, as for [any table that is too large](#asking-a-question). For numbers, the panel also names those that nobody observed, and what helps.
 
-- **Use 16 steps and ask** is there only if the engine says that this many are enough. It changes *Steps* of that number, as one step of Undo, and asks again at once. It takes the place of **Ask**, which would only stop at the same table; another node or another entity brings **Ask** back.
+- **Use 16 steps and ask** is there only if the engine says that this many are enough. It changes *Steps* of that number in the model, as one step of Undo, and asks again at once. The text above it says both, with the number of steps that it has now. It takes the place of **Ask**, which would only stop at the same table; another node or another entity brings **Ask** back.
 - **Add an observation…** is always there, because an observation makes the table smaller and the answer no less close. It opens the form with the first of these numbers filled in.
 - **When the numbers belong to several nodes,** such as *Temperature* and *Reading*, the engine suggests no number of steps, so there is no button. The panel says to observe some of them. Core plans a button for all nodes involved ([#4051](https://github.com/UnBBayes/unbbayes/issues/4051)); the same for a question is [#4356](https://github.com/UnBBayes/unbbayes/issues/4356).
 - **An algorithm that doesn't know numbers** says so here, with a link to *Options*.
@@ -1043,7 +1043,8 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | What helps: a node for the reading, with a table that says how often it is wrong. | O que ajuda: um nó para a leitura, com uma tabela que diga com que frequência ela erra. |
 | With this, a question whose network has a number can't be answered. | Com isto, uma pergunta cuja rede tem um número não pode ser respondida. |
 | Its formula uses {0} numbers that nobody observed: {1}. | Sua fórmula usa {0} números que ninguém observou: {1}. |
-| What helps: observe one of them, or give {0} {1} steps. With fewer steps, the answer is less close. | O que ajuda: observar um deles, ou dar {1} passos a {0}. Com menos passos, a resposta fica menos próxima. |
+| What helps: observe one of them, or give {0} {1} steps in place of {2}. With fewer steps, the answer is less close. Undo brings the {2} back. | O que ajuda: observar um deles, ou dar {1} passos a {0} no lugar de {2}. Com menos passos, a resposta fica menos próxima. Desfazer traz os {2} de volta. |
+| Undo brings the {0} back. (below *With more steps it gets closer.*) | Desfazer traz os {0} de volta. |
 | When there is none · Say what {0} is when there is no {1} | Quando não há nenhuma · Diga quanto vale {0} quando não há {1} |
 | {0} finds more than one {1}: {2}. This node can use only one. | {0} encontra mais de uma entidade do tipo {1}: {2}. Este nó só pode usar uma. |
 | The answer and its parents · Everything the answer depends on · All nodes | A resposta e seus pais · Tudo de que a resposta depende · Todos os nós |
