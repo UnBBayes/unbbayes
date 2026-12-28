@@ -1,7 +1,9 @@
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
@@ -23,6 +25,15 @@ import unbbayes.prs.id.UtilityNode;
 final class DecisionMethod extends JunctionTreeMethod {
 
 	private static final int[] DECISIONS = { 1, 4 };
+
+	/** Set by {@link #right}: the first open decision has to wait for something that isn't entered, so there is an answer for each result. */
+	private boolean isForEachResult;
+	/** The nodes with "not this state". UnBBayes doesn't take them as known, even if only one state is left: it may give its message then. */
+	private final Set<Integer> isNot = new HashSet<>();
+	/** Set by {@link #right}: a finding depends on an open decision, so the best plan has no numbers. */
+	private boolean isFindingBelowAny;
+	/** Set by {@link #right}: the same for the later decision, and what is known by then isn't entered, so no option has a number. */
+	private boolean isWithoutNumbers;
 
 	DecisionMethod() {
 		super("influence-diagram");
@@ -121,6 +132,9 @@ final class DecisionMethod extends JunctionTreeMethod {
 				}
 			}
 		}
+		isForEachResult = first >= 0 && !isAllKnown(full, evidence, first);
+		isFindingBelowAny = first >= 0 && isFindingBelow(full, evidence, first) || later >= 0 && isFindingBelow(full, evidence, later);
+		isWithoutNumbers = later >= 0 && isFindingBelow(full, evidence, later) && !isAllKnown(full, evidence, later);
 		ret.probabilities = Arrays.copyOf(ret.probabilities, ret.probabilities.length + 1);
 		double[] plan = first < 0 ? new double[0] : bestPlan(full, utilities(now), evidence, ret.joint, first, later);
 		ret.probabilities[now.states.length] = plan;
@@ -130,23 +144,36 @@ final class DecisionMethod extends JunctionTreeMethod {
 		return ret;
 	}
 
+	/** @return the chance nodes that are known when this decision is made: those with an arc to it or to an earlier one */
+	private static List<Integer> known(RandomCase full, int until) {
+		List<Integer> ret = new ArrayList<>();
+		for (int decision : DECISIONS) {
+			for (int parent : decision <= until && decision < full.states.length ? full.parents[decision] : new int[0]) {
+				if (!isDecision(parent) && !ret.contains(parent)) {
+					ret.add(parent);
+				}
+			}
+		}
+		return ret;
+	}
+
+	/** @return whether UnBBayes has to give numbers that depend on what is known at this decision */
+	private boolean isAllKnown(RandomCase full, RandomCase.Evidence[] evidence, int decision) {
+		return isAllEntered(full, evidence, decision) && known(full, decision).stream().noneMatch(isNot::contains);
+	}
+
+	private static boolean isAllEntered(RandomCase full, RandomCase.Evidence[] evidence, int decision) {
+		return known(full, decision).stream().allMatch(node -> evidence[node] != null && isState(evidence[node]));
+	}
+
 	/** @param later the other open decision; -1 for none. @return for each option of the first one the expected utility of the best plan */
 	private static double[] bestPlan(RandomCase full, float[][] utilities, RandomCase.Evidence[] evidence, double[] joint, int first, int later) {
 		double[] ret = new double[full.states[first]];
 		int options = later < 0 ? 1 : full.states[later];
-		List<Integer> known = new ArrayList<>();
-		boolean isAllEntered = true;
-		for (int decision : DECISIONS) {
-			for (int parent : decision < full.states.length ? full.parents[decision] : new int[0]) {
-				if (!isDecision(parent) && !known.contains(parent)) {
-					known.add(parent);
-					isAllEntered &= evidence[parent] != null && isState(evidence[parent]);
-				}
-			}
-		}
+		List<Integer> known = known(full, DECISIONS[1]);
 		// after a finding below the later decision, its options make the findings more or less probable
 		boolean isFindingBelow = later >= 0 && isFindingBelow(full, evidence, later);
-		if (isFindingBelow && !isAllEntered) {
+		if (isFindingBelow && !isAllEntered(full, evidence, later)) {
 			Arrays.fill(ret, NOT_JUDGED);
 			return ret;
 		}
@@ -211,6 +238,7 @@ final class DecisionMethod extends JunctionTreeMethod {
 
 	@Override
 	public void open(RandomCase now, Random newRandom) throws Exception {
+		isNot.clear();
 		utilities = utilities(now);
 		super.open(expected(now), newRandom);
 	}
@@ -265,6 +293,15 @@ final class DecisionMethod extends JunctionTreeMethod {
 	}
 
 	@Override
+	public void enter(int node, Kind kind, int state, float[] numbers) throws Exception {
+		super.enter(node, kind, state, numbers);
+		isNot.remove(node);
+		if (kind == Kind.NOT) {
+			isNot.add(node);
+		}
+	}
+
+	@Override
 	public void takeBack(int node) throws Exception {
 		if (isDecision(node)) {
 			variable(node).resetEvidence();
@@ -287,12 +324,14 @@ final class DecisionMethod extends JunctionTreeMethod {
 			if (decision < of.states.length && !((DecisionNode) (Node) variable(decision)).isMade()) {
 				Node node = variable(decision);
 				if (MissingUtilities.of(network).containsKey(node)) {
-					Arrays.fill(numbers[decision], LEFT_OUT);
+					Arrays.fill(numbers[decision], isWithoutNumbers ? LEFT_OUT : Double.NaN);
 				}
 				if (numbers[of.states.length].length == 0) {
 					numbers[of.states.length] = new double[of.states[decision]];
 					BestPlan.Entry entry = BestPlan.of(network).getEntry(node);
-					Arrays.fill(numbers[of.states.length], LEFT_OUT);
+					boolean isDue = entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT && isForEachResult
+							|| entry.getStatus() == BestPlan.Status.DECIDE_FIRST && isFindingBelowAny;
+					Arrays.fill(numbers[of.states.length], isDue ? LEFT_OUT : Double.NaN);
 					if (entry.getStatus() == BestPlan.Status.EXPECTED_UTILITIES) {
 						numbers[of.states.length] = entry.getValues().clone();
 					}

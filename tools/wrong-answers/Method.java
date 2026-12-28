@@ -26,11 +26,17 @@ interface Method {
 		}
 	}
 
-	/** Stands for a number that the method has, but whose right value isn't defined, or isn't known here: it isn't compared. */
-	double NOT_JUDGED = Double.NEGATIVE_INFINITY;
+	/**
+	 * Stands for a number that the method has, but whose right value isn't defined, or isn't known here: it isn't compared. No calculation
+	 * gives this number or {@link #LEFT_OUT}, also not a wrong one: UnBBayes shows floats, and both are too large for a float.
+	 */
+	double NOT_JUDGED = -Double.MAX_VALUE;
 
-	/** Stands for a number that UnBBayes does not show here: it gives a message, or an answer for each result. */
-	double LEFT_OUT = Double.NEGATIVE_INFINITY;
+	/**
+	 * Stands for a number that UnBBayes rightly does not show here: it gives a message, or an answer for each result. The method has to know
+	 * from the case that this is right. A number that is missing without such a reason is {@link Double#NaN}, which counts as wrong.
+	 */
+	double LEFT_OUT = -Double.MAX_VALUE / 2;
 
 	/** What the method shows. */
 	final class Shown {

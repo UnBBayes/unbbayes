@@ -181,10 +181,11 @@ public final class WrongAnswers {
 
 		/** Compares what is shown already, right after compiling or <i>Clear evidence</i>. */
 		private void look() throws Exception {
+			RandomCase.Answer right = method.right(now, evidence); // first, as in check(): it can say what may be missing
 			Method.Shown shown = method.shown();
 			if (shown != null) {
 				steps.append(" | look");
-				compare(method.right(now, evidence), shown);
+				compare(right, shown);
 			}
 		}
 

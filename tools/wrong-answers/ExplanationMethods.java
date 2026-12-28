@@ -1,5 +1,8 @@
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -319,6 +322,7 @@ final class ExplanationMethods {
 	 */
 	static final class BayesFactor extends UnBBayesMethod {
 		private BayesFactorEdgeStrengthAlgorithm algorithm;
+		private int main;
 		private RandomCase now;
 		private RandomCase.Answer joint;
 
@@ -340,7 +344,8 @@ final class ExplanationMethods {
 		protected void compile() throws Exception {
 			algorithm = new BayesFactorEdgeStrengthAlgorithm(new JunctionTreeAlgorithm());
 			algorithm.setNetwork(network);
-			algorithm.setMainVariable(node(random.nextInt(of.states.length)));
+			main = random.nextInt(of.states.length);
+			algorithm.setMainVariable(node(main));
 			algorithm.run();
 			network = (ProbabilisticNetwork) algorithm.getNetwork();
 		}
@@ -355,16 +360,57 @@ final class ExplanationMethods {
 			throw new UnsupportedOperationException();
 		}
 
-		/** For each node 0: no distance from the right strengths. Which arcs and states count is only known after the calculation. */
+		/** Only without a loop, and only with a finding that tells something about the main variable: other arcs have no strength. */
+		@Override
+		public boolean allows(RandomCase of, RandomCase.Evidence[] evidence) {
+			now = of;
+			return !hasLoop() && IntStream.range(0, evidence.length).anyMatch(i -> evidence[i] != null && i != main && between(i) != null);
+		}
+
+		/** For each node a line with its parents: 0, no distance from the right strength, for an arc between the finding and the main variable. */
 		@Override
 		public RandomCase.Answer right(RandomCase of, RandomCase.Evidence[] evidence) {
 			now = of;
 			joint = of.answer(new RandomCase.Evidence[of.states.length]);
 			RandomCase.Answer ret = of.answer(evidence);
 			if (ret.probabilities != null) {
-				Arrays.fill(ret.probabilities, new double[1]);
+				ret.probabilities = new double[of.states.length][];
+				Arrays.setAll(ret.probabilities, i -> new double[of.parents[i].length]);
+				for (double[] line : ret.probabilities) {
+					Arrays.fill(line, NOT_JUDGED);
+				}
+				for (int i = 0; i < evidence.length; i++) {
+					for (int[] arc : evidence[i] == null || between(i) == null ? List.<int[]>of() : between(i)) {
+						ret.probabilities[arc[0]][arc[1]] = 0;
+					}
+				}
 			}
 			return ret;
+		}
+
+		/** @return the arcs from the only finding to the main variable; null if it says nothing about it, as with two causes of an unknown node */
+		private List<int[]> between(int finding) {
+			List<int[]> ret = way(finding, -1);
+			return ret == null || ret.stream().map(arc -> arc[0]).distinct().count() < ret.size() ? null : ret;
+		}
+
+		/** @return the arcs from this node to the main variable, each as the child and the position of the parent; null if there is no way */
+		private List<int[]> way(int node, int from) {
+			if (node == main) {
+				return new ArrayList<>();
+			}
+			for (int child = 0; child < now.states.length; child++) {
+				for (int p = 0; p < now.parents[child].length; p++) {
+					int parent = now.parents[child][p];
+					int next = node == child ? parent : node == parent ? child : from;
+					List<int[]> rest = next == from ? null : way(next, node);
+					if (rest != null) {
+						rest.add(new int[] { child, p });
+						return rest;
+					}
+				}
+			}
+			return null;
 		}
 
 		@Override
@@ -375,17 +421,24 @@ final class ExplanationMethods {
 				throw new Refused(e);
 			}
 			network = (ProbabilisticNetwork) algorithm.getNetwork();
-			double[][] ret = new double[now.states.length][1];
+			double[][] ret = new double[now.states.length][];
+			Arrays.setAll(ret, i -> new double[now.parents[i].length]);
+			for (double[] line : ret) {
+				Arrays.fill(line, Double.NaN); // an arc without a strength
+			}
 			for (Edge edge : network.getEdges()) {
 				Float shown = algorithm.getStrength(edge);
-				if (shown == null || hasLoop()) {
+				if (shown == null) {
 					continue;
 				}
+				int from = number(edge.getOriginNode());
 				int to = number(edge.getDestinationNode());
-				double right = strength(number(edge.getOriginNode()), to);
-				if (shown != right && !Double.isNaN(right)) { // both can be infinite; NaN: there is no other state
-					ret[to][0] = shown - right;
-				}
+				double right = strength(from, to);
+				int child = Math.max(from, to); // UnBBayes may have turned the arc around
+				int parent = Math.min(from, to);
+				int position = IntStream.range(0, now.parents[child].length).filter(p -> now.parents[child][p] == parent).findFirst().orElseThrow();
+				// both can be infinite; NaN: there is no other state
+				ret[child][position] = Double.isNaN(right) ? LEFT_OUT : shown == right ? 0 : shown - right;
 			}
 			return new Shown(ret, null, 0);
 		}
