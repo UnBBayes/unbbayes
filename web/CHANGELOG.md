@@ -8,19 +8,21 @@ CI or docs are not listed.
 
 ## 1.2.1 (2026-12-29)
 
-A repair of Web 1.2.0: your last changes are no longer lost when you reload the page. Nothing else changes.
+A repair of Web 1.2.0: your last changes are no longer lost when you reload the page, and nodes moved with the arrow keys are saved.
+Nothing else changes.
 
 Built on the released core 4.52.1 and MCP module 1.3.0, as 1.2.0 is. **Operators:** no database migration; going back to 1.2.0 needs nothing.
 Edits that a browser still holds then wait there, for 30 days at most.
 
 **Known limits:** a connection that hangs is noticed only when the browser reports it or the page is reloaded. A tab that was offline while its
-account was deleted doesn't say so (#3848). A node moved with the arrow keys isn't saved (#4038). The limits of 1.2.0 stay.
+account was deleted doesn't say so (#3848). The limits of 1.2.0 stay.
 
 ### Bugs
 
 | Issue | Summary |
 |---|---|
 | 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
+| 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
 
 ## 1.2.0 (2026-12-26)
 

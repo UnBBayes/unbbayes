@@ -17,6 +17,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 ## What's new in 1.2.1
 
+- **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
   [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
 
@@ -26,7 +27,6 @@ The [limits of 1.2.0](#known-limits-of-120) stay, and:
 
 - A connection that hangs is noticed only when the browser reports it or you reload the page. Your changes wait in the browser until then.
 - A tab that was offline while your account was deleted doesn't say so (#3848). Close it.
-- A node moved with the arrow keys isn't saved, so it is back in its old place after a reload (#4038). Drag it with the mouse or a finger instead.
 
 ## What's new in 1.2.0
 
@@ -190,6 +190,9 @@ may have, 1000 by default).
 To build a network, pick a node tool and click the canvas, or double-click the canvas. Drag from the
 bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
 remove it. **Auto layout** (L) arranges the network.
+
+Drag a node to move it. The arrow keys move the selected nodes too, in small steps, or in larger ones with Shift. Presses
+in a row are one step for **Undo**.
 
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.

@@ -16,6 +16,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Novidades da 1.2.1
 
+- **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
   [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
@@ -25,7 +26,6 @@ Os [limites da 1.2.0](#limites-conhecidos-da-120) continuam, e mais:
 
 - Uma conexão travada só é percebida quando o navegador avisa ou quando você recarrega a página. Até lá, as suas alterações esperam no navegador.
 - Uma aba que estava sem conexão quando a sua conta foi excluída não avisa disso (#3848). Feche-a.
-- Um nó movido com as setas do teclado não é salvo, então volta ao lugar antigo depois de recarregar a página (#4038). Arraste-o com o mouse ou com o dedo.
 
 ## Novidades da 1.2.0
 
@@ -191,6 +191,9 @@ rede, 1000 por padrão).
 Para construir uma rede, escolha uma ferramenta de nó e clique no canvas, ou clique duas vezes no
 canvas. Arraste da parte de baixo de um nó até o topo de outro para adicionar um arco. Selecione um nó ou
 um arco e pressione Delete para removê-lo. **Organizar automaticamente** (L) arruma a rede.
+
+Arraste um nó para movê-lo. As teclas de seta também movem os nós selecionados, em passos pequenos, ou maiores com Shift.
+Vários toques seguidos são um só passo para **Desfazer**.
 
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
