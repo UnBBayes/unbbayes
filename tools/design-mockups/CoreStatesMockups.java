@@ -45,6 +45,8 @@ public class CoreStatesMockups {
 		s.put("24-quit", CoreStatesMockups::quit);
 		s.put("25-small", CoreStatesMockups::small);
 		s.put("26-keyboard", CoreStatesMockups::keyboard);
+		s.put("29-not-compiled", CoreStatesMockups::notCompiled);
+		s.put("30-absorption", CoreStatesMockups::absorption);
 	}
 
 	// ---- asia with any evidence ----
@@ -141,13 +143,52 @@ public class CoreStatesMockups {
 	}
 
 	/** A line above the canvas: what is wrong, and the one thing to do about it. */
-	static JComponent banner(String text, JComponent canvas, JComponent... actions) {
+	/** 29: the network didn't compile, because of columns in two tables. */
+	static JComponent notCompiled() {
+		JComponent line = strip(DesignKit.body(t("Not compiled: 3 columns in 2 tables don't add up to 1", "Rede não compilada: 3 colunas em 2 tabelas não somam 1")), DesignKit.button(t("Make them add up to 1 and compile", "Fazer somar 1 e compilar")),
+				DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText()));
+		plain = true;
+		JComponent page = CoreMockups.document(0, null, CoreMockups.nodesSide("D", List.of("X", "D")), CoreMockups.modelCanvas("D", CoreMockups.tablePanel(2), line), CoreMockups.nodeInspector(2));
+		plain = false;
+		return CoreMockups.app(1, page, t("The network wasn't compiled", "A rede não foi compilada"), "100%");
+	}
+
+	/** While it is on, See beliefs isn't the main button: pressing it again would end the same way. */
+	static boolean plain;
+
+	/** 30: an algorithm whose update changes the network for good. */
+	static JComponent absorption() {
+		List<CoreMockups.N> n = asia(), list = new ArrayList<>(n);
+		for (int i = 0; i < n.size(); i++) {
+			CoreMockups.N x = n.get(i);
+			if (x.id().equals("A") || x.id().equals("X")) {
+				list.set(i, new CoreMockups.N(x.id(), x.en(), x.pt(), x.x(), x.y(), x.prior(), 1, true));
+			}
+		}
+		Cards c = new Cards("L", n);
+		c.strength = .7f;
+		JComponent right = CoreMockups.inspector(n.get(3).label(), DesignKit.strong(t("What the evidence changed", "O que as evidências mudaram")), DesignKit.gap(8),
+				DesignKit.wrapped(t("Nothing yet. These beliefs don't count your evidence.", "Nada ainda. Estas crenças não contam com as suas evidências."), 186, 12.5f, DesignKit.p.text()));
+		JComponent text = DesignKit.wrapped(t("<b>These beliefs don't count your evidence yet.</b> With absorption, an update removes the 2 observed nodes and changes the tables. Undo can't bring them back.",
+				"<b>Estas crenças ainda não contam com as suas evidências.</b>&nbsp; Com absorção, a atualização remove os 2 nós observados e muda as tabelas. Não dá para desfazer."), DesignKit.pt ? 300 : 330, DesignKit.BODY, DesignKit.p.text());
+		JPanel centre = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
+		centre.add(strip(text, DesignKit.button(t("Update here", "Atualizar aqui")), DesignKit.primary(t("Update a copy", "Atualizar uma cópia"))), BorderLayout.NORTH);
+		centre.add(c);
+		return CoreMockups.app(1, CoreMockups.document(1, null, side(list, "L"), centre, right), t("Junction tree with absorption", "Árvore de junção com absorção"), "100%");
+	}
+
+	/** The line above a canvas, with its text already made. */
+	static JComponent strip(JComponent text, JComponent... actions) {
 		JPanel n = DesignKit.filled(new BorderLayout(), DesignKit.p.warningFill());
-		List<JComponent> c = new ArrayList<>(List.of(DesignKit.strong("!"), DesignKit.body(text), DesignKit.push()));
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.strong("!"), text, DesignKit.push()));
 		c.addAll(Arrays.asList(actions));
 		n.add(DesignKit.row(10, c.toArray(new JComponent[0])));
+		return DesignKit.pad(DesignKit.edge(n, 0, 0, 1, 0), 5, 14, 5, 10);
+	}
+
+	static JComponent banner(String text, JComponent canvas, JComponent... actions) {
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
-		x.add(DesignKit.pad(DesignKit.edge(n, 0, 0, 1, 0), 5, 14, 5, 10), BorderLayout.NORTH);
+		x.add(strip(DesignKit.body(text), actions), BorderLayout.NORTH);
 		x.add(canvas);
 		return x;
 	}

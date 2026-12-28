@@ -314,7 +314,7 @@ public final class CoreMockups {
 	static JComponent document(int mode, String note, JComponent side, JComponent centre, JComponent right) {
 		undo = mode == 1;
 		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Beliefs", "Crenças")), DesignKit.push(), DesignKit.menu(t("More", "Mais")),
-				note != null ? disabled(DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
+				note != null ? disabled(DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? CoreStatesMockups.plain ? DesignKit.button(t("See beliefs", "Ver crenças")) : DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.pad(r, 8, 12, 8, 12));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
@@ -341,9 +341,18 @@ public final class CoreMockups {
 	}
 
 	static JComponent nodesSide(String sel) {
+		return nodesSide(sel, List.of());
+	}
+
+	/** @param wrong the nodes whose table keeps the network from compiling: "!" stands in the place of the short name */
+	static JComponent nodesSide(String sel, List<String> wrong) {
 		List<JComponent> c = new ArrayList<>(List.of(DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8)));
 		for (N n : ASIA) {
-			c.add(DesignKit.item(0, DesignKit.glyph(CH), n.label(), n.id, n.id.equals(sel)));
+			JComponent row = DesignKit.item(0, DesignKit.glyph(CH), n.label(), wrong.contains(n.id) ? null : n.id, n.id.equals(sel));
+			if (wrong.contains(n.id)) {
+				row.add(DesignKit.text("!", Font.BOLD, 13f, DesignKit.p.warning()), BorderLayout.EAST);
+			}
+			c.add(row);
 		}
 		return top(DesignKit.column(c.toArray(new JComponent[0])));
 	}
@@ -427,6 +436,11 @@ public final class CoreMockups {
 	}
 
 	static JComponent modelCanvas(String sel, JComponent table) {
+		return modelCanvas(sel, table, null);
+	}
+
+	/** @param line what stands above the canvas, below the tools; null for nothing */
+	static JComponent modelCanvas(String sel, JComponent table, JComponent line) {
 		Net c = new Net() {
 			@Override
 			Rectangle2D box(N n) {
@@ -459,7 +473,7 @@ public final class CoreMockups {
 			}
 		};
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
-		x.add(modelTools(), BorderLayout.NORTH);
+		x.add(line == null ? modelTools() : DesignKit.column(modelTools(), line), BorderLayout.NORTH);
 		x.add(c);
 		if (table != null) {
 			x.add(table, BorderLayout.SOUTH);

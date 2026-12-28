@@ -225,6 +225,14 @@ that only the user can correct, or else the first with a marked column. So the l
 state, and Undo brings the numbers back. It is one step. A table with a negative number, or one that isn't a number, has no such button: *Not compiled: a table needs correcting*.
 The line goes away with the next change to a table, when the network compiles, or with Esc.
 
+![After: the network didn't compile, because of three columns in two tables](../assets/design/core-5/light/29-not-compiled.png#only-light)
+![After: the network didn't compile, because of three columns in two tables](../assets/design/core-5/dark/29-not-compiled.png#only-dark)
+
+- **The two buttons do different things, and their words say so.** The one above the canvas corrects every table *and compiles*, and *Beliefs* opens. **Make it add up to 1** on the title line corrects only the table that is open, and *Model* stays.
+- **When only the open table is wrong,** the title line has the reason without its button while the line is there. Otherwise two buttons would offer the same.
+- **The list marks each table that has to be corrected** with **!** in the place of the short name, as long as it is wrong, not only while the line is there. The tooltip has the reason, and a screen reader reads it with the node's name.
+- **See beliefs isn't blue while the line is there,** because it would only end the same way. It still works.
+
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/light/12-wide-table.png#only-light)
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/dark/12-wide-table.png#only-dark)
 
@@ -263,7 +271,7 @@ paged tables.
 | The algorithm has no answer for this evidence | **?** in place of each probability, without a bar, and *No answer for this evidence.* in the status line. The tooltip names the node. Decisions have [their own reasons](#impossible-evidence) for a **?** |
 | Sampling stopped before all samples were drawn | The beliefs show, and the status line says *Sampling stopped after 60 seconds, with 1,234,567 of 3,000,000 samples* in the place of the calculation's time ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Its tooltip: *The numbers come from these samples, so they are less exact than you asked for.* |
 | An observation is possible, but too improbable to calculate | The same, with its own words: *too unlikely*, never *can't be true* |
-| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet says so in the list |
+| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet says so in the list, unless none is counted. [With absorption](#options) there are two buttons |
 | The network was edited since | Compiles again on the way back to *Beliefs* |
 
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
@@ -497,7 +505,19 @@ off while a setting is not valid, and the field says why.
 **The evidence that stays counts at once,** as today: if it counted before, it counts again after the network was compiled with the new algorithm, also with *Update while I work* off. It waits in two cases: with *absorption*, whose update removes the observed nodes from the network, and if it was
 waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *These beliefs don't count your evidence yet.* and **Update**, also when nothing was taken back.
 
-**Still to draw, before [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) builds them:** the line for a network that doesn't compile, together with *Make it add up to 1* on the table's title line, because only one of the two buttons compiles; and what **Update** says first with absorption, because it removes nodes.
+**An update that changes the network for good.** Absorption takes the observed nodes out of the network and writes their effect into the tables. *Not this state* and uncertain evidence go into the tables too, and those nodes stay. *Undo* can't bring any of it back. So the line says it before, and the safe way is the blue button:
+
+![After: what an update does with absorption, with the choice to do it in a copy](../assets/design/core-5/light/30-absorption.png#only-light)
+![After: what an update does with absorption, with the choice to do it in a copy](../assets/design/core-5/dark/30-absorption.png#only-dark)
+
+- **Update a copy** is *Open a copy* and the update there, in one step. ⌘↩ does it too. This network keeps its nodes and its evidence. The copy isn't linked to the file.
+- **Update here** is what the button does today. It has no key and asks nothing more, because the line has said what happens. The file keeps the old network until the user saves.
+- **After either,** the status line names what went: *Removed: Visit to Asia?, Positive X-ray?. Their effect is in the tables.* The list *Evidence* is empty. After *Update here*, **Undo** is off until the next step, and its tooltip says why: *The update with absorption can't be undone.*
+- **Without a node to remove,** when all evidence is uncertain or *not this state*, the line says *an update writes your evidence into the tables*.
+- **When the network can't be copied,** *Update a copy* is off with the tooltip of [*Open a copy*](#two-networks-side-by-side), and no button is blue. As long as *Open a copy* isn't built, there is only **Update here**, not blue.
+- **Update while I work** is off with such an algorithm and can't be switched on: *Not with absorption: each update removes nodes.* Observing and taking back only change the list until the update, and both can be undone.
+- **For which algorithms:** all that say so themselves (`propagationChangesNetwork()`, [#4295](https://github.com/UnBBayes/unbbayes/issues/4295)). A plug-in's own algorithm gets the general words: *An update with this algorithm changes the network. Undo can't take that back.*
+- **Later,** *Remove and keep its effect* ([#275](https://github.com/UnBBayes/unbbayes/issues/275)) does this for one node in *Model*, as one step of *Undo*.
 
 ## Where every function goes
 
@@ -764,6 +784,15 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | These observations can't all be true together. | Estas observações não podem ser todas verdadeiras ao mesmo tempo. |
 | These beliefs are from before your last change. | Estas crenças são de antes da sua última mudança. |
 | These beliefs don't count your evidence yet. | Estas crenças ainda não contam com as suas evidências. |
+| With absorption, an update removes the 2 observed nodes and changes the tables. Undo can't bring them back. | Com absorção, a atualização remove os 2 nós observados e muda as tabelas. Não dá para desfazer. |
+| With absorption, an update removes the observed node and changes the tables. Undo can't bring it back. | Com absorção, a atualização remove o nó observado e muda as tabelas. Não dá para desfazer. |
+| With absorption, an update writes your evidence into the tables. Undo can't take that back. | Com absorção, a atualização grava suas evidências nas tabelas. Não dá para desfazer. |
+| An update with this algorithm changes the network. Undo can't take that back. | A atualização com este algoritmo muda a rede. Não dá para desfazer. |
+| Update a copy · Update here | Atualizar uma cópia · Atualizar aqui |
+| Removed: {0}. Their effect is in the tables. · Removed: {0}. Its effect is in the tables. | Removidos: {0}. O efeito deles está nas tabelas. · Removido: {0}. O efeito dele está nas tabelas. |
+| The update with absorption can't be undone. | A atualização com absorção não pode ser desfeita. |
+| Not with absorption: each update removes nodes. | Com absorção não é possível: cada atualização remove nós. |
+| The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
 | Open two files to see them side by side. | Abra dois arquivos para vê-los lado a lado. |
