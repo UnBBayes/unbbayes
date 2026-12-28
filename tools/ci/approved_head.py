@@ -24,7 +24,7 @@ The rule (decide):
      private as CONTRIBUTOR to any viewer who is not a member, and the workflow's token is such a viewer. The first
      five real queue entries failed on exactly that (2026-12-23), while the same pull requests passed when read with
      a member's token.
-  3. Of each role, only the newest verdict counts. A role whose newest verdict is REQUEST_CHANGES blocks.
+  3. Of each role, only the newest verdict counts. A role whose newest verdict is REQUEST_CHANGES (or CHANGES) blocks.
   4. A verdict covers the head when it names a commit id (7 to 40 hex characters, after "at " or "Head:") that is a
      prefix of the head. A verdict that names no commit covers nothing.
   5. Needed: `uber-tl` on a `gate:tl` pull request, and on any pull request the Uber TL has given a verdict on (a
@@ -47,8 +47,11 @@ import time
 
 WRITE = {"admin", "maintain", "write"}
 # The role may carry a note in brackets ("Agent-Role: reviewer (Core team) | Verdict: ..."), as the org's claim tool reads it.
-VERDICT = re.compile(r"Agent-Role:\s*([\w-]+)(?:\s*\([^)]*\))?\s*\|\s*Verdict:\s*([A-Z_-]+)")
-NAMED = re.compile(r"(?:\bat\s+|Head:\s*)`?([0-9a-f]{7,40})\b")
+# Bold and code marks around any part are read like plain text: "Verdict: **APPROVE**" was not seen, and neither was a
+# "Verdict: **REQUEST_CHANGES**", so an older approval of the same head went on counting (#3954).
+MARKS = r"[\s*`]*"
+VERDICT = re.compile(rf"Agent-Role{MARKS}:{MARKS}([\w-]+)(?:{MARKS}\([^)]*\))?{MARKS}\|{MARKS}Verdict{MARKS}:{MARKS}([A-Z][A-Z_-]*)")
+NAMED = re.compile(rf"(?:\bat[\s*`]+|Head{MARKS}:{MARKS})([0-9a-f]{{7,40}})\b")
 QUEUE_REF = re.compile(r"^refs/heads/gh-readonly-queue/.+/pr-(\d+)-[0-9a-f]{40}$")
 APPROVERS = ("reviewer", "uber-tl")
 
@@ -90,7 +93,7 @@ def decide(head, labels, comments, reviews, trusted):
             note("reviewer", r.get("submitted_at"), "APPROVE", r.get("commit_id") == head)
         elif r.get("state") == "CHANGES_REQUESTED":
             note("reviewer", r.get("submitted_at"), "REQUEST_CHANGES", False)
-    blocking = sorted(role for role, (_, v, _) in newest.items() if role in APPROVERS and v.startswith("REQUEST"))
+    blocking = sorted(role for role, (_, v, _) in newest.items() if role in APPROVERS and v.startswith(("REQUEST", "CHANGES")))
     if blocking:
         return False, f"the newest verdict of {' and '.join(blocking)} is REQUEST_CHANGES"
     approved = {role for role, (_, v, ok) in newest.items() if role in APPROVERS and v == "APPROVE" and ok}

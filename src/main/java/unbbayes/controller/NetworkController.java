@@ -36,6 +36,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -264,9 +265,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * @see unbbayes.controller.INetworkMediator#evaluateNetwork()
 	 */
 	public void evaluateNetwork() {
-		if (singleEntityNetwork != null
-				&& singleEntityNetwork instanceof ProbabilisticNetwork
-				&& EvaluationController.canEvaluate((ProbabilisticNetwork) singleEntityNetwork)) {
+		String refusal = EvaluationController.getRefusal(singleEntityNetwork);
+		if (refusal == null) {
 			EvaluationController evaluationController = new EvaluationController(
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());
@@ -274,13 +274,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			// The texts of the evaluation dialog are in GuiResources (#74).
 			ResourceBundle guiResource = unbbayes.util.ResourceController.newInstance().getBundle(
 					unbbayes.gui.resources.GuiResources.class.getName());
-			// An influence diagram is a ProbabilisticNetwork too, but has decision and utility nodes (#306): say so.
-			// Both keys are read with a literal, so EvaluationI18nTest finds them in the source.
-			String message = singleEntityNetwork instanceof ProbabilisticNetwork
-					? guiResource.getString("evaluationNoDecisionNodes")
-					: guiResource.getString("evaluationNotProbabilisticNetwork");
 			JOptionPane.showMessageDialog(screen,
-					message,
+					refusal,
 					guiResource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 		}
 	}
@@ -985,6 +980,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		this.screen = screen;
 	}
 
+	/**
+	 * Renames a node. A description that was just the name, as every new node has, follows it, and the node stays in its folder
+	 * (#2985, as {@code rename_node} does). The description stays as it is where a folder already has the new name.
+	 *
+	 * @throws IllegalArgumentException if another node has this name
+	 */
 	public void setNodeName(Node node, String name) {
 		Node existingNode = getNetwork().getNode(name);
 		if (existingNode != null
@@ -992,7 +993,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			// there is node with same name. Avoid duplicate
 			throw new IllegalArgumentException(resource.getString("duplicateName"));
 		}
+		String oldName = node.getName();
+		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
+				: null;
 		node.setName(name);
+		if (oldName != null && oldName.equals(node.getDescription()) && (folders == null || !folders.hasFolder(name))) {
+			node.setDescription(name);
+			if (folders != null) {
+				folders.relabel(node, oldName);
+			}
+		}
 	}
 
 	

@@ -12,17 +12,19 @@ final class LearnSettings {
 	static final int FEWEST_PARENTS = 2, MOST_PARENTS = 3;
 	/** Instead of a column of dates: the test hides random rows. */
 	static final String RANDOM_ROWS = "none";
-	static final LearnSettings USUAL = new LearnSettings(FEWEST_PARENTS, 20, 0, null, null, 0);
+	static final LearnSettings USUAL = new LearnSettings(FEWEST_PARENTS, true, 20, 0, null, null, 0);
 
 	private final int parents;
+	private final boolean mostCommon;
 	private final int fewestCases;
 	private final long seed;
 	private final String date;
 	private final String period;
 	private final int testPeriods;
 
-	private LearnSettings(int parents, int fewestCases, long seed, String date, String period, int testPeriods) {
+	private LearnSettings(int parents, boolean mostCommon, int fewestCases, long seed, String date, String period, int testPeriods) {
 		this.parents = parents;
+		this.mostCommon = mostCommon;
 		this.fewestCases = fewestCases;
 		this.seed = seed;
 		this.date = date;
@@ -32,6 +34,11 @@ final class LearnSettings {
 
 	int getParents() {
 		return parents;
+	}
+
+	/** @return whether the most common value of linked rows is tried, too (#3684) */
+	boolean isMostCommon() {
+		return mostCommon;
 	}
 
 	/** @return a warning is shown for a table row that was learned from fewer cases */
@@ -59,27 +66,31 @@ final class LearnSettings {
 	}
 
 	LearnSettings withParents(int n) {
-		return new LearnSettings(n, fewestCases, seed, date, period, testPeriods);
+		return new LearnSettings(n, mostCommon, fewestCases, seed, date, period, testPeriods);
+	}
+
+	LearnSettings withMostCommon(boolean tried) {
+		return new LearnSettings(parents, tried, fewestCases, seed, date, period, testPeriods);
 	}
 
 	LearnSettings withCasesAndSeed(int cases, long newSeed) {
-		return new LearnSettings(parents, cases, newSeed, date, period, testPeriods);
+		return new LearnSettings(parents, mostCommon, cases, newSeed, date, period, testPeriods);
 	}
 
 	/** Another date has other periods. */
 	LearnSettings withDate(String column) {
-		return column == null ? date == null ? this : new LearnSettings(parents, fewestCases, seed, null, null, 0)
-				: column.equals(date) ? this : new LearnSettings(parents, fewestCases, seed, column, null, 0);
+		return column == null ? date == null ? this : new LearnSettings(parents, mostCommon, fewestCases, seed, null, null, 0)
+				: column.equals(date) ? this : new LearnSettings(parents, mostCommon, fewestCases, seed, column, null, 0);
 	}
 
 	/** The periods are those of {@link #getDate()}: with {@link #withDate} first, so that they aren't used for other dates. */
 	LearnSettings withPeriods(String unit, int test) {
-		return new LearnSettings(parents, fewestCases, seed, date, unit, unit == null ? 0 : test);
+		return new LearnSettings(parents, mostCommon, fewestCases, seed, date, unit, unit == null ? 0 : test);
 	}
 
 	/** @return the options of {@code learn-data} that decide how long it takes */
 	List<String> plan() {
-		List<String> argv = new ArrayList<String>(Arrays.asList("--max-parents", Integer.toString(parents)));
+		List<String> argv = new ArrayList<String>(Arrays.asList("--max-parents", Integer.toString(parents), mostCommon ? "--most-common" : "--no-most-common"));
 		if (date != null) {
 			argv.addAll(Arrays.asList("--date", date));
 		}
@@ -100,18 +111,21 @@ final class LearnSettings {
 	}
 
 	JSONObject toJson() {
-		return new JSONObject().put("parents", parents).put("fewest_cases", fewestCases).put("seed", seed).putOpt("date", date).putOpt("period", period)
+		return new JSONObject().put("parents", parents).put("most_common", mostCommon).put("fewest_cases", fewestCases).put("seed", seed).putOpt("date", date).putOpt("period", period)
 				.put("test_periods", testPeriods);
 	}
 
-	/** @return the settings that {@link #toJson} wrote; what is missing or can't be is as usual */
+	/**
+	 * @return the settings that {@link #toJson} wrote; what is missing or can't be is as usual. Only a run from before there was a choice about the most
+	 *         common value was learned without it, and stays so when it is learned again
+	 */
 	static LearnSettings fromJson(JSONObject json) {
 		if (json == null) {
 			return USUAL;
 		}
 		String period = json.optString("period", null);
 		int parents = json.optInt("parents", USUAL.parents), cases = json.optInt("fewest_cases", USUAL.fewestCases);
-		return new LearnSettings(parents == MOST_PARENTS ? parents : USUAL.parents, cases < 0 ? USUAL.fewestCases : cases, Math.max(0, json.optLong("seed", USUAL.seed)),
+		return new LearnSettings(parents == MOST_PARENTS ? parents : USUAL.parents, json.optBoolean("most_common"), cases < 0 ? USUAL.fewestCases : cases, Math.max(0, json.optLong("seed", USUAL.seed)),
 				json.optString("date", null), Arrays.asList("month", "week", "day").contains(period) ? period : null, Math.max(0, json.optInt("test_periods")));
 	}
 

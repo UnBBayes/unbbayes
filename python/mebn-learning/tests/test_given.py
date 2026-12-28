@@ -20,6 +20,7 @@ from mebn_learning.core import (
     Step,
     candidate_slots,
     config_index,
+    feature_states,
     random_schema,
     random_skeleton,
     variants,
@@ -30,7 +31,7 @@ from mebn_learning.heldout import learn_column
 from mebn_learning.near import Near, known_values
 
 
-def random_models(rng, schema: Schema, order: list[str]) -> dict:
+def random_models(rng, schema: Schema, order: list[str], kinds=frozenset({"VALUE", "ANY"})) -> dict:
     """For each column up to three parents, also several over different links to the same column."""
     models = {}
     for i, c in enumerate(order):
@@ -41,9 +42,9 @@ def random_models(rng, schema: Schema, order: list[str]) -> dict:
             slots = [s for s in slots if s.attr == one]
         feats = []
         for j in rng.permutation(len(slots))[: rng.integers(1, 4)]:
-            some = variants(schema, slots[j], frozenset({"VALUE", "ANY"}))
+            some = variants(schema, slots[j], kinds)
             feats.append(some[rng.integers(len(some))])
-        q = int(np.prod([schema.attr(f.slot.attr).r if f.agg[0] == "VALUE" else 2 for f in feats]))
+        q = int(np.prod([feature_states(schema, f) for f in feats]))
         gate = Gate(schema.subs[a.etype][0], bool(rng.random() < 0.5)) if feats and rng.random() < 0.3 else None
         models[c] = (feats, gate, rng.dirichlet(np.ones(a.r), q + (gate is not None)))
     return models

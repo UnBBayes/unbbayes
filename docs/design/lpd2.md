@@ -314,8 +314,9 @@ the closed form. The table has the largest error of the probability of being bel
 | Largest table | | 256 cells | 1,024 | 4,096 |
 
 - **A single run can be much worse than the median.** In 11 of the 120 runs with readings and 32 bins, the answer had a `wideBin`, and
-  the average was up to 12 standard deviations off. In the other 109, without that warning, it was at most 0.25 standard deviations
-  off, and a probability at most 0.19.
+  the average was up to 12 standard deviations off. In the other 109, without that warning, it was at most about 0.25 standard
+  deviations off, and a probability at most 0.19. The two worst of these, 0.19 and 0.11, are both in the chain with small steps, after
+  only 10 steps.
 - **64 bins don't cure that:** 4 of 120 runs still had a wide bin, with the average up to 10 standard deviations off. The bins are placed
   before the evidence, so readings far from what was expected fall into the outermost one.
 - **What 64 as the default would cost:** a number with three numeric parents would be over the table limit below, and every number over
@@ -583,6 +584,7 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
   `any`, `all`, `and`, `or`, `not`, `true`, `false` and `parent_count` need back-quotes when they are names. The states
   `true` and `false` don't.
 - **Numbers have no exponent.** Write `0.00001`, not `1e-5`.
+- **An open end.** The limits of `truncate` can be `inf` and `-inf`, as in `truncate(normal(85, 10), 0, inf)`. Nowhere else is `inf` a number.
 - **Aggregate names aren't reserved.** `count`, `sum`, `mean`, `min`, `max` and `mode` are special only before `{`. So
   `normal(mean: 85, …)`, `min(a, b)` and a node called `count` all work.
 - **Two notes for the parser.** After `(`, the text may be a condition or an expression, as in `(a or b)` and
@@ -871,7 +873,7 @@ Three points matter most to #2602:
 | Now | #2602: the syntax tree on today's grammar, and the wider test set | Golden tables unchanged |
 | Part B approved | LPD 2's parser, checker, formatter and translator | Every test script translates and gives the same table |
 | Next | Counting (#2594); chains if #2593's measurements support them; noisy-or; the compile report | Each has its own issue |
-| Later | The text format's reader and writer (#1213); numeric MEBN nodes (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
+| Later | The text format's reader and writer (#1213); [numeric MEBN nodes](../research/design/mebn-numeric-nodes.md) (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
 
 ## Sources
 

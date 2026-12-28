@@ -135,9 +135,10 @@ perfurar numa estrutura fechada (*closed*) ou aberta (*open*), e não numa difus
    motivo (`getText`). Se `MissingUtilities.findingsBelow(decisao)` não estiver vazia, os números dessa decisão respondem
    a um "e se", e nenhuma opção é a melhor.
 2. **Decidir.** Uma decisão é entrada como uma evidência: `addFinding(i)` no nó de decisão, depois
-   `propagate()`. Desde o UnBBayes 4.53.0, `addFinding(i, true)` exclui a opção `i` e deixa as outras em aberto, e
-   `OptionWeights.impossible(net)` também diz qual é. Uma verossimilhança em uma decisão é recusada. O mesmo vale para uma observação, como o resultado do teste. Entre-as na ordem em que
-   acontecem, e leia cada decisão depois de entrar as decisões e observações antes dela: antes disso, o número de
+   `propagate()`. O mesmo vale para uma observação, como o resultado do teste. Desde o UnBBayes 4.53.0,
+   `addFinding(i, true)` exclui a opção `i` de uma decisão e deixa as outras em aberto, e
+   `OptionWeights.impossible(net)` também diz qual é. Uma verossimilhança em uma decisão é recusada.
+   Entre as decisões e observações na ordem em que acontecem, e leia cada decisão depois de entrar as decisões e observações antes dela: antes disso, o número de
    uma opção é a maior utilidade esperada que ainda se pode alcançar ficando com ela desde já, não importa o que se
    descubra antes.
 3. **Uma execução por resultado do teste.** O programa abre o diagrama de novo para cada resultado, como
@@ -203,6 +204,10 @@ Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
   decisão tomar primeiro. Num diagrama muito grande, todos os nós podem ficar como `TOO_LARGE`: nesse caso,
   `BestPlan` não dá números, e `getDecision()` devolve null. Pode ajudar informar o que já se sabe, porque assim
   há menos resultados.
+- A partir do UnBBayes 4.54.0, decisões sem uma ordem entre elas também entram no plano, quando os arcos mostram que a ordem não faz diferença.
+  `DecisionOrder.of(net.getNodes())` traz a ordem que o UnBBayes escolheu, e `getChosenText()` diz (em inglês) com que decisão o
+  plano começa. Quando a ordem pode importar, `BestPlan.of` e `JunctionTreeAlgorithm.run()` recusam, com uma mensagem que cita as
+  duas decisões.
 - Se duas escolhas são igualmente boas, `getBest()` traz as duas, e o que vem depois é um `TIE`, sem números.
 
 ## Próximos passos

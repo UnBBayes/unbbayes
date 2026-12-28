@@ -1,0 +1,1 @@
+# Plug-ins whose page has no texts yet (#4060). This list only gets shorter: take a name out when its folder is there.

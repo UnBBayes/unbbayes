@@ -322,6 +322,12 @@ public class FileExtensionIODelegator implements BaseIO {
 		return io.getLoadWarnings();
 	}
 
+	/** @return the evidence of the last file, from the I/O that read it (#4119) */
+	@Override
+	public FileEvidence getEvidence() {
+		return this.lastLoadIO == null ? FileEvidence.none() : this.lastLoadIO.getEvidence();
+	}
+
 	/**
 	 * @param name the name to set
 	 */

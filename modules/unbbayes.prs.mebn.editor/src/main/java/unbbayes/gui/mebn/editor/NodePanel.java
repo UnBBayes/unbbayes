@@ -145,7 +145,9 @@ class NodePanel extends PartPanel {
 		}
 
 		addTo(facts, 18, title(states, link("editStates", "editMore", states, () -> pages.open(StatesPage::new, node))));
-		if (node.getPossibleValueLinkList().isEmpty()) {
+		if (NodeEdits.isNumber(node)) {
+			addTo(facts, 2, note("statesNumber", NodeEdits.numberOf(node, words)));
+		} else if (node.getPossibleValueLinkList().isEmpty()) {
 			addTo(facts, 2, note("statesNone", words.get("noStates")));
 		} else if (NodeEdits.valuesOf(node) == NodeEdits.Values.ENTITIES) {
 			addTo(facts, 2, note("statesEntities", words.get("statesEntities", NodeEdits.entityTypeOf(node))));
@@ -185,7 +187,7 @@ class NodePanel extends PartPanel {
 
 		addTo(facts, 18, title(words.get("probabilityTable"), null));
 		int cases = NodeEdits.casesOf(node);
-		addTo(facts, 2, note("tableFacts", cases == 0 ? words.get("tableNone") : TableCheck.isRefused(node, words) ? words.get("tableWithError")
+		addTo(facts, 2, note("tableFacts", cases == 0 ? words.get(NodeEdits.isNumber(node) ? "tableNoneNumber" : "tableNone") : TableCheck.isRefused(node, words) ? words.get("tableWithError")
 				: cases < 0 ? words.get("tableByPlugin") // another language
 				: words.count("tableCases", cases)));
 		JButton table = Look.button("editTable", words.get("editTable"), null);

@@ -84,4 +84,24 @@ public class DatabaseErrorsTest {
 		assertTrue(DatabaseErrors.settingsError(new IOException("x"), pt).contains("Coloque o endereço"));
 		assertTrue(DatabaseErrors.settingsErrorTitle(pt).contains("configurações"));
 	}
+
+	/** Tuffy's own words are in the message; without any, the kind of error is; a long SQL error is cut (#654). */
+	@Test
+	public void inferErrorSaysWhatTuffyFound() {
+		Locale pt = new Locale("pt", "BR");
+		Error found = new Error("prog.mln: Line #16: unknown predicate name - {Nothing}");
+		for (Locale locale : new Locale[] {Locale.ENGLISH, pt}) {
+			assertTrue(DatabaseErrors.inferError(found, locale).contains(found.getMessage()));
+			assertTrue(DatabaseErrors.inferError(new NullPointerException(), locale).contains("NullPointerException"));
+			String shortened = DatabaseErrors.inferError(new Error(new String(new char[5000]).replace('\0', 'x')), locale);
+			String wrapped = DatabaseErrors.inferError(new Error("ERROR: relation does not exist. ".concat(new String(new char[90]).replace("\0", "abc "))), locale);
+			for (String line : wrapped.split("\n")) {
+				assertTrue(line, line.length() <= 130);
+			}
+			assertTrue(shortened, shortened.length() < 800 && shortened.contains("x..."));
+		}
+		assertTrue(DatabaseErrors.inferError(found, Locale.ENGLISH).contains("click Infer again"));
+		assertTrue(DatabaseErrors.inferError(found, pt).contains("clique em Inferir de novo"));
+		assertTrue(DatabaseErrors.inferErrorTitle(pt).contains("parou"));
+	}
 }

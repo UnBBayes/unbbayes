@@ -2,7 +2,10 @@ package unbbayes.prs.bn;
 
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -22,6 +25,12 @@ public class ProbabilisticNetwork
 	  private static final long serialVersionUID = 0;
 	
 	private IJunctionTreeBuilder junctionTreeBuilder = new DefaultJunctionTreeBuilder();
+
+	/** see {@link JunctionTreeAlgorithm#getVirtualNodesToCliquesAndSeparatorsMap()}; null for none */
+	private transient Map<INode, Collection<IRandomVariable>> virtualNodes;
+
+	/** see {@link JunctionTreeAlgorithm#isToKeepVirtualNodes()} */
+	private transient boolean isToKeepVirtualNodes;
 	
 	/**
 	 * Creates a new probabilistic network. Clears log file and initializes the vector of node elimination.
@@ -33,6 +42,35 @@ public class ProbabilisticNetwork
 		firstInitialization = true;
 	}
 	
+
+	/**
+	 * The nodes that a junction tree algorithm added for likelihood evidence, each with its cliques and separators. They are here
+	 * and not in the algorithm, because the next algorithm object on this network has to know them too (#3967).
+	 */
+	Map<INode, Collection<IRandomVariable>> getVirtualNodes() {
+		if (virtualNodes == null) {
+			virtualNodes = new HashMap<INode, Collection<IRandomVariable>>();
+		}
+		return virtualNodes;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public boolean isEvidenceNode(INode node) {
+		return virtualNodes != null && virtualNodes.containsKey(node);
+	}
+
+	void setVirtualNodes(Map<INode, Collection<IRandomVariable>> virtualNodes) {
+		this.virtualNodes = virtualNodes;
+	}
+
+	boolean isToKeepVirtualNodes() {
+		return isToKeepVirtualNodes;
+	}
+
+	void setToKeepVirtualNodes(boolean isToKeepVirtualNodes) {
+		this.isToKeepVirtualNodes = isToKeepVirtualNodes;
+	}
 
 	/**
 	 *  Do the triangularization process
@@ -105,7 +143,11 @@ public class ProbabilisticNetwork
 	 * 2. Moralization; 
 	 * 3. Triangulation; 
 	 * 4. Compilation of Junction Tree
+	 * <p>
+	 * For a network with decisions, {@link JunctionTreeAlgorithm#run()} does them. The steps here could give wrong expected
+	 * utilities when there were several decisions (#4148).
 	 * 
+	 * @throws Exception if the network can't be compiled; its message is for the user
 	 * @deprecated use {@link JunctionTreeAlgorithm#run()}
 	 */
 	public void compile() throws Exception {
@@ -115,6 +157,11 @@ public class ProbabilisticNetwork
 		}
 		if (createLog) {
 			logManager.reset();
+		}
+		if (hasDecision()) {
+			verifyConsistency(false); // finds every problem of the network, and names all of them in one message
+			new JunctionTreeAlgorithm(this).run();
+			return;
 		}
 		verifyConsistency();
 		moralize();
@@ -126,6 +173,15 @@ public class ProbabilisticNetwork
 		}
 		
 		compileJT(this.getJunctionTreeBuilder().buildJunctionTree(this));
+	}
+
+	private boolean hasDecision() {
+		for (Node node : nodeList) {
+			if (node.getType() == Node.DECISION_NODE_TYPE) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 

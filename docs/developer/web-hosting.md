@@ -98,6 +98,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
 | `UNBBAYES_WEB_LEARNING` | unset (off) | the learning actions `load_data`, `learn_network` and `fit_cpts` (the Learning plug-in, #1088) are offered only when this is `on` (also `true` or `1`; the system property `unbbayes.web.learning` does the same). Off by default so a build that bundles Learning does not give a public copy CPU-heavy learning nobody decided on (#2188). Before turning it on for a hosted copy, give it its own limits and a privacy note: uploaded data is the visitor's |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
+| `UNBBAYES_WEB_LIMITS_NETWORKS` | `3000` | networks on the server, everybody's together; the server's default is 200. The database sets this number, not memory: at 3000, each may take 133 KB on average before `STORAGE_BYTES` is reached (#4056) |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |
 | `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, `latest` | never read, printed or changed by the scripts |
 | `PORT` | set by Cloud Run | the server listens on it (default 8080) |
@@ -125,8 +126,8 @@ workflow made the draft, Rommel published it).
    refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
-    git clone --depth 1 --branch web-v1.1.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
-    PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+    git clone --depth 1 --branch web-v1.2.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
+    PROJECT=unbbayes PREVIEW=v120 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
     **`LIVE_DATABASE=1` lets the new version start on the live database,** and its migrations change it at once, before any
@@ -140,11 +141,11 @@ workflow made the draft, Rommel published it).
       "failed to parse platform". The image is tagged with the short commit SHA, in Artifact Registry. The
       `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves,
       and Cloud Run can't pull it.
-    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v110`, and prints that
-      tag's URL (`https://v110---<service host>`). The revision copies the live one's settings, database
-      included, so no database values are typed. Three come from the release's `service.yaml` instead, because they
-      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS` and
-      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
+    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v120`, and prints that
+      tag's URL (`https://v120---<service host>`). The revision copies the live one's settings, database
+      included, so no database values are typed. Four come from the release's `service.yaml` instead, because they
+      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS`,
+      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592) and `UNBBAYES_WEB_LIMITS_NETWORKS` (#4056). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
       that, the editor's WebSocket on the preview gets 403 (#1866). An earlier preview's settings don't come along, sign-in's
       included: Cloud Run would take them, so the script writes the live revision's out each time (#3557).
 
@@ -152,7 +153,7 @@ workflow made the draft, Rommel published it).
     The others ran on the gate copy; the script warns if that still exists. At least 60 minutes after the preview, and after the go, move traffic:
 
     ```bash
-    PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
     ```
 
     It first checks that the tag serves the release you have checked out (#1874), uses the live database, and leaves sign-in
@@ -254,7 +255,8 @@ If it prints nothing, only the go is needed. Otherwise:
 2. **Ask for the go.** Rommel's go for such a preview says that it changes the live database, and names the migrations, for example "V3 to V9".
 3. **Rommel makes the restore point,** right before the preview. No agent signs in to Neon or handles the database password. In the Neon console:
    the project, **Backup & restore**, turn on **Enhanced view** (without it the older page shows, which has no snapshots), **Create snapshot**. The free plan keeps one snapshot made by hand, so an older one has to go first. It has no end
-   date unless you set one. Write its time on the release issue.
+   date (*Expires on: never*), and the console offers no field for one. So put the date in its name, for example `delete by 2027-01-01`, and
+   write its time and that date on the release issue. Somebody deletes it by then, with Rommel's yes.
 4. **Start the preview,** with `LIVE_DATABASE=1`.
 
 **The free plan's history isn't enough by itself.** Neon can also go back to any moment of the last 6 hours, up to 1 GB of changes, but a fault may show
@@ -288,16 +290,16 @@ Nobody has tried a restore on the live project yet.
 
 ### What a new version does by itself
 
-With sign-in off, 1.2.0 has one timed job that changes stored data: every minute it removes for good the networks that were deleted more than 7 days ago
-(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, so a preview removes nothing that the live version would have kept.
+With sign-in off, 1.2.0 has one timed job that changes stored data: a minute after each start, and then every hour, it removes for good the networks that were deleted more than 7 days ago
+(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, every minute, so a preview removes nothing that the live version would have kept.
 
 | Job in 1.2.0 | How often | With sign-in off |
 |---|---|---|
-| Remove networks deleted more than 7 days ago | every minute | runs, as in 1.1.0 |
+| Remove networks deleted more than 7 days ago | a minute after the start, then every hour | runs; in 1.1.0 every minute |
 | Take networks that nobody uses out of memory | every minute | runs, as in 1.1.0; the database keeps them |
 | Close editors whose share link or old link has ended | every minute | runs, but finds none; it changes no data |
-| Delete guests' networks and unclaimed old ones, and ended links and tokens | every hour | doesn't exist |
-| Delete ended sessions, and close their editors | every hour | doesn't exist |
+| Delete guests' networks and unclaimed old ones, and ended links and tokens | together with the first one | doesn't exist |
+| Delete ended sessions, and close their editors | together with the first one | doesn't exist |
 
 **With sign-in on the fourth one deletes networks:** [check the end date](#turning-sign-in-on-check-the-end-date).
 
@@ -371,12 +373,14 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
-`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
-a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
+`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. Give
+noon in UTC: with midnight, the editor names the day before to people in the Americas. The script refuses
+a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. `PROMOTE` checks the 90 days again (#3859): if the preview is too old by then,
+make it again with a new date. While sign-in is on, no later release changes the date. `SIGN_IN=on` also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
 previews keep sign-in, and the API with it, as it is on the live service, so they need none of the four. #1353 lists what must be true before this.
 
 `PRIVACY_NOTICE=/privacy` is the privacy notice in the program (#3830). Without a notice the site would set cookies and have no cookie bar, so the script asks for it.
@@ -389,6 +393,8 @@ already then; Google asks for that link.
 - **The script reads the page** on the preview's own address, and again before the promotion. It stops if the page doesn't open or says nothing about privacy, because the web server
   answers any unknown address with its start page. So the start page's HTML must not say *privacy*, and the notice's text has to be readable without JavaScript.
 - **A notice somewhere else** works too: give its whole `https` address, which the script reads before it builds anything.
+- **The terms of use come with it** (#3863): `PRIVACY_NOTICE=/privacy` also turns on `/terms`, whose words are in `web/server/src/main/resources/terms/`. The same rules hold:
+  an empty day is a placeholder, and the script reads the page for its title. Sign-in never goes on without the terms, so `SIGN_IN=on` takes no notice somewhere else.
 
 `ACCOUNT_PURGE=delete` removes what is left of a deleted account, a random ID and times, 7 days after the account was deleted (#3824). The notice says so, and by default
 the server keeps that record. So the script asks for it with `SIGN_IN=on`, and `PROMOTE` refuses sign-in without it. **Try it first on a copy of the database:**
@@ -424,7 +430,7 @@ not count.
 gcloud run services logs read unbbayes-web --region us-east4 --project unbbayes --limit 500 | grep "from before accounts"
 ```
 
-- **Right:** `Networks from before accounts open by their link until 2027-03-24T00:00:00Z`, with the date you meant, the
+- **Right:** `Networks from before accounts open by their link until 2027-04-01T12:00:00Z`, with the date you meant, the
   year too.
 - **Wrong:** `Networks from before accounts no longer open by their link`, or `with no end`, or another date. Correct
   `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` and deploy again at once.
@@ -466,6 +472,23 @@ For a single network, `POST /api/networks/{id}/restore` with `unbbayes.web.admin
   larger than that, so `service.yaml` lowers it to 400 MB with `UNBBAYES_WEB_LIMITS_STORAGE_BYTES`. Beyond the plan,
   Neon stops accepting writes or asks you to upgrade.
 - **Artifact Registry / Cloud Build:** small free allowances; delete old images now and then.
+
+### What keeps the database awake
+
+Neon counts the hours in which the database is awake, and lets it sleep after 5 minutes without a query. An open editor keeps the server running,
+also in a background tab that nobody uses. From Web 1.2.0 it doesn't keep the database awake (#3875). These things wake it:
+
+- **somebody uses the site:** opens a network, edits, signs in, or calls the API;
+- **the clean-ups,** a minute after the server starts and then every hour, all together. While somebody has an editor open, that is about 5 minutes awake in
+  each hour;
+- **an editor that connects again:** Cloud Run ends each connection after 60 minutes, and the editor opens a new one at once.
+
+The health checks of `service.yaml` don't ask the database. `/actuator/health` without `/liveness` or `/readiness` does, so don't let a monitor call it
+every few minutes. A connection that nobody uses is closed after 2 minutes (`spring.datasource.hikari.*` in `application-postgres.properties`): don't
+set a keep-alive or a minimum of idle connections, because both ask the database again and again.
+
+**What people notice:** the first thing that needs the database after a sleep waits until it is awake again, and then works. In an open editor the
+page shows the edit at once and the server stores it a moment later; nothing is lost.
 
 Verify these numbers on Google's and Neon's pricing pages before relying on them: they change.
 
@@ -516,11 +539,13 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
 **Before you turn it on for others:**
 
 - **Networks that are there already** belong to nobody, and open by their link as before. Set `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` to when that ends, a date
-  and time such as `2030-01-31T00:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
+  and time such as `2030-01-31T12:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
   So [check the year](#turning-sign-in-on-check-the-end-date): with a date more than 7 days in the past, the server deletes them one minute after it starts, except
   those edited or restored in the last 7 days.
 - **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address, and not to `/privacy`: that page names who runs web.unbbayes.org. The sign-in dialog and the account menu then link
   to it, and the site gets a footer and a bar about cookies. Without it their link opens the Privacy section of our user guide, which is about our public copy, not yours.
+- **Your terms of use,** if you have any. Set `UNBBAYES_WEB_AUTH_TERMS_OF_USE` to their whole address, and not to `/terms`, which is for web.unbbayes.org only. The sign-in dialog
+  then says that people accept them, and the footer and the Help menu link them. The footer needs the notice above.
 - **Behind a proxy** that ends TLS, set `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **The limits** of guests and accounts are settings too: [Safety limits](web-limits.md#guests-and-accounts-with-sign-in-on).
 

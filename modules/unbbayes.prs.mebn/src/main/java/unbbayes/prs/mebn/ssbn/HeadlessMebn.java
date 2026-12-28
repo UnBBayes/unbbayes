@@ -31,13 +31,18 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
+import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -155,7 +160,8 @@ public final class HeadlessMebn {
 		 *                   or one of the call's own entities ({@link HeadlessMebn#query(Model, Map, List, List, Options)}).
 		 *                   An entity known only to the PowerLoom module ({@code .plm}) is an {@link ErrorCode#UNKNOWN_ENTITY}
 		 *                   error here, unlike in a {@link Question}: the finding is checked before the module is loaded.
-		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name
+		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name; for a node that stands for a
+		 *                   number, the number with a decimal point, e.g. {@code 28.4}
 		 */
 		public Finding(String node, String[] arguments, String state) {
 			this.node = node;
@@ -191,6 +197,11 @@ public final class HeadlessMebn {
 		private final double[] doubleMarginals;
 		private final String doubleError;
 		private final String precision;
+		private String label;
+		private String labelReason;
+		private Double average;
+		private double[] nineOfTen;
+		private double[] wideStep;
 
 		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
 				String doubleError, String precision) {
@@ -225,6 +236,37 @@ public final class HeadlessMebn {
 		/** @return why the double-precision pass gave no posterior (soft evidence, a clique too big for one array), or null */
 		public String getDoubleError() {
 			return doubleError;
+		}
+
+		/**
+		 * @return {@code exact}, or {@code approximate} if a table uses the value of a number that nobody observed, because the steps of that number
+		 *         stand for all their values; null if the network has no number (#2595)
+		 */
+		public String getLabel() {
+			return label;
+		}
+
+		/** @return why the answer is approximate, such as {@code Reading(M1) uses the value of Room(R1)}; null if it isn't */
+		public String getLabelReason() {
+			return labelReason;
+		}
+
+		/** @return the average of a number; null for a node with states, or if its table gives only the probabilities of {@code bins} */
+		public Double getAverage() {
+			return average;
+		}
+
+		/** @return two values with 9 of 10 of the probability between them, and as much below as above; null when {@link #getAverage()} is */
+		public double[] getNineOfTen() {
+			return nineOfTen == null ? null : nineOfTen.clone();
+		}
+
+		/**
+		 * @return where the step begins and ends that holds nearly all of the answer about a number, so that the answer is coarse. More steps help;
+		 *         null if no step does
+		 */
+		public double[] getWideStep() {
+			return wideStep == null ? null : wideStep.clone();
 		}
 
 		/** @return the resident node that was queried */
@@ -451,7 +493,8 @@ public final class HeadlessMebn {
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
 		 *         decimal form, unless the answer's own precision is float64 (#2792). A network with helper nodes (#2593) also has
 		 *         {@code "helperNodes":h} after {@code "nodes"}. If there are {@link #getWarnings() warnings}, {@code "warnings":[..]}
-		 *         comes before "answers"
+		 *         comes before "answers". If the network has a number (#2595), each answer also has {@code "label"} and {@code "labelReason"},
+		 *         and the answer about a number {@code "average"}, {@code "nineOfTen":[low,high]} and {@code "wideStep"}, null or two ends
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -487,6 +530,13 @@ public final class HeadlessMebn {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
 				sb.append("],\"precision\":").append(quote(a.precision));
+				if (a.label != null) {
+					sb.append(",\"label\":").append(quote(a.label)).append(",\"labelReason\":").append(a.labelReason == null ? "null" : quote(a.labelReason));
+				}
+				if (a.average != null) {
+					sb.append(",\"average\":").append(a.average).append(",\"nineOfTen\":").append(ends(a.nineOfTen)).append(",\"wideStep\":")
+							.append(ends(a.wideStep));
+				}
 				if (doublePosterior) {
 					sb.append(",\"doubleMarginals\":");
 					if (a.doubleMarginals == null) {
@@ -510,6 +560,11 @@ public final class HeadlessMebn {
 				sb.append(']');
 			}
 			return sb.append('}').toString();
+		}
+
+		/** JSON has no infinity: an open end is null. */
+		private static String ends(double[] ends) {
+			return ends == null ? "null" : "[" + (Double.isInfinite(ends[0]) ? "null" : ends[0]) + "," + (Double.isInfinite(ends[1]) ? "null" : ends[1]) + "]";
 		}
 
 		private static String quote(String s) {
@@ -896,8 +951,16 @@ public final class HeadlessMebn {
 	 * @throws HeadlessMebnException {@link ErrorCode#SSBN_FAILED} naming each node that declares no states
 	 */
 	static void checkEveryNodeHasStates(MultiEntityBayesianNetwork mebn) throws HeadlessMebnException {
+		try {
+			NumberNotAnsweredException.checkTypes(mebn);
+		} catch (NumberNotAnsweredException e) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, e.getMessage());
+		}
 		List<String> names = new ArrayList<String>();
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			if (node.getNumber() != null) {
+				continue;
+			}
 			if (node.getPossibleValueLinkList() == null || node.getPossibleValueLinkList().isEmpty()) {
 				names.add(node.getName());
 			}
@@ -957,6 +1020,8 @@ public final class HeadlessMebn {
 				callText.append(f.node).append('(').append(String.join(",", f.arguments)).append(")=").append(f.state).append('\n');
 			}
 		}
+		// the model keeps the networks that were made from it, to be saved with it; this call's own one would only fill the memory (#4183)
+		java.util.Set<SSBN> networksBefore = new java.util.HashSet<SSBN>(mebn.getGeneratedSSBNs());
 		String findingsHash = sha256(callText.toString().getBytes(StandardCharsets.UTF_8));
 		MEBNQueryService service = new MEBNQueryService();
 		List<Query> queries = new ArrayList<Query>();
@@ -1054,12 +1119,12 @@ public final class HeadlessMebn {
 					if (t instanceof FamilyTooLarge || t instanceof SSBNTableTooLargeException) {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
 					}
-					if (t instanceof ImpossibleNumbersException) {
+					if (t instanceof ImpossibleNumbersException || t instanceof ImpossibleEvidenceException) {
 						throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, t.getMessage(), t);
 					}
 				}
 				// these say what is wrong
-				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException) && e.getMessage() != null;
+				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException || e instanceof SSBNNodeGeneralException) && e.getMessage() != null;
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + (forTheUser ? e.getMessage() : e), e);
 			} finally {
 				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM
@@ -1089,6 +1154,7 @@ public final class HeadlessMebn {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
 				}
+				mebn.getGeneratedSSBNs().retainAll(networksBefore);
 				snapshot.restore();
 			}
 		}
@@ -1296,7 +1362,7 @@ public final class HeadlessMebn {
 	}
 
 	/** Resolves the names of a finding against the MTheory, without changing it. */
-	private static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
+	static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
 		ResidentNode node = mebn.getDomainResidentNode(f.node);
 		if (node == null) {
 			throw new HeadlessMebnException(ErrorCode.UNKNOWN_NODE, "Finding on unknown resident node " + f.node);
@@ -1311,6 +1377,14 @@ public final class HeadlessMebn {
 			if (arguments[i] == null) {
 				throw new HeadlessMebnException(ErrorCode.UNKNOWN_ENTITY, "Finding on " + f.node + ": unknown entity " + f.arguments[i]);
 			}
+		}
+		if (NumberFindings.isNumber(node)) {
+			NumberEntity number = NumberEntity.read(f.state);
+			if (number == null || !NumberFindings.fits(node, number.getValue())) {
+				throw new HeadlessMebnException(ErrorCode.UNKNOWN_STATE, "Finding on " + f.node + ": " + f.state
+						+ (number == null ? " isn't a number" : " doesn't fit " + NumberFindings.typeOf(node)));
+			}
+			return new RandomVariableFinding(node, arguments, number, mebn);
 		}
 		StateLink state = node.getPossibleValueByName(f.state);
 		if (state == null) {
@@ -1343,7 +1417,10 @@ public final class HeadlessMebn {
 			throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, "The largest clique has " + largestCells + " cells ("
 					+ largest + " variables), more than the cap of " + opt.maxCells);
 		}
-		boolean findings = hasFindings(net);
+		NumberNetwork numbers = ssbn.getNumbers();
+		// the core has checked the findings then, and it can keep weights that the tables, which the pass reads, have no room for
+		boolean observed = numbers != null && numbers.hasObservedNumber();
+		boolean findings = !observed && hasFindings(net);
 		List<Answer> answers = new ArrayList<Answer>();
 		for (Question q : questions) {
 			StringBuilder name = new StringBuilder(q.node).append("__");
@@ -1364,6 +1441,11 @@ public final class HeadlessMebn {
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
 				sum += marginals[i];
 			}
+			boolean value = observed && numbers.isObserved(node);
+			if (value) { // the network has only the value and "other"
+				states = numbers.getStates(node);
+				marginals = numbers.getBeliefs(node);
+			}
 			String precision = PRECISION;
 			double[] exact = findings || !(sum > 0) ? exactOrRefuse(ssbn, net, node, q) : null;
 			if (exact != null && differs(marginals, exact)) {
@@ -1372,7 +1454,9 @@ public final class HeadlessMebn {
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
-			if (opt.doublePosterior) {
+			if (opt.doublePosterior && observed) {
+				doubleError = "a number was observed, and the double-precision pass can't read the weights of its value";
+			} else if (opt.doublePosterior) {
 				try {
 					doubleMarginals = LogPosterior.of(net, node).posterior;
 				} catch (RuntimeException e) {
@@ -1381,7 +1465,11 @@ public final class HeadlessMebn {
 					doubleError = "out of memory in the double-precision pass";
 				}
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
+			Answer answer = new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision);
+			if (numbers != null) {
+				about(answer, numbers, node);
+			}
+			answers.add(answer);
 		}
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount() - ssbn.getHelperNodes().size(),
 				ssbn.getHelperNodes().size(), largest, largestCells, totalCells, model,
@@ -1389,12 +1477,35 @@ public final class HeadlessMebn {
 		List<String> warnings = new ArrayList<String>();
 		for (SSBNWarning warning : ssbn.getWarningList() == null ? new ArrayList<SSBNWarning>() : ssbn.getWarningList()) {
 			warnings.add(warning.getExplanation() + "\n" + warning.getDetalhedExplanation());
+			for (Answer answer : answers) {
+				if (warning.isLeavingOut() && "exact".equals(answer.label)) {
+					answer.label = "approximate";
+					answer.labelReason = warning.getExplanation();
+				}
+			}
 		}
 		result.warnings = Collections.unmodifiableList(warnings);
 		if (opt.nodeTables) {
 			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net, ssbn.getHelperNodes()));
 		}
 		return result;
+	}
+
+	/** What the core knows about the answer, in a network with a number (#2595). */
+	private static void about(Answer answer, NumberNetwork numbers, ProbabilisticNode node) {
+		AnswerPrecision label = numbers.getPrecision(node);
+		if (numbers.isNumber(node)) {
+			NumericSummary summary = numbers.getSummary(node);
+			label = summary.getPrecision();
+			if (summary.isKnownInside()) {
+				answer.average = summary.average();
+				NumericSummary.End[] ends = summary.between(.9);
+				answer.nineOfTen = new double[] { ends[0].getValue(), ends[1].getValue() };
+				answer.wideStep = summary.getWideStep();
+			}
+		}
+		answer.label = label.isExact() ? "exact" : "approximate";
+		answer.labelReason = numbers.getReason(label);
 	}
 
 	/** The table of every probabilistic node of the network, by node name (#2012). */

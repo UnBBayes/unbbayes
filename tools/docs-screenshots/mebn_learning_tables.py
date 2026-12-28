@@ -107,6 +107,27 @@ def flights(folder: Path) -> None:
     (folder / "database.json").write_text(json.dumps(stated, indent=1), encoding="utf-8")
 
 
+def airport(folder: Path) -> None:
+    """The hour is part of two keys: the weather's, with the airport and the day, and the staff's, with the airport (#3315)."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    airports, days, hours = ["BOS", "JFK", "LGA", "ORD"], [f"d{i}" for i in range(1, 31)], range(6, 22)
+    weather = {(a, d, h): "yes" if rng.random() < 0.25 else "no" for a in airports for d in days for h in hours}
+    staff = {(a, h): "few" if h in (6, 7, 20, 21) or rng.random() < 0.2 else "many" for a in airports for h in hours}
+    write(folder / "Weather.csv", [["airport", "day", "hour", "rain"], *([*k, v] for k, v in weather.items())])
+    write(folder / "Staff.csv", [["airport", "hour", "people"], *([*k, v] for k, v in staff.items())])
+    rows = []
+    for i in range(1, 2401):
+        a, d, h = rng.choice(airports), rng.choice(days), rng.choice(hours)
+        risk = 0.08 + 0.3 * (h >= 17) + 0.25 * (weather[a, d, h] == "yes") + 0.1 * (staff[a, h] == "few")
+        rows.append([f"f{i}", a, d, h, "yes" if rng.random() < risk else "no"])
+    write(folder / "Flight.csv", [["id", "airport", "day", "hour", "late"], *rows])
+    keys = {"Weather": ["airport", "day", "hour"], "Staff": ["airport", "hour"], "Flight": ["id"]}
+    links = [{"table": "Flight", "columns": keys[t], "references": t} for t in ("Weather", "Staff")]
+    stated = {"tables": {t: {"primary_key": k} for t, k in keys.items()}, "foreign_keys": links}
+    (folder / "database.json").write_text(json.dumps(stated, indent=1), encoding="utf-8")
+
+
 def wide(folder: Path) -> None:
     """So many columns and rows that learning takes well over 10 minutes with 3 parents, also on a fast computer."""
     shutil.rmtree(folder, ignore_errors=True)
@@ -151,4 +172,5 @@ broken.write_text("\n".join(lines), encoding="utf-8")
 factory(out / "factory-tables")
 flights(out / "flights")
 wide(out / "wide")
+airport(out / "airport-tables")
 (out / "empty-folder").mkdir(exist_ok=True)

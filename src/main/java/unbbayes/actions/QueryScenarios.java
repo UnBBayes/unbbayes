@@ -85,7 +85,7 @@ final class QueryScenarios extends AbstractAction {
 						for (TreeVariable node : targets) {
 							posteriors.put(InferenceActions.posterior(session, node));
 						}
-						String tinyNote = session.tinyEvidenceNote();
+						String tinyNote = session.evidenceNote();
 						if (tinyNote != null) {
 							tinyNotes.add("Scenario " + (results.length() + 1) + ": " + tinyNote);
 						}

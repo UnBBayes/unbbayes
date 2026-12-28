@@ -7,8 +7,9 @@ from the source code. The same steps work on Windows, macOS and Linux.
 
 ## 1. Install Java
 
-UnBBayes is built and tested with **Java 21**. Install a Java 21 runtime or JDK, for example
-[Eclipse Temurin](https://adoptium.net/) 21. Check what you have:
+UnBBayes needs **Java 21 or later**; versions before 5.0 also ran on older ones. Install a Java 21 runtime or JDK, for
+example [Eclipse Temurin](https://adoptium.net/) 21. The desktop packages bring their own Java, so with one of them you
+can skip this step. Check what you have:
 
 ```sh
 java -version
@@ -42,6 +43,7 @@ Releases are published on GitHub. Below, `<version>` stands for the number on th
    page and unzip it into the `plugins/` folder. The release notes list which plug-ins need another one too.
    If a plug-in needs one you have not installed, UnBBayes shows a notice at startup (once per session) that
    names the plug-in and the one it needs: unzip that plug-in's ZIP too and restart.
+   UnBBayes 5 doesn't load plug-ins made for UnBBayes 4: the notice names them, and you install their newer ZIPs.
 
 Older versions, up to 4.22.18 (2020), are on [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 
@@ -162,6 +164,8 @@ An example with evidence is at the end of [Your first Bayesian network](first-ne
 
 - **Nothing happens when I double-click the jar or `.bat`.** Run it from a terminal to see the error.
   If `java` is not found, install Java (step 1).
+- **`UnsupportedClassVersionError: unbbayes/Main has been compiled by a more recent version of the Java Runtime`.** Your
+  Java is older than 21: install Java 21 (step 1). If you did, `java -version` shows which one is used.
 - **Messages on the console at start-up**, such as `log4j:WARN No appenders could be found`,
   `java.io.FileNotFoundException: config.cfg` or `Error reading base plugin name from application.properties`.
   They do not stop UnBBayes and can be ignored.

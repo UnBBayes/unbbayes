@@ -28,7 +28,7 @@ import unbbayes.web.network.Ownership;
  * <tr><th></th><th>legacy</th><th>guest</th><th>private</th></tr>
  * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account, and
  * its members, and whoever opened one of its share links</td></tr>
- * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account, and
+ * <tr><td>edit, and read earlier versions</td><td>anyone with the id</td><td>its guest</td><td>its account, and
  * its members who are editors, and whoever opened a link for editors</td></tr>
  * <tr><td>rename, delete, restore</td><td>its owner-token holder</td><td>its guest</td><td>its account</td></tr>
  * <tr><td>share</td><td></td><td></td><td>its account</td></tr>
@@ -53,6 +53,10 @@ import unbbayes.web.network.Ownership;
  * <p><b>Members</b> ({@link NetworkMembers}) are accounts that opened a link and chose Join. They have the network without
  * the link from then on, their scripts too. Whoever has both a membership and a link may do the most of the two.
  *
+ * <p><b>Class mode</b> ({@link NetworkService#setOnlyOwnerEdits}, #3888) only takes away: while it is on, whoever isn't the
+ * owner may do at most what a viewer may, whatever their link or membership says. Those stay as they are, so there is
+ * nothing to give back.
+ *
  * <p><b>Access tokens</b> (ADR §6, #1352) take away: a script with one is its account, and may do what both the table and the
  * token's scopes allow. Sharing and claiming are in no scope, so they need the person's own browser.
  */
@@ -61,8 +65,13 @@ public class Authorizer {
 
 	/** What a caller wants to do with a network. */
 	public enum Need {
-		/** Open, query or export it. */
+		/** Open, query or export it, as it is now. */
 		READ,
+		/**
+		 * Read what it was before: an earlier version, or its past edits (#3885). For the same people as {@link #EDIT}, since
+		 * something that was removed is still in there; for a script, the scope to read is enough.
+		 */
+		HISTORY,
 		/** Change it. */
 		EDIT,
 		/** Rename, delete or restore it. */
@@ -177,7 +186,7 @@ public class Authorizer {
 			return;
 		}
 		if (allowed(caller, networkId, ownership, need, token)) {
-			requireScope(caller, need == Need.READ ? Caller.READ : Caller.WRITE);
+			requireScope(caller, scopeOf(need));
 			if (need == Need.READ) {
 				checkNotCleanedUp(caller, networkId);
 			}
@@ -187,11 +196,19 @@ public class Authorizer {
 			throw unknown(networkId);
 		}
 		checkNotCleanedUp(caller, networkId);
+		if (need == Need.HISTORY) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE,
+					"only people who may edit this network can read its earlier versions",
+					enabled && ownership.needsToken() ? CLAIM_IT : "Leave out the version to read the current one.");
+		}
 		if (ownership.state() == Ownership.State.LEGACY) {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may do that",
 					"Do it from the browser that made it.");
 		}
 		LinkGrants.Grant grant = grant(caller, networkId, ownership).orElse(null);
+		if (grant != null && need == Need.EDIT && grant.isHeldBack()) {
+			throw NetworkService.onlyOwnerEdits();
+		}
 		if (grant != null) {
 			// not "sign in": an account would not change what the link allows
 			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, (grant.member() ? "its owner lets you "
@@ -203,6 +220,26 @@ public class Authorizer {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", hint);
 		}
 		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", hint);
+	}
+
+	/**
+	 * Refuses a caller who may not read this version of a network: the current one is for all who may {@link Need#READ read}
+	 * it, an earlier one takes {@link Need#HISTORY} (#3885). Ask before anything is answered from a cache.
+	 *
+	 * @param version the version asked for; null for the current one
+	 * @param token   the owner token the caller sent, or null
+	 * @throws LimitExceededException as {@link #require}
+	 */
+	public void requireVersion(Caller caller, String networkId, Long version, String token) {
+		require(caller, networkId, Need.READ, token);
+		if (version != null && version < networks.version(networkId)) {
+			require(caller, networkId, Need.HISTORY, token);
+		}
+	}
+
+	/** The scope a token needs for this. */
+	private static String scopeOf(Need need) {
+		return need == Need.READ || need == Need.HISTORY ? Caller.READ : Caller.WRITE;
 	}
 
 	/** Refuses a token without this scope. */
@@ -228,7 +265,7 @@ public class Authorizer {
 	/** Whether the caller may do this; false too for a network that does not exist. */
 	public boolean may(Caller caller, String networkId, Need need, String token) {
 		return ownership(networkId)
-				.map(ownership -> unasked(ownership) || caller.covers(need == Need.READ ? Caller.READ : Caller.WRITE)
+				.map(ownership -> unasked(ownership) || caller.covers(scopeOf(need))
 						&& allowed(caller, networkId, ownership, need, token)).orElse(false);
 	}
 
@@ -266,7 +303,7 @@ public class Authorizer {
 			case READ -> ownership.state() == Ownership.State.LEGACY
 					|| ownership.equals(Ownership.TOKEN_ONLY) && networks.holdsOwnerToken(networkId, token)
 					|| grant(caller, networkId, ownership).isPresent();
-			case EDIT -> ownership.state() == Ownership.State.LEGACY
+			case EDIT, HISTORY -> ownership.state() == Ownership.State.LEGACY
 					|| grant(caller, networkId, ownership).filter(g -> g.role() == LinkGrants.Role.EDITOR).isPresent();
 			case MANAGE -> networks.isOperatorToken(token)
 					|| ownership.state() == Ownership.State.LEGACY && networks.holdsOwnerToken(networkId, token);
@@ -275,9 +312,15 @@ public class Authorizer {
 
 	/**
 	 * What a membership or a share link lets this caller do with somebody else's network, the most of the two; only a
-	 * private one has any. A membership comes first when they allow the same: it does not end by itself.
+	 * private one has any. While only the owner may edit (#3888), it is at most to view.
 	 */
 	private Optional<LinkGrants.Grant> grant(Caller caller, String networkId, Ownership ownership) {
+		return given(caller, networkId, ownership).map(grant -> grant.role() == LinkGrants.Role.EDITOR
+				&& networks.isOnlyOwnerEdits(networkId) ? grant.heldBack() : grant);
+	}
+
+	/** What the owner gave this caller. A membership comes first when both allow the same: it does not end by itself. */
+	private Optional<LinkGrants.Grant> given(Caller caller, String networkId, Ownership ownership) {
 		if (!enabled || ownership.state() != Ownership.State.PRIVATE || owns(caller, ownership)) {
 			return Optional.empty();
 		}
@@ -479,10 +522,10 @@ public class Authorizer {
 		}
 		String id = caller.principalId();
 		return switch (caller.kind()) {
-			case USER -> "user:" + id;
+			case USER -> Ownership.authorOf(UUID.fromString(id));
 			case GUEST -> "guest:" + id.substring(0, Math.min(16, id.length()));
 			case LINK -> "link:" + id;
-			case ADMIN -> "admin";
+			case ADMIN -> Ownership.OPERATOR;
 			case ANONYMOUS -> anonymous;
 		};
 	}

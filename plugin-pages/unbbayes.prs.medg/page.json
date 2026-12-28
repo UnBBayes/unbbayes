@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "experimental",
+  "name": {
+    "en": "MEDG",
+    "pt": "MEDG"
+  },
+  "sentence": {
+    "en": "Adds decisions to a MEBN model.",
+    "pt": "Acrescenta decisões a um modelo MEBN."
+  },
+  "goodFor": {
+    "en": [
+      "A MEBN model says what is likely. With MEDG it also says what to do: you add the choices you have and how much each outcome is worth to you.",
+      "Ask about one decision, such as how much fishing to allow this year, and compare the expected value of each choice."
+    ],
+    "pt": [
+      "Um modelo MEBN diz o que é provável. Com o MEDG, ele também diz o que fazer: você acrescenta as escolhas que tem e quanto vale cada resultado para você.",
+      "Pergunte sobre uma decisão, como quanta pesca permitir este ano, e compare o valor esperado de cada escolha."
+    ]
+  },
+  "experimental": {
+    "en": "You can add decisions, load what you know and compare the choices. It has been tried on small models only, and some names are in English in every language.",
+    "pt": "Você pode acrescentar decisões, carregar o que sabe e comparar as escolhas. Só foi testado com modelos pequenos, e alguns nomes ficam em inglês em qualquer idioma."
+  },
+  "goodToKnow": [
+    {
+      "en": "Before you ask, choose SSID generator in MEBN Options, under SSBN Algorithm: the usual algorithm doesn't know decisions.",
+      "pt": "Antes de perguntar, escolha SSID generator em Opções para MEBN, na aba Algoritmos de SSBN: o algoritmo de sempre não conhece decisões."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Decision",
+      "pt": "Decision"
+    },
+    "place": {
+      "en": "under the button with three dots, among the kinds of nodes in a MEBN model's window",
+      "pt": "no botão com três pontos, entre os tipos de nós na janela de um modelo MEBN"
+    }
+  },
+  "reads": [".ubf", ".owl"],
+  "tutorial": {
+    "en": "docs/tutorials/medg.md",
+    "pt": "docs/pt/medg.md"
+  }
+}

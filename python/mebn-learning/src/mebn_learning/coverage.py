@@ -116,6 +116,7 @@ REASONS = {
     "on its own instances": "own-instances",
     "the parent is a relation given as data": "parent-is-given",
     "an end is no stated variable": "no-stated-variable",
+    "an end is no column of the data": "no-column",
     "the parent's pairs are not given": "pairs-not-given",
     "no relation given as data ties": "no-link",
     "tied along": "several-chains",
@@ -139,6 +140,16 @@ class Arc:
         return self.status == "stated"
 
     @property
+    def child(self) -> str | None:
+        m = _CHILD_PARENT.match(self.label)
+        return m.group(1) if m else None
+
+    @property
+    def parent(self) -> str | None:
+        m = _CHILD_PARENT.match(self.label)
+        return m.group(2) if m else None
+
+    @property
     def reason(self) -> str:
         """Why it isn't stated, in words; "" when it is."""
         return "" if self.stated else self.status.removeprefix("not stated: ")
@@ -151,10 +162,12 @@ class Arc:
 
 @dataclass
 class Variable:
-    """A resident node: the entity types of its arguments, in their order, and the rule that states it, or "" when none does."""
+    """A resident node: the entity types of its arguments, in their order, the rule that states it, or "" when none does, and what its
+    values are: ``boolean``, ``categorical``, ``entity:<type>``, or something else that no rule reads."""
 
     arguments: list[str]
     rule: str
+    values: str
 
 
 @dataclass
@@ -236,13 +249,17 @@ class Coverage:
 
     def not_learnable(self) -> list[dict]:
         """The arcs that the learner has no way to express, by name, each with its reason in words (#3012) and its code (#3024)."""
-        rows = []
-        for a in self.counted:
-            if not a.stated:
-                m = _CHILD_PARENT.match(a.label)
-                child, parent = m.groups() if m else (None, None)
-                rows.append({"child": child, "parent": parent, "arc": a.label, "reason": a.reason, "code": a.code})
+        rows = [
+            {"child": a.child, "parent": a.parent, "arc": a.label, "reason": a.reason, "code": a.code}
+            for a in self.counted
+            if not a.stated
+        ]
         return sorted(rows, key=lambda r: r["arc"])
+
+    @property
+    def relations(self) -> set[str]:
+        """The variables that are relations when they are given as data (V2 and V3)."""
+        return {v for v, x in self.variables.items() if x.rule in ("V2", "V3")}
 
     def not_stated_reasons(self) -> dict[str, int]:
         return dict(sorted(collections.Counter(a.status for a in self.counted if not a.stated).items()))
@@ -255,9 +272,11 @@ def _short(name: str) -> str:
     return name.removeprefix("Domain_Res.")
 
 
-def analyse(graph: Graph, name: str = "", drawn: Collection[str] = ()) -> Coverage:
-    """The coverage of a model. ``drawn`` names the relations that aren't given as data but drawn, like any variable (#3024): V2 and V3
-    don't hold for them, so they tie nothing. By default every relation is given."""
+def analyse(graph: Graph, name: str = "", columns: Collection[str] | None = None) -> Coverage:
+    """The coverage of a model. ``columns`` names the variables that are columns in the data, to be learned (#3024). A relation among them
+    is drawn like any variable, not given as data: V2 and V3 don't hold for it, so it ties nothing. An arc with an end that isn't a column
+    isn't stated. By default the relations are given, and everything else is a column."""
+    drawn = set(columns or ())
     g = graph
     res = g.of_type("Domain_Res")
     inputs = g.of_type("Generative_input")
@@ -434,7 +453,7 @@ def analyse(graph: Graph, name: str = "", drawn: Collection[str] = ()) -> Covera
     stated = v1 | v2 | v3 | v4
     cov.v1, cov.v2, cov.v3, cov.v4 = len(v1), len(v2), len(v3), len(v4)
     rules = {r: rule for rule, found in (("V1", v1), ("V2", v2), ("V3", v3), ("V4", v4)) for r in found}
-    cov.variables = {_short(r): Variable(info[r][1], rules.get(r, "")) for r in res}
+    cov.variables = {_short(r): Variable(info[r][1], rules.get(r, ""), info[r][2]) for r in res}
     cov.not_stated_vars = sorted(_short(r) for r in set(res) - stated)
 
     def why_not(r: str) -> str:
@@ -595,21 +614,24 @@ def analyse(graph: Graph, name: str = "", drawn: Collection[str] = ()) -> Covera
                         arc.reading = "with link tables" if pairs_used or r in v4 or base in v4 else "direct"
                         arc.use = use(decl, _short(base), to_one)
             cov.arcs.append(arc)
-    if (
-        drawn
-    ):  # a relation less can only take a link away; what is left may reach rows that the relation would have excluded
+    if columns is not None:
+        cov.gates = [x for x in cov.gates if x[0] in columns and x[1].removeprefix("not ") in columns]
         for i, full in enumerate(analyse(graph, name).arcs):
-            if full.stated and full.use == "not named":  # still left out of every count
+            arc = cov.arcs[i]
+            if full.stated and full.use == "not named":  # left out of every count, as before
                 cov.arcs[i] = full
-            elif cov.arcs[i].stated and not full.stated:
+            elif arc.stated and not full.stated:
+                # what is left of the ties reaches rows that the drawn relation would have excluded
                 status = "not stated: no relation given as data ties the two as the model does (A3)"
-                cov.arcs[i] = Arc(label=full.label, status=status)
+                cov.arcs[i] = Arc(label=arc.label, status=status)
+            elif arc.stated and not {arc.child, arc.parent} <= set(columns):
+                cov.arcs[i] = Arc(label=arc.label, status="not stated: an end is no column of the data (A1)")
     return cov
 
 
-def analyse_file(path: str | Path, drawn: Collection[str] = ()) -> Coverage:
+def analyse_file(path: str | Path, columns: Collection[str] | None = None) -> Coverage:
     p = Path(path)
-    return analyse(Graph.from_path(p), p.name, drawn)
+    return analyse(Graph.from_path(p), p.name, columns)
 
 
 # --- output -----------------------------------------------------------------------------------------------------

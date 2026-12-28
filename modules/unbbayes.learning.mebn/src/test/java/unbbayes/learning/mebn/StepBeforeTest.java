@@ -633,15 +633,15 @@ public class StepBeforeTest {
 		}
 	}
 
-	/** Without a finding, the step before the first one is unknown, so it could be any step, and the network has a cycle. */
+	/** Without a finding, the step before the first one is unknown, so it could be any step, and A would depend on itself. */
 	@Test
 	public void anotherHasNoAnswerWhenTheFirstStepHasNoFinding() throws Exception {
 		for (boolean ordered : new boolean[] { false, true }) {
 			for (int[] q : ANOTHER) {
 				try {
 					fail(Arrays.toString(ask(another(First.NOTHING, ordered, true).mebn, NODES2, q).marginals));
-				} catch (IllegalArgumentException e) {
-					assertTrue(e.getMessage(), e.getMessage().startsWith("Cycle found"));
+				} catch (unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException e) {
+					assertTrue(e.getMessage(), e.getMessage().startsWith("Before(t1) is unknown") && e.getMessage().contains("depend on itself"));
 				}
 			}
 		}

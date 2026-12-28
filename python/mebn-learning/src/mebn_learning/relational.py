@@ -89,6 +89,9 @@ class RawTable:
     data: dict[str, list]
     primary_key: list[str] = field(default_factory=list)
     kinds: dict[str, str] = field(default_factory=dict)  # declared column kinds (see _KINDS)
+    learn_too: frozenset[str] = (
+        frozenset()
+    )  # columns of a key or a link that are learned as well (#3315); only for a user's own data
 
     @property
     def n(self) -> int:
@@ -851,7 +854,7 @@ def preprocess(
     for t in types:
         outgoing = [f for f in fks if f.src == t]
         raw = db.tables[t]
-        key_cols = set(raw.primary_key) | fk_columns[t]
+        key_cols = (set(raw.primary_key) | fk_columns[t]) - raw.learn_too
         rest = [c for c in raw.columns if c not in key_cols]
         if len(outgoing) >= 2 and not rest:
             note(
@@ -876,7 +879,7 @@ def preprocess(
             if train_rows is None or t not in train_rows
             else np.asarray(train_rows[t], dtype=bool)
         )
-        key_cols = set(raw.primary_key) | fk_columns[t]
+        key_cols = (set(raw.primary_key) | fk_columns[t]) - raw.learn_too
         for c in raw.columns:
             if c in key_cols:
                 note(t, c, "dropped", "primary or foreign key (an identifier)")

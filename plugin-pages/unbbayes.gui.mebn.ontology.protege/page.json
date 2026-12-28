@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "theme": "tools",
+  "status": "supported",
+  "name": {
+    "en": "PR-OWL 2 in Protégé",
+    "pt": "PR-OWL 2 no Protégé"
+  },
+  "sentence": {
+    "en": "Edits the ontology of a MEBN model with Protégé.",
+    "pt": "Edita a ontologia de um modelo MEBN com o Protégé."
+  },
+  "goodFor": {
+    "en": [
+      "You know the ontology editor Protégé and build a PR-OWL 2 model. Its views of classes, properties and individuals open inside UnBBayes, beside the model.",
+      "So you change the ontology and its probabilities in one window. If UnBBayes asks how to open the file, choose UnBBayes File with PR-OWL 2.0."
+    ],
+    "pt": [
+      "Você conhece o editor de ontologias Protégé e constrói um modelo PR-OWL 2. As vistas dele, de classes, propriedades e indivíduos, abrem dentro do UnBBayes, ao lado do modelo.",
+      "Assim você muda a ontologia e as probabilidades em uma só janela. Se o UnBBayes perguntar como abrir o arquivo, escolha Arquivo UnBBayes com PR-OWL 2.0."
+    ]
+  },
+  "where": {
+    "item": {
+      "en": "OWL2Entities",
+      "pt": "OWL2Entities"
+    },
+    "place": {
+      "en": "a tab in the window of a PR-OWL 2 model",
+      "pt": "uma aba na janela de um modelo PR-OWL 2"
+    }
+  },
+  "reads": [".ubf", ".owl"],
+  "tutorial": {
+    "en": "docs/tutorials/prowl2.md#the-protégé-editor",
+    "pt": "docs/pt/prowl2.md#o-editor-protégé"
+  }
+}

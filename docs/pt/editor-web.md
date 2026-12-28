@@ -14,6 +14,22 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
     as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
 
+## Novidades da 1.3.0
+
+Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conhecidos-da-120), menos os dois últimos.
+
+- **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490) e, com várias
+  decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
+  Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
+- **Números corrigidos em diagramas de influência** (#3488, #3491): até a 1.2.0, P(evidência) e as probabilidades dos nós de chance ficavam erradas enquanto uma
+  decisão estava em aberto e a evidência dependia dela (um estado observado podia mostrar 50%), e uma utilidade sem ligação com a decisão não era contada.
+  Se você usou esses números da 1.2.0 ou de uma versão anterior, abra a rede de novo e confira.
+- **Você pode descartar uma opção de uma decisão** (#3675), e as outras continuam em aberto.
+- **Novas probabilidades em vários nós** (#3494): cada nó fica com os números que você deu. Antes, eles podiam ficar longe deles.
+- **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
+- **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
+  [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
+
 ## Novidades da 1.2.0
 
 - **Entre na sua conta, e as suas redes são suas** (#1347, #1349). Em um servidor com login, a rede pertence à conta que a criou, e ninguém
@@ -34,14 +50,24 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **Mais pessoas na mesma conexão de internet** (#3592): os limites contam cada pessoa, e um editor que não encontra lugar avisa e se conecta sozinho depois.
 - **Abra um modelo da galeria ou um arquivo da web** (#1800): **Da galeria ou de uma URL…**, na página inicial e no menu **Arquivo**. Cada modelo mostra antes a
   licença e a fonte. O [passo 4 do tutorial](tutorial-web-construir.md#4-traga-arquivos-leve-arquivos-imprima) abre um.
-- **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490), uma decisão já tomada diz qual opção foi escolhida
-  (#3521) e, com várias decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
-  Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
-- **Números corrigidos em diagramas de influência** (#3488, #3491): na 1.1.0, P(evidência) e as probabilidades dos nós de chance ficavam erradas enquanto uma
-  decisão estava em aberto e a evidência dependia dela (um estado observado podia mostrar 50%), e uma utilidade sem ligação com a decisão não era contada.
-  Se você usou esses números da 1.1.0, abra a rede de novo e confira.
+- **Diagramas de influência:** uma decisão já tomada diz qual opção foi escolhida (#3521) e, com várias decisões, uma utilidade fica de fora com menos frequência (#3531).
+  Esses números podem mudar em relação à 1.1.0. [Limites conhecidos](#limites-conhecidos-da-120) diz quando eles ainda podem estar errados.
 - **Para quem opera servidores:** o login fica desligado até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor) e, com ele desligado,
   o servidor funciona como antes. A atualização cria tabelas no banco de dados, então faça uma cópia de segurança antes.
+
+### Limites conhecidos da 1.2.0
+
+A Web 1.1.0 também tem estes limites. A versão 1.3.0 os corrige, menos os dois últimos.
+
+- **Novas probabilidades em vários nós.** Se os nós dependem uns dos outros, eles podem ficar longe dos números que você digitou (#3494). Um só nó assim fica com os números dele.
+- **Evidência com uma decisão em aberto.** Se a evidência depende da decisão, a probabilidade dela e as dos outros nós podem estar erradas (#3488). Tome a decisão primeiro.
+- **Uma opção que a evidência exclui** mostra utilidade esperada 0 e pode ser marcada como a melhor (#3490). Confira se a opção é possível com as suas evidências.
+- **Várias decisões em aberto.** As utilidades esperadas podem estar erradas, com evidência (#3528) e às vezes sem (#3531). Tome as decisões na ordem delas e informe o que já se sabe em cada momento.
+- **Descartar uma opção de uma decisão** é recusado, com a mensagem de que a evidência é improvável demais (#3675), embora restem outras opções. Nenhum número errado aparece. Em vez disso, escolha uma opção.
+- **Uma utilidade sem ligação com uma decisão** não é contada (#3491). A melhor opção continua a mesma.
+- **Avaliação:** um estado do alvo que não pode acontecer conta como nunca reconhecido, então a PCC fica baixa demais, e o método exato falha (#3803). Remova esse estado antes.
+- **Mover um nó com as teclas de seta** não fica salvo (#4038): as outras pessoas o veem no lugar antigo, e você também depois da próxima alteração ou de recarregar a página. Depois de usar as teclas, arraste um pouco o nó com o mouse, e o novo lugar fica salvo.
+- **Uma conexão travada** (#3809). A página pode continuar dizendo *Conectado* embora as suas últimas alterações ainda estejam esperando nela. Elas são enviadas quando a conexão volta a funcionar, mas recarregar ou fechar a página antes disso as perde. Se *Atualizando crenças…* continuar na barra de status depois de uma alteração, espere até sumir.
 
 ## Novidades da 1.1.0
 
@@ -179,6 +205,17 @@ tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. D
 tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
 faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
 
+### Quando uma alteração ainda não foi salva
+
+Cada alteração é salva no servidor na hora, e a barra de status diz **Conectado**. Se isso demora mais de 2 segundos, ela diz
+**Salvando alterações…**, ou **Conectando… alterações ainda não salvas** enquanto não há conexão. Até lá, ninguém mais vê a alteração.
+
+- **Você pode recarregar a página ou sair dela.** As alterações que ainda não foram salvas ficam neste navegador e são feitas quando você abre a rede
+  aqui de novo. Se uma delas esperou mais de 2 segundos, o navegador pergunta antes se você quer sair.
+- **Uma alteração só é feita se aquilo que ela muda continua como estava.** Caso contrário, uma lista diz quais alterações não puderam ser feitas e por quê.
+- **De quem são as alterações:** as que você fez com a conta aberta esperam pela sua conta. As que foram feitas sem conta esperam por este navegador.
+- **Depois de 30 dias** elas são apagadas. Se o navegador não consegue guardar nada, ele pergunta antes de você sair, porque as alterações se perderiam.
+
 ## Evidências
 
 - Clique num estado para observá-lo; clique de novo para limpar.
@@ -275,6 +312,9 @@ Os nós de que um resultado trata ficam destacados no canvas.
   Esses nós precisam compartilhar uma clique com o nó, como os pais dele.
 - **Evidência suave pela regra de Jeffrey.** No diálogo de evidência suave, escolha o *Tipo de evidência suave* e
   dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências.
+  Com vários nós assim, cada um fica com os seus números, e o resto da rede muda o mínimo possível. As outras evidências são
+  usadas primeiro.
+  Em uma rede grande, isso pode demorar demais: depois de 20 segundos o servidor para, avisa e mantém as evidências como estavam.
 - **Abas de análise.** *Árvore de junção* compila a rede e mostra suas cliques e o log de compilação (clique em
   uma clique para destacar seus nós). *Cenários* carrega um CSV de casos, roda cada linha separadamente e deixa
   baixar as probabilidades em CSV. *Avaliação* é o Avaliar rede do desktop: quão bem observar alguns nós
@@ -329,7 +369,7 @@ página inicial, pergunta de novo.
 
 O botão com o seu nome abre o menu da conta, com **Sair** no fim. Sua conta fica aberta por até 90 dias, ou até você passar 14 dias sem
 usar o editor. Se a sessão terminar enquanto você edita, o editor avisa. As alterações que ainda não tinham sido salvas ficam naquele navegador por 30 dias
-e são salvas quando você entra com a mesma conta.
+e são salvas quando você entra com a mesma conta e abre a rede. O resto está em [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
 
 ### Suas redes
 
@@ -360,6 +400,9 @@ linha da rede na página inicial.
   que o abriram, mas quem participa continua. Alguém que você removeu pode voltar com um link que ainda funciona.
 - **Só leitura.** Quem só pode ver enxerga as crenças e as tabelas, mas não pode informar evidências. **Só leitura**, na barra superior, tem **Abrir
   uma cópia**: a cópia é da pessoa, sem as evidências, e a original fica como está.
+- **Versões anteriores** (#3885). O servidor guarda todas as edições, inclusive as do que foi removido depois. Você e quem pode editar podem ler as versões
+  anteriores, por exemplo pela [API REST](tutorial-web-api-rest.md). Quem só pode ver recebe a rede como ela está agora. Para deixar alguém editar sem as
+  versões anteriores, [exporte a rede](#copiar-colar-exportar-e-imprimir), abra o arquivo como uma rede nova e compartilhe essa.
 
 Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evidências.
 
@@ -416,7 +459,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 - **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
 - **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
-- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos, as suas preferências de exibição (tema, painéis) e as alterações que não tinham sido salvas quando você saiu da página (por no máximo 30 dias) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar; as alterações vão para o servidor quando você abre a rede de novo.
 - **Onde é possível entrar em uma conta,** o servidor também define os cookies de que precisa para manter a sua conta aberta, abrir as suas redes de visitante e proteger formulários. O que uma conta guarda, e por quanto
   tempo, está no **Aviso de privacidade** do site. A janela para entrar e o menu da conta apontam para ele.
 

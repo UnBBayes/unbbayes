@@ -80,6 +80,14 @@ public class OnePluginProblemWindowTest {
 		}
 	}
 
+	/** An import of the core that this core accepts, whatever its version is. */
+	private static String coreImport() throws IOException {
+		java.util.regex.Matcher version = java.util.regex.Pattern.compile("id=\"unbbayes.util.extension.core\"\\s+version=\"(\\d+)")
+				.matcher(new String(Files.readAllBytes(new File("plugins/unbbayes.core/plugin.xml").toPath()), StandardCharsets.UTF_8));
+		assertTrue(version.find());
+		return "<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"" + version.group(1) + ".0.0\"/>";
+	}
+
 	/** Writes a plug-in connected to the core's Module extension point. */
 	private static void module(File plugins, String id, String pluginClass, String requires) throws IOException {
 		File dir = new File(plugins, id);
@@ -88,7 +96,7 @@ public class OnePluginProblemWindowTest {
 				+ "<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n"
 				+ "<plugin id=\"" + id + "\" version=\"1.0.0\""
 				+ (pluginClass == null ? "" : " class=\"" + pluginClass + "\"") + ">\n"
-				+ "<requires><import plugin-id=\"unbbayes.util.extension.core\"/>"
+				+ "<requires>" + coreImport()
 				+ (requires == null ? "" : "<import plugin-id=\"" + requires + "\"/>") + "</requires>\n"
 				+ "<extension plugin-id=\"unbbayes.util.extension.core\" point-id=\"Module\" id=\"Test\">"
 				+ "<parameter id=\"class\" value=\"" + NetworkWindow.class.getName() + "\"/>"
@@ -127,7 +135,7 @@ public class OnePluginProblemWindowTest {
 		library.mkdirs();
 		Files.write(new File(library, "plugin.xml").toPath(), ("<?xml version=\"1.0\" ?>\n"
 				+ "<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n"
-				+ "<plugin id=\"test.library\" version=\"1.0.0\" class=\"no.such.Library\"></plugin>\n")
+				+ "<plugin id=\"test.library\" version=\"1.0.0\" class=\"no.such.Library\"><requires>" + coreImport() + "</requires></plugin>\n")
 				.getBytes(StandardCharsets.UTF_8));
 		module(plugins, "test.needs.library", null, "test.library");
 		holder.publishPlugins();

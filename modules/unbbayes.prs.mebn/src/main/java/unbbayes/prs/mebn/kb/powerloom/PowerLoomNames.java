@@ -1,6 +1,9 @@
 package unbbayes.prs.mebn.kb.powerloom;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -41,6 +44,13 @@ public final class PowerLoomNames {
 	/** Prefix of an encoded variable name. Plain variable names have no {@code -}, so they never clash. */
 	static final String ENCODED_VARIABLE_PREFIX = "V-";
 
+	/** A character in the form that {@link #withCodes(String)} gives it. */
+	private static final Pattern CODE = Pattern.compile("~[uU]([0-9a-fA-F]{4})~");
+
+	/** A whole number with 10 digits or more, as group 1; or a string, a barred name or a comment, which can have one inside. */
+	private static final Pattern LONG_WHOLE = Pattern.compile("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|\\|[^|\\\\]*+(?:\\\\.[^|\\\\]*+)*+\\||;[^\\n]*+"
+			+ "|(?<![^\\s()])([-+]?\\d{10,}+)(?![^\\s()])", Pattern.DOTALL);
+
 	private PowerLoomNames() {
 		// static helpers only
 	}
@@ -62,7 +72,11 @@ public final class PowerLoomNames {
 	 * @return the name, safe to concatenate into a command
 	 */
 	public static String symbol(String name) {
-		if (name == null || isPlainSymbol(name)) {
+		if (name == null) {
+			return null;
+		}
+		name = withCodes(CODE.matcher(name).replaceAll("~U007E~U$1~")); // a name that has such a code itself
+		if (isPlainSymbol(name)) {
 			return name;
 		}
 		StringBuilder quoted = new StringBuilder(name.length() + 2).append('|');
@@ -74,6 +88,71 @@ public final class PowerLoomNames {
 			quoted.append(c);
 		}
 		return quoted.append('|').toString();
+	}
+
+	/**
+	 * A number in a PowerLoom command (#2595). It reads back as the same number.
+	 *
+	 * @param value a finite number
+	 * @return {@code 30}, {@code 28.4} or {@code 2.147483648E9}: PowerLoom needs a point from there on, and for -2147483648
+	 */
+	static String number(double value) {
+		return isReadWithoutPoint(value) ? Integer.toString((int) value) : Double.toString(value);
+	}
+
+	/** @return whether PowerLoom reads a whole number without a point: it stops at more than 32 bits, and loses the lowest one without a word */
+	private static boolean isReadWithoutPoint(double value) {
+		return value == (int) value && value != Integer.MIN_VALUE;
+	}
+
+	/**
+	 * Gives a decimal point to each whole number that PowerLoom can't read, so that one line with 3000000000 doesn't stop the load of
+	 * a whole file (#2595).
+	 */
+	static String withPoints(String text) {
+		Matcher found = LONG_WHOLE.matcher(text);
+		StringBuffer changed = new StringBuffer(text.length() + 16);
+		while (found.find()) {
+			String number = found.group(1);
+			boolean tooLong = number != null && !isReadWithoutPoint(Double.parseDouble(number));
+			found.appendReplacement(changed, Matcher.quoteReplacement(tooLong ? number + ".0" : found.group()));
+		}
+		return found.appendTail(changed).toString();
+	}
+
+	/**
+	 * Writes the characters that PowerLoom can't save. It saves one byte for each character, so the first letter of the Polish
+	 * town Lodz became an A, and Chinese names became signs (#3498). A code such as ~U0141~ is the same bare and between bars.
+	 *
+	 * @param text a name, or a whole file
+	 * @return the text with a code for each character after the first 256
+	 */
+	static String withCodes(String text) {
+		StringBuilder coded = null;
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c > 0xFF && coded == null) {
+				coded = new StringBuilder(text.length() + 16).append(text, 0, i);
+			}
+			if (c > 0xFF) {
+				coded.append(String.format("~U%04X~", (int) c));
+			} else if (coded != null) {
+				coded.append(c);
+			}
+		}
+		return coded == null ? text : coded.toString();
+	}
+
+	private static String withoutCodes(String name) {
+		if (name.indexOf('~') < 0) {
+			return name;
+		}
+		Matcher code = CODE.matcher(name);
+		StringBuffer text = new StringBuffer();
+		while (code.find()) {
+			code.appendReplacement(text, Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(code.group(1), 16))));
+		}
+		return code.appendTail(text).toString();
 	}
 
 	/**
@@ -96,9 +175,56 @@ public final class PowerLoomNames {
 	}
 
 	/**
+	 * What PowerLoom makes of a plain name: it writes the letters a to z in capitals, and no others.
+	 *
+	 * @param name a name for which {@link #isPlainSymbol(String)} is true
+	 * @return the name as PowerLoom has it
+	 */
+	static String inCapitals(String name) {
+		StringBuilder capitals = new StringBuilder(name.length());
+		for (char c : name.toCharArray()) {
+			capitals.append(c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c);
+		}
+		return capitals.toString();
+	}
+
+	/**
+	 * Reads the names in an answer of PowerLoom, such as {@code ((|ST 5| FREIGHTER) (ST1 CRUISER))}. Brackets and white space end
+	 * a name, but between bars they belong to it (#3498).
+	 *
+	 * @param printed an answer as PLI prints it
+	 * @return its names in order, without their bars; the brackets are left out
+	 */
+	static List<String> allFromPowerLoom(String printed) {
+		List<String> names = new ArrayList<String>();
+		StringBuilder name = new StringBuilder();
+		boolean barred = false;
+		for (int i = 0; i < printed.length(); i++) {
+			char c = printed.charAt(i);
+			if (!barred && (c == '(' || c == ')' || Character.isWhitespace(c))) {
+				if (name.length() > 0) {
+					names.add(fromPowerLoom(name.toString()));
+					name.setLength(0);
+				}
+				continue;
+			}
+			name.append(c);
+			if (barred && c == '\\' && i + 1 < printed.length()) {
+				name.append(printed.charAt(++i));
+			} else if (c == '|') {
+				barred = !barred;
+			}
+		}
+		if (name.length() > 0) {
+			names.add(fromPowerLoom(name.toString()));
+		}
+		return names;
+	}
+
+	/**
 	 * Reads back a name PowerLoom printed in a result. A barred name, alone or after its module path
 	 * ({@code /PL-KERNEL-KB/PL-USER/.../|bob smith|}), gives the name between the bars, unescaped. Anything
-	 * else is returned unchanged, so plain names are handled as they were before.
+	 * else is returned unchanged, so plain names are handled as they were before. A code such as ~U0141~ gives its character.
 	 *
 	 * @param printed a name as PLI prints it; null is returned as null
 	 * @return the original name if it was barred, else {@code printed}
@@ -110,7 +236,7 @@ public final class PowerLoomNames {
 		int open = printed.indexOf('|');
 		if (open < 0 || (open > 0 && printed.charAt(open - 1) != '/')
 				|| printed.length() - open < 2 || printed.charAt(printed.length() - 1) != '|') {
-			return printed;
+			return withoutCodes(printed);
 		}
 		StringBuilder name = new StringBuilder();
 		for (int i = open + 1; i < printed.length() - 1; i++) {
@@ -120,6 +246,6 @@ public final class PowerLoomNames {
 			}
 			name.append(c);
 		}
-		return name.toString();
+		return withoutCodes(name.toString());
 	}
 }

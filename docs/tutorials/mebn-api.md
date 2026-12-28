@@ -176,7 +176,7 @@ after `java`.
 
 ```text title="Output"
 Loaded 16 entities and 36 findings.
-Situation 1, an SSBN of 38 nodes:
+Situation 1, an SSBN of 42 nodes:
   DangerToSelf__ST0_T0   Hi      13.75 %
   DangerToSelf__ST0_T0   Low      4.76 %
   DangerToSelf__ST0_T0   Medium   7.05 %
@@ -212,7 +212,8 @@ With StarshipClass(ST3) = Freighter:
   HarmPotential__st4_T0  true    90.81 %
 ```
 
-These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), with every state.
+These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), with every state. Two of the 42 nodes are helper nodes, which say in
+which zone the starship ST0 counts. The window doesn't show them, and `ssbn.getHelperNodes()` lists them.
 
 !!! note "74.51 % or 74.58 % instead of 74.43 %?"
     You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
@@ -511,7 +512,7 @@ OR(a), Gibbs warns: no
   OR__a = Yes                  Gibbs  87.62 %   exact  87.50 %
   Parent__A = Yes              Gibbs  50.00 %   exact  50.00 %
 DangerToSelf(ST0, T0), Gibbs warns: no
-  DangerToSelf__ST0_T0 = Un    Gibbs  74.62 %   exact  74.43 %
+  DangerToSelf__ST0_T0 = Un    Gibbs  74.45 %   exact  74.43 %
 ```
 
 These are the numbers of the table in [section 6](mebn.md#6-another-ssbn-algorithm-gibbs-sampling).

@@ -31,6 +31,9 @@ import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
  */
 public class IRIAwareMultiEntityBayesianNetwork extends
 		MultiEntityBayesianNetwork {
+
+	/** The property with what a knowledge base wrote into the model's ontology: a set of {@link OWLAxiom}. */
+	private static final String KNOWLEDGE_BASE_AXIOMS = IRIAwareMultiEntityBayesianNetwork.class.getName() + ".knowledgeBaseAxioms";
 	
 	private Map<Object, IRI> iriMap = new HashMap<Object, IRI>();
 	
@@ -58,11 +61,12 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	}
 
 	/**
-	 * The OWL property of each node, how its arguments fit, what the ontology imports, and what it says about classes and
-	 * properties, which Protégé's tab can change: without this, UnBBayes would close the window without a question after only one
-	 * of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
+	 * The OWL property of each node, how its arguments fit, what the ontology imports, and what it says, which Protégé's tab can
+	 * change: without this, UnBBayes would close the window without a question after only one of these was changed (#2217, #3842).
+	 * A MEBN before 1.25.0 doesn't ask for it.
 	 * <p>
-	 * Individuals aren't in it, because a knowledge base adds its findings to the ontology, and those are no change of the model.
+	 * What a knowledge base wrote isn't in it, because a query adds its findings to the ontology, and those are no change of the
+	 * model: see {@link #noteKnowledgeBaseAxioms(MultiEntityBayesianNetwork, OWLOntology, Collection)}.
 	 */
 	protected Object getFormatContent() {
 		return formatContent(this);
@@ -92,12 +96,40 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee();
 			if (ontology != null) {
 				content.put("imports", new HashSet<Object>(ontology.getImportsDeclarations()));
-				Set<OWLAxiom> definitions = new HashSet<OWLAxiom>(ontology.getAxioms());
-				definitions.removeIf(axiom -> !axiom.getIndividualsInSignature().isEmpty());
-				content.put("definitions", definitions);
+				Set<OWLAxiom> axioms = new HashSet<OWLAxiom>(ontology.getAxioms());
+				Object written = mebn.getProperty(KNOWLEDGE_BASE_AXIOMS);
+				if (written instanceof Set) {
+					((Set<?>) written).forEach(axioms::remove);
+				}
+				content.put("axioms", axioms);
 			}
 		}
 		return content;
+	}
+
+	/**
+	 * A knowledge base calls it just before it writes to an ontology, so that its findings don't count as an unsaved change (#3842).
+	 *
+	 * @param mebn the knowledge base's model; may be null
+	 * @param ontology where the axioms go; nothing is noted if it isn't the model's own, such as one with findings only
+	 * @param axioms what will be written; those that the ontology has already aren't noted, because they are the user's
+	 */
+	@SuppressWarnings("unchecked")
+	public static void noteKnowledgeBaseAxioms(MultiEntityBayesianNetwork mebn, OWLOntology ontology, Collection<? extends OWLAxiom> axioms) {
+		if (mebn == null || !(mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator)
+				|| ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee() != ontology) {
+			return;
+		}
+		Set<OWLAxiom> written = (Set<OWLAxiom>) mebn.getProperty(KNOWLEDGE_BASE_AXIOMS);
+		if (written == null) {
+			written = new HashSet<OWLAxiom>();
+			mebn.addProperty(KNOWLEDGE_BASE_AXIOMS, written);
+		}
+		for (OWLAxiom axiom : axioms) {
+			if (!ontology.containsAxiom(axiom)) {
+				written.add(axiom);
+			}
+		}
 	}
 
 	/** @return a set of its own, because the maps' collections change; an argument that nothing is said about may have none or an empty one */

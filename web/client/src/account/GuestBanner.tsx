@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
+import { AcceptTerms } from '../privacy/AcceptTerms';
 import { guestSection } from '../privacy/notice';
 import { useAccount } from './AccountProvider';
 
@@ -19,13 +20,13 @@ function dismissed(): boolean {
 
 export interface GuestBannerProps {
   messages: Messages;
-  /** For the home page: says how many networks the guest has too, and links the privacy notice. */
+  /** For the home page: says how many networks the guest has too, links the privacy notice, and gives the terms a line of their own. */
   count?: boolean;
 }
 
 /** Shows to a visitor who is not signed in, where people can sign in, until it is dismissed for this browser session. */
 export function GuestBanner({ messages, count = false }: GuestBannerProps) {
-  const { state, account, openSignIn, privacyNotice } = useAccount();
+  const { state, account, openSignIn, privacyNotice, termsOfUse } = useAccount();
   const [hidden, setHidden] = useState(dismissed);
   const guest = account?.guest;
   if (state !== 'on' || !guest || hidden) {
@@ -45,6 +46,14 @@ export function GuestBanner({ messages, count = false }: GuestBannerProps) {
               {words.guestLearnMore}
               <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
             </a>
+          </>
+        )}
+        {termsOfUse && (
+          <>
+            {' '}
+            <span className="guest-terms">
+              <AcceptTerms messages={messages} terms={termsOfUse} sentence={messages.privacy.guestAcceptsTerms} />
+            </span>
           </>
         )}
       </p>

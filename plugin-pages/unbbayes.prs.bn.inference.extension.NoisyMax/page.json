@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Noisy-MAX tables",
+    "pt": "Tabelas Noisy-MAX"
+  },
+  "sentence": {
+    "en": "Fills in a large table from a few numbers for each cause.",
+    "pt": "Preenche uma tabela grande com poucos números para cada causa."
+  },
+  "goodFor": {
+    "en": [
+      "A fever can come from a cold, the flu or malaria, and its table needs a column for each combination. You only say how likely the fever is with each cause alone, and the plug-in fills in the rest.",
+      "It fits when each cause acts on its own, and when the numbers come from an expert and not from data."
+    ],
+    "pt": [
+      "Uma febre pode vir de um resfriado, da gripe ou da malária, e sua tabela precisa de uma coluna para cada combinação. Você só diz a chance de febre com cada causa sozinha, e o plug-in preenche o resto.",
+      "Serve quando cada causa age por conta própria e quando os números vêm de um especialista, e não de dados."
+    ]
+  },
+  "where": {
+    "item": {
+      "en": "Noisy Min/Max/XOR/Add",
+      "pt": "Noisy Min/Max/XOR/Add"
+    },
+    "place": {
+      "en": "above a node's table, in a network's window",
+      "pt": "acima da tabela de um nó, na janela de uma rede"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/noisy-max.md",
+    "pt": "docs/pt/tabela-noisy-max.md"
+  }
+}

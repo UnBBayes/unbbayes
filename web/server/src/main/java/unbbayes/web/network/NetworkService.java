@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +31,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -176,9 +178,12 @@ public class NetworkService {
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final List<Consumer<String>> deleteListeners = new CopyOnWriteArrayList<>();
 	private final List<Consumer<String>> accessListeners = new CopyOnWriteArrayList<>();
+	private final List<BiConsumer<String, Boolean>> editingListeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
+	/** How long a client's action may fit soft evidence on several nodes (#3886). */
+	private volatile Duration softEvidenceLimit = NetworkSession.DEFAULT_SOFT_EVIDENCE_LIMIT;
 	/** How fast one account may create or import networks (#1263). */
 	private final RateLimiter creations;
 	/** The same for everybody without an account behind one address: a class at once, then the same rate (#3592). */
@@ -220,6 +225,8 @@ public class NetworkService {
 		long version;
 		/** Whether it was a guest's when it was loaded: then a guest's limits apply to it (#1348). */
 		boolean guests;
+		/** While only the owner may edit the network (#3888): the author their edits have. Null while everybody may as their role says. */
+		String onlyAuthor;
 		/** When the network was last used (service clock, ms): the order of unloading (#1263). */
 		volatile long lastUsed;
 		/**
@@ -345,15 +352,20 @@ public class NetworkService {
 		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
-		// unload idle networks, and the least recently used above the cap (#1263)
+		// unload idle networks, and the least recently used above the cap (#1263). Every minute, so nothing here may ask the
+		// database, or it could never sleep while a tab is open (#3875); what does is in HourlyCleanUp
 		sweeper.scheduleWithFixedDelay(() -> {
 			try {
 				sweep(clock.getAsLong());
-				purgeExpired(clock.getAsLong());
 			} catch (RuntimeException e) {
 				this.log().warn("sweeping idle networks failed", e);
 			}
 		}, 1, 1, TimeUnit.MINUTES);
+	}
+
+	/** For tests: how long a client's action may fit soft evidence, see {@link NetworkSession#setSoftEvidenceLimit}. */
+	void setSoftEvidenceLimit(Duration limit) {
+		softEvidenceLimit = limit;
 	}
 
 	private Logger log() {
@@ -523,6 +535,49 @@ public class NetworkService {
 	public CompletableFuture<OpResult> submit(String networkId, Op op) {
 		String clientOpId = op == null ? null : op.clientOpId();
 		return onExecutor(networkId, clientOpId, net -> apply(net, op));
+	}
+
+	/**
+	 * As {@link #submit}, for an edit from the editor (#3809): one that is logged already under another author is not made
+	 * again. A browser keeps the edits that had no answer when its page was left, and makes them again later, perhaps after
+	 * somebody signed in. The first copy can still be on its way then, so it can also arrive after the second.
+	 * <p>
+	 * Everybody who has the network open sees the ids of its edits, so the id alone does not prove that it is the same edit:
+	 * the action and the arguments must be the same too. The log keeps the first author.
+	 */
+	public CompletableFuture<OpResult> submitFromEditor(String networkId, Op op) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> {
+			if (clientOpId != null && !clientOpId.isBlank() && !isReadOnly(op.action()) && logged(net, op).isEmpty()) {
+				Optional<OpRecord> others = oplog.findByIds(net.id, List.of(clientOpId)).stream()
+						.filter(record -> sameCall(record, op)).findFirst();
+				if (others.isPresent()) {
+					return firstResult(net, others.get());
+				}
+			}
+			return apply(net, op);
+		});
+	}
+
+	/**
+	 * Which of these edits are logged, by their ids and whoever made them (#3809). It is asked on the network's executor, so
+	 * every edit that arrived before the question counts. The ids are enough here: each is 128 random bits, and only somebody
+	 * who saw the logged edit can know it.
+	 *
+	 * @return accepted, with the ids that are logged as {@code data.logged}
+	 */
+	public CompletableFuture<OpResult> whichAreLogged(String networkId, String clientOpId, Collection<String> ids) {
+		return onExecutor(networkId, clientOpId, net -> {
+			JSONArray logged = new JSONArray(oplog.findByIds(net.id, ids).stream().map(OpRecord::clientOpId).distinct().toList());
+			return OpResult.accepted(net.id, net.version, clientOpId, false,
+					new JSONObject().put("ok", true).put("data", new JSONObject().put("logged", logged)));
+		});
+	}
+
+	/** The answer that a logged edit got when it was made, for a resend. */
+	private static OpResult firstResult(OpenNetwork net, OpRecord record) {
+		return OpResult.accepted(net.id, record.version(), record.clientOpId(), true, new JSONObject(record.result()))
+				.asDuplicate();
 	}
 
 	/**
@@ -737,24 +792,26 @@ public class NetworkService {
 	 *                   and left out together with {@code role}
 	 * @param deletedAt  when it was deleted, for one that can still be restored (#3434); else null, and left out
 	 * @param restorableUntil until when it can be restored; null and left out together with {@code deletedAt}
+	 * @param onlyOwnerEdits true while nobody but the caller, its owner, may edit it (#3888); else null, and left out
 	 */
 	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String role,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String by,
 			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> byProviders,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Instant deletedAt,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean onlyOwnerEdits) {
 	}
 
 	/** This network, which the caller joined, with their role there and who owns it. */
 	public static Listed joined(Listed network, String role, String by, List<String> byProviders) {
 		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role, by, byProviders,
-				network.deletedAt(), network.restorableUntil());
+				network.deletedAt(), network.restorableUntil(), null); // the role is what the owner gave, as in the Share dialog
 	}
 
 	private Listed listed(OpLog.Entry e) {
 		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, null, null, e.deletedAt(),
-				e.deletedAt() == null ? null : e.deletedAt().plus(retention));
+				e.deletedAt() == null ? null : e.deletedAt().plus(retention), e.onlyOwnerEdits() ? true : null);
 	}
 
 	/**
@@ -903,6 +960,52 @@ public class NetworkService {
 			accessChanged(networkId);
 		}
 		return claimed;
+	}
+
+	/** Whether nobody but its owner may edit the network now (#3888). */
+	public boolean isOnlyOwnerEdits(String networkId) {
+		return networkId != null && oplog.isOnlyOwnerEdits(networkId);
+	}
+
+	/**
+	 * Switches editing off or on for everybody but the owner (#3888). It takes its turn among the network's edits: those
+	 * accepted before it stay, and one that was allowed when it arrived but comes after it is refused. The listeners are
+	 * told in the same turn. Whether the caller may do it is for them to check.
+	 *
+	 * @return an accepted result once it counts; rejected for a network that no account owns
+	 */
+	public CompletableFuture<OpResult> setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+		return onExecutor(networkId, null, net -> {
+			if (!oplog.setOnlyOwnerEdits(networkId, onlyOwner)) {
+				return OpResult.rejected(networkId, net.version, null, UNKNOWN_NETWORK, "no network " + networkId + " of an account", null);
+			}
+			net.onlyAuthor = onlyAuthor(networkId);
+			for (BiConsumer<String, Boolean> listener : editingListeners) {
+				try {
+					listener.accept(networkId, onlyOwner);
+				} catch (RuntimeException e) {
+					log.warn("network {}: a listener failed on switching who edits", networkId, e);
+				}
+			}
+			return OpResult.accepted(networkId, net.version, null, false, null);
+		});
+	}
+
+	/** Called on the network's executor after {@link #setOnlyOwnerEdits}, with whether only the owner may edit now. */
+	public void addEditingListener(BiConsumer<String, Boolean> listener) {
+		editingListeners.add(listener);
+	}
+
+	/** The author whose edits are the only ones allowed now, as the log says; null if there is no such limit. */
+	private String onlyAuthor(String networkId) {
+		return !oplog.isOnlyOwnerEdits(networkId) ? null
+				: oplog.ownership(networkId).map(Ownership::ownerUser).map(Ownership::authorOf).orElse(null);
+	}
+
+	/** Why an edit is refused while only the owner may edit (#3888). */
+	public static LimitExceededException onlyOwnerEdits() {
+		return new LimitExceededException(FORBIDDEN_ROLE, "the owner has switched editing off for everybody else",
+				"Wait until the owner switches it on again, or work in a copy.");
 	}
 
 	/** Says that somebody may no longer open a network, for example because a share link was revoked (#1349). */
@@ -1287,13 +1390,18 @@ public class NetworkService {
 		}
 	}
 
-	/** Purges the networks deleted more than the retention ago (#1283); runs with the idle sweep. */
+	/** Purges the networks deleted more than the retention ago (#1283); {@link NetworkPurge} asks for it once an hour. */
+	void purgeExpired() {
+		purgeExpired(clock.getAsLong());
+	}
+
+	/** As {@link #purgeExpired()}, at the time {@code now}. */
 	void purgeExpired(long now) {
 		Instant cutoff = Instant.ofEpochMilli(now).minus(retention);
 		for (String id : oplog.deletedBefore(cutoff)) {
 			try {
 				purge(id, cutoff);
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | Error e) {
 				log.warn("network {}: the purge failed; it is tried again later", id, e);
 			}
 		}
@@ -1570,6 +1678,9 @@ public class NetworkService {
 		session.setFileAccess(noFiles);
 		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
 		session.setExactNodeNames(true);
+		// ops that were accepted run again on it: on a busy server a time limit could refuse one, and the network
+		// would no longer load. What a client asks for has the limit, see run() (#3886)
+		session.setSoftEvidenceLimit(Duration.ZERO);
 		return session;
 	}
 
@@ -1636,6 +1747,7 @@ public class NetworkService {
 			net.session = replay(net.id, latest);
 			net.version = latest;
 			net.guests = oplog.ownership(net.id).filter(o -> o.ownerGuest() != null).isPresent();
+			net.onlyAuthor = onlyAuthor(net.id);
 		}
 	}
 
@@ -1656,6 +1768,7 @@ public class NetworkService {
 	 * without them, so one that is over a limit lowered since still loads.
 	 */
 	private Ran run(OpenNetwork net, NetworkSession session, String action, JSONObject args) {
+		session.setSoftEvidenceLimit(softEvidenceLimit);
 		if (net.guests) {
 			AccountLimits.Guest guest = accounts.guest();
 			fit(session, Math.min(guest.nodes(), maxNodes), Math.min(guest.compileCells(), limits.compileCells()));
@@ -1728,13 +1841,16 @@ public class NetworkService {
 		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
 		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
 		if (logged.isPresent()) {
-			OpRecord record = logged.get();
-			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
-					.asDuplicate();
+			return firstResult(net, logged.get());
 		}
 		OpResult rejectedBefore = net.rejections.get(key(author, clientOpId));
 		if (rejectedBefore != null) {
 			return rejectedBefore.asDuplicate();
+		}
+		if (net.onlyAuthor != null && !author.equals(net.onlyAuthor) && !author.equals(Ownership.OPERATOR)) {
+			// it was allowed when it arrived, and the switch came first (#3888). Not remembered: it may be sent again later
+			LimitExceededException e = onlyOwnerEdits();
+			return OpResult.rejected(net.id, net.version, clientOpId, e.getCode(), e.getMessage(), e.getHint());
 		}
 		if (op.baseVersion() < 0 || op.baseVersion() > net.version) {
 			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,

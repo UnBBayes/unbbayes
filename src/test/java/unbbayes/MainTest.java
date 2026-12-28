@@ -15,8 +15,10 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.ClassRule;
 import org.junit.Test;
 
+import unbbayes.testutil.RestoreGlobalState;
 import unbbayes.util.Debug;
 
 /**
@@ -26,6 +28,10 @@ import unbbayes.util.Debug;
  *
  */
 public class MainTest {
+
+	/** {@link Main} names a configuration factory for Log4j in a system property; other tests start without it. */
+	@ClassRule
+	public static final RestoreGlobalState GLOBAL_STATE = new RestoreGlobalState();
 
 	private static boolean debugMode;
 

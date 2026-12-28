@@ -7,7 +7,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -88,7 +87,7 @@ public class WindowStyleTest {
 		}
 	}
 
-	/** With the setting off, only the dark theme's window title bars differ from FlatLaf's colours, as in 4.x. */
+	/** With the setting off, only the links and the dark theme's window title bars differ from FlatLaf's colours. */
 	@Test
 	public void classicKeepsTheThemesColours() throws Exception {
 		for (FlatLaf laf : themes()) {
@@ -101,10 +100,10 @@ public class WindowStyleTest {
 					changed.add(color.getKey());
 				}
 			}
-			assertEquals(laf.getName(), new TreeSet<String>(laf.isDark() ? Arrays.asList(
+			assertEquals(laf.getName(), new TreeSet<String>(laf.isDark() ? Arrays.asList("Component.linkColor",
 					"InternalFrame.activeTitleBackground", "InternalFrame.inactiveTitleBackground",
 					"InternalFrame.buttonHoverBackground", "InternalFrame.buttonPressedBackground")
-					: Collections.<String>emptyList()), changed);
+					: Arrays.asList("Component.linkColor")), changed);
 		}
 	}
 
@@ -234,6 +233,22 @@ public class WindowStyleTest {
 
 	private static FlatLaf[] themes() {
 		return new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf(), new FlatMacLightLaf(), new FlatMacDarkLaf()};
+	}
+
+	/** An open menu is a card with an outline, on every theme (#2983). */
+	@Test
+	public void openMenusAreCardsWithAnOutline() throws Exception {
+		for (FlatLaf laf : themes()) {
+			CanvasPalette palette = laf.isDark() ? CanvasPalette.DARK : CanvasPalette.LIGHT;
+			install(laf, WindowStyle.NEW);
+			for (String key : new String[] {"PopupMenu", "Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+				assertEquals(laf.getName() + " " + key, palette.nodeFill(), opaque(key + ".background"));
+			}
+			assertEquals(laf.getName(), palette.outline(), opaque("PopupMenu.borderColor"));
+			if (com.formdev.flatlaf.util.SystemInfo.isMacOS) {
+				assertEquals(laf.getName(), 1f, ((Number) UIManager.get("PopupMenu.roundedBorderWidth")).floatValue(), 0);
+			}
+		}
 	}
 
 	/** Installs a theme with UnBBayes's changes for a window, or without any if {@code style} is null. */

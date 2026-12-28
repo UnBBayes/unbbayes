@@ -39,6 +39,7 @@ public class WordTool extends PartButton {
 	private final JPopupMenu menu;
 	private boolean wordShown = true;
 	private boolean losesWordFirst;
+	private boolean shapeOnly;
 
 	private WordTool(Icon shape, String word, AccessibleRole role, JPopupMenu menu) {
 		super(word, shape, 12.5f, SIDE, 5, role);
@@ -84,9 +85,19 @@ public class WordTool extends PartButton {
 		return losesWordFirst;
 	}
 
+	/**
+	 * Never shows its word, however wide the bar is, nor the arrow of its menu. The word stays its tooltip and its name.
+	 * @return this tool
+	 */
+	WordTool shapeOnly() {
+		shapeOnly = getIcon() != null;
+		setWordShown(false);
+		return this;
+	}
+
 	/** Shows the word, or only the shape. The bar decides it from the room it has. */
 	void setWordShown(boolean shown) {
-		shown |= getIcon() == null;
+		shown = shown && !shapeOnly || getIcon() == null;
 		if (wordShown != shown) {
 			wordShown = shown;
 			repaint();
@@ -105,14 +116,14 @@ public class WordTool extends PartButton {
 
 	/** @return its size with the word or with the shape alone, and with this space at each side, whatever it shows now */
 	Dimension size(boolean withWord, int side) {
-		Dimension size = sizeWith(withWord || getIcon() == null ? getText() : null);
+		Dimension size = sizeWith(withWord && !shapeOnly || getIcon() == null ? getText() : null);
 		size.width += widthWith(side) - getPreferredSize().width;
 		return size;
 	}
 
 	@Override
 	int widthAfter() {
-		return menu == null ? 0 : UIScale.scale(12); // the arrow and its gap
+		return menu == null || shapeOnly ? 0 : UIScale.scale(12); // the arrow and its gap
 	}
 
 	/** @param text more than the word, such as why the tool is off; null for the word alone */
@@ -158,14 +169,17 @@ public class WordTool extends PartButton {
 	/** Draws the arrow of a tool that opens a menu. */
 	@Override
 	void paintAfter(Graphics2D g, CanvasPalette palette) {
-		if (menu == null) {
+		if (menu == null || shapeOnly) {
 			return;
 		}
+		paintArrow(g, palette, getWidth() - getInsets().right, getHeight() / 2f);
+	}
+
+	/** Draws the small arrow that says "opens a menu", 7 px wide at 100%, with its right end and its middle here. */
+	public static void paintArrow(Graphics2D g, CanvasPalette palette, float right, float middle) {
 		g.setColor(palette.text());
 		g.setStroke(new BasicStroke(UIScale.scale(1.4f)));
 		float half = UIScale.scale(3.5f);
-		float right = getWidth() - getInsets().right;
-		float middle = getHeight() / 2f;
 		Path2D arrow = new Path2D.Float();
 		arrow.moveTo(right - 2 * half, middle - half / 2);
 		arrow.lineTo(right - half, middle + half / 2);

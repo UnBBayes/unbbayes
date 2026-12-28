@@ -156,6 +156,10 @@ final class ColumnsPage extends JPanel {
 		if (problem != null) {
 			return problem;
 		}
+		String[] moved = tables.getMoved();
+		if (moved != null) {
+			return say.format("part.moved", (Object[]) moved);
+		}
 		List<String> from = new ArrayList<String>();
 		for (JSONObject c : tables.getReading().learned()) {
 			if (!from.contains(c.getString("table"))) {
@@ -218,7 +222,7 @@ final class ColumnsPage extends JPanel {
 		int at = Math.max(0, rowOf(selected));
 		((AbstractTableModel) table.getModel()).fireTableDataChanged();
 		for (int i = 0; i < rows.size(); i++) {
-			table.setRowHeight(i, words.note(rows.get(i)) == null ? LINE : LINE + NOTE);
+			table.setRowHeight(i, note(rows.get(i)) == null ? LINE : LINE + NOTE);
 		}
 		selected = rows.isEmpty() ? null : TablesCheck.nameOf(rows.get(at));
 		if (!rows.isEmpty()) {
@@ -266,9 +270,14 @@ final class ColumnsPage extends JPanel {
 		}
 	}
 
+	private String note(JSONObject c) {
+		return words.note(c, tables.learnedInstead(c));
+	}
+
 	/** @return whether a column can be learned at all */
 	private static boolean canTick(JSONObject c) {
-		return !Arrays.asList("one-value", "all-empty", "date").contains(c.optString("reason")) && !TablesCheck.DATE.equals(c.optString("treat"));
+		String why = TablesCheck.isPart(c) && !c.optBoolean("learn") ? c.getJSONObject("part").optString("why") : c.optString("reason");
+		return !Arrays.asList("one-value", "all-empty", "date").contains(why) && !TablesCheck.DATE.equals(c.optString("treat"));
 	}
 
 	private void toggle(int row) {
@@ -406,7 +415,7 @@ final class ColumnsPage extends JPanel {
 		@Override
 		public String getToolTipText(MouseEvent e) {
 			int row = rowAtPoint(e.getPoint());
-			String note = row < 0 ? null : words.note(rows.get(row)), merged = row < 0 ? null : words.merged(rows.get(row));
+			String note = row < 0 ? null : note(rows.get(row)), merged = row < 0 ? null : words.merged(rows.get(row));
 			return note == null ? super.getToolTipText(e) : "<html><body style='width:320px'>" + Ui.escape(merged == null ? note : merged) + "</body></html>";
 		}
 
@@ -418,7 +427,7 @@ final class ColumnsPage extends JPanel {
 			g.setColor(Ui.palette().mutedText());
 			FontMetrics m = g.getFontMetrics();
 			for (int i = 0; i < rows.size(); i++) {
-				String note = words.note(rows.get(i));
+				String note = note(rows.get(i));
 				if (note != null) {
 					Rectangle r = getCellRect(i, COLUMN, true);
 					g.drawString(cut(note, m, getWidth() - r.x - 18), r.x + 10, r.y + LINE + 7);
@@ -490,7 +499,7 @@ final class ColumnsPage extends JPanel {
 			look(this, t, row, handle ? 30 : 10);
 			setFont(Ui.font(column == COLUMN ? Font.BOLD : Font.PLAIN, Ui.BODY));
 			setForeground(tables.learns(rows.get(row)) ? Ui.palette().text() : Ui.palette().mutedText());
-			String text = String.valueOf(value), note = column == COLUMN ? words.note(rows.get(row)) : null;
+			String text = String.valueOf(value), note = column == COLUMN ? note(rows.get(row)) : null;
 			setToolTipText(getPreferredSize().width > t.getColumnModel().getColumn(column).getWidth() ? Ui.escaped(text) : null);
 			getAccessibleContext().setAccessibleName(note == null ? text : text + ". " + note);
 			return this;
@@ -579,7 +588,8 @@ final class ColumnsPage extends JPanel {
 		}
 		limits.removeAll();
 		JPanel two = Ui.panel(new GridLayout(1, 2, 24, 0));
-		two.add(limit(tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3", "limitLinks"));
+		String parents = tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3";
+		two.add(tables.getSettings().isMostCommon() ? limit(parents, "limitLinks") : limit(parents, "limitLinks", "limitNoMost"));
 		two.add(limit("limitSelf", "limitSupport"));
 		limits.add(Ui.card(false, Ui.text(say.get("limitsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(8), two));
 		dates.revalidate();
@@ -678,9 +688,14 @@ final class ColumnsPage extends JPanel {
 				parts.add(bars(c));
 				parts.add(Ui.gap(6));
 			}
-			String note = words.note(c), merged = words.merged(c);
+			String note = note(c), merged = words.merged(c);
 			if (note != null) {
 				parts.add(text("note", Ui.escape(note), p.mutedText()));
+				parts.add(Ui.gap(8));
+			}
+			String explains = words.explains(c);
+			if (explains != null) {
+				parts.add(text("explains", Ui.escape(explains), p.mutedText()));
 				parts.add(Ui.gap(8));
 			}
 			if (merged != null) {

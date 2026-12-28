@@ -48,7 +48,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 			/** Backup mediator and disable it temporary, so that we disallow algorithm to access GUI*/
 			public void onBeforeRun(IInferenceAlgorithm algorithm) {}
 			public void onBeforeReset(IInferenceAlgorithm algorithm) {}
-			/** nodes with hard evidences will be deleted */
+			/** nodes with hard evidences will be deleted; one with "not this state" stays, and its table takes the finding in */
 			public void onBeforePropagate(IInferenceAlgorithm algorithm) {
 				if (algorithm instanceof IAssetNetAlgorithm) {
 					IAssetNetAlgorithm assetNetAlgorithm = (IAssetNetAlgorithm) algorithm;
@@ -58,10 +58,15 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 							TreeVariable variable = (TreeVariable) node;
 							if (!variable.hasLikelihood() && variable.hasEvidence()) {
 								List<Float> prob = new ArrayList<Float>(variable.getStatesSize());
-								// TODO suport negative evidence
 								int state = variable.getEvidence();
+								boolean negative = variable.isNegativeFinding();
 								for (int i = 0; i < variable.getStatesSize(); i++) {
-									prob.add((state==i)?1f:0f);
+									if (negative) {
+										// "not this state" is 0 there and nothing for the others: the node then stays, also with two states (#4296)
+										prob.add((state==i)?0f:null);
+									} else {
+										prob.add((state==i)?1f:0f);
+									}
 								}
 								evidences.put(variable, prob );
 								variable.resetEvidence();	// clear evidence
@@ -93,6 +98,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		
 		// do not think about assets, although we are using AssetAwareInferenceAlgorithm
 		alg.setToUpdateAssets(false);
+		alg.setPropagationChangesNetwork(true); // it deletes the nodes with a finding
 		alg.setToChangeGUI(false);	// do not allow algorithm to add extra panels into GUI
 		// other auxiliary config
 		alg.setToAllowZeroAssets(true);

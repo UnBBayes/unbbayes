@@ -27,6 +27,11 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * parents: the world would follow do() (intervention) semantics instead of P(world | given), and the node's own table would generate no data,
  * so learn-back would score that table against nothing. Such a node is refused, by name (reviewer and TL on #2608).
  * <p>
+ * Evidence that leaves more than one state open ("not this state", or a number for each state) is refused too, by name (#4288). The node would
+ * have to be drawn among the open states and the world weighted, and a world here has no weight. So is a finding that a propagation showed to be
+ * impossible, because there is no such world. The networks of {@link Grounder} have no
+ * evidence at all, so only a program that enters evidence itself can meet this.
+ * <p>
  * The draw is reproducible: the visiting order depends only on the network (ties go by node name), and every random number comes from the
  * {@link Random} given, one per sampled node in that order (a kept node draws none).
  */
@@ -88,7 +93,8 @@ public final class ForwardSampler {
 	 * @param rng   the source of randomness; seed it for a reproducible world
 	 * @return node name to the name of its drawn state, in the visiting order
 	 * @throws IllegalArgumentException when a node is not a probabilistic node, a row of its table has no mass, a given state is not one of its
-	 *                                  node's states, or a kept node has a parent that is drawn
+	 *                                  node's states, a node's evidence isn't one observed state that is possible, or a kept node has a parent that is
+	 *                                  drawn
 	 */
 	public static Map<String, String> sample(ProbabilisticNetwork net, Map<String, String> given, Random rng) {
 		Map<String, String> fixed = new HashMap<String, String>();
@@ -104,6 +110,7 @@ public final class ForwardSampler {
 			ProbabilisticNode node = (ProbabilisticNode) n;
 			int state;
 			String kept = fixed.get(n.getName().toUpperCase());
+			requireOneState(node);
 			if (kept != null || node.hasEvidence()) {
 				requireKeptParents(node, fixed);
 			}
@@ -118,6 +125,19 @@ public final class ForwardSampler {
 			world.put(n.getName(), n.getStateAt(state));
 		}
 		return world;
+	}
+
+	/**
+	 * Refuses evidence other than one observed state: {@link ProbabilisticNode#getEvidence()} is then the excluded state, or just the first one.
+	 * An observed state has a marginal above 0, from the finding on and after a propagation. An excluded state has 0, and so has every state when a
+	 * propagation showed that the finding is impossible. This is read from the marginals because {@code isNegativeFinding()} came with core
+	 * 4.51.1, and the plug-in works from 4.50.0 on.
+	 */
+	private static void requireOneState(ProbabilisticNode node) {
+		if (node.hasEvidence() && (node.hasLikelihood() || !(node.getMarginalAt(node.getEvidence()) > 0))) {
+			throw new IllegalArgumentException(node.getName() + " has evidence that isn't one observed state (\"not this state\", a number for each "
+					+ "state, or a finding that is impossible in this network): a sampled world can't count it, so it is refused");
+		}
 	}
 
 	/** Refuses a kept node with a parent that is drawn: keeping it would be an intervention, not a condition (see the class comment). */

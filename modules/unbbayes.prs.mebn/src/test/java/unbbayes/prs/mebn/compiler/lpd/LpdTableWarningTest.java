@@ -88,9 +88,11 @@ public class LpdTableWarningTest {
 		}
 		HeadlessMebn.Result result = HeadlessMebn.query(model, Collections.singletonMap("TimeStep", steps), null,
 				Arrays.asList(new Question("ZoneMD", "Z0", "T199")), new HeadlessMebn.Options());
-		assertEquals(result.getWarnings().toString(), 1, result.getWarnings().size());
-		String text = result.getWarnings().get(0);
-		assertTrue(text, text.contains("line 4: 'all { r in SensorReport : r = r }' is true for ZoneMD(Z0, ") && text.contains(" and 195 more, because"));
+		List<String> texts = new ArrayList<String>(result.getWarnings());
+		texts.removeIf(each -> each.startsWith("Nobody knows StarshipZone(ST0)")); // it counts wherever it may be (#4183)
+		assertEquals(texts.toString(), 1, texts.size());
+		String text = texts.get(0);
+		assertTrue(text, text.contains("line 4: 'all { r in SensorReport : r = r }' is true for ZoneMD(Z0, ") && text.contains(" and 196 more, because"));
 		assertEquals(text, 3, text.split("\n").length);
 		WarningPanel window = new WarningPanel(null);
 		window.setListWarningAndUpdateText(Arrays.asList(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null,

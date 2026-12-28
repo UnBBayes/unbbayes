@@ -167,7 +167,7 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		// (#56, #61): see SampledConfusionMatrix. The sample ignores findings, so there are no
 		// conditions.
 		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
-				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
+				evidenceNodeList, Collections.<TreeVariable, SampledConfusionMatrix.Condition>emptyMap(),
 				positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int k = 0; k < sampledConfigurations.length; k++) {
 			checkCancelled(); // stop once this evaluation is cancelled (#121)

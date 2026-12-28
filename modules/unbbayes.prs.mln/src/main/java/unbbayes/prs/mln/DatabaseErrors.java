@@ -6,6 +6,8 @@ import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import org.apache.commons.lang3.text.WordUtils;
+
 import unbbayes.prs.mln.resources.Resources;
 
 /**
@@ -17,6 +19,12 @@ public final class DatabaseErrors {
 
 	private DatabaseErrors() {
 	}
+
+	/** The longest part of Tuffy's own words in a message. */
+	private static final int MAX_DETAILS = 500;
+
+	/** Where lines of Tuffy's own words are broken, at a space. */
+	private static final int LINE = 100;
 
 	/**
 	 * @param locale the language of the texts
@@ -45,6 +53,32 @@ public final class DatabaseErrors {
 	public static String settingsError(Exception cause, Locale locale) {
 		return MessageFormat.format(resources(locale).getString("dbSettingsError"), cause.getMessage(),
 				DatabaseConfiguration.userConfigurationFile().getPath());
+	}
+
+	/**
+	 * @param locale the language
+	 * @return the title of the message when Tuffy stops with an error: {@code inferErrorTitle}
+	 */
+	public static String inferErrorTitle(Locale locale) {
+		return resources(locale).getString("inferErrorTitle");
+	}
+
+	/**
+	 * @param error what Tuffy threw (#654)
+	 * @param locale the language
+	 * @return the message when Tuffy stops: its own words, which name the line and the problem in English, or the kind
+	 *         of error when it has none, shortened if very long, as an SQL error can be
+	 */
+	public static String inferError(Throwable error, Locale locale) {
+		String details = error.getMessage();
+		if (details == null || details.trim().isEmpty()) {
+			details = error.toString();
+		}
+		if (details.length() > MAX_DETAILS) {
+			details = details.substring(0, MAX_DETAILS) + "...";
+		}
+		return MessageFormat.format(resources(locale).getString("inferError"),
+				WordUtils.wrap(details, LINE, "\n", false)); // a message box doesn't wrap its text
 	}
 
 	/**

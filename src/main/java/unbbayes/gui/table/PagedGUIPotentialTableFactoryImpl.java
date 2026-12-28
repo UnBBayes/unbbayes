@@ -28,6 +28,7 @@ import javax.swing.event.TableModelListener;
 import javax.swing.table.DefaultTableModel;
 
 import unbbayes.controller.IconController;
+import unbbayes.gui.StepNames;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -303,10 +304,10 @@ public class PagedGUIPotentialTableFactoryImpl
 				 * | State 1 | State 2 | State 1 | State 2 |
 				 * ----------------------------------------| 
 				 */
+				List<String> names = StepNames.of(firstParent);
 				for (int stateIteratorIndex = 0; stateIteratorIndex < numColumns; stateIteratorIndex++) {
 					// do not consider index 0, which is the header
-					column[stateIteratorIndex + 1] = firstParent.getStateAt(
-							(baseState + stateIteratorIndex) % firstParent.getStatesSize());
+					column[stateIteratorIndex + 1] = names.get((baseState + stateIteratorIndex) % names.size());
 				}
 			}
 
@@ -455,13 +456,14 @@ public class PagedGUIPotentialTableFactoryImpl
 				 * | State 1 | State 2 | State 1 | State 2 |
 				 * ----------------------------------------| 
 				 */
+				List<String> names = StepNames.of(currentParent);
 				for (int columnIndex = 1, baseCellIndex = currentPageCell; columnIndex < numColumnsIncludingHeader; columnIndex++, baseCellIndex += numRows) {
 					
 					// Obtain the state associated with current page.
 					int stateIndex = potentialTable.getMultidimensionalCoord(baseCellIndex)[currentParentIndex];
 					
 					// get state associated with the index
-					String state = currentParent.getStateAt(stateIndex);
+					String state = names.get(stateIndex);
 
 					// create a new header with this state
 					ColumnGroup cGroup = new ColumnGroup(state);

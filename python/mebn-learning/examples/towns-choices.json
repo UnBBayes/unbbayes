@@ -1,0 +1,40 @@
+{
+ "v": 1,
+ "choices": [
+  {
+   "problem": "no-key",
+   "table": "house",
+   "columns": [],
+   "choice": "choose-key",
+   "key": [
+    "id"
+   ],
+   "links": [
+    {
+     "columns": [
+      "town"
+     ],
+     "references": "town",
+     "ref_columns": [
+      "id"
+     ]
+    }
+   ]
+  },
+  {
+   "problem": "no-key",
+   "table": "town",
+   "columns": [],
+   "choice": "choose-key",
+   "key": [
+    "id"
+   ],
+   "links": []
+  }
+ ],
+ "order": [
+  "house.paint",
+  "town.climate",
+  "town.style"
+ ]
+}

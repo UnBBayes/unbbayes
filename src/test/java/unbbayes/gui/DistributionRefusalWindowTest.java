@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,7 +19,10 @@ import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
+import javax.swing.Timer;
 
 import org.json.JSONObject;
 import org.junit.After;
@@ -157,14 +161,15 @@ public class DistributionRefusalWindowTest {
 
 	@Test
 	public void newEvidenceInACompiledNetwork() throws Throwable {
-		compileWithTheJunctionTree();
+		EdtTestSupport.runOnEdt(() -> { // a program can show such a network with an algorithm that can't calculate it
+			new JunctionTreeAlgorithm((ProbabilisticNetwork) window.getSingleEntityNetwork()).run();
+			sen.setInferenceAlgorithm(plugIn);
+			window.changeToPNCompilationPane();
+		});
 		float[] beliefs = shown();
 		String returnFirst = "Return to edit mode and open Global Option (the gear in the toolbar). Choose \"Junction tree\" under"
 				+ " Inference Algorithm and press Confirm. Then compile the network again.";
-		EdtTestSupport.runOnEdt(() -> {
-			sen.setInferenceAlgorithm(plugIn); // not from the options, which refuse it: see the next test
-			window.getController().propagate();
-		});
+		EdtTestSupport.runOnEdt(() -> window.getController().propagate());
 		assertMessage(returnFirst);
 		EdtTestSupport.runOnEdt(() -> window.getController().initialize());
 		assertMessage(returnFirst);
@@ -176,6 +181,19 @@ public class DistributionRefusalWindowTest {
 		});
 		assertMessage(returnFirst);
 		assertEquals(0, plugIn.calls);
+	}
+
+	/** The options refuse it before: see the next test. */
+	@Test
+	public void setByAProgramInACompiledNetwork() throws Throwable {
+		compileWithTheJunctionTree();
+		EdtTestSupport.runOnEdt(() -> {
+			sen.setInferenceAlgorithm(plugIn);
+			assertFalse("the numbers of the junction tree don't stay (#4295)", window.isCompiled());
+		});
+		assertEquals(0, plugIn.calls);
+		assertMessage("Open Global Option (the gear in the toolbar), choose \"Junction tree\" under Inference Algorithm and press"
+				+ " Confirm. Then compile the network again.");
 	}
 
 	@Test
@@ -230,6 +248,41 @@ public class DistributionRefusalWindowTest {
 		assertFalse(window.isCompiling());
 		assertFalse(window.isCompiled());
 		assertEquals(0, plugIn.calls);
+	}
+
+	/** The button Evaluate says which node is a number, and the panel to evaluate doesn't open (#4031). */
+	@Test
+	public void evaluate() throws Throwable {
+		StringBuilder said = new StringBuilder();
+		EdtTestSupport.runOnEdt(() -> {
+			// the message is modal: this looks at it and closes it from inside
+			Timer look = new Timer(50, null);
+			look.addActionListener(e -> {
+				for (Window each : Window.getWindows()) {
+					JOptionPane pane = each instanceof JDialog && each.isShowing() ? option((JDialog) each) : null;
+					if (pane != null) {
+						said.append(pane.getMessage());
+						look.stop();
+						each.dispose();
+					}
+				}
+			});
+			look.start();
+			window.getController().evaluateNetwork();
+			look.stop();
+			assertTrue("still the network", window.getNetWindowEdition().isVisible());
+		});
+		assertEquals("This network can't be evaluated, because Temperature is a number.\n"
+				+ "Evaluate works only when every node has states.", said.toString());
+	}
+
+	private static JOptionPane option(JDialog dialog) {
+		for (Component each : dialog.getContentPane().getComponents()) {
+			if (each instanceof JOptionPane) {
+				return (JOptionPane) each;
+			}
+		}
+		return null;
 	}
 
 	/** Without a distribution, all of it works as before. */

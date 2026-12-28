@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "experimental",
+  "name": {
+    "en": "PRM",
+    "pt": "PRM"
+  },
+  "sentence": {
+    "en": "Puts probabilities on the tables of a database.",
+    "pt": "Põe probabilidades nas tabelas de um banco de dados."
+  },
+  "goodFor": {
+    "en": [
+      "Your data is in tables that point at each other, such as people and their parents. You say how a column depends on another one, also in a related row: a child's blood type on the mother's.",
+      "Then you ask for a value that isn't in the table."
+    ],
+    "pt": [
+      "Seus dados estão em tabelas que apontam umas para as outras, como pessoas e seus pais. Você diz como uma coluna depende de outra, também em uma linha relacionada: o tipo sanguíneo do filho depende do da mãe.",
+      "Depois, pergunta por um valor que não está na tabela."
+    ]
+  },
+  "experimental": {
+    "en": "Small examples work, from a file with the tables. Larger ones haven't been checked.",
+    "pt": "Exemplos pequenos funcionam, a partir de um arquivo com as tabelas. Os maiores não foram verificados."
+  },
+  "goodToKnow": [
+    {
+      "en": "For a row without related rows, such as a person whose parents aren't in the table, the answer can be wrong without a message.",
+      "pt": "Para uma linha sem linhas relacionadas, como uma pessoa cujos pais não estão na tabela, a resposta pode estar errada sem nenhum aviso.",
+      "upTo": "0.2.1"
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "PRM",
+      "pt": "PRM"
+    },
+    "place": {
+      "en": "in the File menu, under New from a plug-in",
+      "pt": "no menu Arquivo, em Novo de um plug-in"
+    }
+  },
+  "reads": [".sql"],
+  "tutorial": {
+    "en": "docs/tutorials/prm.md",
+    "pt": "docs/pt/prm.md"
+  }
+}

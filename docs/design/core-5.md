@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-24 (the planned functions; Core reviewer 2 checks them) — **Owner:** Org · Product designer
+**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-28 (the planned functions; Core reviewer 2 checks them) — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -122,7 +122,7 @@ is one step, so one undo brings all of it back.
 ![After: the start page with recent files and examples](../assets/design/core-5/dark/01-start.png#only-dark)
 
 - It is the first tab and stays there. It has no ×, and ⌘W doesn't close it.
-- *Other kinds of model…* lists what the plug-ins can create, and hides when there are none.
+- *Other kinds of model…* lists what the plug-ins can create. Its last line, *More plug-ins…*, opens [the plug-in manager](plugin-manager.md), so it is there also when no plug-in is.
 - Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
@@ -153,19 +153,29 @@ is one step, so one undo brings all of it back.
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter, which looks in names and short names. Choosing a node brings it into view. The order is *As on the canvas*: top to bottom, and left to right in each row |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
-| **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100% |
+| **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100%. Scroll bars show only when there is more to see. A network that is narrower than the window stands at the left, also after *Fit* |
 | **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
 
 **An empty list says why.** A network without nodes shows *No nodes yet.* and no filter. A filter that finds nothing shows
 *No nodes match "zzz"*, with what was typed, as *Open example* does.
 
-**Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
+**Names.** A node shows its label from the file, or its short name when it has none. A default name left behind by a
+rename, such as *C0* on the node *Safety*, counts as none on the screen, and the file keeps it. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
 larger box would touch another keeps its old size. *View › Names on nodes* has *Full names* and *Short names*. They replace
 *View Description* and *View Name* of the canvas menu.
 
-**The selected node's arcs are blue,** in *Model* and in *Beliefs*. Only the screen shows it: printed pages and saved
+**The selected node's arcs are blue,** in *Model* and in *Beliefs*. With several nodes selected, the arcs of all of them are. Only the screen shows it: printed pages and saved
 pictures keep the arcs' own colours, and nothing in the network changes.
+
+**An arc under the mouse** gets 1 px thicker and keeps its colour. It is one pixel of the screen at every zoom, because large networks open small. Blue already means *an arc of the selected node*.
+
+**The eight handles of a selected node** show only while the mouse is over that node or over a handle, and while its size is being dragged. Otherwise they cover the heads of its arrows. The outline shows that it is selected.
+
+- *Over that node* means its whole rectangle, because the corner handles of an ellipse or a diamond stand outside the shape.
+- With several nodes selected, only the one under the mouse shows its handles. Dragging one changes the size of all, as today.
+- On a touch screen, the tap that selects a node also shows its handles.
+- **A selected arc has no handles.** Today it has two, one of them on its arrow head, and by the code they do nothing when they are dragged. The arc is blue and 2 px thicker instead, so it looks different from the arcs of a selected node.
 
 **Arcs avoid nodes (5.1, or 5.0 if there is time).** Until then arcs stay straight. An arc that passes behind a node looks as if it started there. The positions in the files make this
 common, and more so in *Beliefs*, where the cards are larger:
@@ -182,7 +192,7 @@ common, and more so in *Beliefs*, where the cards are larger:
 - An arc is straight, unless it would pass behind a node that isn't one of its ends. Then it is one gentle curve around that node, on the shorter side, at least 12 px away.
 - If neither side is free, it stays straight.
 - Arcs are straight while a node is being moved, and below 40% zoom.
-- The curve is only drawn. No position changes and nothing is saved.
+- Only the drawing changes. The nodes keep their positions, and the file stays the same.
 
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/light/06-states.png#only-light)
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/dark/06-states.png#only-dark)
@@ -209,6 +219,11 @@ used only while its text stays readable; if not, the text turns black or white.
 adds up to 0.9* on the title line and in the node's panel. **Make it add up to 1** divides the column by its total. The
 network can be saved like this. **See beliefs** then stays on *Model*, opens this table and shows the column. Text that
 isn't a number isn't accepted: the cell goes back to what it was, and the title line says why.
+
+**When it doesn't compile because of this,** the line above the canvas says so and has a way out ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)): *Not compiled: 5 columns in 3 tables don't add up to 1*, with **Make them add up to 1 and compile**. With one table it is *5 columns don't add up to 1*. The table that opens is the first with a column
+that only the user can correct, or else the first with a marked column. So the line needs no *Show the table*, which today's window has. The button changes numbers that the user typed, so it is never the default button, and the line's tooltip says what it does: it divides each of these columns by its total, a column of zeros gets the same probability for every
+state, and Undo brings the numbers back. It is one step. A table with a negative number, or one that isn't a number, has no such button: *Not compiled: a table needs correcting*.
+The line goes away with the next change to a table, when the network compiles, or with Esc.
 
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/light/12-wide-table.png#only-light)
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/dark/12-wide-table.png#only-dark)
@@ -238,13 +253,15 @@ paged tables.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
-- **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
+- **Edit in Model** goes to the same node in *Model*. The evidence follows its node and its state, also when they get another name (#3814). If an edit removes one, the status line says which observation was dropped.
 
 | State | What it shows |
 |---|---|
 | No evidence | *Click a state on the canvas to say what you observed.* |
 | Compiling, or an update that takes more than 0.2 s | *Compiling…* and a bar in the status line. After 1 second, also in the middle of the canvas |
 | An observation is impossible with the others | It isn't added, and a line above the canvas says so. The beliefs stay as they were. The line goes away with the next observation, when another node is selected, or with Esc |
+| The algorithm has no answer for this evidence | **?** in place of each probability, without a bar, and *No answer for this evidence.* in the status line. The tooltip names the node. Decisions have [their own reasons](#impossible-evidence) for a **?** |
+| Sampling stopped before all samples were drawn | The beliefs show, and the status line says *Sampling stopped after 60 seconds, with 1,234,567 of 3,000,000 samples* in the place of the calculation's time ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Its tooltip: *The numbers come from these samples, so they are less exact than you asked for.* |
 | An observation is possible, but too improbable to calculate | The same, with its own words: *too unlikely*, never *can't be true* |
 | The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet says so in the list |
 | The network was edited since | Compiles again on the way back to *Beliefs* |
@@ -285,7 +302,7 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
     - The arcs of a card that was moved in rows are straight.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
-- **Nothing is saved.** The positions in *Model* and in the file stay, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
+- **The file stays the same.** The positions in *Model* stay too, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
 - **The zoom buttons never hide a state:** a network larger than the view has free space below it, so that its last card can be scrolled clear of them.
 
 ### One node as a shape
@@ -444,8 +461,11 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 - **When the file's format can't keep everything,** the question says what is missing (*Its format can't keep: …*) and offers **Save as…** and **Close anyway** ([#3067](https://github.com/UnBBayes/unbbayes/pull/3067)). The list for quitting then says *Doesn't have all your changes.*
 - The button says what it does: **Save and quit**, or **Quit without saving** when nothing is checked. Esc means *Keep working*.
 - **While a network compiles or updates,** its tab can't close, as today while it compiles, and UnBBayes can't quit. The list says *Is still calculating. You can quit when it's done.*, and the button is off until then. When the work ends, the line goes away and the button comes on by itself.
+    - When no line is left, the list says *The calculation is done. You can quit now.*, and the button is **Quit**. It doesn't say that nothing else is open, because Core can't know that.
+    - The window grows with its list and doesn't shrink, so that the buttons stay under the mouse.
+    - Closing its tab during an update shows *Still calculating: The beliefs are being updated. You can close this network when that's done.*
 - **When a file can't be saved,** or the user cancels the file window of a network that has no file yet, UnBBayes doesn't quit. The question comes back, and that network's line says *Wasn't saved.*, with the reason if there is one. What was already saved stays saved and leaves the list.
-- **A plug-in's work,** such as a MEBN question or a learning run, isn't listed in 5.0, and the question never says that everything else is finished. A window that refuses to close still refuses. In 5.1, a plug-in's window can say that it is still working.
+- **A plug-in's work,** such as a MEBN question or a learning run, isn't listed in 5.0, and the question never says that everything else is finished. A window that refuses to close still refuses, and comes to the front. UnBBayes adds no message of its own, because the plug-in has usually just asked its question. In 5.1, a plug-in's window can say that it is still working.
 
 ## MEBN and Learning in this window
 
@@ -469,6 +489,16 @@ Four pages: *Calculation*, *Tables*, *Nodes and names* (with the decimals), *Log
 plug-in's gets *From a plug-in* and its own settings below. An algorithm without that line shows only its name. *OK* is
 off while a setting is not valid, and the field says why.
 
+**Another algorithm for a network with evidence.** The network compiles again with the new one, and the evidence stays. Two kinds can't stay, and a message with the information icon, *Uncertain evidence taken back*, names their nodes:
+
+- **Uncertain evidence whose numbers mean something else now** ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)). One algorithm reads them as likelihoods, another as new probabilities. The same numbers would give another answer without a word.
+- **Uncertain evidence beside a state of the same node** ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)), when the new algorithm can't use the two together. The state stays.
+
+**The evidence that stays counts at once,** as today: if it counted before, it counts again after the network was compiled with the new algorithm, also with *Update while I work* off. It waits in two cases: with *absorption*, whose update removes the observed nodes from the network, and if it was
+waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *These beliefs don't count your evidence yet.* and **Update**, also when nothing was taken back.
+
+**Still to draw, before [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) builds them:** the line for a network that doesn't compile, together with *Make it add up to 1* on the table's title line, because only one of the two buttons compiles; and what **Update** says first with absorption, because it removes nodes.
+
 ## Where every function goes
 
 ![After: the List and More menus in Beliefs. The picture shows both open; the program opens one at a time](../assets/design/core-5/light/14-beliefs-menus.png#only-light)
@@ -490,7 +520,7 @@ off while a setting is not valid, and the field says why.
 | *View*: Zoom In (⌘+), Zoom Out (⌘−), Zoom to Fit (⇧⌘1) | **+**, **−** and **Fit** at the bottom right of the canvas, and the same menu |
 | *View › Actual Size* (⌘0) | The same menu. The status line shows the zoom |
 | Move around the canvas: drag with the middle button, or with Space held | The same |
-| Light, dark and system theme (3 buttons) | One button at the top right, and *View › Look and Feel* |
+| Light, dark and system theme (3 buttons) | One button at the top right, and *View › Look and Feel*, where the theme that is on has a round mark |
 | Cascade, tile, tile top to bottom (3 buttons) | The *Window* menu, with *Tabs* to go back. See [side by side](#two-networks-side-by-side) |
 | User guide, Assistant, plug-in buttons | The right end of the tool bar, and the *Help* and *Plugins* menus |
 | *Plugins › Reload Plugins* | The same menu |
@@ -504,13 +534,13 @@ off while a setting is not valid, and the field says why.
 
 | Today | Core 5.0 |
 |---|---|
-| Print graph, print table, and their previews (4 buttons) | ***File › Print…*** (⌘P), also in **More**: choose the network or a table, then today's preview and print windows (5.1: all in one window) |
-| Save graph or table as an image (2 buttons) | ***File › Save as picture…***, also in **More**: the same choice, then today's window (5.1: one window with a preview) |
+| Print graph, print table, and their previews (4 buttons) | ***File › Print…*** (⌘P), also in **More**: choose the network or a table, then today's preview and print windows (5.1: all in one window). The choice names what is selected: *The network*, and *The table of {0}* or *The tables of the {0} selected nodes*. Without a node, or for one without a table, the second choice is off and says why. Buttons: **Cancel**, **Preview…**, **Print…** |
+| Save graph or table as an image (2 buttons) | ***File › Save as picture…***, also in **More**: the same choice, then today's window (5.1: one window with a preview). Buttons: **Cancel**, **Save…** |
 | Select, the node tools, arc, delete | The row above the network, with words. A plug-in's nodes come after *Utility* |
 | Compile | **See beliefs**, or a click on **Beliefs** |
 | Right-click on the canvas: *View Name*, *View Description* | *View › Names on nodes*: *Short names*, *Full names*, for every network |
 | Evaluate | **More › Test its accuracy…**, with today's window |
-| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*, with *Delete virtual nodes when returning to edit mode*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
+| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
 | Hierarchy | **More › Groups of nodes…**, with today's window |
 | Search (⌘F) | The *Filter nodes* field. ⌘F puts the cursor there |
 | Filter (⌘L) | **More › Show only some nodes…**, with today's filter (5.1: also *Show only its neighbours* on a node) |
@@ -568,7 +598,7 @@ later. A function of a later release gets its own pictures and review before any
 | Numeric nodes ([#2803](https://github.com/UnBBayes/unbbayes/issues/2803), [#2804](https://github.com/UnBBayes/unbbayes/issues/2804)), in 4.53.0 | [Their own page](numeric-nodes.md) has every screen in this window. *Values* in the node's panel, *Distribution* in the place of the table, a curve on the card |
 | Calculation steps added by themselves ([#3439](https://github.com/UnBBayes/unbbayes/issues/3439)) | No control. The panel's line has the new number of steps |
 | Plug-ins made for UnBBayes 4 aren't loaded ([#2395](https://github.com/UnBBayes/unbbayes/issues/2395)) | One message at the start names them all, with **Update all** and **Later**. It is not one message for each |
-| The plug-in manager ([#1788](https://github.com/UnBBayes/unbbayes/issues/1788)) | *Plugins › Manage plug-ins…*, a window of its own, with its own design |
+| The plug-in manager ([#1788](https://github.com/UnBBayes/unbbayes/issues/1788)) | *Plugins › Manage plug-ins…*, a window of its own, with [its own design](plugin-manager.md) |
 | Two versions of one plug-in ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)) | The plug-in manager says which one is used and why. Until then, today's window for plug-in problems |
 | What a plug-in's file can't keep ([#3299](https://github.com/UnBBayes/unbbayes/issues/3299)) | The same question as for a network: [Closing and quitting](#closing-and-quitting) |
 | A file that can't be opened ([#708](https://github.com/UnBBayes/unbbayes/issues/708), [#3391](https://github.com/UnBBayes/unbbayes/issues/3391)) | Today's window stays in 5.0, also for a recent file and one that was dropped. It says in one sentence what the file is and what to do, never a Java error. No tab opens. The sentences are under [Words](#words) |
@@ -643,10 +673,10 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched. It is in Core (`BestPlan`), not in the window, so that the web version and the Assistant's tools give the same answer. Tests: *oil-wildcatter*, a network with three decisions, and one with a tie.
 - **D7. Beliefs before evidence** are copied when the network compiles, and the engine never writes to the copy. *What the evidence changed* reads them.
 - **D8. Updates run in the background,** with the window closed to input, as compiling does today. Measured on 4.50.0 with up to three observations, the median update takes under 0.1 ms for *asia* and *alarm*, and 7 ms for *Pathfinder*. An update can't be stopped halfway, so the time that compiling took decides whether they start at once.
-- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It is kept by the names of the node and the state.
+- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It follows its node and its state, also when they get another name. Where it isn't certain that a state was only renamed, it is kept by the state's name (#3814).
 - **D10. Small pull requests on main,** behind a start-up setting that is off until 5.0. The releases before it show today's window.
 - **D11. The check for impossible evidence** is #2923's, never a comparison with 0 in the window. It runs in the background, like an update.
-- **D12. The selected node's arcs** get their blue while they are painted, never through `Edge.setColor`, which is one colour for all arcs. Printing and saved pictures paint without it.
+- **D12. The arcs of the selected nodes** get their blue while they are painted, never through `Edge.setColor`, which is one colour for all arcs. The thicker line under the mouse is painted the same way. Printing and saved pictures paint without it.
 - **D13. *Open a copy*** goes through a file format that keeps everything in the network, because Core has no full copy today: the engine's clone holds only what the calculation needs, and `.net` can't hold a plug-in's nodes. The evidence is set again by names, as in D9.
 - **D14. *Beliefs* has its own places for the cards.** On today's `GraphPane`, `UShape.componentMoved` writes the place of every shape into its node, so showing the cards moved apart would change the network and its file. The places of *Beliefs* are kept beside the network, never in its nodes. Test: open a file, show *Beliefs*, move a card, go back and save; every position is the same as before.
 - **D15. What [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) adds to the shared parts of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606).** Rows and their arcs are there.
@@ -717,19 +747,33 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Junction tree · Groups · Show its nodes in the network | Árvore de junção · Grupos · Mostrar seus nós na rede |
 | Distribution | Distribuição |
 | Print… · Save as picture… · Options… | Imprimir… · Salvar como imagem… · Opções… |
+| The network · The table of {0} · The tables of the {0} selected nodes | A rede · A tabela de {0} · As tabelas dos {0} nós selecionados |
+| A table: select its node first · A table: {0} shows none | Uma tabela: selecione antes o nó dela · Uma tabela: {0} não mostra nenhuma |
 | Column 3 adds up to 0.9 · Make it add up to 1 | A coluna 3 soma 0,9 · Fazer somar 1 |
+| Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |
+| Not compiled: 5 columns don't add up to 1 · Make them add up to 1 and compile | Rede não compilada: 5 colunas não somam 1 · Fazer somar 1 e compilar |
+| Not compiled: 5 columns in 3 tables don't add up to 1 | Rede não compilada: 5 colunas em 3 tabelas não somam 1 |
+| Not compiled: a table needs correcting | Rede não compilada: uma tabela precisa de correção |
+| No answer for this evidence. (tooltip: There is no probability for {0}: the algorithm has no answer for this evidence.) | Sem resposta para estas evidências. (dica: Não há probabilidade para {0}: o algoritmo não tem resposta para estas evidências.) |
+| Sampling stopped after 60 seconds, with 1,234,567 of 3,000,000 samples | A amostragem parou depois de 60 segundos. Amostras: 1.234.567 de 3.000.000 |
+| Sampling stopped early, with 20,000 of 200,000 samples (when it isn't the time limit) | A amostragem parou antes do fim. Amostras: 20.000 de 200.000 |
+| The numbers come from these samples, so they are less exact than you asked for. | Os números vêm dessas amostras e por isso são menos exatos do que você pediu. |
+| Uncertain evidence taken back | Evidência incerta retirada |
 | Tuberculosis or cancer = “no” can't be true together with what you observed. It wasn't added. | Tuberculose ou câncer = “não” contradiz o que você observou. Não foi adicionado. |
 | Tuberculosis or cancer = “no” is possible, but too unlikely to calculate together with what you observed. It wasn't added. | Tuberculose ou câncer = “não” pode acontecer, mas é improvável demais para calcular com o que você observou. Não foi adicionado. |
 | These observations can't all be true together. | Estas observações não podem ser todas verdadeiras ao mesmo tempo. |
 | These beliefs are from before your last change. | Estas crenças são de antes da sua última mudança. |
+| These beliefs don't count your evidence yet. | Estas crenças ainda não contam com as suas evidências. |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
 | Open two files to see them side by side. | Abra dois arquivos para vê-los lado a lado. |
 | This network has parts that can't be copied: … | Esta rede tem partes que não podem ser copiadas: … |
-| Get all gallery models… | Baixar todos da galeria… |
+| Get all gallery models… | Baixar todos os modelos da galeria… |
 | Quit UnBBayes? · Save and quit · Quit without saving · Keep working | Sair do UnBBayes? · Salvar e sair · Sair sem salvar · Continuar trabalhando |
 | Has changes that aren't saved. · Save it | Tem mudanças que não foram salvas. · Salvar |
 | Is still calculating. You can quit when it's done. | Ainda está calculando. Você pode sair quando terminar. |
+| The calculation is done. You can quit now. · Quit | O cálculo terminou. Você pode sair agora. · Sair |
+| Still calculating: The beliefs are being updated. You can close this network when that's done. | Ainda está calculando: As crenças estão sendo atualizadas. Você pode fechar esta rede quando isso terminar. |
 | Wasn't saved. | Não foi salva. |
 | Save changes? · Save changes to {0}? | Salvar as mudanças? · Salvar as mudanças em {0}? |
 | Save · Don't save · Cancel | Salvar · Não salvar · Cancelar |

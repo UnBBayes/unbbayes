@@ -99,7 +99,7 @@ A server can serve AI assistants over MCP (the Model Context Protocol), at `/mcp
 Start the server with one, and give the assistant the same token as a bearer token:
 
 ```bash
-UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string java -jar unbbayes-web-1.1.0.jar
+UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string java -jar unbbayes-web-1.2.0.jar
 ```
 
 The web server offers 31 tools (the same actions as the editor: building a network, evidence, `query`,
@@ -124,7 +124,7 @@ client create or delete ten a minute, caps a file at a few megabytes and refuses
 tree is too large. You change any limit when you start the server. As a test, start it with room for one network only:
 
 ```bash
-java -jar unbbayes-web-1.1.0.jar --unbbayes.web.limits.networks=1
+java -jar unbbayes-web-1.2.0.jar --unbbayes.web.limits.networks=1
 ```
 
 Create two networks (**New network** twice). The second is refused, and the start page shows the server's message under the buttons:

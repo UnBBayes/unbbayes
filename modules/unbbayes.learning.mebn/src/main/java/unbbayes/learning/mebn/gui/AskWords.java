@@ -429,7 +429,7 @@ final class AskWords extends PageWords {
 		for (When w : c.when) {
 			States s = states(w.column);
 			int at = s == null ? -1 : s.names.indexOf(w.state);
-			when.add(say("when." + w.how, name(w.column), at < 0 ? w.state : stateNames(w.column).get(at)));
+			when.add("empty".equals(w.how) ? say("when.empty", HeldOutResults.tableOf(w.column)) : say("when." + w.how, name(w.column), at < 0 ? w.state : stateNames(w.column).get(at)));
 		}
 		String of = when.isEmpty() ? name(c.column) : say("when", name(c.column), names(when));
 		return c.cases == null ? say("cases.unknown", name(c.column)) : say(c.low ? "cases.low" : "cases.line", of, number(c.cases), number(model.tables.minSupport));

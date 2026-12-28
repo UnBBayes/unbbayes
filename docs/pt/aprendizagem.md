@@ -236,13 +236,13 @@ que dá 48,87 % para câncer de pulmão depois de um raio X positivo. Já a visi
 
 Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) e salve-a como `.net`.
 
-**A anotação *aprendida de um arquivo*.** Desde a versão 1.18.0 do plug-in, a rede tem uma anotação com os nomes das colunas
-que você usou e um número aleatório. Ela não tem o nome do arquivo, o número de linhas nem nenhum valor. Serve para que o
-Assistente possa perguntar a você antes que um modelo on-line veja uma rede aprendida dos seus dados. Desde o UnBBayes
-4.53.0, a anotação é salva com a rede e continua lá quando você a abre de novo
-([onde cada formato a guarda](referencia-formatos.md#o-que-cada-formato-guarda)). Os nomes das colunas continuam na
-anotação, mesmo depois que você apaga os nós delas. Antes de compartilhar a rede, abra o arquivo dela em um editor de texto
-e procure por `FromFile`.
+**A anotação *aprendida de um arquivo*.** Desde a versão 1.18.0 do plug-in, a rede tem uma anotação com os nomes das
+colunas que você usou e um número aleatório. Ela não tem o nome do arquivo, o número de linhas nem nenhum valor. Com
+ela, uma versão posterior do Assistente poderá perguntar a você antes que um modelo on-line veja uma rede aprendida dos
+seus dados. **O Assistente ainda não pergunta.** O UnBBayes 4.52 também não salva a anotação, então ela some quando você
+abre a rede de novo. Uma versão posterior a salva com a rede. Os nomes das colunas então continuam na anotação, mesmo
+depois que você apaga os nós delas. Antes de compartilhar uma rede, abra o arquivo dela em um editor de texto e procure
+por `FromFile`.
 
 **Valores faltantes.** Um arquivo de dados marca um valor faltante com `?` (a pasta `examples` do plug-in tem
 `contact-lenses_missing.txt`). As tabelas de probabilidade são então aprendidas com EM sobre a rede inteira:
@@ -372,6 +372,26 @@ No benchmark de aprendizagem de 12 de dezembro de 2026
 reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verdadeira na Insurance, uma rede de
 27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
 com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segundo.
+
+## Treinar uma rede com pistas incertas
+
+**Ferramentas > Virtual Evidence Learning** preenche as tabelas de uma rede que você já tem, a partir de registros em que cada
+pista é um número em vez de um estado: a chance, de 0 a 1, de a pista ser verdadeira. Esses números vêm, por exemplo, de um
+detector. A rede precisa de um arco da classe para cada pista. O arquivo CSV tem a classe na primeira coluna:
+
+```text
+Tipo,Rapido,Grande
+carro,0.9,0.2
+carro,0.7,0.1
+caminhao,0.2,0.95
+```
+
+Cada registro é um caso próprio. Para um estado da classe com *n* registros, a probabilidade aprendida de uma pista ser verdadeira
+é (1 + a soma dos seus números) / (2 + *n*); aqui, P(Rapido é verdadeiro | Tipo = carro) = (1 + 0,9 + 0,7) / (2 + 2) = 0,65. As
+tabelas que a rede tinha antes não contam.
+
+**Treine de novo as redes treinadas antes da versão 1.18.1.** Até então, os números de todos os registros de uma classe eram
+multiplicados, o que dava tabelas erradas sem nenhum aviso ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
 
 ## Aprender a partir de um programa ou de um assistente
 

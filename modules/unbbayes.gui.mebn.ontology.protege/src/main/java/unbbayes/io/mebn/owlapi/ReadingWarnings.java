@@ -13,7 +13,6 @@ import javax.swing.SwingUtilities;
 import unbbayes.gui.LoadWarningsDialog;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.LoadWarning;
-import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.ResourceController;
 
 /**
@@ -40,13 +39,13 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: the .ubf file gives some entities, such as time steps, no place in their order (#3502). */
 	public static final String ORDER_INCOMPLETE = "UbfOrderIncomplete";
 
+	/** {@link LoadWarning#getCode()}: Prot&eacute;g&eacute;'s reasoner failed, so the file was read without it (#4220). */
+	public static final String NO_REASONER = "ReadWithoutReasoner";
+
 	static final String NAMES_MORE = "UbfNamesMore";
 
 	/** So many names are shown in a list at most. */
 	private static final int LONGEST_LIST = 12;
-
-	/** MEBN 1.24.0 and later tell the user about incomplete conditions, whatever read the model. */
-	private static final String MESSAGE_OF_MEBN = "unbbayes.gui.mebn.IncompleteConditionsMessage";
 
 	private final List<LoadWarning> warnings = new ArrayList<LoadWarning>();
 
@@ -84,22 +83,20 @@ public final class ReadingWarnings {
 		if (warnings.isEmpty() || GraphicsEnvironment.isHeadless() || UnBBayesFrame.getIUnBBayes() == null) {
 			return;
 		}
-		List<LoadWarning> shown = new ArrayList<LoadWarning>(warnings);
-		if (isShownByMebn()) {
-			shown.removeIf(warning -> INCOMPLETE_CONDITION.equals(warning.getCode()));
-			if (shown.isEmpty()) {
-				return;
-			}
+		List<LoadWarning> shown = withoutThoseOfMebn(warnings);
+		if (shown.isEmpty()) {
+			return;
 		}
 		SwingUtilities.invokeLater(() -> new LoadWarningsDialog(UnBBayesFrame.getIUnBBayes(), file, shown).setVisible(true));
 	}
 
-	private static boolean isShownByMebn() {
-		try {
-			Class.forName(MESSAGE_OF_MEBN, false, MultiEntityBayesianNetwork.class.getClassLoader());
-			return true;
-		} catch (ClassNotFoundException | LinkageError e) {
-			return false;
-		}
+	/**
+	 * Leaves out the incomplete conditions: MEBN 1.24.0 and later, which this plug-in needs, tell the user about them
+	 * when the window opens, whatever read the model. Shown here too, they would come twice (#3958).
+	 */
+	static List<LoadWarning> withoutThoseOfMebn(Collection<LoadWarning> warnings) {
+		List<LoadWarning> shown = new ArrayList<LoadWarning>(warnings);
+		shown.removeIf(warning -> INCOMPLETE_CONDITION.equals(warning.getCode()));
+		return shown;
 	}
 }

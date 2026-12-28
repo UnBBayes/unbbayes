@@ -203,11 +203,11 @@ public class UbfCutOffTest {
 		}
 	}
 
-	/** Its .owl reader calls them _1 to _5; the file's 1 to 5 were not found, and all five were lost. */
+	/** The file's 1 to 5 were not found, and all five were lost. Then they came back as _1 to _5 (#3264). */
 	@Test
 	public void stepsWhoseNamesAreNumbersKeepTheirOrder() throws Exception {
 		MultiEntityBayesianNetwork model = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/WineAndPizza/ModeloArtigo_plusWineExtra.ubf"));
-		assertEquals("|_1<_2<_3<_4<_5", steps(model, "Number"));
+		assertEquals("|1<2<3<4<5", steps(model, "Number"));
 		assertEquals(Collections.emptyList(), model.getOpeningNotices());
 	}
 }

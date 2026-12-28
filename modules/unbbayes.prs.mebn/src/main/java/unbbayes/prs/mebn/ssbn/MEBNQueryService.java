@@ -12,6 +12,7 @@ import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
@@ -51,11 +52,13 @@ public class MEBNQueryService {
 	 * Soft evidence is only inserted when {@link #isUseSimpleSoftEvidenceInKB()} is true.
 	 *
 	 * @return the same knowledge base, for chaining
+	 * @throws IllegalArgumentException if a finding is a number and the knowledge base can't store one (#2595); it isn't cleared then
 	 */
 	public KnowledgeBase fillKnowledgeBase(MultiEntityBayesianNetwork mebn, KnowledgeBase knowledgeBase) {
 		if (mebn == null || knowledgeBase == null) {
 			throw new IllegalArgumentException("The MTheory and the knowledge base must not be null");
 		}
+		NumberFindings.check(mebn, knowledgeBase);
 		// must remove unwanted findings entered previously
 		knowledgeBase.clearKnowledgeBase();
 		knowledgeBase.createGenerativeKnowledgeBase(mebn);
@@ -100,6 +103,9 @@ public class MEBNQueryService {
 			BooleanSupplier cancelled) throws Exception {
 		if (generator == null) {
 			throw new IllegalArgumentException("No SSBN generator was given");
+		}
+		if (!(generator instanceof LaskeySSBNGenerator && ((LaskeySSBNGenerator) generator).isAnsweringNumbers())) {
+			NumberNotAnsweredException.check(queries); // here too, for the generators of plug-ins that are older than numbers (#2595)
 		}
 		// asked before the builder for polymorphism goes in: that one checks the signal like the default one it extends
 		boolean stoppable = cancelled != null && generator instanceof CancellableSSBNGenerator

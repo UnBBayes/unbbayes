@@ -125,4 +125,112 @@ public class SoftEvidenceJeffreyTest extends ActionTestSupport {
 		assertEquals(ActionException.IMPOSSIBLE_EVIDENCE, r.getError().getCode());
 		assertTrue(r.getError().getMessage(), r.getError().getMessage().contains("yes"));
 	}
+
+	/** A → B → C, where B given A is the parameter. */
+	private void chain(String whenYes, String whenNo) {
+		ok("new_network", "{'name': 'Chain'}");
+		for (String name : new String[] { "A", "B", "C" }) {
+			ok("add_node", "{'name': '" + name + "', 'states': ['yes', 'no']}");
+		}
+		ok("add_edge", "{'from': 'A', 'to': 'B'}");
+		ok("add_edge", "{'from': 'B', 'to': 'C'}");
+		ok("set_cpt", "{'node': 'A', 'probabilities': [0.5, 0.5]}");
+		ok("set_cpt", "{'node': 'B', 'rows': [{'given': {'A': 'yes'}, 'probabilities': " + whenYes + "},"
+				+ "{'given': {'A': 'no'}, 'probabilities': " + whenNo + "}]}");
+		ok("set_cpt", "{'node': 'C', 'rows': [{'given': {'B': 'yes'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'B': 'no'}, 'probabilities': [0.3, 0.7]}]}");
+	}
+
+	/** Several nodes (#3494): each one on its numbers, whatever the order, and the probability is that of the other evidence. */
+	@Test
+	public void severalNodesEndOnTheirTargets() {
+		chain("[0.8, 0.2]", "[0.2, 0.8]");
+		for (String evidence : new String[] { "'A': {'soft': [0.68, 0.32]}, 'B': {'soft': [0.8, 0.2]}",
+				"'B': {'soft': [0.8, 0.2]}, 'A': {'soft': [0.68, 0.32]}" }) {
+			JSONObject q = ok("query", "{'evidence': {" + evidence + "}}");
+			assertArrayEquals(new double[] { 0.68, 0.32 }, posterior(q, "A"), 1e-5);
+			assertArrayEquals(new double[] { 0.8, 0.2 }, posterior(q, "B"), 1e-5);
+			assertArrayEquals(new double[] { 0.78, 0.22 }, posterior(q, "C"), 1e-5);
+			assertEquals(1, q.getDouble("probabilityOfEvidence"), EPS);
+			q = ok("query", "{'evidence': {" + evidence + ", 'C': 'yes'}}");
+			assertArrayEquals(new double[] { 0.68, 0.32 }, posterior(q, "A"), 1e-5);
+			assertArrayEquals(new double[] { 0.8, 0.2 }, posterior(q, "B"), 1e-5);
+			assertEquals("P(C = yes)", 0.6, q.getDouble("probabilityOfEvidence"), EPS);
+		}
+	}
+
+	/** The evidence is what was given: when C is taken back or changed, the targets still hold (#3804). */
+	@Test
+	public void targetsHoldWhenAnotherFindingChanges() {
+		chain("[0.8, 0.2]", "[0.2, 0.8]");
+		ok("set_evidence", "{'evidence': {'C': 'yes', 'B': {'soft': [0.3, 0.7]}}}");
+		assertEquals(0.3, posterior(ok("query", "{}"), "B")[0], 1e-5);
+		ok("set_evidence", "{'evidence': {'C': 'no'}}");
+		assertEquals(0.3, posterior(ok("query", "{}"), "B")[0], 1e-5);
+		ok("clear_evidence", "{'nodes': ['C']}");
+		assertEquals(0.3, posterior(ok("query", "{}"), "B")[0], 1e-5);
+	}
+
+	/** B is a copy of A, so 60% and 30% can't both be true. */
+	@Test
+	public void targetsThatDontFit() {
+		chain("[1, 0]", "[0, 1]");
+		ActionException e = fails(ActionException.IMPOSSIBLE_EVIDENCE, "query",
+				"{'evidence': {'A': {'soft': [0.6, 0.4]}, 'B': {'soft': [0.3, 0.7]}}}");
+		assertEquals("UnBBayes found no probabilities that fit all of these numbers: A = yes 60%, B = yes 30%.", e.getMessage());
+		assertEquals("Change or remove one of them.", e.getHint());
+		e = fails(ActionException.IMPOSSIBLE_EVIDENCE, "query",
+				"{'evidence': {'C': 'no', 'A': {'soft': [0.6, 0.4]}, 'B': {'soft': [0.3, 0.7]}}}");
+		assertEquals("Change or remove one of them, or remove other evidence.", e.getHint());
+		assertEquals("nothing is left of it", 0.5, posterior(ok("query", "{}"), "A")[0], EPS);
+	}
+
+	/** B is yes whenever A is, and both get 30%: the answer is only close, and every summary says so. */
+	@Test
+	public void targetsThatOnlyJustFit() {
+		chain("[1, 0]", "[0.5, 0.5]");
+		String evidence = "'evidence': {'A': {'soft': [0.3, 0.7]}, 'B': {'soft': [0.3, 0.7]}}";
+		String[][] calls = { { "query", "{" + evidence + "}" }, { "evidence_impact", "{'target': 'C', 'state': 'yes', " + evidence + "}" },
+				{ "query_scenarios", "{'targets': ['A'], 'scenarios': [" + evidence.substring("'evidence': ".length()) + "]}" },
+				{ "set_evidence", "{" + evidence + "}" } };
+		for (String[] call : calls) {
+			ActionResult result = actions.run(session, call[0], json(call[1]));
+			assertTrue(call[0] + ": " + result, result.isOk());
+			assertTrue(call[0] + ": " + result, result.toString().contains("only just fit together"));
+		}
+		assertEquals(0.3, posterior(ok("query", "{}"), "A")[0], 1e-3);
+		ok("set_evidence", "{'evidence': {'B': {'soft': [0.6, 0.4]}}}");
+		assertTrue(!actions.run(session, "query", new JSONObject()).toString().contains("only just fit"));
+	}
+
+	/** A decision that is still open counts as picked at random (#3488), so a node lands on its target with it. */
+	@Test
+	public void withAnOpenDecision() {
+		ok("new_network", "{'name': 'Drug'}");
+		ok("add_node", "{'name': 'Drug', 'type': 'decision', 'states': ['give', 'wait']}");
+		ok("add_node", "{'name': 'Reaction', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Rash', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Value', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Drug', 'to': 'Reaction'}");
+		ok("add_edge", "{'from': 'Reaction', 'to': 'Rash'}");
+		ok("add_edge", "{'from': 'Reaction', 'to': 'Value'}");
+		ok("set_cpt", "{'node': 'Reaction', 'rows': [{'given': {'Drug': 'give'}, 'probabilities': [0.3, 0.7]},"
+				+ "{'given': {'Drug': 'wait'}, 'probabilities': [0.01, 0.99]}]}");
+		ok("set_cpt", "{'node': 'Rash', 'rows': [{'given': {'Reaction': 'yes'}, 'probabilities': [0.8, 0.2]},"
+				+ "{'given': {'Reaction': 'no'}, 'probabilities': [0.1, 0.9]}]}");
+		JSONObject q = ok("query", "{'evidence': {'Reaction': {'soft': [0.4, 0.6]}}}");
+		assertEquals(0.4, posterior(q, "Reaction")[0], 1e-5);
+		q = ok("query", "{'evidence': {'Reaction': {'soft': [0.4, 0.6]}, 'Rash': {'soft': [0.5, 0.5]}}}");
+		assertEquals(0.4, posterior(q, "Reaction")[0], 1e-5);
+		assertEquals(0.5, posterior(q, "Rash")[0], 1e-5);
+	}
+
+	/** A target of 0 on one of two nodes: the state stays at 0. */
+	@Test
+	public void aTargetOfZero() {
+		chain("[0.8, 0.2]", "[0.2, 0.8]");
+		JSONObject q = ok("query", "{'evidence': {'A': {'soft': [0, 1]}, 'C': {'soft': [0.7, 0.3]}}}");
+		assertEquals(0, posterior(q, "A")[0], 0);
+		assertEquals(0.7, posterior(q, "C")[0], 1e-5);
+	}
 }

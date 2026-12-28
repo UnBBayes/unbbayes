@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -18,11 +19,13 @@ import java.util.Set;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -60,6 +63,10 @@ public final class FindingsLoad {
 	public enum Reason {
 		/** The value isn't one of the node's states. No details. */
 		NOT_A_STATE,
+		/** The node stands for a number and the value isn't one (#2595). No details. */
+		NOT_A_NUMBER,
+		/** The value is a number that the node's type doesn't have. Details: the type, such as Real[-50..150] with its unit. */
+		NOT_IN_TYPE,
 		/** An entity is of another type. Details: the entity, the type it should have. */
 		WRONG_TYPE,
 		/** The model has no such node. Details: the node. */
@@ -68,10 +75,19 @@ public final class FindingsLoad {
 		ARGUMENTS,
 		/** The file has two values for the same entities, so neither is used. No details. */
 		TWO_VALUES,
-		/** The knowledge base refused the line. Details: the value. */
+		/** The knowledge base refused the line because of its value. Details: the value. */
 		REFUSED,
+		/** The knowledge base keeps the name of an entity for itself, so it has nothing about that entity. Details: the name. */
+		REFUSED_NAME,
+		/** The knowledge base has nothing of the line, and nobody knows why. No details. */
+		NOT_READ,
 		/** Not left out: an entity that no line declares was added. Details: the entity. */
-		NOT_DECLARED
+		NOT_DECLARED,
+		/**
+		 * Not left out: the file has two entities whose names differ only in capitals, and the model takes them for one. Details: the
+		 * two names.
+		 */
+		SAME_NAME
 	}
 
 	/** Something in the file that isn't in the model as it stands there. */
@@ -110,7 +126,7 @@ public final class FindingsLoad {
 
 		/** @return whether the line was left out; false for an entity that was added */
 		public boolean isLeftOut() {
-			return reason != Reason.NOT_DECLARED;
+			return reason != Reason.NOT_DECLARED && reason != Reason.SAME_NAME;
 		}
 
 		/** @return the problem in English, for a program without a window */
@@ -119,6 +135,10 @@ public final class FindingsLoad {
 			switch (reason) {
 			case NOT_A_STATE:
 				return observation + ": not one of its states";
+			case NOT_A_NUMBER:
+				return observation + ": not a number";
+			case NOT_IN_TYPE:
+				return observation + ": doesn't fit " + details.get(0);
 			case WRONG_TYPE:
 				return observation + ": " + details.get(0) + " isn't a " + details.get(1);
 			case NO_NODE:
@@ -130,6 +150,12 @@ public final class FindingsLoad {
 				return observation + ": the file has two values for it";
 			case REFUSED:
 				return observation + ": the knowledge base can't store the value " + details.get(0);
+			case REFUSED_NAME:
+				return observation + ": the knowledge base can't store an entity called " + details.get(0);
+			case NOT_READ:
+				return observation + ": the knowledge base couldn't read this";
+			case SAME_NAME:
+				return details.get(0) + " and " + details.get(1) + " are one entity here: their names differ only in capitals";
 			default:
 				return details.get(0) + " was added: no line declares it";
 			}
@@ -227,6 +253,11 @@ public final class FindingsLoad {
 	/** The types of each entity, by its name in small letters: the model's, then the file's too. */
 	private final Map<String, Set<ObjectEntity>> types = new LinkedHashMap<String, Set<ObjectEntity>>();
 	private Content before, after;
+	/** The file; null for a knowledge base that isn't in one. */
+	private FindingsFile source;
+	/** The names of the entities that the file has, by the name in small letters: the first way it writes each. */
+	private final Map<String, String> namesInFile = new LinkedHashMap<String, String>();
+	private final Set<String> saidSameName = new HashSet<String>();
 
 	private FindingsLoad(MultiEntityBayesianNetwork model) {
 		this.model = model;
@@ -246,6 +277,7 @@ public final class FindingsLoad {
 	public static FindingsLoad read(MultiEntityBayesianNetwork model, KnowledgeBase base, File file) throws UBIOException {
 		FindingsLoad load = new FindingsLoad(model);
 		FindingsFile source = file == null ? null : base.readFindings(file);
+		load.source = source;
 		if (source != null) {
 			load.check(source);
 		}
@@ -257,6 +289,41 @@ public final class FindingsLoad {
 			load.before.putBack(); // also when it stopped halfway
 		}
 		return load;
+	}
+
+	/**
+	 * Finds the findings for which a file has more than one value. A knowledge base keeps one of them without a word (#3873).
+	 *
+	 * @param source   the file, as {@link KnowledgeBase#readFindings(File)} gave it
+	 * @param findings the findings of a model, with one for each node and entities
+	 * @return those with several values in the file, in the order given; each with these values, in the file's order and each once
+	 */
+	public static Map<RandomVariableFinding, List<String>> severalValues(FindingsFile source, Collection<RandomVariableFinding> findings) {
+		Map<String, ResidentNode> nodes = new HashMap<String, ResidentNode>();
+		for (RandomVariableFinding finding : findings) {
+			nodes.put(key(finding.getNode().getName()), finding.getNode());
+		}
+		// one pass over the lines and one over the findings: a file can have tens of thousands of each
+		Map<String, List<String>> values = new HashMap<String, List<String>>();
+		for (Statement statement : source.getStatements()) {
+			ResidentNode node = statement.getName() == null ? null : nodes.get(key(statement.getName()));
+			Statement line = node == null ? null : withNodesWords(statement, node);
+			if (line == null || line.getValue() == null) {
+				continue;
+			}
+			List<String> known = values.computeIfAbsent(key(line.getName(), line.getArguments()), any -> new ArrayList<String>(1));
+			if (known.stream().noneMatch(line.getValue()::equalsIgnoreCase)) {
+				known.add(line.getValue());
+			}
+		}
+		Map<RandomVariableFinding, List<String>> several = new LinkedHashMap<RandomVariableFinding, List<String>>();
+		for (RandomVariableFinding finding : findings) {
+			List<String> found = values.get(key(finding));
+			if (found != null && found.size() > 1) {
+				several.put(finding, found);
+			}
+		}
+		return several;
 	}
 
 	private void read(KnowledgeBase base, File file, FindingsFile source) throws UBIOException {
@@ -285,7 +352,7 @@ public final class FindingsLoad {
 				notDeclared(instance.getName(), Collections.<Integer>emptyList());
 			}
 		}
-		checkWhatWasRead(nodes);
+		checkWhatWasRead(base, nodes);
 	}
 
 	private void loadRest(KnowledgeBase base, FindingsFile source) throws UBIOException {
@@ -417,6 +484,7 @@ public final class FindingsLoad {
 		}
 		known.add(type);
 		declarations.add(statement);
+		checkCapitals(statement, entity);
 	}
 
 	/** @return whether everything of a type is of another type too: they are the same, or it is below it */
@@ -429,9 +497,13 @@ public final class FindingsLoad {
 		List<String> arguments = statement.getArguments();
 		String value = statement.getValue();
 		int wanted = node.getArgumentList().size();
-		if (node.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES && "true".equals(value) && arguments.size() == wanted + 1) {
+		boolean number = NumberFindings.isNumber(node);
+		if ((number || node.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES) && "true".equals(value) && arguments.size() == wanted + 1) {
 			value = arguments.get(wanted);
 			arguments = arguments.subList(0, wanted);
+		}
+		if (number && NumberEntity.read(value) != null) {
+			value = NumberEntity.read(value).getName(); // 28.40 is 28.4, so two such lines don't contradict each other
 		}
 		return new Statement(statement.getLine(), node.getName(), arguments, value);
 	}
@@ -453,6 +525,11 @@ public final class FindingsLoad {
 			}
 		}
 		String value = statement.getValue();
+		if (NumberFindings.isNumber(node)) {
+			NumberEntity number = NumberEntity.read(value);
+			return number == null ? problem(Reason.NOT_A_NUMBER, statement)
+					: NumberFindings.fits(node, number.getValue()) ? null : problem(Reason.NOT_IN_TYPE, statement, NumberFindings.typeOf(node));
+		}
 		ObjectEntity type = typeOfValue(node);
 		if (type != null) {
 			return fits(value, type) ? null : problem(Reason.WRONG_TYPE, statement, value, type.getName());
@@ -468,7 +545,7 @@ public final class FindingsLoad {
 
 	/** @return the type whose entities are the node's values; null if it has states */
 	private static ObjectEntity typeOfValue(ResidentNode node) {
-		if (node.getTypeOfStates() != IResidentNode.OBJECT_ENTITY || node.getPossibleValueLinkList().isEmpty()) {
+		if (node.getTypeOfStates() != IResidentNode.OBJECT_ENTITY || node.getPossibleValueLinkList().isEmpty()) { // a number has none
 			return null;
 		}
 		Entity state = node.getPossibleValueLinkList().get(0).getState();
@@ -492,7 +569,18 @@ public final class FindingsLoad {
 		}
 	}
 
+	/** Says so if the file has two entities that are one in the model, which doesn't tell capitals apart (#3498). */
+	private void checkCapitals(Statement statement, String entity) {
+		String first = namesInFile.putIfAbsent(key(entity), entity);
+		if (first != null && !source.isSameEntity(first, entity) && saidSameName.add(key(entity))) {
+			problems.add(new Problem(Reason.SAME_NAME, Collections.singletonList(statement.getLine()), entity, first, entity));
+		}
+	}
+
 	private void useEntity(Statement statement, String entity, ObjectEntity type) {
+		if (type != null) {
+			checkCapitals(statement, entity);
+		}
 		if (type != null && typesOf(entity).isEmpty()) {
 			typesOf(entity).add(type);
 			notDeclared(entity, Collections.singletonList(statement.getLine()));
@@ -501,7 +589,19 @@ public final class FindingsLoad {
 
 	// what the knowledge base made of it, against the file and against the model
 
-	private void checkWhatWasRead(List<ResidentNode> nodes) {
+	/** Says why the knowledge base has nothing of a line: a name that it refuses, its value, or an unknown reason (#3264). */
+	private Problem refused(KnowledgeBase base, Statement line, String observation, List<String> entities, String value) {
+		List<Integer> lines = Collections.singletonList(line.getLine());
+		for (String entity : entities) {
+			if (base.refuses(entity)) {
+				return new Problem(Reason.REFUSED_NAME, lines, observation, entity);
+			}
+		}
+		return value != null && base.refuses(value) ? new Problem(Reason.REFUSED, lines, observation, value)
+				: new Problem(Reason.NOT_READ, lines, observation);
+	}
+
+	private void checkWhatWasRead(KnowledgeBase base, List<ResidentNode> nodes) {
 		Map<String, List<RandomVariableFinding>> read = new LinkedHashMap<String, List<RandomVariableFinding>>();
 		for (ResidentNode node : nodes) {
 			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
@@ -524,13 +624,13 @@ public final class FindingsLoad {
 			Statement line = one.getValue().get(0);
 			boolean lost = !read.containsKey(one.getKey());
 			if (lost && unread.stream().noneMatch(node -> node.getName().equals(line.getName()))) {
-				problems.add(problem(Reason.REFUSED, line, line.getValue()));
+				problems.add(refused(base, line, line.toString(), line.getArguments(), line.getValue()));
 			}
 		}
 		for (Statement line : declarations) {
 			String entity = line.getArguments().get(0);
 			if (model.getObjectEntityContainer().getEntityInstanceByName(entity) == null) {
-				problems.add(new Problem(Reason.REFUSED, Collections.singletonList(line.getLine()), entity, entity));
+				problems.add(refused(base, line, entity, line.getArguments(), null));
 			}
 		}
 		problems.sort((a, b) -> Integer.compare(firstLine(a), firstLine(b)));

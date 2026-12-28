@@ -324,7 +324,8 @@ public abstract class NodeDistribution {
 		@Override
 		public NumericDistribution numeric(NumericType type, ParentValues parents) {
 			if (edges[0] < type.getLow() || edges[edges.length - 1] > type.getHigh()) {
-				throw new NumericModelException(this + " has a bin outside the range of " + type + ".");
+				throw new NumericModelException(this + " has a bin outside the range of " + type + ".", -1,
+						NumericModelException.Reason.BINS_OUTSIDE);
 			}
 			return new BinsDistribution(edges, Expression.values(probabilities, parents), Expression.logs(probabilities, parents),
 					type.isWhole());
@@ -366,15 +367,15 @@ public abstract class NodeDistribution {
 			this.formula = formula;
 		}
 
-		NumericModelException refusal() {
+		NumericModelException refusal(NumericType type) {
 			return new NumericModelException("The value " + formula + " is fixed by the parents, so it has no density. Write the"
 					+ " formula in the child that uses it, or give the node a small standard deviation: normal(mean: " + formula
-					+ ", sd: 0.01).", formula.getPosition());
+					+ ", sd: 0.01).", formula.getPosition(), NumericModelException.Reason.ONE_VALUE, formula.toString(), type);
 		}
 
 		@Override
 		public NumericDistribution numeric(NumericType type, ParentValues parents) {
-			throw refusal();
+			throw refusal(type);
 		}
 
 		@Override

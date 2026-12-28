@@ -185,15 +185,16 @@ public class GibbsSamplingSSBNExamplesTest {
 			assertEquals("P(Un), seed " + seed, STARSHIP_EXACT, probability(ssbn, "DangerToSelf__ST0_T0", "Un"),
 					TOLERANCE);
 			assertEquals("warnings, seed " + seed, 0, gibbsWarnings(ssbn));
-			// this SSBN has 38 nodes since the time steps keep their order (#3311); it had 41, so the chain is another one
+			// this SSBN has 38 nodes since the time steps keep their order (#3311); it had 41, so the chain is another one.
+			// Nobody knows StarshipZone(ST0), and since #4183 it is a node of its own, with helper nodes for the zones it may be in: again another chain
 			if (seed == 1) {
-				assertSameBits(ssbn, "DangerToSelf__ST0_T0", 0.13731560111045837, 0.0473952516913414, 0.07019151747226715,
-						0.7450976371765137);
-				assertSameBits(ssbn, "HarmPotential__st3_T0", 0.5154265761375427, 0.4845733940601349, 0.0);
-				assertSameBits(ssbn, "OperatorSpecies__st3", 7.586008723592386E-5, 0.2863002419471741, 0.32790738344192505,
-						0.204295352101326, 0.06803397089242935, 0.11338716745376587);
-				assertSameBits(ssbn, "ZoneEShips__z2", 0.32532942295074463, 0.22828827798366547, 0.21215607225894928,
-						0.1445946842432022, 0.08963155001401901);
+				assertSameBits(ssbn, "DangerToSelf__ST0_T0", 0.13682788610458374, 0.046288155019283295, 0.06979740411043167,
+						0.7470865845680237);
+				assertSameBits(ssbn, "HarmPotential__st3_T0", 0.5170546770095825, 0.4829453229904175, 0.0);
+				assertSameBits(ssbn, "OperatorSpecies__st3", 1.1044624261558056E-4, 0.2958260178565979, 0.3191989064216614,
+						0.2030642330646515, 0.06896433979272842, 0.1128360703587532);
+				assertSameBits(ssbn, "ZoneEShips__z2", 0.32375794649124146, 0.2288419008255005, 0.212630495429039,
+						0.14492318034172058, 0.08984647691249847);
 			}
 		}
 	}

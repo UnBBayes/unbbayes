@@ -242,6 +242,7 @@ public class PROWL2DecisionIO extends Protege41CompatiblePROWL2IO implements IPR
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO#saveMebn(java.io.File, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
 	public void saveMebn(File file, MultiEntityBayesianNetwork mebn)throws IOException, IOMebnException {
+		unbbayes.io.mebn.UbfIO.refuseNumbers(mebn); // PR-OWL 2 files can't hold them yet (#2595)
 		// TODO check that we can re-save existing ontology
 
 		// ontology where MEBN will be stored

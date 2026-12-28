@@ -99,8 +99,8 @@ def stale_product(tag, manifest, commit_time):
     """A message when ``tag`` is a final release that the manifest does not reflect yet, else None.
 
     The manifest reflects it when the product's (or the site's) tag is ``tag`` itself, or a tag made at the same time
-    or later (a docs release that carries the product's pages written after its tag). ``commit_time(tag)`` gives a
-    tag's commit time in seconds. Pre-releases and tags of no known product never fail.
+    or later (a docs release that carries the product's pages written after its tag). A docs release is also reflected
+    when any product names it. ``commit_time(tag)`` gives a tag's commit time in seconds. Pre-releases and tags of no known product never fail.
     """
     if _PRERELEASE.search(tag):
         return None
@@ -110,6 +110,10 @@ def stale_product(tag, manifest, commit_time):
     named = manifest["site"]["tag"] if name == "site" else next(
         p["tag"] for p in manifest["products"] if p["name"] == name)
     if named == tag or commit_time(named) >= commit_time(tag):
+        return None
+    # A docs release can hold one product's pages only (docs-v4.52.2.2: web, docs-v4.54.0.1: MEBN); then that product names
+    # it, and the site tag stays (#4162).
+    if tag.startswith("docs-v") and any(p["tag"] == tag for p in manifest["products"]):
         return None
     return ("%s was published, but tools/mkdocs/site-manifest.json still names %s for %s: the live %s docs stay on "
             "the older release. Update that line in a pull request to main, then run Actions -> Docs site." %

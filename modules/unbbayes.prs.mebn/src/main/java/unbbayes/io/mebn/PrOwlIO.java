@@ -185,6 +185,8 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 	 * @see unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)
 	 */
 	public void save(File output, Graph net) throws IOException {
+		// without its .ubf file, the model would lose the types of its numbers (#2595)
+		UbfIO.refuseNumbers((MultiEntityBayesianNetwork)net);
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		// not in saveMebn, which UbfIO calls before its own file is written
 		((MultiEntityBayesianNetwork)net).markSaved();

@@ -29,9 +29,18 @@ public enum Theme {
 
 	private static final String PREF_KEY = "theme";
 
+	/** The theme chosen since the program started, or null. Package-private for tests. */
+	static volatile Theme chosen;
+
 	/** Returns the theme to use: system property, then saved preference, then {@link #SYSTEM}. */
 	public static Theme current() {
 		return resolve(System.getProperty(PROPERTY), prefs().get(PREF_KEY, null));
+	}
+
+	/** The theme that is on: the last one chosen in the menus, or else {@link #current()}. */
+	static Theme shown() {
+		Theme last = chosen;
+		return last != null ? last : current();
 	}
 
 	/**
@@ -103,6 +112,7 @@ public enum Theme {
 	 */
 	public void apply() {
 		prefs().put(PREF_KEY, name());
+		chosen = this;
 		setup(isDark());
 		FlatLaf.updateUI();
 	}
@@ -142,14 +152,18 @@ public enum Theme {
 	 * else on screen (visual review). UnBBayes's network windows are internal frames, so
 	 * their title bars are drawn slightly <em>lighter</em> than the background instead.
 	 * <p>
+	 * Links are small text and need a contrast of 4.5:1. FlatLaf's go down to 3.2:1, so they get the palette's blue. In the
+	 * dark theme it is a little lighter, because the fields of Windows and Linux are lighter there than those of macOS.
+	 * <p>
 	 * With the {@link WindowStyle#NEW new window}, see {@link #newWindowColors(CanvasPalette)}.
 	 *
 	 * @param dark  whether the dark variant is being installed
 	 * @param style the window that the program shows
-	 * @return key → FlatLaf property value; empty for light with the classic window
+	 * @return key → FlatLaf property value; never empty
 	 */
 	static java.util.Map<String, String> uiOverrides(boolean dark, WindowStyle style) {
 		java.util.Map<String, String> overrides = new java.util.HashMap<String, String>();
+		overrides.put("Component.linkColor", dark ? "lighten(" + hex(CanvasPalette.DARK.accent()) + ",10%)" : hex(CanvasPalette.LIGHT.accent()));
 		if (dark) {
 			overrides.put("InternalFrame.activeTitleBackground", "lighten(@background,6%)");
 			overrides.put("InternalFrame.inactiveTitleBackground", "lighten(@background,3%)");
@@ -207,6 +221,12 @@ public enum Theme {
 			colors.put("ComboBox.background", hex(p.nodeBorder()));
 			colors.put("ToggleButton.selectedBackground", "lighten(" + hex(p.nodeBorder()) + ",10%)");
 		}
+		// an open menu is a card with an outline; the bar of the menus keeps its grey
+		for (String key : new String[] {"PopupMenu", "Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+			colors.put(key + ".background", hex(p.nodeFill()));
+		}
+		colors.put("PopupMenu.borderColor", hex(p.outline()));
+		colors.put("[mac]PopupMenu.roundedBorderWidth", "1"); // the light theme has none there
 		colors.put("ComboBox.editableBackground", field); // typed into, so it looks like a field
 		colors.putAll(whiteOnBlue());
 		return colors;

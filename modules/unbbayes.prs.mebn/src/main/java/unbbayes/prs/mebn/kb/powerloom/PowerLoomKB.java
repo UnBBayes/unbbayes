@@ -2,10 +2,13 @@ package unbbayes.prs.mebn.kb.powerloom;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -13,28 +16,31 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.StringTokenizer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import unbbayes.io.exception.UBIOException;
+import unbbayes.io.mebn.SafeSave;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -54,8 +60,10 @@ import edu.isi.powerloom.PlIterator;
 import edu.isi.powerloom.logic.Logic;
 import edu.isi.powerloom.logic.LogicObject;
 import edu.isi.powerloom.logic.TruthValue;
+import edu.isi.stella.InputStringStream;
 import edu.isi.stella.KeyValueList;
 import edu.isi.stella.Module;
+import edu.isi.stella.OutputStream;
 import edu.isi.stella.Stella;
 import edu.isi.stella.Stella_Object;
 
@@ -206,8 +214,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file) {
 		requireAlive();
 		Debug.println("Saving generative module...");
-		PLI.sSaveModule(moduleGenerativeName, file.getAbsolutePath(),
-				"REPLACE", environment);
+		save(moduleGenerative, "", file);
 		Debug.println("...File save sucefull");
 	}
 
@@ -217,9 +224,91 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
 		requireAlive();
 		Debug.println("Saving finding module...");
-		PLI.sSaveModule(moduleFindingName, file.getAbsolutePath(), "REPLACE",
-				environment);
+		save(moduleFinding, spellingComments(mebn), file);
 		Debug.println("...File save sucefull");
+	}
+
+	/**
+	 * Writes a module to a file. PowerLoom's own way empties the old file first, and says nothing if the disk is full (#3865), so it
+	 * writes to the memory here.
+	 *
+	 * @throws UncheckedIOException if the file can't be written; the message is for the user, and the old file is as it was
+	 */
+	private static void save(Module module, String comments, File file) {
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		byte[] facts = contentOf(module), rest = comments.getBytes(Charset.defaultCharset());
+		content.write(facts, 0, facts.length);
+		content.write(rest, 0, rest.length);
+		try {
+			SafeSave.write(file, content.toByteArray());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e.getMessage(), e);
+		}
+	}
+
+	/** @return the module with the model, or the one with the findings; for the tests */
+	Module getModule(boolean generative) {
+		return generative ? moduleGenerative : moduleFinding;
+	}
+
+	/** @return the bytes that {@code PLI.saveModule} writes to a file, by the same steps */
+	static byte[] contentOf(Module module) {
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		Object moduleBefore = Stella.$MODULE$.get(), contextBefore = Stella.$CONTEXT$.get();
+		try {
+			Stella.$MODULE$.set(module);
+			Stella.$CONTEXT$.set(module);
+			synchronized (Logic.$POWERLOOM_LOCK$) {
+				OutputStream out = OutputStream.newOutputStream();
+				out.nativeStream = new PrintStream(content);
+				Logic.doSaveModule(module, out);
+				out.nativeStream.flush();
+			}
+		} finally {
+			Stella.$CONTEXT$.set(contextBefore);
+			Stella.$MODULE$.set(moduleBefore);
+		}
+		return content.toByteArray();
+	}
+
+	/** Starts a comment line of a file of findings with the name of an instance as the user typed it (#3264). */
+	static final String SPELLING_COMMENT = "; UnBBayes name: ";
+
+	private static final Pattern SPELLING = Pattern.compile("(?m)^" + Pattern.quote(SPELLING_COMMENT) + "(\\S+)[ \\t]*\\r?$");
+
+	/** The names that a loaded file gives as they were typed, by the name in small letters. */
+	private final Map<String, String> spellings = new LinkedHashMap<String, String>();
+
+	/**
+	 * The names that PowerLoom writes in capitals, such as 1ABC for 1abc, as they were typed. They are comments for the end of the
+	 * file, so that PowerLoom and older versions read it as before.
+	 */
+	private static String spellingComments(MultiEntityBayesianNetwork mebn) {
+		StringBuilder comments = new StringBuilder();
+		if (mebn != null) {
+			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				String name = instance.getName();
+				if (PowerLoomNames.isPlainSymbol(name) && !PowerLoomNames.inCapitals(name).equals(name)) {
+					comments.append(SPELLING_COMMENT).append(name).append(System.lineSeparator());
+				}
+			}
+		}
+		return comments.length() == 0 ? "" : System.lineSeparator() + comments;
+	}
+
+	/** @return the names that a file of findings gives as they were typed, by the name in small letters */
+	static Map<String, String> spellingsIn(String text) {
+		Map<String, String> spellings = new LinkedHashMap<String, String>();
+		Matcher comment = SPELLING.matcher(text);
+		while (comment.find()) {
+			spellings.put(comment.group(1).toLowerCase(Locale.ROOT), comment.group(1));
+		}
+		return spellings;
+	}
+
+	/** @return a name that PowerLoom gives, as the user typed it if the loaded file says so */
+	private String asTyped(String name) {
+		return spellings.getOrDefault(name.toLowerCase(Locale.ROOT), name);
 	}
 
 	/**
@@ -235,7 +324,12 @@ public class PowerLoomKB implements KnowledgeBase {
 		// one loaded the other's modules (NoSuchContextException) or the other's findings (a wrong answer)
 		File tempFile = preLoad(file, findingModule);
 		try {
-			PLI.load(tempFile.getAbsolutePath(), environment);
+			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
+			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());
+			spellings.putAll(spellingsIn(text));
+			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(text))), environment);
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
 		} finally {
 			if (!tempFile.delete()) {
 				tempFile.deleteOnExit();
@@ -259,7 +353,8 @@ public class PowerLoomKB implements KnowledgeBase {
 			List<String> order = hasOrder ? orderWithFile(entity, file) : null;
 			List<String> instanceNames = getEntityByType(entity.getType().getName());
 			
-			for (String instanceName : instanceNames) {
+			for (String printedName : instanceNames) {
+				String instanceName = asTyped(printedName);
 				ObjectEntityInstance instance = entity.getInstanceByName(instanceName);
 				try {
 					if (instance == null) {
@@ -295,6 +390,11 @@ public class PowerLoomKB implements KnowledgeBase {
 	@Override
 	public FindingsFile readFindings(File file) throws UBIOException {
 		return new PowerLoomFile(file);
+	}
+
+	@Override
+	public boolean keepsNumbers() {
+		return true;
 	}
 
 	/** Asks PowerLoom, in modules of its own that are removed again. A name such as UNKNOWN is a STELLA class (#2731). */
@@ -406,6 +506,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
+		spellings.clear();
 		if (destroyed || !used) {
 			return;	// nothing left to empty, or nothing put in yet
 		}
@@ -694,7 +795,9 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		Debug.println("Analising node " + resident);
 		
-		switch(resident.getTypeOfStates()){
+		if (NumberFindings.isNumber(resident)) {
+			range = "(?range NUMBER)"; // also for whole numbers: INTEGER accepts 7.5 all the same (#2595)
+		} else switch(resident.getTypeOfStates()){
 		
 		// this is now a default case
 //		case IResidentNode.OBJECT_ENTITY:
@@ -775,7 +878,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			i++; 
 		}
 
-		if (resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if (hasTrueAndFalse(resident)
 				&& !arguments.isEmpty()) {
 			Stella_Object result = null;
 			try {
@@ -874,7 +977,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		// stores wildcards found in arguments
 		List<ObjectEntityInstance> wildCardArgs = new ArrayList<ObjectEntityInstance>();
 		
-		if(randonVariableFinding.getNode().getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if(hasTrueAndFalse(randonVariableFinding.getNode())
 				&& (randonVariableFinding.getArguments().length > 0)){
 		
 			finding+= "(";
@@ -909,7 +1012,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	        	 }
 			}
 			finding+= ") "; 
-			finding+= PowerLoomNames.symbol(randonVariableFinding.getState().getName());  
+			finding+= randonVariableFinding.getState() instanceof NumberEntity
+					? PowerLoomNames.number(((NumberEntity) randonVariableFinding.getState()).getValue())
+					: PowerLoomNames.symbol(randonVariableFinding.getState().getName());
 			finding+= ")";	
 		}
 
@@ -1231,7 +1336,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		String finding = "";
 		
-		if(randomVariable.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
+		if(hasTrueAndFalse(randomVariable)
 				&& !listArguments.isEmpty()){
 			finding+= PowerLoomNames.symbol(randomVariable.getName()) + " ";
 			for(OVInstance argument: listArguments){
@@ -1273,6 +1378,10 @@ public class PowerLoomKB implements KnowledgeBase {
 				//TODO throw a exception when the search return more than one result...
 				if (iterator.nextP()) {
 					String state = PowerLoomNames.fromPowerLoom(PLI.getNthString(iterator, 0, moduleFinding, environment));
+					if (NumberFindings.isNumber(randomVariable)) {
+						NumberEntity number = NumberEntity.read(state);
+						return number == null || !NumberFindings.fits(randomVariable, number.getValue()) ? null : new StateLink(number);
+					}
 					return randomVariable.getPossibleValueByName(state);
 				}
 				return null;
@@ -1322,15 +1431,6 @@ public class PowerLoomKB implements KnowledgeBase {
 		});
 	}
 
-	/*
-	 * Save the definitions file (content of current KB)
-	 * 
-	 * @param name Name of the file
-	 */
-	private void saveDefinitionsFile(String name){
-		PLI.sSaveModule(moduleGenerativeName, name, "REPLACE", environment); 
-	}
-	
 	/*
 	 * Load the definitions file (content of current KB)
 	 * 
@@ -1388,7 +1488,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		String queryString = "";
 		int argcount = 0;
-		if(resident.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES){
+		if(!hasTrueAndFalse(resident)){
 			
 			// filling ordinary; the name is not upper-cased: a barred name is case-sensitive (#342)
 			
@@ -1501,7 +1601,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public List<RandomVariableFinding> parsePLIStringAndFillBooleanFinding(ResidentNode resident , String strPLI, boolean isBool , boolean boolValue )  {
 		
-		StringTokenizer tokenizer =  new StringTokenizer(strPLI , PLI_TOKEN_SEPARATOR);
+		Iterator<String> names = PowerLoomNames.allFromPowerLoom(strPLI).iterator();
 		
 		List<ObjectEntityInstance> argumentInstances = null;
 		List<Argument> arguments = resident.getArgumentList();
@@ -1512,13 +1612,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null;
 		}
 		
-		while (tokenizer.hasMoreTokens()) {
+		while (names.hasNext()) {
 			argumentInstances = new ArrayList<ObjectEntityInstance>();
 			String token = null;
 			Debug.println("Arguments:");
 			for (int i = 0 ;  i < arguments.size() ; i++) {
 				// Extract arguments
-				token = tokenizer.nextToken();
+				token = asTyped(names.next());
 				try {
 					ObjectEntityInstance instance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(token);
 					Debug.print(" | " + token);
@@ -1539,7 +1639,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			String possibleValue = null;
 			// let's extract the possible value, if necessary
 			if (!isBool) {
-				possibleValue = tokenizer.nextToken();
+				possibleValue = NumberFindings.isNumber(resident) ? names.next() : asTyped(names.next());
 				Debug.println(this.getClass(), "Possible Value = " + possibleValue);
 			}
 			try {
@@ -1551,7 +1651,14 @@ public class PowerLoomKB implements KnowledgeBase {
 				} else {
 					StateLink possibleValueStateLink = resident.getPossibleValueByName(possibleValue);
 					Entity possibleValueEntity = null;
-					if (possibleValueStateLink != null) {
+					if (NumberFindings.isNumber(resident)) {
+						NumberEntity number = NumberEntity.read(possibleValue);
+						if (number == null || !NumberFindings.fits(resident, number.getValue())) {
+							System.err.println(skippedFindingMessage(resident, argumentInstances, possibleValue));
+							continue;
+						}
+						possibleValueEntity = number;
+					} else if (possibleValueStateLink != null) {
 						possibleValueEntity = possibleValueStateLink.getState();
 					} else if (resident.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
 						// the state concept is open (#2517): the situation may give a value that is not a state
@@ -1579,6 +1686,11 @@ public class PowerLoomKB implements KnowledgeBase {
 		return resident.getRandomVariableFindingList();
 	}
 
+	/** A node that was made a number can still have the type of the states that it had (#2595). */
+	private static boolean hasTrueAndFalse(ResidentNode resident) {
+		return resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES && !NumberFindings.isNumber(resident);
+	}
+
 	/**
 	 * The console line when PowerLoom refuses to declare a state of a node (#2731): a name such as UNKNOWN is a STELLA class,
 	 * which PowerLoom cannot use as a value. The node's other states are declared; a situation fact or a finding that gives
@@ -1601,6 +1713,10 @@ public class PowerLoomKB implements KnowledgeBase {
 				names.append(", ");
 			}
 			names.append(argument == null ? "?" : argument.getInstanceName());
+		}
+		if (NumberFindings.isNumber(resident)) {
+			return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value + " isn't a number of the node's type "
+					+ NumberFindings.typeOf(resident);
 		}
 		return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value
 				+ " is not one of the node's states " + resident.getPossibleValueList();
@@ -1625,16 +1741,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			MultiEntityBayesianNetwork mebn = resident.getMFrag().getMultiEntityBayesianNetwork();
 			// extract entity
 			ObjectEntity entity = (ObjectEntity)resident.getPossibleValueLinkList().get(0).getState();
-			if (entity.isValidInstanceName(name)) {
-				ObjectEntityInstance instance = entity.addInstance(name);
-				mebn.getObjectEntityContainer().addEntityInstance(instance);
-				if (!mebn.getNamesUsed().contains(name)) {
-					mebn.getNamesUsed().add(name); 
-				}
-				return instance;
-			} else {
-				Debug.println(getClass(), name + " is not valid as a possible state of " + resident);
+			// any name, as for an argument: a file can use one that the windows don't accept, such as São Paulo (#3498)
+			ObjectEntityInstance instance = entity.addInstance(name);
+			mebn.getObjectEntityContainer().addEntityInstance(instance);
+			if (!mebn.getNamesUsed().contains(name)) {
+				mebn.getNamesUsed().add(name); 
 			}
+			return instance;
 		} catch(Exception e){
 			Debug.println(getClass(), e.getMessage(), e);
 		}

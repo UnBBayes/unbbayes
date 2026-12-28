@@ -1,14 +1,18 @@
 package unbbayes.evaluation;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import unbbayes.evaluation.exception.EvaluationException;
+import unbbayes.gui.resources.GuiResources;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
+import unbbayes.util.ResourceController;
 
 /**
  * Estimates the confusion matrix of {@link ExactEvaluation} from a sample of the network,
@@ -45,10 +49,35 @@ import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
  */
 final class SampledConfusionMatrix {
 
+	/**
+	 * What the sample was drawn with, for one node (#4260): the node is in a state, it is in any other state than that, or there
+	 * is a number for each state (uncertain evidence). A class and not a record, because UnBBayes 4 gets it too, with Java 8.
+	 */
+	static final class Condition {
+		private final int state;
+		private final boolean not;
+		/** null if the evidence is about one state */
+		private final float[] likelihood;
+
+		private Condition(TreeVariable node) {
+			state = node.getEvidence();
+			not = node.isNegativeFinding();
+			likelihood = node.hasLikelihood() ? node.getLikelihood().clone() : null;
+		}
+
+		/** Enters it into the compiled network, for the next propagation. */
+		private void enter(TreeVariable node) {
+			node.addFinding(state, not);
+			if (likelihood != null) {
+				node.setMarginalProbabilities(likelihood); // the propagation multiplies these into the tables
+			}
+		}
+	}
+
 	private final ProbabilisticNetwork net;
 	private final TreeVariable target;
 	private final TreeVariable[] evidence;
-	private final Map<TreeVariable, Integer> conditions;
+	private final Map<TreeVariable, Condition> conditions;
 	private final int targetPosition;
 	private final int[] evidencePositions;
 	private final int states;
@@ -70,12 +99,12 @@ final class SampledConfusionMatrix {
 	 * @param net the sampled network.
 	 * @param target the target node T.
 	 * @param evidence the evidence nodes, whose states form e.
-	 * @param conditions the findings c the network had when sampled (node to state), or an empty map.
+	 * @param conditions the findings c the network had when sampled (see {@link #getConditions(ProbabilisticNetwork)}), or an empty map.
 	 * @param targetPosition the column of the target in a trial.
 	 * @param evidencePositions the column of each evidence node in a trial.
 	 */
 	SampledConfusionMatrix(ProbabilisticNetwork net, TreeVariable target, TreeVariable[] evidence,
-			Map<TreeVariable, Integer> conditions, int targetPosition, int[] evidencePositions)
+			Map<TreeVariable, Condition> conditions, int targetPosition, int[] evidencePositions)
 			throws EvaluationException {
 		this.net = net;
 		this.target = target;
@@ -113,16 +142,10 @@ final class SampledConfusionMatrix {
 	private boolean[] findImpossibleStates() throws EvaluationException {
 		boolean[] ret = new boolean[states];
 		if (!conditions.isEmpty()) {
-			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
-				condition.getKey().addFinding(condition.getValue());
+			for (Map.Entry<TreeVariable, Condition> condition : conditions.entrySet()) {
+				condition.getValue().enter(condition.getKey());
 			}
-			try {
-				net.updateEvidences();
-			} catch (Exception e) {
-				// The conditions contradict each other: no trial has a weight, so every state is unsampled.
-				// updateEvidences has already reset the network.
-				return ret;
-			}
+			propagate();
 		}
 		for (int j = 0; j < states; j++) {
 			ret[j] = target.getMarginalAt(j) == 0;
@@ -135,6 +158,25 @@ final class SampledConfusionMatrix {
 			}
 		}
 		return ret;
+	}
+
+	/**
+	 * Propagates the findings of the network.
+	 * @throws EvaluationException if there is no answer for them: every probability would be 0, and so would the PCC (#3188).
+	 *         The network is then compiled and without findings.
+	 */
+	private void propagate() throws EvaluationException {
+		try {
+			net.updateEvidences();
+			JunctionTreeAlgorithm.checkEvidence(new JunctionTreeAlgorithm(net));
+		} catch (Exception e) {
+			try {
+				net.initialize();
+			} catch (Exception again) {
+				e.addSuppressed(again); // the first one says why there is no answer
+			}
+			throw new EvaluationException(e.getMessage());
+		}
 	}
 
 	/** Whether state j can't happen. A state that was sampled can, however small its probability is. */
@@ -157,21 +199,37 @@ final class SampledConfusionMatrix {
 	}
 
 	/**
-	 * Reads the hard findings of the network, which a sampler conditions the sample on.
+	 * Reads the findings of the network, which a sampler conditions the sample on.
 	 * Call it before sampling, since compiling the network removes them.
-	 * @return the state of each node that has a finding (empty if none).
+	 * @return what is known about each node that has a finding (empty if none).
+	 * @throws EvaluationException if uncertain evidence depends on other nodes: the exact part has no place for it (#4260)
 	 */
-	static Map<TreeVariable, Integer> getConditions(ProbabilisticNetwork net) {
-		Map<TreeVariable, Integer> conditions = new HashMap<TreeVariable, Integer>();
+	static Map<TreeVariable, Condition> getConditions(ProbabilisticNetwork net) throws EvaluationException {
+		Map<TreeVariable, Condition> conditions = new HashMap<TreeVariable, Condition>();
 		for (int i = 0; i < net.getNodeCount(); i++) {
 			if (net.getNodeAt(i) instanceof TreeVariable) {
 				TreeVariable node = (TreeVariable) net.getNodeAt(i);
-				if (node.hasEvidence() && !node.hasLikelihood()) {
-					conditions.put(node, node.getEvidence());
+				if (node.hasLikelihood() && !node.getLikelihoodParents().isEmpty()) {
+					throw new EvaluationException(MessageFormat.format(ResourceController.newInstance()
+							.getBundle(GuiResources.class.getName()).getString("evaluationDependentEvidence"), node.getName()));
+				}
+				if (node.hasEvidence()) {
+					conditions.put(node, new Condition(node));
 				}
 			}
 		}
 		return conditions;
+	}
+
+	/** @return the state of each node that was observed in one, without the evidence that leaves more than one state open */
+	static Map<TreeVariable, Integer> getObservedStates(Map<TreeVariable, Condition> conditions) {
+		Map<TreeVariable, Integer> observed = new HashMap<TreeVariable, Integer>();
+		for (Map.Entry<TreeVariable, Condition> each : conditions.entrySet()) {
+			if (!each.getValue().not && each.getValue().likelihood == null) {
+				observed.put(each.getKey(), each.getValue().state);
+			}
+		}
+		return observed;
 	}
 
 	/**
@@ -212,13 +270,13 @@ final class SampledConfusionMatrix {
 		try {
 			// Removes the findings of the previous configuration and restores the prior beliefs.
 			net.initialize();
-			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
-				condition.getKey().addFinding(condition.getValue());
+			for (Map.Entry<TreeVariable, Condition> condition : conditions.entrySet()) {
+				condition.getValue().enter(condition.getKey());
 			}
 			for (int k = 0; k < evidence.length; k++) {
 				evidence[k].addFinding(IMonteCarloSampling.stateIndex(trial[evidencePositions[k]]));
 			}
-			net.updateEvidences();
+			propagate();
 			double[] posterior = new double[states];
 			for (int i = 0; i < states; i++) {
 				posterior[i] = target.getMarginalAt(i);

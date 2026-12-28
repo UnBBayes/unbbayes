@@ -24,11 +24,13 @@ function seen(): boolean {
 export interface PrivacyContextValue {
   /** The address of this server's privacy notice. Null if there is none: then nothing may link to it or speak of cookies. */
   notice: string | null;
+  /** The address of this server's terms of use (#3863), or null: then nothing names them. */
+  terms: string | null;
   /** Shows the bar again and moves the focus to it, for whoever asked for it. */
   showCookies: () => void;
 }
 
-const PrivacyContext = createContext<PrivacyContextValue>({ notice: null, showCookies: () => undefined });
+const PrivacyContext = createContext<PrivacyContextValue>({ notice: null, terms: null, showCookies: () => undefined });
 
 export function usePrivacy(): PrivacyContextValue {
   return useContext(PrivacyContext);
@@ -36,7 +38,7 @@ export function usePrivacy(): PrivacyContextValue {
 
 /** Puts the bar before the page, so it is first in the tab order. */
 export function PrivacyProvider({ messages, children }: { messages: Messages; children: ReactNode }) {
-  const { privacyNotice: notice, countsVisits } = useAccount();
+  const { privacyNotice: notice, termsOfUse: terms, countsVisits } = useAccount();
   const [open, setOpen] = useState(() => !seen());
   /** Goes up each time somebody asks for the bar. */
   const [asked, setAsked] = useState(0);
@@ -48,7 +50,7 @@ export function PrivacyProvider({ messages, children }: { messages: Messages; ch
     setOpen(true);
     setAsked((n) => n + 1);
   }, []);
-  const value = useMemo(() => ({ notice, showCookies }), [notice, showCookies]);
+  const value = useMemo(() => ({ notice, terms, showCookies }), [notice, terms, showCookies]);
   const close = () => {
     try {
       localStorage.setItem(SEEN, CHOICES);

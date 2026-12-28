@@ -110,7 +110,7 @@ final class DataPage extends JPanel {
 		}
 	}
 
-	static void enable(Component c, boolean on) {
+	private static void enable(Component c, boolean on) {
 		if (c instanceof AbstractButton || c instanceof JComboBox) {
 			c.setEnabled(on);
 		}
@@ -808,11 +808,9 @@ final class DataPage extends JPanel {
 				}
 				if (columns.size() > 1 && k.optBoolean("used")) {
 					parts.add(Ui.gap(6));
-					JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(columns), k.getString("references"), selected), SIDE_TEXT - 24, Ui.CAPTION, p.text());
+					JLabel note = Ui.html(say.format("linkNotLearned", Ui.escape(say.listed(columns)), Ui.escape(k.getString("references"))), SIDE_TEXT - 24, Ui.CAPTION, p.text());
 					note.setName("notLearned" + (i - 1));
-					JButton again = readAgain(Ui.link(say.get("readAgain")));
-					again.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0)); // in line with the text above it
-					parts.add(Ui.note(note, Ui.gap(4), again));
+					parts.add(Ui.note(note));
 				}
 			}
 			parts.add(Ui.gap(14));

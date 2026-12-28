@@ -59,8 +59,22 @@ public class Link {
 	 * @param oldRedTab the old redundance table. (sepset in Linkage) 
 	 */
 	protected void removeRedundancy(PotentialTable newRedTab, PotentialTable oldRedTab) {
-		newLinkTable.opTab(newRedTab, PotentialTable.DIVISION_OPERATOR);
-		originalLinkTable.opTab(oldRedTab, PotentialTable.DIVISION_OPERATOR);
+		divide(newLinkTable, newRedTab);
+		divide(originalLinkTable, oldRedTab);
+	}
+
+	/** Divides, and leaves 0 where both are 0: after a finding, what is impossible in the separator is impossible in the link (#201). */
+	private static void divide(PotentialTable table, PotentialTable divisor) {
+		boolean[] isImpossible = new boolean[table.tableSize()];
+		for (int i = 0; i < isImpossible.length; i++) {
+			isImpossible[i] = table.getValue(i) == 0;
+		}
+		table.opTab(divisor, PotentialTable.DIVISION_OPERATOR);
+		for (int i = 0; i < isImpossible.length; i++) {
+			if (isImpossible[i]) {
+				table.setValue(i, 0);
+			}
+		}
 	}
 	
 	/**

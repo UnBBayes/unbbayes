@@ -138,7 +138,10 @@ public class HeadlessMebnCliTest {
 		}
 	}
 
-	/** --to-lpd2 (#3164): the copy has the scripts in LPD 2 and gives the same answer, and the model's own file is untouched. */
+	/**
+	 * --to-lpd2 (#3164): the copy has the scripts in LPD 2 and gives the same answer, the model's own file is untouched, and nothing but
+	 * the JSON is on standard output.
+	 */
 	@Test
 	public void translatesTheScripts() throws Exception {
 		File folder = Files.createTempDirectory("to-lpd2").toFile();
@@ -150,7 +153,16 @@ public class HeadlessMebnCliTest {
 		translating[call.length] = "--to-lpd2";
 		translating[call.length + 1] = copy.getPath();
 		try {
-			String[] r = inProcess(translating);
+			ByteArrayOutputStream printed = new ByteArrayOutputStream();
+			PrintStream standardOutput = System.out;
+			System.setOut(new PrintStream(printed, true));
+			String[] r;
+			try {
+				r = inProcess(translating);
+			} finally {
+				System.setOut(standardOutput);
+			}
+			assertEquals("", printed.toString());
 			assertEquals(r[1], "0", r[0]);
 			org.json.JSONArray scripts = new org.json.JSONObject(r[1]).getJSONArray("scripts");
 			int compared = 0;

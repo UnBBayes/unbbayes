@@ -195,6 +195,19 @@ def test_another_run_is_refused_and_nothing_changes(whole, tmp_path, capsys, wha
     assert _files(out) == before
 
 
+def test_the_place_of_a_column_that_isnt_learned_is_no_other_run(whole, tmp_path, capsys):
+    """The window lists such columns too, and moves them (#3315)."""
+    _, _, base = whole
+    source, usual = tables(tmp_path / "tables"), ["Region.Terrain", "Object.Kind", "Object.Size", "Object.Weight"]
+    for i, order in enumerate((usual, ["Object.id", *usual], [*usual[:2], "Region.Note", *usual[2:]])):
+        out = Path(shutil.copytree(base / "export", tmp_path / f"run{i}"))
+        assert run(source, out, go_on=True, choices=choose(tmp_path, order=order)) == 0
+    out = Path(shutil.copytree(base / "export", tmp_path / "other"))
+    other = choose(tmp_path, order=[*usual[:2], *reversed(usual[2:])])
+    assert run(source, out, go_on=True, choices=other) == e2e.EXIT_INPUT
+    assert "choices was" in capsys.readouterr().err
+
+
 def test_a_folder_with_files_needs_the_option_and_a_new_one_doesnt_mind_it(whole, tmp_path, capsys):
     source, done, base = whole
     out = Path(shutil.copytree(base / "export", tmp_path / "run"))
@@ -499,7 +512,7 @@ def test_check_data_says_what_to_do_next(tmp_path, capsys):
     assert f"Next: mebn-learning learn-data '{source}' NEW_FOLDER --choices {mine}" in said.out
     assert 'empty-value in T.Late. To leave out a column without empty cells, list it under "columns"' in said.err
     text = (out / "import-report.md").read_text()
-    assert "| T | day | leave out | no | It names the table's rows, so it isn't learned. |" in text
+    assert "| T | day | leave out | no | Part of the key. It is learned only if you choose it, as a " in text
 
 
 def test_check_data_says_how_to_accept_what_it_proposes(tmp_path, capsys):

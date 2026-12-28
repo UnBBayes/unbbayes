@@ -54,6 +54,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.JPopupMenu.Separator;
 import javax.swing.JScrollPane;
 import javax.swing.JToolBar;
+import javax.swing.event.MenuListener;
+import javax.swing.event.MenuEvent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -69,6 +71,7 @@ import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.controller.IconController;
+import unbbayes.controller.LongPropagation;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
@@ -103,6 +106,9 @@ public class UnBBayesFrame extends JFrame {
 	private MDIDesktopPane desktop;
 	/** The windows as tabs, side by side or in a cascade (#2982); null with the classic window. */
 	private WindowTabs windowTabs;
+	/** The one tool bar (#2983); null with the classic window, which has its bars in {@link #topPanel}. */
+	private MainToolBar mainToolBar;
+	private EditMenu editMenu;
 
 	private JPanel topPanel;
 
@@ -154,8 +160,13 @@ public class UnBBayesFrame extends JFrame {
 	/** Client property of a module's window: the title of an example that has not been saved yet (#2905). */
 	static final String EXAMPLE_TITLE = "unbbayes.exampleTitle";
 
+	/** What is asked before a network with numeric nodes is saved or closed (#4031). */
+	private final SaveQuestions saveQuestions = new SaveQuestions(this, resource);
+
 	/** Client property of a window that asks about its unsaved changes when it closes (#2908). */
 	private static final String ASKS_BEFORE_CLOSING = "unbbayes.asksBeforeClosing";
+	/** Whether the windows close because UnBBayes quits: the one question has been answered for all of them (#2984). */
+	private boolean closingToQuit;
 
 	/** Client property of a module's window: the file name Save offers for an example (#2905). */
 	private static final String EXAMPLE_FILE_NAME = "unbbayes.exampleFileName";
@@ -295,10 +306,14 @@ public class UnBBayesFrame extends JFrame {
 	 * Sets the Dock/taskbar icon where the Java runtime has {@code java.awt.Taskbar} (Java 9 and later).
 	 * It is called by reflection because the core is compiled for Java 8 (#1440), where the class does not exist;
 	 * on Java 8, or on a desktop that refuses it, nothing happens and the window icon is enough.
+	 * The packaged Mac app keeps the icon of its own that the Dock already shows (#3917): see {@link #hasOwnDockIcon()}.
 	 *
 	 * @param image the icon, the largest size available
 	 */
 	static void setTaskbarIcon(java.awt.Image image) {
+		if (hasOwnDockIcon()) {
+			return;
+		}
 		try {
 			Class<?> taskbarClass = Class.forName("java.awt.Taskbar");
 			if (!Boolean.TRUE.equals(taskbarClass.getMethod("isTaskbarSupported").invoke(null))) {
@@ -313,6 +328,11 @@ public class UnBBayesFrame extends JFrame {
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			// Java 8, a security manager or an unusual desktop: the window icon is enough
 		}
+	}
+
+	/** @return whether this is the packaged Mac app: jpackage's launcher sets {@code jpackage.app-path}; the ZIP doesn't have it */
+	static boolean hasOwnDockIcon() {
+		return Shortcuts.isMac() && System.getProperty("jpackage.app-path") != null;
 	}
 
 	/**
@@ -391,7 +411,8 @@ public class UnBBayesFrame extends JFrame {
 			windowTabs = new WindowTabs(desktop, UnBBayesFrame::tabName, UnBBayesFrame::fileForTab,
 					UnBBayesFrame::unsavedForTab, resource);
 		}
-		topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		// with the one tool bar, this is only its place for the plug-ins' buttons
+		topPanel = windowTabs != null ? MainToolBar.plugInsPlace() : new JPanel(new FlowLayout(FlowLayout.LEFT));
 		bottomPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
 
 		createActionListeners();
@@ -400,7 +421,7 @@ public class UnBBayesFrame extends JFrame {
 		assignActionListeners();
 
 		// add panels to the content pane
-		contentPane.add(topPanel, BorderLayout.NORTH);
+		contentPane.add(mainToolBar != null ? mainToolBar : topPanel, BorderLayout.NORTH);
 		contentPane.add(windowTabs != null ? windowTabs : new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
@@ -485,6 +506,14 @@ public class UnBBayesFrame extends JFrame {
 			this.getSamplingMenu().setVisible(true);
 		}
 
+		if (windowTabs != null) { // New network is an entry of its own there
+			newMenu.setVisible(newMenu.getMenuComponentCount() > 0);
+		}
+		if (mainToolBar != null) {
+			jtbNew.setVisible(jtbNew.getComponentCount() > 0);
+			mainToolBar.plugInsChanged();
+		}
+
 		this.repaint();
 	}
 
@@ -540,7 +569,7 @@ public class UnBBayesFrame extends JFrame {
 				boolean closing = JInternalFrame.IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
 						&& Boolean.TRUE.equals(evt.getNewValue());
 				boolean compiling = module instanceof NetworkWindow && ((NetworkWindow) module).isCompiling();
-				if (closing && !compiling && !confirmClose(module)) {
+				if (closing && !compiling && !closingToQuit && !confirmClose(module)) {
 					throw new PropertyVetoException(module.getTitle(), evt);
 				}
 			}
@@ -1171,13 +1200,17 @@ public class UnBBayesFrame extends JFrame {
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
 	void saveSelectedWindow(boolean saveAs) {
 		JInternalFrame selected = desktop.getSelectedFrame();
+		if (selected instanceof CasesWindow) {
+			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
+			selected = desktop.getSelectedFrame();
+		}
 		if (!(selected instanceof UnBBayesModule)) {
 			Debug.println(this.getClass(), "No focused window to save.");
 			return;
 		}
 		setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
-			showSaveResult(saveModule((UnBBayesModule) selected, saveAs));
+			showSaveResult(saveModule((UnBBayesModule) selected, saveAs, false));
 		} finally {
 			setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		}
@@ -1210,9 +1243,14 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * Saves a window to its file, or to the one the user chooses. If that fails, the window keeps the file it had, so that
 	 * its title does not name a file that was never written and saving again asks again.
+	 * @param closes whether the window closes once it is saved
 	 * @return as {@link #writeModule(UnBBayesModule, File, List)}
 	 */
-	private String saveModule(UnBBayesModule module, boolean saveAs) {
+	private String saveModule(UnBBayesModule module, boolean saveAs, boolean closes) {
+		applyTypedText(module);
+		if (module instanceof NetworkWindow && !saveQuestions.savesWithMarks((NetworkWindow) module, closes)) {
+			return "";
+		}
 		File before = module.getFile();
 		List<File> own = ownFiles(module);
 		File file = fileToSave(module, saveAs);
@@ -1220,6 +1258,9 @@ public class UnBBayesFrame extends JFrame {
 			return "";
 		}
 		String problem = writeModule(module, file, own);
+		if (problem == null && module instanceof NetworkWindow) {
+			saveQuestions.saved((NetworkWindow) module);
+		}
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
 			fileChanged();
@@ -1267,6 +1308,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @return null if it was saved; empty if the user cancelled; else what went wrong
 	 */
 	private String writeModule(UnBBayesModule currentWindow, File file, List<File> own) {
+		applyTypedText(currentWindow);
 		try {
 			BaseIO io = currentWindow.getIO();
 			try {
@@ -1319,6 +1361,18 @@ public class UnBBayesFrame extends JFrame {
 		return newest;
 	}
 
+	/** Takes over what is typed, before a question about it. */
+	private static void applyTypedText(UnBBayesModule module) {
+		if (module instanceof NetworkWindow) {
+			((NetworkWindow) module).applyTypedText();
+		}
+	}
+
+	/** @return whether something is marked in a window that saving wouldn't keep either */
+	private String notInAnyFile(UnBBayesModule module) {
+		return module instanceof NetworkWindow ? saveQuestions.getWhatFileLacks((NetworkWindow) module) : null;
+	}
+
 	/** Whether to ask before this window closes. A module that cannot tell is asked about, never closed silently. */
 	private static boolean hasUnsavedChanges(UnBBayesModule module) {
 		try {
@@ -1332,6 +1386,75 @@ public class UnBBayesFrame extends JFrame {
 	/** @return the name of a window's tab (#2982) */
 	private static String tabName(JInternalFrame window) {
 		return window instanceof UnBBayesModule ? nameOf((UnBBayesModule) window) : window.getTitle();
+	}
+
+	private void addRecentFiles(JMenu recentFilesMenu) {
+		for (String nameOfFile : ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles()) {
+			JMenuItem fileMenuItem = new JMenuItem(nameOfFile);
+			fileMenuItem.addActionListener(new OpenFileUsingModulesActionListener(new File(nameOfFile)));
+			recentFilesMenu.add(fileMenuItem);
+		}
+	}
+
+	/** Fills <i>File</i> as on the page of Core 5.0 (#2983): <i>New network</i> first, and what plug-ins make after it. */
+	private void fillFileMenu(JMenu fileMenu, final JMenu recent, JMenuItem newNetwork, JMenuItem open, JMenuItem example,
+			JMenuItem gallery, JMenuItem getAll, final JMenuItem save, final JMenuItem saveAs, JMenuItem exit) {
+		// New from a plug-in has only what plug-ins add to it, and hides without them
+		newMenu.remove(newNetwork);
+		name(newNetwork, "fileNewNetwork");
+		name(newMenu, "fileNewFromPlugIn");
+		name(recent, "fileOpenRecent");
+		open.setText(resource.getString("barOpen"));
+		example.setText(resource.getString("fileOpenExample"));
+		gallery.setText(resource.getString("fileOpenFromGallery"));
+		getAll.setText(resource.getString("fileGetAllGallery"));
+		saveAs.setText(resource.getString("fileSaveAs"));
+		final JMenuItem print = new JMenuItem();
+		name(print, "filePrint");
+		print.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_P));
+		print.addActionListener(e -> PrintChoice.ask(this, getSelectedWindow(), false, resource));
+		final JMenuItem picture = new JMenuItem();
+		name(picture, "filePicture");
+		picture.addActionListener(e -> PrintChoice.ask(this, getSelectedWindow(), true, resource));
+		for (JMenuItem item : new JMenuItem[] { newNetwork, newMenu, open, example, gallery, getAll, recent, null, save,
+				saveAs, null, print, picture, null, exit }) {
+			if (item == null) {
+				fileMenu.addSeparator();
+			} else {
+				item.setIcon(null);
+				fileMenu.add(item);
+			}
+		}
+		recent.setEnabled(recent.getMenuComponentCount() > 0);
+		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
+		fileMenu.addMenuListener(new MenuListener() {
+			public void menuSelected(MenuEvent e) {
+				boolean hasWindow = getSelectedWindow() != null;
+				save.setEnabled(hasWindow);
+				saveAs.setEnabled(hasWindow);
+				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
+				picture.setEnabled(print.isEnabled());
+				recent.removeAll();
+				addRecentFiles(recent);
+				recent.setEnabled(recent.getMenuComponentCount() > 0);
+			}
+
+			public void menuDeselected(MenuEvent e) {
+				save.setEnabled(true);
+				saveAs.setEnabled(true);
+				print.setEnabled(true);
+				picture.setEnabled(true);
+			}
+
+			public void menuCanceled(MenuEvent e) {
+				menuDeselected(e);
+			}
+		});
+	}
+
+	private void name(JMenuItem item, String key) {
+		item.setText(resource.getString(key));
+		item.setMnemonic(resource.getString(key + "Mn").charAt(0));
 	}
 
 	/** Adds the two ways to tile, <i>Cascade</i> and <i>Tabs</i> to the <i>Window</i> menu, with a mark at the one of now (#2982). */
@@ -1402,6 +1525,7 @@ public class UnBBayesFrame extends JFrame {
 		for (String part : parts) {
 			names.add(resource.getString(part.endsWith("/size") || part.equals("net/node size") ? "notKeptSize"
 					: part.endsWith("/counts") ? "notKeptCounts"
+					: part.endsWith("/" + NetworkContent.DISTRIBUTION) ? "notKeptDistribution"
 					: part.endsWith("/position") ? "notKeptPosition" // the NET reader moves nodes at 0 or less
 					: "notKeptOther"));
 		}
@@ -1413,7 +1537,7 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/** Brings a window to the front, so that the file window and the question are about what the user sees. */
-	private static void bringToFront(UnBBayesModule module) {
+	private static void bringToFront(JInternalFrame module) {
 		try {
 			if (module.isIcon()) {
 				module.setIcon(false);
@@ -1429,6 +1553,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
 	private boolean confirmClose(UnBBayesModule module) {
+		applyTypedText(module);
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
 			String notKept = notKept(module);
@@ -1447,13 +1572,20 @@ public class UnBBayesFrame extends JFrame {
 			if (answer != 0) { // Cancel, Esc or the close button of the question
 				return false;
 			}
-			String problem = saveModule(module, notKept != null);
+			String problem = saveModule(module, notKept != null, true);
 			if (problem != null) {
 				showSaveResult(problem);
 				return false; // not saved, so the window stays
 			}
+			if (!hasUnsavedChanges(module)) {
+				return true; // saving has asked about what is marked, so closing doesn't
+			}
 		}
-		return true;
+		if (notInAnyFile(module) == null) {
+			return true;
+		}
+		bringToFront(module);
+		return saveQuestions.closesWithMarks((NetworkWindow) module);
 	}
 
 	/**
@@ -1462,39 +1594,32 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether UnBBayes can quit
 	 */
 	boolean confirmQuit() {
-		if (refuseToCloseWhileCompiling()) {
+		boolean isNew = windowTabs != null;
+		if (!isNew && refuseToCloseWhileCompiling()) {
 			return false;
 		}
-		Map<UnBBayesModule, QuitDialog.Line> before = new HashMap<UnBBayesModule, QuitDialog.Line>();
+		List<QuitDialog.Line> lines = Collections.<QuitDialog.Line>emptyList();
 		while (true) {
-			Map<UnBBayesModule, QuitDialog.Line> lines = new java.util.LinkedHashMap<UnBBayesModule, QuitDialog.Line>();
-			for (JInternalFrame frame : desktop.getAllFrames()) {
-				if (!(frame instanceof UnBBayesModule) || !hasUnsavedChanges((UnBBayesModule) frame)) {
-					continue;
-				}
-				UnBBayesModule module = (UnBBayesModule) frame;
-				String notKept = notKept(module);
-				QuitDialog.Line line = before.get(module);
-				if (line == null) {
-					line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
-				}
-				line.needsAnotherFile = notKept != null;
-				if (notKept != null && !line.failed) { // the reason of a failed save matters more
-					line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
-				}
-				lines.put(module, line);
-			}
+			lines = linesForQuitting(lines);
 			if (lines.isEmpty()) {
-				return true;
+				return !isNew || closeAllToQuit();
 			}
-			if (!new QuitDialog(this, new ArrayList<QuitDialog.Line>(lines.values()), resource).ask()) {
+			final QuitDialog dialog = new QuitDialog(this, lines, resource);
+			if (isNew) {
+				dialog.follow(this::getCalculating, () -> linesForQuitting(dialog.getLines()));
+			}
+			if (!dialog.ask()) {
 				return false;
 			}
+			lines = dialog.getLines();
 			boolean allSaved = true;
-			for (QuitDialog.Line line : lines.values()) {
+			for (QuitDialog.Line line : lines) {
 				if (line.save) {
 					bringToFront(line.module);
-					String problem = saveModule(line.module, notKept(line.module) != null);
+					String problem = saveModule(line.module, notKept(line.module) != null, true);
+					if (line.module instanceof NetworkWindow && saveQuestions.isCorrecting()) {
+						return false; // the user sees the place to correct now
+					}
 					line.failed = problem != null && problem.length() > 0;
 					if (problem != null) {
 						line.message = (resource.getString("quitNotSaved") + " " + problem).trim();
@@ -1502,10 +1627,117 @@ public class UnBBayesFrame extends JFrame {
 					allSaved &= problem == null && !hasUnsavedChanges(line.module);
 				}
 			}
-			if (allSaved) {
+			if (allSaved && !isNew) {
 				return true;
 			}
-			before = lines;
+			if (allSaved && getCalculating().isEmpty()) {
+				return closeAllToQuit();
+			}
+		}
+	}
+
+	/**
+	 * @param before the lines that were shown before: what the user checked, and why a file wasn't saved, stays
+	 * @return a line for each window that would lose something, or that is still calculating
+	 */
+	private List<QuitDialog.Line> linesForQuitting(List<QuitDialog.Line> before) {
+		Set<UnBBayesModule> calculating = getCalculating();
+		List<QuitDialog.Line> lines = new ArrayList<QuitDialog.Line>();
+		JInternalFrame[] frames = desktop.getAllFrames(); // the one in front first
+		if (windowTabs != null) {
+			java.util.Arrays.sort(frames, java.util.Comparator.comparingInt(windowTabs::positionOf));
+		}
+		for (JInternalFrame frame : frames) {
+			if (!(frame instanceof UnBBayesModule)) {
+				continue;
+			}
+			UnBBayesModule module = (UnBBayesModule) frame;
+			if (calculating.contains(module)) { // its changes can't be told until it is done
+				QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitCalculating"));
+				line.calculating = true;
+				line.before = lineToKeep(before, module);
+				line.save = false;
+				lines.add(line);
+				continue;
+			}
+			applyTypedText(module);
+			if (!hasUnsavedChanges(module)) {
+				String notInFile = notInAnyFile(module);
+				if (notInFile != null) {
+					QuitDialog.Line line = new QuitDialog.Line(module, nameOf(module), notInFile);
+					line.canSave = false;
+					lines.add(line);
+				}
+				continue;
+			}
+			String notKept = notKept(module);
+			QuitDialog.Line line = lineToKeep(before, module);
+			if (line == null) {
+				line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
+			}
+			line.needsAnotherFile = notKept != null;
+			if (notKept != null && !line.failed) { // the reason of a failed save matters more
+				line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
+			}
+			lines.add(line);
+		}
+		return lines;
+	}
+
+	/** @return the module's last line with something to save, also if it has calculated since then; or null */
+	private static QuitDialog.Line lineToKeep(List<QuitDialog.Line> before, UnBBayesModule module) {
+		for (QuitDialog.Line each : before) {
+			if (each.module == module) {
+				QuitDialog.Line line = each.calculating ? each.before : each;
+				return line != null && line.canSave ? line : null;
+			}
+		}
+		return null;
+	}
+
+	/** @return the networks that compile or update now; the classic window has refused to quit before it asks for them */
+	private Set<UnBBayesModule> getCalculating() {
+		Set<UnBBayesModule> calculating = new java.util.HashSet<UnBBayesModule>();
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (windowTabs != null && frame instanceof NetworkWindow
+					&& (((NetworkWindow) frame).isCompiling() || LongPropagation.isRunningFor(frame))) {
+				calculating.add((NetworkWindow) frame);
+			}
+		}
+		return calculating;
+	}
+
+	/**
+	 * Closes every window by its own close action, without the question of {@link #confirmClose}, which was asked for all. What
+	 * can refuse to close, such as a plug-in's window, still does. Core's networks close last, because they don't refuse.
+	 * @return whether UnBBayes can quit: no window refused
+	 */
+	private boolean closeAllToQuit() {
+		List<JInternalFrame> frames = new ArrayList<JInternalFrame>(java.util.Arrays.asList(desktop.getAllFrames()));
+		Collections.sort(frames, java.util.Comparator.comparing(frame -> frame.getClass() == NetworkWindow.class));
+		closingToQuit = true;
+		try {
+			for (JInternalFrame frame : frames) {
+				// a window that never closes by its own action can't refuse either
+				if (!frame.isVisible() || !frame.isClosable()
+						|| frame.getDefaultCloseOperation() == JInternalFrame.DO_NOTHING_ON_CLOSE) {
+					continue;
+				}
+				try {
+					frame.doDefaultCloseAction();
+				} catch (RuntimeException | LinkageError e) { // a plug-in's mistake: it must not keep UnBBayes open for ever
+					Debug.println(getClass(), frame.getTitle() + " failed to close; UnBBayes quits without it", e);
+					continue;
+				}
+				if (frame.isVisible()) {
+					Debug.println(getClass(), frame.getTitle() + " refused to close, so UnBBayes doesn't quit");
+					bringToFront(frame);
+					return false;
+				}
+			}
+			return true;
+		} finally {
+			closingToQuit = false;
 		}
 	}
 
@@ -1753,36 +1985,31 @@ public class UnBBayesFrame extends JFrame {
 		// newMenu.add(newMSBN);
 		// newMenu.add(newMEBN);
 		// newMenu.add(newOOBN);
-		fileMenu.add(newMenu);
-		fileMenu.add(openItem);
-		fileMenu.add(exampleItem);
-		fileMenu.add(galleryItem);
-		fileMenu.add(galleryAllItem);
-		fileMenu.add(saveItem);
-		fileMenu.add(saveAsItem);
-		fileMenu.addSeparator();
+		addRecentFiles(recentFilesMenu);
+		if (windowTabs != null) {
+			fillFileMenu(fileMenu, recentFilesMenu, newBN, openItem, exampleItem, galleryItem, galleryAllItem, saveItem,
+					saveAsItem, exitItem);
+			ThemeItems.addTo(lafMenu, resource, alMetal, alMotif, alHomeSystem);
+			helpItem.setIcon(null); // the design's menus are words only
+		} else {
+			fileMenu.add(newMenu);
+			fileMenu.add(openItem);
+			fileMenu.add(exampleItem);
+			fileMenu.add(galleryItem);
+			fileMenu.add(galleryAllItem);
+			fileMenu.add(saveItem);
+			fileMenu.add(saveAsItem);
+			fileMenu.addSeparator();
 
-		fileMenu.add(recentFilesMenu);
+			fileMenu.add(recentFilesMenu);
 
-		ConfigurationsController configController = ConfigurationsController
-				.getInstance();
-		for (String nameOfFile : configController.getConfigurations()
-				.getPreviewOpenFiles()) {
-			File file = new File(nameOfFile);
-			JMenuItem fileMenuItem = new JMenuItem(nameOfFile);
-			fileMenuItem
-					.addActionListener(new OpenFileUsingModulesActionListener(
-							file));
+			fileMenu.addSeparator();
+			fileMenu.add(exitItem);
 
-			recentFilesMenu.add(fileMenuItem);
+			lafMenu.add(metalItem);
+			lafMenu.add(motifItem);
+			lafMenu.add(homeItem);
 		}
-
-		fileMenu.addSeparator();
-		fileMenu.add(exitItem);
-
-		lafMenu.add(metalItem);
-		lafMenu.add(motifItem);
-		lafMenu.add(homeItem);
 
 		tbMenu.add(tbNewProject);
 		tbMenu.add(tbFile);
@@ -1794,10 +2021,15 @@ public class UnBBayesFrame extends JFrame {
 		// Adding the enable/disable option for plugin toolbar
 		tbMenu.add(tbPlugin);
 
-		viewMenu.add(tbMenu);
-		viewMenu.addSeparator();
+		if (windowTabs == null) { // the new window has one bar, which always shows (#2983)
+			viewMenu.add(tbMenu);
+			viewMenu.addSeparator();
+		}
 		// dot grid of the network canvases, remembered between sessions (issue #32)
 		viewMenu.add(new ShowGridMenuItem(resource));
+		if (windowTabs != null) {
+			viewMenu.add(NamesMenu.create(resource));
+		}
 		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
 		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
 		viewMenu.addSeparator();
@@ -1840,11 +2072,12 @@ public class UnBBayesFrame extends JFrame {
 
 		menu.add(fileMenu);
 		// Edit: undo/redo, cut/copy/paste, delete, select all (issue #5)
-		menu.add(new EditMenu(resource, new EditMenu.WindowSupplier() {
+		editMenu = new EditMenu(resource, new EditMenu.WindowSupplier() {
 			public JInternalFrame getSelectedWindow() {
 				return UnBBayesFrame.this.getSelectedWindow();
 			}
-		}));
+		});
+		menu.add(editMenu);
 		menu.add(viewMenu);
 		menu.add(toolsMenu);
 		menu.add(samplingMenu);
@@ -1909,7 +2142,7 @@ public class UnBBayesFrame extends JFrame {
 		this.getPluginSplitButton().setToolTipText(
 				resource.getString("pluginMenu"));
 
-		topPanel.add(pluginToolBar);
+		topPanel.add(mainToolBar != null ? MainToolBar.inPlace(pluginToolBar) : pluginToolBar);
 	}
 
 	/**
@@ -2449,6 +2682,11 @@ public class UnBBayesFrame extends JFrame {
 		this.getToolsSplitButton().setToolTipText(
 				resource.getString("toolsMenu"));
 
+		if (windowTabs != null) {
+			createMainToolBar();
+			return;
+		}
+
 		// add their buttons
 		jtbNew.add(newNet);
 		// jtbNew.add(newMsbn);
@@ -2461,11 +2699,7 @@ public class UnBBayesFrame extends JFrame {
 		jtbView.add(motif);
 		jtbView.add(homeSystem);
 		jtbWindow.add(cascade);
-		if (windowTabs == null) {
-			jtbWindow.add(tile);
-		} else { // the other way to tile is in the menu
-			offerWithTwoWindows(tileHorizontally);
-		}
+		jtbWindow.add(tile);
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
 		// the assistant, beside help, so it is easy to find (issue #711); like its menu item, only
@@ -2482,6 +2716,24 @@ public class UnBBayesFrame extends JFrame {
 		topPanel.add(jtbWindow);
 		topPanel.add(jtbHelp);
 
+	}
+
+	/**
+	 * The one tool bar of Core 5.0 (#2983). Plug-ins still add their buttons to {@link #getJtbNew()}, {@link #getJtbTools()}
+	 * and {@link #getPluginToolBar()}, which stand at its right end.
+	 */
+	private void createMainToolBar() {
+		mainToolBar = new MainToolBar(resource, () -> editMenu, () -> getSelectedWindow() != null, topPanel);
+		mainToolBar.onNew(alNewBN);
+		mainToolBar.onOpen(alOpen);
+		mainToolBar.onSave(alSave);
+		mainToolBar.addThemes(alMetal, alMotif, alHomeSystem);
+		mainToolBar.addGuide(alHelp);
+		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
+			mainToolBar.addAtTheEnd(unbbayes.gui.assistant.AssistantWindow.toolbarButton(this));
+		}
+		topPanel.add(MainToolBar.inPlace(jtbNew));
+		topPanel.add(MainToolBar.inPlace(jtbTools));
 	}
 
 	/**

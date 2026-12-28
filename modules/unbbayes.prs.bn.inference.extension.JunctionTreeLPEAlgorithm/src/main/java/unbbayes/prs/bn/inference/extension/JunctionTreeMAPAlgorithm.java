@@ -45,6 +45,9 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	private boolean isToCalculateProbOfNonMPE = true;
 
 	private boolean firstInitialization;
+
+	/** True while the core propagates: it then calls {@link #reset()} itself, and still needs the nodes of uncertain findings. */
+	private boolean isPropagating = false;
 	
 	private boolean ignoreEvidenceUnselectedNodes = false;
 
@@ -94,8 +97,17 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				}
 			}
 		}
-		super.propagate();
+		isPropagating = true;
+		try {
+			super.propagate();
+		} finally {
+			isPropagating = false;
+		}
 		this.updateMarginals(this.getNetwork());
+		IJunctionTree tree = getJunctionTree();
+		if (tree instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) tree).isEvidenceImpossible()) {
+			return; // there is no explanation to mark; checkEvidence() tells the caller, as for other algorithms (#4239)
+		}
 		this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
 	}
 	
@@ -103,6 +115,9 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	
 	@Override
 	public void reset() {
+		if (!isPropagating) {
+			clearVirtualNodes(); // an uncertain finding is a node of its own, which would stay in the tables (#4285)
+		}
 		resetEvidences(getNet());
 		try {
 			getJunctionTree().initBeliefs();

@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -43,6 +45,14 @@ class NetworkServiceTest {
 
 	private static JSONObject json(String text) {
 		return new JSONObject(text);
+	}
+
+	private static void awaitQuietly(CountDownLatch latch) {
+		try {
+			latch.await(30, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private static OpResult await(CompletableFuture<OpResult> future) throws Exception {
@@ -100,6 +110,45 @@ class NetworkServiceTest {
 		assertEquals(0.38, posteriors(query).getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-4);
 		assertEquals(4, service.version(id));
 		assertEquals(4, log.read(id, 0).size());
+	}
+
+	/**
+	 * Class mode (#3888): an edit is checked when it arrives and runs a little later. One that the switch overtakes is
+	 * refused, and made when it is sent again after the switch is off; the listeners are told in the edits' order.
+	 */
+	@Test
+	void anEditOnItsWayIsRefusedOnceOnlyTheOwnerMayEdit() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		UUID owner = UUID.randomUUID();
+		String id = service.create("", Ownership.ofUser(owner));
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Class\"}"));
+		List<String> order = Collections.synchronizedList(new ArrayList<>());
+		service.addListener(op -> order.add(op.author()));
+		service.addEditingListener((network, onlyOwner) -> order.add(network.equals(id) + " " + onlyOwner));
+		String ana = Ownership.authorOf(owner);
+		Op late = new Op("link:b", "b2", 0, "add_node", json("{\"name\":\"B2\",\"states\":[\"x\",\"y\"]}"));
+
+		CountDownLatch go = new CountDownLatch(1);
+		service.runOnExecutor(id, () -> awaitQuietly(go));
+		CompletableFuture<OpResult> before = service.submit(id, new Op("link:b", "b1", 0, "add_node", json("{\"name\":\"B1\",\"states\":[\"x\",\"y\"]}")));
+		CompletableFuture<OpResult> on = service.setOnlyOwnerEdits(id, true);
+		CompletableFuture<OpResult> after = service.submit(id, late);
+		CompletableFuture<OpResult> owners = service.submit(id, new Op(ana, "a1", 0, "add_node", json("{\"name\":\"A1\",\"states\":[\"x\",\"y\"]}")));
+		CompletableFuture<OpResult> operators = service.submit(id, new Op(Ownership.OPERATOR, "o1", 0, "add_node", json("{\"name\":\"O1\",\"states\":[\"x\",\"y\"]}")));
+		go.countDown();
+		assertAccepted(await(before));
+		assertAccepted(await(on));
+		assertEquals(NetworkService.FORBIDDEN_ROLE, await(after).code());
+		assertAccepted(await(owners));
+		assertAccepted(await(operators));
+		assertAccepted(read(service, id, "describe_network", null)); // reading is for all
+		service.close(id);
+		assertEquals(NetworkService.FORBIDDEN_ROLE, await(service.submit(id, late)).code(), "known again after it was unloaded");
+
+		assertAccepted(await(service.setOnlyOwnerEdits(id, false)));
+		assertAccepted(await(service.submit(id, late)));
+		assertEquals(List.of("link:b", "true true", ana, Ownership.OPERATOR, "true false", "link:b"), order);
+		assertEquals(NetworkService.UNKNOWN_NETWORK, await(service.setOnlyOwnerEdits(service.create(), true)).code(), "no account owns it");
 	}
 
 	/** rename_network (#1262) is an edit: it gets a version in the log, and a new service on the same log shows the new name. */
@@ -476,6 +525,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public List<OpRecord> findByIds(String networkId, java.util.Collection<String> clientOpIds) {
+				return store.findByIds(networkId, clientOpIds);
+			}
+
+			@Override
 			public long latestVersion(String networkId) {
 				return store.latestVersion(networkId);
 			}
@@ -538,6 +592,16 @@ class NetworkServiceTest {
 			@Override
 			public List<String> deletedBefore(java.time.Instant cutoff) {
 				return store.deletedBefore(cutoff);
+			}
+
+			@Override
+			public boolean isOnlyOwnerEdits(String networkId) {
+				return store.isOnlyOwnerEdits(networkId);
+			}
+
+			@Override
+			public boolean setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+				return store.setOnlyOwnerEdits(networkId, onlyOwner);
 			}
 
 			@Override

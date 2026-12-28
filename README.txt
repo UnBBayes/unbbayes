@@ -67,6 +67,9 @@ from main, when a Core release was tagged after the cut (#3170).
 That check reads each plug-in's released number from its pom at the tag, so the poms must say what versions.txt
 says, -SNAPSHOT or -rc1 aside. CI checks this on every change (#2874):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
+On a release of the core, set <unbbayes.core.version> by hand to that core in each module that has it: set_versions.py
+doesn't write it, and Maven doesn't notice a wrong one, because the release profile replaces it. CI checks it (#4169):
+python3 tools/release/set_versions.py tools/release/versions.txt --check-core-version --target release/<version>
 2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
@@ -105,10 +108,13 @@ c) Zip the remain files again (without the '-dist' part).
 checklist in docs/developer/docs-on-release.md; nothing is deployed with Maven. (Steps 7 to 10 were about the old
 SourceForge site.)
 
--> AFTER THE RELEASE (merge back and open the next version)
-11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
-publishing, merge that branch into main with a plain "git merge" (not cherry-picks), so the tag's history is on main.
-Take main's side of the poms and application.properties, and of the plug-in descriptors that belong to other plug-ins.
+-> AFTER THE RELEASE (bring the release's pages to main and open the next version)
+11. The release is tagged on a release branch (release/<version>), and that branch is not merged back into main. After
+the tag nothing more goes into it: the upload to Maven Central (step 13 on) needs the tag to be the tip of the branch.
+Main gets what it lacks in pull requests: each fix by itself, the final release notes before the tag (steps 2a and 2e),
+and right after publishing the release's pages. These are what's new and its pictures (docs/project/whats-new,
+docs/pt/novidades, docs/assets/whats-new), their lines in mkdocs.yml, and tools/release/announce. Without them, the
+next docs release cut from main takes the pages offline. Take the files from the tag only if main didn't change them since the cut.
 12. Open the next version on main: in tools/release/versions.txt set the core to the next version (4.49.0 for the
 first release with a feature, the next patch, 4.48.86, for fixes only) and every plug-in to its released number with the PATCH
 raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the release 1.14.10), then run

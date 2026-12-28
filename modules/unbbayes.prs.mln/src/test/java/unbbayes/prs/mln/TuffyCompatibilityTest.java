@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import tuffy.db.SQLMan;
+import tuffy.util.Config;
 
 /**
  * Issue #652: Tuffy's {@code random} aggregate used {@code array_append(anyarray, anyelement)}, which PostgreSQL 14
@@ -34,6 +35,16 @@ public class TuffyCompatibilityTest {
 		String once = SQLMan.sqlRandomAgg;
 		TuffyCompatibility.install();
 		assertEquals(once, SQLMan.sqlRandomAgg);
+	}
+
+	/** Each run starts with Tuffy throwing its errors, not ending the process, also after a run that left it silent (#654). */
+	@Test
+	public void eachRunReportsItsErrors() {
+		Config.throw_exception_when_dying = false;
+		Config.exiting_mode = true; // as after a run
+		TuffyCompatibility.startRun();
+		assertTrue(Config.throw_exception_when_dying);
+		assertFalse(Config.exiting_mode);
 	}
 
 	/** The rewrite changes only the state function, and leaves other SQL alone. */

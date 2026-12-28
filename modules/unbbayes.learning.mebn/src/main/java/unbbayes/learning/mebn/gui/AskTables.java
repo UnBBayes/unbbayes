@@ -127,6 +127,8 @@ final class AskTables {
 	final int minSupport;
 	/** The columns of years, whose numbers have no separator. */
 	private final Set<String> years = new HashSet<String>();
+	/** The learned columns that are part of a key or a link: the links stay as they are in the tables when such a value changes (#3315). */
+	private final Set<String> parts = new HashSet<String>();
 	/** The rows that check-data left out, by their table and their key. */
 	private final Map<String, Map<String, LeftOut>> leftOut = new HashMap<String, Map<String, LeftOut>>();
 
@@ -155,6 +157,18 @@ final class AskTables {
 				}
 			}
 		}
+		File check = new File(folder.data().getParentFile(), "check.json");
+		if (check.isFile()) {
+			try {
+				for (JSONObject c : TablesCheck.objects(read(check).optJSONArray("columns"))) {
+					if (TablesCheck.isPart(c)) {
+						parts.add(TablesCheck.nameOf(c));
+					}
+				}
+			} catch (JSONException e) {
+				parts.clear(); // damaged: only a note is lost
+			}
+		}
 		readLeftOut(folder.leftOut());
 	}
 
@@ -164,6 +178,11 @@ final class AskTables {
 
 	boolean isYears(String column) {
 		return years.contains(column);
+	}
+
+	/** @return whether a column is part of a key or a link */
+	boolean isPart(String column) {
+		return parts.contains(column);
 	}
 
 	/** @return why check-data left the row with this key out, or null when it didn't */

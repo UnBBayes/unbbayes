@@ -22,8 +22,10 @@ final class ReviewModel {
 	/** One path from a child to its parent: an arc of the report, and its place in the child's table. */
 	static final class Way {
 		final HeldOutResults.Arc facts;
-		/** Whether the arc looks at many rows, and asks if at least one has the value {@link #state}. Otherwise it reads the one row at its end. */
+		/** Whether the arc looks at many rows, and asks if at least one has the value {@link #state}. */
 		final boolean atLeastOne;
+		/** Whether it looks at many rows, and takes their most common value (#3684). With neither, it reads the one row at its end. */
+		final boolean mostCommon;
 		final int state;
 		/** Which of the parents of the child's table it is. */
 		final int place;
@@ -33,7 +35,8 @@ final class ReviewModel {
 			this.place = place;
 			JSONArray how = feature.getJSONArray("agg");
 			atLeastOne = "ANY".equals(how.getString(0));
-			if (!atLeastOne && !"VALUE".equals(how.getString(0))) {
+			mostCommon = "MODE".equals(how.getString(0));
+			if (!atLeastOne && !mostCommon && !"VALUE".equals(how.getString(0))) {
 				throw new JSONException("an arc that this version doesn't know: " + how);
 			}
 			state = atLeastOne ? how.getInt(1) : -1;
@@ -88,11 +91,21 @@ final class ReviewModel {
 			}
 			return false;
 		}
+
+		boolean mostCommon() {
+			for (Way w : ways) {
+				if (w.mostCommon) {
+					return true;
+				}
+			}
+			return false;
+		}
 	}
 
 	/** One line of a column's table. */
 	static final class Row {
-		/** For each parent, which of its values: a state, or for a path to many rows 0 for <i>none</i> and 1 for <i>at least one</i>. */
+		/** For each parent, which of its values: a state, which can be the most common one of many rows, with one more for <i>no row</i>; or 0 for <i>none</i>
+		 * and 1 for <i>at least one</i>. */
 		final int[] of;
 		final long cases;
 		/** Fewer cases than the program's limit. */
@@ -245,7 +258,7 @@ final class ReviewModel {
 			JSONObject f = features.getJSONObject(i);
 			Way way = new Way(arc(f.getString("attr"), links(f.getJSONArray("path")), column), f, i);
 			table.parents.add(way);
-			size *= sizes[i] = way.atLeastOne ? 2 : states(way.facts.parent).names.size();
+			size *= sizes[i] = way.atLeastOne ? 2 : states(way.facts.parent).names.size() + (way.mostCommon ? 1 : 0);
 		}
 		if (size != rows.length()) {
 			throw new JSONException("the table of " + column + " has " + rows.length() + " lines, not " + size);

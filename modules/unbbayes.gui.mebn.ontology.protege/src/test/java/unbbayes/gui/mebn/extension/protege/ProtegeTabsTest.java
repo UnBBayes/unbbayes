@@ -18,8 +18,11 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -34,8 +37,11 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.semanticweb.owlapi.model.AddAxiom;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLDataFactory;
+import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
 
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorPanel;
@@ -168,6 +174,44 @@ public class ProtegeTabsTest {
 		assertFalse(model.hasUnsavedChanges());
 	}
 
+	/** An individual that the user adds, or a value of one, was lost at closing without a question (#3842). */
+	@Test
+	public void anIndividualOfTheUserIsUnsavedAndAFindingIsNot() {
+		OWLOntologyManager manager = ontology().getOWLOntologyManager();
+		OWLDataFactory factory = manager.getOWLDataFactory();
+		OWLNamedIndividual mine = factory.getOWLNamedIndividual(IRI.create("http://example.org/a#Mine"));
+		Set<OWLAxiom> before = new HashSet<OWLAxiom>(ontology().getAxioms());
+		try {
+			model.startTrackingChanges();
+			for (OWLAxiom axiom : new OWLAxiom[] {factory.getOWLDeclarationAxiom(mine), factory.getOWLClassAssertionAxiom(factory.getOWLThing(), mine),
+					factory.getOWLDataPropertyAssertionAxiom(factory.getOWLDataProperty(IRI.create("http://example.org/a#length")), mine, 3)}) {
+				assertFalse(model.hasUnsavedChanges());
+				manager.addAxiom(ontology(), axiom);
+				assertTrue(axiom.toString(), model.hasUnsavedChanges());
+				manager.removeAxiom(ontology(), axiom);
+			}
+
+			OWLAxiom finding = factory.getOWLClassAssertionAxiom(factory.getOWLThing(), mine);
+			IRIAwareMultiEntityBayesianNetwork.noteKnowledgeBaseAxioms(model, ontology(), Collections.singleton(finding));
+			manager.addAxiom(ontology(), finding);
+			assertFalse("the knowledge base wrote it", model.hasUnsavedChanges());
+
+			OWLAxiom own = ontology().getAxioms().stream().filter(one -> !one.getIndividualsInSignature().isEmpty() && !one.equals(finding)).findFirst().get();
+			IRIAwareMultiEntityBayesianNetwork.noteKnowledgeBaseAxioms(model, ontology(), Collections.singleton(own));
+			assertFalse(model.hasUnsavedChanges());
+			manager.removeAxiom(ontology(), own);
+			assertTrue("it was there before the knowledge base wrote it again", model.hasUnsavedChanges());
+		} finally {
+			for (OWLAxiom axiom : new HashSet<OWLAxiom>(ontology().getAxioms())) {
+				if (!before.contains(axiom)) {
+					manager.removeAxiom(ontology(), axiom);
+				}
+			}
+			manager.addAxioms(ontology(), before);
+		}
+		assertFalse("as it was", model.hasUnsavedChanges());
+	}
+
 	private static File ontology(File folder, String name) throws Exception {
 		File file = new File(folder, name + ".owl");
 		file.deleteOnExit();
@@ -186,6 +230,7 @@ public class ProtegeTabsTest {
 	private static MultiEntityBayesianNetwork savedAndOpened(File file, MultiEntityBayesianNetwork saved) throws Exception {
 		file.deleteOnExit();
 		Protege41CompatiblePROWL2IO.newInstance().saveMebn(file, saved);
+		saved.markSaved(); // as UbfIO2's save does: the model's own individuals were written again
 		return Protege41CompatiblePROWL2IO.newInstance().loadMebn(file);
 	}
 

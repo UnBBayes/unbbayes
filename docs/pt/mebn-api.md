@@ -176,7 +176,7 @@ inofensivas. Para tirar as linhas do carregador da saída padrão, acrescente
 
 ```text title="Output"
 Loaded 16 entities and 36 findings.
-Situation 1, an SSBN of 38 nodes:
+Situation 1, an SSBN of 42 nodes:
   DangerToSelf__ST0_T0   Hi      13.75 %
   DangerToSelf__ST0_T0   Low      4.76 %
   DangerToSelf__ST0_T0   Medium   7.05 %
@@ -212,7 +212,8 @@ With StarshipClass(ST3) = Freighter:
   HarmPotential__st4_T0  true    90.81 %
 ```
 
-São as probabilidades dos passos 3 e 4 do [tutorial com o editor](mebn.md), com todos os estados.
+São as probabilidades dos passos 3 e 4 do [tutorial com o editor](mebn.md), com todos os estados. Dois dos 42 nós são nós auxiliares,
+que dizem em que zona a nave ST0 conta. A janela não os mostra, e `ssbn.getHelperNodes()` os lista.
 
 !!! note "74,51 % ou 74,58 % em vez de 74,43 %?"
     Você tem uma versão anterior do MEBN: a 1.23.3 responde 74,51 %, e a 1.23.2 e as mais antigas respondem 74,58 %. O
@@ -514,7 +515,7 @@ OR(a), Gibbs warns: no
   OR__a = Yes                  Gibbs  87.62 %   exact  87.50 %
   Parent__A = Yes              Gibbs  50.00 %   exact  50.00 %
 DangerToSelf(ST0, T0), Gibbs warns: no
-  DangerToSelf__ST0_T0 = Un    Gibbs  74.62 %   exact  74.43 %
+  DangerToSelf__ST0_T0 = Un    Gibbs  74.45 %   exact  74.43 %
 ```
 
 São os números da tabela da [seção 6](mebn.md#6-outro-algoritmo-de-ssbn-amostragem-de-gibbs).

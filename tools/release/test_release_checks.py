@@ -169,7 +169,7 @@ class ReleaseChecksTest(unittest.TestCase):
         for _, out in results:
             self.assertIn(f"Release checks from main at {self.git('rev-parse', 'main')}\n", out)
             self.assertIn("no fragments in this tree", out)
-        self.assertIn("all 5 passed", results[0][1])
+        self.assertIn("all 6 passed", results[0][1])
         self.assertIn("all 3 passed", results[1][1])
         # its tag, too
         self.git("tag", "mcp-v1.3.0", "release/mcp-1.3.0")
@@ -204,6 +204,21 @@ class ReleaseChecksTest(unittest.TestCase):
         self.assertEqual((1, 1), (code, pr_code))
         self.assertIn("release checks (tree): failed: notes, poms, frozen notes, shipped notes\n", tree)
         self.assertIn("release checks (pull-request): failed: version steps, frozen notes\n", pull_request)
+
+    def test_a_module_built_with_another_core_fails_a_core_release(self):
+        # #4168: Maven's release profile replaces the property, so only this check sees it
+        self.core_4_51()
+        self.cut("release/4.51.0")
+        learning = pom(LEARNING, "0.1.0").replace("</project>", "<properties><unbbayes.core.version>{}</unbbayes.core.version>"
+                                                                "</properties></project>")
+        for core, expected in (("4.51.0-SNAPSHOT", 1), ("4.50.0", 1), ("4.51.0", 0)):
+            self.write("modules/learning/pom.xml", learning.format(core))
+            self.commit(core)
+            code, out = self.both("release/4.51.0")[0]
+            self.assertEqual(expected, code, out)
+            if expected:
+                self.assertIn(f"modules/learning/pom.xml: unbbayes.core.version is {core}", out)
+                self.assertIn("failed: core version\n", out)
 
     def test_a_fragment_without_names_fails_on_a_release_too(self):
         self.cut("release/mcp-1.3.0")

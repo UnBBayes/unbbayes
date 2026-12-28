@@ -1,6 +1,7 @@
 // The sign-in dialog (docs/design/web-sign-in-ux.md §2).
 
 import type { Messages } from '../i18n';
+import { AcceptTerms } from '../privacy/AcceptTerms';
 import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
 import { useDialogKeys } from './useDialogKeys';
@@ -15,10 +16,12 @@ export interface SignInDialogProps {
   refresh: () => Promise<Account | null>;
   /** The address of this server's privacy notice; without one the user guide's section on privacy is linked. */
   privacyNotice?: string | null;
+  /** The address of this server's terms of use (#3863); without one the dialog says nothing about terms. */
+  termsOfUse?: string | null;
   onClose: () => void;
 }
 
-export function SignInDialog({ messages, account, reason, refresh, privacyNotice = null, onClose }: SignInDialogProps) {
+export function SignInDialog({ messages, account, reason, refresh, privacyNotice = null, termsOfUse = null, onClose }: SignInDialogProps) {
   const words = messages.account;
   // the first way in, or Close when there is none
   const { frame, onKeyDown } = useDialogKeys('form button', onClose);
@@ -62,6 +65,11 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
             <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
           </a>
         </p>
+        {termsOfUse && (
+          <p className="sign-in-privacy">
+            <AcceptTerms messages={messages} terms={termsOfUse} sentence={messages.privacy.acceptTerms} />
+          </p>
+        )}
         {reason.kind === 'limit' && reason.limit === 'networks' && (
           <a className="ub-button sign-in-networks" href={`${START_PAGE}#home-networks`} onClick={onClose}>
             {words.openMyNetworks}
