@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Likelihood weighting",
+    "pt": "Ponderação pela verossimilhança"
+  },
+  "sentence": {
+    "en": "Approximate beliefs, best when the evidence is not rare.",
+    "pt": "Crenças aproximadas, melhor quando a evidência não é rara."
+  },
+  "goodFor": {
+    "en": [
+      "Your network is too large for exact answers, and what you observed is nothing unusual. This way of calculating draws random cases that agree with it.",
+      "The more cases you ask for, the closer the numbers come to the exact ones."
+    ],
+    "pt": [
+      "Sua rede é grande demais para respostas exatas, e o que você observou não é nada incomum. Esta forma de calcular sorteia casos que concordam com isso.",
+      "Quanto mais casos você pede, mais os números se aproximam dos exatos."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "The numbers come from random samples, so they change a little each time.",
+      "pt": "Os números vêm de amostras aleatórias e por isso mudam um pouco a cada vez."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Likelihood weighting",
+      "pt": "Ponderação pela verossimilhança"
+    },
+    "place": {
+      "en": "in a network's window, under More, then Options and Calculation",
+      "pt": "na janela de uma rede, em Mais, depois Opções e Cálculo"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/approximate-inference.md#2-likelihood-weighting",
+    "pt": "docs/pt/inferencia-aproximada.md#2-ponderação-pela-verossimilhança"
+  }
+}
