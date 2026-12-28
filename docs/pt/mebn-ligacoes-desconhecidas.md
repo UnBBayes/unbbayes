@@ -72,9 +72,37 @@ Isso acontece se:
 
 - **a rede ficaria grande demais,** porque muitos voos não têm destino conhecido ou há muitos aeroportos;
 - **o script usa o valor de um número** de um voo desses, como em uma soma de pesos;
-- **a procura está dentro de *para todo* ou *existe*.**
+- **a procura está dentro de *para todo* ou *existe*;**
+- **o script pergunta sobre duas coisas ao mesmo tempo, como um voo e sua tripulação,** de um dos modos que a próxima seção lista.
 
 **O que é grande demais depende da memória** que o Java pode usar. A mesma pergunta pode ter o aviso em um computador pequeno e uma resposta completa em um maior.
+
+### Um voo e sua tripulação
+
+*A partir do MEBN 2.0.* Uma tabela pode perguntar sobre duas coisas que uma ligação conecta: há um voo carregado cuja tripulação é experiente? Se ninguém sabe
+qual é a tripulação, o MEBN tenta cada tripulação possível para cada voo, com a sua probabilidade. Com a condição `c = Team(f)`, estes funcionam:
+
+```text
+any { f, c : Loaded(f) and Senior(c) }
+any { f : Loaded(f) and any { c : Senior(c) } }
+count { c : Senior(c) } >= 2
+```
+
+Se `Team(f)` é desconhecida, estes recebem a mensagem de que entidades ficaram de fora:
+
+| O script | O que ajuda |
+|---|---|
+| tem a tripulação por fora e o voo por dentro: `any { c : Senior(c) and any { f : Loaded(f) } }` | Para `any`, escreva o voo primeiro, como acima |
+| conta as tripulações que têm algo em comum: `count { c : any { f : Loaded(f) } }` | Informe as tripulações como evidência |
+| compara a tripulação em um conjunto com o voo: `any { f, c : Loaded(f) and c = C1 }` | Informe as tripulações como evidência |
+| usa o valor de um número: `mean { f, c : Hours(c) }` | Informe as tripulações como evidência |
+| pergunta sobre dois voos com a mesma tripulação | Informe as tripulações como evidência |
+
+Um conjunto só de tripulações pode compará-las: `any { c : c = C1 and Senior(c) }` funciona.
+
+**Perguntar as duas coisas em um script precisa de mais memória.** Se um script pergunta sobre voo e tripulação juntos e também só sobre as tripulações, ou usa
+`parent_count`, cabem menos voos. No nosso teste, sem ninguém saber nenhum aeroporto nem tripulação, 3 voos funcionaram com 2 GB de memória e 4 com 3 GB. Sem a
+segunda pergunta, 7 voos funcionaram com 2 GB. O teste tinha dois aeroportos e tantas tripulações quanto voos.
 
 ## Outras condições que ninguém observou
 

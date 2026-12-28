@@ -72,9 +72,37 @@ This happens if:
 
 - **the network would be too large,** because many flights have no known destination or there are many airports;
 - **the script uses the value of a number** that belongs to such a flight, as in a sum of weights;
-- **the search is inside *for all* or *exists*.**
+- **the search is inside *for all* or *exists*;**
+- **the script asks about two things at once, such as a flight and its crew,** in one of the ways that the next section lists.
 
 **How much is too large depends on the memory** that Java may use. The same question can have the warning on a small computer and a complete answer on a larger one.
+
+### A flight and its crew
+
+*From MEBN 2.0.* A table can ask about two things that a link connects: is there a flight that is loaded and whose crew is senior? If nobody knows who the
+crew is, MEBN tries each possible crew for each flight, with its probability. With the condition `c = Team(f)`, these work:
+
+```text
+any { f, c : Loaded(f) and Senior(c) }
+any { f : Loaded(f) and any { c : Senior(c) } }
+count { c : Senior(c) } >= 2
+```
+
+If `Team(f)` is unknown, these get the message that entities were left out:
+
+| The script | What helps |
+|---|---|
+| has the crew outside and the flight inside: `any { c : Senior(c) and any { f : Loaded(f) } }` | For `any`, write the flight first, as above |
+| counts the crews that share something: `count { c : any { f : Loaded(f) } }` | Enter the crews as findings |
+| compares the crew in a set with the flight: `any { f, c : Loaded(f) and c = C1 }` | Enter the crews as findings |
+| uses the value of a number: `mean { f, c : Hours(c) }` | Enter the crews as findings |
+| asks about two flights with the same crew | Enter the crews as findings |
+
+A set about the crews alone may compare them: `any { c : c = C1 and Senior(c) }` works.
+
+**Asking about both in one script needs more memory.** If a script asks about flight and crew together and also about the crews alone, or uses `parent_count`,
+fewer flights fit. In our test, with nobody knowing any airport or crew, 3 flights worked with 2 GB of memory and 4 with 3 GB. Without the second question,
+7 flights worked with 2 GB. The test had two airports and as many crews as flights.
 
 ## Other conditions that nobody observed
 
