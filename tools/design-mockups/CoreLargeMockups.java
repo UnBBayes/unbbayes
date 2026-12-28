@@ -806,7 +806,7 @@ final class CoreLargeMockups {
 
 	static JComponent fileMenu() {
 		JComponent back = CoreMockups.app(1, CoreMockups.document(0, null, CoreMockups.nodesSide("D"), CoreMockups.modelCanvas("D", null), CoreMockups.nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%");
-		JComponent file = popup(250, t("New network", "Nova rede"), "⌘N", t("New from a plug-in", "Nova de um plug-in"), "›", t("Open…", "Abrir…"), "⌘O", t("Open example…", "Abrir exemplo…"), "", t("Open from gallery…", "Abrir da galeria…"), "", t("Get all gallery models…", "Baixar todos da galeria…"), "", t("Open recent", "Abrir recente"), "›", "-", "", t("Save", "Salvar"), "⌘S", t("Save as…", "Salvar como…"), "",
+		JComponent file = popup(250, t("New network", "Nova rede"), "⌘N", t("New from a plug-in", "Nova de um plug-in"), "›", t("Open…", "Abrir…"), "⌘O", t("Open example…", "Abrir exemplo…"), "", t("Open from gallery…", "Abrir da galeria…"), "", t("Get all gallery models…", "Baixar todos os modelos da galeria…"), "", t("Open recent", "Abrir recente"), "›", "-", "", t("Save", "Salvar"), "⌘S", t("Save as…", "Salvar como…"), "⇧⌘S",
 				"-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Exit", "Sair"), "");
 		JComponent more = popup(270, t("Test its accuracy…", "Testar a acurácia…"), "", t("Groups of nodes…", "Grupos de nós…"), "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("Canvas size…", "Tamanho da área…"), "", t("Open a copy", "Abrir uma cópia"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
 		return over(back, file, 4, 24, more, W - 372, 132);

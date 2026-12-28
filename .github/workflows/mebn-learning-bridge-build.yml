@@ -20,9 +20,8 @@ permissions:
 env:
   UV_VERSION: '0.13.12'
   UV_LOCKED: '1'
-  # The released core the jar is built on. The jar's MEBN plug-in comes from its own release (MEBN_PLUGIN_VERSION in build_bridge.py, #2712);
-  # the plug-in zip is compiled against the release of the oldest MEBN it accepts, 1.24.0 (MEBN_MINIMUM_VERSION in build_plugin_zip.py). Same as unbbayes.core.release in modules/unbbayes.learning.mebn/pom.xml.
-  CORE_RELEASE: '4.50.0'
+  # The released core that the jar is built on is unbbayes.core.release in modules/unbbayes.learning.mebn/pom.xml (step "Core"). The jar's MEBN plug-in comes from its own release (MEBN_PLUGIN_VERSION in build_bridge.py, #2712);
+  # the plug-in zip is compiled against the release of the oldest MEBN it accepts, 1.24.0 (MEBN_MINIMUM_VERSION in build_plugin_zip.py).
 
 jobs:
   build:
@@ -55,10 +54,68 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # While main is on the way to a new major version, the pin is that core's SNAPSHOT: no released core takes the plug-in then (#1438).
+      # The check goes on with the core and the MEBN of this commit. The pin alone decides. A tag never builds on a SNAPSHOT.
+      - name: Core
+        id: core
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          core=$(../../tools/release/central/pom-version.sh ../../modules/unbbayes.learning.mebn/pom.xml unbbayes.core.release)
+          case "$core" in
+            '') echo "::error::no unbbayes.core.release in the module's pom.xml"; exit 1;;
+            *-SNAPSHOT)
+              [ "$REF_TYPE" != tag ] || { echo "::error::unbbayes.core.release is $core; a release builds on a released core"; exit 1; }
+              echo "::warning::built on core $core of this commit, not on a released core"
+              echo "snapshot=true" >> "$GITHUB_OUTPUT";;
+          esac
+          echo "release=$core" >> "$GITHUB_OUTPUT"
+
+      # The core refuses a MEBN that is made for another major version. As long as the released one is, the check takes the MEBN of this
+      # commit; the script compares the two numbers, so this ends by itself. On a tag it stops here and says which MEBN is missing (#1438).
+      - name: MEBN
+        id: mebn
+        env:
+          CORE_RELEASE: ${{ steps.core.outputs.release }}
+        run: |
+          take=$(python3 bridge/build_plugin_zip.py --which-mebn --core-release "$CORE_RELEASE" 2> "$RUNNER_TEMP/which-mebn.txt") \
+            || { echo "::error::$(tail -n 1 "$RUNNER_TEMP/which-mebn.txt")"; exit 1; }
+          why=$(tail -n 1 "$RUNNER_TEMP/which-mebn.txt")
+          case "$take" in
+            commit) echo "::warning::takes the MEBN of this commit, not a released one: $why";;
+            release) echo "takes the released MEBN: $why";;
+            *) echo "::error::--which-mebn said '$take'"; exit 1;;
+          esac
+          echo "take=$take" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v6
+        if: steps.mebn.outputs.take != 'commit'
         with:
           distribution: temurin
           java-version: '21'
+
+      - uses: ./.github/actions/maven-setup
+        if: steps.mebn.outputs.take == 'commit'
+        with:
+          java-version: '21'
+          scope: modules
+
+      # MEBN is compiled with the core of this commit, whatever its own pin says: a release candidate isn't on Maven Central.
+      - name: Build the core and MEBN of this commit
+        id: local
+        if: steps.mebn.outputs.take == 'commit'
+        working-directory: .
+        env:
+          SNAPSHOT: ${{ steps.core.outputs.snapshot }}
+        run: |
+          assembly=org.apache.maven.plugins:maven-assembly-plugin:single
+          mvn -B -q -DskipTests install "$assembly"
+          own=$(python3 tools/ci/own_core.py args)
+          mvn -B -q -DskipTests "$own" -f modules/pom.xml -pl unbbayes.prs.mebn -am install
+          mvn -B -q "$own" -f modules/unbbayes.prs.mebn/pom.xml "$assembly"
+          zips="--mebn-from-commit $(ls "$PWD"/modules/unbbayes.prs.mebn/target/unbbayes.prs.mebn-*-dist.zip)"
+          if [ "$SNAPSHOT" = true ]; then zips="$zips --core-zip $(ls "$PWD"/target/unbbayes-*-dist.zip)"; fi
+          echo "zips=$zips" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v7
         with:
@@ -74,10 +131,12 @@ jobs:
 
       - name: Build the bridge jar
         env:
+          CORE_RELEASE: ${{ steps.core.outputs.release }}
+          ZIPS: ${{ steps.local.outputs.zips }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
-          uv run python bridge/build_bridge.py --version "$VERSION" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
+          uv run python bridge/build_bridge.py --version "$VERSION" --core-release "$CORE_RELEASE" $ZIPS --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
 
       # the program itself, which the plug-in's Install takes from the release (#3017). Before the plug-in, which carries the addresses and
       # SHA-256 of this file and of the bridge jar. Then it is installed as Install does it, into folders of its own, and must start.
@@ -103,12 +162,14 @@ jobs:
       # On a tag, plugin.xml must give the release's version; on a pull request it builds whatever plugin.xml says.
       - name: Build the preview plug-in zip
         env:
+          CORE_RELEASE: ${{ steps.core.outputs.release }}
+          ZIPS: ${{ steps.local.outputs.zips }}
           VERSION: ${{ steps.version.outputs.version }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
           version_arg=()
           [ "$REF_TYPE" = tag ] && version_arg=(--version "$VERSION")
-          uv run python bridge/build_plugin_zip.py "${version_arg[@]}" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION" \
+          uv run python bridge/build_plugin_zip.py "${version_arg[@]}" --core-release "$CORE_RELEASE" $ZIPS --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION" \
             --program "$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn_learning-$VERSION-py3-none-any.whl" \
             --bridge "$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar"
 

@@ -106,6 +106,19 @@
         },
         "type": "object"
       },
+      "Editing": {
+        "description": "Who may edit a network now",
+        "properties": {
+          "onlyOwner": {
+            "description": "true: nobody but the owner, whatever a link or a role says; false: everybody as their link or role says",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onlyOwner"
+        ],
+        "type": "object"
+      },
       "LinkView": {
         "description": "A share link",
         "properties": {
@@ -161,6 +174,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "onlyOwnerEdits": {
+            "type": "boolean"
           },
           "restorableUntil": {
             "format": "date-time",
@@ -1210,6 +1226,88 @@
         ]
       }
     },
+    "/api/v1/networks/{id}/editing": {
+      "put": {
+        "description": "With onlyOwner true, nobody but the network's owner can change it, whatever their link or role says, their access tokens included; they read the current version only. Links and roles stay as they are, so with false everybody may do again what they could before. It counts at once in the editors that are open, and stays until it is switched back. Only the network's owner may, in the browser.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Editing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Editing"
+                }
+              }
+            },
+            "description": "As it is now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "onlyOwner is missing, or (code not_allowed) this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner, or an access token (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)"
+          }
+        },
+        "summary": "Switch editing off or on for everybody but the owner",
+        "tags": [
+          "Editing"
+        ]
+      }
+    },
     "/api/v1/networks/{id}/export": {
       "get": {
         "description": "The current version as .net (Hugin, the UnBBayes default), .net.gz (Hugin, gzipped), .xml (XMLBIF) or .dne (Netica). Evidence is not exported. The X-Network-Version header tells which version the file is.",
@@ -1570,7 +1668,7 @@
       },
       "patch": {
         "description": "Takes effect at once, in the editors they have open too. Only the network's owner may. Whoever still has a link for editors that works can edit with it, and join again as an editor: revoke that link too.",
-        "operationId": "change",
+        "operationId": "change_1",
         "parameters": [
           {
             "in": "path",
@@ -2147,6 +2245,10 @@
     {
       "description": "Create, import, read, export and query Bayesian networks",
       "name": "Networks"
+    },
+    {
+      "description": "Whether people other than the owner may edit a private network now",
+      "name": "Editing"
     },
     {
       "description": "Links that open a private network for whoever has them",

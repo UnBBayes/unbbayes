@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "supported",
+  "name": {
+    "en": "MEBN",
+    "pt": "MEBN"
+  },
+  "sentence": {
+    "en": "Models of many things and how they relate, in PR-OWL files.",
+    "pt": "Modelos de muitas coisas e das relações entre elas, em arquivos PR-OWL."
+  },
+  "goodFor": {
+    "en": [
+      "You want one model for any number of ships, patients or companies, and not a new network for each case. You describe once how such things influence each other.",
+      "Then you load what you know about the real ones and ask a question. UnBBayes builds the network for that question and calculates the answer."
+    ],
+    "pt": [
+      "Você quer um só modelo para qualquer número de navios, pacientes ou empresas, e não uma rede nova para cada caso. Você descreve uma vez como essas coisas influenciam umas às outras.",
+      "Depois, carrega o que sabe sobre as reais e faz uma pergunta. O UnBBayes monta a rede para essa pergunta e calcula a resposta."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "A condition over two variables, such as a flight and a crew, also counts pairs that don't belong together.",
+      "pt": "Uma condição sobre duas variáveis, como um voo e uma tripulação, conta também pares que não pertencem um ao outro.",
+      "upTo": "1.26.0"
+    },
+    {
+      "en": "If you save an answer with observed numbers as a network, enter all of its readings again there: with only some of them, the probabilities are wrong.",
+      "pt": "Se você salvar como rede uma resposta com números observados, informe nela todas as leituras de novo: com só algumas, as probabilidades ficam erradas.",
+      "upTo": "1.26.0"
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "MEBN",
+      "pt": "MEBN"
+    },
+    "place": {
+      "en": "in the File menu, under New from a plug-in",
+      "pt": "no menu Arquivo, em Novo de um plug-in"
+    }
+  },
+  "reads": [".ubf", ".owl", ".plm"],
+  "tutorial": {
+    "en": "docs/tutorials/mebn.md",
+    "pt": "docs/pt/mebn.md"
+  }
+}
