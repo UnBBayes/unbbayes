@@ -295,6 +295,59 @@ public class SearchedCombinationShapesTest extends NumberTestModel {
 	public void aParentWithBothVariables() throws Exception {
 		check(this::trained, "any { f, c : Loaded(f) and Trained(c, f) }", () -> pairs(true, (f, c) -> is("Loaded", f(f)) && is("Trained", c(c), f(f))) > 0, true);
 		check(this::trained, "count { c, f : Trained(c, f) } = 1", () -> pairs(true, (f, c) -> is("Trained", c(c), f(f))) == 1, true);
+		// the parent counts for a flight and a crew if they belong together, so these need no other helper
+		check(this::trained, "any { f, c : Trained(c, f) and c = C1 }", () -> pairs(true, (f, c) -> is("Trained", c(c), f(f)) && c == 0) > 0, true);
+		check(this::trained, "any { f, c : Loaded(f) and c = C1 }", () -> pairs(true, (f, c) -> is("Loaded", f(f)) && c == 0) > 0, true);
+		check(this::trained, "count { c : any { f : Loaded(f) and Trained(c, f) } } = 1", () -> {
+			int out = 0;
+			for (int c = 0; c < 2; c++) {
+				int crew = c;
+				out += pairs(true, (f, other) -> other == crew && is("Loaded", f(f)) && is("Trained", c(other), f(f))) > 0 ? 1 : 0;
+			}
+			return out == 1;
+		}, true);
+	}
+
+	private void routes(String script) throws Exception {
+		type("Airport", "A1", "A2");
+		type("Flight", "F1", "F2");
+		type("Crew", "C1", "C2");
+		type("Boss", "B1", "B2");
+		node("Goal_MFrag", "Flight", "Goal", "A", "Airport", "lpd2 { A1: 0.6, rest }", new double[] { .6, .4 }, "F1", "F2");
+		node("Team_MFrag", "Flight", "Team", "C", "Crew", "lpd2 { C1: 0.7, rest }", new double[] { .7, .3 }, "F1", "F2");
+		node("Head_MFrag", "Flight", "Head", "B", "Boss", "lpd2 { B1: 0.2, rest }", new double[] { .2, .8 }, "F1", "F2");
+		node("Senior_MFrag", "Crew", "Senior", "", null, "lpd2 { true: 0.4, rest }", new double[] { .6, .4 }, "C1", "C2");
+		mfrag("Knows_MFrag", "v:Crew", "w:Boss").bool("Knows", "v", "w").setTableFunction("lpd2 { true: 0.4, rest }");
+		for (int i = 0; i < 4; i++) {
+			unknown("Knows", "", new double[] { .6, .4 }, c(i / 2), "B" + (i % 2 + 1));
+		}
+		MFragOf busy = mfrag("Busy_MFrag", "a:Airport", "f:Flight", "c:Crew", "b:Boss");
+		busy.bool("Busy", "a").setTableFunction(script);
+		busy.input("Senior", "c");
+		busy.input("Knows", "c", "b");
+		busy.link("a", "Goal", "f");
+		busy.link("c", "Team", "f");
+		busy.link("b", "Head", "f");
+	}
+
+	/** Two flights with the same crew and boss are one pair. The example Licitacao has such a set. */
+	@Test
+	public void aSetWithoutTheFlightIfAParentHasBothOthers() throws Exception {
+		String[] conditions = { "any { c, b : Knows(c, b) }", "count { c, b : Knows(c, b) or Senior(c) } = 1", "count { b, c : Senior(c) } = 2" };
+		for (int i = 0; i < conditions.length; i++) {
+			int script = i;
+			check(this::routes, conditions[i], () -> {
+				java.util.Set<Integer> pairs = new java.util.HashSet<Integer>();
+				for (int f = 0; f < 2; f++) {
+					int crew = at("Team", f(f)), boss = at("Head", f(f));
+					boolean knows = is("Knows", c(crew), "B" + (boss + 1)), senior = is("Senior", c(crew));
+					if (at("Goal", f(f)) == 0 && (script == 0 ? knows : script == 1 ? knows || senior : senior)) {
+						pairs.add(2 * crew + boss);
+					}
+				}
+				return script == 0 ? !pairs.isEmpty() : pairs.size() == script;
+			}, true);
+		}
 	}
 
 	private void hours(String script) throws Exception {

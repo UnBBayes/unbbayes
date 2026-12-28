@@ -125,10 +125,16 @@ final class SearchedSets {
 				known.add(variables);
 			} else if (variables.size() > 1) {
 				leads = leads(set, variables, named, searched, node, before);
-				if (leads == null) {
-					return false;
+				if (leads != null) {
+					together.put(variables, leads);
+				} else {
+					ResidentNode shows = showing(variables, node);
+					if (shows == null) {
+						return false;
+					}
+					known.add(variables);
+					readAlone.add(nameOf(shows));
 				}
-				together.put(variables, leads);
 			}
 			if (leads == null) {
 				set.reads.forEach(each -> readAlone.add(each.parent));
@@ -186,6 +192,12 @@ final class SearchedSets {
 	/** @return whether a parent has the variable, and no other ones than those of the set and the node's own */
 	private boolean isShown(OrdinaryVariable variable, Set<OrdinaryVariable> set) {
 		return parents.values().stream().anyMatch(names -> names.stream().anyMatch(each -> each.contains(variable) && set.containsAll(others(each))));
+	}
+
+	/** @return a parent with all variables of the set. If it counts for some entities, then these belong together; null if there is no such parent */
+	private ResidentNode showing(Set<OrdinaryVariable> set, ResidentNode node) {
+		return parents.entrySet().stream().filter(each -> each.getKey() != node && each.getValue().stream().anyMatch(names -> others(names).equals(set)))
+				.map(Map.Entry::getKey).findFirst().orElse(null);
 	}
 
 	/**

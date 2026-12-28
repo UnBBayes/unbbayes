@@ -98,7 +98,8 @@ If `Team(f)` is unknown, these get the message that entities were left out:
 | uses the value of a number: `mean { f, c : Hours(c) }` | Enter the crews as findings |
 | asks about two flights with the same crew | Enter the crews as findings |
 
-A set about the crews alone may compare them: `any { c : c = C1 and Senior(c) }` works.
+A set about the crews alone may compare them: `any { c : c = C1 and Senior(c) }` works. And if the table has a parent with both, such as `Trained(c, f)`, all of
+these scripts work, except those with the value of a number.
 
 **Asking about both in one script needs more memory.** If a script asks about flight and crew together and also about the crews alone, or uses `parent_count`,
 fewer flights fit. In our test, with nobody knowing any airport or crew, 3 flights worked with 2 GB of memory and 4 with 3 GB. Without the second question,
