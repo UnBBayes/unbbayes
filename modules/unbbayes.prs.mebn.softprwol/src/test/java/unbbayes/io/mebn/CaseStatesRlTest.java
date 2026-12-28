@@ -120,4 +120,27 @@ public class CaseStatesRlTest {
 		assertEquals(ReadingWarnings.STATE_LOST, warning.getCode());
 		assertTrue(warning.getMessage(), warning.getMessage().contains(" Gone ") && warning.getMessage().contains(" Node0 "));
 	}
+
+	/** The file of a decision model marks its utility node with "utility", which is no lost state. The examples of MEDG aren't RL, so the mark is put into a file. */
+	@Test
+	public void theMarkOfAUtilityNodeIsNoLostState() throws Exception {
+		File file = new File(folder.getRoot(), "Utility.ubf");
+		io.save(file, model(new String[] {"High", "Other1"}));
+		Path owl = new File(folder.getRoot(), "Utility.owl").toPath();
+		String text = new String(Files.readAllBytes(owl), StandardCharsets.UTF_8);
+		String marked = text.replaceAll(">[^<>]*#Other1</", ">http://www.pr-owl.org/pr-owl2-decision.owl#utility</");
+		assertTrue(text, marked.contains("decision.owl#utility</"));
+		Files.write(owl, marked.getBytes(StandardCharsets.UTF_8));
+		assertEquals("[High]", states((MultiEntityBayesianNetwork) io.load(file)).get("Node0").toString());
+		assertEquals("[]", io.getLoadWarnings().toString());
+	}
+
+	/** A state that the author named "utility" is a state like any other. */
+	@Test
+	public void aLostStateNamedUtilityIsNamed() {
+		ReadingWarnings warnings = new ReadingWarnings();
+		warnings.addLostState(new ResidentNode("Node0", new MFrag("Ship_MFrag", new MultiEntityBayesianNetwork("Ships"))), "http://www.example.org/My.owl#utility");
+		assertEquals(1, warnings.getAll().size());
+		assertEquals(ReadingWarnings.STATE_LOST, warnings.getAll().get(0).getCode());
+	}
 }

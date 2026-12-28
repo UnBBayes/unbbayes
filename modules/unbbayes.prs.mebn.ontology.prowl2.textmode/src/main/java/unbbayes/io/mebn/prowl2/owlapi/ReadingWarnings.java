@@ -57,8 +57,17 @@ public final class ReadingWarnings {
 		warnings.add(warning);
 	}
 
-	/** @param state the IRI of the state in the file; the user sees its name only */
+	/**
+	 * Nothing is said about the mark of a utility node: no state is lost there, and {@link #DECISION_NODES} explains such a model.
+	 *
+	 * @param state the IRI of the state in the file; the user sees its name only
+	 */
 	public void addLostState(INode node, String state) {
+		for (String ontology : IPROWL2ModelUser.DECISION_NAMESPACEURIS) {
+			if (state.equals(ontology + "#" + IPROWL2ModelUser.UTILITY_MARK)) {
+				return;
+			}
+		}
 		add(STATE_LOST, state.substring(state.lastIndexOf('#') + 1), node.getName());
 	}
 

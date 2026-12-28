@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -119,5 +120,33 @@ public class CaseStates2Test {
 		LoadWarning warning = io.getLoadWarnings().get(0);
 		assertEquals(ReadingWarnings.STATE_LOST, warning.getCode());
 		assertTrue(warning.getMessage(), warning.getMessage().contains(" Gone ") && warning.getMessage().contains(" Node0 "));
+	}
+
+	/** The file of a decision model marks its utility node with "utility". That is no lost state, and another message explains the model. */
+	@Test
+	public void theMarkOfAUtilityNodeIsNoLostState() throws Exception {
+		File example = new File("../unbbayes.prs.medg/release-examples/fisher/fisher.ubf");
+		File file = new File(folder.getRoot(), "fisher.ubf");
+		Files.copy(example.toPath(), file.toPath());
+		String text = new String(Files.readAllBytes(new File(example.getParentFile(), "fisher.owl").toPath()), StandardCharsets.UTF_8);
+		assertTrue(text.contains("pr-owl-decision.owl#utility</"));
+		// without this import the test needs no network
+		String alone = text.replace("<Import>http://www.pr-owl.org/pr-owl-decision.owl</Import>", "");
+		Files.write(new File(folder.getRoot(), "fisher.owl").toPath(), alone.getBytes(StandardCharsets.UTF_8));
+		io.load(file);
+		List<String> codes = new ArrayList<String>();
+		for (LoadWarning warning : io.getLoadWarnings()) {
+			codes.add(warning.getCode());
+		}
+		assertEquals(Collections.singletonList(ReadingWarnings.DECISION_NODES), codes);
+	}
+
+	/** A state that the author named "utility" is a state like any other. */
+	@Test
+	public void aLostStateNamedUtilityIsNamed() {
+		ReadingWarnings warnings = new ReadingWarnings();
+		warnings.addLostState(new ResidentNode("Node0", new MFrag("Ship_MFrag", new MultiEntityBayesianNetwork("Ships"))), "http://www.example.org/My.owl#utility");
+		assertEquals(1, warnings.getAll().size());
+		assertEquals(ReadingWarnings.STATE_LOST, warnings.getAll().get(0).getCode());
 	}
 }
