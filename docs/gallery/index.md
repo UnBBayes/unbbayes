@@ -8,6 +8,7 @@ A model gets a download button only when we may share its file: UnBBayes's own c
 
 ## Open a download
 
+- **In your browser, with nothing to install:** **Open in UnBBayes** opens the model in the [web editor](../user-guide/web-editor.md#open-a-gallery-model-or-a-file-on-the-web), after showing its licence and credit.
 - **Desktop:** choose **File > Open** and pick the `.net` file. Coming in 4.50.0: **File > Open from Gallery...** will also fetch a model from its source ([Open a model from the gallery](../user-guide/open-from-gallery.md)).
 - **Download all:** unzip the archive into your UnBBayes examples folder. Each model has its own folder, with its `.net` file and a `CREDITS.txt` that holds the citation, the source, the licence evidence and the date it was checked.
 

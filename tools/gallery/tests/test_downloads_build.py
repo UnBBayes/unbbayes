@@ -205,6 +205,8 @@ class RenderTest(Built):
                 buttons = [a for a in found if "download" in a]
                 with self.subTest(lang=lang, model=m):
                     self.assertIn(catalogue.source_page(m), [a["href"] for a in found], "a Source link on every entry")
+                    in_editor = [a["href"] for a in found if "gallery-open" in a.get("class", "")]
+                    self.assertEqual(["https://web.unbbayes.org/open?gallery=" + m], in_editor, "#1800")
                     if catalogue.download(m)["download"] == "yes":
                         self.assertEqual(1, len(buttons))
                         self.assertEqual("downloads/%s.net" % m, buttons[0]["href"])
