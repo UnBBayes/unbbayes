@@ -73,6 +73,7 @@ For the first three networks that need a look, the output has the seed, the step
 - **Arc strength by Bayes factor:** only with one finding, and only in networks without a loop. Its documentation promises no more.
 - **Influence diagrams:** N1 is a decision, and so is N4 if there is one. For the first open decision, the expected utility of each option is compared, on the node and in the best plan. A later decision isn't compared while an earlier one is open, and neither is an option that the findings rule out. New probabilities aren't tried here.
 - **Incremental junction tree:** it needs a look for findings that can't all be true (#4343). The approximate mode isn't tried. The method that ends in `reused` also reuses the tree of a small network.
+- **Noisy-MAX:** the plug-in's own junction tree needs a look after a changed table or arc (#4359). The method that ends in `almost` has tables that are nearly Noisy-MAX (#4360). The four `-table` methods compare the tables that the plug-in fills with their definition. *Noisy-ADD* and *Noisy OR+/OR-* aren't tried.
 - **Evaluate network:** one run draws a fifth of the `--samples`. A network isn't compared if a state of the target would be drawn fewer than about 50 times in a run. The exact way has no conditions, so it is only tried without findings.
 
 ## Adding a method
