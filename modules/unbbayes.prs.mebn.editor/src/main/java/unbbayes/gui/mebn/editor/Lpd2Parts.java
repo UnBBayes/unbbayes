@@ -98,19 +98,19 @@ final class Lpd2Parts {
 		states = statesOf(model.type);
 		if (model.type.isNumber()) {
 			addDistributions(node);
-		} else {
+		} else if (model.type.entity != null || !model.type.values.isEmpty()) { // a node without states has no distribution yet
 			String all = equalRow();
 			distributions.add(new Part("{ \u2026 }", "insertRowHint", (script, start, end) -> ScriptParts.name(all, script, start, end)));
 		}
 		row = distributions.isEmpty() ? "" : distributions.get(0).maker.make("", 0, 0).text;
-		if (!model.parents.isEmpty()) { // else there is nothing to ask about
+		if (!model.parents.isEmpty() && !row.isEmpty()) { // else there is nothing to ask about, or no answer to write
 			conditions.add(new Part("case", "insertCaseHint", (script, start, end) -> newCase(script, start)));
 			conditions.add(new Part("->", "insertArmHint", (script, start, end) -> line("", " -> " + row + ";", script, start, end)));
-			if (!open.isEmpty()) { // else a parent is written without a set
-				conditions.add(set(Aggregate.ANY, "insertAnyHint"));
-				conditions.add(set(Aggregate.ALL, "insertAllHint"));
-				conditions.add(set(Aggregate.COUNT, "insertCountHint"));
-			}
+		}
+		if (!open.isEmpty()) { // else a parent is written without a set
+			conditions.add(set(Aggregate.ANY, "insertAnyHint"));
+			conditions.add(set(Aggregate.ALL, "insertAllHint"));
+			conditions.add(set(Aggregate.COUNT, "insertCountHint"));
 		}
 		functions.add(new Part("let", "insertLetHint", (script, start, end) -> line("let ", " = 0;", script, start, end)));
 		if (numbers && !open.isEmpty()) {

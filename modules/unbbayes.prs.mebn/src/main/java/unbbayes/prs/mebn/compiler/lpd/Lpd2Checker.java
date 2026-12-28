@@ -634,7 +634,9 @@ public final class Lpd2Checker {
 			}
 		}
 		if (!row.normalized) {
-			sum(row, values, rest && !states.containsAll(model.type.values), scope);
+			// with no entity of the type yet, the rest is all those that come with the evidence
+			boolean entitiesToCome = model.type.entity != null && model.type.values.isEmpty();
+			sum(row, values, rest && (entitiesToCome || !states.containsAll(model.type.values)), scope);
 		} else if (!rest && total(values, scope, true) != null && total(values, scope, true) == 0) {
 			error(Code.WRONG_SUM, row, "NothingToNormalize");
 		}

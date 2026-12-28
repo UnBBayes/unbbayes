@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.Test;
 
@@ -31,6 +32,7 @@ public class Lpd2PartsTest {
 
 	private static final String STAR_TREK = "examples/mebn/StarTrek/StarTrek.ubf";
 	private static final String SERVER_ROOM = "examples/mebn/ServerRoom/ServerRoom.ubf";
+	private static final String MSO = "../../examples/mebn/MSO/MSO.ubf";
 	private static final String NO_ARGUMENTS = "src/test/resources/noArgumentNode.ubf";
 
 	private final Words words = new Words(Locale.ENGLISH);
@@ -151,6 +153,26 @@ public class Lpd2PartsTest {
 		all.addAll(Arrays.asList("{ \u2026 }", "case", "->", "any", "all", "count", "let", "sum", "mean", "parent_count", "uniform", "normal",
 				"truncate", "bins"));
 		assertEquals("each was tried, and no other is offered", all, new LinkedHashSet<>(sorted(tried, all)));
+	}
+
+	/** The states are locations, and the file has none: they come with the evidence. */
+	@Test
+	public void aTypeWithoutEntitiesYetHasTheRest() throws Exception {
+		ResidentNode departure = node(MSO, "DeparturePoint");
+		assertEquals("lpd2 { rest }", put(new Lpd2Parts(departure).getDistributions().get(0), "lpd2 |", ""));
+		tryAll(departure);
+	}
+
+	/** As after <i>New node</i>: there is no distribution to write yet, so nothing that needs one is offered. */
+	@Test
+	public void aNodeWithoutStatesHasNoRow() throws Exception {
+		ResidentNode danger = node(STAR_TREK, "DangerToSelf");
+		danger.removeAllPossibleValues();
+		Lpd2Parts parts = new Lpd2Parts(danger);
+		assertTrue(parts.getDistributions().isEmpty());
+		assertEquals("[any, all, count]", parts.getConditions().stream().map(part -> part.label).collect(Collectors.toList()).toString());
+		danger.addPossibleValueLink(node(STAR_TREK, "DangerToSelf").getPossibleValueLinkList().get(0).getState());
+		tryAll(danger);
 	}
 
 	private static List<String> sorted(Set<String> found, Set<String> all) {
