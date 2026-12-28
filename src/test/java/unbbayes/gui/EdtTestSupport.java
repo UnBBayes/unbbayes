@@ -99,7 +99,7 @@ public final class EdtTestSupport {
 			return;
 		}
 		if (!GraphicsEnvironment.isHeadless()) {
-			robot().waitForIdle();
+			measuredWaitForIdle();
 		}
 		for (int round = 0; round < MAX_DRAIN_ROUNDS; round++) {
 			try {
@@ -149,6 +149,54 @@ public final class EdtTestSupport {
 				return;
 			}
 		}
+	}
+
+	/** MEASURING BRANCH ONLY (issue #4028): times the wait, and prints every thread when it takes more than a second. */
+	private static void measuredWaitForIdle() {
+		final Thread waiting = Thread.currentThread();
+		final boolean[] done = new boolean[1];
+		Thread watch = new Thread("watch-4028") {
+			public void run() {
+				synchronized (done) {
+					try {
+						done.wait(1500);
+					} catch (InterruptedException e) {
+						return;
+					}
+					if (done[0]) {
+						return;
+					}
+				}
+				StringBuilder b = new StringBuilder("M4028 DUMP while " + waiting.getName() + " waits\n");
+				for (java.util.Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet()) {
+					String n = t.getKey().getName();
+					if (t.getKey() == waiting || n.startsWith("AWT") || n.contains("Toolkit")) {
+						b.append("M4028   ").append(n).append(' ').append(t.getKey().getState()).append('\n');
+						for (StackTraceElement e : t.getValue()) {
+							b.append("M4028      ").append(e).append('\n');
+						}
+					}
+				}
+				System.out.println(b);
+			}
+		};
+		watch.setDaemon(true);
+		watch.start();
+		long start = System.nanoTime();
+		robot().waitForIdle();
+		long ms = (System.nanoTime() - start) / 1000000;
+		synchronized (done) {
+			done[0] = true;
+			done.notifyAll();
+		}
+		StackTraceElement caller = null;
+		for (StackTraceElement e : new Throwable().getStackTrace()) {
+			if (!e.getClassName().startsWith(EdtTestSupport.class.getName())) {
+				caller = e;
+				break;
+			}
+		}
+		System.out.println("M4028 idle " + ms + " ms " + caller);
 	}
 
 	private static EventQueue queue() {

@@ -1,0 +1,37 @@
+# MEASURING BRANCH ONLY (issue #4028), never merged: the window tests twelve times on the virtual display.
+name: measure-4028
+on:
+  push:
+    branches: ['measure/4028']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Window tests
+        run: |
+          nproc; cat /proc/loadavg
+          xvfb-run -a mvn -B test '-Dtest=unbbayes/gui/**' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee log.txt
+      - name: Waits over a second
+        if: always()
+        run: grep -hoE "M4028 idle [0-9]+ ms" log.txt target/surefire-reports/*-output.txt 2>/dev/null | awk '{n++; s+=$3; if($3>1000) l++; if($3>4000) print} END {print n" waits, "s" ms, over a second: "l+0}'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-${{ matrix.run }}
+          path: |
+            log.txt
+            target/surefire-reports/*.txt
+          retention-days: 7
