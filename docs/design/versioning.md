@@ -194,6 +194,9 @@ contract (§1):
     check fails. The scripts' own unit tests stay the branch's.
     - **On a product's branch or tag, `--check-shipped-notes` asks only for that product's own modules**, as the version
       steps do. A plug-ins release asks for every plug-in. Main and a core release ask for every module.
+    - **On a release, `--check-core-version` reads the core that each module is built with** (`unbbayes.core.version`,
+      #4169). On a core release it must be that core. On any other release it is this tree's core, a SNAPSHOT from main
+      included, or a core with a final number: a plug-in may be built for an older one.
     - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
       again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
       the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking

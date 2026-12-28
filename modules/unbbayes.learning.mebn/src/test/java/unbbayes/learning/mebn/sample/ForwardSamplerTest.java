@@ -17,6 +17,7 @@ import org.junit.Test;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -221,6 +222,111 @@ public class ForwardSamplerTest {
 		Map<String, String> world = ForwardSampler.sample(n, both, new Random(1));
 		assertEquals("x", world.get("A"));
 		assertEquals("y", world.get("B"));
+	}
+
+	/** Checks that sampling is refused with a message that names {@code node} and the kind of evidence, also when the node is given by name. */
+	private static void assertNotOneState(ProbabilisticNetwork n, String node) {
+		Map<String, String> given = new HashMap<String, String>();
+		for (int i = 0; i < 2; i++) {
+			try {
+				ForwardSampler.sample(n, given, new Random(1));
+				fail("the evidence of " + node + " was taken for one observed state");
+			} catch (IllegalArgumentException e) {
+				assertTrue(e.getMessage(), e.getMessage().startsWith(node + " has evidence that isn't one observed state"));
+			}
+			given.put(node, "x");
+		}
+	}
+
+	/** "Not x" is refused: it was taken for x (#4288). With three states two stay open; with two, the finding says "y", and is refused as well. */
+	@Test
+	public void notThisStateIsRefused() throws Exception {
+		ProbabilisticNetwork two = chain();
+		((ProbabilisticNode) two.getNode("A")).addFinding(0, true);
+		assertNotOneState(two, "A");
+
+		ProbabilisticNetwork three = new ProbabilisticNetwork("three");
+		ProbabilisticNode c = twoStates(three, "C");
+		c.appendState("z");
+		for (int s = 0; s < 3; s++) {
+			c.addFinding(s, true);
+			assertNotOneState(three, "C");
+		}
+	}
+
+	/** A number for each state is refused, also in a compiled network, where every state has a marginal: it was taken for the first state (#4288). */
+	@Test
+	public void uncertainEvidenceIsRefused() throws Exception {
+		for (boolean compiled : new boolean[] { false, true }) {
+			ProbabilisticNetwork n = chain();
+			if (compiled) {
+				new JunctionTreeAlgorithm(n).run();
+			}
+			((ProbabilisticNode) n.getNode("A")).addLikeliHood(new float[] { 0.2f, 0.8f });
+			assertNotOneState(n, "A");
+		}
+	}
+
+	/** The same after a propagation, which replaces the marginals: "not x" is refused and an observed state is kept (#4288). */
+	@Test
+	public void afterAPropagationTheKindIsStillKnown() throws Exception {
+		for (boolean not : new boolean[] { true, false }) {
+			ProbabilisticNetwork n = chain();
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(n);
+			algorithm.run();
+			((ProbabilisticNode) n.getNode("A")).addFinding(1, not);
+			algorithm.propagate();
+			if (not) {
+				assertNotOneState(n, "A");
+			} else {
+				assertEquals("y", ForwardSampler.sample(n, new HashMap<String, String>(), new Random(1)).get("A"));
+			}
+		}
+	}
+
+	/**
+	 * A finding that contradicts the network leaves 0 for every state after the propagation, so "not x" can't be told from x: both are refused,
+	 * since there is no such world (#4288, the reviewer on #4314).
+	 */
+	@Test
+	public void anImpossibleFindingIsRefusedAfterAPropagation() throws Exception {
+		for (boolean not : new boolean[] { true, false }) {
+			ProbabilisticNetwork n = chain();
+			ProbabilisticNode a = (ProbabilisticNode) n.getNode("A");
+			a.getProbabilityFunction().setValue(0, 1f); // x is certain
+			a.getProbabilityFunction().setValue(1, 0f);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(n);
+			algorithm.run();
+			a.addFinding(not ? 0 : 1, not);
+			algorithm.propagate();
+			assertEquals("the propagation leaves nothing", 0f, a.getMarginalAt(0) + a.getMarginalAt(1), 0f);
+			assertNotOneState(n, "A");
+		}
+	}
+
+	/** One observed state is still kept, whichever it is, and the nodes below it are drawn. */
+	@Test
+	public void anObservedStateIsKept() throws Exception {
+		ProbabilisticNetwork n = chain();
+		ProbabilisticNode a = (ProbabilisticNode) n.getNode("A");
+		for (int s = 0; s < 2; s++) {
+			a.addFinding(s);
+			java.util.Set<String> below = new java.util.HashSet<String>();
+			for (Map<String, String> w : ForwardSampler.sample(n, new HashMap<String, String>(), 5, 50)) {
+				assertEquals(a.getStateAt(s), w.get("A"));
+				below.add(w.get("B"));
+			}
+			assertEquals("B is drawn", 2, below.size());
+		}
+	}
+
+	/** The grounding enters no evidence, although the population gives relations, so the command can't meet evidence that is refused (#4288). */
+	@Test
+	public void aGroundNetworkHasNoEvidence() {
+		assertFalse(GIVEN.isEmpty());
+		for (Node n : net.getNodes()) {
+			assertFalse(n.getName(), ((ProbabilisticNode) n).hasEvidence());
+		}
 	}
 
 	/** The row of a node is its table's row for the states its parents have in the world, in state order. */

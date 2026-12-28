@@ -600,6 +600,11 @@ public class NetworkController {
 	}
 
 	private <T> T await(CompletableFuture<T> future) {
+		return await(future, timeoutSeconds);
+	}
+
+	/** What the future gives; its failure, and more than these seconds without an answer, become the API's errors. */
+	static <T> T await(CompletableFuture<T> future, long timeoutSeconds) {
 		try {
 			return future.get(timeoutSeconds, TimeUnit.SECONDS);
 		} catch (ExecutionException e) {
