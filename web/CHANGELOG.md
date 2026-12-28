@@ -27,6 +27,12 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
 | 4038 | Nodes moved with the arrow keys are saved, and other people see them in their new place. Presses in a row are one step in undo. A drag that ends because a second finger touches the screen is saved too. Before, such moves were lost at the next change or reload. The nodes also no longer flicker after each change of the network. |
 
+### Features
+
+| Issue | Summary |
+|---|---|
+| 3888 | Class mode: the owner of a shared network can let everybody else only watch, with a switch in **Share**. Nobody loses a link or a role: when it is switched off, everybody can do again what they could before. |
+
 ## 1.2.0 (2026-12-25)
 
 Web 1.2.0 adds accounts: people sign in with Google, GitHub or another OpenID Connect provider, and their networks are

@@ -23,9 +23,8 @@ describe('moves with the arrow keys (#4038)', () => {
   const at = (name = 'Rain') => store.view()!.nodes.find((n) => n.name === name)!.x;
   const accept = () => push({ type: 'accepted', clientOpId: ops().at(-1)!.clientOpId, version: ++version, logged: true, duplicate: false, result: { ok: true } });
 
-  beforeEach(() => {
-    vi.useFakeTimers();
-    localStorage.clear();
+  /** Opens the network for this account, or for somebody without one. */
+  const open = (account: string | null) => {
     sent = [];
     version = 2;
     let ids = 0;
@@ -36,10 +35,15 @@ describe('moves with the arrow keys (#4038)', () => {
       locks: null,
       socketFactory: () => (socket = { onopen: null, onmessage: null, onclose: null, send: (data) => sent.push(JSON.parse(data)), close: () => {} }),
     });
-    store.signedInAs(null);
+    store.signedInAs(account);
     store.connect();
     push({ type: 'state', ...garden });
     push({ type: 'ready' });
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    open(null);
   });
   afterEach(() => {
     store.close();
@@ -65,6 +69,65 @@ describe('moves with the arrow keys (#4038)', () => {
     expect(store.redo()).toBeNull();
     accept();
     expect(at()).toBe(115);
+  });
+
+  it('is taken back at once while it waits for the next press, and nothing is sent until redo makes it again', () => {
+    press(105);
+    press(110);
+    expect(store.history).toMatchObject({ undo: 1, undoReady: true });
+    expect(store.undo()).toBeNull();
+    expect(at()).toBe(100);
+    expect(store.pending).toEqual([]);
+    expect(store.history).toMatchObject({ undo: 0, redo: 1, undoReady: false, redoReady: true });
+    vi.advanceTimersByTime(NUDGE_MS);
+    expect(ops()).toEqual([]);
+
+    expect(store.redo()).toBeNull();
+    expect(at()).toBe(110);
+    expect(ops().map((o) => o.args)).toEqual([{ name: 'Rain', x: 110, y: 80 }]);
+    expect(store.history, 'it is on its way').toMatchObject({ undo: 1, undoReady: false });
+    accept();
+    expect(store.history).toMatchObject({ undo: 1, redo: 0, undoReady: true });
+    expect(store.undo()).toBeNull();
+    accept();
+    expect(at()).toBe(100);
+  });
+
+  it('is taken back only after the answer once it is sent', () => {
+    let ready: boolean | null = null;
+    store.subscribe(() => (ready = store.history.undoReady));
+    press(105);
+    expect(ready).toBe(true);
+    vi.advanceTimersByTime(NUDGE_MS);
+    expect(ready, 'the page hears of it').toBe(false);
+    expect(store.undo()).toEqual({ kind: 'pending' });
+    accept();
+    expect(ready).toBe(true);
+  });
+
+  it('takes back only the move with the keys, not the edit before it', () => {
+    press(105);
+    vi.advanceTimersByTime(NUDGE_MS);
+    accept();
+    press(205, 'Sun');
+    expect(store.undo()).toBeNull();
+    expect([at(), at('Sun')]).toEqual([105, 200]);
+    expect(store.history).toMatchObject({ undo: 1, undoReady: true });
+  });
+
+  it('is nobody\'s when the sign-in ended before it, however many presses follow', () => {
+    store.close();
+    open('ana');
+    socket.onclose?.({ code: 4401 });
+    store.reconnect();
+    push({ type: 'state', ...garden });
+    push({ type: 'ready' });
+    expect(store.signInEnded).toBe(true);
+    press(105);
+    press(110);
+    store.left();
+    expect(keptIn('ana', 'n1')).toEqual([]);
+    expect(keptIn(BROWSER, 'n1').map((op) => op.args?.x)).toEqual([110]);
   });
 
   it('starts a new edit after a pause, for other nodes, and after anything else', () => {

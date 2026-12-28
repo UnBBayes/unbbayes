@@ -3,6 +3,7 @@
 import type { MouseEvent } from 'react';
 
 import type { Messages } from '../i18n';
+import { Icon } from '../shell/Icon';
 import { NoteBeside } from './NoteBeside';
 import { useOpenCopy } from './useOpenCopy';
 
@@ -40,6 +41,36 @@ export function ViewOnlyChip({ messages, watching = false, explain }: { messages
         {whyViewOnly(messages, watching)}
       </span>
     </>
+  );
+}
+
+/** The owner's chip while nobody else may edit (#3888): on a phone only the eye, with its words for a screen reader. */
+export function OnlyWatchChip({ messages, onOpen }: { messages: Messages; onOpen: (chip: HTMLElement) => void }) {
+  return (
+    <button type="button" className="view-only-chip only-watch-chip" aria-haspopup="dialog" onClick={(event) => onOpen(event.currentTarget)}>
+      <Icon name="bn-watch" size={14} />
+      <span>{messages.account.onlyWatchChip}</span>
+    </button>
+  );
+}
+
+/** Its text, with the button that lets people edit again. */
+export function OnlyWatchNote({ messages, beside, onSwitchOff, onClose }: { messages: Messages; beside: HTMLElement; onSwitchOff: () => void; onClose: () => void }) {
+  const words = messages.account;
+  return (
+    <NoteBeside
+      label={words.onlyWatchChip}
+      text={words.onlyWatchWhy}
+      beside={beside}
+      button={{
+        label: words.switchOff,
+        run: () => {
+          onSwitchOff();
+          onClose();
+        },
+      }}
+      onClose={onClose}
+    />
   );
 }
 

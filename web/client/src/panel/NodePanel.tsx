@@ -15,6 +15,7 @@ import type { ContinuousDistribution, EvidenceType, ExplanationPhrase, Finding, 
 import { likelihoodText } from '../evidence/softEvidence';
 import { Icon } from '../shell/Icon';
 import { useNetwork } from '../canvas/useNetwork';
+import { whyViewOnly } from '../account/ViewOnly';
 import {
   changed,
   descriptionOf,

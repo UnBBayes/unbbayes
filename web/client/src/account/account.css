@@ -177,6 +177,21 @@
   border-color: var(--ub-warning);
 }
 
+/* a message in an open window, above its buttons (#3888) */
+.window-notices .ub-toast {
+  max-width: none;
+  margin: 12px 0;
+  box-shadow: none;
+}
+
+.window-notices .ub-toast > span {
+  flex: 1;
+}
+
+.palette > .window-notices .ub-toast {
+  margin: 8px 12px;
+}
+
 /* the account page */
 .account-page {
   min-height: calc(100vh - var(--ub-cookie-bar, 0px));
@@ -432,6 +447,29 @@
   background: var(--ub-hover);
 }
 
+/* the owner's, while nobody else may edit (#3888) */
+.only-watch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* on a phone only the eye; the words stay for a screen reader */
+@media (max-width: 700px) {
+  .only-watch-chip {
+    padding: 4px 8px;
+  }
+
+  .only-watch-chip span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .note-beside {
   position: fixed;
   z-index: 40;
@@ -481,6 +519,82 @@
 .share-dialog h3 {
   margin: 14px 0 8px;
   font-size: 13px;
+}
+
+/* the switch that lets everybody else only watch (#3888) */
+.share-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.share-switch-track {
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid var(--ub-muted);
+  border-radius: 999px;
+}
+
+.share-switch-track::before {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ub-muted);
+  content: '';
+  transition: transform 0.12s;
+}
+
+.share-switch[aria-checked='true'] .share-switch-track {
+  border-color: var(--ub-accent);
+  background: var(--ub-accent);
+}
+
+.share-switch[aria-checked='true'] .share-switch-track::before {
+  background: var(--ub-on-accent);
+  transform: translateX(16px);
+}
+
+.share-switch + .account-hint {
+  margin: 2px 0 0;
+}
+
+/* Windows' high contrast leaves out backgrounds */
+@media (forced-colors: active) {
+  .share-switch-track::before {
+    border: 7px solid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-switch-track::before {
+    transition: none;
+  }
+}
+
+.share-switched {
+  margin: 6px 0 0;
+}
+
+.share-rule {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--ub-divider);
 }
 
 .share-make {

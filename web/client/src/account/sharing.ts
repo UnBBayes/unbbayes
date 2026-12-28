@@ -144,6 +144,15 @@ export const works = (link: ShareLink, now = Date.now()) => !link.expiresAt || D
 /** Whether somebody besides the owner may edit, by a link or a role. */
 export const someoneEdits = (links: ShareLink[], members: Member[]) => [...links.filter((l) => works(l)), ...members].some((who) => who.role === 'editor');
 
+/** Whether somebody besides the owner may edit once editing is on; yes if the server doesn't say, as then nothing is claimed about it. */
+export async function someoneCanEdit(id: string, fetcher: typeof fetch): Promise<boolean> {
+  try {
+    return someoneEdits(...(await Promise.all([listLinks(id, fetcher), listMembers(id, fetcher)])));
+  } catch {
+    return true;
+  }
+}
+
 /** The address of a share link. The token is after the #, which a browser sends to no server. */
 export function linkAddress(id: string, token: string, origin: string = location.origin): string {
   return `${origin}/n/${encodeURIComponent(id)}#s=${token}`;
