@@ -548,6 +548,31 @@ public abstract class OpLogContract {
 		assertFalse(log().claim(gone, guest, ana.ownerUser(), false));
 	}
 
+	/** Class mode (#3888). */
+	@Test
+	void onlyAnAccountsLiveNetworkCanBeForItsOwnerToEditAlone() {
+		Ownership ana = Ownership.ofUser(newUser());
+		String id = newId();
+		log().create(id, ana);
+		assertFalse(log().isOnlyOwnerEdits(id));
+		assertTrue(log().setOnlyOwnerEdits(id, true));
+		assertTrue(log().isOnlyOwnerEdits(id));
+		assertTrue(log().listOwned(ana.ownerUser(), 10).getFirst().onlyOwnerEdits());
+		assertTrue(log().markDeleted(id, Instant.now()));
+		assertFalse(log().setOnlyOwnerEdits(id, false), "a deleted network keeps it");
+		assertTrue(log().restore(id, Instant.now()));
+		assertTrue(log().isOnlyOwnerEdits(id));
+		assertTrue(log().setOnlyOwnerEdits(id, false));
+		assertFalse(log().isOnlyOwnerEdits(id));
+		for (Ownership nobodys : List.of(Ownership.LEGACY, Ownership.ofGuest("g"), Ownership.TOKEN_ONLY)) {
+			String other = newId();
+			log().create(other, nobodys);
+			assertFalse(log().setOnlyOwnerEdits(other, true), "nobody could switch it off again");
+		}
+		assertFalse(log().setOnlyOwnerEdits(newId(), true));
+		assertFalse(log().isOnlyOwnerEdits(newId()));
+	}
+
 	@Test
 	void keepsTheOwnerTokensHash() {
 		String id = newId();
