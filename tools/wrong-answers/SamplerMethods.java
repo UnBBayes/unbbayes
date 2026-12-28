@@ -150,7 +150,9 @@ final class SamplerMethods {
 			if (end > 0) {
 				((MatrixMonteCarloSampling) sampler).addSampleGenerationListener(stop());
 			}
+			start();
 			sampler.start(network, (int) samples, Long.MAX_VALUE);
+			checkEnd();
 			byte[][] rows = isMap ? sampler.getSampledStatesCompactMatrix() : sampler.getSampledStatesMatrix();
 			int[] times = isMap ? sampler.getStatesSetTimesSampled() : null;
 			double[][] ret = count(sampler, rows, times);
@@ -224,11 +226,13 @@ final class SamplerMethods {
 		@Override
 		public Shown calculate(long samples) throws Refused, Exception {
 			algorithm.setNTrials((int) samples);
+			start();
 			try {
 				algorithm.propagate();
 			} catch (IllegalStateException e) {
 				throw new Refused(e);
 			}
+			checkEnd();
 			long drawn = algorithm.getLikelihoodWeightingSampler().getSampledStatesMatrix().length;
 			if (drawn != (end > 0 ? end : samples)) {
 				throw new IllegalArgumentException(drawn + " samples, not " + (end > 0 ? end : samples));
@@ -269,7 +273,7 @@ final class SamplerMethods {
 			if (chains == 1) {
 				algorithm.setBurnIn(500);
 			}
-			algorithm.setTargetStandardError(0); // the number of samples decides
+			algorithm.setTargetStandardError(0); // the number of samples decides, or a run ends when all nodes are exact
 			algorithm.setWarningShown(false);
 			algorithm.setRandom(new Random(random.nextLong()));
 			algorithm.addSampleGenerationListener(stop());
@@ -301,7 +305,10 @@ final class SamplerMethods {
 			} catch (IllegalStateException e) {
 				throw new Refused(e);
 			}
-			checkEnd();
+			// nodes that don't depend on each other are exact at once, and then a run with several chains may end before the stop
+			if (algorithm.getLargestStandardError() != 0) {
+				checkEnd();
+			}
 			if (algorithm.getReliabilityWarning() != null) {
 				throw new Unsure("not reliable, says Gibbs sampling");
 			}
