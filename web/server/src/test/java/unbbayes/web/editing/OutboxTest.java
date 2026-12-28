@@ -32,8 +32,14 @@ class OutboxTest {
 	private final List<String> sent = new CopyOnWriteArrayList<>();
 	private final CompletableFuture<CloseStatus> closed = new CompletableFuture<>();
 	private Outbox out;
+	/** How long the client's connection takes for each message. */
+	private volatile long writeMillis;
 
 	private Outbox open(boolean inPieces, int limit, long confirmMillis) throws Exception {
+		return open(inPieces, limit, confirmMillis, 10_000);
+	}
+
+	private Outbox open(boolean inPieces, int limit, long confirmMillis, int writeLimitMillis) throws Exception {
 		WebSocketSession session = mock(WebSocketSession.class);
 		Map<String, Object> attributes = new ConcurrentHashMap<>();
 		when(session.getAttributes()).thenReturn(attributes);
@@ -41,10 +47,11 @@ class OutboxTest {
 		doAnswer(call -> {
 			WebSocketMessage<?> message = call.getArgument(0);
 			sent.add(message instanceof TextMessage text ? text.getPayload() : "ping");
+			Thread.sleep(writeMillis);
 			return null;
 		}).when(session).sendMessage(any());
 		doAnswer(call -> closed.complete(call.getArgument(0))).when(session).close(any());
-		out = new Outbox(session, 10_000, limit, inPieces, confirmMillis);
+		out = new Outbox(session, writeLimitMillis, limit, inPieces, confirmMillis);
 		return out;
 	}
 
@@ -208,6 +215,30 @@ class OutboxTest {
 		out.send(text(600));
 		closed.get(10, TimeUnit.SECONDS);
 		sentExactly(8);
+	}
+
+	/** The limit is for what waits, not for all that a connection ever gets. */
+	@Test
+	void whatIsWrittenNoLongerCounts() throws Exception {
+		open(true, 1000, 60_000);
+		for (int i = 1; i <= 5; i++) {
+			out.send(text(600));
+			sentExactly(i);
+		}
+		assertFalse(out.isOver());
+	}
+
+	@Test
+	void aWriteThatTakesLongerThanTheLimitDisconnects() throws Exception {
+		writeMillis = 5_000;
+		open(true, 1000, 60_000, 200);
+		out.send("{first}");
+		sentExactly(1);
+		out.send("{within the limit}");
+		assertFalse(out.isOver());
+		Thread.sleep(300);
+		out.send("{after it}");
+		assertEquals(CloseStatus.SESSION_NOT_RELIABLE.getCode(), closed.get(3, TimeUnit.SECONDS).getCode());
 	}
 
 	@Test
