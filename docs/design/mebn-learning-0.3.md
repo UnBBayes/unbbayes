@@ -506,6 +506,8 @@ is the usual case, and this window comes more often. It doesn't change otherwise
 - **Choose rows of** picks a table, and then *the first … rows* of it, in the order of the file, or *only these rows*.
 - **Rows that belong together come along,** in two steps. First the rows that point to the chosen ones, then those that point to these, and so on: a machine brings its readings, and they bring their alarms. Then, for every row collected so far, the rows it points to,
   and so on: a reading brings its machine. A row that came in this second step doesn't bring others that point to it: the machine doesn't bring its other readings. The numbers follow each change.
+- **A table that would get no rows gets its first one,** with the rows it points to, because UnBBayes can't load a link to a table without rows. *Ask* does the same. The rows count in *gets … rows*, and a sentence says why they are there: *1 of Course is there only because the MEBN editor can't open a table without rows.*
+  The ✓ and the warning don't speak about these rows, and the first lines of the file name them.
 - **The window starts** with the table and as many of its first rows as fit where the fewest linked rows are missing. With the same number missing, it takes the one with more rows in the part, then the first in *Data*. If every table cuts something off, the
   warning below is there from the start.
 - **Nothing cut off:** *✓ Answers about these rows stay the same.*
@@ -516,6 +518,9 @@ is the usual case, and this window comes more often. It doesn't change otherwise
 
 - **Only these rows** has one field for each column of the key, as in *Ask*, with the same list and the same messages. **Add** puts the row on the line above, ✕ takes it off. The line wraps. From the fourth line on it scrolls, and *20 rows chosen* stands above it.
 - **When linked rows are missing, the window says how many, and which answers can differ:** *10 linked rows of Reading aren't in this part. Answers about Type and Stopped can differ, and through them others too.*
+- **It also offers the way out,** if there is one: *With the 2 rows of Machine chosen instead, nothing is missing. The file then gets 22 rows.* with **Choose these 2 of Machine**. The button sets the table and the rows above it; the user can still change them.
+    - After *only these rows*, it takes the rows of the other table that are in the part already: here the two machines of the two readings. After *the first … rows*, it takes the first rows of the other table, as many as fit: *With the first 1,100 rows of Machine chosen instead, nothing is missing…* with **Choose these 1,100 of Machine**.
+    - It shows only if nothing is missing then and the part isn't over the limit. If several tables would do, it takes the one with the fewest rows in the file. Otherwise the warning stands alone.
 
 **Which columns it names.** Take each learned arc between two rows, with every row on its way: the two ends, and the rows that only link them. If one of these rows isn't in the part, the arc is cut. Each end that is in the part is named, whether the arc starts or
 ends there. In the picture:
@@ -766,6 +771,9 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Answers about these rows stay the same. | As respostas sobre estas linhas continuam iguais. | Lossless |
 | factory-tables.plm gets 6 rows: 2 of Reading, the 2 of Machine that they point to, and the 2 of Alarm that belong to them. | factory-tables.plm recebe 6 linhas: 2 de Reading, as 2 de Machine para as quais elas apontam, e as 2 de Alarm que pertencem a elas. | Closure, join |
 | 10 linked rows of Reading aren't in this part. Answers about Type and Stopped can differ, and through them others too. | 10 linhas ligadas de Reading não estão nesta parte. As respostas sobre Type e Stopped podem mudar e, por meio delas, outras também. | Approximate, truncated |
+| With the 2 rows of Machine chosen instead, nothing is missing. The file then gets 22 rows. · Choose these 2 of Machine | Escolhendo as 2 linhas de Machine, não falta nada. O arquivo recebe então 22 linhas. · Escolher estas 2 de Machine | Closure, complete |
+| With the first 1,100 rows of Machine chosen instead, nothing is missing. The file then gets 9,308 rows. · Choose these 1,100 of Machine | Escolhendo as primeiras 1.100 linhas de Machine, não falta nada. O arquivo recebe então 9.308 linhas. · Escolher estas 1.100 de Machine | Closure, complete |
+| 1 of Course is there only because the MEBN editor can't open a table without rows. | 1 de Course está lá só porque o editor MEBN não abre uma tabela sem linhas. | Placeholder, dummy |
 | Counting the rows… · This part has 12,400 rows, so the MEBN editor may still be slow or run out of memory. · Type a number from 1 to 4,000. · Add at least one row. | Contando as linhas… · Esta parte tem 12.400 linhas, então o editor MEBN ainda pode ficar lento ou sem memória. · Digite um número de 1 a 4.000. · Acrescente pelo menos uma linha. | Invalid input |
 | Saved as factory-tables.ubf, with the data in factory-tables.plm. · Saved as factory-tables.ubf, with 9,308 of 33,568 rows in factory-tables.plm. | Salvo como factory-tables.ubf, com os dados em factory-tables.plm. · Salvo como factory-tables.ubf, com 9.308 de 33.568 linhas em factory-tables.plm. | Exported |
 | Saving the data, 12,000 of 33,568 rows · Nothing was saved. · Nothing was changed. | Salvando os dados, 12.000 de 33.568 linhas · Nada foi salvo. · Nada mudou. | Aborted |
@@ -862,7 +870,7 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 | 11 | 0.5.0: numbers in Columns, Review and Ask (#3400) | `27`, `28`, `29`; a number beyond the data still gets an answer, the same as its group's, and so does 12.5 in a column of whole numbers; a run made with 0.4.0 opens as before |
-| 12 | 0.5.0: Also save the data (#4121) | `30`, `31`, `32`; tests cut an arc at its start, one at its end and one in the middle, and the columns named are those of the rule; the round trip of #4121, once with a known value and once with an empty cell; the start table when every table cuts something off; a save that fails or is cancelled leaves the old files byte for byte; the limit is the measured one |
+| 12 | 0.5.0: Also save the data (#4121) | `30`, `31`, `32`; tests cut an arc at its start, one at its end and one in the middle, and the columns named are those of the rule; the round trip of #4121, once with a known value and once with an empty cell; the start table when every table cuts something off; the way out leaves nothing missing, and isn't offered when no table does; a part in which a table gets no rows opens in the MEBN editor; a save that fails or is cancelled leaves the old files byte for byte; the limit is the measured one |
 
 **The smallest 0.3.0** is rows 1 to 8 and 10. If row 9 is late, *Check the learner* opens 0.2.0's dialog for one release.
 

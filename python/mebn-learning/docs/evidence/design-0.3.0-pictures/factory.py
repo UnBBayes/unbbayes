@@ -176,6 +176,8 @@ def parts(folder: Path) -> None:
     chosen = [x for x in reading if (x["Machine"], x["Day"]) in {("m3", "d3"), ("m7", "d2")}]
     for name, rows in (("the first 6500 readings", reading[:6500]), ("m3, d3 and m7, d2", chosen)):
         count(name, {x["Machine"] for x in rows}, rows)
+    both = {"m3", "m7"}
+    count("the machines m3 and m7", both, [x for x in reading if x["Machine"] in both])
 
 
 if __name__ == "__main__":
