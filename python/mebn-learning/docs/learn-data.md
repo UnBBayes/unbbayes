@@ -71,8 +71,9 @@ With few rows, a table has cells with hardly any cases. The **prior** decides ho
 
 **Several rows for each person, customer or patient? Keep `BDeu1`.** The learner counts every row as separate evidence, although the rows of one person are alike. `CELL1` can then
 take something that only tells the people in your table apart for a real influence, such as a favourite colour. For new people, the model can then be wrong.
+`BDeu1` makes this mistake less often, but it can make it too, above all when the rows of one person are much alike. So check a link from a column about the person before you rely on it.
 
-**With a lot of data,** the two often give nearly the same model. If you aren't sure, learn with both, each in its own folder, and compare how well each predicts the rows it hasn't seen.
+**With a lot of data, and rows that aren't grouped by person,** the two often give nearly the same model. If you aren't sure, learn with both, each in its own folder, and compare how well each predicts the rows it hasn't seen.
 If the gains of the two runs are close, keep `BDeu1`. Each gain has a range, but there is none for the difference between two runs.
 Use one or the other, and say in your report that you tried both. The second run counts as [another use of the test rows](#how-often-the-test-rows-were-used).
 

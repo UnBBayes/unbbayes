@@ -40,8 +40,9 @@ seeds only. Against the default, `CELL1`:
 The evaluation plan (version 1.7, section 3.1) adds `CELL1` as a secondary form of the arms that use A0's prior. H3,
 H4, H5, H10 and H11 report it beside their registered results. The registered arms keep the default prior.
 
-**The default.** `BDeu1` stays the default. `CELL1` replaces it in the commands for users only if it passes the check of
-[#3399](https://github.com/UnBBayes/unbbayes/issues/3399) on tables with several rows for each person, whose rule was fixed before the run.
+**The default.** `BDeu1` stays the default. `CELL1` is a choice and doesn't replace it: on tables with several rows for each
+person, `CELL1` took columns of the person for real influences much more often. That was the check of
+[#3399](https://github.com/UnBBayes/unbbayes/issues/3399#issuecomment-8165611164), whose rule was fixed before the run. `BDeu1` makes the same mistake, less often.
 
 In Python: `learn_theory(..., prior="CELL1")`, `map_family(..., prior="CELL1")`, and in `mebn_learning.core`, `log_ml`,
 `fitted_table` and `score_family` with `prior=`. The names are `core.PRIOR_BDEU1` and `core.PRIOR_CELL1`.

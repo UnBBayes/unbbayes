@@ -6,7 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.5.0 (unreleased)
 
-- **You can choose how `learn-data` treats small counts** (#3399). `--prior CELL1` often accepts a link with fewer rows than the usual `BDeu1`. That can find more of the real links when you have little data, but it can also accept a link that isn't there. With several rows for each person, customer or patient, keep `BDeu1`. Without the option, the same tables give the same model as in 0.4.0. The report names the prior. See [docs/learn-data.md](docs/learn-data.md#how-the-learner-treats-small-counts).
+- **You can choose how `learn-data` treats small counts** (#3399). `--prior CELL1` often accepts a link with fewer rows than the usual `BDeu1`. That can find more of the real links when you have little data, but it can also accept a link that isn't there. With several rows for each person, customer or patient, keep `BDeu1`. Without the option, `BDeu1` is used, and the same tables give the same model as in 0.4.0. The report names the prior. See [docs/learn-data.md](docs/learn-data.md#how-the-learner-treats-small-counts).
 
 ## 0.4.0 (2026-12-26)
 
