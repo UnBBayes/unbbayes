@@ -247,6 +247,10 @@ final class PluginManagerPanel extends JPanel {
 			PluginLook.plain(last);
 		}
 		later.setVisible(waits);
+		if (waits && folder.isFocusOwner()) {
+			last.requestFocusInWindow();
+		}
+		folder.setVisible(!waits); // the strip needs the room
 		last.getParent().revalidate();
 		last.getParent().repaint();
 	}
@@ -370,7 +374,12 @@ final class PluginManagerPanel extends JPanel {
 
 		/** @return whether the folder's link has to go above the rest, because the text is large */
 		private boolean isNarrow(int width) {
-			return 2 * PluginSizes.px(21) + folder.getPreferredSize().width + getSaidWidth() + getButtonsWidth() + PluginSizes.px(20) > width;
+			return 2 * PluginSizes.px(21) + getLinkSize().width + getSaidWidth() + getButtonsWidth() + PluginSizes.px(20) > width;
+		}
+
+		/** @return nothing while changes wait, because the link isn't there then */
+		private Dimension getLinkSize() {
+			return waits ? new Dimension() : folder.getPreferredSize();
 		}
 
 		private int getSaidWidth() {
@@ -388,7 +397,8 @@ final class PluginManagerPanel extends JPanel {
 				return new Dimension(width, PluginSizes.px(48));
 			}
 			int room = width - 2 * PluginSizes.px(21) - getButtonsWidth() - (waits ? PluginSizes.px(24) : 0);
-			return new Dimension(width, PluginSizes.px(20) + folder.getPreferredSize().height + Math.max(last.getPreferredSize().height, said.getHeightFor(room)));
+			return new Dimension(width, Math.max(PluginSizes.px(48),
+					PluginSizes.px(20) + getLinkSize().height + Math.max(last.getPreferredSize().height, said.getHeightFor(room))));
 		}
 
 		@Override
@@ -396,10 +406,10 @@ final class PluginManagerPanel extends JPanel {
 			int left = PluginSizes.px(21);
 			int right = getWidth() - left;
 			boolean isNarrow = isNarrow(getWidth());
-			Dimension link = folder.getPreferredSize();
+			Dimension link = getLinkSize();
 			int middle = getHeight() / 2;
 			folder.setBounds(left, middle - link.height / 2, link.width, link.height);
-			if (isNarrow) {
+			if (isNarrow && !waits) {
 				folder.setLocation(left, PluginSizes.px(8));
 				middle = (folder.getY() + link.height + getHeight()) / 2;
 			}

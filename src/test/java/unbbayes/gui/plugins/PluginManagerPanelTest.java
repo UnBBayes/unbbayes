@@ -174,6 +174,7 @@ public class PluginManagerPanelTest {
 		assertEquals("Learning 2.0.0 \u2192 2.1.0 Updated. Until the restart, 2.0.0 is in use. [Undo]", text("row.unbbayes.learning"));
 		assertNull("nothing more to say", box());
 		assertEquals("Restart UnBBayes", ((JButton) find("last")).getText());
+		assertFalse("the strip has the whole foot", find("openFolder").isVisible());
 		click("last");
 		assertEquals(1, host.restarted);
 		assertEquals("River.flow 1.0.2, Soil.moisture 1.4.0, unbbayes.learning 2.1.0, unbbayes.metaphor 2.0.0, unbbayes.model.umpst 2.1.0, unbbayes.prs.mebn 2.1.0",
@@ -193,6 +194,7 @@ public class PluginManagerPanelTest {
 		click("button.unbbayes.learning");
 		assertEquals(State.CAN_INSTALL, shelf.get("unbbayes.datamining").getState());
 		assertEquals("Close", ((JButton) find("last")).getText());
+		assertTrue(find("openFolder").isVisible());
 	}
 
 	@Test
@@ -304,17 +306,75 @@ public class PluginManagerPanelTest {
 		assertFalse(texts(panel).contains("up to date"));
 	}
 
-	@Test
-	public void whileAnotherOneIsOpenOnlyReading() throws Exception {
-		open(Locale.ENGLISH, false, Blocked.ANOTHER_OPEN);
-		assertEquals("Another UnBBayes is open. Close it to change plug-ins here.", box());
+	/** @return the rows and cards with a button; each of them has to be off, for this reason */
+	private List<String> off(String why) {
 		List<String> buttons = new ArrayList<String>();
 		for (Component each : ((Container) find("pluginList")).getComponents()) {
 			if (each instanceof PluginTile && ((PluginTile) each).getButton().isVisible()) {
 				buttons.add(each.getName());
+				assertFalse(each.getName(), ((PluginTile) each).getButton().isEnabled());
+				assertEquals(each.getName(), why, ((PluginTile) each).getButton().getToolTipText());
 			}
 		}
-		assertTrue(buttons.toString(), buttons.isEmpty());
+		return buttons;
+	}
+
+	/** The buttons stay in their places and are off, and every text is as always. */
+	@Test
+	public void whileAnotherOneIsOpenOnlyReading() throws Exception {
+		open(Locale.ENGLISH, false, null);
+		List<String> texts = new ArrayList<String>();
+		for (String each : tiles()) {
+			texts.add(text(each));
+		}
+		shelf.close();
+		root.delete();
+		root.create();
+		open(Locale.ENGLISH, false, Blocked.ANOTHER_OPEN);
+		assertEquals("Another UnBBayes is open. Close it to change plug-ins here.", box());
+		assertEquals(Arrays.asList("card.unbbayes.metaphor", "card.River.flow", "row.unbbayes.learning", "row.unbbayes.prs.mebn", "row.unbbayes.model.umpst"),
+				off("Another UnBBayes is open. Close it to change plug-ins here."));
+		List<String> now = new ArrayList<String>();
+		for (String each : tiles()) {
+			now.add(text(each));
+		}
+		assertEquals(texts, now);
+		assertTrue("a card without a button that can be used is a stop itself", find("card.River.flow").isFocusable());
+		click("view.MORE");
+		assertEquals("all of them", tiles(), off("Another UnBBayes is open. Close it to change plug-ins here."));
+	}
+
+	@Test
+	public void changesThatCantBeReadBlockEverything() throws Exception {
+		open(Locale.ENGLISH, false, Blocked.UNREADABLE);
+		assertEquals("The changes that waited can't be read. A plug-in may be missing.", box());
+		assertEquals(5, off(box()).size());
+	}
+
+	@Test
+	public void withoutTheInternetInstallIsOff() throws Exception {
+		open(PORTUGUESE, true, null);
+		click("view.MORE");
+		assertFalse(tiles().isEmpty());
+		assertEquals("all of them", tiles(), off("Precisa da internet"));
+	}
+
+	@Test
+	public void whoHasNoPluginReadsWhereTheyAre() throws Exception {
+		openSimple(new String[0], new String[] { "base, 2.0.0" }, "base, 2.0.0");
+		assertEquals("You have no plug-ins yet. Add one under More plug-ins.", text("pluginList"));
+		click("view.MORE");
+		assertEquals(Arrays.asList("row.base"), tiles());
+	}
+
+	@Test
+	public void noWayIsntAFactIfNotEverythingWasTried() throws Exception {
+		open(Locale.ENGLISH, false, null);
+		shelf.run(() -> {
+			shelf.findNoWay("unbbayes.prs.mebn");
+			panel.update();
+		});
+		assertTrue(text("row.unbbayes.prs.mebn"), text("row.unbbayes.prs.mebn").endsWith("UnBBayes found no versions that work together. It couldn't try all of them."));
 	}
 
 	/** Nothing is cut off or over something else, also in Portuguese. */

@@ -79,6 +79,11 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		return button;
 	}
 
+	/** @return whether the button is there and can be used */
+	boolean canPress() {
+		return button.isVisible() && button.isEnabled();
+	}
+
 	/** Says what is so now. @param withExperimental whether an experimental one says so */
 	void update(PluginWords words, PluginShelf shelf, boolean withExperimental) {
 		title.clear();
@@ -125,20 +130,24 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 	}
 
 	private void update(PluginWords.Button next) {
-		boolean had = button.isFocusOwner();
+		boolean canPress = next != null && next.off == null;
 		action = next == null ? null : next.action;
+		if (!canPress && button.isFocusOwner()) {
+			wasOnButton = true;
+			setFocusable(true);
+			requestFocusInWindow();
+		}
+		button.setVisible(next != null);
+		button.setEnabled(canPress);
 		if (next == null) {
-			if (had) {
-				wasOnButton = true;
-				setFocusable(true);
-				requestFocusInWindow();
-			}
-			button.setVisible(false);
 			return;
 		}
+		button.setToolTipText(next.off);
 		button.setText(next.text);
 		button.getAccessibleContext().setAccessibleName(next.spoken);
-		button.setVisible(true);
+		if (!canPress) {
+			return;
+		}
 		if (wasOnButton && isFocusOwner()) {
 			button.setFocusable(true);
 			button.requestFocusInWindow();

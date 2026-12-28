@@ -179,6 +179,11 @@ final class PluginListPanel extends JPanel implements Scrollable {
 					.sorted((a, b) -> Boolean.compare(a.isByHand(), b.isByHand())).map(each -> getTile(cards, each)).collect(Collectors.toList());
 			Predicate<PluginEntry> inUse = each -> each.isInstalled() && each.getProblem() == null;
 			show(sections(all, inUse, false, Theme.LEARN, Theme.MODELS), sections(all, inUse, true, Theme.CALCULATE, Theme.TOOLS));
+			// before the list is there, a plug-in in the program's folder may still be missing here
+			isEmpty = shownRows.isEmpty() && shownCards.isEmpty() && shelf.getConnection() != Connection.CHECKING;
+			if (isEmpty) {
+				say(words.get("haveNone"));
+			}
 		} else {
 			show(sections(all, each -> !each.isInstalled(), false, Theme.LEARN, Theme.CALCULATE, Theme.TOOLS),
 					sections(all, each -> !each.isInstalled(), false, Theme.MODELS));
@@ -392,7 +397,7 @@ final class PluginListPanel extends JPanel implements Scrollable {
 			each.getButton().setFocusable(each == current);
 		}
 		for (PluginTile each : shownCards) {
-			each.setFocusable(!each.getButton().isVisible()); // otherwise its button is the stop
+			each.setFocusable(!each.canPress()); // otherwise its button is the stop
 			each.getButton().setFocusable(true);
 		}
 	}

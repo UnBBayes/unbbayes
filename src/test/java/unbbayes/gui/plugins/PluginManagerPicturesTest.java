@@ -118,6 +118,8 @@ public class PluginManagerPicturesTest {
 		shoot("06-not-updated", 0);
 		open(language, true, null);
 		shoot("15-offline", 0);
+		SwingUtilities.invokeAndWait(() -> panel.show(View.MORE));
+		shoot("15-offline-more", 0);
 		open(language, false, Blocked.ANOTHER_OPEN);
 		shoot("another-open", 0);
 	}

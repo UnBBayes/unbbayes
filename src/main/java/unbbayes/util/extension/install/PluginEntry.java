@@ -111,6 +111,8 @@ public final class PluginEntry {
 	PluginEntry failedWith;
 	final List<PluginEntry> takenBackWith = new ArrayList<PluginEntry>();
 	PluginCopy removable;
+	/** for {@link State#NO_WAY} */
+	boolean everyWayTried = true;
 
 	PluginEntry(String name) {
 		this.name = name;
@@ -220,7 +222,15 @@ public final class PluginEntry {
 		return Collections.unmodifiableList(takenBackWith);
 	}
 
-	/** @return whether it can be removed: it is in the user's folder, and nothing waits for it */
+	/** @return for {@link State#NO_WAY}: false if the search ended before it had tried every way, so there may be one */
+	public boolean isEveryWayTried() {
+		return everyWayTried;
+	}
+
+	/**
+	 * @return whether it can be removed: it is in the user's folder, and nothing waits for it. While {@link PluginShelf#getBlocked()} says
+	 *         something, that has to end first
+	 */
 	public boolean isRemovable() {
 		return removable != null;
 	}

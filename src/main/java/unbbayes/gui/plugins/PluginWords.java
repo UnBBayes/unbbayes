@@ -35,11 +35,18 @@ final class PluginWords {
 		final Action action;
 		final String text;
 		final String spoken;
+		/** why it is off now, for its tooltip; null if it can be used */
+		final String off;
 
 		Button(Action action, String text, String spoken) {
+			this(action, text, spoken, null);
+		}
+
+		Button(Action action, String text, String spoken, String off) {
 			this.action = action;
 			this.text = text;
 			this.spoken = spoken;
+			this.off = off;
 		}
 	}
 
@@ -155,16 +162,16 @@ final class PluginWords {
 
 	/** @return what a row says below the name, and its button */
 	Line row(PluginEntry entry, PluginShelf shelf) {
-		boolean isBlocked = shelf.getBlocked() != null;
+		String off = blocked(shelf);
 		String does = entry.getProblem() == null ? describe(entry) : problem(entry, shelf);
 		switch (entry.getState()) {
 		case CHECKING:
 			return new Line(null, does, shelf.isSlow() ? get("comparing") : null, null);
 		case CAN_UPDATE:
 		case CAN_INSTALL:
-			return new Line(null, does, offer(entry.getOffer(), entry), isBlocked ? null : change(entry, null));
+			return new Line(null, does, offer(entry.getOffer(), entry), change(entry, null, shelf));
 		case NO_WAY:
-			return new Line(null, does, get("noWay"), null);
+			return new Line(null, does, get("noWay") + (entry.isEveryWayTried() ? "" : " " + get("notAllTried")), null);
 		case NEEDS_NEWER_UNBBAYES:
 			return new Line(null, does, get("needsNewer", entry.getForNewer(), entry.getNewerUnBBayes()), null);
 		case WAITS:
@@ -172,13 +179,13 @@ final class PluginWords {
 		case DOWNLOADING:
 			return new Line(null, get("downloading", megabytes(entry.getDone(), entry.getSize()), megabytes(entry.getSize(), entry.getSize())), null, null);
 		case UPDATED:
-			return new Line(null, entry.getProblem() == null ? get("updated", entry.getVersion()) : get("cardUpdated"), takenBack(entry), undo(entry, isBlocked));
+			return new Line(null, entry.getProblem() == null ? get("updated", entry.getVersion()) : get("cardUpdated"), takenBack(entry), undo(entry, off));
 		case INSTALLED:
-			return new Line(null, get("isInstalled"), takenBack(entry), undo(entry, isBlocked));
+			return new Line(null, get("isInstalled"), takenBack(entry), undo(entry, off));
 		case REMOVED:
-			return new Line(null, get(entry.isByHand() ? "goesByHand" : "goes"), takenBack(entry), undo(entry, isBlocked));
+			return new Line(null, get(entry.isByHand() ? "goesByHand" : "goes"), takenBack(entry), undo(entry, off));
 		case FAILED:
-			Button again = isBlocked ? null : new Button(Action.TRY_AGAIN, get("tryAgain"), get("hearTryAgain", name(entry)));
+			Button again = new Button(Action.TRY_AGAIN, get("tryAgain"), get("hearTryAgain", name(entry)), off);
 			PluginEntry first = entry.getFailedWith();
 			if (first != null) {
 				return new Line(null, get(entry.isInstalled() ? "notUpdatedBecause" : "notInstalledBecause", name(first), first.getNewVersion()), null, again);
@@ -186,27 +193,41 @@ final class PluginWords {
 			return entry.isInstalled() ? new Line(get("notUpdated"), get("stillHave", entry.getVersion()), null, again)
 					: new Line(get("notInstalled"), "", null, again);
 		default:
+			if (!entry.isInstalled()) { // without the list
+				return new Line(null, does, alsoNeeds(entry), shelf.getConnection() == Connection.CHECKING ? null : change(entry, null, shelf));
+			}
 			boolean canGo = entry.getProblem() != null && entry.isRemovable();
-			return new Line(null, does, entry.isInstalled() ? null : alsoNeeds(entry),
-					canGo ? new Button(Action.REMOVE, get("remove"), get("hearRemove", name(entry))) : null);
+			return new Line(null, does, null, canGo ? new Button(Action.REMOVE, get("remove"), get("hearRemove", name(entry)), off) : null);
 		}
 	}
 
 	/** @return the button that updates or installs it. A card says to which version */
-	private Button change(PluginEntry entry, String version) {
+	private Button change(PluginEntry entry, String version, PluginShelf shelf) {
+		String off = blocked(shelf) != null ? blocked(shelf) : shelf.getConnection() == Connection.OFFLINE ? get("needsInternet") : noList(shelf);
 		return entry.isInstalled()
-				? new Button(Action.UPDATE, version == null ? get("update") : get("updateTo", version), get("hearUpdate", name(entry), entry.getNewVersion()))
-				: new Button(Action.INSTALL, get("install"), get("hearInstall", name(entry)));
+				? new Button(Action.UPDATE, version == null ? get("update") : get("updateTo", version), get("hearUpdate", name(entry), entry.getNewVersion()), off)
+				: new Button(Action.INSTALL, get("install"), get("hearInstall", name(entry)), off);
 	}
 
 	/** @return what a card under <i>Need your attention</i> says: the reason, or what happened after a click */
 	Line card(PluginEntry entry, PluginShelf shelf) {
 		Line row = row(entry, shelf);
-		return entry.getState() == State.CAN_UPDATE && row.button != null ? new Line(row.bold, row.text, row.note, change(entry, entry.getNewVersion())) : row;
+		return entry.getState() == State.CAN_UPDATE ? new Line(row.bold, row.text, row.note, change(entry, entry.getNewVersion(), shelf)) : row;
 	}
 
-	private Button undo(PluginEntry entry, boolean isBlocked) {
-		return isBlocked ? null : new Button(Action.UNDO, get("undo"), get("hearUndo", name(entry)));
+	private Button undo(PluginEntry entry, String off) {
+		return new Button(Action.UNDO, get("undo"), get("hearUndo", name(entry)), off);
+	}
+
+	/** @return why no plug-in can be changed now; null if they can */
+	private String blocked(PluginShelf shelf) {
+		return shelf.getBlocked() == null ? null : shelf.getBlocked() == PluginShelf.Blocked.ANOTHER_OPEN ? get("anotherOpen")
+				: shelf.getBlocked() == PluginShelf.Blocked.NOT_WRITABLE ? get("notWritable", shelf.getFolder()) : get("changesUnreadable");
+	}
+
+	/** @return why there is no list, although the server answered; null otherwise */
+	private String noList(PluginShelf shelf) {
+		return shelf.getConnection() == Connection.UNREADABLE ? get("unreadable") : shelf.getConnection() == Connection.TOO_NEW ? get("tooNew") : null;
 	}
 
 	private String takenBack(PluginEntry entry) {
@@ -228,6 +249,9 @@ final class PluginWords {
 		List<String> all = new ArrayList<String>();
 		if (!entry.isInstalled() && alsoNeeds(entry) != null) {
 			all.add(alsoNeeds(entry));
+		}
+		if (offer == null) { // the changes that waited can't be read, so nobody knows
+			return all.isEmpty() ? null : all.get(0);
 		}
 		if (!offer.getStopping().isEmpty()) {
 			int others = offer.getStopping().size() - 1;
@@ -269,9 +293,7 @@ final class PluginWords {
 	/** @return the one box on top, the first that fits; null if there is nothing to say */
 	Notice notice(PluginShelf shelf) {
 		if (shelf.getBlocked() != null) {
-			String text = shelf.getBlocked() == PluginShelf.Blocked.ANOTHER_OPEN ? get("anotherOpen")
-					: shelf.getBlocked() == PluginShelf.Blocked.NOT_WRITABLE ? get("notWritable", shelf.getFolder()) : get("changesUnreadable");
-			return new Notice(Notice.Kind.PROBLEM, null, text, null);
+			return new Notice(Notice.Kind.PROBLEM, null, blocked(shelf), null);
 		}
 		List<PluginEntry> batch = shelf.getBatch();
 		if (!batch.isEmpty()) {
@@ -290,11 +312,8 @@ final class PluginWords {
 		if (shelf.getConnection() == Connection.OFFLINE) {
 			return new Notice(Notice.Kind.QUIET, null, get("offline"), again);
 		}
-		if (shelf.getConnection() == Connection.UNREADABLE) {
-			return new Notice(Notice.Kind.QUIET, null, get("unreadable"), again);
-		}
-		if (shelf.getConnection() == Connection.TOO_NEW) {
-			return new Notice(Notice.Kind.QUIET, null, get("tooNew"), null);
+		if (noList(shelf) != null) {
+			return new Notice(Notice.Kind.QUIET, null, noList(shelf), shelf.getConnection() == Connection.UNREADABLE ? again : null);
 		}
 		List<PluginEntry> updatable = shelf.getUpdatable();
 		if (!updatable.isEmpty()) {

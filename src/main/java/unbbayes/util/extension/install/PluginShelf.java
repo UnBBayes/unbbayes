@@ -440,13 +440,15 @@ public final class PluginShelf {
 				waiting.getTakenBackWith(key).stream().filter(one -> !one.getKey().equals(own)).map(this::getEntryOf).forEach(each.takenBackWith::add);
 				continue;
 			}
-			each.removable = blocked == null ? each.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null) : null;
+			each.removable = each.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null);
 			boolean wanted = each.isInstalled() ? isNewer(each) : each.newest != null;
 			if (wanted && list != null) {
 				offered.add(each);
 				each.offer = before;
 			}
-			each.state = each.failure != null ? State.FAILED : wanted ? State.CHECKING
+			// when the changes that waited can't be read, nobody can look what an update would change, but there is one
+			State offers = waiting != null || list == null ? State.CHECKING : each.isInstalled() ? State.CAN_UPDATE : State.CAN_INSTALL;
+			each.state = each.failure != null ? State.FAILED : wanted ? offers
 					: each.forNewer != null ? State.NEEDS_NEWER_UNBBAYES : State.NOTHING;
 		}
 		look(offered);
@@ -521,6 +523,7 @@ public final class PluginShelf {
 				entry.offer = offer;
 			} else {
 				entry.offer = null;
+				entry.everyWayTried = plan.isCertain();
 			}
 			if (entry.state == State.CHECKING) {
 				entry.state = !plan.isPossible() ? State.NO_WAY : entry.isInstalled() ? State.CAN_UPDATE : State.CAN_INSTALL;
@@ -709,7 +712,7 @@ public final class PluginShelf {
 
 	/** Removes it at the restart, with everything in {@link #getRemovedWith(PluginEntry)}. */
 	public void remove(PluginEntry entry) {
-		if (entry.removable == null) {
+		if (blocked != null || entry.removable == null) {
 			return;
 		}
 		waiting.getRemovedWith(entry.removable).getTakenBack().forEach(each -> takeBack(each.getKey()));

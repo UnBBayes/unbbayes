@@ -141,6 +141,12 @@ public final class Shelf {
 		return new Shelf(folder, null, false, null, java.awt.EventQueue::invokeLater, releases);
 	}
 
+	/** Makes it one without versions that work together, although not every way was tried. */
+	public void findNoWay(String id) {
+		get(id).state = PluginEntry.State.NO_WAY;
+		get(id).everyWayTried = false;
+	}
+
 	private static final List<String> UPDATED = Arrays.asList("unbbayes.learning", "unbbayes.prs.mebn", "unbbayes.model.umpst");
 
 	private static PluginPage page(String name) {

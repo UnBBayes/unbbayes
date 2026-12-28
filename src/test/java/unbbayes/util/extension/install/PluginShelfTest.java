@@ -237,8 +237,9 @@ public class PluginShelfTest {
 		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
 		shelf = new Shelf(folder, Blocked.ANOTHER_OPEN, false, "alone, 2.1.0");
 		shelf.check();
-		assertFalse(shelf.get("alone").isRemovable());
 		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("alone"))));
+		assertState("alone", State.CAN_UPDATE);
+		shelf.run(() -> shelf.shelf.remove(shelf.get("alone")));
 		assertState("alone", State.CAN_UPDATE);
 	}
 
