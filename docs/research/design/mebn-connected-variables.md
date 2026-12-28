@@ -1,6 +1,6 @@
 # Conditions over two variables in a MEBN table
 
-**Status:** Agreed with the Research lead, nothing is built — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
+**Status:** Agreed with the Research lead and the Uber TL, nothing is built — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** A table can ask about two things at once: *is there a flight and a crew where the flight is loaded and the crew is senior?* MEBN tries
@@ -60,23 +60,29 @@ For this script, the table needn't know *which* crew it is, only whether that cr
 count, and on the values of their parents.* The helper follows with certainty from its own parents, so it changes no probability, as in D6.
 
 **When this helper may be used.** Some scripts do need the name of the crew. Then the helper doesn't say enough, and the answer would be wrong without a
-message. So all of this must hold:
+message. The rule is asked of **each set, together with the sets inside it,** and not of the whole script:
 
-1. **The set has exactly one searched variable,** here `f`. An inner set may take it from the set around it.
-2. **The script never compares a found variable,** here `c`: not with an entity, not with another variable, and not with the value of a parent.
-   Comparing the searched one, as in `f = F1`, is fine, because each flight has its own helper.
+- **All of it has one variable:** it uses today's helpers, as before. They know each crew by name, so comparing a name is fine.
+- **It has more than one variable:** it uses the new helper if both of these hold. If not, it gets today's warning.
+    1. **Exactly one of the variables is searched,** here `f`. An inner set may take it from the set around it.
+    2. **A found variable, here `c`, is never compared:** not with an entity, not with another variable, and not with the value of a parent.
+       Comparing the searched one, as in `f = F1`, is fine, because each flight has its own helper.
+
+A script with both kinds of set gets both kinds of helper.
 
 | Condition | If `Team(f)` is unknown |
 |---|---|
 | `any { f, c : Loaded(f) and Senior(c) }`, `count { f, c : … }` | the new helper |
 | `count { f : Loaded(f) }`, `count { c : Senior(c) }` | today's helpers |
+| `any { c : c = C1 and Senior(c) }` | today's helpers: it has one variable |
+| `any { f, c : Loaded(f) and Senior(c) }` and, elsewhere in the script, `any { c : c = C1 and Senior(c) }` | both kinds of helper |
 | `any { f, c : Loaded(f) and c = C1 }` | today's warning |
 | `any { f : Loaded(f) and count { c : c != C1 } >= 1 }` | today's warning |
 | `any { f, f2 : … }` with the same crew for both flights | today's warning |
 | A set over crew and city, without the flight | today's warning: two flights can have the same pair, which counts once |
 
 *Today's warning* means that the entities behind the unknown link are left out, and the user is told. The names of the crews could be put into the
-helper later. If the crews are known, all of these work without a warning. Some models that get an answer today, by the old rule, will get this warning.
+helper later ([#4339](https://github.com/UnBBayes/unbbayes/issues/4339)). If the crews are known, all of these work without a warning. Some models that get an answer today, by the old rule, will get this warning.
 
 ## 2. What it costs with known links
 
@@ -175,11 +181,13 @@ new rule only takes combinations away and never adds any. But nobody expects `an
 
 | Pull request | What |
 |---|---|
-| 1 | The list, for both languages; known links and links asked about the flight itself; sets inside sets; the warning for a variable that no parent has; MEDG and SSMSBN; the five answers; every golden answer and shipped model compared, old and new; MEBN Learning's exported models |
-| 2 | The helper for searched links, and the rule for when it may be used; random models against a calculation without MEBN, some with unknown links and some with scripts that compare names; each row of the table in section 1; the measurements again; the guide and the release notes in English and Portuguese |
+| 1 | The list, for both languages; known links and links asked about the flight itself; sets inside sets; the warning for a variable that no parent has; the same numbers and warnings as before for a script whose sets all have one variable, with none inside another; MEDG and SSMSBN; the five answers; every golden answer and shipped model compared, old and new; MEBN Learning's exported models |
+| 2 | The helper for searched links, and the rule for when it may be used; random models against a calculation without MEBN, some with unknown links and some with scripts that compare names; each row of the table in section 1; every size of section 3 run, also those that are only calculated here; the guide and the release notes in English and Portuguese |
 
 - **Both go in after MEBN 1.27.0 has its own branch,** because that version keeps today's answers.
 - **The Research lead checks** the golden answers that change, before each merge.
-- **MEBN 2.0 waits for both.** Between them, searched links would still follow the old rule.
+- **MEBN 2.0 waits for both,** also its release candidate. Between them, searched links would still follow the old rule.
+- **If a size turns out to hold fewer flights than section 3 says,** it goes back to the Uber TL.
+- **The release notes** say which scripts change their answer, which ones now get the warning and what helps, and how to write the old meaning.
 
 The trial is a patch, kept outside the repository. It isn't a start for the build.
