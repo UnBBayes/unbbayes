@@ -126,11 +126,13 @@ public class CoreStatesMockups {
 	}
 
 	static JComponent side(List<CoreMockups.N> nodes, String sel, String... notes) {
-		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(0, DesignKit.section(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption(String.valueOf(nodes.stream().filter(CoreMockups.N::seen).count()))), DesignKit.gap(6)));
+		long seen = nodes.stream().filter(CoreMockups.N::seen).count();
+		boolean none = seen == notes.length; // then the title says it once, for all of them
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(0, DesignKit.section(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption(none ? t("not counted yet", "ainda não contadas") : String.valueOf(seen))), DesignKit.gap(6)));
 		for (CoreMockups.N n : nodes) {
 			if (n.seen()) {
 				boolean late = Arrays.asList(notes).contains(n.id());
-				c.add(DesignKit.item(0, CoreMockups.seenIcon(), n.label(), (late ? t("not counted  ", "não contada  ") : "") + CoreMockups.yes() + "   ×", false));
+				c.add(DesignKit.item(0, late ? CoreMockups.waitingIcon() : CoreMockups.seenIcon(), n.label(), (late && !none ? t("not counted  ", "não contada  ") : "") + CoreMockups.yes() + "   ×", false));
 			}
 		}
 		c.addAll(List.of(DesignKit.gap(18), DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8)));
@@ -169,12 +171,12 @@ public class CoreStatesMockups {
 		c.strength = .7f;
 		JComponent right = CoreMockups.inspector(n.get(3).label(), DesignKit.strong(t("What the evidence changed", "O que as evidências mudaram")), DesignKit.gap(8),
 				DesignKit.wrapped(t("Nothing yet. These beliefs don't count your evidence.", "Nada ainda. Estas crenças não contam com as suas evidências."), 186, 12.5f, DesignKit.p.text()));
-		JComponent text = DesignKit.wrapped(t("<b>These beliefs don't count your evidence yet.</b> With absorption, an update removes the 2 observed nodes and changes the tables. Undo can't bring them back.",
-				"<b>Estas crenças ainda não contam com as suas evidências.</b>&nbsp; Com absorção, a atualização remove os 2 nós observados e muda as tabelas. Não dá para desfazer."), DesignKit.pt ? 300 : 330, DesignKit.BODY, DesignKit.p.text());
+		JComponent text = DesignKit.wrapped(t("<b>These beliefs don't count your evidence yet.</b> With absorption, an update removes the 2 observed nodes and changes tables and arcs. Undo can't bring them back.",
+				"<b>Estas crenças ainda não contam com as suas evidências.</b>&nbsp; Com absorção, a atualização remove os 2 nós observados e muda tabelas e arcos. Não dá para desfazer."), DesignKit.pt ? 300 : 330, DesignKit.BODY, DesignKit.p.text());
 		JPanel centre = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
 		centre.add(strip(text, DesignKit.button(t("Update here", "Atualizar aqui")), DesignKit.primary(t("Update a copy", "Atualizar uma cópia"))), BorderLayout.NORTH);
 		centre.add(c);
-		return CoreMockups.app(1, CoreMockups.document(1, null, side(list, "L"), centre, right), t("Junction tree with absorption", "Árvore de junção com absorção"), "100%");
+		return CoreMockups.app(1, CoreMockups.document(1, null, side(list, "L", "A", "X"), centre, right), t("Junction tree with absorption", "Árvore de junção com absorção"), "100%");
 	}
 
 	/** The line above a canvas, with its text already made. */

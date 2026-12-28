@@ -377,6 +377,15 @@ public final class CoreMockups {
 		return DesignKit.icon(18, 14, g -> check(g, 9, 7));
 	}
 
+	/** Evidence that the beliefs don't count yet: the same circle, empty. */
+	static Icon waitingIcon() {
+		return DesignKit.icon(18, 14, g -> {
+			g.setColor(DesignKit.p.mutedText());
+			g.setStroke(new BasicStroke(1.5f));
+			g.draw(new Ellipse2D.Double(3.25, 1.25, 11.5, 11.5));
+		});
+	}
+
 	static void check(Graphics2D g, double x, double y) {
 		g.setColor(DesignKit.p.evidence());
 		g.fill(new Ellipse2D.Double(x - 6.5, y - 6.5, 13, 13));
