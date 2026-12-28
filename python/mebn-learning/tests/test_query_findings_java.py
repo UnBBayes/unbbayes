@@ -48,7 +48,8 @@ def test_findings_too_improbable_for_floats_are_answered(tmp_path, n):
     assert code == 0
     dry, wet = 0.75 * 0.89, 0.25 * 0.01  # the pairs cancel; one reading of 1 is left
     answer = json.loads(out.read_text())["queries"][0]
-    assert any("in double precision" in w for w in answer["warnings"])  # the output says which pass answered
+    # the core gets this right by itself since 4.51.1 (#2923), so the check in logarithms has nothing to correct; MainTest has the case where it does
+    assert not any("in double precision" in w for w in answer["warnings"])
     assert answer["probabilities"] == pytest.approx([dry / (dry + wet), wet / (dry + wet)], abs=1e-6)
 
 
