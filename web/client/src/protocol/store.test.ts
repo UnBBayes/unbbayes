@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
+import { ACCOUNT_DELETED, NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
 import { judge } from './kept';
 import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
 import type { NetworkDoc } from './types';
@@ -284,6 +284,18 @@ describe('NetworkStore', () => {
     });
   });
 
+  it('goes on after a message it does not know, and rolls back an edit that the owner has switched off (#3888)', async () => {
+    join();
+    socket().push({ type: 'editing-of-a-later-server', networkId: 'n1', onlyOwnerEdits: true, role: 'viewer' });
+    const answer = store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    const [op] = socket().ops();
+    socket().push({ type: 'rejected', status: 'rejected', clientOpId: op.clientOpId, error: { code: 'forbidden_role', message: 'the owner has switched editing off for everybody else', hint: null } });
+    expect((await answer).type).toBe('rejected');
+    expect(store.view()?.nodes[0]).toMatchObject({ x: 100, y: 80 });
+    expect(sockets).toHaveLength(1);
+    expect(socket().closed).toBe(false);
+  });
+
   it('sends an op again when the server is busy', () => {
     join();
     store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
@@ -413,7 +425,7 @@ describe('NetworkStore', () => {
 describe('when the sign-in or the access ends (#3075)', () => {
   let sockets: FakeSocket[];
   const last = () => sockets[sockets.length - 1];
-  const close = (code: number) => last().onclose?.({ code });
+  const close = (code: number, reason?: string) => last().onclose?.({ code, reason });
   const ready = (extra: Record<string, unknown> = {}) => last().push({ type: 'ready', networkId: 'n1', version: 2, ...extra });
   const state = () => last().push({ type: 'state', ...garden });
 
@@ -478,6 +490,46 @@ describe('when the sign-in or the access ends (#3075)', () => {
     ready();
     expect(store.ended).toBeNull();
     expect(store.status).toBe('ready');
+  });
+
+  it('counts the unsent edits and keeps none once the account is deleted (#3824)', async () => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    const answers = [store.edit('add_node', { name: 'B', states: ['x', 'y'] }), store.edit('move_node', { name: 'Rain', x: 1, y: 2 })];
+    localStorage.setItem('unbbayes.unsent.ana.n2', '[]'); // from another network's tab
+    close(SIGN_IN_NEEDED, ACCOUNT_DELETED);
+    expect(store.ended).toBeNull(); // it may open without the account
+    close(SIGN_IN_NEEDED, 'sign in');
+    expect([store.ended, store.lostCount, store.keptCount, store.status]).toEqual(['account-deleted', 2, 0, 'closed']);
+    expect((await Promise.all(answers)).map((a) => a.error?.code)).toEqual(['closed', 'closed']);
+    expect(store.view()!.nodes.map((n) => n.name)).toEqual(['Rain']);
+    expect(store.dropped).toEqual([]); // the strip has said it
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('does not keep edits for a deleted account where a link to look at it is left (#3824)', () => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    close(SIGN_IN_NEEDED, ACCOUNT_DELETED);
+    ready({ shared: { role: 'viewer' } });
+    expect([store.ended, store.lostCount]).toEqual(['account-deleted', 1]);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('sends the edits of a deleted account where anyone with the link may edit, and a later sign-in that ends is only that (#3824)', () => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    close(SIGN_IN_NEEDED, ACCOUNT_DELETED);
+    ready();
+    expect(last().ops().map((o) => o.action)).toEqual(['move_node']);
+    close(SIGN_IN_NEEDED);
+    close(SIGN_IN_NEEDED);
+    expect(store.ended).toBe('signed-out');
   });
 
   it('is not available to a browser that never had access, nor to a guest whose cookie is gone', () => {

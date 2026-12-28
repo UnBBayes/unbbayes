@@ -148,7 +148,7 @@
 		<!-- The released core this plug-in is pinned to (versioning.md section 8), from Maven Central (#2040, as
 		     Learning's, #1503). A property, so set_versions.py, which moves every literal core version to the core's
 		     own SNAPSHOT, leaves the pin alone. -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.53.0</unbbayes.core.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
 	<build>
@@ -196,7 +196,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>4.53.0-SNAPSHOT</version>
+			<version>4.55.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

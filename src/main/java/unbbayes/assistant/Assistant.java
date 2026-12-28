@@ -850,7 +850,8 @@ public class Assistant {
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
 				+ "of the effect with only that cause, plus a leak for none of them; set_cpt_noisy_or), or a usual "
-				+ "row plus the exceptions.\n"
+				+ "row plus the exceptions. A quantity with a value, such as a temperature or a price, can be a "
+				+ "number: set_distribution with a type, once the user agreed to its average and spread.\n"
 				+ (askFirst
 						? "5. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
 								+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
@@ -952,7 +953,8 @@ public class Assistant {
 		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
 				.put("properties", new JSONObject()
 						.put("evidence", new JSONObject().put("type", "object").put("description",
-								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}"))
+								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}. For a number, "
+										+ "{\"value\": 85} or {\"range\": [80, 92]}, with null for an end that is open"))
 						.put("clear", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
 								.put("description", "Nodes whose evidence to remove first"))
 						.put("clear_all", new JSONObject().put("type", "boolean").put("description",

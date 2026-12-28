@@ -4,8 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.util.Collections;
@@ -260,30 +258,7 @@ class MapView extends JPanel {
 
 	/** @return what paints the whole map at 100%, without the dots behind it and the selection, as large as the picture is */
 	JComponent picture() {
-		Rectangle all = canvas.getContentBounds();
-		int margin = UIScale.scale(24);
-		JComponent picture = new JComponent() {
-
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void paint(Graphics g) {
-				Graphics2D g2 = (Graphics2D) g.create();
-				g2.setColor(CanvasPalette.current().canvas());
-				g2.fillRect(0, 0, getWidth(), getHeight());
-				g2.translate(margin - all.x, margin - all.y);
-				g2.setClip(all.x - margin, all.y - margin, getWidth(), getHeight());
-				canvas.setGridSuppressed(true);
-				try {
-					canvas.paintUnmarked(g2);
-				} finally {
-					canvas.setGridSuppressed(false);
-					g2.dispose();
-				}
-			}
-		};
-		picture.setSize(all.width + 2 * margin, all.height + 2 * margin);
-		return picture;
+		return AnswerFiles.pictureOf(canvas, UIScale.scale(24));
 	}
 
 	/** @return whether there is something to save as a picture */

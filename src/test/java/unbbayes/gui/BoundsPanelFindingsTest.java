@@ -81,7 +81,7 @@ public class BoundsPanelFindingsTest {
 				"english detail"));
 		ActionResult other = ActionResult.failed("bounds", new ActionException(ActionException.BOUNDS_REFUSED,
 				"the evidence has probability zero under some tables"));
-		assertTrue(BoundsPanel.refusalText(known), !BoundsPanel.refusalText(known).contains("english detail"));
-		assertTrue(BoundsPanel.refusalText(other), BoundsPanel.refusalText(other).contains("probability zero"));
+		assertTrue(BoundsPanel.refusalText(known, null), !BoundsPanel.refusalText(known, null).contains("english detail"));
+		assertTrue(BoundsPanel.refusalText(other, null), BoundsPanel.refusalText(other, null).contains("probability zero"));
 	}
 }

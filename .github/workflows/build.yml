@@ -92,10 +92,32 @@ jobs:
       mac: ${{ steps.route.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-1
           persist-credentials: false
           # a pull request's checkout is GitHub's merge commit: HEAD^1 is the base, so the diff is the PR
           fetch-depth: 2
+      # The second try, when the first one stood still for 2 minutes or failed (#4098). GitHub's fetches sometimes stand still for 16 to 21 minutes;
+      # a healthy one takes 13 s, the slowest of 1,477 took 54 s. The folder is emptied first. The second try has no continue-on-error: if it fails, the job fails.
+      - &clear-the-folder
+        name: Second try of the checkout, first clear the folder
+        if: steps.code.outcome == 'failure'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning title=Second try of the checkout::The first one stood still for 2 minutes or failed (#4098)."
+          # What is left of the first try. Only on GitHub's machines: on our own Mac other programs use git too.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM git.exe || true; else pkill -9 -x 'git|git-remote-http.*' || true; fi
+          fi
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-1
 
       # first, so that the matrix of `modules-shard` always has shards: every shard, if nothing narrows them
       - name: List every module shard
@@ -180,8 +202,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-2
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-2
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -204,7 +235,7 @@ jobs:
           status=0
           python3 tools/release/release_checks.py tree --target "$TARGET" --repo "$GITHUB_REPOSITORY" || status=1
           # side by side: one after the other they take twice as long
-          names=(release_checks set_versions notes_check fragments); pids=()
+          names=(release_checks set_versions notes_check fragments plugin_list); pids=()
           for name in "${names[@]}"; do
             python3 -m unittest discover tools/release -p "test_$name.py" > "$RUNNER_TEMP/$name.log" 2>&1 & pids+=($!)
           done
@@ -308,8 +339,17 @@ jobs:
       release_reuse: ${{ steps.release.outputs.release_reuse }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-3
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-3
 
       # The same rules `select` applies to a pull request, on the range base..sha of the push, where base is the
       # head commit of the newest main push Build that actually ran (conclusion success or failure). Not
@@ -419,10 +459,19 @@ jobs:
       actions: read  # the newest coverage map, for the test selection report (#2820)
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-4
           persist-credentials: false
           # HEAD^1 is a pull request's base; only the test selection report below reads it
           fetch-depth: 2
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-4
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -510,8 +559,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-5
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-5
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -526,6 +584,11 @@ jobs:
       - name: Check that each plug-in loads from its ZIP on Java 25
         run: tools/plugin-check/check-plugins.sh
 
+      # Nightly only (#1438): the plug-in tutorials' numbers and API programs, as the `plugins` job runs them on Java 21.
+      - name: Check the plug-in tutorials on Java 25 (nightly)
+        if: github.event_name == 'schedule'
+        run: tools/plugin-check/run-tutorial-checks.sh
+
       - name: Upload test reports (Java 25)
         if: failure()
         uses: actions/upload-artifact@v7
@@ -534,6 +597,8 @@ jobs:
           path: |
             target/surefire-reports
             target/plugin-check/check/*/check.err
+            target/page-tests.log
+            target/api-tutorials.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -619,8 +684,17 @@ jobs:
       mac: ${{ steps.route.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-6
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-6
 
       - name: Route the shards
         id: route
@@ -670,8 +744,17 @@ jobs:
       UNBBAYES_DEBUG_OFF: 'true'
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-7
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-7
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -887,6 +970,48 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The same tests once more on Java 25, at night (#1438, the release gate of Core 5.0: every module works on 21 and on 25).
+      # In this job, because the core, MySQL and R are here already. After the counts and the reports of Java 21, which the new
+      # reports replace. One module at a time, without the slow profile. A failure fails the shard, so `nightly-report` tells.
+      - name: Set up Java 25 (nightly)
+        id: java25
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.pick.outcome == 'success' }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: ''
+
+      - name: Test the modules on Java 25 (nightly)
+        id: test25
+        if: ${{ !cancelled() && steps.java25.outcome == 'success' }}
+        timeout-minutes: 35
+        env:
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+          CORE_ARGS: ${{ steps.pick.outputs.core }}
+          TESTED: ${{ steps.pick.outputs.tested }}
+          WHOLE: ${{ steps.pick.outputs.whole }}
+          BESIDE: ${{ steps.pick.outputs.beside }}
+        run: |
+          rc=0
+          java -version
+          if [ -n "$TESTED" ]; then
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$TESTED" ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS test || rc=1
+          fi
+          for modules in "$WHOLE" "$BESIDE"; do  # -Dtest doesn't hold for these
+            if [ -n "$modules" ]; then xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$modules" $CORE_ARGS test || rc=1; fi
+          done
+          exit $rc
+
+      - name: Upload test reports (Java 25)
+        if: ${{ !cancelled() && steps.test25.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules-java-25-${{ matrix.shard }}
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Save the Maven cache (main only)
         if: always()
         uses: ./.github/actions/maven-cache-save
@@ -919,9 +1044,18 @@ jobs:
       UNBBAYES_DEBUG_OFF: 'true'
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-8
           persist-credentials: false
           clean: true
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-8
 
       # The hosted images carry Maven; this runner does not. Pinned, from Maven Central, checked against the
       # SHA-512 published there (the same value is on archive.apache.org).
@@ -1047,9 +1181,18 @@ jobs:
       # Only tools/ci/surefire-counts.py is needed: a sparse checkout fetches no other file, so the verdict
       # does not wait for the whole tree (the full checkout took 9 s of the job's 18 s run, #2690).
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-9
           persist-credentials: false
           sparse-checkout: tools/ci
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-9
 
       - uses: actions/download-artifact@v8
         with:
@@ -1126,8 +1269,17 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-10
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-10
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -1164,6 +1316,16 @@ jobs:
               || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
           done
 
+      # Windows can't move a folder while a file in it is open, and its locks between two programs are its own (#4067).
+      # The step before compiled the tests already; one of these runs only here.
+      - name: Test the exchange of plug-ins on Windows
+        if: runner.os == 'Windows'
+        run: |
+          mvn -B surefire:test -Dtest='unbbayes.util.extension.install.*Test' | tee "$RUNNER_TEMP/plugins.log"
+          test "${PIPESTATUS[0]}" -eq 0
+          grep -q 'Tests run: [1-9][0-9]*, .*Skipped: 0, .*PluginExchangeTest' "$RUNNER_TEMP/plugins.log" \
+            || { echo "::error::the test with an open file did not run"; exit 1; }
+
       - name: Save the Maven cache (main only)
         if: always()
         uses: ./.github/actions/maven-cache-save
@@ -1198,8 +1360,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-11
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-11
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -1243,8 +1414,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-12
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-12
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -1297,9 +1477,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-13
           persist-credentials: false
           sparse-checkout: tools/ci
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-13
 
       - uses: actions/download-artifact@v8
         with:
@@ -1332,8 +1521,17 @@ jobs:
       UNBBAYES_DEBUG_OFF: 'true'
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-14
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-14
 
       # a cache scope of its own: this job's smaller repository must not take the shards' key
       - uses: ./.github/actions/maven-setup
@@ -1419,8 +1617,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code-15
           persist-credentials: false
+      - *clear-the-folder
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code-15
 
       - uses: ./.github/actions/maven-setup
         with:

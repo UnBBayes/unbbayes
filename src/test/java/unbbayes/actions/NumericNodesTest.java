@@ -28,7 +28,7 @@ import unbbayes.prs.bn.numeric.ParentTypes;
 
 /**
  * The actions on a network with numbers (#2803, part 3b): calculated tables follow every change in the same undo step, and
- * nobody edits them by hand. No action makes a number yet, so the tests set the distributions themselves.
+ * nobody edits them by hand. {@link SetDistributionTest} has the action that makes a number.
  */
 public class NumericNodesTest extends ActionTestSupport {
 
@@ -232,7 +232,7 @@ public class NumericNodesTest extends ActionTestSupport {
 				+ " 'probabilities': [0.2, 0.8]}}, {'action': 'remove_node', 'args': {'name': 'Temp'}}]}");
 	}
 
-	/** An inverse gives the same network back; removing a node with a distribution has none, as no action can set one. */
+	/** An inverse gives the same network back; removing a node with a distribution has none: undo gives it back. */
 	@Test
 	public void inverses() {
 		ok("set_cpt", "{'node': 'Hot', 'probabilities': [0.6, 0.4]}"); // the first change clears the calculated tables' flags
@@ -248,6 +248,7 @@ public class NumericNodesTest extends ActionTestSupport {
 		assertNull(actions.run(session, "remove_node", json("{'name': 'Alarm'}")).getInverse());
 		// Extra's table holds the bins of Temp; without it they move, and the inverse would name bins that are gone
 		ok("add_edge", "{'from': 'Temp', 'to': 'Extra'}");
+		ok("set_cpt", "{'node': 'Extra', 'probabilities': [[0.3, 0.7], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]]}");
 		ok("set_cpt", "{'node': 'Hot', 'probabilities': [0.9, 0.1]}");
 		assertNull(actions.run(session, "remove_edge", json("{'from': 'Temp', 'to': 'Extra'}")).getInverse());
 	}

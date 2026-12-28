@@ -28,7 +28,7 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `copy` | – |
 | `sample` | `ground_nodes`, `sampled_nodes` |
 | `import` | `tables`, `rows`, `columns` |
-| `estimate` (in `learn` and `learn-data`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`, and `jobs`: how many processes learn at once. `seconds` and `bytes` are those of all of them together. `over_with` has the limits that each of these numbers would pass, and `computer_memory` the computer's memory in bytes, or `null`. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
+| `estimate` (in `learn` and `learn-data`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`, and `jobs`: how many processes learn at once. `seconds` and `bytes` are those of all of them together. `over_with` has the limits that each of these numbers would pass, and `computer_memory` the computer's memory in bytes, or `null`. In `learn-data`, `most_common_links` counts the pairs of a link and a column at its end where [the most common value](learn-data.md#the-most-common-value) can be tried, also when it is turned off. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
 | `learn` | `arcs`. While the command `learn` runs: `column`, `of`, `seconds_left` |
 | `export` | – |
 | `record` | – |
@@ -46,6 +46,8 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `export` | – |
 | `halves` | –. While it runs: `half`, `of` (20, and 20 more for each shared table), `seconds_left` |
 | `report` | `better`, the number of columns that are predicted better |
+
+[`describe`](e2e.md#before-a-run) has one step, `describe`. When done, its `detail` is the description.
 
 `check-data` has one step, `check`. While it reads: `table`, its `number` from 1, and `of`. When done: `tables`, `rows` and `ready`, which is
 `false` when something is left to settle. The last event is `done` then too, with exit code 2. These events are only shown: its folder has no `events.jsonl`.
@@ -84,3 +86,16 @@ run folder keeps what was finished.
 
 **A run whose last line isn't one of those was killed.** That is always so on Windows when another program ends it, because Windows has no
 such request.
+
+## When the program that started the run is gone
+
+A window or another program can start `mebn-learning` so that nothing goes on without it (#3994):
+
+- Set the environment variable `MEBN_LEARNING_ENDS_WITH_INPUT` to `1`, start the program with a pipe as its standard input, and keep that
+  pipe open until the program has ended. Send nothing.
+- When the starter ends, also by force, the system closes the pipe. The run and its Java then stop as after a cancel, on every system. If the
+  program can't stop by itself, it ends by force after 5 seconds.
+- The variable isn't passed on to the programs that `mebn-learning` starts.
+
+UnBBayes' window does this from MEBN Learning 0.4.0 on. Without the variable nothing changes: a run in a terminal, in the background or
+behind a pipe goes on when its input ends.

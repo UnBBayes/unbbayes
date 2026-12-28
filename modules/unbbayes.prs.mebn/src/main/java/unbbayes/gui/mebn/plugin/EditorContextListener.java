@@ -14,7 +14,7 @@ public interface EditorContextListener {
 	default void selectionChanged() {
 	}
 
-	/** The model was changed, by the user or by a plug-in. */
+	/** The model was changed, by the user or by a plug-in, or the options were open and may have changed. */
 	default void modelChanged() {
 	}
 

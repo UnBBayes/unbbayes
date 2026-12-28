@@ -14,7 +14,7 @@ import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
-import { forgetUnsent, keepUnsent, unsentEdits, type UnsentEdit } from './unsent';
+import { forgetAccount, forgetUnsent, keepUnsent, unsentEdits, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -76,6 +76,8 @@ export type StoreStatus = 'connecting' | 'ready' | 'closed';
 export const NETWORK_DELETED = 4410;
 /** Nobody is signed in on this connection, and the network is not open to everyone (#1349). */
 export const SIGN_IN_NEEDED = 4401;
+/** The reason of a 4401 when the account behind the connection was deleted (#3824). */
+export const ACCOUNT_DELETED = 'account deleted';
 /** The signed-in person may not open the network, or no longer (#1349). */
 export const NO_ACCESS = 4403;
 
@@ -100,9 +102,9 @@ export type Full = 'person' | 'address' | 'server';
 
 /**
  * Why the server ended the connection for good (#3075): the sign-in ended while editing; a browser that was not signed in
- * has no access, or no longer; or the signed-in person has none.
+ * has no access, or no longer; the signed-in person has none; or their account was deleted (#3824).
  */
-export type AccessEnd = 'signed-out' | 'unavailable' | 'no-access';
+export type AccessEnd = 'signed-out' | 'unavailable' | 'no-access' | 'account-deleted';
 
 /** One edit this tab made and can take back (or put back), and how it left the nodes it touched. */
 interface Step {
@@ -194,12 +196,16 @@ export class NetworkStore {
   private madeOn = new WeakMap<PendingOp, NetworkDoc>();
   /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
   keptCount = 0;
+  /** How many edits were not sent when the account was deleted (#3824): there is nobody left to make them. */
+  lostCount = 0;
   /** The account that signed in here, whose edits are kept if the sign-in ends. */
   private account: string | null = null;
   /** The ids of the kept edits sent again and not answered yet. */
   private readonly kept = new Set<string>();
   /** True after a 4401, until the next `ready`: the second in a row is final. */
   private refusedOnce = false;
+  /** True if that 4401 said that the account was deleted. */
+  private accountDeleted = false;
 
   /** True if the network is a guest's (#1348). */
   guest = false;
@@ -380,6 +386,21 @@ export class NetworkStore {
     const own = this.pending.filter((op) => !this.kept.has(op.clientOpId));
     this.dropKept();
     this.dropped = [...this.dropped, ...own];
+    this.discard(own);
+  }
+
+  /** The account is gone, so nobody can make its edits here any more: they are counted, and not kept for a sign-in. */
+  private loseAll(): void {
+    this.lostCount = this.pending.length;
+    if (this.account !== null) {
+      forgetAccount(this.account);
+    }
+    this.kept.clear();
+    this.discard(this.pending);
+  }
+
+  /** Stops showing the waiting edits as made, and answers those made on this page. */
+  private discard(own: PendingOp[]): void {
     this.pending = [];
     // what was not made can't be taken back, should this browser be allowed to edit again
     this.undoSteps = [];
@@ -412,6 +433,8 @@ export class NetworkStore {
     this.ended = why;
     if (why === 'signed-out' && this.account !== null) {
       this.keptCount = keepUnsent(this.account, this.options.networkId, this.withTouched()) ? this.pending.length : 0;
+    } else if (why === 'account-deleted') {
+      this.loseAll();
     } else {
       this.dropAll();
     }
@@ -774,6 +797,7 @@ export class NetworkStore {
         if (this.confirmed && !this.refusedOnce) {
           // the sign-in ended; a network anyone with the link may edit opens again without it, so try once
           this.refusedOnce = true;
+          this.accountDeleted = event.reason === ACCOUNT_DELETED;
           // From the version it has, never from 0: without the account the server logs edits under another author, so it
           // would not know a resend, and only the replay tells which edits it already has
           this.open(this.confirmed.version);
@@ -781,7 +805,7 @@ export class NetworkStore {
           return;
         }
         // also for someone who never signed in, when a network open to anyone with the link was claimed (#3083)
-        this.end(this.confirmed && this.account !== null ? 'signed-out' : 'unavailable');
+        this.end(this.confirmed && this.accountDeleted ? 'account-deleted' : this.confirmed && this.account !== null ? 'signed-out' : 'unavailable');
         return;
       }
       this.socket = null;
@@ -893,11 +917,12 @@ export class NetworkStore {
           this.signInEnded = true;
           if (message.shared?.role === 'viewer' && this.pending.length > 0) {
             // what is left is a link to look at it, which would refuse the edits: they wait for the account
-            this.end('signed-out');
+            this.end(this.accountDeleted ? 'account-deleted' : 'signed-out');
             break;
           }
         }
         this.refusedOnce = false;
+        this.accountDeleted = false;
         if (this.viewOnly) {
           this.dropAll();
         } else {

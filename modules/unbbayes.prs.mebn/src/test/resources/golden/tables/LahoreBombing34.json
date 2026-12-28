@@ -12,7 +12,7 @@
   {"variables":["PlantsExplosives__AD_ResC"],"cells":3,"sha256":"832ac4246641a0892755dd697cf72a5df37004b13b9e9885ac5b552a5c0c279d","values":[0.9999,1.0E-4,0],"key":"PlantsExplosives__AD_ResC"},
   {"variables":["PoliticalImportance__Conf"],"cells":2,"sha256":"fcc95b7f805110d0a85173819e4a4f9aca9d88a843ec2a308c586d9b4588ae70","values":[0.05,0.95],"key":"PoliticalImportance__Conf"},
   {"variables":["SNRelated__AD_AD"],"cells":3,"sha256":"3f3a0f03447eed65b7051c2a0866c2ff6c2afcb184082d327e8d44d87984ecd0","values":[0.001,0.02,0.979],"key":"SNRelated__AD_AD"},
-  {"variables":["SNRelated__AD_C"],"cells":3,"sha256":"33c8bad582bcc740212c592b067102eba2b8580a745caab1ce879ad17591a5a8","values":[0.001,0.02,0.979],"key":"SNRelated__AD_C"},
+  {"variables":["SNRelated__AD_C"],"cells":3,"sha256":"cfeabbb1b61ec4ef53f6c842acdb9290d6bcf04ed524ab53ac6b84875bb2fe5a","values":[0.33333334,0.33333334,0.33333334],"key":"SNRelated__AD_C"},
   {"variables":["SNRival__AD_AD"],"cells":3,"sha256":"fbb6b8a988825acc088f7d630a077af54df7847c9b0b4aa63bb2cd0d258415f8","values":[0.99,0.01,0],"key":"SNRival__AD_AD"}
  ]
 }

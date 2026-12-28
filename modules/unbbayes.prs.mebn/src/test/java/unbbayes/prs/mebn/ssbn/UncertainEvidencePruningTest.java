@@ -32,20 +32,20 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
 public class UncertainEvidencePruningTest {
 
 	private static final File VEHICLES = new File("../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf");
-	private static final String[] STATES = {"NonVehicle", "Tracked", "Wheeled"};
-	private static final double[] TYPE = {0.5, 0.3, 0.2};
+	static final String[] STATES = {"NonVehicle", "Tracked", "Wheeled"};
+	static final double[] TYPE = {0.5, 0.3, 0.2};
 	/** A report given the type of its object, [type][report]. */
-	private static final double[][] REPORT = {{0.8, 0.1, 0.1}, {0.1, 0.7, 0.2}, {0.1, 0.3, 0.6}};
+	static final double[][] REPORT = {{0.8, 0.1, 0.1}, {0.1, 0.7, 0.2}, {0.1, 0.3, 0.6}};
 	/** A report given the type and the weather, [weather][type][report]: in Cloudy weather it says little. */
 	private static final double[][][] BY_WEATHER = {REPORT, {{0.4, 0.3, 0.3}, {0.3, 0.4, 0.3}, {0.2, 0.3, 0.5}}};
 	private static final double[] WEATHER = {0.75, 0.25};
-	private static final double[] LIKELIHOOD = {0.1, 0.5, 0.9};
+	static final double[] LIKELIHOOD = {0.1, 0.5, 0.9};
 	private static final double[] NEW_PROBABILITIES = {0.1, 0.5, 0.4};
 
 	@Rule
 	public final TemporaryFolder folder = new TemporaryFolder();
 
-	private static String table(double[] numbers) {
+	static String table(double[] numbers) {
 		StringBuilder text = new StringBuilder("[ ");
 		for (int s = 0; s < STATES.length; s++) {
 			text.append(s == 0 ? "" : ", ").append(STATES[s]).append(" = ").append(numbers[s]);
@@ -53,24 +53,34 @@ public class UncertainEvidencePruningTest {
 		return text.append(" ]").toString();
 	}
 
-	private static String byType(double[][] rows) {
+	static String byType(double[][] rows) {
 		return "if any obj have ( ObjectType = NonVehicle ) " + table(rows[0]) + " else if any obj have ( ObjectType = Tracked ) "
 				+ table(rows[1]) + " else " + table(rows[2]);
 	}
 
-	/** Two objects in one region, with a report on each; what the second report says is known. */
 	private Model model(boolean weather, String... more) throws Exception {
+		return model(folder.newFile(), weather, 2, more);
+	}
+
+	/**
+	 * Two objects in one region, with a report on each; what the second report says is known.
+	 *
+	 * @param file    where to write the knowledge base
+	 * @param weather whether the reports depend on the weather too
+	 * @param second  the object that the second report is about
+	 * @param more    more facts
+	 */
+	static Model model(File file, boolean weather, int second, String... more) throws Exception {
 		StringBuilder plm = new StringBuilder("(CL:IN-PACKAGE \"STELLA\")\n(DEFMODULE \"/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1\"\n"
 				+ "  :CASE-SENSITIVE? FALSE)\n(IN-MODULE \"/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1\")\n(IN-DIALECT :KIF)\n"
 				+ "(ASSERT (REGION_LABEL RGN1))\n(ASSERT (TIMESTEP_LABEL T0))\n");
 		for (int i = 1; i <= 2; i++) {
 			plm.append("(ASSERT (OBJECT_LABEL OBJ" + i + "))\n(ASSERT (REPORT_LABEL RPT" + i + "))\n(ASSERT (= (LOCATION OBJ" + i + ") RGN1))\n"
-					+ "(ASSERT (= (REPORTEDOBJECT RPT" + i + ") OBJ" + i + "))\n(ASSERT (= (REPORTEDREGION RPT" + i + ") RGN1))\n");
+					+ "(ASSERT (= (REPORTEDOBJECT RPT" + i + ") OBJ" + (i == 1 ? 1 : second) + "))\n(ASSERT (= (REPORTEDREGION RPT" + i + ") RGN1))\n");
 		}
 		for (String line : more) {
 			plm.append("(ASSERT ").append(line).append(")\n");
 		}
-		File file = folder.newFile();
 		Files.write(file.toPath(), plm.toString().getBytes(StandardCharsets.UTF_8));
 		Model model = HeadlessMebn.load(VEHICLES, file);
 		node(model, "ObjectType").setTableFunction(table(TYPE));
@@ -80,11 +90,11 @@ public class UncertainEvidencePruningTest {
 		return model;
 	}
 
-	private static ResidentNode node(Model model, String name) {
+	static ResidentNode node(Model model, String name) {
 		return model.getMebn().getDomainResidentNode(name);
 	}
 
-	private static void uncertain(Model model, String name, String entity, double[] numbers, boolean likelihood) {
+	static void uncertain(Model model, String name, String entity, double[] numbers, boolean likelihood) {
 		ResidentNode node = node(model, name);
 		ObjectEntityInstance argument = model.getMebn().getObjectEntityContainer().getEntityInstanceByName(entity);
 		assertEquals("the numbers are in the states' order", Arrays.asList(STATES), Arrays.asList(node.getPossibleValueLinkList().stream()
@@ -104,7 +114,7 @@ public class UncertainEvidencePruningTest {
 		}
 	}
 
-	private static double[] normalized(double[] p) {
+	static double[] normalized(double[] p) {
 		double sum = Arrays.stream(p).sum();
 		return Arrays.stream(p).map(one -> one / sum).toArray();
 	}
@@ -124,16 +134,16 @@ public class UncertainEvidencePruningTest {
 
 	/**
 	 * New probabilities are the node's own in the answer: the report is counted in them. So they do separate the node's two sides, and the
-	 * pruner still takes the report away. Without pruning, the report counts twice until #3482 is fixed.
+	 * pruner still takes the report away. The answer is the same without pruning (#3482).
 	 */
 	@Test
 	public void newProbabilitiesStayWithAReport() throws Exception {
 		Model model = model(false, "(= (IMAGETYPEREPORT RPT1) TRACKED)");
 		uncertain(model, "ObjectType", "Obj1", NEW_PROBABILITIES, false);
-		check("new probabilities", NEW_PROBABILITIES, model, new Question("ObjectType", "Obj1"), false);
+		check("new probabilities", NEW_PROBABILITIES, model, new Question("ObjectType", "Obj1"), true);
 	}
 
-	/** With both kinds in one model nothing is separated. The numbers aren't checked: they are wrong until #3482 is fixed. */
+	/** With both kinds in one model nothing is separated. {@link NewProbabilitiesTest} checks the numbers. */
 	@Test
 	public void aLikelihoodBesideNewProbabilitiesPrunesNothing() throws Exception {
 		Model model = model(false);

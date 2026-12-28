@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.NumberFormat;
+import java.util.Collections;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -38,6 +39,12 @@ import unbbayes.controller.CompilationThread;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericTables;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 import unbbayes.prs.bn.TreeVariable;
 
 /**
@@ -265,6 +272,33 @@ public class BoundsPanelTest {
 		assertTrue(when + ": " + belief + " in [" + lower + ", " + upper + "]", belief >= lower && belief <= upper);
 	}
 
+	/**
+	 * Likelihood evidence that is propagated is in the ranges as it is in the beliefs. It lives in an evidence node, which the
+	 * copy behind the display needs, and which isn't offered as a node to choose (#3972).
+	 */
+	@Test
+	public void likelihoodEvidenceIsInTheBounds() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		String before = call(() -> panel().getShown()).getData().getJSONArray("upper").toString();
+		onEdt(() -> {
+			((TreeVariable) window.getNet().getNode("Test")).addLikeliHood(new float[] { .9f, .01f });
+			window.getController().propagate();
+		});
+		long deadline = System.currentTimeMillis() + WAIT_MS;
+		String now = before;
+		while (now.equals(before) && System.currentTimeMillis() < deadline) { // another thread calculates the ranges
+			Thread.sleep(20);
+			EdtTestSupport.settle();
+			ActionResult shown = call(() -> panel().getShown());
+			now = shown != null && shown.isOk() ? shown.getData().getJSONArray("upper").toString() : before;
+		}
+		assertBeliefInsideItsBounds("after the likelihood evidence");
+		double belief = call(() -> (double) ((TreeVariable) window.getNet().getNode("Disease")).getMarginalAt(0));
+		assertTrue("the belief is above the range without evidence: " + belief, belief > .021);
+		assertEquals("Disease and Test", 2, (int) call(() -> panel().getNodeBox().getItemCount()));
+	}
+
 	/** A "not" finding (Ctrl + double-click) is refused with the reason, never read as a hard finding. */
 	@Test
 	public void aNotFindingIsRefusedByName() throws Exception {
@@ -274,7 +308,34 @@ public class BoundsPanelTest {
 		propagate();
 		ActionResult refused = waitForAnswer(null);
 		assertEquals("bounds_finding_not_hard", refused.getError().getCode());
-		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		assertEquals(BoundsPanel.refusalText(refused, null), call(() -> panel().getMessage().getText()));
+		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
+	}
+
+	/** The copy behind the display keeps a number, so its bounds are refused here as the action refuses them (#2803, part 6). */
+	@Test
+	public void aNumberIsRefusedByName() throws Exception {
+		File file = saveNetwork(true);
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
+		ProbabilisticNode size = new ProbabilisticNode();
+		size.setName("Size");
+		size.appendState("?");
+		size.getProbabilityFunction().addVariable(size);
+		net.addNode(size);
+		size.setNumericPart(NumericPart.numeric(NumericType.REAL,
+				NumericParser.numeric("normal(3, 2)", NumericType.REAL, ParentTypes.of(Collections.emptyMap(), Collections.emptyMap())), Collections.<Double>emptyList(), 6));
+		NumericTables.compute(net);
+		new NetIO().save(file, net);
+
+		openAndCompile(file);
+		ActionResult refused = waitForAnswer(null);
+		assertTrue(refused.toString(), refused.getError().getMessage().contains("Size"));
+		java.util.ResourceBundle texts = unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		// the window's own words, in its language: the action's sentence is only in English (#4031)
+		String reason = java.text.MessageFormat.format(texts.getString("boundsRefused.number"), "Size");
+		assertEquals(java.text.MessageFormat.format(texts.getString("boundsRefused"), reason),
+				call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 

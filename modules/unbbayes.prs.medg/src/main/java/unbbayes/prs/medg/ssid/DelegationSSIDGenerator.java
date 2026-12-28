@@ -60,8 +60,9 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * when these were originated from {@link MultiEntityDecisionNode} or
  * {@link MultiEntityUtilityNode}.
  * @author Shou Matsumoto
- *
+ * @deprecated use {@link SSIDGenerator}. This class stops with an error if a utility node depends on a decision (#4241).
  */
+@Deprecated
 public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISSBNGenerator {
 	
 	private INetworkMediator mediator = null;
@@ -117,6 +118,7 @@ public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISS
 			                         MEBNException, 
 			                         OVInstanceFaultException, 
 			                         InvalidParentException {
+		unbbayes.prs.mebn.ssbn.NumberNotAnsweredException.check(listQueries); // the delegator may answer them, but a decision graph can't hold a number
 		this.preprocess(listQueries, kb);
 		SSBN ssbn = this.getDelegator().generateSSBN(listQueries, kb);
 		ssbn = this.postprocess(listQueries, kb, ssbn);
@@ -417,6 +419,9 @@ public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISS
 		// iterate on a new/cloned list, because original list of nodes can be modified in the iteration
 		for (ProbabilisticNode oldNode : new ArrayList<ProbabilisticNode>((List)net.getNodes())) {	
 			SSBNNode ssbnNode = ssbnNodeMap.get(oldNode);
+			if (ssbnNode == null) {
+				continue;	// a node that MEBN added to the network, such as one for a searched link (#4183): it stays a chance node
+			}
 			Node newNode = null;
 			PotentialTable utilityTableToFill = null;
 			if (ssbnNode.getResident() instanceof MultiEntityDecisionNode) {

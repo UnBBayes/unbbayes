@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.bn.numeric.NumericPartText;
+
 /**
  * A non-fatal problem found while loading a file (issue #116): the file was loaded, but something
  * in it was ignored, repaired or read differently from what the user may expect.
@@ -55,9 +57,33 @@ public class LoadWarning implements Serializable {
 	 * Arguments: node, kind. */
 	public static final String DNE_KIND_READ_AS_CHANCE = "dne.kind.readAsChance";
 
-	/** {@link #getCode()}: a chance node of a .dne file has no "probs", its table is not filled in (#120).
-	 * Arguments: node. */
+	/** {@link #getCode()}: chance nodes of a .dne file have no table: their states got equal probabilities, as in Netica (#120, #4140).
+	 * Arguments: number of nodes, the nodes (joined). */
 	public static final String DNE_PROBS_MISSING = "dne.probs.missing";
+
+	/** {@link #getCode()}: chance nodes of a .dne file have an equation and no table. Their states got equal probabilities, which isn't
+	 * what Netica calculates (#4140). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EQUATION_ONLY = "dne.equation.only";
+
+	/** {@link #getCode()}: tables of a .dne file have cases without probabilities ({@code @undef}). The states got equal ones there
+	 * (#4119). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_PROBS_UNDEFINED = "dne.probs.undefined";
+
+	/** {@link #getCode()}: nodes of a .dne file have names for their states and also number ranges ("levels"): the names are used (#4118).
+	 * Arguments: number of nodes, the nodes (joined), how many of them have another number of names than ranges, those nodes (joined). */
+	public static final String DNE_RANGES_LEFT_OUT = "dne.ranges.leftOut";
+
+	/** {@link #getCode()}: nodes of a .dne file have evidence, which the reader doesn't enter (#4118). A program can enter it with
+	 * {@link BaseIO#getEvidence()}. Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EVIDENCE_LEFT_OUT = "dne.evidence.leftOut";
+
+	/** {@link #getCode()}: in the place of {@link #DNE_EVIDENCE_LEFT_OUT} where the evidence is entered with the first calculation, see
+	 * {@link FileEvidence#whenEntered(java.util.List)} (#4119). Arguments: number of nodes, the nodes (joined). */
+	public static final String DNE_EVIDENCE_ENTERED = "dne.evidence.entered";
+
+	/** {@link #getCode()}: nodes of a .dne file have evidence that can't be used, such as a number outside all ranges (#4119).
+	 * Arguments: number of nodes, the nodes with their evidence (joined). */
+	public static final String DNE_EVIDENCE_NOT_USED = "dne.evidence.notUsed";
 
 	/** {@link #getCode()}: HUGIN-specific declarations (HR_...) of .net nodes were ignored (#120).
 	 * Arguments: number of nodes, the nodes (joined), the names of the declarations (joined). */
@@ -70,6 +96,24 @@ public class LoadWarning implements Serializable {
 	/** {@link #getCode()}: an XMLBIF file was read by the reader of another version than the one it declares (#120).
 	 * Arguments: the version the file declares, the version it was read as. */
 	public static final String XMLBIF_VERSION_FALLBACK = "xmlbif.version.fallback";
+
+	/** {@link #getCode()}: a node's distribution can't be read, so it is a node with states (#2803). Arguments: node, the reason. */
+	public static final String NUMERIC_LEFT_OUT = "numeric.leftOut";
+
+	/** {@link #getCode()}: a node's table wasn't the one its distribution gives, so it was calculated again (#2803).
+	 * Arguments: node. */
+	public static final String NUMERIC_CALCULATED_AGAIN = "numeric.calculatedAgain";
+
+	/** {@link #getCode()}: the distributions are there, but the tables can't be calculated from them (#2803).
+	 * Arguments: the reason, which names the node. */
+	public static final String NUMERIC_NOT_CALCULATED = "numeric.notCalculated";
+
+	/** {@link #getCode()}: the note of an XMLBIF file with the distributions is damaged (#2803). No arguments. */
+	public static final String NUMERIC_NOT_READ = "numeric.notRead";
+
+	/** {@link #getCode()}: the note of an XMLBIF file has a distribution for a node that the network doesn't have, such as one that was
+	 * renamed outside UnBBayes (#2803). Arguments: the name in the note. */
+	public static final String NUMERIC_NO_NODE = "numeric.noNode";
 
 	/** Base name of the resource bundle with the messages of the codes (#120). */
 	public static final String MESSAGES_BUNDLE = "unbbayes.io.resources.LoadWarningResources";
@@ -136,6 +180,18 @@ public class LoadWarning implements Serializable {
 			english = code + " " + Arrays.toString(args);
 		}
 		return new LoadWarning(code, english, nodeName, line, args);
+	}
+
+	/** @return the warning about a distribution that wasn't taken over as the file has it */
+	static LoadWarning of(NumericPartText.Problem problem) {
+		switch (problem.getKind()) {
+		case LEFT_OUT:
+			return create(NUMERIC_LEFT_OUT, problem.getNode(), 0, problem.getNode(), problem.getReason());
+		case CALCULATED_AGAIN:
+			return create(NUMERIC_CALCULATED_AGAIN, problem.getNode(), 0, problem.getNode());
+		default:
+			return create(NUMERIC_NOT_CALCULATED, null, 0, problem.getReason());
+		}
 	}
 
 	/**

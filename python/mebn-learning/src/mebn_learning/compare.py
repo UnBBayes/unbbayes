@@ -112,6 +112,9 @@ def read_run(folder: Path) -> Run:
     folder = Path(folder)
     run = _read_json(folder / "run.json")
     mapping = _read_json(folder / "mapping.json")
+    if not isinstance(mapping.get("attributes"), dict):
+        # else every arc would count as one that can't be learned (#3024)
+        raise InputError(f"{folder / 'mapping.json'}: it has no 'attributes', the columns that the run learned")
     learned = _read_json(folder / "learned" / "theory.json")
     asked = _read_json(folder / "queries.json")
     queries = asked.get("queries", [])
@@ -203,41 +206,22 @@ def _reference(c, owl: Path) -> tuple[u.Theory, int, dict]:
     return u.Theory(slots, gates), c.not_stated, c.not_stated_reasons()
 
 
-_CHILD_PARENT = re.compile(r"^\s*(\w+)\(.*<-\s*(\w+)\(")
-
-
-def _unstated(c) -> list[dict]:
-    """The arcs of the original that the learner has no way to express, by name, each with coverage's reason (#3012)."""
-    rows = []
-    for a in c.counted:
-        if a.stated:
-            continue
-        m = _CHILD_PARENT.match(a.label)
-        rows.append(
-            {
-                "child": m.group(1) if m else None,
-                "parent": m.group(2) if m else None,
-                "arc": a.label,
-                "reason": a.status.removeprefix("not stated: "),
-            }
-        )
-    return sorted(rows, key=lambda r: r["arc"])
-
-
 def structure(run: Run) -> dict:
     if run.original_theory is not None:
         route = "theory"
         ref = u.theory_from_families(_families(run.original_theory))
-        unstated, reasons, unstated_arcs = 0, {}, []
+        unstated, reasons, unstated_arcs, not_given = 0, {}, [], []
         learned = learned_theory(run, steps_only=False)
     else:
         route = "coverage"
         from . import coverage
 
         owl = run.folder / "original.owl"
-        c = coverage.analyse_file(owl)
+        columns = {m["resident"] for m in run.mapping.get("attributes", {}).values()}
+        not_given = sorted(coverage.analyse_file(owl).relations & columns)
+        c = coverage.analyse_file(owl, columns)
         ref, unstated, reasons = _reference(c, owl)
-        unstated_arcs = _unstated(c)
+        unstated_arcs = c.not_learnable()
         learned = learned_theory(run, steps_only=True)
 
     both = ref.slots & learned.slots
@@ -297,6 +281,7 @@ def structure(run: Run) -> dict:
         },
         "unstated_reasons": reasons,
         "unstated_arcs": unstated_arcs,
+        "not_given": not_given,
     }
 
 
@@ -571,13 +556,7 @@ def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | 
             lr = _answer(runner(learned_model, _learned_call(run, q)))
         row = {"question": q["question"], "original": o, "learned": lr}
         if "error" not in o and "error" not in lr:
-            attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
-            m = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {})
-            names = m.get("states", {})
-            lm = {_state_name(st, names): v for st, v in zip(lr["states"], lr["marginals"])}
-            # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
-            for s in m.get("original_states", []):
-                lm.setdefault(s, 0.0)
+            lm = in_original_names(run, q["question"]["node"], lr)
             diffs = [abs(om - lm.get(s, float("nan"))) for s, om in zip(o["states"], o["marginals"])]
             if any(math.isnan(d) for d in diffs):
                 row["state_mismatch"] = {"original": o["states"], "learned": lr["states"]}
@@ -586,6 +565,18 @@ def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | 
                 row["tv"] = 0.5 * sum(diffs)
         out[q["id"]] = row
     return dict(sorted(out.items()))
+
+
+def in_original_names(run: Run, node: str, learned: Mapping) -> dict[str, float]:
+    """The learned model's answer about the original's ``node``, by the original's states."""
+    attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
+    m = run.mapping.get("attributes", {}).get(attr_of.get(node, ""), {})
+    names = m.get("states", {})
+    found = {_state_name(st, names): v for st, v in zip(learned["states"], learned["marginals"])}
+    # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
+    for s in m.get("original_states", []):
+        found.setdefault(s, 0.0)
+    return found
 
 
 def _peak_child_mb() -> float | None:
@@ -698,6 +689,10 @@ def render(rep: dict) -> str:
         f"{e['reference_size']}; effort saved {_fmt(e['effort_saved'])}"
         + (f"; arcs the language cannot state: {e['unstated_arcs']}" if e["unstated_arcs"] else "")
         + ".",
+        *(
+            f"\nThe population didn't give {r}, so it was drawn like an attribute and links nothing."
+            for r in s.get("not_given", [])
+        ),
         "",
         "| child | parent | path | status |",
         "|---|---|---|---|",

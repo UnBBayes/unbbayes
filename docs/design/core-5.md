@@ -122,7 +122,7 @@ is one step, so one undo brings all of it back.
 ![After: the start page with recent files and examples](../assets/design/core-5/dark/01-start.png#only-dark)
 
 - It is the first tab and stays there. It has no ×, and ⌘W doesn't close it.
-- *Other kinds of model…* lists what the plug-ins can create, and hides when there are none.
+- *Other kinds of model…* lists what the plug-ins can create. Its last line, *More plug-ins…*, opens [the plug-in manager](plugin-manager.md), so it is there also when no plug-in is.
 - Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
@@ -182,7 +182,7 @@ common, and more so in *Beliefs*, where the cards are larger:
 - An arc is straight, unless it would pass behind a node that isn't one of its ends. Then it is one gentle curve around that node, on the shorter side, at least 12 px away.
 - If neither side is free, it stays straight.
 - Arcs are straight while a node is being moved, and below 40% zoom.
-- The curve is only drawn. No position changes and nothing is saved.
+- Only the drawing changes. The nodes keep their positions, and the file stays the same.
 
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/light/06-states.png#only-light)
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/dark/06-states.png#only-dark)
@@ -238,7 +238,7 @@ paged tables.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
-- **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
+- **Edit in Model** goes to the same node in *Model*. The evidence follows its node and its state, also when they get another name (#3814). If an edit removes one, the status line says which observation was dropped.
 
 | State | What it shows |
 |---|---|
@@ -285,7 +285,7 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
     - The arcs of a card that was moved in rows are straight.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
-- **Nothing is saved.** The positions in *Model* and in the file stay, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
+- **The file stays the same.** The positions in *Model* stay too, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
 - **The zoom buttons never hide a state:** a network larger than the view has free space below it, so that its last card can be scrolled clear of them.
 
 ### One node as a shape
@@ -510,7 +510,7 @@ off while a setting is not valid, and the field says why.
 | Compile | **See beliefs**, or a click on **Beliefs** |
 | Right-click on the canvas: *View Name*, *View Description* | *View › Names on nodes*: *Short names*, *Full names*, for every network |
 | Evaluate | **More › Test its accuracy…**, with today's window |
-| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*, with *Delete virtual nodes when returning to edit mode*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
+| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
 | Hierarchy | **More › Groups of nodes…**, with today's window |
 | Search (⌘F) | The *Filter nodes* field. ⌘F puts the cursor there |
 | Filter (⌘L) | **More › Show only some nodes…**, with today's filter (5.1: also *Show only its neighbours* on a node) |
@@ -568,7 +568,7 @@ later. A function of a later release gets its own pictures and review before any
 | Numeric nodes ([#2803](https://github.com/UnBBayes/unbbayes/issues/2803), [#2804](https://github.com/UnBBayes/unbbayes/issues/2804)), in 4.53.0 | [Their own page](numeric-nodes.md) has every screen in this window. *Values* in the node's panel, *Distribution* in the place of the table, a curve on the card |
 | Calculation steps added by themselves ([#3439](https://github.com/UnBBayes/unbbayes/issues/3439)) | No control. The panel's line has the new number of steps |
 | Plug-ins made for UnBBayes 4 aren't loaded ([#2395](https://github.com/UnBBayes/unbbayes/issues/2395)) | One message at the start names them all, with **Update all** and **Later**. It is not one message for each |
-| The plug-in manager ([#1788](https://github.com/UnBBayes/unbbayes/issues/1788)) | *Plugins › Manage plug-ins…*, a window of its own, with its own design |
+| The plug-in manager ([#1788](https://github.com/UnBBayes/unbbayes/issues/1788)) | *Plugins › Manage plug-ins…*, a window of its own, with [its own design](plugin-manager.md) |
 | Two versions of one plug-in ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)) | The plug-in manager says which one is used and why. Until then, today's window for plug-in problems |
 | What a plug-in's file can't keep ([#3299](https://github.com/UnBBayes/unbbayes/issues/3299)) | The same question as for a network: [Closing and quitting](#closing-and-quitting) |
 | A file that can't be opened ([#708](https://github.com/UnBBayes/unbbayes/issues/708), [#3391](https://github.com/UnBBayes/unbbayes/issues/3391)) | Today's window stays in 5.0, also for a recent file and one that was dropped. It says in one sentence what the file is and what to do, never a Java error. No tab opens. The sentences are under [Words](#words) |
@@ -643,7 +643,7 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched. It is in Core (`BestPlan`), not in the window, so that the web version and the Assistant's tools give the same answer. Tests: *oil-wildcatter*, a network with three decisions, and one with a tie.
 - **D7. Beliefs before evidence** are copied when the network compiles, and the engine never writes to the copy. *What the evidence changed* reads them.
 - **D8. Updates run in the background,** with the window closed to input, as compiling does today. Measured on 4.50.0 with up to three observations, the median update takes under 0.1 ms for *asia* and *alarm*, and 7 ms for *Pathfinder*. An update can't be stopped halfway, so the time that compiling took decides whether they start at once.
-- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It is kept by the names of the node and the state.
+- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It follows its node and its state, also when they get another name. Where it isn't certain that a state was only renamed, it is kept by the state's name (#3814).
 - **D10. Small pull requests on main,** behind a start-up setting that is off until 5.0. The releases before it show today's window.
 - **D11. The check for impossible evidence** is #2923's, never a comparison with 0 in the window. It runs in the background, like an update.
 - **D12. The selected node's arcs** get their blue while they are painted, never through `Edge.setColor`, which is one colour for all arcs. Printing and saved pictures paint without it.

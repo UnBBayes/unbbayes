@@ -29,6 +29,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `--date` | the column of dates that orders the rows, such as `Flight.day`, to [test on later rows](#when-your-tables-have-dates). Needed only when there are several. `none` tests on random rows |
 | `--period`, `--test-periods` | test on whole months, weeks or days (`month`, `week`, `day`), and how many of them, the last ones, are the test |
 | `--max-parents` | 2 (the default) or 3. 3 can predict better, but makes bigger tables |
+| `--no-most-common` | don't try [the most common value of the related rows](#the-most-common-value) as a parent. By default it is tried |
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report, except for the count of uses |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
 | `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
@@ -39,6 +40,26 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 
 The exit code is 0 when it's done, 2 for something you can settle, such as a repeated key or a missing Java, 3 when a file can't
 be written, 4 when a step fails and 5 when it would take longer or need more memory than the limit and nobody said to go ahead. `<run>` must be a new or empty folder, or with `--continue` that of a run that stopped.
+
+## The most common value
+
+A row can be linked to several rows: a town has houses. A column of the town, such as its style, can then depend on whether *any* house is red. Since 0.4.0 it can also depend
+on the paint that *most* of the houses have:
+
+- **Of several values that are equally common, the first counts,** in the order of the column's values.
+- **A town without houses is a case of its own.** A row never counts itself.
+- **It is tried only where UnBBayes can hold it.** Its table has (values + 1) × values^rows numbers, where *rows* is the most related rows that any row has, known or not. With more than
+  1,048,576 numbers it isn't tried on that link. So a column of 2 values can have up to 18 related rows, one of 3 values 11, 4 values 8, 5 values 7 and 6 values 6. The limit is the same on every computer.
+- **On the other links, *any* is still tried,** and the report names each of them with its numbers. In `report.json`, `most_common.too_large` has them, with an entry for each pair of columns.
+- **It takes longer,** because there are more parents to try. The estimate counts them.
+
+**A new model of the same tables can differ from one that 0.3.0 or 0.3.1 learned.** With `--no-most-common`, it is the same as before. In the window, untick
+*Also try the most common value of linked rows* under **Learning settings…** on *Columns*. A model that you saved before stays as it is, also
+when you ask it. On made-up tables, the choice finds a cause that the learner missed before; on the flights of the tutorial it changes nothing
+([how that was measured](evidence/most-common-3684/README.md)).
+
+**A model with such a parent needs the MEBN plug-in 1.25.0 or later.** `report.md` says so above the arcs, and `most_common.used` in `report.json` is `true`. Version 1.24.0 opens the file, but a question ends with `'if' or '[' expected, but found 'l'`. If somebody opens the model in
+UnBBayes and adds linked rows, the answer stays right while the table fits in memory. With more rows, UnBBayes refuses the question at once and says how large the table would be.
 
 ## Going on after a stop
 
@@ -171,6 +192,10 @@ parent can take its place.
 - **`use`:** when several paths lead every row to the same rows, the data can't tell which one is right, and the learner splits their support. The report lists these paths under *More than one path fits equally well*. This picks the one that the saved model has. What the arc says stays the same.
 - **The other columns are learned as before.** Their score given everything else can change a little, because a column's children say something about it too.
 - **It counts as another use of the test rows** ([below](#how-often-the-test-rows-were-used)). The report lists your changes, and `report.json` has them as `arc_choices`.
+- **New or corrected rows can overtake a choice,** because the rows decide which paths are equal. Give each arc its `same_rows` from `report.json` too, as the window does.
+  Then the run goes on, and the report says what happened to your choice (`not_used` or `no_longer_same` in `arc_choices`):
+  a path that you chose has no equal one any more, so there is nothing to choose; or two of your choices are now about one arc, and the path that you chose
+  last stays. Without `same_rows`, such a `use` is refused, because it may be a mistake in the file. Two removed paths that become equal are simply one removal.
 - **An arc that the learner could never find is refused,** such as one from a later column. To add an arc or to edit a table, open the model in the MEBN editor.
 
 ## How often the test rows were used
@@ -178,7 +203,7 @@ parent can take its place.
 A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
 choices the same rows were tested, and from the second on, the report says: *These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent.* It also says what that means, and what would help.
 
-- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`, an arc removed or a path chosen. With dates, also another column of dates, another test period, or random rows
+- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`, with or without `--no-most-common`, an arc removed or a path chosen. With dates, also another column of dates, another test period, or random rows
   instead of later ones: the test is always the last periods, so any two tests share rows.
 - **What doesn't:** the same run again, a run that is continued, another order of the rows in the file, and `--min-support`, which changes no score. Another order of the rows hides other rows in the random
   rounds, so the score can move a little, as with another `--seed`.

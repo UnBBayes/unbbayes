@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import bridge, compare, e2e
+from mebn_learning import askboth, bridge, compare, describe, e2e
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("MEBN_LEARNING_CLASSPATH"), reason="needs the Java side ($MEBN_LEARNING_CLASSPATH)"
@@ -63,6 +63,24 @@ def test_the_ground_network_is_the_populations(run_dir):
     assert (sample["ground_nodes"], sample["sampled_nodes"], sample["seed"], sample["worlds"]) == (34, 25, SEED, 1)
 
 
+def test_the_rows_are_those_that_describe_says(run_dir):
+    tables = [p for p in (run_dir / "data").glob("*.csv")]
+    said = [n for t in describe.describe(VI, POPULATION)["things"] for n in t["rows"]]
+    assert sorted(said) == sorted(len(p.read_text().splitlines()) - 1 for p in tables)
+
+
+def test_the_report_counts_the_arcs_as_describe_does_when_a_relation_is_left_out(tmp_path):
+    doc = json.loads(POPULATION.read_text())
+    doc["relations"] = [r for r in doc["relations"] if r["node"] != "ReportedObject"]
+    p, out = tmp_path / "p.json", tmp_path / "run"
+    p.write_text(json.dumps(doc))
+    assert e2e.run(VI, p, SEED, out, queries_off=True) == e2e.EXIT_OK
+    said, s = describe.describe(VI, p), _report(out)["structure"]
+    assert said["not_given"] == s["not_given"] == ["ReportedObject"]
+    assert said["not_learnable"] == s["unstated_arcs"]
+    assert said["learnable"] == sum(s["counts"][k] for k in ("in_both", "missing", "reversed", "other_path")) == 4
+
+
 def test_the_original_answers_its_root_questions_with_its_own_tables(run_dir):
     rows = {r["question"]["node"]: r for r in _report(run_dir)["queries"].values()}
     for node, table in (("TerrainType", TERRAIN_TYPE), ("Weather", WEATHER)):
@@ -78,6 +96,23 @@ def test_every_question_is_answered_by_both_models(run_dir):
         assert "error" not in row["original"], (qid, row["original"])
         assert "error" not in row["learned"], (qid, row["learned"])
         assert "tv" in row and "state_mismatch" not in row, (qid, row)  # every question is compared, state by state
+
+
+def test_ask_both_gives_the_reports_answer_and_one_with_the_drawn_values(run_dir, tmp_path):
+    """#3024: a question of the user's is asked as the report asks, and again with what the run drew near it."""
+    row = next(r for r in _report(run_dir)["queries"].values() if r["question"]["node"] == "ObjectType")
+    entity = row["question"]["arguments"][0]
+    out = tmp_path / "both.json"
+    askboth.ask_file(run_dir, "ObjectType", entity.split(":")[-1], out)
+    both = json.loads(out.read_text())
+    alone, known = both["links_known"], both["values_known"]
+    assert alone["states"] == row["original"]["states"]
+    assert alone["original"] == pytest.approx(row["original"]["marginals"], abs=1e-9)
+    assert alone["tv"] == pytest.approx(row["tv"], abs=1e-9)
+    assert {f["node"] for f in both["values"]} == {"GISReport", "ImageTypeReport", "TerrainType", "Weather"}
+    for a in (known["original"], known["learned"]):
+        assert sum(a) == pytest.approx(1)
+    assert max(abs(a - b) for a, b in zip(known["original"], alone["original"], strict=True)) > 0.01  # the values count
 
 
 def test_a_plm_beside_the_mtheory_does_not_change_the_answers(run_dir, tmp_path):

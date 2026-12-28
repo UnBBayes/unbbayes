@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectHasValue;
 import org.semanticweb.owlapi.model.OWLObjectIntersectionOf;
 import org.semanticweb.owlapi.model.OWLObjectOneOf;
+import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 /**
@@ -26,10 +28,10 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
  * <p>
  * Why: for an anonymous class expression HermiT runs one satisfiability test per candidate individual, about 4 ms each on
  * the 255 individuals of the VehicleIdentification example, so every such query took 1.1 s, and a PR-OWL 2 query asks
- * for hundreds. A named individual's property values ({@link OWLReasoner#getObjectPropertyValues}) and a named class's
- * instances are answered by HermiT in under a millisecond, and for these expression shapes they are exactly the same
- * answer: a named individual <code>x</code> is an instance of <code>P value i</code> if and only if the ontology entails
- * <code>P(x, i)</code>, which is what the reasoner's property values list.
+ * for hundreds. For these expression shapes there is a direct answer: a named individual <code>x</code> is an instance of
+ * <code>P value i</code> if and only if the ontology entails <code>P(x, i)</code>. {@link EntailedFacts} reads such facts, and the members
+ * of a named class, from one model of the ontology, and tests those that aren't certain. HermiT's own lists of them are as fast, but
+ * they can be wrong (#3855, #3856), so they are only used for another reasoner.
  * <p>
  * Every other shape (<code>some</code>, <code>only</code>, negation, ...) is not handled: {@link #instances(OWLClassExpression, OWLReasoner)} returns <code>null</code> and the caller asks the
  * reasoner as before. A conjunction is handled when at least one operand is cheap to list; each remaining operand is
@@ -76,6 +78,34 @@ public final class CheapInstanceRetrieval {
 		}
 	}
 
+	/**
+	 * The values of an object property, like {@link OWLReasoner#getObjectPropertyValues}, without those that are only possible and with those
+	 * that HermiT misses (#3855).
+	 * <p>
+	 * A value with several names is still listed as HermiT lists it, often under one of them: for a model each name is an entity of its own,
+	 * and one finding for each name would contradict the others.
+	 * @return the values, first those that HermiT lists, in its order
+	 */
+	public static Set<OWLNamedIndividual> values(OWLNamedIndividual individual, OWLObjectPropertyExpression property, OWLReasoner reasoner) {
+		Set<OWLNamedIndividual> listed = reasoner.getObjectPropertyValues(individual, property).getFlattened();
+		try {
+			Set<OWLNamedIndividual> tested = EntailedFacts.having(property.getInverseProperty(), individual, reasoner);
+			if (tested == null || tested.equals(listed)) {
+				return listed;
+			}
+			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>(listed);
+			ret.retainAll(tested);
+			for (OWLNamedIndividual value : tested) {
+				if (Collections.disjoint(SameIndividuals.of(value, reasoner), ret)) {
+					ret.add(value);
+				}
+			}
+			return ret;
+		} catch (RuntimeException e) {
+			return listed; // it couldn't be tested
+		}
+	}
+
 	/** The instances of an expression of a cheap shape; <code>null</code> if the shape is not cheap. */
 	private static Set<OWLNamedIndividual> cheapInstances(OWLClassExpression expression, OWLReasoner reasoner) {
 		ClassExpressionType type = expression.getClassExpressionType();
@@ -84,16 +114,21 @@ public final class CheapInstanceRetrieval {
 			if (hasValue.getValue().isAnonymous()) {
 				return null;
 			}
+			// each one tested, because HermiT's own lists, used below for other reasoners, can hold one that is only possible, or miss one (#3856)
+			Set<OWLNamedIndividual> tested = EntailedFacts.having(hasValue.getProperty(), hasValue.getValue().asOWLNamedIndividual(), reasoner);
+			if (tested != null) {
+				return tested;
+			}
 			// x is an instance of "P value i" iff P(x, i), that is, iff x is a value of i for the inverse of P;
 			// i stands for every individual the ontology entails to be the same as i (no unique name assumption)
 			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
-			for (OWLNamedIndividual same : sameAs(hasValue.getValue().asOWLNamedIndividual(), reasoner)) {
+			for (OWLNamedIndividual same : SameIndividuals.of(hasValue.getValue().asOWLNamedIndividual(), reasoner)) {
 				ret.addAll(reasoner.getObjectPropertyValues(same,
 						hasValue.getProperty().getInverseProperty().getSimplified()).getFlattened());
 			}
 			// and so does every individual the ontology entails to be the same as one of those
 			for (OWLNamedIndividual found : new ArrayList<OWLNamedIndividual>(ret)) {
-				ret.addAll(sameAs(found, reasoner));
+				ret.addAll(SameIndividuals.of(found, reasoner));
 			}
 			return ret;
 		}
@@ -104,12 +139,14 @@ public final class CheapInstanceRetrieval {
 					return null;
 				}
 				// {i} holds for i and for every individual the ontology entails to be the same as i
-				ret.addAll(sameAs(individual.asOWLNamedIndividual(), reasoner));
+				ret.addAll(SameIndividuals.of(individual.asOWLNamedIndividual(), reasoner));
 			}
 			return ret;
 		}
 		if (type == ClassExpressionType.OWL_CLASS && !expression.isAnonymous()) {
-			return flatten(reasoner.getInstances(expression, false).getFlattened());
+			// the same for the members of a class (#3855)
+			Set<OWLNamedIndividual> tested = EntailedFacts.membersOf(expression.asOWLClass(), reasoner);
+			return tested != null ? tested : flatten(reasoner.getInstances(expression, false).getFlattened());
 		}
 		if (type == ClassExpressionType.OBJECT_INTERSECTION_OF) {
 			Set<OWLNamedIndividual> candidates = null;
@@ -176,14 +213,6 @@ public final class CheapInstanceRetrieval {
 		// another way ("false" and "false"^^xsd:boolean) is not missed
 		OWLDataFactory factory = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory();
 		return reasoner.isEntailed(factory.getOWLClassAssertionAxiom(expression, individual));
-	}
-
-	/** The individual and every named individual the ontology entails to be the same as it (the individual itself always). */
-	private static Set<OWLNamedIndividual> sameAs(OWLNamedIndividual individual, OWLReasoner reasoner) {
-		Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
-		ret.add(individual);
-		ret.addAll(reasoner.getSameIndividuals(individual).getEntities());
-		return ret;
 	}
 
 	private static Set<OWLNamedIndividual> flatten(Collection<? extends OWLNamedIndividual> individuals) {

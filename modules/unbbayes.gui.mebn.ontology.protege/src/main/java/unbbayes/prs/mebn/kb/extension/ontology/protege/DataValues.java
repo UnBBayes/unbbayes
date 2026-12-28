@@ -57,14 +57,13 @@ public final class DataValues {
 
 	private static Set<OWLLiteral> stated(OWLNamedIndividual individual, OWLDataProperty property, Reasoner reasoner) {
 		// the ontology can say that one individual has several names; this also reads changes, if the reasoner does that by itself
-		Set<OWLNamedIndividual> names = new LinkedHashSet<OWLNamedIndividual>(reasoner.getSameIndividuals(individual).getEntities());
-		names.add(individual);
+		Set<Individual> names = SameIndividuals.inHermiT(individual, reasoner);
 		OWLDataFactory factory = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory();
 		Set<OWLLiteral> ret = new LinkedHashSet<OWLLiteral>();
 		for (Map.Entry<AtomicRole, Map<Individual, Set<Constant>>> stated : reasoner.getDLOntology().getDataPropertyAssertions().entrySet()) {
 			Set<Constant> values = new LinkedHashSet<Constant>();
-			for (OWLNamedIndividual name : names) {
-				Set<Constant> some = stated.getValue().get(Individual.create(name.getIRI().toString()));
+			for (Individual name : names) {
+				Set<Constant> some = stated.getValue().get(name);
 				if (some != null) {
 					values.addAll(some);
 				}

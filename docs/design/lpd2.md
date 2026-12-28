@@ -57,7 +57,8 @@ edge involved changes, and it is never edited by hand.
 
 **A child may still have an ordinary, hand-written table on a numeric parent,** with one column per bin. Such a child
 **fixes the parent's edges**. A new threshold, a new bin count or any other change that would move an edge is refused, and
-the message names the child whose table would no longer fit.
+the message names the child whose table would no longer fit. A table that says the same for every bin, such as one that
+nobody filled in yet, fits any bins: it follows them.
 
 Conventions, fixed here because every layer depends on them:
 
@@ -299,8 +300,30 @@ copy of `A` (correlation 0.995). The largest of 32 bins then has a probability o
 0.091 for one with mean `A - B`, where 0.031 would be even. The probability of being above 1 was still within 0.0003 of the
 closed form. The same network always gets the same edges, whatever order its nodes and arcs were added in.
 
-**A chain of numeric nodes** (each one normal around the one before) was within 0.0006 of the closed form after 10 steps
-with 32 bins, and within 0.00025 with 64. So 32 stays.
+**A chain of numeric nodes, measured: 32 stays.** Each number is normal around the one before, in chains of 10 and 40 steps, against
+the closed form. The table has the largest error of the probability of being below an edge, for 40 steps:
+
+| Chain | Question | 16 bins | 32 bins | 64 bins |
+|---|---|---|---|---|
+| `normal(X, 1)` | the last number, nothing observed | 0.0069 | 0.0029 | 0.0016 |
+| | the last number, each one with a reading (median of 20 runs) | 0.0236 | 0.0070 | 0.0018 |
+| `normal(0.8 * X, 0.6)` | nothing observed | 0.0014 | 0.0007 | 0.0004 |
+| | with readings | 0.0047 | 0.0013 | 0.0009 |
+| `normal(X, 0.1)`, small steps | nothing observed | 0.0073 | 0.0059 | 0.0035 |
+| | with readings | 0.0416 | 0.0186 | 0.0057 |
+| Largest table | | 256 cells | 1,024 | 4,096 |
+
+- **A single run can be much worse than the median.** In 11 of the 120 runs with readings and 32 bins, the answer had a `wideBin`, and
+  the average was up to 12 standard deviations off. In the other 109, without that warning, it was at most about 0.25 standard
+  deviations off, and a probability at most 0.19. The two worst of these, 0.19 and 0.11, are both in the chain with small steps, after
+  only 10 steps.
+- **64 bins don't cure that:** 4 of 120 runs still had a wide bin, with the average up to 10 standard deviations off. The bins are placed
+  before the evidence, so readings far from what was expected fall into the outermost one.
+- **What 64 as the default would cost:** a number with three numeric parents would be over the table limit below, and every number over
+  the actions' limit of 50 states. Whoever needs more bins for one node can ask for them.
+
+The program, the runs and how to repeat them are in
+[`numeric-chains/`](https://github.com/UnBBayes/unbbayes/tree/main/docs/research/performance/numeric-chains).
 
 **`bins { … }` has only the edges its author wrote.** An outer bin without an end is written
 `-inf..13` or `41..inf`. Nothing is known inside such a bin, so it can't be split and gets no
@@ -326,7 +349,8 @@ gone afterwards, the evidence is removed and the result says so.
 
 **A child's hand-written table holds the bins of its numeric parents.** Automatic edges then stay where they are, also when
 a change further up would now put them elsewhere, or would give a whole number more or fewer of them. A change that needs
-an edge that isn't there, or asks for another number of bins, is refused, and the message names the child.
+an edge that isn't there, or asks for another number of bins, is refused, and the message names the child. Only a table that differs from one bin to
+another does this. One that is the same for all of them, as after a new arc, is resized with the bins, in the same undo step.
 
 **A decision or a utility node can't have a numeric parent yet.** The best choice would change at the edge of a bin and not
 where it should. It is refused: a node with states goes between them. A decision *above* a number works.
@@ -351,6 +375,30 @@ One shape for discrete, numeric and interval answers (#1335):
 `label` and `interval_method` answer different questions, so they stay separate fields. Interval answers refuse
 continuous nodes, and in the first release every network with a numeric node. A later one can lift that where the label would
 be `exact`. An interval on top of an approximate point would look like a guarantee it isn't.
+
+### In a file
+
+The bins are the node's ordinary states and the table is its ordinary table, so a version that knows nothing of numeric nodes
+opens the file. The numeric part is text, one attribute each:
+
+| Attribute | On | Holds |
+|---|---|---|
+| `UnBBayes_Distribution` | every node with a calculated table | the distribution, in this language |
+| `UnBBayes_Number_Type` | numeric nodes | `Real`, `Int` or either with a range |
+| `UnBBayes_Number_Unit` | numeric nodes, if there is one | the unit |
+| `UnBBayes_Number_Bins` | numeric nodes | how many bins were asked for |
+| `UnBBayes_Number_Own_Edges` | numeric nodes, if there are any | the edges that the user asked for |
+| `UnBBayes_Number_Edges` | numeric nodes | the edges in use; `:threshold` or `:user` after one that isn't automatic |
+
+- **`.net`:** quoted attributes of the node. Older readers skip an attribute that they don't know (checked with 4.50.0 and 4.52.0).
+- **XMLBIF:** the same names in one comment, `UnBBayes_Numeric_Nodes`, as JSON. Older readers refuse an unknown element, but skip a
+  comment.
+- **`.dne`:** refuses the network, unless the caller says that the states are enough.
+
+**When a file is opened,** every table is calculated and compared with the file's. If they agree within 1e-6, the file's own numbers
+and edges stay, so that saving again changes nothing, also on another computer. Otherwise the calculated table counts, with a
+warning. A distribution that can't be read is left out, with those that use its node as a number, and a warning names each.
+So does a warning for each name in the XMLBIF note that no node has, such as a node that was renamed outside UnBBayes.
 
 ### What Core must provide
 
@@ -436,7 +484,8 @@ noisy_or {
   so the translator adds a test.
 - **An `all` that had nothing to check is reported.** "All nearby ships are friendly, so it's safe" is also true with no
   ship nearby. The compile report names the node and the instance, and the guide shows the safer form beside `all`:
-  `any { st } and all { st : Friendly(st) }`.
+  `any { st } and all { st : Friendly(st) }`. There is no report where such an `any` over nothing already makes the whole
+  `and` false.
 - **The other aggregates over nothing.** `count` and `sum` are 0. `mean`, `min`, `max` and `mode` have no answer, so they
   are errors unless the script guards the case, for example with `count { … } >= 1`.
 - **A condition outside a set needs its parents too.** If a parent that it names outside a set isn't in the network, the condition
@@ -535,6 +584,7 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
   `any`, `all`, `and`, `or`, `not`, `true`, `false` and `parent_count` need back-quotes when they are names. The states
   `true` and `false` don't.
 - **Numbers have no exponent.** Write `0.00001`, not `1e-5`.
+- **An open end.** The limits of `truncate` can be `inf` and `-inf`, as in `truncate(normal(85, 10), 0, inf)`. Nowhere else is `inf` a number.
 - **Aggregate names aren't reserved.** `count`, `sum`, `mean`, `min`, `max` and `mode` are special only before `{`. So
   `normal(mean: 85, …)`, `min(a, b)` and a node called `count` all work.
 - **Two notes for the parser.** After `(`, the text may be a condition or an expression, as in `(a or b)` and
@@ -739,6 +789,8 @@ This is the noisy-MAX example `or.ubf`: 30 parents give 2^31 cells, which today'
 - **Instances left out.** `warnings` also lists each instance that a set left out because a parent it names isn't in the
   network, with that parent's name. For example, in `all { st : A(st) and B(st) }` a ship without `B` is left out, and
   the `all` can be true without it.
+- **Short for any network** (#3786). Nodes with the same script line share one warning, which names the first ones and says how
+  many more there are. Warnings about an entity that the model doesn't have come first.
 - **Diagnostics** share the format: line, column, a stable code, a message and, where there is one, a fix. A check
   reports every error it finds, not just the first. The MCP server can return the same report, so an assistant can
   repair its own script. Two mistakes need especially clear messages, because they kept coming back in the authoring
@@ -821,7 +873,7 @@ Three points matter most to #2602:
 | Now | #2602: the syntax tree on today's grammar, and the wider test set | Golden tables unchanged |
 | Part B approved | LPD 2's parser, checker, formatter and translator | Every test script translates and gives the same table |
 | Next | Counting (#2594); chains if #2593's measurements support them; noisy-or; the compile report | Each has its own issue |
-| Later | The text format's reader and writer (#1213); numeric MEBN nodes (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
+| Later | The text format's reader and writer (#1213); [numeric MEBN nodes](../research/design/mebn-numeric-nodes.md) (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
 
 ## Sources
 

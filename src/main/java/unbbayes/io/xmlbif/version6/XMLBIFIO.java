@@ -22,6 +22,7 @@ import org.apache.ws.jaxme.impl.JMControllerImpl;
 
 
 import unbbayes.io.LearnedFromFileIO;
+import unbbayes.io.NumericNodesXml;
 import unbbayes.io.xmlbif.PictureConverter;
 import unbbayes.io.xmlbif.SecureXMLSource;
 import unbbayes.io.exception.LoadException;
@@ -339,7 +340,7 @@ public class XMLBIFIO {
 		marshaller.setProperty(Marshaller.JAXB_ENCODING, "US-ASCII");
 		java.io.StringWriter buffer = new java.io.StringWriter();
 		marshaller.marshal(xmlBif , buffer);
-		arq.print(LearnedFromFileIO.withComment(escapeAttributeWhitespace(buffer.toString()), net));
+		arq.print(NumericNodesXml.withComment(LearnedFromFileIO.withComment(escapeAttributeWhitespace(buffer.toString()), net), net));
 		arq.flush();
 	}    
 
@@ -377,9 +378,8 @@ public class XMLBIFIO {
 		
 		XMLBIFType.NetworkType.VariablesType networkVariables = of.createXMLBIFTypeNetworkTypeVariablesType();    	 
 		
-		for (int i = 0; i < net.getNodeCount(); i++) {
-			
-			Node node = net.getNodeAt(i);
+		List<Node> nodes = net.getOwnNodes(); // without the nodes that likelihood evidence added (#3972)
+		for (Node node : nodes) {
 			
 			XMLBIFType.NetworkType.VariablesType.VariableType variable = of.createXMLBIFTypeNetworkTypeVariablesTypeVariableType();
 			
@@ -467,6 +467,10 @@ public class XMLBIFIO {
 		
 		for (Edge edge : net.getEdges()) {
 			
+			if (net.isEvidenceNode(edge.getDestinationNode())) {
+				continue;
+			}
+			
 			XMLBIFType.NetworkType.StructureType.EdgeType structureEdge = of.createXMLBIFTypeNetworkTypeStructureTypeEdgeType(); 
 			
 			structureEdge.setParent(edge.getOriginNode().getName());
@@ -482,7 +486,7 @@ public class XMLBIFIO {
 		
 		XMLBIFType.NetworkType.ConditionalDistributionSetType conditionalDistributionSet = of.createXMLBIFTypeNetworkTypeConditionalDistributionSetType();
 		
-		for (Node node : net.getNodes()) {
+		for (Node node : nodes) {
 			
 			// Decision node does not have a distribution!
 			if (node instanceof DecisionNode) {

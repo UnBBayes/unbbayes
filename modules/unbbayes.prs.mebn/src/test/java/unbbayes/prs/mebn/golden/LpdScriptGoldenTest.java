@@ -128,7 +128,7 @@ public class LpdScriptGoldenTest {
 		}
 		HeadlessMebn.Result result;
 		try {
-			result = HeadlessMebn.query(model, GoldenCases.entities(script), null,
+			result = HeadlessMebn.query(model, GoldenCases.entities(script), findings(),
 					Collections.singletonList(new HeadlessMebn.Question(name, args)),
 					new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).nodeTables(true));
 		} catch (HeadlessMebnException e) {
@@ -146,6 +146,17 @@ public class LpdScriptGoldenTest {
 		JSONObject stored = stored();
 		assertTrue(id + ": no stored table; run with -D" + GoldenCases.REGENERATE + "=true to write it", stored.has(id));
 		MebnExampleGoldenTest.compareTables(id, new JSONArray().put(stored.getJSONObject(id)), new JSONArray().put(actual));
+	}
+
+	/** The findings of the script, each as [node, argument, state]: what the facts of the example don't say (#4183). */
+	private java.util.List<HeadlessMebn.Finding> findings() throws Exception {
+		java.util.List<HeadlessMebn.Finding> out = new java.util.ArrayList<HeadlessMebn.Finding>();
+		JSONArray all = script.optJSONArray("findings");
+		for (int i = 0; all != null && i < all.length(); i++) {
+			JSONArray each = all.getJSONArray(i);
+			out.add(new HeadlessMebn.Finding(each.getString(0), new String[] { each.getString(1) }, each.getString(2)));
+		}
+		return out;
 	}
 
 	private static JSONObject stored() throws Exception {

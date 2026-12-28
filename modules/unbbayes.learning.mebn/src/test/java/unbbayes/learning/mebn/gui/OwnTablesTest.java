@@ -481,6 +481,69 @@ public class OwnTablesTest extends OwnTablesCase {
 		assertEquals("Reading | 18 | Heat | Machine", rows("tables").get(1));
 	}
 
+	// ---- the columns of a link aren't learned at first (#3313, #3315)
+
+	private static final String NOT_LEARNED = "The columns Machine and Day are used to find the row in Reading, so they aren't learned at first. If one of them matters, tick it on "
+			+ "Columns, where it is listed with Reading. A date, or a column that is a link by itself, can't be learned.";
+
+	/** From now on, the tables that are open have what those of another recorded case have. */
+	private void change(String now) throws Exception {
+		Files.write(new File(tmp.getRoot(), "alarms/now.txt").toPath(), now.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void select(int row) throws Exception {
+		on(() -> {
+			((JTable) Ui.named(w, "tables")).setRowSelectionInterval(row, row);
+			return null;
+		});
+	}
+
+	@Test
+	public void aStatedLinkOfSeveralColumnsSaysThatTheyArentLearned() throws Exception {
+		open("alarms");
+		assertEquals("Alarm", on(() -> ((JTable) Ui.named(w, "tables")).getValueAt(2, 0)));
+		select(1);
+		assertNull("a link of one column costs nothing", text("notLearned0"));
+		select(2);
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+	}
+
+	@Test
+	public void editKeysSaysItUnderTheLink() throws Exception {
+		open("alarms");
+		select(1);
+		click("editKeys");
+		assertHas("Keys of Reading");
+		assertNull(text("notLearned0"));
+		click("cancelKeys");
+		select(2);
+		click("editKeys");
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+		click("removeLink0");
+		assertNull("it goes with its link", text("notLearned0"));
+		click("addLink");
+		pick("newLinkTo", "Reading");
+		assertEquals(NOT_LEARNED, text("newLinkNote"));
+		assertEquals("24 of 24 rows of Alarm find their row in Reading.", text("newLinkResult"));
+		click("addThisLink");
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+		click("main");
+		assertEquals("Alarm | 24 | Kind | Reading", rows("tables").get(2));
+	}
+
+	/** With a file that can't be read, the page says why; when it is mended, reading again goes on. */
+	@Test
+	public void aFileThatWasMendedIsReadAgain() throws Exception {
+		open("alarms");
+		change("alarms-broken");
+		open("alarms");
+		assertHas("Machine.csv can't be read", "Line 4 of the file");
+		change("alarms-copy");
+		click("readAgain");
+		assertEquals("3 tables, 48 rows. Nothing to fix.", text("status"));
+		assertEquals("a column that was added is there", "Alarm | 24 | Kind, Weekday | Reading", rows("tables").get(2));
+	}
+
 	// ---- the picture, the words
 
 	/** Every arrow goes around the tables that it passes, and a ring of links has a picture too. */
@@ -524,7 +587,7 @@ public class OwnTablesTest extends OwnTablesCase {
 	@Test
 	public void everyTextTakesTheSameValuesInBothLanguages() {
 		ResourceBundle pt = new Resources_pt();
-		Object[] values = { 2, 2, 2, 2, 2, 2 };
+		Object[] values = { 2, 2, 2, 2, 2, 2, 2, 2 };
 		for (String key : words.keySet()) {
 			String en = words.getString(key), other = pt.getString(key);
 			if (en.contains("{0")) {

@@ -39,9 +39,20 @@ final class ColumnWords {
 		return say.get(TablesCheck.LEAVE_OUT.equals(treat) ? "kindLeftOut" : "treat." + treat);
 	}
 
-	/** @return what the user should know about how a column is learned, or why it isn't; null when there is nothing to say */
+	/** As {@link #note(JSONObject, String)}, of a column whose values no other column has. */
 	String note(JSONObject column) {
+		return note(column, null);
+	}
+
+	/**
+	 * @param instead the column with the same values that is learned in place of this one, or null
+	 * @return what the user should know about how a column is learned, or why it isn't; null when there is nothing to say
+	 */
+	String note(JSONObject column, String instead) {
 		if (!column.optBoolean("learn")) {
+			if (TablesCheck.isPart(column)) {
+				return part(column, instead);
+			}
 			return say.get("why." + column.getString("reason"));
 		}
 		JSONObject other = column.optJSONObject("other");
@@ -63,6 +74,35 @@ final class ColumnWords {
 			return say.format(missing ? "groupsAndMissing" : "groupsAre", groups.size(), DataWords.join(groups, ", "));
 		}
 		return "few-numbers".equals(column.optString("reason")) ? say.get("fewNumbers") : null;
+	}
+
+	/** Of a part of a key or a link that isn't learned: what it is, and what a tick does (#3315). */
+	private String part(JSONObject column, String instead) {
+		if (instead != null) {
+			return say.format("part.same", instead);
+		}
+		JSONObject part = column.getJSONObject("part");
+		List<String> here = TablesCheck.namesIn(column, "points_here");
+		String what = say.get("part." + part.getString("of")), usual = part.optString("usual");
+		if (!here.isEmpty()) {
+			what += " " + say.format("part.here", say.listed(here), here.size());
+		}
+		boolean chosen = "chosen".equals(column.optString("reason"));
+		String why = chosen ? "why.chosen" : TablesCheck.DATE.equals(column.getString("treat")) ? "why.date"
+				: TablesCheck.NUMBER.equals(usual) || TablesCheck.CATEGORY.equals(usual) ? "part.tick." + usual : "why." + part.getString("why");
+		return what + " " + say.get(why);
+	}
+
+	/** @return which tables have columns that a part of a key can explain, or null when it is as with any other column */
+	String explains(JSONObject column) {
+		List<String> tables = new ArrayList<String>();
+		tables.add(column.getString("table"));
+		for (JSONObject c : TablesCheck.objects(TablesCheck.isPart(column) ? column.getJSONObject("part").optJSONArray("points_here") : null)) {
+			if (!tables.contains(c.getString("table"))) {
+				tables.add(c.getString("table"));
+			}
+		}
+		return tables.size() < 2 ? null : say.format("part.explains", say.listed(tables));
 	}
 
 	/** @return the values that become <i>other</i>, or null; the program lists only the first ones of many */
@@ -150,6 +190,32 @@ final class ColumnWords {
 			return say.format("number".equals(m.group(2)) ? "notANumber" : "notADate", m.group(3));
 		}
 		return why == null || why.isEmpty() ? say.get("checkFailedText") : ONE_VALUE.matcher(why).matches() ? say.get("onlyOneValue") : say.format("notPossible", why);
+	}
+
+	/** @return a choice about an arc: <i>Type → Temperature by Machine: left out</i> */
+	String arc(JSONObject arc, List<JSONObject> all) {
+		String key = TablesCheck.USE.equals(arc.getString("choice")) ? "arcUsed" : "arcLeftOut";
+		return say.format(key, name(arc.getString("parent"), all), name(arc.getString("child"), all), say.path(TablesCheck.strings(arc.getJSONArray("links"))));
+	}
+
+	/** @return why a choice about an arc isn't used now, or null when it is */
+	String hindered(JSONObject arc, TablesCheck tables) {
+		String why = tables.hinders(arc);
+		if (why == null) {
+			return null;
+		}
+		List<JSONObject> all = tables.getReading().columns();
+		String parent = name(arc.getString("parent"), all), child = name(arc.getString("child"), all);
+		if (TablesCheck.NOT_LEARNED.equals(why)) {
+			for (JSONObject c : tables.getReading().learned()) {
+				if (TablesCheck.nameOf(c).equals(arc.getString("child"))) {
+					return say.format("arcWaits.column", parent);
+				}
+			}
+			return say.format("arcWaits.column", child);
+		}
+		return TablesCheck.BELOW.equals(why) ? say.format("arcWaits.order", parent, child)
+				: TablesCheck.NO_LINK.equals(why) ? say.format("arcWaits.link", tables.missingLink(TablesCheck.strings(arc.getJSONArray("links")))) : say.get("arcWaits.path");
 	}
 
 	/** @return a column's name, with its table when another column in the list has the same one */

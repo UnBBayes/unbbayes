@@ -1,4 +1,4 @@
-"""Pins when MEBN Learning's macOS and slow tests run, and that a red night is reported (#2680).
+"""Pins when MEBN Learning's macOS, Windows and slow tests run, and that a red night is reported (#2680, #4011).
 
 macOS and the tests marked ``slow`` run at night, on release branches and by hand, not on a pull request or a push to
 main. A macOS failure can't fail a release run, so the night is where it must count: if `continue-on-error` covered the
@@ -35,11 +35,20 @@ class MebnLearningNightlyTest(unittest.TestCase):
         project = (ROOT / "python" / "mebn-learning" / "pyproject.toml").read_text(encoding="utf-8")
         self.assertRegex(project, r'markers = \["slow: ')
 
+    def test_how_a_run_stops_is_tested_on_windows_at_night_and_by_hand_only(self):
+        windows = job("windows")
+        self.assertIn("    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'\n", windows)
+        self.assertIn("runs-on: windows-latest", windows)
+        self.assertNotIn("continue-on-error", windows)
+        for name in ("test_end_with_starter.py", "test_progress.py", "test_jobs.py"):
+            self.assertIn(f"tests/{name}", windows)
+            self.assertTrue((ROOT / "python" / "mebn-learning" / "tests" / name).is_file(), name)
+
     def test_a_red_night_is_reported(self):
         self.assertIn("continue-on-error: ${{ startsWith(matrix.os, 'macos') && github.event_name != 'schedule' }}",
                       job("test"))
         report = job("nightly-report")
-        self.assertIn("needs: [lint, test]", report)
+        self.assertIn("needs: [lint, test, windows]", report)
         self.assertIn("github.event_name == 'schedule'", report)
         for result in ("failure", "cancelled"):
             self.assertIn(f"contains(needs.*.result, '{result}')", report)

@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
@@ -38,6 +39,7 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -252,6 +254,33 @@ final class Ui {
 		return text(s, Font.PLAIN, CAPTION, palette().mutedText());
 	}
 
+	/** The line left of a page's buttons. Where there is little room, it is shortened and its tooltip has the whole text: it must not push a button out of the window (#3994). */
+	static JLabel status() {
+		JLabel l = new JLabel(" ") {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getMinimumSize() {
+				return new Dimension(0, getPreferredSize().height);
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return getPreferredSize();
+			}
+
+			@Override
+			public String getToolTipText() {
+				return getWidth() < getPreferredSize().width ? escaped(getText()) : null;
+			}
+		};
+		l.putClientProperty("html.disable", Boolean.TRUE);
+		l.setFont(font(Font.PLAIN, 12.5f));
+		l.setForeground(palette().mutedText());
+		ToolTipManager.sharedInstance().registerComponent(l);
+		return l;
+	}
+
 	/** Text that wraps at a width in Swing's HTML pixels. */
 	static JLabel wrapped(String s, int width, float size, Color color) {
 		JLabel l = label(Font.PLAIN, size, color);
@@ -266,6 +295,47 @@ final class Ui {
 		return l;
 	}
 
+	/** Shows a path in a {@link #flowing} label. A line ends after a folder: Swing's pages break only at spaces and hyphens, so a long path would be cut. */
+	static void path(JLabel flowing, String path) {
+		flowing.putClientProperty(PATH, path);
+		flowPath(flowing);
+	}
+
+	private static void flowPath(JLabel l) {
+		String path = (String) l.getClientProperty(PATH);
+		flow(l, lines(l, path));
+		l.getAccessibleContext().setAccessibleName(path);
+	}
+
+	private static final String PATH = "unbbayes.path";
+
+	private static String lines(JLabel l, String path) {
+		FontMetrics m = l.getFontMetrics(l.getFont());
+		int room = l.getWidth() > 0 ? l.getWidth() - 2 : Integer.MAX_VALUE;
+		StringBuilder all = new StringBuilder();
+		String line = "";
+		for (String folder : path.split("(?<=[/\\\\])(?=[^/\\\\])")) {
+			if (!line.isEmpty() && m.stringWidth(line + folder) > room) {
+				all.append(line(line));
+				line = "";
+			}
+			line += folder;
+			while (line.length() > 1 && m.stringWidth(line) > room) { // one name that is longer than a line
+				int fits = 1;
+				while (m.stringWidth(line.substring(0, fits + 1)) <= room) {
+					fits++;
+				}
+				all.append(line(line.substring(0, fits)));
+				line = line.substring(fits);
+			}
+		}
+		return all.append(line(line)).toString();
+	}
+
+	private static String line(String s) {
+		return "<div>" + escape(s) + "</div>";
+	}
+
 	/** Text that wraps at whatever width its place has, and is as high as it then needs. The width it asks for is always small, so that a page can get narrower again. {@code html} is the inside of a page, with names {@link #escape}d. */
 	static JLabel flowing(String html, int style, float size, Color color) {
 		JLabel l = new JLabel() {
@@ -275,6 +345,9 @@ final class Ui {
 			public void setBounds(int x, int y, int width, int height) {
 				boolean other = width != getWidth();
 				super.setBounds(x, y, width, height);
+				if (other && getClientProperty(PATH) != null) {
+					flowPath(this);
+				}
 				if (other) { // the height depends on it, so the page is laid out once more, after the layout that is going on
 					revalidate();
 					javax.swing.SwingUtilities.invokeLater(this::revalidate);
@@ -472,7 +545,7 @@ final class Ui {
 	 * A small table of labels and controls, in the colours of a big one.
 	 *
 	 * @param widths each column's width; the last one takes the rest
-	 * @param rows the cells: a String or a component
+	 * @param rows the cells: a String or a component. A row of one component is about the row above it, and has the whole width
 	 */
 	static JPanel grid(int[] widths, int rowHeight, Object[] head, List<Object[]> rows) {
 		JPanel all = panel(null);
@@ -480,7 +553,17 @@ final class Ui {
 		all.setAlignmentX(0);
 		all.add(line(widths, rowHeight, head, true, !rows.isEmpty()));
 		for (int i = 0; i < rows.size(); i++) {
-			all.add(line(widths, rowHeight, rows.get(i), false, i + 1 < rows.size()));
+			Object[] row = rows.get(i);
+			boolean last = i + 1 == rows.size();
+			if (row.length == 1) {
+				JPanel under = filled(new BorderLayout(), palette().nodeFill());
+				under.setAlignmentX(0);
+				under.add((JComponent) row[0]);
+				under.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, last ? 0 : 1, 0, palette().divider()), BorderFactory.createEmptyBorder(0, 10, 10, 10)));
+				all.add(under);
+			} else {
+				all.add(line(widths, rowHeight, row, false, !last && rows.get(i + 1).length > 1));
+			}
 		}
 		all.setBorder(BorderFactory.createLineBorder(palette().nodeBorder()));
 		return all;

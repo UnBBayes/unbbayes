@@ -78,7 +78,7 @@ avisos*; em Java, chame `getLoadWarnings()` depois de `load`. Por exemplo,
 |---|---|
 | `.net` | declarações próprias do Hugin (`HR_...`) ficaram de fora; uma tabela está vazia; uma hierarquia ou aspas gravadas por uma versão antiga foram consertadas ou cortadas |
 | `.xml` | o arquivo foi lido como uma versão diferente da que ele declara |
-| `.dne` | um bloco `user` ou a política de uma decisão já resolvida ficou de fora; um nó não tem `probs`; os títulos dos estados não combinam com os estados; um nó tem um `kind` que o UnBBayes não conhece |
+| `.dne` | um bloco `user` ou a política de uma decisão já resolvida ficou de fora; um nó não tem tabela, ou só tem uma `equation`, e o UnBBayes torna os seus estados igualmente prováveis; os títulos dos estados não combinam com os estados; um nó tem um `kind` que o UnBBayes não conhece; um nó tem nomes para os estados e também faixas de números (`levels`), e as faixas ficaram de fora; um nó tem `evidence`, ou uma que não pode ser usada |
 
 Preencha a tabela que o aviso diz estar vazia antes de compilar a rede.
 
@@ -102,9 +102,18 @@ blocos `potential` (`data`, `normal`).
 
 A anotação *aprendida de um arquivo* é o atributo `UnBBayes_LearnedFromFile` do bloco `net`, com um texto JSON em ASCII.
 
+**As tabelas de contagens** (parâmetros de Dirichlet) são as que o atributo `UnBBayes_Count_Tables` da rede cita, por exemplo
+em [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net). Desde o UnBBayes 5.0, o `NetIO` divide
+cada coluna pela sua soma ao abrir o arquivo, e uma coluna de zeros passa a ter probabilidades iguais. Assim, o editor mostra
+probabilidades.
+
+- **Ao salvar, as contagens são gravadas de novo**, com o atributo, mesmo depois de compilar a rede.
+- **Uma tabela que você mudou é salva com as suas probabilidades.** O nó dela sai do atributo.
+
+Antes do UnBBayes 5.0, o editor mostra as próprias contagens até a rede ser compilada, e o arquivo salvo fica sem o atributo.
+
 **O modo texto** lê `.net` com [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java), um
-`NetIO` que também lê tabelas de contagens (parâmetros de Dirichlet) listadas no atributo `UnBBayes_Count_Tables` da
-rede, por exemplo em [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net).
+`NetIO` que guarda todas as tabelas como contagens se o arquivo não tem esse atributo.
 
 ## NET compactado com GZIP
 
@@ -137,18 +146,40 @@ O XMLBIF 0.6 é o formato mais completo: só ele guarda nós contínuos e o tama
 [`DneIO`](../../src/main/java/unbbayes/io/DneIO.java). O editor abre esse formato, mas não o oferece para salvar. Em
 Java, `DneIO.save` o grava: veja [Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md).
 
-**O que é lido**: o nome da rede e, de cada `node`, o `title` (como descrição), `states`, `statetitles`, `parents`,
-`probs`, `functable`, o `center` do bloco `visual` (como posição) e o `kind`, com os nós de decisão e de utilidade. O
-resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
+**O que é lido**: o nome da rede e, de cada `node`, o `title` (como descrição), `states`, `statetitles`, `levels`, `numstates`,
+`parents`, `probs`, `functable`, o `center` do bloco `visual` (como posição) e o `kind`, com os nós de decisão e de utilidade.
+As linhas de um nó podem estar em qualquer ordem. Um nó feito a partir de um modelo (`define node T {...}` e
+`node A (T) {...}`) recebe as linhas do modelo que ele mesmo não tem, também a tabela. O resto fica de fora, por exemplo comentários, fontes e conjuntos de nós.
 
 **Limites**
 
 - **Os nós de título do Netica** (`kind = CONSTANT`, por exemplo `TITLE1` em `coma.dne`) são abertos como nós com um só
   estado, `constant`, e são salvos assim em todos os formatos.
+- **As faixas de números** (`levels`) viram os estados de um nó com `discrete = FALSE` sem nomes para os estados, por
+  exemplo `0To2`. Se o nó tem nomes, eles são usados e as faixas ficam de fora, com uma mensagem.
+- **Estados sem nome**: com `discrete = TRUE`, cada número de `levels` é o nome de um estado, por exemplo `2020`. Um número
+  que aparece de novo recebe outro nome, `2020_2`. Só com `numstates`, os nomes são `state0`, `state1` e assim por diante,
+  porque o Netica conta os estados a partir de 0. `numstates` pode ser no máximo 10.000.
+- **`@imposs`** em uma tabela é um caso que o autor considera impossível. Se um arquivo tem algum, todo nó com mais de um estado
+  recebe o estado extra `absurd` para esses casos. **`@undef`** é um caso sem probabilidades: todos os estados são igualmente
+  prováveis nele, e uma mensagem diz qual é o nó.
+- **Uma tabela com valores de menos ou de mais** não é lida: o arquivo não abre, e a mensagem diz qual é o nó e a linha.
+  O mesmo vale para uma tabela com mais de 10 milhões de valores.
+- **Um nó sem `probs` e sem `functable`** recebe a mesma probabilidade em todos os estados, como no Netica, e uma mensagem
+  diz qual é. O seu `belief` não é usado: é o resultado que o Netica mostrou por último, com a evidência daquele momento.
+  Se um nó assim tem uma `equation`, o Netica calcula a tabela a partir dela. O UnBBayes não lê equações, então preencha você
+  mesmo essa tabela.
+- **A evidência** é inserida na primeira compilação depois de abrir o arquivo, e pelo `open_network` do assistente e do MCP. Depois
+  disso, é evidência como qualquer outra: *Desfazer*, *Reiniciar* ou uma nova compilação a retira. Uma mensagem diz quais são os
+  nós, e salvar a rede não a guarda. As formas são um estado (`evidence = young`), o número de um estado contado a partir de 0
+  (`#0` ou `0` é o primeiro, também em um nó com faixas), uma opção de uma decisão e verossimilhanças (`(0.5, 0.1)`). Um valor
+  medido (`value = 5`, ou um número com ponto decimal em `evidence`) vai para a sua faixa, ou para o estado que tem esse valor. No
+  limite entre duas faixas, ele vai para a de cima. Se um nó tem `evidence` e `value`, conta a `evidence`.
+  Qualquer outra evidência fica de fora, e uma mensagem diz qual é. Um programa em Java a insere com
+  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java); a versão web, os outros plug-ins e o modo texto não a
+  inserem.
 - **Ao salvar, os nomes têm de ser identificadores do Netica**: letras, dígitos e `_`. Os outros caracteres são
   trocados, e `Chest-clinic` vira `Chest_clinic`.
-- **As tabelas são normalizadas ao salvar.** Uma coluna que não soma 1 é dividida pela sua soma: os valores `4.0` de
-  `TouchdownExtra`, em `examples/bn/net/Football.net`, viram 1.
 - **Os nós contínuos não podem ser salvos.**
 
 ## Grafo de fatores do libDAI

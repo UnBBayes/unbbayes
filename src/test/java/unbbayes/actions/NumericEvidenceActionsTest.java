@@ -19,6 +19,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
@@ -337,6 +338,10 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 			query = ok("query", "{'evidence': {'Hot': {'soft': [0.6, 0.4]}, 'Temp': " + temp + "}}");
 			assertArrayEquals(temp, new double[] { 0.6, 0.4 }, posterior(query, "Hot"), 1e-6);
 		}
+		// two nodes with targets, and a number: both end there (#3494)
+		query = ok("query", "{'evidence': {'Hot': {'soft': [0.6, 0.4]}, 'Alarm': {'soft': [0.5, 0.5]}, 'Temp': {'range': [61, 72.5]}}}");
+		assertArrayEquals(new double[] { 0.6, 0.4 }, posterior(query, "Hot"), 1e-5);
+		assertArrayEquals(new double[] { 0.5, 0.5 }, posterior(query, "Alarm"), 1e-5);
 		// Alarm depends on Temp, which has a range: its share is taken after the range
 		query = ok("query", "{'evidence': {'Alarm': {'soft': [0.5, 0.5]}, 'Temp': {'range': [61, 72.5]}}}");
 		double above = share(0.3 * between(65, 72.5, 70), 0.7 * between(65, 72.5, 50));
@@ -642,5 +647,18 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 		assertEquals("Level can't be 30: its distribution never gives that.", message);
 		session.setMaxCliqueEntries(session.getCliqueEntries());
 		fails(ActionException.TOO_LARGE, "query", "{'evidence': {'Temp': {'range': [61, 62]}}}");
+	}
+
+	/** The copy that check_network and evaluate work on, through a temporary .net file, still has its numbers (part 6). */
+	@Test
+	public void theCopyThroughAFileKeepsTheNumbers() throws Exception {
+		alarm();
+		ProbabilisticNetwork copy = CheckActions.CheckNetwork.copyOf((ProbabilisticNetwork) session.getNetwork());
+		for (String name : new String[] { "Temp", "Alarm" }) {
+			ProbabilisticNode twin = (ProbabilisticNode) copy.getNode(name);
+			assertFalse(name, twin.getNumericPart() == null);
+			assertEquals(name, node(name).getNumericPart(), twin.getNumericPart());
+			assertArrayEquals(name, node(name).getProbabilityFunction().getValues(), twin.getProbabilityFunction().getValues(), 0f);
+		}
 	}
 }

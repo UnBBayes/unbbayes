@@ -15,6 +15,20 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
+## What's new in 1.3.0
+
+Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120), except the last two.
+
+- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), and with several
+  decisions each one shows the best expected utility you can still reach (#3531).
+  A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
+- **Corrected numbers in influence diagrams** (#3488, #3491): up to 1.2.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
+  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
+  If you used such numbers from 1.2.0 or earlier, open the network again and check them.
+- **You can rule out one option of a decision** (#3675), and the others stay open.
+- **New probabilities on several nodes** (#3494): each node ends on the numbers you gave. Before, they could end far from them.
+- **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
+
 ## What's new in 1.2.0
 
 - **Sign in, and your networks are yours** (#1347, #1349). On a server with sign-in, a network belongs to the account that made it, and nobody
@@ -25,6 +39,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **Share a network** (#1349) with a link to view or to edit, with or without an end date. People who sign in can join. You see who they are, change what
   they may do, or remove them. Whoever may only view can open a copy of their own to try evidence.
 - **My networks, Shared with me and Gallery** (#1349) are tabs of the start page. A deleted network can be restored for 7 days.
+- **Delete your account** (#3824) yourself, with all its networks, on the [account page](#delete-your-account).
 - **API tokens** (#1352) let a script or the Python client work with your networks, to read or also to write:
   [step 7 of the REST tutorial](../tutorials/web-rest.md#7-on-a-server-with-sign-in-use-a-token).
 - **Your edits survive a lost sign-in** (#3075, #3376): they stay in the browser for 30 days and are made when you sign in again, but
@@ -34,14 +49,24 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **More people behind one internet connection** (#3592): limits count each person, and an editor that finds no room says so and connects by itself later.
 - **Open a gallery model or a file on the web** (#1800): **From the gallery or a URL…**, on the start page and in the **File** menu. Each model shows its licence
   and its source first. [Step 4 of the tutorial](../tutorials/web-build.md#4-bring-files-in-take-them-out-print) opens one.
-- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), a decision already made says which option was chosen
-  (#3521), and with several decisions each one shows the best expected utility you can still reach (#3531).
-  A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
-- **Corrected numbers in influence diagrams** (#3488, #3491): in 1.1.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
-  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
-  If you used such numbers from 1.1.0, open the network again and check them.
+- **Influence diagrams:** a decision already made says which option was chosen (#3521), and with several decisions a utility is left out less often (#3531).
+  These numbers can change from 1.1.0. [Known limits](#known-limits-of-120) says when they can still be wrong.
 - **For operators:** sign-in is off until you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), and with it off
   the server works as before. The update adds tables to the database, so make a backup first.
+
+### Known limits of 1.2.0
+
+Web 1.1.0 has these limits too. Version 1.3.0 repairs them, except the last two.
+
+- **New probabilities on several nodes.** If the nodes depend on each other, they can end far from the numbers you typed (#3494). One such node ends on its numbers.
+- **Evidence while a decision is open.** If the evidence depends on the decision, its probability and those of the other nodes can be wrong (#3488). Make the decision first.
+- **An option that the evidence rules out** shows an expected utility of 0 and can be marked as the best one (#3490). Check whether the option is possible with your evidence.
+- **Several open decisions.** Expected utilities can be wrong, with evidence (#3528) and sometimes without (#3531). Make the decisions in their order, and enter what is known by then.
+- **Ruling out one option of a decision** is refused with a message that the evidence is too improbable (#3675), although other options are left. No wrong number is shown. Choose an option instead.
+- **A utility with no connection to a decision** isn't counted (#3491). The best option stays the same.
+- **Evaluation:** a target state that can't happen counts as never recognized, so the PCC is too low, and the exact method fails (#3803). Remove that state first.
+- **Moving a node with the arrow keys** isn't saved (#4038): others see it in its old place, and so do you after the next change or a reload. After using the keys, drag the node a little with the mouse, and its new place is saved.
+- **A connection that hangs** (#3809). The page can go on saying *Connected* although your last changes are still waiting in it. They are sent once the connection works again, but reloading or closing the page before that loses them. If *Updating beliefs…* stays in the status line after a change, wait until it goes away.
 
 ## What's new in 1.1.0
 
@@ -271,6 +296,9 @@ Nodes that a result is about are ringed on the canvas.
   Those nodes must share a clique with the node, such as its parents.
 - **Soft evidence by Jeffrey's rule.** In the soft evidence dialog, choose *Kind of soft evidence* and give
   each state the probability it should end up with, given the other evidence.
+  With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
+  Other evidence is used first.
+  In a large network this can take too long: after 20 seconds the server stops, says so and keeps your evidence as it was.
 - **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
   clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
   probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes
@@ -356,12 +384,15 @@ network's row on the start page.
   opened it, but people who joined stay. Somebody you removed can come back with a link that still works.
 - **View only.** Whoever can only view sees the beliefs and the tables but can't enter evidence. **View only** in the top bar has **Open a
   copy**: the copy is theirs, without the evidence, and the original stays as it is.
+- **Earlier versions** (#3885). The server keeps every edit, including those of things that were removed later. You and the people who can edit can read the
+  earlier versions, through the [REST API](../tutorials/web-rest.md) for example. Whoever can only view gets the network as it is now. To let somebody edit without
+  the earlier versions, [export the network](#copy-paste-export-and-print), open the file as a new network, and share that one.
 
 Everyone who has the network open sees each change at once, evidence included.
 
 ### Your account
 
-**Account and sign-in** in the account menu has three parts:
+**Account and sign-in** in the account menu has four parts:
 
 ![The account page](../assets/user-guide/web/account.png#only-light)
 ![The account page](../assets/user-guide/web/account-dark.png#only-dark)
@@ -370,6 +401,20 @@ Everyone who has the network open sees each change at once, evidence included.
 - **Sign-in methods:** link a second one. If you lose your Google or GitHub account and have no other way in, nobody can open your
   UnBBayes account for you.
 - **Sessions:** **Sign out everywhere** signs out this browser and all others. API tokens go on working until you revoke them.
+- **Delete account** (#3824): see below.
+
+#### Delete your account
+
+**Delete account…** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
+it asks you to sign in again.
+
+- **To keep a network,** [export it](#copy-paste-export-and-print) first. Deleting the account deletes all your networks. The people you shared them with
+  can't open them any more, and the dialog names those networks.
+- **At once,** your name, the IDs from your sign-in providers, your share links and your API tokens are deleted. You leave the networks that others shared with you;
+  what you changed there stays.
+- **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
+- **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
+
 
 ### API tokens
 
@@ -406,7 +451,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
-- **Deleting your account** isn't in the editor yet. You can delete your networks, end your links and revoke your tokens yourself.
+- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)

@@ -192,7 +192,7 @@ So a node has its own colour only when the saved one differs from that default. 
 - The table stays open while the user looks at another MFrag, since a parent's home is often one. The *Map* hides it until *Model* is chosen again.
   While something else is selected, the node's name in the title is a link back to it, and what was typed stays.
 - Saving the file keeps what is typed, also with a problem, and the status line says so. The file can hold such a script, and losing it would be worse.
-  A node whose table has a problem gets the red **!** in the side bar that a condition gets, and so does its MFrag while it is closed. *Ask* says which table to correct first.
+  A node whose table has a problem gets the red **!** in the side bar that a condition gets, and so does its MFrag while it is closed. *Ask* answers a question that doesn't need the table. For one that does, the panel says which table to correct first.
 - A plug-in's own compiler reads a script only on *Apply*, because it may keep what it reads.
 
 ### The new table language
@@ -276,6 +276,9 @@ views go in the same place.
   *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
 - *Clear evidence…* asks first. There is no undo for it today, so the question says so.
 - *Save evidence…* asks before it replaces a file.
+- **Nodes that miss their numbers** ([#3482](https://github.com/UnBBayes/unbbayes/issues/3482)): several nodes with new probabilities move each
+  other. A line above the network in *Beliefs* names the node and the state with the largest difference, and **Show** lists every node that is more than
+  1 percentage point away, with its states, the user's numbers and the ones in the answer. A click on a node there selects it.
 - **Uncertain evidence can't be saved:** a knowledge base only keeps plain values. *Save evidence…* says how many observations that leaves out, and asks
   whether to save the rest, before it asks for a file.
 - *Load evidence…* adds to what is already there. What it does when something doesn't fit is [below](#when-a-file-doesnt-fit).
@@ -790,7 +793,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
 | Open models in the classic editor | Abrir modelos no editor clássico |
 | Which knowledge base should hold the evidence? | Qual base de conhecimento deve guardar as evidências? |
-| (Bayes-Ball) Also exact. Finds the nodes that matter while it builds the network, not after. | Também exato. Encontra os nós que importam enquanto constrói a rede, não depois. |
+| (Bayes-Ball) Can miss a finding, so an answer can be wrong. Finds the nodes that matter while it builds the network, not after. | Pode deixar uma evidência de fora, então uma resposta pode estar errada. Encontra os nós que importam enquanto constrói a rede, não depois. |
 | Maximum number of nodes · Allow uncertain conditions | Número máximo de nós · Permitir condições incertas |
 | When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node. | Quando as evidências não dizem se uma condição vale, a probabilidade dela é usada. Só para uma condição que é um único nó de verdadeiro ou falso. |
 | {0}: these settings can't be used, so nothing has changed. Correct them and press OK again. | {0}: não é possível usar estas configurações, então nada mudou. Corrija-as e clique em OK de novo. |

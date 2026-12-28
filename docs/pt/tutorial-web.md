@@ -10,7 +10,7 @@ conta e a compartilha. Leva cerca de vinte minutos. O
 *In English: [Your first network in the browser](../tutorials/web.md).*
 
 Antes de começar, rode o editor web no seu computador: descompacte o arquivo compose da versão e rode
-`docker compose up`, ou rode `java -jar unbbayes-web-1.1.0.jar` com Java 21 (veja
+`docker compose up`, ou rode `java -jar unbbayes-web-1.2.0.jar` com Java 21 (veja
 [Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
 
 **Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Olhe a ponta direita da barra superior:
@@ -166,6 +166,9 @@ você [ligar o login](web-hosting.md#login-no-seu-próprio-servidor), então, ne
 Com esse link, as pessoas veem a rede, mas não a mudam. Para testar evidências, elas abrem uma cópia própria. Se você mudar de
 ideia, abra **Compartilhar** de novo e clique em **Revogar** ao lado do link. O resto está no guia:
 [Visitantes e contas](editor-web.md#visitantes-e-contas).
+
+**Era só um teste?** Clique no seu nome, no alto, e em **Conta e formas de entrar**. **Excluir conta…**, no fim da página, exclui a conta e todas
+as suas redes, e isso [não pode ser desfeito](editor-web.md#exclua-a-sua-conta).
 
 ## E depois
 

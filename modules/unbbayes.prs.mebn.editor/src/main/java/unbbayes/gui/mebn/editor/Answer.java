@@ -25,12 +25,14 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.ssbn.FindingsCheck;
+import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
+import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
 
 /**
  * The network that answers a question, for the <i>Beliefs</i> view (#2881): the names of its nodes as people read them, which nodes to show, what was
@@ -259,6 +261,17 @@ final class Answer {
 		return ssbn.getWarningList() == null ? Collections.<SSBNWarning>emptyList() : ssbn.getWarningList();
 	}
 
+	/** @return the nodes that aren't on the probabilities that the user gave them, with what the user tries here; the largest difference first */
+	List<NewProbabilities> getMissed() {
+		List<NewProbabilities> missed = new ArrayList<NewProbabilities>();
+		for (NewProbabilities numbers : ssbn.getMissedNumbers()) {
+			if (names.containsKey((Node) numbers.getNode())) {
+				missed.add(numbers);
+			}
+		}
+		return missed;
+	}
+
 	/** @return the name on the screen, such as <i>HarmPotential(ST3, T0)</i>, with each entity as the user entered it */
 	String nameOf(Node node) {
 		return names.get(node);
@@ -410,14 +423,17 @@ final class Answer {
 	private FindingsCheck.Outcome calculate() {
 		try {
 			ssbn.getAlgorithm().reset();
-			ssbn.addFindings(); // the ones of the knowledge base
+			Map<ProbabilisticNode, Integer> more = new LinkedHashMap<ProbabilisticNode, Integer>();
 			for (Map.Entry<Node, Integer> each : added.entrySet()) {
-				((ProbabilisticNode) each.getKey()).addFinding(each.getValue());
+				more.put((ProbabilisticNode) each.getKey(), each.getValue());
 			}
+			ssbn.addFindings(more); // together with the ones of the knowledge base, so that a node still ends on the user's numbers
 			ssbn.getAlgorithm().propagate();
 			return FindingsCheck.check(ssbn.getAlgorithm(), network, null);
 		} catch (RuntimeException e) {
 			throw e;
+		} catch (ImpossibleNumbersException e) {
+			return FindingsCheck.Outcome.IMPOSSIBLE; // with what the user tries, a state that got a number can't be true
 		} catch (Exception e) { // an observation that the network was built with is no state any more: can't happen
 			throw new IllegalStateException(e);
 		}

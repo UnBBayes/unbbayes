@@ -6,6 +6,9 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,7 +19,11 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JViewport;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.UndoableEdit;
 
@@ -29,6 +36,9 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.draw.UShape;
 import unbbayes.draw.UShapeLine;
+import unbbayes.io.BaseIO;
+import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -83,6 +93,20 @@ public class NumericNodeEditsTest {
 	public void close() throws Throwable {
 		System.clearProperty(NumericTables.MAX_CELLS_PROPERTY);
 		EdtTestSupport.disposeAndSettle(window);
+	}
+
+	/**
+	 * From here on the window has a canvas of another class, as for an OOBN class. It shows numbers and can't change them, so what
+	 * a distribution uses is refused, where the window of an ordinary network marks the lines (NumberEditingTest).
+	 */
+	private void useACanvasThatOnlyShowsNumbers() {
+		pane = new GraphPane(window.getController(), new JViewport()) {
+			private static final long serialVersionUID = 1L;
+		};
+		pane.setNumbers(window.getNetWindowEdition().getNumbers());
+		window.setGraphPane(pane);
+		pane.update();
+		pane.setRefusalHandler((title, message) -> messages.add(title + ": " + message));
 	}
 
 	private static void half(Node node) {
@@ -287,10 +311,10 @@ public class NumericNodeEditsTest {
 		String before = all(net);
 		select("Hot");
 		shown().setValueAt("no", 0, 0);
-		assertRefused(before, "Nothing was changed: With this change, the table of Temp couldn't be calculated.");
+		assertRefused(before, "Nothing was changed: Two states of Hot can't have the same name, because the distribution of Temp names them.");
 		select("Alarm");
 		shown().setValueAt("off", 0, 0);
-		assertRefused(before, "Nothing was changed: With this change, the table of Alarm couldn't be calculated.");
+		assertRefused(before, "Nothing was changed: Two states of Alarm can't have the same name, because the distribution of Alarm names them.");
 		select("Spare");
 		shown().setValueAt("no", 0, 0);
 		assertOneStep(before); // no distribution uses it: as before
@@ -307,6 +331,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void aStateThatADistributionNamesStays() throws Exception {
+		useACanvasThatOnlyShowsNumbers();
 		choice("Bell", "case { Spare = no -> on; else -> off }", net.getNode("Spare"));
 		NumericEdit.update(net, "Build", null);
 		pane.update();
@@ -391,8 +416,115 @@ public class NumericNodeEditsTest {
 		assertNull(shown().getToolTipText());
 	}
 
+	/** The text of the line above the table, or null if there is none. */
+	private static String line(java.awt.Container parent) {
+		for (java.awt.Component child : parent.getComponents()) {
+			if ("calculatedLine".equals(child.getName())) {
+				return ((JLabel) child).getText();
+			}
+			String inside = child instanceof java.awt.Container ? line((java.awt.Container) child) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void aCalculatedTableSaysThatItIsOnlyShown() {
+		useACanvasThatOnlyShowsNumbers();
+		PNEditionPane panel = window.getNetWindowEdition();
+		select("Alarm");
+		assertEquals("The table of Alarm is calculated from its distribution, so it can't be changed by hand.", line(panel));
+		select("Temp");
+		assertEquals("This node is a number. This version can show it but not change it.", line(panel));
+		select("Hot");
+		assertNull(line(panel));
+		select("Temp");
+		panel.clearTable();
+		assertNull(line(panel));
+	}
+
+	/** The steps are told apart by their ends, so none of them is cut. */
+	@Test
+	public void theStepsOfANumberAreReadable() {
+		select("Hot");
+		assertEquals("as every other table", shown().getColumnModel().getColumn(1).getPreferredWidth(),
+				shown().getColumnModel().getColumn(0).getPreferredWidth());
+		select("Temp");
+		assertNamesFit(shown(), shown().getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	/** With the option <i>Freeze 1st column of CPT</i>, the names are in a table of their own, with another one above them. */
+	@Test
+	public void theStepsOfANumberAreReadableInAFrozenColumn() {
+		window.getNetWindowEdition().setUseFloatingColumn(true);
+		select("Hot");
+		assertEquals("as before", 75, scroll().getRowHeader().getPreferredSize().width);
+		select("Temp");
+		int width = scroll().getRowHeader().getPreferredSize().width;
+		assertNamesFit(frozen(), width);
+		JTable corner = (JTable) scroll().getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER);
+		assertEquals("the header above them", width, corner.getColumnModel().getColumn(0).getPreferredWidth());
+	}
+
+	/** #4004: for every node, down to the end of a table that is scrolled. */
+	@Test
+	public void aFrozenNameStandsBesideItsNumbers() {
+		window.getNetWindowEdition().setUseFloatingColumn(true);
+		for (String name : new String[] { "Hot", "Temp" }) {
+			select(name);
+			assertEquals(name, shown().getRowHeight(), frozen().getRowHeight());
+			assertEquals(name, shown().getPreferredSize().height, scroll().getRowHeader().getView().getPreferredSize().height);
+		}
+	}
+
+	private JTable frozen() {
+		return (JTable) ((JViewport) scroll().getRowHeader().getView()).getView();
+	}
+
+	private JScrollPane scroll() {
+		return window.getNetWindowEdition().getTable().getTopComponent();
+	}
+
+	private static void assertNamesFit(JTable names, int width) {
+		assertEquals(4, names.getRowCount());
+		for (int row = 0; row < names.getRowCount(); row++) {
+			int needed = names.prepareRenderer(names.getCellRenderer(row, 0), row, 0).getPreferredSize().width;
+			assertTrue(names.getValueAt(row, 0) + " needs " + needed + " of " + width, needed <= width);
+		}
+	}
+
+	/** Opening a file and looking at each node change nothing in what is saved. */
+	@Test
+	public void aFileWhoseNodesWereOnlyLookedAtIsSavedWithoutAChange() throws Throwable {
+		for (BaseIO io : new BaseIO[] { new NetIO(), new XMLBIFIO() }) {
+			File file = File.createTempFile("numbers", "." + io.getSupportedFileExtensions(false)[0]);
+			File again = File.createTempFile("again", "." + io.getSupportedFileExtensions(false)[0]);
+			NetworkWindow opened = null;
+			try {
+				io.save(file, net);
+				ProbabilisticNetwork loaded = (ProbabilisticNetwork) io.load(file);
+				opened = new NetworkWindow(loaded);
+				opened.getGraphPane().update();
+				for (Node node : loaded.getNodes()) {
+					opened.getGraphPane().showCPT(node);
+					assertNull("it can be changed here", line(opened.getNetWindowEdition()));
+				}
+				io.save(again, loaded);
+				assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
+						new String(Files.readAllBytes(again.toPath()), StandardCharsets.UTF_8));
+			} finally {
+				EdtTestSupport.disposeAndSettle(opened);
+				file.delete();
+				again.delete();
+			}
+		}
+	}
+
 	@Test
 	public void aNodeThatADistributionUsesIsNotDeletedOrCut() throws Exception {
+		useACanvasThatOnlyShowsNumbers();
 		String before = all(net);
 		select("Hot");
 		pane.deleteSelection();
@@ -421,6 +553,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void aLongListOfUsedNodesIsCutShort() throws Exception {
+		useACanvasThatOnlyShowsNumbers();
 		String[] names = new String[10];
 		for (int i = 0; i < names.length; i++) {
 			names[i] = "P" + i;
@@ -438,6 +571,7 @@ public class NumericNodeEditsTest {
 
 	@Test
 	public void anArcThatADistributionUsesIsNotDeletedOrInverted() {
+		useACanvasThatOnlyShowsNumbers();
 		String before = all(net);
 		selectArc("Hot", "Temp");
 		pane.deleteSelection();
@@ -508,11 +642,45 @@ public class NumericNodeEditsTest {
 	@Test
 	public void anArcThatMakesATableTooLargeIsTakenOutAgain() {
 		String before = all(net);
+		String why = "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.\nFewer steps make it"
+				+ " smaller. Change Steps under Accuracy, in Temp, and try again.";
 		int components = pane.getComponentCount();
 		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "8"); // Temp: 4 steps x 2 states of Hot
 		draw("Spare", "Temp");
-		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
+		assertRefused(before, why);
 		assertEquals(components, pane.getComponentCount());
+
+		useACanvasThatOnlyShowsNumbers(); // so it doesn't send anybody to Accuracy
+		draw("Spare", "Temp");
+		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
+	}
+
+	/** Alarm has states, and the arc that is refused comes from one of the numbers that count. */
+	@Test
+	public void theNumbersThatMakeATableTooLargeAreNamed() throws Exception {
+		number("Load", "normal(0, 1)");
+		NumericEdit.update(net, "Load", null);
+		pane.update();
+		String before = all(net);
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "16"); // Alarm: 2 states x 4 steps of Temp, and x 4 of Load
+		draw("Load", "Alarm");
+		assertRefused(before, "Nothing was changed: Alarm is too large to calculate: 32 numbers. The limit is 16.\nFewer steps make it"
+				+ " smaller. Change Steps under Accuracy, in Temp or Load, and try again.");
+	}
+
+	/** Alarm's own table holds the steps of Temp, so there is no way to name. */
+	@Test
+	public void noNumberIsNamedIfItsStepsAreHeld() {
+		ProbabilisticNode alarm = (ProbabilisticNode) net.getNode("Alarm");
+		alarm.setNumericPart(null);
+		for (int step = 0; step < 4; step++) {
+			table(alarm).setValue(2 * step, step / 4f);
+			table(alarm).setValue(2 * step + 1, 1 - step / 4f);
+		}
+		String before = all(net);
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "8");
+		draw("Spare", "Temp");
+		assertRefused(before, "Nothing was changed: Temp is too large to calculate: 16 numbers. The limit is 8.");
 	}
 
 	/** Without a node whose table is calculated, the history has the same edits as before, and cells join as before. */

@@ -100,6 +100,7 @@ def searches(
     max_len: int = 2,
     search_gates: bool = True,
     aggregators: Iterable[str] | None = None,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> list[Search]:
     """What :func:`learn.learn_theory` will search with these settings, column by column in ``order``."""
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
@@ -107,7 +108,7 @@ def searches(
     for child in order:
         etype = schema.attr(child).etype
         slots = candidates(schema, order, child, max_len, allowed)
-        features = [variants(schema, s, allowed) for s in slots]
+        features = [variants(schema, s, allowed, mode_slots) for s in slots]
         found.append(Search(child, skel.n[etype], slots, features, candidate_gates(schema, etype, search_gates)))
     return found
 
@@ -272,6 +273,7 @@ def estimate(
     learnings: float | Mapping[str, float] = 1,
     seed: int = 0,
     most_bytes: float | None = None,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> dict:
     """The sets, the seconds and the bytes of learning with at most 2 parents, 3 parents and ``max_parents``.
 
@@ -287,7 +289,7 @@ def estimate(
     limits = sorted({*COMPARED, max_parents})
     g, rng = Grounder(schema, skel), random.Random(seed)
     columns = []
-    found = searches(schema, order, skel, max_len, search_gates, aggregators)
+    found = searches(schema, order, skel, max_len, search_gates, aggregators, mode_slots)
     needs = {limit: memory(schema, skel, found, limit) for limit in limits}
     timed = most_bytes is None or max(needs[max_parents], default=0) <= most_bytes
     listing = _listing(found, max_parents) if timed else 0.0

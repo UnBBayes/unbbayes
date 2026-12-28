@@ -194,6 +194,9 @@ contract (§1):
     check fails. The scripts' own unit tests stay the branch's.
     - **On a product's branch or tag, `--check-shipped-notes` asks only for that product's own modules**, as the version
       steps do. A plug-ins release asks for every plug-in. Main and a core release ask for every module.
+    - **On a release, `--check-core-version` reads the core that each module is built with** (`unbbayes.core.version`,
+      #4169). On a core release it must be that core. On any other release it is this tree's core, a SNAPSHOT from main
+      included, or a core with a final number: a plug-in may be built for an older one.
     - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
       again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
       the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking
@@ -279,14 +282,16 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 - **What doesn't protect a 5.0 core:** `match="greater-or-equal"`, and an import without a version. JPF
   accepts any later core for both, 5.0 included. On 2026-12-23, 80 of the 114 core imports in this
   repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
-- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so our own
-  loader (#2395) applies the rule. It changes nothing on a 4.x core:
+- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so UnBBayes
+  applies the rule when it chooses the copies to load (`PluginCopies`, #2395), before JPF or our own loader starts. It
+  changes nothing on a 4.x core:
   - a plug-in whose import of the core names another major version than the running core, or no version, or a
     plug-in that doesn't import the core at all, isn't loaded. The last two count as 4, and
     `match="greater-or-equal"` doesn't get around the rule;
   - a plug-in that needs a refused one isn't loaded either, and the message says which one is missing;
-  - one message, in English and Portuguese, names every refused plug-in with its version, and says that it was made
-    for UnBBayes 4 and needs a newer version. UnBBayes and the other plug-ins start normally;
+  - one message, in English and Portuguese, names every plug-in that has no copy that can be used, or whose newest copy
+    can't be used, with its version, and says that it was made for UnBBayes 4 and needs a newer version. UnBBayes and the
+    other plug-ins start normally;
   - it applies to plug-ins made by others too, so the migration guide (#1050) tells their authors what to change.
 - **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
   version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on

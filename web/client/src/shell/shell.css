@@ -124,6 +124,21 @@
   }
 }
 
+/* a page with a title, on a phone (#3840): the mark is the way back, and the title gets the name's room */
+@media (max-width: 599px) {
+  .ub-topbar:has(> .ub-title) .ub-brand-name {
+    display: none;
+  }
+
+  .ub-topbar:has(> .ub-title) > .ub-brand {
+    flex: none;
+  }
+
+  .ub-topbar > .ub-title {
+    min-width: 0;
+  }
+}
+
 /* the bar of a narrow window (#3645): the mark, the network's name, Share and "⋯", with room for a finger */
 .ub-topbar.short .ub-brand-name {
   display: none;

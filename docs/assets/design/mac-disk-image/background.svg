@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" width="520" height="340">
+  <!-- The window of the Mac disk image (#3903). Finder puts the app's icon at (120, 130) and Applications at (390, 130), 128 wide. No words: one picture serves every language. -->
+  <rect width="520" height="340" fill="#F5F7FB"/>
+  <path d="M207 130 H299 M275 104 L302 130 L275 156" fill="none" stroke="#002776" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the logo's curve, wide -->
+  <path d="M0 250 Q260 296 520 250 V340 H0 Z" fill="#009C3B"/>
+  <path d="M0 262 Q260 308 520 262 V340 H0 Z" fill="#002776"/>
+  <path d="M-4 262 Q260 308 524 262" fill="none" stroke="#fff" stroke-width="3"/>
+  <circle cx="260" cy="285" r="8" fill="#FEDF00" stroke="#fff" stroke-width="3"/>
+</svg>

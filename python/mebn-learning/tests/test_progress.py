@@ -444,6 +444,7 @@ def test_the_report_names_the_arcs_that_cannot_be_learned(tmp_path):
         ("Speed", "Speed", "Speed(obj, t) <- Speed(obj, tPrev)"),
     ]
     assert s["unstated_arcs"][1]["reason"] == "on its own instances (A2)"
+    assert [a["code"] for a in s["unstated_arcs"]] == ["several-chains", "own-instances"]
     assert len(s["unstated_arcs"]) == s["repair_effort"]["unstated_arcs"]
 
 

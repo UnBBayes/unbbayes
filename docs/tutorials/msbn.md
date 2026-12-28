@@ -155,6 +155,11 @@ one big network with all the nodes would give.
 
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): the order of the sections depends on the operating
   system.
+- An MSBN always uses the junction tree algorithm. An uncertain finding is entered as a likelihood, not as new probabilities, and a
+  number can't be observed: choose one of its steps.
+- A section can't have decisions or utilities: *Compile* names the node and stops.
+- The probabilities were compared with those of the whole network as one on random networks with up to 12 nodes and four sections.
+  Larger ones haven't been checked in this way.
 
 ## Next steps
 

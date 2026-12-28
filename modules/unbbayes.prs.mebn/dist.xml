@@ -63,6 +63,10 @@
 				<include>mebn/LahoreBombing/LahoreBombing.owl</include>
 				<include>mebn/LahoreBombing/LahoreBombing.ubf</include>
 				<include>mebn/LahoreBombing/LahoreBombing.plm</include>
+				<!-- the example of the guide and the tutorial step about numbers (#2595) -->
+				<include>mebn/ServerRoom/ServerRoom.owl</include>
+				<include>mebn/ServerRoom/ServerRoom.ubf</include>
+				<include>mebn/ServerRoom/ServerRoom.plm</include>
 				<!-- <include>**/*</include> -->
 			</includes>
 		</fileSet>

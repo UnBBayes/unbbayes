@@ -99,7 +99,7 @@ public class StatesKeptRlTest {
 		}
 	}
 
-	/** Needs MEBN 1.26.0, whose UbfIO has the message; the plug-in is also built with older versions. */
+	/** Needs MEBN 1.27.0, whose UbfIO has the message; the plug-in is also built with older versions. */
 	@Test
 	public void theSaveSaysThatTheMarkIsNotKept() throws Exception {
 		assumeTrue("this MEBN has no message", Arrays.stream(UbfIO.class.getDeclaredMethods()).anyMatch(m -> m.getName().equals("keepsGloballyExclusive")));

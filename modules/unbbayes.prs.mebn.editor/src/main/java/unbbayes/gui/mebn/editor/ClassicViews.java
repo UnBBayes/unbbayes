@@ -5,12 +5,10 @@ import java.awt.Container;
 import java.awt.Window;
 import java.util.function.Supplier;
 
-import javax.swing.JComponent;
 import javax.swing.JTree;
 
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
-import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 
@@ -107,16 +105,6 @@ class ClassicViews {
 				forgetModel((Container) child);
 			}
 		}
-	}
-
-	/** Asks for a file and saves what a canvas shows as a picture. */
-	void savePicture(GraphPane canvas) {
-		controller().saveNetImage(canvas);
-	}
-
-	/** Asks for a file and saves what a component paints in it, as large as the component is. */
-	void savePicture(JComponent picture) {
-		controller().saveImage(picture, picture.getSize());
 	}
 
 	/** @return whether the classic window was made; a test asks */

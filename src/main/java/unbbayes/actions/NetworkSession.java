@@ -3,6 +3,7 @@ package unbbayes.actions;
 import java.io.File;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -12,8 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
+import java.util.stream.IntStream;
 
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
@@ -21,20 +27,25 @@ import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONObject;
 
+import unbbayes.io.FileEvidence;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.NewProbabilitiesException;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.SoftEvidenceFit;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.NumericEvidence;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.TableTooLargeException;
+import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 
 /**
@@ -83,6 +94,12 @@ public class NetworkSession {
 	public static final long DEFAULT_MAX_DATA_FILE_BYTES = 64L * 1024 * 1024;
 	/** How long learn_network and fit_cpts may run unless {@link #setLearnTimeoutSeconds} says otherwise. */
 	public static final int DEFAULT_LEARN_TIMEOUT_SECONDS = 120;
+	/**
+	 * How long a call may run while it fits soft evidence on several nodes, unless {@link #setSoftEvidenceLimit} says otherwise
+	 * (#3886). It is below the time that the servers wait for an answer, 30 s in the local MCP server and 60 s in the web server:
+	 * they can't stop a calculation themselves.
+	 */
+	public static final Duration DEFAULT_SOFT_EVIDENCE_LIMIT = Duration.ofSeconds(20);
 
 	private ProbabilisticNetwork network;
 	private File file;
@@ -104,8 +121,16 @@ public class NetworkSession {
 	private long maxDataCells = DEFAULT_MAX_DATA_CELLS;
 	private long maxDataFileBytes = DEFAULT_MAX_DATA_FILE_BYTES;
 	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
+	/** See {@link #setSoftEvidenceLimit(Duration)}; zero for no limit. */
+	private Duration softEvidenceLimit = DEFAULT_SOFT_EVIDENCE_LIMIT;
+	/** The time in nanoseconds, from any origin; a test has its own. */
+	private LongSupplier clock = System::nanoTime;
+	/** When the outermost call that runs now began, by {@link #clock}. */
+	private long callStart;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
+	/** Those of {@link #evidence} that came with the file and were in no calculation yet (#4119). */
+	private final List<Finding> fromFile = new ArrayList<Finding>();
 	/** see {@link #takeNotes()} */
 	private final List<String> notes = new ArrayList<String>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
@@ -116,11 +141,15 @@ public class NetworkSession {
 	private JunctionTreeAlgorithm algorithm;
 	/** The copy with the evidence, while an answer is read in a network with numbers (#2803); null otherwise. */
 	private NumericEvidence numeric;
+	/** How the soft evidence of the last propagation was fitted (#3494); null if it had none. */
+	private SoftEvidenceFit softFit;
 	private String compiledFingerprint;
 	private long cliqueEntries;
 	private int cliqueCount;
 	/** Notes on findings dropped by the last compiles, until {@link #takeCompileNotes()}. */
 	private final List<String> compileNotes = new ArrayList<String>();
+	/** The evidence of the file that was found possible since the last {@link #takeCompileNotes()}, which says that it counts. */
+	private final Map<String, Finding> checkedFromFile = new LinkedHashMap<String, Finding>();
 
 	private CompoundEdit group;
 	private String groupName;
@@ -299,6 +328,36 @@ public class NetworkSession {
 	}
 
 	/**
+	 * Sets how long an action may run while soft evidence is fitted. After that, the fit stops before its next propagation, and
+	 * the action fails with {@link ActionException#TIMEOUT} and changes nothing. The time counts from the start of the action, so
+	 * a batch, or an action that answers several questions, has it once. The time that fit_cpts learns doesn't count: it has
+	 * {@link #setLearnTimeoutSeconds a limit of its own} (#3886).
+	 *
+	 * @param limit zero for no limit, for example when actions that were accepted before run again to rebuild a network
+	 */
+	public void setSoftEvidenceLimit(Duration limit) {
+		if (limit.isNegative()) {
+			throw new IllegalArgumentException("The limit can't be negative: " + limit);
+		}
+		this.softEvidenceLimit = limit;
+	}
+
+	/** For tests: the clock that {@link #setSoftEvidenceLimit} goes by, in nanoseconds. */
+	void setClock(LongSupplier clock) {
+		this.clock = clock;
+	}
+
+	/** Runs work that has a time limit of its own, so its time doesn't count for {@link #setSoftEvidenceLimit}. */
+	<T> T outsideSoftEvidenceLimit(Work<T> work) throws ActionException {
+		long before = clock.getAsLong();
+		try {
+			return work.call();
+		} finally {
+			callStart += clock.getAsLong() - before;
+		}
+	}
+
+	/**
 	 * The data sets load_data read, by name, oldest first (#1088). They belong to the session,
 	 * not to the network: opening another network keeps them, and undo does not touch them.
 	 */
@@ -359,6 +418,7 @@ public class NetworkSession {
 		this.network = network;
 		this.file = file;
 		evidence.clear();
+		fromFile.clear();
 		defaultTables.clear();
 		provenance.clear();
 		invalidate();
@@ -369,12 +429,14 @@ public class NetworkSession {
 		private final ProbabilisticNetwork network;
 		private final File file;
 		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Finding> fromFile;
 		private final List<Node> defaultTables;
 
 		private Saved(NetworkSession session) {
 			network = session.network;
 			file = session.file;
 			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			fromFile = new ArrayList<Finding>(session.fromFile);
 			defaultTables = new ArrayList<Node>(session.defaultTables);
 		}
 	}
@@ -393,6 +455,8 @@ public class NetworkSession {
 		file = saved.file;
 		evidence.clear();
 		evidence.putAll(saved.evidence);
+		fromFile.clear();
+		fromFile.addAll(saved.fromFile);
 		defaultTables.clear();
 		defaultTables.addAll(saved.defaultTables);
 		invalidate();
@@ -669,6 +733,11 @@ public class NetworkSession {
 		recordKeepingTree(edit);
 	}
 
+	/** Adds something that the result of the action in progress has to tell. */
+	void addNote(String note) {
+		notes.add(note);
+	}
+
 	/** @return what {@link #record} had to tell since the last call, such as evidence that was removed */
 	List<String> takeNotes() {
 		List<String> taken = new ArrayList<String>(notes);
@@ -856,6 +925,9 @@ public class NetworkSession {
 	 * actions as a call inside its own.
 	 */
 	void beginCall() {
+		if (calls.isEmpty()) {
+			callStart = clock.getAsLong();
+		}
 		calls.push(new Call(new Bookkeeping(defaultTables, evidence), network));
 	}
 
@@ -1060,6 +1132,55 @@ public class NetworkSession {
 		evidence.put(node, on == null ? finding : finding.on(on));
 	}
 
+	/** Enters the evidence that a file was saved with, right after its network was opened (#4119). */
+	void enterFileEvidence(FileEvidence found) {
+		for (Node node : found.getNodes()) {
+			int state = found.getState(node);
+			float[] likelihoods = found.getLikelihoods(node);
+			putEvidence(node.getName(), state >= 0 ? Finding.state(node.getStateAt(state))
+					: Finding.likelihood(IntStream.range(0, likelihoods.length).mapToDouble(i -> decimal(likelihoods[i])).toArray()));
+		}
+		fromFile.addAll(evidence.values());
+	}
+
+	/**
+	 * Before the first calculation: checks the evidence that came with the file, or what is left of it. If its findings are
+	 * impossible together, none stays. {@link #takeCompileNotes()} then says that, or what the answers count.
+	 */
+	private void checkFileEvidence() throws ActionException {
+		Map<String, Finding> left = new LinkedHashMap<String, Finding>(evidence);
+		left.values().removeIf(finding -> fromFile.stream().noneMatch(each -> each == finding));
+		List<Finding> all = new ArrayList<Finding>(fromFile);
+		fromFile.clear(); // the calculation below comes here too
+		if (left.isEmpty()) {
+			return;
+		}
+		String text = InferenceActions.describeEvidence(left);
+		try {
+			withFindings(left, () -> null);
+			checkedFromFile.putAll(left);
+		} catch (ActionException e) {
+			if (!ActionException.IMPOSSIBLE_EVIDENCE.equals(e.getCode())) {
+				fromFile.addAll(all);
+				throw e;
+			}
+			evidence.keySet().removeAll(left.keySet());
+			compileNotes.add("The evidence of the file was not entered (" + text + "): " + e.getMessage() + ".");
+		}
+	}
+
+	/** @return puts back the evidence as it is now, and what of the file's evidence wasn't checked yet */
+	Runnable rememberEvidence() {
+		Map<String, Finding> before = new LinkedHashMap<String, Finding>(evidence);
+		List<Finding> fromFileBefore = new ArrayList<Finding>(fromFile);
+		return () -> {
+			clearEvidence();
+			before.forEach(this::putEvidence);
+			fromFile.clear();
+			fromFile.addAll(fromFileBefore);
+		};
+	}
+
 	/** Removes the finding on a node; true if there was one. */
 	boolean removeEvidence(String node) {
 		return evidence.remove(node) != null;
@@ -1180,11 +1301,14 @@ public class NetworkSession {
 	 *                         {@link ActionException#TOO_LARGE}
 	 */
 	public boolean ensureCompiled() throws ActionException {
-		if (isCompiled()) {
-			return false;
+		boolean compiles = !isCompiled();
+		if (compiles) {
+			compile();
 		}
-		compile();
-		return true;
+		if (!fromFile.isEmpty()) {
+			checkFileEvidence();
+		}
+		return compiles;
 	}
 
 	/**
@@ -1340,10 +1464,23 @@ public class NetworkSession {
 		}
 	}
 
-	/** The notes about findings dropped by compiles since the last call; the list is then emptied. */
+	/** The notes about findings dropped by compiles since the last call, and about the evidence of the file; the list is then emptied. */
 	List<String> takeCompileNotes() {
+		return takeCompileNotes(Collections.<String>emptySet());
+	}
+
+	/** @param replaced the nodes for which this answer counts another finding than {@link #getEvidence()} */
+	List<String> takeCompileNotes(Set<String> replaced) {
 		List<String> ret = new ArrayList<String>(compileNotes);
 		compileNotes.clear();
+		checkedFromFile.entrySet().removeIf(each -> evidence.get(each.getKey()) != each.getValue());
+		Map<String, Finding> counted = new LinkedHashMap<String, Finding>(checkedFromFile);
+		counted.keySet().removeAll(replaced); // the first answer that counts them names them
+		if (!counted.isEmpty()) {
+			ret.add("The evidence of the file counts in the answers: " + InferenceActions.describeEvidence(counted)
+					+ ". clear_evidence removes it.");
+			checkedFromFile.keySet().removeAll(counted.keySet());
+		}
 		return ret;
 	}
 
@@ -1419,6 +1556,7 @@ public class NetworkSession {
 
 	/** Enters all findings and propagates them. */
 	private void propagate(JunctionTreeAlgorithm algorithm, Map<Node, Finding> apply) throws ActionException {
+		softFit = null;
 		Map<Node, float[]> soft = softEvidenceRatios(algorithm, apply);
 		if (numeric != null) {
 			numeric.enter();
@@ -1571,50 +1709,26 @@ public class NetworkSession {
 							+ ", but those nodes and " + node.getName() + " are not in one clique of the junction tree",
 					"Condition on nodes close to it, such as its parents.");
 		}
-		((TreeVariable) answered(node)).addLikeliHood(numeric == null ? table : forCopy(table, node, given), givenThere);
+		((TreeVariable) answered(node)).addLikeliHood(numeric == null ? table : numeric.tableForCopy(table, node, given), givenThere);
 	}
 
 	/**
-	 * @param table the node's states fastest, then each given node's
-	 * @return the same for the states of the copies: a part of a bin that a range splits has the weights of its bin, and so has a value
-	 */
-	private float[] forCopy(float[] table, Node node, List<Node> given) {
-		int states = node.getStatesSize();
-		int[] columns = { 0 }; // for each combination of the copies' states, the column of the table
-		int stride = 1;
-		for (Node each : given) {
-			int[] present = numeric.presentStatesOf(each);
-			int[] more = new int[columns.length * present.length];
-			for (int i = 0; i < more.length; i++) {
-				more[i] = columns[i % columns.length] + stride * present[i / columns.length];
-			}
-			columns = more;
-			stride *= each.getStatesSize();
-		}
-		float[] result = new float[columns.length * states];
-		for (int i = 0; i < columns.length; i++) {
-			System.arraycopy(table, columns[i] * states, result, i * states, states);
-		}
-		return result;
-	}
-
-	/**
-	 * Soft evidence by Jeffrey's rule (issue #967), as the desktop's
-	 * {@code JeffreyRuleLikelihoodExtractor} does it: the other findings go in first, then each
-	 * soft finding becomes the likelihood ratio target / current probability, so that the node
-	 * ends up with the target. All soft findings are worked out from the same propagation, like
-	 * the desktop's; when several soft findings depend on each other, each lands near its target
-	 * rather than on it. Leaves the algorithm reset, with no findings.
+	 * Soft evidence by Jeffrey's rule (issue #967): the other findings go in first, then {@link SoftEvidenceFit} finds a
+	 * likelihood for each node with soft evidence, so that all of them end up with their targets (#3494). The desktop's junction
+	 * tree uses the same class. Leaves the algorithm reset, with no findings.
 	 *
-	 * @return the ratio for each node with soft evidence; empty when there is none
+	 * @return the likelihood for each node with soft evidence; empty when there is none
 	 */
 	private Map<Node, float[]> softEvidenceRatios(JunctionTreeAlgorithm algorithm, Map<Node, Finding> apply) throws ActionException {
 		Map<Node, float[]> ratios = new IdentityHashMap<Node, float[]>();
-		boolean any = false;
-		for (Finding finding : apply.values()) {
-			any |= finding.getKind() == Finding.Kind.SOFT;
+		Map<TreeVariable, double[]> targets = new LinkedHashMap<TreeVariable, double[]>();
+		for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+			if (entry.getValue().getKind() == Finding.Kind.SOFT) {
+				// it has the node's own states: only a range splits them
+				targets.put((TreeVariable) answered(entry.getKey()), entry.getValue().getLikelihood());
+			}
 		}
-		if (!any) {
+		if (targets.isEmpty()) {
 			return ratios;
 		}
 		try {
@@ -1635,30 +1749,27 @@ public class NetworkSession {
 			if (!evidenceIsPossible()) {
 				throw impossible(null);
 			}
+			// the time of the whole call counts, not only this fit's; without a call (a test), it starts here
+			long start = calls.isEmpty() ? clock.getAsLong() : callStart;
+			BooleanSupplier isOverTime = () -> !softEvidenceLimit.isZero() && clock.getAsLong() - start >= softEvidenceLimit.toNanos();
+			try {
+				softFit = SoftEvidenceFit.of(answered(), targets, () -> Thread.currentThread().isInterrupted() || isOverTime.getAsBoolean());
+			} catch (NewProbabilitiesException e) {
+				ResourceBundle words = new BnResources(); // the actions speak English
+				throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE, e.what(words), e.whatToDo(words), e);
+			} catch (CancellationException e) {
+				throw new ActionException(ActionException.TIMEOUT, "the calculation was stopped"
+						+ (isOverTime.getAsBoolean() ? " after " + softEvidenceLimit.toMillis() / 1000.0 + " s," : "")
+						+ " before every node with soft evidence was on its numbers",
+						"Give soft evidence to fewer nodes, or ask for less in one call.", e);
+			}
+			if (softFit == null) {
+				throw impossible(null);
+			}
 			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
-				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
-					continue;
+				if (entry.getValue().getKind() == Finding.Kind.SOFT) {
+					ratios.put(entry.getKey(), softFit.getVector((TreeVariable) answered(entry.getKey())));
 				}
-				Node node = entry.getKey();
-				TreeVariable variable = (TreeVariable) answered(node); // it has the node's own states: only a range splits them
-				double[] target = entry.getValue().getLikelihood();
-				double total = 0;
-				for (double t : target) {
-					total += t;
-				}
-				float[] ratio = new float[target.length];
-				for (int i = 0; i < target.length; i++) {
-					double now = variable.getMarginalAt(i);
-					double wanted = target[i] / total;
-					if (now <= 0 && wanted > 0) {
-						throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
-								"the soft evidence on " + node.getName() + " gives probability to "
-										+ node.getStateAt(i) + ", which the other findings make impossible",
-								"Give " + node.getStateAt(i) + " probability 0, or remove a finding with clear_evidence.");
-					}
-					ratio[i] = now <= 0 ? 0f : (float) (wanted / now);
-				}
-				ratios.put(node, ratio);
 			}
 			return ratios;
 		} finally {
@@ -1765,11 +1876,11 @@ public class NetworkSession {
 
 	/** @return the natural logarithm of P(evidence) */
 	private double logProbability() {
-		return answered().getJunctionTree().getLogN() + (numeric == null ? 0 : numeric.getLogScale());
+		return (softFit != null ? softFit.getLogProbabilityOfEvidence() : answered().getJunctionTree().getLogN()) + (numeric == null ? 0 : numeric.getLogScale());
 	}
 
 	private double probability() {
-		float value = answered().PET();
+		float value = softFit != null ? softFit.getProbabilityOfEvidence() : answered().PET();
 		double log = logProbability();
 		if (numeric != null && numeric.getLogScale() != 0) {
 			return new BigDecimal(Math.exp(log)).round(new MathContext(7)).doubleValue();
@@ -1797,6 +1908,18 @@ public class NetworkSession {
 				logProbability() / Math.log(10));
 	}
 
+	/** After propagation: what to say about the evidence, {@link #tinyEvidenceNote()} and {@link #onlyJustFitNote()}; null if nothing. */
+	String evidenceNote() {
+		String tiny = tinyEvidenceNote();
+		String close = onlyJustFitNote();
+		return tiny == null ? close : close == null ? tiny : tiny + " " + close;
+	}
+
+	/** After propagation: says so if the answer is only close to the targets of the soft evidence, see {@link SoftEvidenceFit#isExact()}; else null. */
+	String onlyJustFitNote() {
+		return softFit == null || softFit.isExact() ? null : new BnResources().getString("onlyJustFit");
+	}
+
 	/** The error for evidence with probability 0, or too improbable to compute with (#2923). */
 	static ActionException impossible(Throwable cause) {
 		if (cause instanceof ImpossibleEvidenceException && ((ImpossibleEvidenceException) cause).isTooImprobable()) {
@@ -1821,31 +1944,21 @@ public class NetworkSession {
 	}
 
 	/**
-	 * Refuses an influence diagram whose decisions are not in one order (#908): the junction tree
-	 * needs a directed path through every decision, and otherwise fails with a message in the
-	 * resource bundle's words. Checked here by structure, so the message and hint don't depend on
-	 * the locale.
+	 * Refuses an influence diagram whose decisions are not in one order (#908), unless the arcs show
+	 * that it makes no difference (#4120): the junction tree otherwise fails with a message in the resource bundle's
+	 * words. Checked here by structure, so the message and hint don't depend on the locale.
 	 */
 	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
-		List<Node> decisions = new ArrayList<Node>();
-		for (Node node : net.getNodes()) {
-			if (node instanceof DecisionNode) {
-				decisions.add(node);
-			}
-		}
-		for (int i = 0; i < decisions.size(); i++) {
-			for (int j = i + 1; j < decisions.size(); j++) {
-				Node a = decisions.get(i);
-				Node b = decisions.get(j);
-				if (!StructureActions.reaches(a, b) && !StructureActions.reaches(b, a)) {
-					throw new ActionException(ActionException.COMPILE_FAILED,
-							"could not compile: the decisions " + a.getName() + " and " + b.getName()
-									+ " are not in one order",
-							"An influence diagram decides one decision after another: add an arc from "
-									+ "each decision to the next (an informational arc), so every decision is "
-									+ "an ancestor of the later ones.");
-				}
-			}
+		DecisionOrder order = DecisionOrder.of(net.getNodes());
+		if (!order.isFound()) {
+			String first = order.getFirst().getName();
+			String second = order.getSecond().getName();
+			// the web editor shows the message without the hint
+			throw new ActionException(ActionException.COMPILE_FAILED,
+					"could not compile: the order of the decisions " + first + " and " + second + " can make a difference here, and no arc "
+							+ "gives it. Add an arc from the one that is made first to the other: an arc from " + first + " to " + second
+							+ " means that " + second + " knows what " + first + " knew",
+					"Settle which of the two is made first. After that, other decisions can still need an order.");
 		}
 	}
 

@@ -26,7 +26,6 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
-import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
@@ -308,11 +307,10 @@ public class TextModeRunnerTest extends TestCase {
 		
 		checkStateOrder(returnedNet);
 		
-		// names of the multiplexor must not be something like CX1 or CX2
-		if (ContextFatherSSBNNode.isToGenerateSuggestiveProbabilisticNodeName()) {
-			assertNull(returnedNet.getNode("CX2"));
-			assertNull(returnedNet.getNode("CX1"));
-		}
+		// the multiplexor is the node of the unknown link itself, and no other node stands for it (#4173)
+		assertNull(returnedNet.getNode("CX2"));
+		assertNull(returnedNet.getNode("CX1"));
+		assertNull(returnedNet.getNode("MyEntity_equals_Reference_E1"));
 		
 		
 		// make sure the CPT of the multiplexed node (child of multiplexor) is correct
@@ -322,7 +320,7 @@ public class TextModeRunnerTest extends TestCase {
 		assertNotNull(groundTruth);
 		
 		// extract the multiplexor node from generated network
-		ProbabilisticNode multiplexorNode = (ProbabilisticNode) returnedNet.getNode("MyEntity_equals_Reference_E1");
+		ProbabilisticNode multiplexorNode = (ProbabilisticNode) returnedNet.getNode("Reference__E1");
 		assertNotNull(multiplexorNode);
 		
 		// extract the children of multiplexor nodes from generated network
@@ -334,6 +332,7 @@ public class TextModeRunnerTest extends TestCase {
 		// extract the multiplexor node from ground truth network
 		ProbabilisticNode groundTruthMultiplexorNode = (ProbabilisticNode) groundTruth.getNode("MyEntity_equals_Reference_E1");
 		assertNotNull(groundTruthMultiplexorNode);
+		groundTruthMultiplexorNode.setName("Reference__E1");
 
 		// extract the children of multiplexor nodes from ground truth
 		ProbabilisticNode groundTruthNode1 = (ProbabilisticNode) groundTruth.getNode("Resident1__E1");

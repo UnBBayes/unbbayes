@@ -10,7 +10,7 @@ network in your account and share it. It takes about twenty minutes. The
 *Em português: [Sua primeira rede no navegador](../pt/tutorial-web.md).*
 
 Before you start, run the web editor on your computer: unzip the release's compose file and run
-`docker compose up`, or run `java -jar unbbayes-web-1.1.0.jar` with Java 21 (see
+`docker compose up`, or run `java -jar unbbayes-web-1.2.0.jar` with Java 21 (see
 [Start it](../user-guide/web-editor.md#start-it)). Then open <http://localhost:8080/>.
 
 **Or try it online** at <https://web.unbbayes.org>: nothing to install. Look at the right end of its top bar:
@@ -166,6 +166,9 @@ This step needs a server with sign-in: its top bar has a **Sign in** button. A s
 With this link people can look at the network but not change it. To try evidence, they open a copy of their own. If you change
 your mind, open **Share** again and click **Revoke** next to the link. The guide has the rest:
 [Guests and accounts](../user-guide/web-editor.md#guests-and-accounts).
+
+**Was this only a try?** Click your name at the top, then **Account and sign-in**. **Delete account…**, at the end of the page, deletes the account and
+all its networks, and that [can't be undone](../user-guide/web-editor.md#delete-your-account).
 
 ## What next
 

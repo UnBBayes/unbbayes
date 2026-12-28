@@ -4,8 +4,8 @@ A Bayesian network has a fixed set of nodes. A *Multi-Entity Bayesian Network* (
 *MTheory* says how any starship, zone or sensor report relates to the others, and UnBBayes builds a Bayesian
 network for the situation at hand, the *situation-specific Bayesian network* (SSBN), when you ask a question.
 In this tutorial you open the *Starship* MTheory, load a situation with five starships, ask how much danger our
-own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 9 go further: two
-other algorithms, the mistakes in a script, changing the model, and a table that counts.
+own starship is in, then add one finding and ask again. It takes about fifteen minutes. Sections 5 to 10 go further: two
+other algorithms, the mistakes in a script, changing the model, a table that counts, and a number.
 
 *Em português: [Um primeiro modelo MEBN e uma consulta](../pt/mebn.md).
 Without the editor, from Java code: [A first MEBN query with the API](mebn-api.md).*
@@ -37,9 +37,11 @@ UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool
 MEBN. Sections 5 and 6 also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
+MEBN Noisy-MAX also needs the Noisy-MAX plug-in for ordinary networks
+(`unbbayes.prs.bn.inference.extension.NoisyMax-<version>-dist.zip`).
 MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
 (`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
-(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
+(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, the algorithm
 is not in the **SSBN Algorithm** list, and UnBBayes shows a notice at start-up that names the missing plug-in:
 unzip its ZIP too and start UnBBayes again.
 
@@ -47,8 +49,8 @@ unzip its ZIP too and start UnBBayes again.
 ![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/dark/missing-plugin.png#only-dark)
 
 You can also unzip plug-ins into **`~/.unbbayes/plugins`**, a folder of your own in your home folder, which UnBBayes
-creates the first time it starts. Plug-ins there stay when you replace the installation. Put each plug-in in only one
-of the two folders: a second copy is refused.
+creates the first time it starts. Plug-ins there stay when you replace the installation. If a plug-in
+is in both folders, the newest copy loads; before Core 4.53.0, put each plug-in in only one of them.
 
 ### Find the plug-in
 
@@ -147,6 +149,10 @@ on the left.
 The danger is *Un*acceptable with 74.43 % (column **Situation 1** below). The harm potential of each other
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
 (90.81 %), and nothing is known about the class of ST3 (48.23 %). ST1 is a freighter (5 %).
+
+!!! note "A message about StarshipZone"
+    From MEBN 1.26.0 the answer comes with a message, because the situation doesn't say in which zone our own ship ST0 is. Every zone then counts.
+    [When nobody knows a link](../user-guide/mebn-unknown-links.md) explains it.
 
 !!! note "74.51 % or 74.58 % instead of 74.43 %?"
     You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
@@ -265,17 +271,17 @@ Bayesian network.
 
 3. Open `StarTrek.ubf`, load `KnowledgeBase_Situation1.plm` as in step 2, choose **Grounded Gibbs Sampling**
    again (each MTheory window keeps its own algorithm) and ask the question of step 3, **DangerToSelf** with
-   **ST0** and **T0**. After a few seconds the SSBN appears, with no warning, and **DangerToSelf__ST0_T0** is
+   **ST0** and **T0**. After a few seconds the SSBN appears, with no warning about the sampling, and **DangerToSelf__ST0_T0** is
    close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.75%, Low 4.76%, Medium 7.04%, Un 74.45%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.75%, Low 4.76%, Medium 7.04%, Un 74.45%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.62 % | 74.43 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.45 % | 74.43 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8
@@ -408,9 +414,9 @@ that needed one stopped with an internal error, and parts of the condition were 
 
 - **A model from an earlier version** can have conditions with a part missing. When you open it, a message lists them, and `…`
   shows each gap. Write what is missing and save the model. Until then, a question that needs such a condition stops and names it.
-- **Some entities can be missed.** When a condition has a variable that UnBBayes has to find the entities for, the search can miss
-  some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents than it should.
-  MEBN 1.25.0 will fix it ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
+- **MEBN 1.24.0 can miss some entities.** When a condition has a variable that UnBBayes has to find the entities for, the search in
+  1.24.0 can miss some, without a message, if the condition has "=" together with ∨, →, ↔ or ¬. The answer then uses fewer parents
+  than it should. MEBN 1.25.0 finds them all ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **A state called `Unknown` can't be compared.** The name has its own meaning in PowerLoom, so such a condition is never known.
 - **PR-OWL 2 models** can still lose parts of a condition when you save them ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
 
@@ -440,6 +446,9 @@ case {
 }
 ```
 
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/light/01-script.png#only-light)
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/dark/01-script.png#only-dark)
+
 The first word, `lpd2`, says which language it is. `rest` gives what is left to `Medium` and `Low`, in equal shares.
 
 Click **Compile**, then **Save** and **Exit**. Ask the question of step 3 again, **DangerToSelf** with **ST0** and **T0**:
@@ -451,10 +460,56 @@ Click **Compile**, then **Save** and **Exit**. Ask the question of step 3 again,
 | Medium | 0.90 % |
 | Low | 0.90 % |
 
+![The SSBN of the question: DangerToSelf__ST0_T0 in the tree on the left with Hi 20.45%, Low 0.9%, Medium 0.9% and Un 77.74%](../assets/tutorials/mebn-lpd2/light/03-answer.png#only-light)
+![The SSBN of the question: DangerToSelf__ST0_T0 in the tree on the left with Hi 20.45%, Low 0.9%, Medium 0.9% and Un 77.74%](../assets/tutorials/mebn-lpd2/dark/03-answer.png#only-dark)
+
 ST2 can harm us for certain and ST4 with 90.81 % (step 3), so *two or more* is very probable. The answer differs from step 3 because
 this table says something else, not because of the language.
 
 [The LPD 2 guide](../user-guide/lpd2.md) has the rest: conditions, numbers, and what happens when a parent or an entity is missing.
+
+## 10. Ask about a number
+
+From MEBN 1.26.0 a node can stand for a number. The example here is another model: a server room has a cooling system that may be broken,
+and three sensors measure the temperature, give or take 2 °C.
+
+1. **Open the model.** Choose **File > Open...** and open `ServerRoom.ubf`, in the folder `examples/mebn/ServerRoom/` of the plug-in. In the
+   tree, double-click **Room_MFrag**, then **Temperature(r)**. In the page at the left, the button with the small curve is **A number**. Below
+   it is what the node is: any temperature, in °C, calculated in 64 steps. It has no states.
+
+   ![The page of the node Temperature: Lowest and Highest are empty, Unit °C, Calculation steps 64, Whole numbers only is not checked; Room_MFrag at the right with Cooling(r) and Temperature(r)](../assets/tutorials/mebn-numbers/light/01-type.png#only-light)
+   ![The page of the node Temperature: Lowest and Highest are empty, Unit °C, Calculation steps 64, Whole numbers only is not checked; Room_MFrag at the right with Cooling(r) and Temperature(r)](../assets/tutorials/mebn-numbers/dark/01-type.png#only-dark)
+
+2. **Load the facts.** Load `ServerRoom.plm`, as in [step 2](#2-load-the-situation). Sensor S1 shows 28.4 °C and S2 shows 27.1 °C. S3 is in
+   the same room, and nobody has read it yet.
+3. **Ask** for **Cooling(r)** with **R1**, as in [step 3](#3-ask-a-question). The temperature of the room is in the same answer: its curve, its
+   average, and the range that holds it in 9 of 10 cases, 24 to 30 °C.
+
+   ![The answer with two sensors: Cooling__R1 broken 50.44%, Temperature__r1 as a curve with average 27.0 °C, Reading__S1 28.4 °C and Reading__S2 27.1 °C with green ticks](../assets/tutorials/mebn-numbers/light/02-two-sensors.png#only-light)
+   ![The answer with two sensors: Cooling__R1 broken 50.44%, Temperature__r1 as a curve with average 27.0 °C, Reading__S1 28.4 °C and Reading__S2 27.1 °C with green ticks](../assets/tutorials/mebn-numbers/dark/02-two-sensors.png#only-dark)
+
+4. **Enter what S3 shows.** Add the finding **Reading(s)** with **S3**, as in [step 4](#4-add-a-finding-and-ask-again). A number has no list of
+   states: type `29.3` in **Value**, then click **+**. The line below the field says which values the sensor can show. `280` is refused:
+   "Reading goes from -50 to 150 °C."
+
+   ![The findings pane editing Reading: argument S3 (Sensor), Value 29.3 °C, and -50 to 150 °C below it](../assets/tutorials/mebn-numbers/light/03-finding.png#only-light)
+   ![The findings pane editing Reading: argument S3 (Sensor), Value 29.3 °C, and -50 to 150 °C below it](../assets/tutorials/mebn-numbers/dark/03-finding.png#only-dark)
+
+5. **Ask the same question again.** The range is now 26 to 30 °C.
+
+   ![The answer with three sensors: Cooling__R1 broken 72.73%, Temperature__r1 with average 28.0 °C and a narrower curve, Reading__S3 29.3 °C with a green tick](../assets/tutorials/mebn-numbers/light/04-three-sensors.png#only-light)
+   ![The answer with three sensors: Cooling__R1 broken 72.73%, Temperature__r1 with average 28.0 °C and a narrower curve, Reading__S3 29.3 °C with a green tick](../assets/tutorials/mebn-numbers/dark/04-three-sensors.png#only-dark)
+
+| Answer | Two sensors | Three sensors |
+|---|---|---|
+| Cooling is broken | 50.4 % | 72.7 % |
+| Average of Temperature | 27.0 °C | 28.0 °C |
+
+Cooling breaks in 10 % of all rooms. Two readings around 28 °C make it an even chance, and the third one makes it probable.
+
+**≈ means that an answer is close, not exact.** The exact values are 50.6 % and 73.3 %. Click a node with ≈, and the line at the bottom of
+the window says why. [Numbers in a MEBN model](../user-guide/mebn-numbers.md) has the rest: how to write the table of a number, what a
+finding can be, and when a question stops.
 
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
@@ -495,5 +550,6 @@ this table says something else, not because of the language.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md):
   links to the older tutorials, on building an MTheory.
 - [MEBN tables in LPD 2](../user-guide/lpd2.md): the language of step 9.
+- [Numbers in a MEBN model](../user-guide/mebn-numbers.md): the guide for step 10.
 - [LPD script](../wiki/unbbayes-mebn-lpd-script.md): how resident nodes define their probability tables.
 - [Batch insertion of findings](../wiki/batch-insertion-of-findings-in-mebn.md).

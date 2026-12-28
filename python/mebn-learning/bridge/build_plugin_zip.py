@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Build the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data...) from released UnBBayes (#2714, #2582).
+"""Build the preview plug-in zip of unbbayes.learning.mebn (Tools > MEBN Learning...) from released UnBBayes (#2714, #2582).
 
-    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --mebn-zip F --sums F]
+    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
 
 The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this committed script at the release tag, from the released
 core and MEBN plug-in, without Maven, with the plug-in load check passing and its sha256 recorded. What it does:
-  * checks ``unbbayes-<core>.zip`` and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release v<core> against that release's SHA256SUMS.txt
-    (build_bridge.py's checks); MEBN is the oldest version the plug-in accepts, MEBN_MINIMUM_VERSION, not the newer one in the bridge jar;
+  * checks ``unbbayes-<core>.zip`` of release v<core> and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release mebn-v<mebn>, each against its
+    release's SHA256SUMS.txt (build_bridge.py's checks); MEBN is the oldest version the plug-in accepts, MEBN_MINIMUM_VERSION, not the one
+    in the bridge jar;
   * compiles modules/unbbayes.learning.mebn/src/main/java with javac --release 8 against their jars;
   * with ``--program`` and ``--bridge``, puts the addresses and the SHA-256 of the mebn-learning wheel and of the bridge jar into the
     module jar (``program.properties``, #3017): the window's *Install* takes those two files from the release and no others. So they
@@ -40,7 +41,9 @@ build_bridge = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(build_bridge)
 
 PLUGIN_ID = "unbbayes.learning.mebn"
-MEBN_MINIMUM_VERSION = "1.22.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712)
+MEBN_MINIMUM_VERSION = (
+    "1.25.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712); plugin.xml says the same
+)
 FIXED_TIME = build_bridge.FIXED_TIME
 
 
@@ -190,9 +193,11 @@ def build(args: argparse.Namespace) -> Path:
     with tempfile.TemporaryDirectory(prefix="mebn-plugin-zip-") as tmp:
         work = Path(tmp)
         sums = build_bridge.release_sums(tag, args.sums, work / "SHA256SUMS.txt")
+        mebn_tag = f"mebn-v{MEBN_MINIMUM_VERSION}"
+        mebn_sums = build_bridge.release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
         mebn_name = f"unbbayes.prs.mebn-{MEBN_MINIMUM_VERSION}-dist.zip"
         core_zip = build_bridge.checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
-        mebn_zip = build_bridge.checked_asset(mebn_name, args.mebn_zip, sums, work, tag)
+        mebn_zip = build_bridge.checked_asset(mebn_name, args.mebn_zip, mebn_sums, work, mebn_tag)
         core_dir = extract(core_zip, work / "core")
         mebn_dir = extract(mebn_zip, work / "mebn")
         core_root = next(p for p in core_dir.iterdir() if p.is_dir())
@@ -256,9 +261,7 @@ def main() -> int:
         "--version",
         help="the release version, which plugin.xml must give (the release workflow passes it on a tag); default plugin.xml's",
     )
-    ap.add_argument(
-        "--core-release", default="4.50.0", help="the released core that provides the core and the MEBN plug-in zips"
-    )
+    ap.add_argument("--core-release", default="4.50.0", help="the released core that the plug-in is compiled against")
     ap.add_argument(
         "--program",
         help="the mebn-learning wheel that the release has too; its address and SHA-256 go into the plug-in",
@@ -269,7 +272,8 @@ def main() -> int:
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
     )
     ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
-    ap.add_argument("--sums", help="a local SHA256SUMS.txt (else downloaded from the release)")
+    ap.add_argument("--sums", help="a local SHA256SUMS.txt of the core release (else downloaded)")
+    ap.add_argument("--mebn-sums", help="a local SHA256SUMS.txt of the MEBN release (else downloaded)")
     args = ap.parse_args()
     if (args.program is None) != (args.bridge is None):
         ap.error("--program and --bridge go together")

@@ -25,6 +25,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO;
+import unbbayes.io.mebn.owlapi.ReadingWarnings;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.ontology.protege.IBundleLauncher;
@@ -50,6 +51,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	
 	private IBundleLauncher protegeBundleLauncher;
 	private boolean isToShowProgressMonitorUI = false;
+
+	/** Tells whether the reasoner of the file opened last has failed; null before the first one (#4220). */
+	private ReasonerFailure reasonerFailure;
 	
 	/**
 	 * This is public just to enable plug-in compatibility
@@ -83,6 +87,8 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 			IOMebnException {
 //		System.gc();
 		
+		this.refuseOtherFormat(file); // before Protege asks for its definitions
+		
 		OWLEditorKit kit = null;	// kit to extract ontology and fill storage implementor (of mebn)
 		
 		try {
@@ -110,9 +116,13 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 				
 				
 				// Check if reasoner is set up. Set it as the reasoner to use for I/O operation
-				OWLReasoner reasoner = this.setupOWLReasoner(kit.getOWLModelManager());
-				if (reasoner != null) {
-					this.setLastOWLReasoner(reasoner);
+				// null if it isn't ready: then this file is read without it, never with the reasoner of an earlier file
+				AddressesWithAccents.allow();
+				this.reasonerFailure = ReasonerFailure.watch(kit);
+				try {
+					this.setLastOWLReasoner(this.setupOWLReasoner(kit.getOWLModelManager()));
+				} finally {
+					this.reasonerFailure.stopWatching();
 				}
 			} else {
 				// explicitly indicate that we don't want to use reasoners
@@ -153,6 +163,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		} catch (RuntimeException e) {
 			e.printStackTrace();
 			Debug.println(getClass(), "Could not load MTheory, but since we loaded the ontology, we will display it...");
+		}
+		if (this.reasonerFailed()) {
+			this.readingWarnings.add(ReadingWarnings.NO_REASONER, this.reasonerFailure.getMessage()); // after the reading, which starts with an empty list
 		}
 		
 		
@@ -355,6 +368,11 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		return null;
 	}
 
+	/** @return whether the reasoner of the file that is being opened has stopped with an error (#4220) */
+	private boolean reasonerFailed() {
+		return this.reasonerFailure != null && this.reasonerFailure.hasHappened();
+	}
+
 	/**
 	 * This method initializes OWL reasoner from protege bundles.
 	 * If {@link #isToInitializeReasoner()} is false, it will return null.
@@ -380,6 +398,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 						
 						// maybe there would be some synchronization problems, because of protege's asynchronous initialization of reasoners. Let's wait until it becomes ready
 						for (long i = 0; i < this.getMaximumBuzyWaitingCount(); i++) {
+							if (reasonerFailed()) {
+								return null; // the file is read without it (#4220)
+							}
 							// TODO Stop using buzy waiting!!!
 							if (ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(protegeModelManager.getOWLReasonerManager().getReasonerStatus())) {
 								// reasoner is not chosen...
@@ -400,7 +421,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 							waitUntil(new BooleanSupplier() {
 								public boolean getAsBoolean() {
 									ReasonerStatus status = modelManager.getOWLReasonerManager().getReasonerStatus();
-									return ReasonerStatus.INITIALIZED.equals(status)
+									return reasonerFailed() || ReasonerStatus.INITIALIZED.equals(status)
 											|| ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(status);
 								}
 							}, this.getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS);

@@ -1,3 +1,4 @@
+import java.awt.Rectangle;
 import java.io.File;
 
 import unbbayes.gui.GraphPane;
@@ -21,6 +22,12 @@ import unbbayes.prs.Node;
  */
 public final class InfluenceDiagramTutorial {
 
+	/**
+	 * The height of the main window: taller than {@link Shots#HEIGHT}, so that the whole diagram fits below Payoff's
+	 * table in step 2 (#3523). All six pictures use it, so the page shows one window.
+	 */
+	private static final int HEIGHT = 940;
+
 	private InfluenceDiagramTutorial() {
 	}
 
@@ -31,12 +38,17 @@ public final class InfluenceDiagramTutorial {
 	public static void main(String[] args) throws Exception {
 		File out = new File(args[0]);
 		UnBBayesFrame frame = Shots.start();
+		Shots.onEdt(() -> {
+			frame.setSize(Shots.WIDTH, HEIGHT);
+			frame.validate();
+		});
+		Shots.settle();
 
 		// 1. File > Open
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Open...", "Abrir..."));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
 		NetworkWindow window = waitForNetworkWindow(frame);
-		Shots.shoot(frame, out, "01-open.png");
+		shoot(frame, window, out, "01-open.png");
 
 		// 2. Click the utility node Payoff: its utility table appears above the drawing
 		Shots.onEdt(() -> {
@@ -46,30 +58,47 @@ public final class InfluenceDiagramTutorial {
 			pane.showCPT(payoff);
 			frame.validate();
 		});
-		Shots.shoot(frame, out, "02-payoff.png");
+		shoot(frame, window, out, "02-payoff.png");
 
 		// 3. Compile (after a click on empty canvas, so no node is drawn as selected)
 		Shots.onEdt(() -> window.getNetworkController().unselectAll());
 		Shots.onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
 		Shots.settle();
-		Shots.shoot(frame, out, "03-compiled.png");
+		shoot(frame, window, out, "03-compiled.png");
 
 		// 4. Decide to test: Test = yes, then Propagate evidence
 		evidence(window, "Test", "yes");
-		Shots.shoot(frame, out, "04-test.png");
+		shoot(frame, window, out, "04-test.png");
 
 		// 5. The test shows a closed structure
 		evidence(window, "Seismic", "closed");
-		Shots.shoot(frame, out, "05-closed.png");
+		shoot(frame, window, out, "05-closed.png");
 
 		// 6. Reset beliefs, then the other outcome: a diffuse structure
 		Shots.onEdt(() -> window.getNetWindowCompilation().getReset().doClick());
 		Shots.settle();
 		evidence(window, "Test", "yes");
 		evidence(window, "Seismic", "diffuse");
-		Shots.shoot(frame, out, "06-diffuse.png");
+		shoot(frame, window, out, "06-diffuse.png");
 
 		Shots.quit();
+	}
+
+	/** Takes a picture, after checking that no node of the diagram is cut off: the page tells the reader to click them. */
+	private static void shoot(UnBBayesFrame frame, NetworkWindow window, File out, String name) throws Exception {
+		Shots.settle();
+		Shots.onEdt(() -> {
+			Rectangle visible = window.getGraphPane().getVisibleRect();
+			for (Node node : window.getNet().getNodes()) {
+				// a node's position is its top left corner
+				Rectangle box = new Rectangle((int) node.getPosition().getX(), (int) node.getPosition().getY(),
+						node.getWidth(), node.getHeight());
+				if (!visible.contains(box)) {
+					throw new IllegalStateException(name + ": " + node.getName() + " is cut off, " + box + " in " + visible);
+				}
+			}
+		});
+		Shots.shoot(frame, out, name);
 	}
 
 	/** Enters a state of a node as a double-click in the evidence tree does, then propagates. */

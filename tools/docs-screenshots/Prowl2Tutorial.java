@@ -190,7 +190,7 @@ public class Prowl2Tutorial {
 
 	/**
 	 * Fills the Triplestore Reasoner's Connection Configuration (its two text fields: Database URL, then
-	 * Repository Name), clicks Connect and closes the "Connection sucessfull." message (#606).
+	 * Repository Name), clicks Connect and closes the "Connected." message (#606).
 	 *
 	 * @param options the MEBN Options dialog, with the Triplestore Reasoner selected
 	 * @param url the server's address, e.g. {@code http://localhost:7200/}
@@ -206,10 +206,10 @@ public class Prowl2Tutorial {
 			fields.get(0).setText(url);
 			fields.get(1).setText(repository);
 		});
-		Dialogs.clickLater(Dialogs.button(options, "Connect"));
+		Dialogs.clickLater(Dialogs.button(options, "pt".equals(java.util.Locale.getDefault().getLanguage()) ? "Conectar" : "Connect"));
 		JDialog message;
 		try {
-			message = MebnTutorial.waitForMessage("Connection sucessfull.", "Conexão feita com sucesso.");
+			message = MebnTutorial.waitForMessage("Connected.", "Conexão feita com sucesso.");
 		} catch (IllegalStateException e) {
 			// say what showed instead (an error message from the server, usually)
 			List<javax.swing.JLabel> labels = new ArrayList<javax.swing.JLabel>();

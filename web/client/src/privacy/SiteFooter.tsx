@@ -10,7 +10,7 @@ export const LICENCE_URL = `${SOURCE_URL}/blob/main/LICENSE.txt`;
 
 /** Nothing on a server without a privacy notice, which then looks as it did before the footer. */
 export function SiteFooter({ messages, fetcher }: { messages: Messages; fetcher?: typeof fetch }) {
-  const { notice, showCookies } = usePrivacy();
+  const { notice, terms, showCookies } = usePrivacy();
   if (!notice) {
     return null;
   }
@@ -32,6 +32,7 @@ export function SiteFooter({ messages, fetcher }: { messages: Messages; fetcher?
             {words.cookies}
           </button>
         </li>
+        {terms && link(terms, words.terms)}
         {link(LICENCE_URL, words.licence)}
         {link(SOURCE_URL, words.source)}
         {link(messages.userGuideUrl, messages.userGuide)}

@@ -3,7 +3,6 @@ package unbbayes.prs.mebn.ssbn;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -13,12 +12,14 @@ import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -51,11 +52,13 @@ public class MEBNQueryService {
 	 * Soft evidence is only inserted when {@link #isUseSimpleSoftEvidenceInKB()} is true.
 	 *
 	 * @return the same knowledge base, for chaining
+	 * @throws IllegalArgumentException if a finding is a number and the knowledge base can't store one (#2595); it isn't cleared then
 	 */
 	public KnowledgeBase fillKnowledgeBase(MultiEntityBayesianNetwork mebn, KnowledgeBase knowledgeBase) {
 		if (mebn == null || knowledgeBase == null) {
 			throw new IllegalArgumentException("The MTheory and the knowledge base must not be null");
 		}
+		NumberFindings.check(mebn, knowledgeBase);
 		// must remove unwanted findings entered previously
 		knowledgeBase.clearKnowledgeBase();
 		knowledgeBase.createGenerativeKnowledgeBase(mebn);
@@ -100,6 +103,9 @@ public class MEBNQueryService {
 			BooleanSupplier cancelled) throws Exception {
 		if (generator == null) {
 			throw new IllegalArgumentException("No SSBN generator was given");
+		}
+		if (!(generator instanceof LaskeySSBNGenerator && ((LaskeySSBNGenerator) generator).isAnsweringNumbers())) {
+			NumberNotAnsweredException.check(queries); // here too, for the generators of plug-ins that are older than numbers (#2595)
 		}
 		// asked before the builder for polymorphism goes in: that one checks the signal like the default one it extends
 		boolean stoppable = cancelled != null && generator instanceof CancellableSSBNGenerator
@@ -154,14 +160,14 @@ public class MEBNQueryService {
 				warnings.add(new SSBNWarning(SSBNWarning.UNKNOWN_VARIABLE_IN_TABLE, null, null, arguments.toArray()));
 			}
 		}
-		Set<String> aboutTables = new LinkedHashSet<String>();
+		List<LpdTableWarning> aboutTables = new ArrayList<LpdTableWarning>();
 		if (ssbn.getSsbnNodeList() != null) {
 			for (SSBNNode node : ssbn.getSsbnNodeList()) {
 				aboutTables.addAll(node.getTableWarnings());
 			}
 		}
 		if (!aboutTables.isEmpty()) {
-			warnings.add(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null, aboutTables.toArray()));
+			warnings.add(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null, LpdTableWarning.texts(aboutTables).toArray()));
 		}
 		if (!warnings.isEmpty()) {
 			if (ssbn.getWarningList() == null) {

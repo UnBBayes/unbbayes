@@ -47,8 +47,8 @@ interface ModelSaver {
 			chooser.setFileFilter(new FileNameExtensionFilter(PageWords.format(words, locale, "review.save.kind"), "ubf"));
 			chooser.setSelectedFile(proposed);
 			while (chooser.showSaveDialog(over) == JFileChooser.APPROVE_OPTION) {
-				File file = named(chooser.getSelectedFile()), there = file.exists() ? file : owlOf(file);
-				if (!there.exists()) {
+				File file = named(chooser.getSelectedFile()), there = replaced(file);
+				if (there == null) {
 					return file;
 				}
 				JOptionPane question = QualitySaver.replace(words, locale, there.getName());
@@ -65,6 +65,12 @@ interface ModelSaver {
 		return file.getName().toLowerCase(Locale.ROOT).endsWith(".ubf") ? file : new File(file.getParentFile(), file.getName() + ".ubf");
 	}
 
+	/** @return the file that a model saved as this .ubf would replace: the .ubf or, without one, the .owl beside it. Null when both names are free */
+	static File replaced(File ubf) {
+		File owl = owlOf(ubf);
+		return ubf.exists() ? ubf : owl.exists() ? owl : null;
+	}
+
 	/**
 	 * The second file of a model, beside the .ubf, which names it. The .ubf is read in the computer's own encoding, so the name has only letters that are the
 	 * same in all of them.
@@ -73,7 +79,7 @@ interface ModelSaver {
 		return new File(ubf.getParentFile(), ubf.getName().replaceFirst("(?i)\\.ubf$", "").replaceAll("[^A-Za-z0-9 ._()-]", "_") + ".owl");
 	}
 
-	/** Writes both files of a learned model, each one whole or not at all: first the one that the other names. */
+	/** Writes both files of a learned model: the .owl, and the .ubf that names it. */
 	static void write(File learned, File ubf) throws IOException {
 		String text = new String(Files.readAllBytes(learned.toPath()), StandardCharsets.ISO_8859_1); // every byte stays as it is
 		Matcher name = Pattern.compile("(?m)^PrOwl=\"([^\"\\r\\n]*)\"").matcher(text);
@@ -82,17 +88,27 @@ interface ModelSaver {
 		}
 		File owl = owlOf(ubf);
 		byte[] model = Files.readAllBytes(new File(learned.getParentFile(), name.group(1)).toPath());
-		put(model, owl);
-		put((text.substring(0, name.start(1)) + owl.getName() + text.substring(name.end(1))).getBytes(StandardCharsets.ISO_8859_1), ubf);
+		put(new File[] { owl, ubf }, new byte[][] { model,
+				(text.substring(0, name.start(1)) + owl.getName() + text.substring(name.end(1))).getBytes(StandardCharsets.ISO_8859_1) });
 	}
 
-	static void put(byte[] bytes, File file) throws IOException {
-		File part = File.createTempFile("saving", ".part", file.getAbsoluteFile().getParentFile());
+	/** Writes files that belong together. None takes its place before all of them are complete, so a full disk leaves the old ones as they were. */
+	static void put(File[] files, byte[][] bytes) throws IOException {
+		File[] parts = new File[files.length];
 		try {
-			Files.write(part.toPath(), bytes);
-			Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			for (int i = 0; i < files.length; i++) {
+				parts[i] = File.createTempFile("saving", ".part", files[i].getAbsoluteFile().getParentFile());
+				Files.write(parts[i].toPath(), bytes[i]);
+			}
+			for (int i = 0; i < files.length; i++) {
+				Files.move(parts[i].toPath(), files[i].toPath(), StandardCopyOption.REPLACE_EXISTING);
+			}
 		} finally {
-			part.delete();
+			for (File part : parts) {
+				if (part != null) {
+					part.delete();
+				}
+			}
 		}
 	}
 }

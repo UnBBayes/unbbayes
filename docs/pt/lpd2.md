@@ -40,6 +40,17 @@ case {
 - **`Low`** sozinho significa que `Low` tem probabilidade 1.
 - **`//`** começa um comentário.
 
+Para escrevê-lo, clique em **Editar Tabela** no painel do nó residente:
+
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/light/01-script.png#only-light)
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/dark/01-script.png#only-dark)
+
+**Compilar** verifica o script. Se houver um erro, a mensagem dá a linha e a coluna, e o erro fica selecionado no script. Aqui,
+`HarmPotential` está escrito errado, e por isso a mensagem também lista os pais que você pode usar:
+
+![A mensagem "Erros no script: 1": linha 3, coluna 28, 'HarmPotentail' não é um pai de 'DangerToSelf' nem uma função; HarmPotentail está selecionado no script](../assets/tutorials/mebn-lpd2-pt/light/02-error.png#only-light)
+![A mensagem "Erros no script: 1": linha 3, coluna 28, 'HarmPotentail' não é um pai de 'DangerToSelf' nem uma função; HarmPotentail está selecionado no script](../assets/tutorials/mebn-lpd2-pt/dark/02-error.png#only-dark)
+
 ## Condições
 
 | Você escreve | É verdadeira quando |
@@ -107,6 +118,9 @@ seguinte.
 O editor avisa sobre uma entidade desconhecida quando você clica em **Compilar** e sugere um nome parecido. Você pode escrever o
 script primeiro e carregar a base de conhecimento depois.
 
+Uma rede pode ter centenas de nós com o mesmo script. Uma mensagem sobre a mesma linha dele aparece só uma vez, com os nomes dos
+primeiros nós e quantos mais há. As mensagens sobre uma entidade desconhecida vêm primeiro.
+
 ## A partir da linguagem antiga
 
 | Antiga | LPD 2 |
@@ -155,8 +169,8 @@ A classe Java `Lpd2Translator` traduz um só script.
 ## O que ainda não é possível
 
 - `noisy_or` e `noisy_max`, para causas que agem de forma independente.
-- `sum`, `mean`, `min`, `max` e `mode` sobre um conjunto. `min(a, b)` e `max(a, b)` funcionam.
-- Distribuições com nome, como `bernoulli`, e `bins`.
+- `mode` sobre um conjunto.
+- Antes do MEBN 1.26.0: `sum`, `mean`, `min` e `max` sobre um conjunto (`min(a, b)` e `max(a, b)` funcionam), e distribuições com nome, como `bernoulli`.
 - Uma tabela em LPD 2 para um nó com a opção que limita o número de pais ou para um nó de utilidade.
 - Tabelas menores para muitos pais: uma [cadeia de contagem](mebn.md#6-outro-algoritmo-de-ssbn-amostragem-de-gibbs) precisa de um script na linguagem antiga.
 
@@ -165,5 +179,6 @@ A classe Java `Lpd2Translator` traduz um só script.
 ## Próximos passos
 
 - [Um primeiro modelo MEBN e uma consulta](mebn.md): o tutorial, com uma tabela em LPD 2 no passo 9.
+- [Números em um modelo MEBN](mebn-numeros.md): tabelas de uma temperatura ou de uma idade, e tabelas que leem uma.
 - [O projeto da LPD 2](../design/lpd2.md#part-b-the-language) (em inglês): a gramática completa e as razões dela.
 - [LPD script](../wiki/unbbayes-mebn-lpd-script.md) (em inglês): a linguagem antiga.

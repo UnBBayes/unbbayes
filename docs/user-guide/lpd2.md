@@ -39,6 +39,17 @@ case {
 - **`Low`** alone means that `Low` has probability 1.
 - **`//`** starts a comment.
 
+To write it, click **Edit Table** in the panel of the resident node:
+
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/light/01-script.png#only-light)
+![The table editor of DangerToSelf with the script in LPD 2: the nodes on the left, the script on the right, and Save, Compile and Exit below](../assets/tutorials/mebn-lpd2/dark/01-script.png#only-dark)
+
+**Compile** checks the script. If there is a mistake, the message gives its line and column, and the mistake is selected in the script.
+Here `HarmPotential` is misspelt, so the message also lists the parents that you can use:
+
+![The message "Errors in the script: 1": line 3, column 28, 'HarmPotentail' is not a parent of 'DangerToSelf' or a function; HarmPotentail is selected in the script](../assets/tutorials/mebn-lpd2/light/02-error.png#only-light)
+![The message "Errors in the script: 1": line 3, column 28, 'HarmPotentail' is not a parent of 'DangerToSelf' or a function; HarmPotentail is selected in the script](../assets/tutorials/mebn-lpd2/dark/02-error.png#only-dark)
+
 ## Conditions
 
 | You write | It is true when |
@@ -105,6 +116,9 @@ UnBBayes builds a network for each question, so a parent or an entity can be mis
 The editor warns about an unknown entity when you click **Compile**, and suggests a similar name. You can write the script first and
 load the knowledge base later.
 
+A network can have hundreds of nodes with the same script. A message about the same line of it comes only once, with the names of the
+first nodes and how many more there are. Messages about an unknown entity come first.
+
 ## From the old language
 
 | Old | LPD 2 |
@@ -153,8 +167,8 @@ The Java class `Lpd2Translator` translates one script.
 ## What isn't possible yet
 
 - `noisy_or` and `noisy_max`, for causes that act on their own.
-- `sum`, `mean`, `min`, `max` and `mode` over a set. `min(a, b)` and `max(a, b)` work.
-- Named distributions such as `bernoulli`, and `bins`.
+- `mode` over a set.
+- Before MEBN 1.26.0: `sum`, `mean`, `min` and `max` over a set (`min(a, b)` and `max(a, b)` work), and named distributions such as `bernoulli`.
 - A table in LPD 2 for a node with the option that limits its number of parents, or for a utility node.
 - Smaller tables for many parents: a [counting chain](../tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling) needs a script in the old language.
 
@@ -163,5 +177,6 @@ The Java class `Lpd2Translator` translates one script.
 ## Next steps
 
 - [A first MEBN model and query](../tutorials/mebn.md): the tutorial, with a table in LPD 2 in step 9.
+- [Numbers in a MEBN model](mebn-numbers.md): tables of a temperature or an age, and tables that read one.
 - [The design of LPD 2](../design/lpd2.md#part-b-the-language): the whole grammar and the reasons behind it.
 - [LPD script](../wiki/unbbayes-mebn-lpd-script.md): the old language.

@@ -36,11 +36,13 @@ quando é aproximada.
 Salve-o como `OvenTemperature.java` na sua pasta do UnBBayes.
 
 ```java title="OvenTemperature.java"
+import java.io.File;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -145,6 +147,13 @@ public class OvenTemperature {
             OvenTemperature again = new OvenTemperature(steps);
             print("Faulty, if there is smoke, " + steps + " steps", again.ask(NOTHING, again.smoke), again.faulty);
         }
+
+        // 5. A .net file keeps the numbers
+        File file = new File("oven.net");
+        new NetIO().save(file, oven.network);
+        ProbabilisticNetwork opened = (ProbabilisticNetwork) new NetIO().load(file);
+        NumericPart part = ((ProbabilisticNode) opened.getNode("Temperature")).getNumericPart();
+        System.out.println("From oven.net: " + part.getType() + ", " + part.getDistribution());
     }
 }
 ```
@@ -167,6 +176,7 @@ Faulty, if there is an alarm                  99.91 %  exact
 Faulty, if there is smoke, 4 steps            83.07 %  approximate: Smoke uses the value of Temperature
 Faulty, if there is smoke, 32 steps           81.77 %  approximate: Smoke uses the value of Temperature
 Faulty, if there is smoke, 128 steps          82.13 %  approximate: Smoke uses the value of Temperature
+From oven.net: Real, case { Faulty = true -> normal(mean: 85, sd: 10); else -> normal(mean: 60, sd: 5) }
 ```
 
 ## Confira uma resposta à mão
@@ -189,6 +199,8 @@ A temperatura é 75. Quão provável é um forno com defeito?
 4. **Uma pergunta.** `NumericEvidence.of` faz uma cópia da rede para o que você sabe sobre os números. Compile a cópia, chame
    `enter()`, acrescente o que mais foi visto em `copyOf(node)`, propague e chame `check`. Depois leia `beliefs`, `precision` e
    `summary`. A sua própria rede não muda.
+5. **O arquivo.** `NetIO` salva a rede com as distribuições e a abre de novo; `XMLBIFIO` faz o mesmo com `.xml`.
+   [Uma versão mais antiga](nos-numericos.md#arquivos) abre o arquivo só com estados.
 
 ## Exata ou aproximada
 

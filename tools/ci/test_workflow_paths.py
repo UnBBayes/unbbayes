@@ -28,7 +28,9 @@ def section_items(text, header, key, indent):
         elif state == 1 and re.match(r"^    %s:\s*$" % key, line):
             state = 2
         elif state == 2:
-            m = re.match(r"^      - '(.+)'\s*$", line)
+            if re.match(r"^\s*#", line):
+                continue
+            m = re.match(r"^      - '([^']+)'\s*(#.*)?$", line)
             if not m:
                 break
             out.append(m.group(1))

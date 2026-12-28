@@ -37,10 +37,32 @@ jobs:
       # exercised with the real token before it lands.
       - name: Check out the script
         uses: actions/checkout@v4
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code
           ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || '' }}
           sparse-checkout: tools/ci
           sparse-checkout-cone-mode: false
+      # The second try, when the first one stood still for 2 minutes or failed (#4098). GitHub's fetches sometimes stand still for 16 to 21 minutes;
+      # a healthy one takes 13 s, the slowest of 1,477 took 54 s. The folder is emptied first. The second try has no continue-on-error: if it fails, the job fails.
+      - &clear-the-folder
+        name: Second try of the checkout, first clear the folder
+        if: steps.code.outcome == 'failure'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning title=Second try of the checkout::The first one stood still for 2 minutes or failed (#4098)."
+          # What is left of the first try. Only on GitHub's machines: on our own Mac other programs use git too.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM git.exe || true; else pkill -9 -x 'git|git-remote-http.*' || true; fi
+          fi
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v4
+        timeout-minutes: 3
+        with: *code
       - name: Pull request (report only; the approval is checked in the merge queue)
         if: github.event_name != 'merge_group'
         env:

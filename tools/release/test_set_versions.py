@@ -356,6 +356,89 @@ class PomVersionsTest(unittest.TestCase):
         self.assertEqual(0, sv.main([str(file), "--root", str(self.root), "--check-poms"]))
 
 
+class CoreVersionTest(unittest.TestCase):
+    """``core_version_problems`` and ``--check-core-version`` (#4169): the core that the modules are built with."""
+
+    CORE_RELEASES = ("release/4.54.0", "refs/heads/release/4.54.0", "refs/tags/v4.54.0", "release/5.0.0-rc1", "refs/tags/v5.0.0-rc1")
+    OTHER_RELEASES = ("release/learning-1.18.1", "refs/tags/learning-v1.18.1", "release/plugins-4.50.0-p5",
+                      "refs/tags/plugins-v4.50.0-p5", "refs/heads/release/web-1.2.0", "refs/tags/docs-v4.54.0.1")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def tree(self, core, **modules):
+        """Write a root pom of version ``core``, and for each module a pom that is built with the core named."""
+        (self.root / "pom.xml").write_text(f"<project><artifactId>unbbayes</artifactId><version>{core}</version></project>\n")
+        for name, version in modules.items():
+            path = self.root / "modules" / name / "pom.xml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # as in unbbayes.learning: the release profile names another property, and a comment may name an old core
+            path.write_text(f"<project><artifactId>{name}</artifactId><version>1.0.0</version><properties>\n"
+                            "<!-- once <unbbayes.core.version>4.1.0-SNAPSHOT</unbbayes.core.version> -->\n"
+                            "<unbbayes.core.release>4.50.0</unbbayes.core.release>\n"
+                            f"<unbbayes.core.version>{version}</unbbayes.core.version></properties>\n"
+                            "<profiles><profile><id>release</id><properties>"
+                            "<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>"
+                            "</properties></profile></profiles></project>\n")
+
+    def problems(self, target):
+        return [(pom.split("/")[1], version) for pom, version, _ in sv.core_version_problems(self.root, target)]
+
+    def test_the_right_tree_passes(self):
+        self.tree("4.54.0", learning="4.54.0", montecarlo="4.54.0")
+        for target in self.CORE_RELEASES + self.OTHER_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([], self.problems(target))
+
+    def test_the_faults_of_4_54_0_are_found_on_a_core_release(self):
+        self.tree("4.54.0", learning="4.54.0-SNAPSHOT", mebnlearning="4.53.0", montecarlo="4.54.0")
+        for target in self.CORE_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([("learning", "4.54.0-SNAPSHOT"), ("mebnlearning", "4.53.0")], self.problems(target))
+
+    def test_a_core_branch_that_was_just_cut_passes(self):
+        # its version is set by a pull request into the branch, for the core and the modules together
+        self.tree("4.54.0-SNAPSHOT", learning="4.54.0-SNAPSHOT")
+        self.assertEqual([], self.problems("release/4.54.0"))
+
+    def test_another_release_may_name_an_older_core(self):
+        # Learning 1.18.1 (#4110)
+        self.tree("4.55.0-SNAPSHOT", learning="4.54.1", montecarlo="4.55.0-SNAPSHOT")
+        for target in self.OTHER_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([], self.problems(target))
+
+    def test_another_release_may_not_name_the_snapshot_of_another_core(self):
+        self.tree("4.55.0-SNAPSHOT", learning="4.54.0-SNAPSHOT")
+        for target in self.OTHER_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([("learning", "4.54.0-SNAPSHOT")], self.problems(target))
+
+    def test_main_fails_and_names_the_module_and_the_version(self):
+        self.tree("4.54.0", learning="4.54.0-SNAPSHOT")
+        args = ["versions.txt", "--root", str(self.root), "--check-core-version", "--target", "release/4.54.0"]
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, sv.main(args))
+        self.assertIn("modules/learning/pom.xml: unbbayes.core.version is 4.54.0-SNAPSHOT, but on release/4.54.0 it must be 4.54.0 ",
+                      err.getvalue())
+        self.tree("4.54.0", learning="4.54.0")
+        self.assertEqual(0, sv.main(args))
+
+    def test_it_finds_the_modules_of_this_repository(self):
+        # the four of #4169, found by the property; a core release would refuse each of them if it named another core
+        poms = {pom.split("/")[1] for pom, _, _ in self.with_core("0.0.1")}
+        self.assertLessEqual({"unbbayes.learning", "unbbayes.learning.incrementalLearning", "unbbayes.learning.mebn",
+                              "unbbayes.simulation.montecarlo.sampling"}, poms)
+
+    def with_core(self, core):
+        """The problems of this repository's poms on a core release, if its core were ``core``."""
+        root, project = Path(__file__).resolve().parents[2], sv._project
+        with unittest.mock.patch.object(sv, "_project", lambda text: (project(text)[0], core)):
+            return sv.core_version_problems(root, "release/0.0.1")
+
+
 class FrozenNotesTest(unittest.TestCase):
     """``--check-frozen`` (#1556): RELEASE.txt sections a ``v*`` tag released stay as the tag has them."""
 

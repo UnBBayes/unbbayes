@@ -218,7 +218,8 @@ public class GlobalOptionsDialog extends JDialog {
 				// commit changes (made at each option panel) on inference
 				// algorithm
 				InferenceAlgorithmOptionPanel currentPanel = getSelectedAlgorithmOptionPanel();
-				if (currentPanel != null) {
+				if (currentPanel != null && !controller.getSENController()
+						.refusesChoice(currentPanel.getInferenceAlgorithm())) {
 					try {
 						currentPanel.commitChanges();
 

@@ -80,6 +80,19 @@ class PluginImportsTest(unittest.TestCase):
             self.assertEqual([p for p, _, _ in problems], ["tools/checks/allowlist.toml"])
             self.assertIn(path, problems[0][2])
 
+    def test_a_listed_module_asks_for_the_core_of_its_releases(self):
+        pom = "<project><properties><unbbayes.core.release>{}</unbbayes.core.release></properties></project>".format
+        def problems(**more):
+            files = self.tree(**more)
+            return pi.check_release_core(list(files), ["modules/m"], lambda path: ElementTree.fromstring(files[path]))
+        self.assertEqual(problems(**{"modules/m/pom.xml": pom("4.49.0")}), [])
+        found = problems(**{"modules/m/pom.xml": pom("4.50.0")})
+        self.assertEqual([p for p, _, _ in found], ["modules/m/plugins/m/plugin.xml", "modules/m/plugins/reader/plugin.xml"])
+        self.assertIn("asks for core 4.49.0", found[0][2])
+        self.assertEqual([what for _, _, what in problems(**{"modules/m/pom.xml": "<project/>"})], ["has no unbbayes.core.release"])
+        copy = "modules/m/plugins/unbbayes.core/plugin.xml"  # version 1.0.0
+        self.assertEqual([p for p, _, _ in problems(**{"modules/m/pom.xml": pom("4.49.0"), copy: descriptor("", pi.CORE)})], [copy])
+
     def test_ant_patterns(self):
         self.assertTrue(pi.pattern("**/*").fullmatch("plugin.xml"))
         self.assertTrue(pi.pattern("**/*").fullmatch("a/b/plugin.xml"))
@@ -90,6 +103,7 @@ class PluginImportsTest(unittest.TestCase):
     def test_the_repository_is_clean_and_its_plugins_are_found(self):
         files = common.tracked_files()
         self.assertEqual(pi.check(files, common.load_allowlist("plugin_imports")["files"]), [])
+        self.assertEqual(pi.check_release_core(files, common.load_allowlist("plugin_imports")["same_core_as_release"]), [])
         shipped = pi.shipped(files)
         for path in ("plugins/unbbayes.io.NetIO/plugin.xml", "modules/unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml",
                      "modules/unbbayes.prs.mebn/plugins/unbbayes.io.mebn.UbfIO/plugin.xml",

@@ -1,12 +1,13 @@
 // The sign-in dialog (docs/design/web-sign-in-ux.md §2).
 
 import type { Messages } from '../i18n';
+import { AcceptTerms } from '../privacy/AcceptTerms';
 import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
 import { useDialogKeys } from './useDialogKeys';
 
-/** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in, a guest met a limit (#1348), or wants to share (#1349). */
-export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again' } | { kind: 'limit'; limit: GuestLimit } | { kind: 'share' };
+/** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in (deleting the account has its own words, #3824), a guest met a limit (#1348), or wants to share (#1349). */
+export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again'; deleting?: boolean } | { kind: 'limit'; limit: GuestLimit } | { kind: 'share' };
 
 export interface SignInDialogProps {
   messages: Messages;
@@ -15,10 +16,12 @@ export interface SignInDialogProps {
   refresh: () => Promise<Account | null>;
   /** The address of this server's privacy notice; without one the user guide's section on privacy is linked. */
   privacyNotice?: string | null;
+  /** The address of this server's terms of use (#3863); without one the dialog says nothing about terms. */
+  termsOfUse?: string | null;
   onClose: () => void;
 }
 
-export function SignInDialog({ messages, account, reason, refresh, privacyNotice = null, onClose }: SignInDialogProps) {
+export function SignInDialog({ messages, account, reason, refresh, privacyNotice = null, termsOfUse = null, onClose }: SignInDialogProps) {
   const words = messages.account;
   // the first way in, or Close when there is none
   const { frame, onKeyDown } = useDialogKeys('form button', onClose);
@@ -43,7 +46,7 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
             {problem}
           </p>
         )}
-        <p id="sign-in-lead">{met ?? (reason.kind === 'share' ? words.shareSignIn : again ? words.signInAgainLead : words.dialogLead)}</p>
+        <p id="sign-in-lead">{met ?? (reason.kind === 'share' ? words.shareSignIn : again ? (reason.kind === 'again' && reason.deleting ? words.signInToDelete : words.signInAgainLead) : words.dialogLead)}</p>
         {account ? (
           providers.map((p) => (
             <ProviderForm key={p.id} action="/auth/login/" provider={p} className="sign-in-provider" leaving={leaving} onLeave={leave}>
@@ -62,6 +65,11 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
             <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
           </a>
         </p>
+        {termsOfUse && (
+          <p className="sign-in-privacy">
+            <AcceptTerms messages={messages} terms={termsOfUse} sentence={messages.privacy.acceptTerms} />
+          </p>
+        )}
         {reason.kind === 'limit' && reason.limit === 'networks' && (
           <a className="ub-button sign-in-networks" href={`${START_PAGE}#home-networks`} onClick={onClose}>
             {words.openMyNetworks}

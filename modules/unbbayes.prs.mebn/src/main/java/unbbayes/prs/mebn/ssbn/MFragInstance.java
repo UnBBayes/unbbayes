@@ -342,6 +342,16 @@ public class MFragInstance {
 	
 	// GET'S AND SET'S METHODS
 	
+	/**
+	 * Gives this instance conditions of its own, such as the MFrag's with an entity in place of an unknown link (#4173).
+	 * Call it before the conditions are evaluated.
+	 */
+	void setContextNodes(List<ContextNode> conditions) {
+		contextNodeList = conditions.toArray(new ContextNode[0]);
+		contextNodeEvaluationStateList = new ContextNodeEvaluationState[contextNodeList.length];
+		Arrays.fill(contextNodeEvaluationStateList, ContextNodeEvaluationState.NOT_EVALUATED_YET);
+	}
+
 	public List<ContextNode> getContextNodeList(){
 		return Arrays.asList(contextNodeList); 
 	}

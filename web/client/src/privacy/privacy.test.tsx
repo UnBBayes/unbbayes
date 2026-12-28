@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider } from '../account/AccountProvider';
 import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
+import { SignInDialog } from '../account/SignInDialog';
 import { NARROW } from '../shell/MoreMenu';
 import { TopBar } from '../shell/Shell';
 import { PrivacyProvider } from './PrivacyProvider';
@@ -92,6 +93,63 @@ describe('with a privacy notice', () => {
     ]);
     expect((await site.findByTestId('versions')).textContent).toContain('1.2.0');
     expect(screen.getAllByTestId('versions')).toHaveLength(1);
+  });
+
+  it('names the terms of use after the cookies, only where the server has them (#3863)', async () => {
+    document.documentElement.lang = 'pt';
+    show({ ...ON, termsOfUse: '/terms' });
+    const site = within(await screen.findByRole('contentinfo'));
+    expect(site.getAllByRole('listitem').map((li) => (li.querySelector('a, button') as Element).firstChild!.textContent)).toEqual([
+      'Privacy', 'Cookies', 'Terms of use', 'Licence', 'Source', 'User guide',
+    ]);
+    expect(site.getByRole('link', { name: /Terms of use/ }).getAttribute('href')).toBe('/terms?lang=pt');
+    document.documentElement.lang = '';
+  });
+
+  it('the Help menu has the terms at the same place (#3863)', async () => {
+    const messages = messagesFor('pt');
+    render(
+      <AccountProvider messages={messages} fetcher={server({ ...ON, termsOfUse: 'https://uni.example/terms' })}>
+        <PrivacyProvider messages={messages}>
+          <TopBar messages={messages} title="Asia" onShortcuts={() => undefined} />
+        </PrivacyProvider>
+      </AccountProvider>,
+    );
+    await screen.findByRole('region', { name: 'Cookies' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Ajuda' }), { key: 'Enter' });
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.slice(2).map((i) => i.textContent)).toEqual(['Privacidade', 'Cookies', 'Termos de uso', 'Licença', 'Código-fonte']);
+    expect(items[4].getAttribute('href')).toBe('https://uni.example/terms');
+  });
+
+  it.each([
+    ['en', 'By signing in, you accept the Terms of use'],
+    ['pt', 'Ao entrar, você aceita os Termos de uso'],
+  ] as const)('the sign-in dialog says that people accept the terms, and nothing without terms (#3863, %s)', (locale, line) => {
+    const messages = messagesFor(locale);
+    const dialog = (terms?: string) =>
+      render(<SignInDialog messages={messages} account={null} reason={{ kind: 'start' }} refresh={async () => null} termsOfUse={terms} onClose={() => undefined} />);
+    dialog();
+    expect(document.body.textContent).not.toContain(messages.privacy.terms);
+    cleanup();
+    dialog('/terms?lang=pt');
+    expect(document.body.textContent).toContain(line);
+    const link = screen.getByRole('link', { name: new RegExp(`^${messages.privacy.terms}`) });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/terms?lang=pt', '_blank']);
+  });
+
+  it('/account links it at the top (#3830)', async () => {
+    show(ON, '/account');
+    const link = await within(await screen.findByRole('main')).findByRole('link', { name: /^Privacy notice ?\(opens in a new tab\)/ });
+    expect(link.getAttribute('href')).toBe(NOTICE);
+  });
+
+  it("the server's own page opens in the editor's language (#3830)", async () => {
+    document.documentElement.lang = 'pt';
+    show({ ...ON, privacyNotice: '/privacy' });
+    const site = within(await screen.findByRole('contentinfo'));
+    expect(site.getByRole('link', { name: /Privacy/ }).getAttribute('href')).toBe('/privacy?lang=pt');
+    document.documentElement.lang = '';
   });
 
   it('the bar replaces the note of the start page, and says that visits are counted only where they are', async () => {

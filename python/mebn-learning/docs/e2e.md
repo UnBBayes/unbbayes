@@ -35,6 +35,55 @@ Then open `vi-run/report.md`, or open `vi-run/learned/learned.ubf` in the UnBBay
 The run folder is the one [comparison-report.md](comparison-report.md) describes. The Java steps write their output to
 `logs/sample.log` and `logs/export.log`.
 
+## Before a run
+
+```sh
+mebn-learning describe X.ubf --population P.json
+```
+
+says what there is to learn, in a moment and without Java. It writes nothing, and says nothing of the time a run takes.
+
+```text
+7 attributes to learn.
+The model has 8 arcs, and the learner can express 6 of them.
+  Not MTI(rpt, t) <- Speed(obj, t): tied along 2 chains at once, ...
+  Not Speed(obj, t) <- Speed(obj, tPrev): on its own instances (A2)
+Region: 10, which gives 10 rows
+Object: 60, which gives 60 + 120 rows
+...
+```
+
+The arcs are those of [coverage](coverage.md). An entity type gives the rows of its own table, then those of each table of tuples or pairs that
+starts with it ([sampling](sampling.md)). Without `--population`, the rows are left out,
+and every relation counts as given.
+
+A relation that the population doesn't give is drawn like an attribute, and then links nothing. `describe` names it, and the arcs that need it can't be
+learned. The report of a run counts them the same way. A type without entities gives no column, so its attributes
+aren't learned either. A relation that is given for only some entities or pairs is named too: the sampler refuses that when it needs the others.
+
+A variable whose values are entities of a type that has none is named: a run stops there.
+
+A population that the sampler would refuse for its names, types or values is refused here too. Its other refusals come only when the run starts,
+such as one for a given variable whose parent is drawn, or one for relations that are drawn first and all need a type without entities.
+So is one for `ItExists` and `IsOwnStarship` of the StarTrek example, when the population leaves them out.
+
+With `--progress json`, the same is the `detail` of the step `describe` ([events](events.md)): `attributes` (their names), `arcs` and `learnable`
+(how many), `not_learnable` (for each other arc: `child`, `parent`, `arc`, `reason` and `code`), `things` (for each type: `type`, `many` and
+`rows`), `not_given` (the relations that the population leaves out) and `partly_given` (`variable`, `given` and `of`, how many it could be).
+`no_values` has each `variable` that can't be drawn, with the `type` of its values, because the population has no
+entity of it. Exit codes: 0 done, 2 when the model or the population can't be read.
+
+| `code` | The arc can't be learned because |
+|---|---|
+| `own-instances` | the variable depends on itself, such as at the step before |
+| `parent-is-given` | the parent is a relation given as data |
+| `no-stated-variable` | one of the two isn't a variable that the learner can learn |
+| `no-column` | one of the two isn't a column of the data, because its type has no entities |
+| `pairs-not-given` | the parent belongs to pairs that aren't given there |
+| `no-link` | no relation given as data links the two |
+| `several-chains` | more than one chain of links leads from one to the other at once |
+| `chain-too-long` | the chain of links has more than 2 steps |
+
 ## Going on after a stop
 
 A run that failed, was cancelled or was killed can go on in its folder: give the same command again with `--continue`.

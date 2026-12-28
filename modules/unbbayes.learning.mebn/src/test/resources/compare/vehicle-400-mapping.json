@@ -1,0 +1,125 @@
+{
+ "entity_types": {
+  "Region": "Region",
+  "Object": "Object",
+  "Report": "Report",
+  "TimeStep": "TimeStep",
+  "Object_TimeStep": "Object_TimeStep",
+  "Report_TimeStep": "Report_TimeStep"
+ },
+ "attributes": {
+  "Object.ObjectType": {
+   "resident": "ObjectType",
+   "states": {
+    "0": "NonVehicle",
+    "1": "Tracked",
+    "2": "Wheeled"
+   },
+   "original_states": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+   ]
+  },
+  "Object_TimeStep.Speed": {
+   "resident": "Speed",
+   "states": {
+    "0": "Fast",
+    "1": "Medium",
+    "2": "Slow",
+    "3": "Stationary",
+    "4": "VeryFast"
+   },
+   "original_states": [
+    "Fast",
+    "Medium",
+    "Slow",
+    "Stationary",
+    "VeryFast"
+   ]
+  },
+  "Region.TerrainType": {
+   "resident": "TerrainType",
+   "states": {
+    "0": "OffRoad",
+    "1": "Road",
+    "2": "VeryRough"
+   },
+   "original_states": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+   ]
+  },
+  "Region.Weather": {
+   "resident": "Weather",
+   "states": {
+    "0": "Clear",
+    "1": "Cloudy"
+   },
+   "original_states": [
+    "Clear",
+    "Cloudy"
+   ]
+  },
+  "Report.GISReport": {
+   "resident": "GISReport",
+   "states": {
+    "0": "OffRoad",
+    "1": "Road",
+    "2": "VeryRough"
+   },
+   "original_states": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+   ]
+  },
+  "Report.ImageTypeReport": {
+   "resident": "ImageTypeReport",
+   "states": {
+    "0": "NonVehicle",
+    "1": "Tracked",
+    "2": "Wheeled"
+   },
+   "original_states": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+   ]
+  },
+  "Report_TimeStep.MTI": {
+   "resident": "MTI",
+   "states": {
+    "0": "Fast",
+    "1": "Medium",
+    "2": "NoReport",
+    "3": "Slow"
+   },
+   "original_states": [
+    "Fast",
+    "Medium",
+    "NoReport",
+    "Slow"
+   ]
+  }
+ },
+ "relations": {
+  "Object.Location": {
+   "resident": "Location",
+   "from": "Object",
+   "to": "Region"
+  },
+  "Report.ReportedObject": {
+   "resident": "ReportedObject",
+   "from": "Report",
+   "to": "Object"
+  },
+  "Report.ReportedRegion": {
+   "resident": "ReportedRegion",
+   "from": "Report",
+   "to": "Region"
+  }
+ },
+ "entities": {}
+}

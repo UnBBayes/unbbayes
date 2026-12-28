@@ -5,6 +5,7 @@ import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
@@ -12,6 +13,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.RepaintManager;
 
 import unbbayes.gui.UnBBayesFrame;
 
@@ -37,7 +39,7 @@ public class MebnLearningWindow {
 	public static void main(String[] args) throws Exception {
 		File out = new File(args[0]);
 		out.mkdirs();
-		Runnable restore = LearnMTheoryTutorial.keepProgramSetting();
+		Runnable restore = keepProgramSetting();
 		Preferences prefs = Preferences.userRoot().node("unbbayes/learning/mebn/gui");
 		try {
 			prefs.remove("mebnLearningProgram");
@@ -101,6 +103,29 @@ public class MebnLearningWindow {
 			restore.run();
 		}
 		Shots.quit();
+	}
+
+	/**
+	 * Remembers the program saved in the user's Java preferences: a separate home folder doesn't isolate them on a Mac.
+	 *
+	 * @return puts the setting back as it is now
+	 */
+	static Runnable keepProgramSetting() {
+		Preferences prefs = Preferences.userRoot().node("unbbayes/learning/mebn/gui"); // ProgramLocator's node and key
+		String key = "mebnLearningProgram";
+		String saved = prefs.get(key, null);
+		return () -> {
+			try {
+				if (saved == null) {
+					prefs.remove(key);
+				} else {
+					prefs.put(key, saved);
+				}
+				prefs.flush();
+			} catch (BackingStoreException e) {
+				throw new IllegalStateException("could not put back the saved mebn-learning program", e);
+			}
+		};
 	}
 
 	/** The page that learns (#3020), with the real program: goes on with a stopped check of the list, stops it, and goes on to its result. */
@@ -192,7 +217,7 @@ public class MebnLearningWindow {
 	}
 
 	/** Waits until a control is there, or gone. */
-	private static void until(JInternalFrame window, String name, boolean there) throws Exception {
+	static void until(JInternalFrame window, String name, boolean there) throws Exception {
 		for (int i = 0; i < 6000; i++) {
 			boolean[] found = new boolean[1];
 			Shots.onEdt(() -> found[0] = named(window, name) != null);
@@ -399,7 +424,13 @@ public class MebnLearningWindow {
 		Shots.onEdt(() -> {
 			Graphics2D g = image.createGraphics();
 			g.scale(2, 2);
-			window.printAll(g);
+			g.setColor(window.getDesktopPane().getBackground()); // behind the window's shadow
+			g.fillRect(0, 0, window.getWidth(), window.getHeight());
+			RepaintManager painter = RepaintManager.currentManager(window);
+			boolean buffered = painter.isDoubleBufferingEnabled();
+			painter.setDoubleBufferingEnabled(false); // the buffer has the size of the screen, half of the picture's
+			window.paint(g); // not printAll: a printed table doesn't show which row is chosen
+			painter.setDoubleBufferingEnabled(buffered);
 			g.dispose();
 		});
 		ImageIO.write(image, "png", file);

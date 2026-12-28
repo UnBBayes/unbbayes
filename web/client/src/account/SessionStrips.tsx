@@ -19,15 +19,21 @@ function useFromBefore(): boolean {
   return claimable.some((n) => n.id === open);
 }
 
-/** The strip under the top bar: why this network cannot be edited here any more, how many edits wait for the account, and the way on. */
-export function EndedStrip({ messages, ended, kept = 0 }: { messages: Messages; ended: AccessEnd; kept?: number }) {
+/**
+ * The strip under the top bar: why this network cannot be edited here any more, how many edits wait for the account (`kept`) or
+ * went with it (`lost`), and the way on.
+ */
+export function EndedStrip({ messages, ended, kept = 0, lost = 0 }: { messages: Messages; ended: AccessEnd; kept?: number; lost?: number }) {
   const { openSignIn, openKeep } = useAccount();
   const words = messages.account;
   const fromBefore = useFromBefore() && ended === 'no-access';
   return (
     <div role="alert" className="guest-banner ended-strip">
       <Icon name="triangle-alert" />
-      <p>{fromBefore ? words.thisFromBefore : ended === 'signed-out' && kept > 0 ? words.signedOutKept(kept) : words.ended[ended]}</p>
+      <p>
+        {fromBefore ? words.thisFromBefore : ended === 'signed-out' && kept > 0 ? words.signedOutKept(kept) : words.ended[ended]}
+        {lost > 0 && ` ${words.notSaved(lost)}`}
+      </p>
       {fromBefore && (
         <button type="button" className="ub-button" onClick={openKeep}>
           {words.keep}
@@ -38,7 +44,7 @@ export function EndedStrip({ messages, ended, kept = 0 }: { messages: Messages; 
           {words.signIn}
         </button>
       )}
-      {ended !== 'signed-out' && (
+      {ended !== 'signed-out' && ended !== 'account-deleted' && (
         <a className="ub-button" href={MY_NETWORKS}>
           {ended === 'no-access' ? words.goToMyNetworks : words.openMyNetworks}
         </a>

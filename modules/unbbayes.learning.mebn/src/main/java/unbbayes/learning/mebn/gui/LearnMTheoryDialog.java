@@ -39,7 +39,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import unbbayes.gui.UnBBayesFrame;
 
 /**
- * The "Learn MTheory from data..." dialog (#2582): asks for the original MTheory, the number of individuals, the
+ * The check of the learner as MEBN Learning 0.2.0 had it (#2582). The window opens it only for a program older than itself (#3024). It asks for the original MTheory, the number of individuals, the
  * seed, the run folder and the mebn-learning program; runs {@code mebn-learning e2e} with the output streamed into
  * the dialog and a Cancel button that ends the process tree; then shows both MTheories and the report through
  * {@link ResultsView}. Labelled preview (Uber TL's condition 1).

@@ -43,6 +43,16 @@ final class LearnRun {
 		return GOING.get(dir.getAbsoluteFile());
 	}
 
+	/** @return whether a run learns from these tables now */
+	static boolean learnsFrom(File source) {
+		for (LearnRun run : GOING.values()) {
+			if (run.request instanceof OwnDataRequest && ((OwnDataRequest) run.request).getSource().getAbsoluteFile().equals(source.getAbsoluteFile())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	RunModel getModel() {
 		return model;
 	}
@@ -104,10 +114,12 @@ final class LearnRun {
 		Thread t = new Thread("mebn-learning version") {
 			@Override
 			public void run() {
-				final boolean other = goOn && isOtherVersion(new RunFolder(getDir()).madeBy(), installer.version(located));
+				String version = installer.version(located);
+				final String refused = goOn && isOtherVersion(new RunFolder(getDir()).madeBy(), version) ? RunModel.OTHER_VERSION
+						: request instanceof OwnDataRequest && version != null && ProgramInstaller.isOlder(version, StartPage.OWN_DATA_SINCE) ? RunModel.TOO_OLD : null;
 				SwingUtilities.invokeLater(new Runnable() {
 					public void run() {
-						launch(program, goOn, other);
+						launch(program, goOn, refused);
 					}
 				});
 			}
@@ -121,13 +133,14 @@ final class LearnRun {
 		return madeBy != null && program != null && !madeBy.equals(program);
 	}
 
-	private void launch(List<String> program, boolean goOn, boolean other) {
-		if (stopping || other || program == null) {
+	/** @param refused why this program can't be used, or null */
+	private void launch(List<String> program, boolean goOn, String refused) {
+		if (stopping || refused != null || program == null) {
 			GOING.remove(getDir());
 			if (stopping) {
 				model.finished(new PipelineRun.Outcome(PipelineRun.Status.CANCELLED, PipelineProcess.CANCELLED, new RunFolder(getDir()), Collections.<File>emptyList(), null));
 			} else {
-				model.refused(other ? RunModel.OTHER_VERSION : RunModel.CANNOT_START);
+				model.refused(refused != null ? refused : RunModel.CANNOT_START);
 			}
 			return;
 		}

@@ -54,8 +54,10 @@ public class IoUbfResources_pt extends ListResourceBundle {
 		{"UbfNamesMore", "{0} e mais {1}"},
 		{"UbfStateOfNode", "{0} de {1}"},
 		{"UbfMarksNotKept", "Este formato não guarda a marca \"Exclusivo globalmente\". No arquivo salvo ela falta em: {0}."},
+		{"NumberNotRead", "{0} é um número, mas o arquivo .ubf não diz corretamente qual: {1} As perguntas não podem ser respondidas até você dar a ele um tipo ou estados."},
+		{"NumberTypesMissing", "Estes nós são números, mas os tipos deles estão só no arquivo .ubf do modelo: {0}. Abra o arquivo .ubf. Sem ele, as perguntas não podem ser respondidas."},
+		{"NumbersNotSaved", "O modelo não foi salvo. Este formato de arquivo ainda não guarda números, e estes nós são números: {0}. Salve o modelo como Arquivo UnBBayes (.ubf), que os guarda."},
 		{"UbfIncompleteTitle", "Arquivo incompleto"},
-		{"UbfNotWritten", "O arquivo não pôde ser escrito por completo"},
 		{"UnknownPrOWLError", "Erro ao manipular pr-owl file (.owl)"}
 	};
 }

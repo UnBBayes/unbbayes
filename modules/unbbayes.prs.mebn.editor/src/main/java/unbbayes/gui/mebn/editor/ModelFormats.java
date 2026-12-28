@@ -39,6 +39,9 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 	/** The format that the model was opened in or saved in last; null if there is none, or if the last save failed. */
 	private Format own;
 
+	/** The format that the model was opened in or saved in last, also after a save that failed; null if there is none. */
+	private Format last;
+
 	/** @param holder has the plug-ins */
 	ModelFormats(Saving saving, UnBBayesPluginContextHolder holder) {
 		this.saving = saving;
@@ -50,7 +53,8 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 
 	/**
 	 * Also when the user reloads the plug-ins: the model's format is then the new object of the same class. If its plug-in is gone, the old
-	 * object stays, also in the list to choose from. Otherwise a save would write the file in another format without a question.
+	 * object stays, also in the list to choose from. Otherwise a save would write the file in another format without a question. That is so
+	 * after a refused save too, when the next one asks: a list with one format is no question.
 	 */
 	@Override
 	public final void reloadPlugins() {
@@ -65,14 +69,15 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		for (BaseIO format : found) {
 			formats.add(new Format(format));
 		}
-		if (own != null) {
+		if (last != null) {
 			// not by its name, which changes with the language; and the plug-in may have a new class loader, so the classes aren't the same object
-			String type = own.format.getClass().getName();
-			BaseIO now = formats.stream().filter(one -> ((Format) one).format.getClass().getName().equals(type)).findFirst().orElse(own);
-			if (now == own) {
-				formats.add(own);
+			String type = last.format.getClass().getName();
+			BaseIO now = formats.stream().filter(one -> ((Format) one).format.getClass().getName().equals(type)).findFirst().orElse(last);
+			if (now == last) {
+				formats.add(last);
 			}
-			own = (Format) now;
+			last = (Format) now;
+			own = own == null ? null : last;
 		}
 		setDelegators(formats);
 	}
@@ -86,7 +91,8 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 
 	/** Takes over the format that another window opened the model in, before this window was made. */
 	void openedBy(ModelFormats other) {
-		own = other.own == null ? null : new Format(other.own.format);
+		last = other.own == null ? null : new Format(other.own.format);
+		own = last;
 	}
 
 	/** A format, with what the window does when it saves. The main window may call it by itself, after it has asked for the format. */
@@ -102,6 +108,7 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		public Graph load(File input) throws LoadException, IOException {
 			Graph model = format.load(input);
 			own = this;
+			last = this;
 			return model;
 		}
 
@@ -111,6 +118,7 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 			own = null;
 			saving.save(() -> format.save(output, net));
 			own = this;
+			last = this;
 		}
 
 		@Override

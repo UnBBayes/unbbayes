@@ -3,6 +3,7 @@ package unbbayes.prs.bn.numeric;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -709,6 +710,37 @@ public class NumericEvidenceTest {
 			assertEquals("switched on, at " + value, -10, utilities(findings, 0)[0], 1e-4);
 		}
 		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.range(58, 61)), -1));
+	}
+
+	/** A chain of 10 steps with a reading of each number, against the Kalman filter; readings far out are reported as a wide step. */
+	@Test
+	public void aChainWithReadings() {
+		for (double slope : new double[] { 0.1, 1.5 }) {
+			network = new ProbabilisticNetwork("chain");
+			Map<ProbabilisticNode, NumericFinding> findings = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+			ProbabilisticNode last = null;
+			double mean = 0;
+			double variance = 0;
+			for (int i = 0; i <= 10; i++) {
+				last = i == 0 ? number("X0", "normal(0, 1)", 32) : number("X" + i, "normal(X" + (i - 1) + ", 1)", 32, last);
+				findings.put(number("Y" + i, "normal(X" + i + ", 1)", 32, last), NumericFinding.value(slope * i));
+				variance += 1;
+				double gain = variance / (variance + 1);
+				mean += gain * (slope * i - mean);
+				variance *= 1 - gain;
+			}
+			NumericTables.compute(network);
+			NumericSummary summary = ask(network, findings).evidence.summary(last);
+			assertFalse(summary.getPrecision().isExact());
+			if (slope < 1) {
+				assertNull(summary.getWideStep());
+				assertEquals(mean, summary.average(), 0.02);
+				assertEquals(0.5, summary.below(mean), 0.01);
+			} else {
+				assertEquals("the outermost step", Double.POSITIVE_INFINITY, summary.getWideStep()[1], 0);
+				assertTrue("far off", Math.abs(summary.average() - mean) > 1);
+			}
+		}
 	}
 
 	/** Two readings that disagree if it is switched on, whether it is broken or not. */

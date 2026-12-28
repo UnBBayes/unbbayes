@@ -71,6 +71,15 @@ export function forgetUnsent(account: string, networkId: string, clientOpId: str
   }
 }
 
+/** Forgets everything kept for an account that was deleted (#3824). */
+export function forgetAccount(account: string, storage: Storage = localStorage): void {
+  try {
+    Object.keys(storage).filter((k) => k.startsWith(`${PREFIX}${account}.`)).forEach((key) => storage.removeItem(key));
+  } catch {
+    // storage off: nothing was kept
+  }
+}
+
 /** Deletes everybody's edits that are too old. The page does it whenever it starts, whoever is signed in. */
 export function forgetExpired(storage: Storage = localStorage, now = Date.now()): void {
   try {

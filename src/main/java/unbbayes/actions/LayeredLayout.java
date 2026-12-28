@@ -212,10 +212,10 @@ final class LayeredLayout {
 
 	/**
 	 * The height a node takes on the canvas: its edit-mode height, or the height of its compiled
-	 * card with one row per state, whichever is larger.
+	 * card with one row per state, whichever is larger. The card of a number has a picture instead of rows.
 	 */
 	static double boxHeight(Node node) {
-		return Math.max(node.getHeight(), NodeCardSize.height(node.getStatesSize()));
+		return Math.max(node.getHeight(), NumericNodes.isNumber(node) ? NodeCardSize.NUMBER_HEIGHT : NodeCardSize.height(node.getStatesSize()));
 	}
 
 	private static List<Node> sortedByName(List<Node> nodes) {

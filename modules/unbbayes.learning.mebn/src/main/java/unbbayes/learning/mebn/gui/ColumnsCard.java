@@ -14,6 +14,7 @@ import javax.swing.AbstractAction;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -31,8 +32,8 @@ import org.json.JSONObject;
 import unbbayes.draw.CanvasPalette;
 
 /**
- * What stands in place of the page Columns until the user answers it (#3019, #3030): <i>Learning settings…</i>, or the question before a long run. Esc
- * goes back. It is part of the window, not a dialog, so it can't take the focus from another program.
+ * What stands in place of a page until the user answers it: on Columns (#3019, #3030) <i>Learning settings…</i> or the question before a long run, and on
+ * Review the one before it is learned again (#3022). Esc goes back. It is part of the window, not a dialog, so it can't take the focus from another program.
  */
 abstract class ColumnsCard extends JPanel {
 
@@ -68,11 +69,19 @@ abstract class ColumnsCard extends JPanel {
 	/** The program said how long learning takes, or the theme changed. */
 	abstract void refresh();
 
-	final void show(int width, JButton primary, JComponent... parts) {
+	final void show(final int width, JButton primary, JComponent... parts) {
 		main = primary;
 		removeAll();
-		JPanel card = Ui.pad(Ui.card(false, parts), 18, 20, 18, 20);
-		card.setPreferredSize(new Dimension(width, card.getPreferredSize().height));
+		JPanel card = new JPanel(new BorderLayout()) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				return new Dimension(width, super.getPreferredSize().height); // as high as its text is now
+			}
+		};
+		card.setOpaque(false);
+		card.add(Ui.pad(Ui.card(false, parts), 18, 20, 18, 20));
 		JPanel left = Ui.panel(new BorderLayout());
 		left.add(card, BorderLayout.WEST);
 		add(Ui.pad(left, 24, 24, 0, 24), BorderLayout.NORTH);
@@ -104,12 +113,18 @@ abstract class ColumnsCard extends JPanel {
 		interface Actions {
 			void use(LearnSettings settings);
 
+			/** Works out the time with these, which aren't used yet. */
+			void time(LearnSettings settings);
+
 			void cancel();
 		}
 
 		private final LearnSettings before;
 		private final TimeCheck time;
 		private final JRadioButton two = new JRadioButton(), three = new JRadioButton();
+		private final JCheckBox most = new JCheckBox();
+		/** What the user wants, also while no link can use it. */
+		private boolean mostCommon;
 		private final JTextField cases, seed;
 		private JButton ok;
 		/** The dates that order the rows, or null. */
@@ -141,6 +156,19 @@ abstract class ColumnsCard extends JPanel {
 			two.setName("parents2");
 			three.setName("parents3");
 			(before.getParents() == LearnSettings.MOST_PARENTS ? three : two).setSelected(true);
+			mostCommon = before.isMostCommon();
+			most.setName("mostCommon");
+			most.setOpaque(false);
+			most.setFont(Ui.font(Font.PLAIN, Ui.BODY));
+			most.setForeground(p.text());
+			most.setText(say.get("mostCommon"));
+			most.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					mostCommon = most.isSelected();
+					actions.time(before.withMostCommon(mostCommon));
+					refresh();
+				}
+			});
 			cases = field("fewestCases", before.getFewestCases());
 			seed = field("seed", before.getSeed());
 			ok = act(Ui.primary(say.get("ok")), "main", new Runnable() {
@@ -157,6 +185,8 @@ abstract class ColumnsCard extends JPanel {
 			parts.add(Ui.gap(4));
 			parts.add(three);
 			parts.add(Ui.pad(Ui.column(Ui.caption(say.get("parentsThree"))), 1, 24, 0, 0));
+			parts.add(Ui.gap(12));
+			parts.add(most);
 			parts.add(Ui.gap(14));
 			parts.add(Ui.row(18, labelled("fewestCases", cases), labelled("seed", seed), Ui.push()));
 			JComponent periods = periods();
@@ -257,7 +287,7 @@ abstract class ColumnsCard extends JPanel {
 		}
 
 		private LearnSettings chosen() {
-			LearnSettings s = before.withParents(three.isSelected() ? LearnSettings.MOST_PARENTS : LearnSettings.FEWEST_PARENTS).withCasesAndSeed((int) number(cases), number(seed));
+			LearnSettings s = before.withParents(three.isSelected() ? LearnSettings.MOST_PARENTS : LearnSettings.FEWEST_PARENTS).withMostCommon(mostCommon).withCasesAndSeed((int) number(cases), number(seed));
 			if (unit == null) {
 				return s;
 			}
@@ -276,6 +306,104 @@ abstract class ColumnsCard extends JPanel {
 		void refresh() {
 			two.setText(words.parents(time, LearnSettings.FEWEST_PARENTS));
 			three.setText(words.parents(time, LearnSettings.MOST_PARENTS));
+			boolean possible = time.getEstimate() == null || time.getEstimate().isMostCommonPossible();
+			most.setEnabled(possible);
+			most.setSelected(possible && mostCommon);
+			most.setToolTipText(say.get(possible ? "mostCommonTip" : "mostCommonNone"));
+			most.getAccessibleContext().setAccessibleDescription(most.getToolTipText());
+		}
+	}
+
+	/** The question on the page Review before everything is learned again with a change to the model. Nothing has changed yet. */
+	static final class Again extends ColumnsCard {
+
+		private static final long serialVersionUID = 1L;
+
+		interface Actions {
+			/** @return why it can't be learned now, or null */
+			String problem();
+
+			/** @return how long it takes, or what is waited for */
+			String time();
+
+			boolean canLearn();
+
+			void learn();
+
+			/** @return whether something about the tables must be decided on the page Data first */
+			boolean mustDecide();
+
+			void openData();
+
+			void back();
+		}
+
+		private final Actions actions;
+		private final JLabel time;
+		private final JButton back, learn;
+
+		/**
+		 * @param title the question
+		 * @param lines what it means, each a paragraph
+		 * @param backTo what the button that goes back says
+		 */
+		Again(DataWords say, ColumnWords words, String title, List<String> lines, String backTo, final Actions actions) {
+			super(say, words, new Runnable() {
+				public void run() {
+					actions.back();
+				}
+			});
+			this.actions = actions;
+			setName("againCard");
+			CanvasPalette p = Ui.palette();
+			List<JComponent> parts = new ArrayList<JComponent>();
+			JLabel head = Ui.wrapped(title, 370, Ui.TITLE - 2, p.text());
+			head.setFont(Ui.font(Font.BOLD, Ui.TITLE - 2));
+			head.setName("cardTitle");
+			parts.add(head);
+			parts.add(Ui.gap(12));
+			int i = 0;
+			for (String s : lines) {
+				JLabel l = Ui.wrapped(s, 350, Ui.BODY, p.text());
+				l.setName("line" + i++);
+				parts.add(l);
+				parts.add(Ui.gap(8));
+			}
+			time = Ui.wrapped(" ", 350, Ui.BODY, p.text());
+			time.setName("againTime");
+			parts.add(time);
+			parts.add(Ui.gap(18));
+			back = act(Ui.button(backTo), "backToReview", new Runnable() {
+				public void run() {
+					actions.back();
+				}
+			});
+			learn = act(Ui.primary(say.get("again.learn")), "main", new Runnable() {
+				public void run() {
+					if (actions.mustDecide()) {
+						actions.openData();
+					} else {
+						actions.learn();
+					}
+				}
+			});
+			parts.add(Ui.row(10, Ui.push(), back, learn));
+			refresh();
+			show(520, learn, parts.toArray(new JComponent[0]));
+		}
+
+		@Override
+		Component first() {
+			return learn.isEnabled() ? learn : back;
+		}
+
+		@Override
+		void refresh() {
+			String problem = actions.problem();
+			time.setText(Ui.wrapped(problem == null ? actions.time() : problem, 350, Ui.BODY, Ui.palette().text()).getText());
+			time.setForeground(problem == null ? Ui.palette().text() : Ui.palette().warning());
+			learn.setText(say.get(actions.mustDecide() ? "again.openData" : "again.learn"));
+			learn.setEnabled(actions.mustDecide() || actions.canLearn());
 		}
 	}
 

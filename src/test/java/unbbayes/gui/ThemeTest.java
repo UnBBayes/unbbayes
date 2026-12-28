@@ -7,6 +7,14 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.formdev.flatlaf.themes.FlatMacLightLaf;
+
+import unbbayes.draw.CanvasPalette;
+
 /**
  * Unit tests for {@link Theme}. They cover the pure decision logic only: installing a
  * look and feel or asking the operating system needs a display and is checked by hand
@@ -87,10 +95,30 @@ public class ThemeTest {
 
 	/** Light keeps FlatLaf's defaults; dark overrides the internal-frame title bars. */
 	@Test
-	public void uiOverridesOnlyChangeDarkTitleBars() {
-		assertTrue(Theme.uiOverrides(false, WindowStyle.CLASSIC).isEmpty());
+	public void uiOverridesOnlyChangeLinksAndDarkTitleBars() {
+		assertEquals(java.util.Collections.singleton("Component.linkColor"), Theme.uiOverrides(false, WindowStyle.CLASSIC).keySet());
 		assertEquals(new java.util.HashSet<String>(java.util.Arrays.asList("InternalFrame.activeTitleBackground",
-				"InternalFrame.inactiveTitleBackground")), Theme.uiOverrides(true, WindowStyle.CLASSIC).keySet());
+				"InternalFrame.inactiveTitleBackground", "Component.linkColor")), Theme.uiOverrides(true, WindowStyle.CLASSIC).keySet());
+	}
+
+	/** A link is small text, so it needs 4.5:1 on a panel and on a field, on every system and in both windows. */
+	@Test
+	public void linksAreReadable() {
+		try {
+			for (WindowStyle style : WindowStyle.values()) {
+				for (FlatLaf theme : new FlatLaf[] { new FlatMacLightLaf(), new FlatLightLaf(), new FlatMacDarkLaf(), new FlatDarkLaf() }) {
+					FlatLaf.setGlobalExtraDefaults(Theme.uiOverrides(theme.isDark(), style));
+					FlatLaf.setup(theme);
+					java.awt.Color link = javax.swing.UIManager.getColor("Component.linkColor");
+					for (String behind : new String[] { "Panel.background", "TextField.background" }) {
+						double contrast = CanvasPalette.contrast(link, javax.swing.UIManager.getColor(behind));
+						assertTrue(style + ", " + theme.getName() + ", " + behind + ": " + contrast, contrast >= 4.5);
+					}
+				}
+			}
+		} finally {
+			Theme.setup(false);
+		}
 	}
 
 	/**

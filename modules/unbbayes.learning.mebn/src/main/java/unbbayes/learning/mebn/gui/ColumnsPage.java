@@ -77,7 +77,7 @@ final class ColumnsPage extends JPanel {
 	/** The column that the program refused to treat as asked, and why. */
 	private String refusedColumn, refusal;
 	private Table table;
-	private JPanel dates, side, limits;
+	private JPanel arcs, dates, side, limits;
 	/** Several columns have dates, so choosing one comes before the list. */
 	private boolean datesFirst;
 
@@ -156,6 +156,10 @@ final class ColumnsPage extends JPanel {
 		if (problem != null) {
 			return problem;
 		}
+		String[] moved = tables.getMoved();
+		if (moved != null) {
+			return say.format("part.moved", (Object[]) moved);
+		}
 		List<String> from = new ArrayList<String>();
 		for (JSONObject c : tables.getReading().learned()) {
 			if (!from.contains(c.getString("table"))) {
@@ -182,10 +186,11 @@ final class ColumnsPage extends JPanel {
 			list.setBorder(BorderFactory.createLineBorder(p.nodeBorder()));
 			dates = Ui.panel(new BorderLayout());
 			limits = Ui.panel(new BorderLayout());
+			arcs = Ui.panel(new BorderLayout());
 			JPanel left = Ui.panel(new BorderLayout());
 			// with a date to choose, nothing starts before it: that comes first
 			datesFirst = severalDates();
-			left.add(datesFirst ? Ui.column(dates, Ui.gap(12), Ui.note(order), Ui.gap(12), list, Ui.gap(12), limits) : Ui.column(Ui.note(order), Ui.gap(12), list, dates, Ui.gap(12), limits), BorderLayout.NORTH);
+			left.add(datesFirst ? Ui.column(dates, Ui.gap(12), Ui.note(order), Ui.gap(12), list, arcs, Ui.gap(12), limits) : Ui.column(Ui.note(order), Ui.gap(12), list, arcs, dates, Ui.gap(12), limits), BorderLayout.NORTH);
 			side = new JPanel(new BorderLayout()) {
 				private static final long serialVersionUID = 1L;
 
@@ -217,7 +222,7 @@ final class ColumnsPage extends JPanel {
 		int at = Math.max(0, rowOf(selected));
 		((AbstractTableModel) table.getModel()).fireTableDataChanged();
 		for (int i = 0; i < rows.size(); i++) {
-			table.setRowHeight(i, words.note(rows.get(i)) == null ? LINE : LINE + NOTE);
+			table.setRowHeight(i, note(rows.get(i)) == null ? LINE : LINE + NOTE);
 		}
 		selected = rows.isEmpty() ? null : TablesCheck.nameOf(rows.get(at));
 		if (!rows.isEmpty()) {
@@ -265,9 +270,14 @@ final class ColumnsPage extends JPanel {
 		}
 	}
 
+	private String note(JSONObject c) {
+		return words.note(c, tables.learnedInstead(c));
+	}
+
 	/** @return whether a column can be learned at all */
 	private static boolean canTick(JSONObject c) {
-		return !Arrays.asList("one-value", "all-empty", "date").contains(c.optString("reason")) && !TablesCheck.DATE.equals(c.optString("treat"));
+		String why = TablesCheck.isPart(c) && !c.optBoolean("learn") ? c.getJSONObject("part").optString("why") : c.optString("reason");
+		return !Arrays.asList("one-value", "all-empty", "date").contains(why) && !TablesCheck.DATE.equals(c.optString("treat"));
 	}
 
 	private void toggle(int row) {
@@ -405,7 +415,7 @@ final class ColumnsPage extends JPanel {
 		@Override
 		public String getToolTipText(MouseEvent e) {
 			int row = rowAtPoint(e.getPoint());
-			String note = row < 0 ? null : words.note(rows.get(row)), merged = row < 0 ? null : words.merged(rows.get(row));
+			String note = row < 0 ? null : note(rows.get(row)), merged = row < 0 ? null : words.merged(rows.get(row));
 			return note == null ? super.getToolTipText(e) : "<html><body style='width:320px'>" + Ui.escape(merged == null ? note : merged) + "</body></html>";
 		}
 
@@ -417,7 +427,7 @@ final class ColumnsPage extends JPanel {
 			g.setColor(Ui.palette().mutedText());
 			FontMetrics m = g.getFontMetrics();
 			for (int i = 0; i < rows.size(); i++) {
-				String note = words.note(rows.get(i));
+				String note = note(rows.get(i));
 				if (note != null) {
 					Rectangle r = getCellRect(i, COLUMN, true);
 					g.drawString(cut(note, m, getWidth() - r.x - 18), r.x + 10, r.y + LINE + 7);
@@ -489,7 +499,7 @@ final class ColumnsPage extends JPanel {
 			look(this, t, row, handle ? 30 : 10);
 			setFont(Ui.font(column == COLUMN ? Font.BOLD : Font.PLAIN, Ui.BODY));
 			setForeground(tables.learns(rows.get(row)) ? Ui.palette().text() : Ui.palette().mutedText());
-			String text = String.valueOf(value), note = column == COLUMN ? words.note(rows.get(row)) : null;
+			String text = String.valueOf(value), note = column == COLUMN ? note(rows.get(row)) : null;
 			setToolTipText(getPreferredSize().width > t.getColumnModel().getColumn(column).getWidth() ? Ui.escaped(text) : null);
 			getAccessibleContext().setAccessibleName(note == null ? text : text + ". " + note);
 			return this;
@@ -536,6 +546,7 @@ final class ColumnsPage extends JPanel {
 	// ---- under the list
 
 	private void about() {
+		changedArcs();
 		String focused = Ui.focusedIn(dates);
 		dates.removeAll();
 		final List<JSONObject> all = tables.getReading().list("dates");
@@ -577,12 +588,57 @@ final class ColumnsPage extends JPanel {
 		}
 		limits.removeAll();
 		JPanel two = Ui.panel(new GridLayout(1, 2, 24, 0));
-		two.add(limit(tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3", "limitLinks"));
+		String parents = tables.getSettings().getParents() == LearnSettings.FEWEST_PARENTS ? "limitParents2" : "limitParents3";
+		two.add(tables.getSettings().isMostCommon() ? limit(parents, "limitLinks") : limit(parents, "limitLinks", "limitNoMost"));
 		two.add(limit("limitSelf", "limitSupport"));
 		limits.add(Ui.card(false, Ui.text(say.get("limitsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(8), two));
 		dates.revalidate();
 		limits.revalidate();
 		refocus(dates, focused);
+	}
+
+	/** What the user changed on the page Review for the next run, each with a way back. */
+	private void changedArcs() {
+		String focused = Ui.focusedIn(arcs);
+		arcs.removeAll();
+		if (!tables.arcs().isEmpty()) {
+			List<JComponent> parts = new ArrayList<JComponent>();
+			parts.add(Ui.text(say.get("arcsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()));
+			parts.add(Ui.gap(2));
+			JLabel from = Ui.flowing(Ui.escape(say.get("arcsLine")), Font.PLAIN, Ui.SMALL, Ui.palette().mutedText());
+			from.setName("arcsLine");
+			parts.add(from);
+			int i = 0;
+			for (final JSONObject arc : tables.arcs()) {
+				String text = words.arc(arc, rows), waits = words.hindered(arc, tables);
+				JLabel line = Ui.flowing(Ui.escape(text), Font.PLAIN, Ui.BODY, waits == null ? Ui.palette().text() : Ui.palette().mutedText());
+				line.setName("arc" + i);
+				JButton undo = act(Ui.link(say.get("arcUndo")), "undoArc" + i++, new Runnable() {
+					public void run() {
+						tables.forget(arc);
+					}
+				});
+				undo.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4)); // in line with the text beside it
+				undo.setEnabled(!tables.isBusy());
+				undo.getAccessibleContext().setAccessibleName(say.get("arcUndo") + ": " + text);
+				JPanel right = Ui.panel(new BorderLayout()), row = Ui.panel(new BorderLayout(10, 0));
+				right.add(undo, BorderLayout.NORTH);
+				row.add(line);
+				row.add(right, BorderLayout.EAST);
+				parts.add(Ui.gap(6));
+				parts.add(row);
+				if (waits != null) {
+					JLabel why = Ui.flowing(Ui.escape(say.format("arcWaits", waits)), Font.PLAIN, Ui.SMALL, Ui.palette().warning());
+					why.setName("arcWaits" + (i - 1));
+					parts.add(Ui.gap(2));
+					parts.add(why);
+				}
+			}
+			arcs.add(Ui.gap(12), BorderLayout.NORTH);
+			arcs.add(Ui.card(false, parts.toArray(new JComponent[0])));
+		}
+		arcs.revalidate();
+		refocus(arcs, focused);
 	}
 
 	private JPanel limit(String... keys) {
@@ -632,9 +688,14 @@ final class ColumnsPage extends JPanel {
 				parts.add(bars(c));
 				parts.add(Ui.gap(6));
 			}
-			String note = words.note(c), merged = words.merged(c);
+			String note = note(c), merged = words.merged(c);
 			if (note != null) {
 				parts.add(text("note", Ui.escape(note), p.mutedText()));
+				parts.add(Ui.gap(8));
+			}
+			String explains = words.explains(c);
+			if (explains != null) {
+				parts.add(text("explains", Ui.escape(explains), p.mutedText()));
 				parts.add(Ui.gap(8));
 			}
 			if (merged != null) {

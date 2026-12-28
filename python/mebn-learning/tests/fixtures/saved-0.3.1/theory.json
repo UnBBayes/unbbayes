@@ -1,0 +1,164 @@
+{
+  "format": "mebn-learning-theory/1",
+  "min_support": 20,
+  "schema": {
+    "types": [
+      "Town",
+      "House"
+    ],
+    "fks": [
+      {
+        "name": "House.town",
+        "src": "House",
+        "dst": "Town"
+      }
+    ],
+    "attrs": [
+      {
+        "name": "Town.Style",
+        "etype": "Town",
+        "r": 3
+      },
+      {
+        "name": "House.Paint",
+        "etype": "House",
+        "r": 3
+      }
+    ],
+    "subs": {},
+    "order": [
+      "House.Paint",
+      "Town.Style"
+    ]
+  },
+  "subclass_shares": {},
+  "families": {
+    "House.Paint": {
+      "entity_type": "House",
+      "states": 3,
+      "arcs": [],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.3164362519201229,
+            0.3509984639016897,
+            0.3325652841781874
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 433,
+            "probabilities": [
+              0.3164362519201229,
+              0.3509984639016897,
+              0.3325652841781874
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": 0.0,
+      "local_distribution": "table"
+    },
+    "Town.Style": {
+      "entity_type": "Town",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "House.town",
+              "fwd": false
+            }
+          ],
+          "attr": "House.Paint",
+          "description": "House.Paint via ~House.town",
+          "probability": 0.9996567209867816,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "House.town",
+                "fwd": false
+              }
+            ],
+            "attr": "House.Paint",
+            "agg": [
+              "ANY",
+              0
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9828545079734182,
+        "table": [
+          [
+            0.006802721088435374,
+            0.7006802721088435,
+            0.2925170068027211
+          ],
+          [
+            0.48370927318295737,
+            0.30325814536340856,
+            0.21303258145363407
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "no House.Paint via ~House.town = 0",
+            "cases": 24,
+            "probabilities": [
+              0.006802721088435374,
+              0.7006802721088435,
+              0.2925170068027211
+            ],
+            "low": false
+          },
+          {
+            "label": "some House.Paint via ~House.town = 0",
+            "cases": 66,
+            "probabilities": [
+              0.48370927318295737,
+              0.30325814536340856,
+              0.21303258145363407
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "House.Paint",
+            "path": [
+              {
+                "fk": "House.town",
+                "fwd": false
+              }
+            ],
+            "min": 3,
+            "max": 11,
+            "mean": 4.811111111111111
+          }
+        ]
+      },
+      "log_evidence": -94.31561188317849,
+      "local_distribution": "table"
+    }
+  },
+  "aggregators": [
+    "ANY",
+    "VALUE"
+  ]
+}

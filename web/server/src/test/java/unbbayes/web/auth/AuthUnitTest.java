@@ -82,9 +82,26 @@ class AuthUnitTest {
 		set.validate();
 		assertEquals(java.util.Optional.of("https://uni.example/privacy#web"), set.privacyNotice());
 		assertEquals(java.util.Optional.empty(), good(setting + "https://uni.example/privacy", "unbbayes.web.auth.mode=off").privacyNotice());
-		for (String wrong : new String[] { "/privacy", "http://uni.example/privacy", "javascript:alert(1)", "uni.example/privacy", "https:///x y" }) {
+		// the public copy's own page (#3830)
+		good(setting + "/privacy").validate();
+		assertEquals(java.util.Optional.of("/privacy"), good(setting + "/privacy").privacyNotice());
+		for (String wrong : new String[] { "/other", "http://uni.example/privacy", "javascript:alert(1)", "uni.example/privacy", "https:///x y" }) {
 			IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> good(setting + wrong).validate(), wrong);
 			assertTrue(refusal.getMessage().contains("privacy-notice"), refusal.getMessage());
+		}
+	}
+
+	/** The same for the terms of use (#3863), which don't need a notice. */
+	@Test
+	void theTermsOfUseAreTheOperatorsOwnAddress() {
+		String setting = "unbbayes.web.auth.terms-of-use=";
+		assertEquals(java.util.Optional.empty(), good(setting + " ").termsOfUse());
+		assertEquals(java.util.Optional.of("https://uni.example/terms"), good(setting + "https://uni.example/terms").termsOfUse());
+		assertEquals(java.util.Optional.empty(), good(setting + "/terms", "unbbayes.web.auth.mode=off").termsOfUse());
+		good(setting + "/terms").validate();
+		for (String wrong : new String[] { "/privacy", "http://uni.example/terms", "javascript:alert(1)" }) {
+			IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> good(setting + wrong).validate(), wrong);
+			assertTrue(refusal.getMessage().contains("terms-of-use"), refusal.getMessage());
 		}
 	}
 

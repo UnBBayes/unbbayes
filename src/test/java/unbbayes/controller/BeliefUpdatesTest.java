@@ -397,6 +397,24 @@ public class BeliefUpdatesTest {
 		assertFirstStates(.055, .0648, .1103, .45);
 	}
 
+	/** The beliefs before evidence are a copy: no update and no caller writes to it (#2999). */
+	@Test
+	public void theBeliefsBeforeEvidenceStay() throws Exception {
+		Map<String, float[]> before = new LinkedHashMap<String, float[]>();
+		net.getNodesCopy().forEach(node -> before.put(node.getName(), updates.getBeliefs(node(node.getName()))));
+		Observation[] kinds = { Observation.is(1), Observation.isNot(1), Observation.uncertain(.2f, .9f), null };
+		for (Observation kind : kinds) {
+			observe("D", kind);
+			observe("L", Observation.is(0));
+			waitUntilOver();
+			for (Map.Entry<String, float[]> each : before.entrySet()) {
+				updates.getBeliefsBeforeEvidence(node(each.getKey()))[0] = 7;
+				assertArrayEquals(each.getKey(), each.getValue(), updates.getBeliefsBeforeEvidence(node(each.getKey())), 0);
+			}
+		}
+		assertEquals(1, updates.getBeliefs(node("L"))[0], TOLERANCE);
+	}
+
 	/** A refusal must not make the uncertain evidence of another node stop counting (review of #3673; engine: #3686). */
 	@Test
 	public void aRefusalKeepsTheUncertainEvidenceOfOtherNodes() throws Exception {

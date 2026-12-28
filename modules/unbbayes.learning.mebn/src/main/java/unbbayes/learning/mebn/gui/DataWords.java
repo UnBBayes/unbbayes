@@ -23,6 +23,11 @@ final class DataWords {
 		this.locale = locale;
 	}
 
+	/** @return the words of <i>Compare</i> about a run */
+	CompareWords compare(CompareResults results, String source) {
+		return new CompareWords(words, locale, results, source);
+	}
+
 	String get(String key) {
 		return words.getString(key);
 	}
@@ -53,6 +58,12 @@ final class DataWords {
 		return s.toString();
 	}
 
+	/** @return which table the program reads now */
+	String reading(TablesCheck tables) {
+		JSONObject at = tables.getProgress();
+		return at == null ? get("readingTables") : format("readingTable", at.optString("table"), at.optInt("number"), at.optInt("of"));
+	}
+
 	/** @return for example <i>6 tables, 2,462 rows</i> */
 	String size(TablesCheck.Reading reading) {
 		int rows = 0;
@@ -61,6 +72,11 @@ final class DataWords {
 			rows += t.getInt("rows");
 		}
 		return format("tablesAndRows", format("tablesOf", tables.size()), rows(rows));
+	}
+
+	/** @return a path of links in words, as the page Review says it: <i>by ReportedObject, then Location</i> */
+	String path(List<String> links) {
+		return ReviewWords.path(words, locale, links);
 	}
 
 	// ---- problems

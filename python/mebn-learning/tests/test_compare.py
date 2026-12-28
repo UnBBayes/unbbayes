@@ -520,3 +520,11 @@ def test_a_dropped_parent_shows_in_the_query_with_the_averaged_row_as_the_learne
     q = json.loads((folder / "report.json").read_text())["queries"]["q001"]
     assert q["learned"]["marginals"] == pytest.approx(row, abs=1e-6)
     assert q["max_abs_difference"] > 1e-3
+
+
+def test_a_mapping_that_names_no_attributes_is_refused(base, tmp_path):
+    """Else the report would say of every arc that it can't be learned (#3024)."""
+    data, theory = base
+    folder = make_run(tmp_path / "run", data, theory, theory, mapping_edit=lambda m: m.pop("attributes"))
+    with pytest.raises(compare.InputError, match=r"mapping\.json: it has no 'attributes'"):
+        compare.read_run(folder)

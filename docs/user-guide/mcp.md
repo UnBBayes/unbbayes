@@ -2,7 +2,7 @@
 
 The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
 **38 tools** to open, build, edit, save and query Bayesian networks and influence diagrams, and from 1.4.0
-three more to [learn them from data](#learning-from-data). Every
+`set_distribution` for [numbers](numeric-nodes.md) and three more to [learn from data](#learning-from-data). Every
 probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
 the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
 connecting each client is on the [install page](../developer/mcp-server.md).
@@ -60,6 +60,7 @@ A new node starts with a uniform table, and every result flags tables still at t
 | `suggest_cpt` | checks a proposed table **without** writing it, so the assistant can show you numbers before using them |
 | `set_cpt_noisy_or` | fills a two-state node's table from one number per cause and a leak |
 | `set_cpt_from_counts` | builds a table from counts, for example the result of a SQL `GROUP BY`, with a prior weight |
+| `set_distribution` (from 1.4.0) | makes a node a [number](numeric-nodes.md), such as a temperature, or calculates a node's table from the numbers above it |
 
 Example: *"Cough is caused by bronchitis (80%) and happens 10% of the time without it."*
 `set_cpt_noisy_or` `{"node": "Cough", "state": "yes", "causes": [{"parent": "B", "state": "yes", "probability": 0.8}], "leak": 0.1}`:
@@ -75,7 +76,7 @@ a proposal first.
 |---|---|
 | `compile` | compiles the network into a junction tree (queries do it when needed) |
 | `junction_tree` | the compilation log, with cliques and separators |
-| `set_evidence`, `clear_evidence` | enters or removes findings (hard or soft evidence) |
+| `set_evidence`, `clear_evidence` | enters or removes findings (hard or soft evidence; for a number, a value or a range) |
 | `query` | exact posterior probabilities of the nodes you ask about, given the evidence |
 | `query_scenarios` | one query per scenario, each on its own, like the desktop's CSV scenarios |
 | `evidence_impact` | explains why a probability moved: how much each finding contributes |

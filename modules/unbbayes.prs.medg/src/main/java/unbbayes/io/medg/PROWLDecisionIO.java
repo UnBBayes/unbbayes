@@ -263,6 +263,8 @@ public class PROWLDecisionIO extends PrOwlIO implements IPROWLDecisionModelUser 
 							+ individualTwo.getBrowserText());
 				}
 
+				readNumberMark(individualOne, domainResidentNode);
+
 				/* -> hasPossibleValues */
 				{
 					CategoricalStateEntity state = null;

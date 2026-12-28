@@ -130,6 +130,13 @@ public final class NumericEdit extends AbstractUndoableEdit {
 				before.add(new Content((ProbabilisticNode) node));
 			}
 		}
+		// a child with a table of its own is resized with the bins above it, if the table is the same for all of them
+		for (Node node : network.getNodes()) {
+			if (node instanceof ProbabilisticNode && !present.containsKey(node) && NumericTables.hasUsualTable(node)
+					&& node.getParents().stream().anyMatch(present::containsKey)) {
+				before.add(new Content((ProbabilisticNode) node));
+			}
+		}
 		for (ProbabilisticNode node : parts.keySet()) {
 			if (!present.containsKey(node)) {
 				throw new NumericModelException(node.getName() + ": it isn't in this network.");
