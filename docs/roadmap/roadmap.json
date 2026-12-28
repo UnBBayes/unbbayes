@@ -91,12 +91,6 @@
       "column": "Now"
     },
     {
-      "id": "mebn-1.26.0",
-      "project": "mebn",
-      "name": "MEBN 1.26.0 · Numeric nodes",
-      "column": "Now"
-    },
-    {
       "id": "mebn-2.0.0",
       "project": "mebn",
       "name": "MEBN 2.0 · The new MEBN editor",
@@ -246,6 +240,13 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "mebn-1.26.0",
+      "project": "mebn",
+      "name": "MEBN 1.26.0 · Numeric nodes",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "core-netica",
