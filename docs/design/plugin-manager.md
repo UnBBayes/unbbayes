@@ -47,7 +47,7 @@ A student, a teacher or a researcher who wants one more kind of model, or who ju
 | Something wasn't updated, installed or removed | Orange: which plug-ins, and why | **Try again**, or **Don't update** after a restart |
 | No internet, or the list can't be read | Grey: see [No internet](#no-internet) | **Try again** |
 | There are updates | Blue: how many, their names, and *You restart UnBBayes when you are ready.* | **Update all (4)** |
-| None of these | No box. The foot says *Everything is up to date* | |
+| None of these | No box. The foot says *Everything is up to date*, or *1 newer version isn't installed. See its row.* when a row has a newer version that *Update all* leaves out or that needs a newer UnBBayes | |
 
 **Need your attention** comes below the box, with a card for each plug-in that is installed and not in use. The heading has no number. A card says what the plug-in does, why it isn't in use and what can be done.
 **Details** opens its page.
@@ -124,6 +124,8 @@ and *Good to know* says that **uv** has to be there first.
 
 **Nothing changes its place while the window is open.** After a click, the row says what happens to the plug-in, and the box on top changes. A plug-in from *Need your attention* that was updated keeps its place too, without the orange.
 
+**Install** and **Replace** ask the same question as an update when a newer version that they bring [would stop another plug-in](#an-update-that-would-stop-another-plug-in).
+
 **Install.** The row changes to *Downloading, 3 of 8 MB* with a bar. The file is checked, and then the plug-in waits for the restart. When it needs a
 plug-in that isn't there, that one is installed too, and the row says so before the click: *Also installs Learning.*
 
@@ -179,6 +181,7 @@ UnBBayes looks for a set of versions in which every installed plug-in works, and
 - **Before the click,** the row says *2.1.0 would stop MEDG.* **Update all** leaves this one out, and its number doesn't count it.
 - **After a click on *Update*,** one question: *Update Learning and stop MEDG?* with *MEDG 2.0.0 doesn't work with Learning 2.1.0. It stops working until there is a new version of it. Your models don't change.*
   The buttons are **Update Learning** and **Cancel**, and the focus is on *Cancel*.
+- **Two plug-ins or more:** the row says *2.1.0 would stop MEDG and 1 more.* The question is *Update Learning and stop 2 plug-ins?*, and its text has all their names: *MEDG 2.0.0 and Multiply sectioned networks 1.4.0 don't work with Learning 2.1.0. They stop working until there are new versions of them.*
 - **When UnBBayes couldn't try every combination,** it doesn't say more than it knows: *2.1.0 may stop MEDG.* and *Update Learning? MEDG may stop working.* If it found no way at all: *UnBBayes found no versions that work together. It couldn't try all of them.*
 
 ### UnBBayes 4 beside 5
@@ -276,15 +279,24 @@ The box on top says why, the buttons that change plug-ins are off, and everythin
 
 | When | The box says | Buttons |
 |---|---|---|
-| Another UnBBayes was open before this one | *Another UnBBayes is open. Close it to change plug-ins here.* | None. The box goes away by itself when the other one is closed |
+| Another UnBBayes that is open has shown this window first | *Another UnBBayes is open. Close it to change plug-ins here.* | None. The box goes away by itself when the other one is closed |
 | The last start couldn't finish or take back its changes, so a plug-in can be missing | *Restart UnBBayes first. The last start couldn't finish its changes. MEBN may be missing until then.* It doesn't say *Try again*, because downloading again doesn't help | **Restart UnBBayes** |
-| What the last start wrote down can't be read | *The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted.* | **Put them aside and restart** |
+| The same after one more restart | *UnBBayes still can't finish its changes. A file in this folder is in use:* and the path as a link. *Close the program that uses it, or restart the computer. MEBN may be missing until then.* | **Restart UnBBayes** |
+| What the last start wrote down can't be read | *The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted. A plug-in may be missing until then.* | **Put them aside and restart** |
+| UnBBayes can't write in the folder | *UnBBayes can't write in its plug-ins folder:* and the path as a link. *Check that you may change files there.* | **Try again** |
 | The folder is on a disk where UnBBayes can't tell whether another one is open, such as some network folders | *UnBBayes can't change plug-ins in this folder, because it can't tell whether another UnBBayes uses it:* and the path as a link | None |
 
-**The UnBBayes that was open first** can change plug-ins as always, but the restart has to wait: **Restart UnBBayes** is off, and the strip says *Close the other UnBBayes first.*
+**The UnBBayes that showed the window first** can change plug-ins as always, whichever of them was opened first. Its restart has to wait: **Restart UnBBayes** is off, and the strip says *Close the other UnBBayes first.*
 The changes are made when the last one is closed and UnBBayes is started again.
 
-**Put them aside and restart** moves what waited to `~/.unbbayes/kept/not-changed`, brings back the old copy of a plug-in whose exchange had begun, and asks about unsaved work before it restarts.
+**Put them aside and restart** asks about unsaved work, moves what waited to `~/.unbbayes/kept/not-changed`, and restarts. Which changes had begun stands only in the file that can't be read, so UnBBayes doesn't guess:
+
+- If no copy of a plug-in is left, its newest old copy comes back. Nothing else is moved back.
+- A plug-in that was just removed can come back this way. It can be removed again.
+- What doesn't work then is under *Need your attention*.
+
+**The message at the start tells it too,** when the window doesn't open by itself, because a plug-in can be missing and somebody whose model doesn't open won't look here. For *Restart UnBBayes first* and for the changes that can't be read, it has the sentences and the button of the box.
+Like every start message, it comes together with other problems in one window.
 
 ### No internet
 
@@ -295,7 +307,7 @@ The names, the texts, the small pictures and the first screenshot of each plug-i
 
 - **On top of both lists,** the box says *UnBBayes can't reach the internet. The plug-ins you have keep working.* with **Try again**.
 - **On a page,** one line stands where the screenshots would be: *The pictures need the internet.*, or *The other pictures need the internet.* A plug-in without screenshots says nothing about them.
-- **Try again checks the whole connection, wherever it stands.** When the internet is back, the versions, the sizes, *Install*, *Update* and the screenshots come back together.
+- **Try again checks the whole connection, wherever it stands.** Its tooltip is *Check the connection again*, also beside *The pictures need the internet.* When the internet is back, the versions, the sizes, *Install*, *Update* and the screenshots come back together.
 - **Off, with *Needs the internet* below or as a tooltip:** *Install*, *Update*, and the links that open the browser, such as **Open the tutorial**, **Open the page to try it** and **All changes**. The links are grey then.
 - The version, the size and what a plug-in needs come from the published list. For one that isn't installed they are left out until the list can be read.
 
@@ -312,13 +324,13 @@ Not every failure is the internet:
 | State | What is seen |
 |---|---|
 | Loading | *Installed* is there at once. The foot says *Checking for updates…* The box and the *Update* buttons appear when the check ends. If the pointer or the focus is in the list then, the list keeps its place under it |
-| Everything is up to date | No box. The foot says *Everything is up to date* |
+| Everything is up to date | No box. The foot says *Everything is up to date*. It never says so while a row has a newer version |
 | Looking for versions that work together takes longer than half a second | The row says *Checking which versions work together…* The window doesn't stop meanwhile |
 | Nothing left to add | *More plug-ins* says *You have every plug-in.* |
 | Search finds nothing in either view | *No plug-in matches “{0}”.* and **Clear search** |
 | The connection breaks during a download | *The download stopped.* is the reason in the box, with **Try again** |
 | The folder can't be written, or the disk is full | *UnBBayes couldn't save the plug-in in {0}.* and the reason in one sentence. The old version stays |
-| A change that waited no longer can: its download isn't ready, or a later change stops it | It counts as *not updated*, in the box and in the row: *The download isn't ready.* with **Try again**, or *Learning 2.1.0 would stop it.* Nothing is left out in silence |
+| A change that waited no longer can: its download isn't ready, a later change stops it, or another version of UnBBayes was started | It counts as *not updated*, in the box and in the row: *The download isn't ready.* with **Try again**, *Learning 2.1.0 would stop it.*, or *It needs UnBBayes 5.1, and this is 5.0.* Nothing is left out in silence |
 | Closing during a download | The same as **Cancel**: what is ready stays, the rest isn't installed |
 
 ## Text at 200%
@@ -457,12 +469,15 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Reason | The download stopped. | O download parou. |
 | Reason | The download isn't ready. | O download não está pronto. |
 | Reason | UnBBayes couldn't save the plug-in in {0}. | O UnBBayes não conseguiu salvar o plug-in em {0}. |
+| Reason | It needs UnBBayes {0}, and this is {1}. | Ele precisa do UnBBayes {0}, e este é o {1}. |
 | Reason | {0} would stop it. ({0} with its version) | {0} faria com que ele parasse de funcionar. |
 | Box, after the restart | A file was in use, so you still have {0}. UnBBayes tries again at the next start. | Um arquivo estava em uso, por isso você continua com a {0}. O UnBBayes tenta de novo quando for aberto. |
 | Box, after the restart | The other {0} changes are made. | As outras {0} mudanças foram feitas. |
 | Box | Another UnBBayes is open. Close it to change plug-ins here. | Há outro UnBBayes aberto. Feche-o para alterar plug-ins aqui. |
 | Box | Restart UnBBayes first. The last start couldn't finish its changes. {0} may be missing until then. | Reinicie o UnBBayes antes. A última abertura não conseguiu terminar as mudanças. {0} pode faltar até lá. |
-| Box | The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted. · Put them aside and restart | Não é possível ler as mudanças que esperavam. O UnBBayes pode deixá-las de lado e abrir de novo sem elas. Nada é apagado. · Deixar de lado e reiniciar |
+| Box | The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted. A plug-in may be missing until then. · Put them aside and restart | Não é possível ler as mudanças que esperavam. O UnBBayes pode deixá-las de lado e abrir de novo sem elas. Nada é apagado. Um plug-in pode faltar até lá. · Deixar de lado e reiniciar |
+| Box | UnBBayes still can't finish its changes. A file in this folder is in use: {0}. Close the program that uses it, or restart the computer. {1} may be missing until then. | O UnBBayes ainda não conseguiu terminar as mudanças. Um arquivo desta pasta está em uso: {0}. Feche o programa que o usa, ou reinicie o computador. {1} pode faltar até lá. |
+| Box | UnBBayes can't write in its plug-ins folder: {0}. Check that you may change files there. | O UnBBayes não consegue gravar na pasta de plug-ins: {0}. Verifique se você pode alterar arquivos nela. |
 | Box | UnBBayes can't change plug-ins in this folder, because it can't tell whether another UnBBayes uses it: {0} | O UnBBayes não pode alterar plug-ins nesta pasta, porque não consegue saber se outro UnBBayes a usa: {0} |
 | Card | Not in use, because it was made for UnBBayes 4. A version for UnBBayes 5 is ready. | Não está em uso, porque foi feito para o UnBBayes 4. Há uma versão para o UnBBayes 5. |
 | Card | Not in use, because it was made for UnBBayes 4. You can leave it here or remove it. | Não está em uso, porque foi feito para o UnBBayes 4. Você pode deixá-lo aqui ou removê-lo. |
@@ -473,6 +488,8 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Row | {0} would stop {1}. · {0} may stop {1}. | A {0} faria {1} parar de funcionar. · A {0} pode fazer {1} parar de funcionar. |
 | Row | Checking which versions work together… | Verificando quais versões funcionam juntas… |
 | Stopping another | Update {0} and stop {1}? · {1} {2} doesn't work with {0} {3}. It stops working until there is a new version of it. Your models don't change. · Update {0} | Atualizar {0} e parar {1}? · {1} {2} não funciona com {0} {3}. Ele para de funcionar até haver uma versão nova. Seus modelos não mudam. · Atualizar {0} |
+| Stopping two or more, row | {0} would stop {1} and {2} more. | A {0} faria {1} e mais {2} pararem de funcionar. |
+| Stopping two or more | Update {0} and stop {1} plug-ins? · {2} don't work with {0} {3}. They stop working until there are new versions of them. Your models don't change. | Atualizar {0} e parar {1} plug-ins? · {2} não funcionam com {0} {3}. Eles param de funcionar até haver versões novas. Seus modelos não mudam. |
 | Stopping another | Update {0}? · {1} may stop working. | Atualizar {0}? · {1} pode parar de funcionar. |
 | Stopping another | UnBBayes found no versions that work together. It couldn't try all of them. | O UnBBayes não encontrou versões que funcionem juntas. Não foi possível testar todas. |
 | Remove | {0} comes with UnBBayes, so it stays, but it stops working. | {0} vem com o UnBBayes, por isso fica, mas para de funcionar. |
@@ -494,6 +511,8 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Page, added by hand | This plug-in isn't one of ours, so there is no description. Remove keeps its folder in another place, so no file is lost. | Este plug-in não é um dos nossos, por isso não há descrição. Remover guarda a pasta em outro lugar, e nenhum arquivo se perde. |
 | Pictures | Loading the picture… · The pictures need the internet. · The other pictures need the internet. | Carregando a imagem… · As imagens precisam da internet. · As outras imagens precisam da internet. |
 | No internet | Needs the internet | Precisa da internet |
+| Tooltip of Try again | Check the connection again | Verificar a conexão de novo |
+| Foot | {0} newer versions aren't installed. See their rows. | {0} versões mais novas não estão instaladas. Veja as linhas delas. |
 | More plug-ins | Those marked Experimental can still change, and some parts may not work. | Os marcados como Experimental ainda podem mudar, e algumas partes podem não funcionar. |
 | Message | no newer version is known | nenhuma versão nova conhecida |
 | Buttons | Undo · Restart UnBBayes · Quit UnBBayes · Later | Desfazer · Reiniciar o UnBBayes · Sair do UnBBayes · Depois |
@@ -539,7 +558,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Message | {0} plug-ins need your attention | {0} plug-ins precisam de atenção |
 | Message | {0} changes couldn't be made | {0} mudanças não puderam ser feitas |
 
-Counts of one have words of their own, for example *1 plug-in was changed.* / *1 plug-in foi alterado.*
+Counts of one have words of their own, for example *1 plug-in was changed.* / *1 plug-in foi alterado.* and *1 newer version isn't installed. See its row.* / *1 versão mais nova não está instalada. Veja a linha dela.*
 
 ## For whoever builds it
 
