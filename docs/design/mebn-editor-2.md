@@ -204,7 +204,10 @@ LPD 2 ([design note](lpd2.md), [#2597](https://github.com/UnBBayes/unbbayes/issu
 
 The column beside the script has two tabs, and the title line says which language the script uses.
 
-- **Insert** follows the language: LPD 2's `count`, `any`, `case` and `noisy_or` ([#3362](https://github.com/UnBBayes/unbbayes/issues/3362)) replace today's list.
+- **Insert** follows the language that the script's first word says, also while it is typed. In LPD 2 it has the parents with their arguments, a row
+  of the node's states or the distributions that fit its number, `case`, `->` (one more condition of a `case`), `any`, `all`, `count`, `let` and the
+  functions. It offers only what *Check* accepts, so `noisy_or` comes with [#3362](https://github.com/UnBBayes/unbbayes/issues/3362). A node
+  without parents has no conditions, in both languages.
 - **Check** lists every problem with its line and its fix, not only the first. A click goes to the line.
 - **How it is calculated** ([#3363](https://github.com/UnBBayes/unbbayes/issues/3363)) says in one sentence what the compile report calls its route:
 
@@ -222,7 +225,9 @@ The column beside the script has two tabs, and the title line says which languag
 
 - **After a question,** the report's warnings are with the others in Beliefs, under *3 warnings while building this network*: an `all` that was true because there was nothing to check, and each entity that was left out because a parent isn't in the network, with
   that parent's name. Each has a link to its line of the script.
-- **A new table starts in the new language,** with its marker in the first line, once MEBN has it. A table that exists keeps its language until it is translated.
+- **A new table starts in the new language,** with its marker in the first line. A table that exists keeps its language until it is translated.
+  The marker alone counts as no script, so closing the table asks nothing and the file gets nothing. A node with a plug-in's compiler, or with
+  the option that limits its parents, starts empty as before, because LPD 2 can't be used there.
 
 **Translate to LPD 2…** ([#3164](https://github.com/UnBBayes/unbbayes/issues/3164)) is in the title line of an old script. It changes nothing by itself:
 

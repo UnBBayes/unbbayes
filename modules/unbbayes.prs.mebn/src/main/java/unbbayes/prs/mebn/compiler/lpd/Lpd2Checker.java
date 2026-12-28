@@ -214,7 +214,8 @@ public final class Lpd2Checker {
 	private static final int LISTED = 10;
 	/** how far from 1 the numbers of a row may add up */
 	static final double TOLERANCE = 1e-6 + 1e-12;
-	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
+	private static final List<String> FUNCTIONS = Collections.unmodifiableList(
+			Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit"));
 	/** the named distributions, with their arguments */
 	static final Map<String, List<String>> FAMILIES = new HashMap<String, List<String>>();
 	static {
@@ -328,6 +329,16 @@ public final class Lpd2Checker {
 				error(Code.OUT_OF_RANGE, refusal.at, "CoreRefuses", refusal.message());
 			}
 		}
+	}
+
+	/** @return the functions that give a number, in the order in which an editor offers them */
+	public static List<String> getFunctions() {
+		return FUNCTIONS;
+	}
+
+	/** @return the names of the distributions, such as {@code normal} */
+	public static Set<String> getDistributions() {
+		return Collections.unmodifiableSet(FAMILIES.keySet());
 	}
 
 	/** @return whether it is {@code inf} or {@code -inf}, which only a limit of {@code truncate} can be */
