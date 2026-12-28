@@ -66,6 +66,9 @@ public final class SoftEvidenceFit {
 		/** The largest miss in this round, and the state that had it. */
 		private double worst;
 		private int worstState;
+		/** The same of the round before. */
+		private double worstBefore;
+		private int worstStateBefore;
 
 		private Target(TreeVariable node, double[] given) {
 			this.node = node;
@@ -209,6 +212,8 @@ public final class SoftEvidenceFit {
 		while (!(lastMiss <= EXACT)) {
 			rounds++;
 			for (Target target : targets) {
+				target.worstBefore = target.worst;
+				target.worstStateBefore = target.worstState;
 				target.worst = 0;
 			}
 			for (Target target : targets) {
@@ -267,13 +272,17 @@ public final class SoftEvidenceFit {
 
 	/**
 	 * The last node that was set is always on its numbers, so the message names every node that was off at any time in the last
-	 * round. One that always fitted isn't named.
+	 * round. One that always fitted isn't named. If the tables ran down to 0 in the middle of a round, not every node was measured
+	 * in it, so the round before counts too.
 	 */
 	private NewProbabilitiesException refused(boolean withOthers) {
+		boolean isCut = Double.isNaN(lastMiss);
 		List<NewProbabilitiesException.Number> off = new ArrayList<NewProbabilitiesException.Number>();
 		for (Target target : targets) {
 			if (!(target.worst <= CLOSE)) {
 				off.add(target.number(target.worstState));
+			} else if (isCut && !(target.worstBefore <= CLOSE)) {
+				off.add(target.number(target.worstStateBefore));
 			}
 		}
 		return NewProbabilitiesException.noFit(off, withOthers);

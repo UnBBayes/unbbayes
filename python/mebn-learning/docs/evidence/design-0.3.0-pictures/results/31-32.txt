@@ -1,0 +1,5 @@
+all: 33568 rows
+the first 1100 machines: 9308 rows, 1100 + 6085 + 2123; 0 linked readings missing
+the first 6500 readings: 9957 rows, 1174 + 6500 + 2283; 1 linked readings missing
+m3, d3 and m7, d2: 6 rows, 2 + 2 + 2; 10 linked readings missing
+the machines m3 and m7: 22 rows, 2 + 12 + 8; 0 linked readings missing

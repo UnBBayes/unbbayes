@@ -139,10 +139,11 @@ public final class Lpd2Parser {
 		T read() throws Bail;
 	}
 
-	private static final String MARKER = "lpd2";
+	/** The first word of every script in LPD 2. */
+	public static final String MARKER = "lpd2";
 	/** The words that need back-quotes to be a name. The aggregates that give a value are not among them. */
-	private static final Set<String> KEYWORDS = new HashSet<String>(Arrays.asList("let", "case", "else", "normalize", "rest", "noisy_or",
-			"noisy_max", "for", "where", "in", "bins", "any", "all", "and", "or", "not", "true", "false", "parent_count"));
+	private static final Set<String> KEYWORDS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("let", "case", "else", "normalize", "rest", "noisy_or",
+			"noisy_max", "for", "where", "in", "bins", "any", "all", "and", "or", "not", "true", "false", "parent_count")));
 	private static final String[] TWO_CHARACTERS = { "->", "..", "!=", "<=", ">=" };
 
 	private final String source;
@@ -184,6 +185,11 @@ public final class Lpd2Parser {
 			}
 		});
 		return new Result(parser.errors.isEmpty() ? tree : null, parser.errors);
+	}
+
+	/** @return the words that need back-quotes to be a name, such as {@code case}; an editor gives them a colour. The marker isn't one */
+	public static Set<String> getKeywords() {
+		return KEYWORDS;
 	}
 
 	/** @return whether the name can be written without back-quotes */

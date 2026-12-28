@@ -172,7 +172,9 @@ class UsageTest(unittest.TestCase):
         self.assertIn("--type app-image", text)
         self.assertIn("jdks.txt", text)  # the runtime comes from the pinned Temurin
         self.assertNotIn("--type msi", text)
-        self.assertNotIn("--type dmg", text)
+        # the Mac's disk image is no installer: it holds the same app, and never comes from a local try (#3903)
+        self.assertEqual(text.count("--type dmg"), 1)
+        self.assertIn('[ "${GITHUB_ACTIONS:-}" = true ]', text)
 
 
 class ReadmeTest(unittest.TestCase):
