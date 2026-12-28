@@ -167,9 +167,14 @@ larger box would touch another keeps its old size. *View › Names on nodes* has
 **The selected node's arcs are blue,** in *Model* and in *Beliefs*. With several nodes selected, the arcs of all of them are. Only the screen shows it: printed pages and saved
 pictures keep the arcs' own colours, and nothing in the network changes.
 
-**An arc under the mouse** gets 1 px thicker and keeps its colour. Blue already means *an arc of the selected node*.
+**An arc under the mouse** gets 1 px thicker and keeps its colour. It is one pixel of the screen at every zoom, because large networks open small. Blue already means *an arc of the selected node*.
 
 **The eight handles of a selected node** show only while the mouse is over that node or over a handle, and while its size is being dragged. Otherwise they cover the heads of its arrows. The outline shows that it is selected.
+
+- *Over that node* means its whole rectangle, because the corner handles of an ellipse or a diamond stand outside the shape.
+- With several nodes selected, only the one under the mouse shows its handles. Dragging one changes the size of all, as today.
+- On a touch screen, the tap that selects a node also shows its handles.
+- **A selected arc has no handles.** Today it has two, one of them on its arrow head, and by the code they do nothing when they are dragged. The arc is blue and 2 px thicker instead, so it looks different from the arcs of a selected node.
 
 **Arcs avoid nodes (5.1, or 5.0 if there is time).** Until then arcs stay straight. An arc that passes behind a node looks as if it started there. The positions in the files make this
 common, and more so in *Beliefs*, where the cards are larger:
@@ -214,9 +219,10 @@ adds up to 0.9* on the title line and in the node's panel. **Make it add up to 1
 network can be saved like this. **See beliefs** then stays on *Model*, opens this table and shows the column. Text that
 isn't a number isn't accepted: the cell goes back to what it was, and the title line says why.
 
-**When it doesn't compile because of this,** the line above the canvas says so and has a way out ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)): *Not compiled: 5 columns don't add up to 1*, with **Make them add up to 1 and compile**. The table is open already, so the line
-needs no *Show the table*, which today's window has. The button changes numbers that the user typed, so it is never the default button, and the line's tooltip says what it does: it divides each of these columns by its total, a column of zeros gets the same probability for every
+**When it doesn't compile because of this,** the line above the canvas says so and has a way out ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)): *Not compiled: 5 columns in 3 tables don't add up to 1*, with **Make them add up to 1 and compile**. With one table it is *5 columns don't add up to 1*. The table that opens is the first with a column
+that only the user can correct, or else the first with a marked column. So the line needs no *Show the table*, which today's window has. The button changes numbers that the user typed, so it is never the default button, and the line's tooltip says what it does: it divides each of these columns by its total, a column of zeros gets the same probability for every
 state, and Undo brings the numbers back. It is one step. A table with a negative number, or one that isn't a number, has no such button: *Not compiled: a table needs correcting*.
+The line goes away with the next change to a table, when the network compiles, or with Esc.
 
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/light/12-wide-table.png#only-light)
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/dark/12-wide-table.png#only-dark)
@@ -487,7 +493,10 @@ off while a setting is not valid, and the field says why.
 - **Uncertain evidence whose numbers mean something else now** ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)). One algorithm reads them as likelihoods, another as new probabilities. The same numbers would give another answer without a word.
 - **Uncertain evidence beside a state of the same node** ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)), when the new algorithm can't use the two together. The state stays.
 
-With *Update while I work* off, as with every algorithm but Core's junction tree, the evidence that stays isn't counted yet. *Beliefs* then shows its [out-of-date state](#beliefs), with *These beliefs don't count your evidence yet.* and **Update**, also when nothing was taken back.
+**The evidence that stays counts at once,** as today: if it counted before, it counts again after the network was compiled with the new algorithm, also with *Update while I work* off. It waits in two cases: with *absorption*, whose update removes the observed nodes from the network, and if it was
+waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *These beliefs don't count your evidence yet.* and **Update**, also when nothing was taken back.
+
+**Still to draw, before [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) builds them:** the line for a network that doesn't compile, together with *Make it add up to 1* on the table's title line, because only one of the two buttons compiles; and what **Update** says first with absorption, because it removes nodes.
 
 ## Where every function goes
 
@@ -742,9 +751,11 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Column 3 adds up to 0.9 · Make it add up to 1 | A coluna 3 soma 0,9 · Fazer somar 1 |
 | Not compiled: a column doesn't add up to 1 · Make it add up to 1 and compile | Rede não compilada: uma coluna não soma 1 · Fazer somar 1 e compilar |
 | Not compiled: 5 columns don't add up to 1 · Make them add up to 1 and compile | Rede não compilada: 5 colunas não somam 1 · Fazer somar 1 e compilar |
+| Not compiled: 5 columns in 3 tables don't add up to 1 | Rede não compilada: 5 colunas em 3 tabelas não somam 1 |
 | Not compiled: a table needs correcting | Rede não compilada: uma tabela precisa de correção |
 | No answer for this evidence. (tooltip: There is no probability for {0}: the algorithm has no answer for this evidence.) | Sem resposta para estas evidências. (dica: Não há probabilidade para {0}: o algoritmo não tem resposta para estas evidências.) |
 | Sampling stopped after 60 seconds, with 1,234,567 of 3,000,000 samples | A amostragem parou depois de 60 segundos. Amostras: 1.234.567 de 3.000.000 |
+| Sampling stopped early, with 20,000 of 200,000 samples (when it isn't the time limit) | A amostragem parou antes do fim. Amostras: 20.000 de 200.000 |
 | The numbers come from these samples, so they are less exact than you asked for. | Os números vêm dessas amostras e por isso são menos exatos do que você pediu. |
 | Uncertain evidence taken back | Evidência incerta retirada |
 | Tuberculosis or cancer = “no” can't be true together with what you observed. It wasn't added. | Tuberculose ou câncer = “não” contradiz o que você observou. Não foi adicionado. |
