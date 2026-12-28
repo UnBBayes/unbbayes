@@ -71,6 +71,13 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 		super.start(pn, nTrials, timeMillis);
 	}
 	
+	/** Cuts the weights to the same length as the table of samples (#4259). */
+	@Override
+	protected void keepDrawnSamples(int drawn) {
+		super.keepDrawnSamples(drawn);
+		setFullStatesSetWeight(Arrays.copyOf(getFullStatesSetWeight(), drawn));
+	}
+
 	@Override
 	/**
 	 * It does the same thing as the MC sampling, but now it calculates P(E|Par(E)) \
