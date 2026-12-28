@@ -30,16 +30,32 @@ public interface LinkGrants {
 	 * How somebody has a network that is not theirs: one holder's use of one link, or a {@link Members membership}.
 	 *
 	 * @param id     the grant's id, which its edits are logged under; a member's edits are logged under their account
-	 * @param role   what it allows
+	 * @param role   what it allows now
 	 * @param ends   when it ends by itself; null for a member, who stays until the owner removes them
 	 * @param by     the network's owner; for a caller with an account only, see {@link Owner}
 	 * @param member whether it is a membership
+	 * @param given  the role the owner gave; {@code role} is less while only the owner may edit (#3888)
 	 */
-	record Grant(String id, Role role, Instant ends, Owner by, boolean member) {
+	record Grant(String id, Role role, Instant ends, Owner by, boolean member, Role given) {
+
+		/** A grant that allows what the owner gave. */
+		Grant(String id, Role role, Instant ends, Owner by, boolean member) {
+			this(id, role, ends, by, member, role);
+		}
 
 		/** A link's grant. */
 		Grant(String id, Role role, Instant ends, Owner by) {
 			this(id, role, ends, by, false);
+		}
+
+		/** The same grant while only the owner may edit. */
+		Grant heldBack() {
+			return new Grant(id, Role.VIEWER, ends, by, member, given);
+		}
+
+		/** Whether it would allow more if the owner had not switched editing off for everybody else. */
+		public boolean isHeldBack() {
+			return role != given;
 		}
 	}
 

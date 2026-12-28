@@ -131,6 +131,11 @@ issue #525). Phase 1, the service, is tracked in #715.
     asks for one of the two. With `?deleted=true` one's own deleted networks that can still be restored come after them, each
     with `deletedAt` and `restorableUntil`; a guest gets theirs too, on `/api/networks` (#3434).
 
+    **Class mode** (#3888). `PUT /api/v1/networks/{id}/editing` with `{"onlyOwner": true}` switches editing off for everybody
+    but the owner, whatever their link or role says; `false` gives everybody back what they had. Only the owner may, in the
+    browser. Open editors are told and stay connected. It lasts until it is switched back, and the owner's list has
+    `onlyOwnerEdits: true` for such a network.
+
     **API tokens** (#1352, `unbbayes.web.auth.ApiTokens`). A signed-in person makes them at `/account/tokens`, and a script
     sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1`, and nowhere else. It acts as that person: `read` opens,
     queries and exports their networks; `write` also creates, changes and deletes them. Sharing and claiming need the
