@@ -22,6 +22,11 @@
   },
   "goodToKnow": [
     {
+      "en": "If two states differ only in upper and lower case, such as High and HIGH, one can be lost without a message when you open the file.",
+      "pt": "Se dois estados diferem só em maiúsculas e minúsculas, como High e HIGH, um deles pode se perder sem aviso quando você abre o arquivo.",
+      "upTo": "1.1.2"
+    },
+    {
       "en": "Some conditions, such as those with “for all” or “exists”, can't be saved in this format: save the model as UnBBayes File instead.",
       "pt": "Algumas condições, como as com “para todo” ou “existe”, não podem ser salvas neste formato: salve o modelo como Arquivo UnBBayes."
     }

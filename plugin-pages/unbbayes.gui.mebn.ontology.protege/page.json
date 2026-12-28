@@ -13,11 +13,11 @@
   "goodFor": {
     "en": [
       "You know the ontology editor Protégé and build a PR-OWL 2 model. Its views of classes, properties and individuals open inside UnBBayes, beside the model.",
-      "So you change the ontology and its probabilities in one window."
+      "So you change the ontology and its probabilities in one window. If UnBBayes asks how to open the file, choose UnBBayes File with PR-OWL 2.0."
     ],
     "pt": [
       "Você conhece o editor de ontologias Protégé e constrói um modelo PR-OWL 2. As vistas dele, de classes, propriedades e indivíduos, abrem dentro do UnBBayes, ao lado do modelo.",
-      "Assim você muda a ontologia e as probabilidades em uma só janela."
+      "Assim você muda a ontologia e as probabilidades em uma só janela. Se o UnBBayes perguntar como abrir o arquivo, escolha Arquivo UnBBayes com PR-OWL 2.0."
     ]
   },
   "where": {

@@ -20,6 +20,18 @@
       "Depois, carrega o que sabe sobre as reais e faz uma pergunta. O UnBBayes monta a rede para essa pergunta e calcula a resposta."
     ]
   },
+  "goodToKnow": [
+    {
+      "en": "A condition over two variables, such as a flight and a crew, also counts pairs that don't belong together.",
+      "pt": "Uma condição sobre duas variáveis, como um voo e uma tripulação, conta também pares que não pertencem um ao outro.",
+      "upTo": "1.26.0"
+    },
+    {
+      "en": "If you save an answer with observed numbers as a network, enter all of its readings again there: with only some of them, the probabilities are wrong.",
+      "pt": "Se você salvar como rede uma resposta com números observados, informe nela todas as leituras de novo: com só algumas, as probabilidades ficam erradas.",
+      "upTo": "1.26.0"
+    }
+  ],
   "where": {
     "item": {
       "en": "MEBN",
