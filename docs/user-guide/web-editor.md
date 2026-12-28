@@ -15,6 +15,11 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
+## What's new in 1.2.1
+
+- **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
+  [When a change isn't saved yet](#when-a-change-isnt-saved-yet).
+
 ## What's new in 1.2.0
 
 - **Sign in, and your networks are yours** (#1347, #1349). On a server with sign-in, a network belongs to the account that made it, and nobody
@@ -186,6 +191,17 @@ editor asks, and you can cancel and export the network first. After any other ed
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
 the desktop app. The changes after it are saved as usual.
 
+### When a change isn't saved yet
+
+Every change is saved on the server at once, and the status bar says **Connected**. If that takes longer than 2 seconds, it says
+**Saving changes…**, or **Connecting… changes not saved yet** while the connection is lost. Until then nobody else sees the change.
+
+- **You can reload or leave the page.** Changes that aren't saved yet stay in this browser and are made when you open the network here again.
+  If one has waited longer than 2 seconds, the browser asks first whether you want to leave.
+- **A change is made only if what it touches still looks as it did.** Otherwise a list says which changes couldn't be made, and why.
+- **Whose changes they are:** those you made signed in wait for your account. Those made without an account wait for this browser.
+- **After 30 days** they are deleted. If the browser can't store anything, it asks before you leave, because the changes would be lost.
+
 ## Evidence
 
 - Click a state to observe it; click it again to clear it.
@@ -327,7 +343,7 @@ page asks again.
 
 The button with your name opens the account menu, with **Sign out** at its end. You stay signed in for up to 90 days, or until you haven't used the editor
 for 14 days. If your sign-in ends while you edit, the editor says so. Changes that weren't saved yet stay in that browser for 30 days,
-and are saved when you sign in with the same account.
+and are saved when you sign in with the same account and open the network. [When a change isn't saved yet](#when-a-change-isnt-saved-yet) has the rest.
 
 ### Your networks
 
@@ -417,7 +433,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
 - **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
-- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
+- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples, your display settings (theme, panels) and changes that weren't saved when you left the page (for 30 days at most) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else; the changes go to the server when you open the network again.
 - **Where you can sign in,** the server also sets the cookies it needs to keep you signed in, to open your networks as a guest and to protect forms. What an account keeps, and for how
   long, is in the site's **Privacy notice**. The sign-in dialog and the account menu link to it.
 

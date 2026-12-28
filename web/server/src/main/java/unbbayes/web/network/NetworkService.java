@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -523,6 +524,49 @@ public class NetworkService {
 	public CompletableFuture<OpResult> submit(String networkId, Op op) {
 		String clientOpId = op == null ? null : op.clientOpId();
 		return onExecutor(networkId, clientOpId, net -> apply(net, op));
+	}
+
+	/**
+	 * As {@link #submit}, for an edit from the editor (#3809): one that is logged already under another author is not made
+	 * again. A browser keeps the edits that had no answer when its page was left, and makes them again later, perhaps after
+	 * somebody signed in. The first copy can still be on its way then, so it can also arrive after the second.
+	 * <p>
+	 * Everybody who has the network open sees the ids of its edits, so the id alone does not prove that it is the same edit:
+	 * the action and the arguments must be the same too. The log keeps the first author.
+	 */
+	public CompletableFuture<OpResult> submitFromEditor(String networkId, Op op) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> {
+			if (clientOpId != null && !clientOpId.isBlank() && !isReadOnly(op.action()) && logged(net, op).isEmpty()) {
+				Optional<OpRecord> others = oplog.findByIds(net.id, List.of(clientOpId)).stream()
+						.filter(record -> sameCall(record, op)).findFirst();
+				if (others.isPresent()) {
+					return firstResult(net, others.get());
+				}
+			}
+			return apply(net, op);
+		});
+	}
+
+	/**
+	 * Which of these edits are logged, by their ids and whoever made them (#3809). It is asked on the network's executor, so
+	 * every edit that arrived before the question counts. The ids are enough here: each is 128 random bits, and only somebody
+	 * who saw the logged edit can know it.
+	 *
+	 * @return accepted, with the ids that are logged as {@code data.logged}
+	 */
+	public CompletableFuture<OpResult> whichAreLogged(String networkId, String clientOpId, Collection<String> ids) {
+		return onExecutor(networkId, clientOpId, net -> {
+			JSONArray logged = new JSONArray(oplog.findByIds(net.id, ids).stream().map(OpRecord::clientOpId).distinct().toList());
+			return OpResult.accepted(net.id, net.version, clientOpId, false,
+					new JSONObject().put("ok", true).put("data", new JSONObject().put("logged", logged)));
+		});
+	}
+
+	/** The answer that a logged edit got when it was made, for a resend. */
+	private static OpResult firstResult(OpenNetwork net, OpRecord record) {
+		return OpResult.accepted(net.id, record.version(), record.clientOpId(), true, new JSONObject(record.result()))
+				.asDuplicate();
 	}
 
 	/**
@@ -1733,9 +1777,7 @@ public class NetworkService {
 		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
 		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
 		if (logged.isPresent()) {
-			OpRecord record = logged.get();
-			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
-					.asDuplicate();
+			return firstResult(net, logged.get());
 		}
 		OpResult rejectedBefore = net.rejections.get(key(author, clientOpId));
 		if (rejectedBefore != null) {
