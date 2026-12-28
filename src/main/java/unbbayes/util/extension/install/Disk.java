@@ -2,15 +2,22 @@ package unbbayes.util.extension.install;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 
 /**
- * Moves files and folders, each time as one step that is done or not done, and never half done. Tests put another one in its place, in
- * which a step fails.
+ * Everything that the exchange of plug-ins changes on the disk goes through here, each time as one step that is done or not done, and
+ * never half done. Tests stop the program before and after each of these steps.
+ * <p>
+ * That is for a program that is stopped. If the power fails, what was written is on the disk, but a new name may not be: Java can't force a
+ * folder to the disk on every system.
  */
 class Disk {
 
@@ -30,6 +37,28 @@ class Disk {
 			throw new FileNotFoundException(from.toString());
 		}
 		rename(from, to);
+	}
+
+	/** Writes a small file. After a stop, the old content is there or the new one. */
+	void write(Path file, String text) throws IOException {
+		Path part = file.resolveSibling(file.getFileName() + ".part");
+		try (FileChannel out = FileChannel.open(part, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+			ByteBuffer bytes = ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8));
+			while (bytes.hasRemaining()) {
+				out.write(bytes);
+			}
+			flush(out);
+		}
+		rename(part, file);
+	}
+
+	/** It is on the disk before anything relies on it, also if the power fails. Slow, so tests that write very often leave it out. */
+	void flush(FileChannel file) throws IOException {
+		file.force(true);
+	}
+
+	void delete(Path file) throws IOException {
+		Files.deleteIfExists(file);
 	}
 
 	private static void rename(Path from, Path to) throws IOException {

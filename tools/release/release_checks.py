@@ -10,7 +10,7 @@ tag, and in a pull request into a release branch, this script fetches main's new
     python3 tools/release/release_checks.py pull-request --target "$TARGET" [--base HEAD^1]   # checks.yml, job `checks`
 
 - ``tree``: RELEASE.txt and the poms agree with versions.txt, released sections are unchanged, every fragment can be
-  assembled, and on a release every shipped version has its section.
+  assembled. On a release, also: every shipped version has its section, and the modules are built with the right core.
 - ``pull-request``: each next version is one step from the released one; with ``--base``, the change edits no frozen
   section and its fragments name issues that exist.
 
@@ -159,6 +159,7 @@ def tree_checks(root, args):
     if on_release(args.target):
         # on main and in other pull requests versions.txt may name the next patch, which has no section until its release
         checks.append(("shipped notes", versions("--check-shipped-notes", *about)))
+        checks.append(("core version", versions("--check-core-version", "--target", args.target)))
     return checks
 
 
