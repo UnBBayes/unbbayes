@@ -21,8 +21,8 @@
     ]
   },
   "experimental": {
-    "en": "You can learn a model, compare it and ask it questions. It can't express every kind of dependency, and its windows and results can still change.",
-    "pt": "Você pode aprender um modelo, compará-lo e fazer perguntas a ele. Ele não consegue expressar todo tipo de dependência, e suas janelas e resultados ainda podem mudar."
+    "en": "You can learn a model, see how well it predicts and ask it questions. It can't express every kind of dependency, and its windows and results can still change.",
+    "pt": "Você pode aprender um modelo, ver quão bem ele prevê e fazer perguntas a ele. Ele não consegue expressar todo tipo de dependência, e suas janelas e resultados ainda podem mudar."
   },
   "where": {
     "item": {
