@@ -1,0 +1,169 @@
+{
+  "nodes": {
+    "FirstShot": {
+      "provenance": {
+        "reference": "Revolver, by Dhananjay Thiruvady: https://bnma.co/bn/125 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "SecondShot": {
+      "provenance": {
+        "reference": "Revolver, by Dhananjay Thiruvady: https://bnma.co/bn/125 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    "ThirdShot": {
+      "provenance": {
+        "reference": "Revolver, by Dhananjay Thiruvady: https://bnma.co/bn/125 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [
+        [
+          1,
+          0
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    "Chambers": {
+      "provenance": {
+        "reference": "Revolver, by Dhananjay Thiruvady: https://bnma.co/bn/125 (CC BY)",
+        "source": "literature"
+      },
+      "rows": [],
+      "probabilities": [[
+        0.1666667,
+        0.1666667,
+        0.1666667,
+        0.1666667,
+        0.1666667,
+        0.1666667
+      ]]
+    }
+  },
+  "format": "unbbayes-provenance",
+  "version": 1,
+  "network": "Revolver"
+}

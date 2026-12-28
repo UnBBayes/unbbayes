@@ -1,0 +1,105 @@
+# https://bnma.co/bn/114, calculated by tools/gallery/netica_answers.py from the file with SHA-256 53b7acf688bf29667a637c7b03d3fa05423895742d7b26cbb96a564aee2b5a68
+Q
+P	Rainfall	0.0136986293	0.0547945173	0.931506853
+P	StreamFlow	0.0109589035	0.0246575328	0.964383564
+P	LandscapeProductivity	0.0150684922	0.12328767	0.861643838
+P	HerbivorePressure	0.641643837	0.258424657	0.099931506
+P	Fence	0.451243288	0.0487567118	0.5
+P	PlantSurvival	0.429661863	0.299698224	0.270639913
+U	PutInFence	-30.0833002	-48.9819453
+Q	LandscapeProductivity=2
+P	Rainfall	0.00158982502	0.0254372003	0.972972975
+P	StreamFlow	0.00127186002	0.0104928451	0.988235295
+P	LandscapeProductivity	0	0	1
+P	HerbivorePressure	0.7	0.25	0.05
+P	Fence	0.455473132	0.0445268679	0.5
+P	PlantSurvival	0.42355876	0.291131596	0.285309644
+U	PutInFence	-29.2337307	-53.3917647
+Q	PlantSurvival=2	HerbivorePressure=0
+P	Rainfall	0.00496672301	0.0372408223	0.957792455
+P	StreamFlow	0.00413123831	0.0155400154	0.980328746
+P	LandscapeProductivity	0.00258473538	0.0577217724	0.939693492
+P	HerbivorePressure	1	0	0
+P	Fence	0.0135057926	0.0957481088	0.890746099
+P	PlantSurvival	0	0	1
+U	PutInFence	-243.81908	-100
+Q	StreamFlow=0	Rainfall=0	HerbivorePressure=1
+P	Rainfall	1	0	0
+P	StreamFlow	1	0	0
+P	LandscapeProductivity	0.767123288	0.164383562	0.0684931507
+P	HerbivorePressure	0	1	0
+P	Fence	0.005	0.495	0.5
+P	PlantSurvival	0.104	0.69695	0.19905
+U	PutInFence	-165.449	-17
+Q	PlantSurvival=2
+P	Rainfall	0.00939645087	0.0431407554	0.947462794
+P	StreamFlow	0.00791902913	0.0178339873	0.974246984
+P	LandscapeProductivity	0.00841734072	0.0832343887	0.908348271
+P	HerbivorePressure	0.780301842	0.198340532	0.0213576257
+P	Fence	0.0166731981	0.0876014111	0.895725391
+P	PlantSurvival	0	0	1
+U	PutInFence	-242.00515	-100
+Q	Fence=1	Rainfall=2
+P	Rainfall	0	0	1
+P	StreamFlow	0	0	1
+P	LandscapeProductivity	0	0.0615577889	0.938442211
+P	HerbivorePressure	0.829145729	0.160175879	0.010678392
+P	Fence	0	1	0
+P	PlantSurvival	0.0130967337	0.434170854	0.552732412
+U	PutInFence	-208.305276	-
+Q	PlantSurvival=1	StreamFlow=0	HerbivorePressure=2
+P	Rainfall	1	0	0
+P	StreamFlow	1	0	0
+P	LandscapeProductivity	0.804597701	0.183908046	0.0114942529
+P	HerbivorePressure	0	0	1
+P	Fence	0.000903705191	0.497037855	0.50205844
+P	PlantSurvival	0	1	0
+U	PutInFence	-159.909256	-10
+Q	PlantSurvival=0
+P	Rainfall	0.00872788859	0.0546392677	0.936632844
+P	StreamFlow	0.00596448602	0.0216454047	0.972390109
+P	LandscapeProductivity	0.0128296484	0.137765676	0.849404676
+P	HerbivorePressure	0.607894658	0.254948715	0.137156627
+P	Fence	0.945205973	0.00556417132	0.0492298558
+P	PlantSurvival	1	0	0
+U	PutInFence	-0.292613906	100
+Q	Fence=0	StreamFlow=2
+P	Rainfall	0	0.0347487468	0.965251253
+P	StreamFlow	0	0	1
+P	LandscapeProductivity	0.00357185137	0.117334398	0.87909375
+P	HerbivorePressure	0.63760327	0.264252243	0.0981444875
+P	Fence	1	0	0
+P	PlantSurvival	0.9	0.09	0.01
+U	PutInFence	-11.9	-
+Q	HerbivorePressure=1	PlantSurvival=0	Fence=0
+P	Rainfall	0.0022647856	0.0513167555	0.946418459
+P	StreamFlow	0.000167761897	0.0154260511	0.984406187
+P	LandscapeProductivity	0.00881554295	0.138258791	0.852925666
+P	HerbivorePressure	0	1	0
+P	Fence	1	0	0
+P	PlantSurvival	1	0	0
+U	PutInFence	0	-
+Q	Rainfall=0
+P	Rainfall	1	0	0
+P	StreamFlow	0.8	0.2	0
+P	LandscapeProductivity	0.7	0.2	0.1
+P	HerbivorePressure	0.2	0.365	0.435
+P	Fence	0.0694	0.4306	0.5
+P	PlantSurvival	0.273753	0.540604	0.185643
+U	PutInFence	-133.92008	-2.33
+Q	StreamFlow=1	PlantSurvival=2
+P	Rainfall	0.0828430413	0.917156959	0
+P	StreamFlow	0	1	0
+P	LandscapeProductivity	0.104685518	0.396110586	0.499203896
+P	HerbivorePressure	0.679932225	0.232423987	0.0876437883
+P	Fence	0.0146619326	0.336960501	0.648377566
+P	PlantSurvival	0	0	1
+U	PutInFence	-247.915103	-100
+Q	StreamFlow=1	LandscapeProductivity=1	PlantSurvival=1
+P	Rainfall	0.0476190476	0.952380952	0
+P	StreamFlow	0	1	0
+P	LandscapeProductivity	0	1	0
+P	HerbivorePressure	0.30155104	0.394974149	0.303474811
+P	Fence	0.0681736203	0.258506673	0.673319707
+P	PlantSurvival	0	1	0
+U	PutInFence	-149.565697	-10

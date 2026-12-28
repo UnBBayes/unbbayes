@@ -1,0 +1,25 @@
+# https://bnma.co/bn/112, calculated by tools/gallery/netica_answers.py from the file with SHA-256 ceb1f53c19755ed0988cc35bf9354e592867e51ea7393cb46c5bd8940a272ccc
+Q
+P	SteroidUser	0.01	0.99
+P	TestResult	0.0293	0.9707
+Q	SteroidUser=1
+P	SteroidUser	0	1
+P	TestResult	0.02	0.98
+Q	SteroidUser=1	TestResult=0
+P	SteroidUser	0	1
+P	TestResult	1	0
+Q	SteroidUser=0	TestResult=1
+P	SteroidUser	1	0
+P	TestResult	0	1
+Q	TestResult=1
+P	SteroidUser	0.000515092202	0.999484908
+P	TestResult	0	1
+Q	TestResult=1	SteroidUser=1
+P	SteroidUser	0	1
+P	TestResult	0	1
+Q	TestResult=0
+P	SteroidUser	0.324232082	0.675767918
+P	TestResult	1	0
+Q	TestResult=0	SteroidUser=0
+P	SteroidUser	1	0
+P	TestResult	1	0

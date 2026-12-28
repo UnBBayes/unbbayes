@@ -7,8 +7,8 @@
     "pt": "Árvore de junção incremental"
   },
   "sentence": {
-    "en": "Recalculates only what changed when you edit a network.",
-    "pt": "Recalcula só o que mudou quando você edita uma rede."
+    "en": "For Java programs: recalculates a large network faster after some changes.",
+    "pt": "Para programas em Java: recalcula mais rápido uma rede grande depois de algumas mudanças."
   },
   "goodFor": {
     "en": [
