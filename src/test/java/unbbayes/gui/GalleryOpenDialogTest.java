@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.GZIPOutputStream;
 
@@ -87,17 +88,20 @@ public class GalleryOpenDialogTest {
 		SwingUtilities.invokeAndWait(r);
 	}
 
-	private void waitIdle(GalleryOpenDialog d) throws Exception {
+	/**
+	 * Waits at most 5 s for the result on the event thread. A SwingWorker is done a moment before its result is there, so
+	 * waiting for the worker is too early (#2478).
+	 */
+	private void waitFor(String what, Callable<Boolean> there) throws Exception {
 		for (int i = 0; i < 100; i++) {
-			final boolean[] busy = new boolean[1];
-			edt(() -> busy[0] = d.busy());
-			if (!busy[0]) {
-				edt(() -> { });
+			boolean[] now = new boolean[1];
+			edt(() -> now[0] = uncheck(there::call));
+			if (now[0]) {
 				return;
 			}
 			Thread.sleep(50);
 		}
-		fail("the download did not finish");
+		fail("not there after 5 s: " + what);
 	}
 
 	@Test
@@ -165,10 +169,7 @@ public class GalleryOpenDialogTest {
 		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> catalogue(GalleryFetcher.sha256(gz))), new GalleryFetcher(true, 3000),
 				opened::set));
 		edt(d[0]::clickOpen);
-		waitIdle(d[0]);
-		Thread.sleep(200);
-		edt(() -> { });
-		assertNotNull(opened.get());
+		waitFor("the opened file", () -> opened.get() != null); // the strip keeps the download message when it works
 		assertTrue(opened.get().isFile());
 		assertEquals("m.net", opened.get().getName());
 	}
@@ -179,9 +180,13 @@ public class GalleryOpenDialogTest {
 		AtomicReference<File> opened = new AtomicReference<File>();
 		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
 		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> catalogue("0".repeat(64))), new GalleryFetcher(true, 3000), opened::set));
-		edt(d[0]::clickOpen);
-		waitIdle(d[0]);
-		String[] status = new String[1];
+		String[] status = new String[2];
+		edt(() -> {
+			d[0].clickOpen();
+			status[1] = d[0].statusText();
+		});
+		assertTrue("the download message: " + status[1], status[1].contains("Model M"));
+		waitFor("a text after the download message", () -> !d[0].statusText().equals(status[1]));
 		edt(() -> status[0] = d[0].statusText());
 		assertEquals(null, opened.get());
 		assertTrue(status[0], status[0].contains("nothing was opened") || status[0].contains("nada foi aberto"));

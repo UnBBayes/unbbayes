@@ -340,7 +340,7 @@ public class OptionsWindowTest {
 			assertEquals("the default one, then by name; one that fails is left out",
 					Arrays.asList("Default algorithm", "A sampler", "Bayes-Ball algorithm"), names(1));
 			assertTrue(isOn("defaultAlgorithm"));
-			assertEquals("Also exact. Finds the nodes that matter while it builds the network, not after.", text(BAYES_BALL + ".line"));
+			assertEquals("Can miss a finding, so an answer can be wrong. Finds the nodes that matter while it builds the network, not after.", text(BAYES_BALL + ".line"));
 			assertNull("a plug-in without a line shows only its name", find(ID + ".sampler.line"));
 			assertEquals(Arrays.asList("PowerLoom", "Test base"), names(0));
 		});
@@ -373,7 +373,7 @@ public class OptionsWindowTest {
 		return titles;
 	}
 
-	/** Every check box and field of the classic dialog, whatever it says, is here too: they are the classic panel's own. */
+	/** Every check box and field of the classic dialog but one, whatever it says, is here too: they are the classic panel's own. */
 	@Test
 	public void everyOptionOfTheClassicDialogIsHere() throws Exception {
 		open(Locale.ENGLISH);
@@ -388,7 +388,7 @@ public class OptionsWindowTest {
 				boxes -= one instanceof JCheckBox ? 1 : 0;
 				fields -= one instanceof JTextField ? 1 : 0;
 			}
-			assertEquals(0, boxes);
+			assertEquals("all but the one for the script editor with colours: the table under the canvas always has them", 1, boxes);
 			assertEquals(0, fields);
 			assertEquals(old.getTabPane().getTabCount(), options.getTabs().getTabCount());
 			assertEquals(old.getSSBNToOptionMap().size(), names(1).size());
@@ -406,7 +406,6 @@ public class OptionsWindowTest {
 			((JTextField) find("samples")).setText("250");
 			click(ID + ".base");
 			click("optionSoftEvidence");
-			click("optionTableEditor");
 			click("optionAliases");
 			assertTrue("nothing changes before OK", used().getSSBNGenerator().getClass() == LaskeySSBNGenerator.class);
 			click("ok");
@@ -414,17 +413,11 @@ public class OptionsWindowTest {
 			assertEquals(Base.class, used().getKnowledgeBaseInUse().getClass());
 			assertTrue(classic().isToIncludeSoftEvidences());
 			assertTrue(used().isPolymorphismEnabled());
-			assertNotSame(MEBNController.DEFAULT_CPT_FRAME_FACTORY, classic().getLPDFrameFactory());
 		});
 		on(() -> {
-			Object factory = classic().getLPDFrameFactory();
 			assertSame(options, editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins()));
-			assertTrue(isOn(ID + ".sampler") && isOn(ID + ".base") && isOn("optionTableEditor"));
+			assertTrue(isOn(ID + ".sampler") && isOn(ID + ".base"));
 			click("ok");
-			assertSame("a plug-in's own table editor would stay too", factory, classic().getLPDFrameFactory());
-			click("optionTableEditor");
-			click("ok");
-			assertSame(MEBNController.DEFAULT_CPT_FRAME_FACTORY, classic().getLPDFrameFactory());
 		});
 	}
 
@@ -647,7 +640,7 @@ public class OptionsWindowTest {
 		on(() -> {
 			assertEquals("Op\u00e7\u00f5es de MEBN", options.getTitle());
 			assertEquals(Arrays.asList("Algoritmo padr\u00e3o", "Algoritmo Bayes-Ball"), names(1));
-			assertEquals("Tamb\u00e9m exato. Encontra os n\u00f3s que importam enquanto constr\u00f3i a rede, n\u00e3o depois.", text(BAYES_BALL + ".line"));
+			assertEquals("Pode deixar uma evid\u00eancia de fora, ent\u00e3o uma resposta pode estar errada. Encontra os n\u00f3s que importam enquanto constr\u00f3i a rede, n\u00e3o depois.", text(BAYES_BALL + ".line"));
 		});
 	}
 

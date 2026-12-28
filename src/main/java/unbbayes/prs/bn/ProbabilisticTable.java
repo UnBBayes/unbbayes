@@ -1,6 +1,6 @@
 package unbbayes.prs.bn;
 
-import java.util.ResourceBundle;
+import java.util.List;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -16,9 +16,6 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;	
 	
-	/** Load resource file from this package */
-  	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
-  			unbbayes.prs.bn.resources.BnResources.class.getName());
   	
   	/**
   	 * The two reusable temporary clones of one thread, and which of them
@@ -72,9 +69,9 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		int index = variableList.indexOf(variavel);
 		if (variavel.getType() == Node.DECISION_NODE_TYPE) {
 			DecisionNode decision = (DecisionNode) variavel;
-			int statesSize = variavel.getStatesSize();
-			if (decision.hasEvidence()) {
-				finding(variableList.size()-1, index, new int[variableList.size()], decision.getEvidence());
+			int statesSize = keepOpenOptions(decision, index);
+			if (decision.isMade()) {
+				finding(variableList.size()-1, index, new int[variableList.size()], decision.getChoice());
 			} else {
 //				sum(variaveis.size()-1, index, 0, 0);
 				sum(index);
@@ -88,6 +85,23 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		}
 		notifyModification();
 		variableList.remove(index);
+	}
+
+	/**
+	 * Sets the cells of the options that are ruled out to 0, so that a sum has only the others (#3675).
+	 * @param index the place of the decision in this table
+	 * @return by how many options to divide the sum
+	 */
+	private int keepOpenOptions(DecisionNode decision, int index) {
+		int count = decision.countOpenOptions();
+		if (count < decision.getStatesSize() && !decision.isMade()) {
+			for (int i = 0; i < dataPT.size; i++) {
+				if (!decision.isOpen(getMultidimensionalCoord(i)[index])) {
+					dataPT.data[i] = 0;
+				}
+			}
+		}
+		return Math.max(1, count);
 	}
 
 	/**
@@ -109,9 +123,9 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		
 		if (variable.getType() == Node.DECISION_NODE_TYPE) {
 			DecisionNode decision = (DecisionNode) variable;
-			int statesSize = variable.getStatesSize();
-			if (decision.hasEvidence()) {
-				finding(variableList.size()-1, index, new int[variableList.size()], decision.getEvidence());
+			int statesSize = keepOpenOptions(decision, index);
+			if (decision.isMade()) {
+				finding(variableList.size()-1, index, new int[variableList.size()], decision.getChoice());
 			} else {
 				sum(index);
 				if(normalize){
@@ -145,43 +159,16 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	}
 	
 	/**
-	 *  Check the consistency of the property of this table.
+	 * Checks that each column of this table is a distribution, but for rounding (see {@link TableCheck}). It changes nothing.
 	 *
-	 * @throws Exception if table sums up to 100% for the states
-	 *				   given parent's states.
+	 * @throws TablesRefusedException if a column isn't one
 	 */
 	public void verifyConsistency() throws Exception {
-		Node currentNode = variableList.get(0);
-		int numerOfLinesInCPT = currentNode.getStatesSize();
-
-		/* Check if the node represents a numeric attribute */
-		if (numerOfLinesInCPT == 0) {
-			/* 
-			 * The node represents a numeric attribute which has no potential
-			 * table. Just Return.
-			 */
-			return;
-		}
-		
-		int numberOfColumnsInCPT = 1;
-		int numberOfVariables = variableList.size();
-		for (int k = 1; k < numberOfVariables; k++) {
-			currentNode = variableList.get(k);
-			numberOfColumnsInCPT *= currentNode.getStatesSize();
-		}
-
-		float sum;
-		for (int j = 0; j < numberOfColumnsInCPT; j++) {
-			sum = 0f;
-			for (int i = 0; i < numerOfLinesInCPT; i++) {
-				sum += dataPT.data[j * numerOfLinesInCPT + i] * 100;
-			}
-			if (Math.abs(sum - 100.0) > 0.01) {
-				throw new Exception(resource.getString("variableTableName") + variableList.get(0) + resource.getString("inconsistencyName") + sum + "%\n");
-			}
+		List<TableCheck.Column> refused = TableCheck.columnsOf(this);
+		if (!refused.isEmpty()) {
+			throw new TablesRefusedException(refused);
 		}
 	}
-	
 
 	/**
 	 * Returns a new instance of a ProbabilisticTable. Implements the abstract method from PotentialTable.

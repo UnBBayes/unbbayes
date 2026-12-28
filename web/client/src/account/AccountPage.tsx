@@ -1,13 +1,16 @@
-// The account page, /account (docs/design/web-sign-in-ux.md §9): name, sign-in methods and sessions. Downloading and
-// deleting the account's data come with #1341.
+// The account page, /account (docs/design/web-sign-in-ux.md §9): name, sign-in methods, sessions and deleting
+// the account. Downloading its data comes with #3825.
 
 import { useEffect, useState, type FormEvent } from 'react';
 
 import type { Messages } from '../i18n';
+import { SiteFooter } from '../privacy/SiteFooter';
 import { TopBar } from '../shell/Shell';
 import { START_PAGE, rename, signOutEverywhere, unlink, waysIn, AccountError, type Account } from './account';
 import { useAccount } from './AccountProvider';
+import { DeleteAccount } from './DeleteAccount';
 import { ProviderForm, ProviderMark, useLeaving } from './ProviderForm';
+import { TOKENS_PAGE } from './tokens';
 
 const MAX_NAME = 40;
 
@@ -19,18 +22,27 @@ export interface AccountPageProps {
 }
 
 export function AccountPage({ messages, fetcher = fetch, leave = (url) => location.assign(url) }: AccountPageProps) {
-  const { account, openSignIn, state } = useAccount();
+  const { account, openSignIn, state, privacyNotice } = useAccount();
   const words = messages.account;
   return (
     <div className="account-page">
       <TopBar messages={messages} title={words.accountPage} homeHref={START_PAGE} />
       <main className="account">
+        {privacyNotice && (
+          <p className="account-privacy">
+            <a href={privacyNotice} target="_blank" rel="noreferrer">
+              {words.privacyNotice}
+              <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
+            </a>
+          </p>
+        )}
         {state === 'on' &&
           (account?.signedIn ? (
             <>
               <Name account={account} messages={messages} fetcher={fetcher} />
               <Methods account={account} messages={messages} fetcher={fetcher} />
               <Sessions messages={messages} fetcher={fetcher} leave={leave} />
+              <DeleteAccount account={account} messages={messages} fetcher={fetcher} leave={leave} />
             </>
           ) : (
             <section>
@@ -41,6 +53,7 @@ export function AccountPage({ messages, fetcher = fetch, leave = (url) => locati
             </section>
           ))}
       </main>
+      <SiteFooter messages={messages} fetcher={fetcher} />
     </div>
   );
 }
@@ -199,7 +212,11 @@ function Sessions({ messages, fetcher, leave }: { messages: Messages; fetcher: t
     <section aria-labelledby="account-sessions">
       <h2 id="account-sessions">{words.sessionsTitle}</h2>
       <p>{words.sessionsLead}</p>
-      <p>{words.sessionsCheck}</p>
+      <p>
+        {words.sessionsCheck} {words.sessionsTokens.before}
+        <a href={TOKENS_PAGE}>{words.sessionsTokens.link}</a>
+        {words.sessionsTokens.after}
+      </p>
       <button type="button" className="ub-button" disabled={busy} onClick={() => void everywhere()}>
         {words.signOutEverywhere}
       </button>

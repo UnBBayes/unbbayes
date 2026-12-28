@@ -224,6 +224,13 @@ gives 48.87 % for lung cancer after a positive X-ray. The visit to Asia doesn't 
 
 To keep the network, choose **File > Save as...** and save it as a `.net` file.
 
+**The note *learned from a file*.** From version 1.18.0 of the plug-in, the network has a note with the names of the
+columns you used and a random number. It doesn't have the file's name, the number of rows or any value. With the note, a
+later version of the Assistant can ask you before an online model sees a network learned from your data. **The Assistant
+doesn't ask yet.** UnBBayes 4.52 doesn't save the note either, so it is gone when you open the network again. A later
+version saves it with the network. The names of the columns then stay in the note, also after you delete their nodes.
+Before you share a network, open its file in a text editor and search for `FromFile`.
+
 **Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
 `contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each
 round propagates every incomplete row through the network and counts what its known values make likely, until
@@ -327,6 +334,26 @@ against 28.7 for tabu search run once and 27.3 for GES with BIC (each a mean ove
 The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
 the data are about each one.
+
+## Train a network with uncertain clues
+
+**Tools > Virtual Evidence Learning** fills in the tables of a network that you already have, from records in which each clue is
+a number instead of a state: the chance, from 0 to 1, that the clue is true. Such numbers come, for example, from a detector.
+The network needs an arc from the class to each clue. The CSV file has the class in its first column:
+
+```text
+Kind,Fast,Large
+car,0.9,0.2
+car,0.7,0.1
+truck,0.2,0.95
+```
+
+Each record is a case of its own. For a class state with *n* records, the learned probability that a clue is true is
+(1 + the sum of its numbers) / (2 + *n*); here P(Fast is true | Kind = car) = (1 + 0.9 + 0.7) / (2 + 2) = 0.65. The tables that the
+network had before don't count.
+
+**Train networks from before version 1.18.1 again.** Until then the numbers of all records of a class were multiplied, which gave
+wrong tables without a message ([#4238](https://github.com/UnBBayes/unbbayes/issues/4238)).
 
 ## Learn from a program or an assistant
 

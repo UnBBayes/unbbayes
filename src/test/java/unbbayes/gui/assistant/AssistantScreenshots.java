@@ -61,6 +61,16 @@ public class AssistantScreenshots {
 			build(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-build-pt-light.png"));
 			System.exit(0);
 		}
+		if (args.length > 1 && "where".equals(args[1])) {
+			// only where Ollama's model runs (#3475, #3479, #3470): the set-up and the chat's line
+			for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+				String name = "pt".equals(locale.getLanguage()) ? "pt-" : "";
+				for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+					where(theme, locale, new File(out, "where-" + name + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+				}
+			}
+			System.exit(0);
+		}
 		if (args.length > 1 && "setup".equals(args[1])) {
 			// only the setup screen (#2906): Gemini with its notes, and nothing chosen yet
 			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
@@ -133,7 +143,7 @@ public class AssistantScreenshots {
 	 * laid out as a narrow dock is: the strip's resize event lays it out again at its new width.
 	 */
 	private static void narrowWelcome(Theme theme, Locale locale, int width, File file) throws Exception {
-		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		Object[] opened = openAsia(theme, locale, scripted());
 		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
 		AssistantWindow assistant = (AssistantWindow) opened[1];
 		Thread.sleep(300);
@@ -172,7 +182,7 @@ public class AssistantScreenshots {
 	 * which are buttons above the message box (#1855). No question is asked.
 	 */
 	private static void welcome(Theme theme, Locale locale, File file) throws Exception {
-		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		Object[] opened = openAsia(theme, locale, scripted());
 		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
 		AssistantWindow assistant = (AssistantWindow) opened[1];
 		Thread.sleep(300); // the docked panel's width settles, then the starters wrap to it
@@ -183,6 +193,66 @@ public class AssistantScreenshots {
 
 	private static void shoot(Theme theme, Locale locale, boolean chat, File file) throws Exception {
 		shoot(theme, locale, chat, Provider.GEMINI, file);
+	}
+
+	/** A scripted model that Ollama lists as installed, so the chat says that it runs on this computer (#3479). */
+	private static ScriptedTransport scripted() {
+		ScriptedTransport ret = new ScriptedTransport();
+		ret.ollamaModels = java.util.Arrays.asList("qwen3:8b", "qwen3.5:9b");
+		return ret;
+	}
+
+	/** Side by side: what the set-up says for each place a model can run at, and the chat's line after saving it. */
+	private static void where(Theme theme, Locale locale, File file) throws Exception {
+		String cloud = "gpt-oss:120b-cloud";
+		// address, model, and the models of this computer's Ollama
+		String[][] cases = { { "http://localhost:11434/v1", "qwen3.5:9b", "qwen3.5:9b" },
+				{ "http://lab-server:11434/v1", "qwen3.5:9b", "qwen3.5:9b" },
+				{ "http://a-very-long-name-of-a-computer.lab.example.org:11434/v1", "qwen3.5:9b", "qwen3.5:9b" },
+				{ "http://localhost:11434/v1", cloud, cloud }, { "http://localhost:11434/v1", "qwen3.5:397b-cloud", "qwen3.5:9b" },
+				{ "http://", "qwen3.5:9b", "qwen3.5:9b" }, { "http://localhost:11434/v1", "", "llama3.2:latest" } };
+		BufferedImage image = new BufferedImage(cases.length * 460, 700, BufferedImage.TYPE_INT_RGB);
+		for (int i = 0; i < cases.length; i++) {
+			String[] each = cases[i];
+			ScriptedTransport model = new ScriptedTransport();
+			model.ollamaModels = java.util.Arrays.asList(each[2]);
+			model.cloudModel = cloud;
+			File settings = Files.createTempDirectory("assistant-shots").toFile();
+			int x = i * 460;
+			AssistantPanel[] panel = new AssistantPanel[1];
+			JFrame[] frame = new JFrame[1];
+			SwingUtilities.invokeAndWait(() -> {
+				theme.apply();
+				panel[0] = new AssistantPanel(() -> null, settings, model, locale);
+				frame[0] = new JFrame();
+				frame[0].setContentPane(panel[0]);
+				frame[0].pack(); // displayable, not shown
+				panel[0].selectProviderForTest(Provider.OLLAMA);
+				panel[0].urlFieldForTest().setText(each[0]);
+				panel[0].urlFieldForTest().setCaretPosition(0);
+				panel[0].modelFieldForTest().setText(each[1]);
+				paint(frame[0], panel[0], image, x, 0, 600);
+				panel[0].saveSetupForTest();
+			});
+			panel[0].modelLabelForTest();
+			SwingUtilities.invokeAndWait(() -> {
+				paint(frame[0], panel[0], image, x, 610, 90);
+				frame[0].dispose();
+			});
+		}
+		ImageIO.write(image, "png", file);
+	}
+
+	/** Paints the top of the panel into the image. */
+	private static void paint(JFrame frame, AssistantPanel panel, BufferedImage image, int x, int y, int height) {
+		frame.setSize(450, 700);
+		frame.validate();
+		Graphics2D g = image.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.translate(x, y);
+		g.clipRect(0, 0, 450, height);
+		panel.printAll(g);
+		g.dispose();
 	}
 
 	/** @param chosen the service picked on the setup screen, or null for none (#2906); unused for the chat */
@@ -204,8 +274,10 @@ public class AssistantScreenshots {
 		boolean pt = "pt".equals(locale.getLanguage());
 		Locale numbers = pt ? new Locale("pt", "BR") : Locale.ROOT;
 
-		ScriptedTransport model = new ScriptedTransport();
-		model.ollamaModels = java.util.Collections.emptyList(); // Ollama runs but has no model, as on the Mac
+		ScriptedTransport model = scripted();
+		if (!chat) {
+			model.ollamaModels = java.util.Collections.emptyList(); // Ollama runs but has no model, as on the Mac
+		}
 		model.calls(null, "query", "{'targets': ['L']}", "query", "{'targets': ['L'], 'evidence': {'X': 'yes'}}");
 		model.text(pt
 				? String.format(numbers, "Com o raio X anormal, a chance de câncer de pulmão sobe de %.1f%% para **%.1f%%**.%n%n"
@@ -295,7 +367,7 @@ public class AssistantScreenshots {
 	 */
 	private static void docked(Theme theme, Locale locale, File file) throws Exception {
 		boolean pt = "pt".equals(locale.getLanguage());
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.calls(pt ? "Vamos montar a rede do **gramado molhado**. Passo 1: os nós, cada um uma pergunta sim/não. "
 				+ "Na mão: clique na ferramenta de nó e depois no fundo." : "Let's build the **wet grass** network. "
 				+ "Step 1: the nodes, each a yes/no question. By hand: pick the node tool, then click the canvas.",
@@ -402,7 +474,7 @@ public class AssistantScreenshots {
 		double l0 = prior.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
 		double l1 = after.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
 		double t1 = after.getJSONArray("posteriors").getJSONObject(1).getJSONArray("probabilities").getDouble(0);
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.calls("I'll mark the X-ray as abnormal in your window and propagate, so you can watch the bars move.",
 				"query", "{'targets': ['L', 'T']}", "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['L', 'T']}");
 		model.text(String.format(Locale.ROOT, "Lung cancer went from %.1f%% to **%.1f%%**, and tuberculosis to %.1f%%. "
@@ -511,7 +583,7 @@ public class AssistantScreenshots {
 				fluAndMalaria = rows.getJSONObject(r).getJSONArray("probabilities").getDouble(0);
 			}
 		}
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.text("Fever has three causes, so its table has 8 rows. Instead of 8 questions, shall we use "
 				+ "**noisy-OR**? Each cause acts on its own, so I only need four numbers:\n\n"
 				+ "1. Out of 100 patients with only a cold, how many have a fever?\n"
@@ -544,7 +616,7 @@ public class AssistantScreenshots {
 	private static void build(Theme theme, Locale locale, File file) throws Exception {
 		// PT replies for the PT tutorial's picture; the tool calls and numbers are the same in both languages
 		boolean pt = "pt".equals(locale.getLanguage());
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.calls(pt ? "Primeiro os três nós, as causas acima do efeito, e as duas setas."
 				: "First the three nodes, causes above their effect, and the two arrows.",
 				"add_node", "{'name': 'Rain', 'states': ['yes', 'no'], 'x': 120, 'y': 90}",
@@ -562,7 +634,7 @@ public class AssistantScreenshots {
 		model.text(pt ? "Montei **Sprinkler** com 3 nós e compilei. As barras na janela são as crenças sem "
 				+ "evidência.\n\n**O que preenchi** (estimativas minhas, não dados; mude qualquer uma):\n\n"
 				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
-				+ "- WetGrass: 99% yes com Rain e Sprinkler on, 80% só com Rain, 90% só com o Sprinkler, "
+				+ "- WetGrass: 99% yes com Rain e Sprinkler on, 90% só com Rain, 80% só com o Sprinkler, "
 				+ "5% sem nenhum dos dois\n\n"
 				+ "Experimente: na árvore de evidências à esquerda, clique duas vezes em **yes** sob WetGrass, "
 				+ "depois em **Propagar as evidências**, e veja Rain e Sprinkler mudarem.\n\n"
@@ -570,7 +642,7 @@ public class AssistantScreenshots {
 				: "I built **Sprinkler** with 3 nodes and compiled it. The bars in the window are the beliefs "
 				+ "with no evidence.\n\n**What I filled in** (my estimates, not data; change any of them):\n\n"
 				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
-				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 80% if only Rain, 90% if only the Sprinkler, "
+				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 90% if only Rain, 80% if only the Sprinkler, "
 				+ "5% if neither\n\n"
 				+ "Try it: in the evidence tree on the left, double-click **yes** under WetGrass, then click "
 				+ "**Propagate evidence**, and watch Rain and Sprinkler move.\n\n"
@@ -581,9 +653,7 @@ public class AssistantScreenshots {
 		ask(assistant.getPanel(), pt ? "Monte uma rede para o porquê de a grama estar molhada: chuva ou o irrigador."
 				: "Build me a network for why the grass is wet: rain or the sprinkler.");
 		Thread.sleep(300);
-		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);
-		Thread.sleep(200);
-		capture(frame, assistant, file);
+		capture(frame, assistant, file, false); // the answer, with the estimates that the guide points at (#3355)
 		capture(frame, assistant, null);
 	}
 
@@ -602,7 +672,7 @@ public class AssistantScreenshots {
 				new JSONObject().put("target", "L").put("state", "yes").put("evidence", evidence)).getData();
 		JSONObject first = impact.getJSONArray("impacts").getJSONObject(0);
 		JSONObject second = impact.getJSONArray("impacts").getJSONObject(1);
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.calls("I'll enter the three findings in your window and propagate.",
 				"show_in_window", "{'evidence': {'S': 'yes', 'X': 'yes', 'D': 'yes'}, 'targets': ['L']}");
 		model.text(String.format(Locale.ROOT, "With all three findings, lung cancer is at **%.1f%%**.",
@@ -633,7 +703,7 @@ public class AssistantScreenshots {
 	 */
 	private static void pacing(Theme theme, Locale locale, boolean stop, File file) throws Exception {
 		boolean pt = "pt".equals(locale.getLanguage());
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.calls(pt ? "Primeiro, o sintoma: um nó Fever (febre) com os estados yes e no, embaixo de B (bronquite). "
 				+ "À mão, você usaria a ferramenta de nó e clicaria no canvas."
 				: "First, the symptom: a Fever node with states yes and no, under B (bronchitis). By hand, you would "
@@ -681,7 +751,7 @@ public class AssistantScreenshots {
 	 * for the hint. The lesson bar is above the message box.
 	 */
 	private static void lesson(Theme theme, Locale locale, File file) throws Exception {
-		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		Object[] opened = openAsia(theme, locale, scripted());
 		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
 		AssistantWindow assistant = (AssistantWindow) opened[1];
 		AssistantPanel panel = assistant.getPanel();
@@ -764,7 +834,7 @@ public class AssistantScreenshots {
 	 * own ({@code assistant-save-dialog-<suffix>.png}).
 	 */
 	private static void save(Theme theme, Locale locale, File out, String suffix) throws Exception {
-		ScriptedTransport model = new ScriptedTransport();
+		ScriptedTransport model = scripted();
 		model.calls(null, "query", "{'targets': ['L']}");
 		model.text(locale.getLanguage().equals("pt") ? "P(L = yes) é **5,5%** antes de qualquer evidência."
 				: "P(L = yes) is **5.5%** before any evidence.");

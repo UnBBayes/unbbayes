@@ -16,8 +16,9 @@ Without Docker, with Java 21 or later:
 
 and open http://localhost:8080/ . Networks then live in memory until you stop it.
 
-There is no login yet, so the editor listens on this computer only (127.0.0.1). Do not expose
-it to a network.
+Sign-in is off, so the editor listens on this computer only (127.0.0.1). Do not expose it to a
+network like this. To let others in, turn sign-in on first:
+https://unbbayes.org/unbbayes/developer/web-hosting/#sign-in-on-your-own-server
 
 Documentation: https://unbbayes.org/unbbayes/
 Changes: web/CHANGELOG.md in https://github.com/UnBBayes/unbbayes
@@ -41,8 +42,9 @@ Sem Docker, com Java 21 ou mais novo:
 
 e abra http://localhost:8080/ . Nesse caso as redes ficam na memória até você parar o serviço.
 
-Ainda não há login, por isso o editor só aceita conexões deste computador (127.0.0.1). Não o
-exponha em uma rede.
+O login vem desligado, por isso o editor só aceita conexões deste computador (127.0.0.1). Não o
+exponha em uma rede assim. Para outras pessoas usarem, ligue o login antes:
+https://unbbayes.org/unbbayes/pt/web-hosting/#login-no-seu-próprio-servidor
 
 RELEASED DEPENDENCIES ONLY (docs/design/versioning.md section 8)
 A final release (no -rc, -alpha or -beta in the tag) builds only against released versions: the core,

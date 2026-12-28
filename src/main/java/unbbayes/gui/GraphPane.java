@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
@@ -23,9 +24,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.Arrays;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.UndoManager;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -59,11 +65,17 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
+import javax.swing.undo.UndoableEdit;
 
 import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
+import unbbayes.actions.BinsFromCopy;
+import unbbayes.actions.CaseLines;
+import unbbayes.actions.NumberOrStates;
+import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.draw.IEdgeHolderShape;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UCanvas;
@@ -80,6 +92,7 @@ import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ExplanationPhrase;
@@ -88,13 +101,20 @@ import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
+import unbbayes.prs.undo.ArcTurnEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
+import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.TableTooLargeException;
+import unbbayes.gui.table.CptTableModel;
+import unbbayes.prs.bn.numeric.ParentReference;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
@@ -642,6 +662,14 @@ public class GraphPane extends UCanvas {
 				maiorY = noAux.getPosition().getY() + noAux.getHeight();
 			}
 		}
+		if (isNamesPreferred()) { // a box can be larger than its node (#2985)
+			for (Component each : getComponents()) {
+				if (each instanceof UShape && ((UShape) each).getNode() != null) {
+					maiorX = Math.max(maiorX, each.getX() + each.getWidth());
+					maiorY = Math.max(maiorY, each.getY() + each.getHeight());
+				}
+			}
+		}
 		if (maiorX < visibleDimension.getWidth()) {
 			maiorX = graphViewport.getViewSize().getWidth();
 		}
@@ -821,7 +849,8 @@ public class GraphPane extends UCanvas {
 		if (SwingUtilities.isRightMouseButton(e)) {
 			// Debug.println(this.getClass(), "Right button released.");
 
-			if (getPaneMode() == PANEMODE_COMPILE) {
+			// View > Names on nodes replaces this menu where the names follow it (#2985)
+			if (getPaneMode() == PANEMODE_COMPILE && !isNamesPreferred()) {
 				resetPopup();
 				popup.setEnabled(true);
 				showPopup(popup, e.getComponent(), e.getX(), e.getY()); // under the pointer at any zoom (#59)
@@ -839,7 +868,22 @@ public class GraphPane extends UCanvas {
 		shape.setState(UShape.STATE_SELECTED, null);
 		if (controller != null) {
 			controller.selectNode(n);
+			followSelection();
 		}
+	}
+
+	/** Selects these nodes again after the canvas was drawn anew. Nodes that aren't there any more are left out. */
+	public void selectAgain(List<Node> nodes) {
+		if (nodes.isEmpty()) {
+			return;
+		}
+		for (Node node : nodes) {
+			UShape shape = getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_SELECTED, null);
+			}
+		}
+		onSelectionChanged();
 	}
 
 	public boolean insertEdge(Edge edge) {
@@ -1083,6 +1127,11 @@ public class GraphPane extends UCanvas {
 	}
 
 	public void resizeAllToFitText() {
+		if (isNamesPreferred()) { // there the boxes fit their names without a new size for the nodes (#2985)
+			fitBoxesToNames();
+			setShapeStateAll(UShape.STATE_NONE, null);
+			return;
+		}
 
 		for (int i = 0; i < this.getComponentCount(); i++) {
 			UShape shape = (UShape) this.getComponent(i);
@@ -1115,6 +1164,7 @@ public class GraphPane extends UCanvas {
 			}
 		
 		}
+		fitBoxesToNames(); // the others, now that the cards have their size
 	}
 
 	public void compiled(boolean reset, Node selectedNode) {
@@ -1151,6 +1201,10 @@ public class GraphPane extends UCanvas {
 
 		}
 
+		if (controller != null && controller.getGraph() instanceof SingleEntityNetwork) {
+			EvidenceNodePlaces.arrange((SingleEntityNetwork) controller.getGraph(), getComponents());
+		}
+
 		// Load all Edges
 		for (int i = 0; i < edgeList.size(); i++) {
 			Edge e = edgeList.get(i);
@@ -1170,6 +1224,7 @@ public class GraphPane extends UCanvas {
 		// by young4
 		setAction(GraphAction.NONE);
 		setShapeStateAll(UShape.STATE_NONE, null);
+		fitBoxesToNames();
 		fitCanvasSizeToAllUShapes();
 
 		if (selectedNode != null) {
@@ -1178,6 +1233,23 @@ public class GraphPane extends UCanvas {
 				shape.setState(UShape.STATE_SELECTED, null);
 			}
 		}
+	}
+
+	/** In a compiled network, a number opens its small window (#4031). */
+	@Override
+	protected boolean onShapeOpened(UShape shape) {
+		return controller != null && controller.getScreen() != null && controller.getScreen().openNumber(shape.getNode());
+	}
+
+	/** <i>Enter</i> opens the small window of the selected number, as a double-click does. */
+	@Override
+	protected boolean processKeyBinding(javax.swing.KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
+				&& e.getModifiersEx() == 0 && controller != null && controller.getScreen() != null
+				&& controller.getScreen().openNumber(controller.getSelectedNode())) {
+			return true;
+		}
+		return super.processKeyBinding(stroke, e, condition, pressed);
 	}
 
 	static public int iUpdate = 0;
@@ -1198,12 +1270,34 @@ public class GraphPane extends UCanvas {
 				}
 			}
 		}
-		update();
-		for (Node node : selected) {
-			UShape shape = getNodeUShape(node);
-			if (shape != null) {
-				shape.setState(UShape.STATE_SELECTED, null);
+		Component keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		// a shape that has the keyboard, as a name being typed, is about to be removed: the canvas takes it then, as before
+		redrawing = keyboard == null || keyboard == this || !SwingUtilities.isDescendingFrom(keyboard, this);
+		try {
+			update();
+			for (Node node : selected) {
+				UShape shape = getNodeUShape(node);
+				if (shape != null) {
+					shape.setState(UShape.STATE_SELECTED, null);
+				}
 			}
+		} finally {
+			redrawing = false;
+		}
+	}
+
+	/** True while {@link #updateKeepingSelection()} draws the shapes again. */
+	private boolean redrawing;
+
+	/**
+	 * Every shape asks the canvas to take the keyboard when it is selected. That is right after a click, but not when the canvas
+	 * only draws itself again, because it was scrolled or the panel above it got another height: the keyboard then went away from
+	 * the text that the user was correcting, and the next <i>Backspace</i> deleted the selected node (issue #4130).
+	 */
+	@Override
+	public void requestFocus() {
+		if (!redrawing) {
+			super.requestFocus();
 		}
 	}
 
@@ -1310,6 +1404,7 @@ public class GraphPane extends UCanvas {
 		// by young4
 		setAction(GraphAction.NONE);
 		setShapeStateAll(UShape.STATE_NONE, null);
+		fitBoxesToNames();
 		fitCanvasSizeToAllUShapes();
 
 		if (controller != null) {
@@ -1461,6 +1556,11 @@ public class GraphPane extends UCanvas {
 		if (line != null) {
 			Edge e = new Edge(line.getSource().getNode(), line.getTarget()
 					.getNode());
+			if (refusesDrawnArc(e)) {
+				delShape(line);
+				repaint();
+				return null;
+			}
 			if (e != null) {
 				// the child's table before the arc grows it, so undo can put it back exactly
 				NodeGroupSnapshot.TableState childBefore = NodeGroupSnapshot
@@ -1470,8 +1570,8 @@ public class GraphPane extends UCanvas {
 				boolean isNew = controller == null || controller.getGraph() == null
 						|| !controller.getGraph().getEdges().contains(e);
 				if (insertEdge(e) == true) {
-					if (isNew) {
-						recordAddedArc(e, childBefore);
+					if (isNew && !recordAddedArc(e, childBefore)) {
+						return null; // the canvas was drawn again without it
 					}
 					line.setEdge(e);
 					line.setLearningLineSelection(this
@@ -1560,6 +1660,14 @@ public class GraphPane extends UCanvas {
 					controller.getScreen().getEvidenceTree()
 							.selectTreeItemByNode(shape.getNode());
 			}
+		}
+		followSelection();
+	}
+
+	/** The small window of a number, if it is open, goes to the selected number. */
+	private void followSelection() {
+		if (controller.getScreen() != null) {
+			controller.getScreen().followNumber(controller.getSelectedNode());
 		}
 	}
 
@@ -1813,12 +1921,22 @@ public class GraphPane extends UCanvas {
 
 	/**
 	 * True if the network can be edited here: false while its window is in compiled
-	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10).
-	 * Copy and Select All only read, so they work in both modes.
+	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10), and while
+	 * it compiles or its beliefs are updated on a background thread, which would calculate with a network
+	 * that changes under it (#4217). Copy and Select All only read, so they work always.
 	 */
 	public boolean isStructureEditable() {
+		return !isCompiled() && !isCompiling();
+	}
+
+	private boolean isCompiled() {
 		NetworkWindow window = controller == null ? null : controller.getScreen();
-		return window == null || !window.isCompiled();
+		return window != null && window.isCompiled();
+	}
+
+	private boolean isCompiling() {
+		NetworkWindow window = controller == null ? null : controller.getScreen();
+		return window != null && window.isCompiling();
 	}
 
 	/** True if at least one node is selected. */
@@ -1850,6 +1968,9 @@ public class GraphPane extends UCanvas {
 		}
 		List<Node> group = getSelectedGroup();
 		if (!group.isEmpty()) {
+			if (refusesDeletion(group, getSelectedArcs())) {
+				return; // before the clipboard changes
+			}
 			// order matters: deleting first would strip the arcs and shrink the tables
 			InternalClipboard.getInstance().putToClipboard(
 					SelectionSnapshot.capture(controller.getGraph(), group));
@@ -1870,7 +1991,11 @@ public class GraphPane extends UCanvas {
 	 * such parent, its table is averaged over that parent's states, weighted by its marginal
 	 * when one is known, and the user is told (see {@link #setPasteWarningHandler}).</li>
 	 * </ul>
-	 * Node types that cannot be copied yet are skipped, with a warning.
+	 * Node types that cannot be copied yet are skipped, with a warning. So is a node whose table is calculated from a distribution
+	 * that uses a parent the copy can't be linked to (issue #3483); a child of such a node follows the same rules.
+	 * <p>
+	 * If a number above a typed-in table has other bins than when the node was copied, it gets the bins from the copy back. If that
+	 * would change something the user chose, the node isn't pasted, with a warning ({@link BinsFromCopy}).
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
@@ -1892,8 +2017,13 @@ public class GraphPane extends UCanvas {
 		}
 		try {
 			List<Node> pasted = new ArrayList<Node>();
-			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted);
-			recordPaste(pasted);
+			Map<ProbabilisticNode, NumericPart> numericParts = new IdentityHashMap<ProbabilisticNode, NumericPart>();
+			BinsFromCopy bins = new BinsFromCopy(controller.getNetwork(), resource.getString("pasteItem"), afterUndoOrRedo);
+			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted, numericParts, bins);
+			String problem = recordPaste(pasted, numericParts, bins, snapshot.getLearnedFromFile());
+			if (problem != null) {
+				warnings = Collections.singletonList(problem); // nothing was pasted
+			}
 			if (!warnings.isEmpty() && pasteWarningHandler != null) {
 				pasteWarningHandler.accept(warnings);
 			}
@@ -1956,8 +2086,10 @@ public class GraphPane extends UCanvas {
 
 	private final UndoManager undoManager = createUndoManager();
 
-	private static UndoManager createUndoManager() {
-		UndoManager manager = new UndoManager();
+	/** In the windows of Core 5.0 the same list also has the observations made in <i>Beliefs</i> (#2999). */
+	private UndoManager createUndoManager() {
+		UndoManager manager = WindowStyle.current() == WindowStyle.NEW
+				? new ViewSteps(() -> controller == null ? null : controller.getGraph()) : new UndoManager();
 		manager.setLimit(UNDO_LIMIT);
 		return manager;
 	}
@@ -1967,19 +2099,25 @@ public class GraphPane extends UCanvas {
 		return undoManager;
 	}
 
-	/** True if there is an edit to undo and the network can be edited (not compiled). */
+	/** True if there is an edit to undo and the network can be edited (neither compiled nor compiling). */
 	public boolean canUndo() {
 		return isStructureEditable() && undoManager.canUndo();
 	}
 
-	/** True if there is an edit to redo and the network can be edited (not compiled). */
+	/** True if there is an edit to redo and the network can be edited (neither compiled nor compiling). */
 	public boolean canRedo() {
 		return isStructureEditable() && undoManager.canRedo();
 	}
 
-	/** Undoes the last recorded edit, if any; does nothing in compiled mode. */
+	/** Undoes the last recorded edit, if any; in compiled mode, the last change of the evidence. Does nothing while the network compiles. */
 	public void undo() {
-		if (canUndo()) {
+		if (isCompiling()) {
+			return; // also before the typed text is applied, which changes the network too
+		}
+		applyTypedText(); // it is the last thing the user did
+		if (evidence() != null) {
+			evidence().undoEvidence();
+		} else if (canUndo()) {
 			try {
 				undoManager.undo();
 			} catch (CannotUndoException e) {
@@ -1988,18 +2126,38 @@ public class GraphPane extends UCanvas {
 				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
+			showInNumbers();
 		}
 	}
 
-	/** Redoes the last undone edit, if any; does nothing in compiled mode. */
+	/** @return who takes evidence back in a compiled window, where the network can't be edited (#4031); else null */
+	private SENController evidence() {
+		return controller == null || controller.getScreen() == null || !controller.getScreen().isCompiled() ? null : controller.getSENController();
+	}
+
+	private void applyTypedText() {
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		if (screen != null) {
+			screen.applyTypedText();
+		}
+	}
+
+	/** Redoes the last undone edit, if any; in compiled mode, the last change of the evidence that was undone. Does nothing while the network compiles. */
 	public void redo() {
-		if (canRedo()) {
+		if (isCompiling()) {
+			return;
+		}
+		applyTypedText();
+		if (evidence() != null) {
+			evidence().redoEvidence();
+		} else if (canRedo()) {
 			try {
 				undoManager.redo();
 			} catch (CannotRedoException e) {
 				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
 				undoManager.discardAllEdits();
 			}
+			showInNumbers();
 		}
 	}
 
@@ -2027,24 +2185,205 @@ public class GraphPane extends UCanvas {
 			onSelectionChanged();
 			return;
 		}
+		if (refusesDeletion(nodes, arcs)) {
+			return;
+		}
 		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, nodes, arcs);
 		super.DeleteSelectedShape();
 		// the deleted shapes are gone: the controller must not keep one of their nodes (#95)
 		onSelectionChanged();
 		// the table panel may show a node just deleted (or a child that lost a parent)
 		refreshTablePanel();
-		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
+		record(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
 	}
 
-	/** Records that {@code pasted} were just added by a paste. */
-	private void recordPaste(List<Node> pasted) {
+	/** How many lines a message about several nodes may have. */
+	private static final int MAX_LINES = 8;
+
+	/**
+	 * Refuses to delete a node or an arc while a distribution uses it (issue #3483), and says so with one line for each.
+	 * @return whether it was refused
+	 */
+	private boolean refusesDeletion(List<Node> nodes, List<Edge> arcs) {
+		List<String> lines = new ArrayList<String>();
+		boolean onlyArcs = true;
+		for (Node node : nodes) {
+			List<String> users = new ArrayList<String>();
+			for (Node child : node.getChildren()) {
+				if (!containsSameNode(nodes, child) && NumericNodes.uses(child, node) && !marksLines(child)) {
+					users.add(child.getName());
+				}
+			}
+			if (!users.isEmpty()) {
+				onlyArcs = false;
+				lines.add(text(users.size() == 1 ? "nodeUsedByOne" : "nodeUsedBySeveral", node.getName(), String.join(", ", users)));
+			}
+		}
+		for (Edge arc : arcs) {
+			Node parent = arc.getOriginNode();
+			Node child = arc.getDestinationNode();
+			if (!containsSameNode(nodes, parent) && !containsSameNode(nodes, child) && NumericNodes.uses(child, parent)
+					&& !marksLines(child)) {
+				lines.add(text("arcUsedDelete", parent.getName(), child.getName()));
+			}
+		}
+		if (lines.isEmpty()) {
+			return false;
+		}
+		if (lines.size() > MAX_LINES) {
+			String more = text("pasteMore", lines.size() - MAX_LINES);
+			lines = new ArrayList<String>(lines.subList(0, MAX_LINES));
+			lines.add(more);
+		}
+		tellRefused(onlyArcs && nodes.isEmpty() && arcs.size() == 1 ? "arcNotDeletedTitle" : "nothingDeletedTitle", joinLines(lines));
+		return true;
+	}
+
+	/** The numbers of this window, or null; they mark lines that name something that goes away (issue #2804). */
+	private transient NumberEditing numbers;
+
+	void setNumbers(NumberEditing numbers) {
+		this.numbers = numbers;
+	}
+
+	private boolean marksLines(Node child) {
+		return numbers != null && numbers.isEditable(child);
+	}
+
+	static String text(String key, Object... arguments) {
+		return java.text.MessageFormat.format(resource.getString(key), arguments);
+	}
+
+	/**
+	 * Puts an edit that is done into the undo history, with the calculated tables that follow it, as one step (issue #3483). If
+	 * they can't follow, the edit is taken back and the user reads why.
+	 * @return whether the edit stays
+	 */
+	private boolean record(UndoableEdit edit) {
+		return record(edit, null, Collections::<ProbabilisticNode, NumericPart>emptyMap, UnaryOperator.identity(),
+				Collections.<Node, List<String>>emptyMap());
+	}
+
+	/**
+	 * @param burstKey see {@link #recordNodeEdit}
+	 * @param parts gives the nodes that get another distribution with the edit
+	 * @param renaming what the edit does to the names in lines that aren't finished
+	 * @param statesBefore a node whose states the edit changes, with the ones it had; or nothing
+	 */
+	private boolean record(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
+			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
+		boolean stays = addToHistory(edit, burstKey, parts, renaming, statesBefore);
+		showInNumbers(); // a marked node may have gone away, or have another name
+		return stays;
+	}
+
+	private void showInNumbers() {
+		if (numbers != null) {
+			numbers.networkChanged();
+		}
+	}
+
+	/** @return in which numbers fewer steps would make the table of this node smaller, as a line of its own; empty if in none */
+	private String wayWithFewerSteps(String tooLarge, Map<String, List<Node>> above) {
+		List<Node> numbersInTable = new ArrayList<Node>(above.getOrDefault(tooLarge, Collections.<Node>emptyList()));
+		controller.getGraph().getNodes().stream().filter(node -> node.getName().equals(tooLarge)).forEach(numbersInTable::add);
+		List<String> names = numbersInTable.stream().filter(node -> numbers != null && numbers.isEditableNumber(node)
+				&& NumberOrStates.canChangeSteps(node)).map(Node::getName).collect(Collectors.toList());
+		return names.isEmpty() ? "" : "\n" + text("tableTooLargeWay", NumberEditing.together(names, "conditionOr", names.size()));
+	}
+
+	private boolean addToHistory(UndoableEdit edit, Object burstKey, Supplier<Map<ProbabilisticNode, NumericPart>> parts,
+			UnaryOperator<CaseLines> renaming, Map<Node, List<String>> statesBefore) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (!(graph instanceof Network) || !NumericNodes.anyIn((Network) graph)) {
+			undoManager.addEdit(edit);
+			return true;
+		}
+		Map<ProbabilisticNode, NumericPart> changed;
+		NumberEditing.Below below;
+		try {
+			changed = parts.get();
+			below = numbers == null ? null : numbers.below(changed, null, renaming, statesBefore);
+			changed = below == null ? changed : below.getParts();
+		} catch (NumericModelException e) {
+			String why = notCalculated(e, graph.getNodes());
+			edit.undo();
+			tellRefused("nothingChangedTitle", why);
+			return false;
+		}
+		List<Node> nodes = new ArrayList<Node>(graph.getNodes());
+		Map<String, List<Node>> above = new HashMap<String, List<Node>>(); // with the new arc, which goes away if it is refused
+		nodes.forEach(node -> above.put(node.getName(), new ArrayList<Node>(node.getParents())));
+		try {
+			UndoableEdit step = NumericNodes.follow((Network) graph, edit, changed, afterUndoOrRedo);
+			step = below == null ? step : below.mark(step, afterUndoOrRedo);
+			undoManager.addEdit(burstKey == null ? step : new CellEdits(step, burstKey));
+			return true;
+		} catch (NumericModelException e) {
+			String why = notCalculated(e, nodes);
+			tellRefused("nothingChangedTitle", e instanceof TableTooLargeException ? why + wayWithFewerSteps(NotCalculated.nodeOf(e, nodes), above) : why);
+			return false;
+		}
+	}
+
+	/**
+	 * Makes a change of a numeric node (issue #2804) and records it as one step.
+	 * @param change does it, with what to run after each undo and redo, and returns the step, or null if nothing changed
+	 * @return null, or why nothing was changed
+	 */
+	String recordNumberChange(java.util.function.Function<Runnable, UndoableEdit> change) {
+		try {
+			UndoableEdit edit = change.apply(afterUndoOrRedo);
+			if (edit != null) {
+				undoManager.addEdit(edit);
+				showInNumbers();
+			}
+			return null;
+		} catch (NumericModelException e) {
+			return notCalculated(e, controller.getGraph().getNodes());
+		}
+	}
+
+	/** @return why the change was taken back, for the user; the engine's own message is for developers */
+	private static String notCalculated(NumericModelException e, List<Node> nodes) {
+		Debug.println(GraphPane.class, "The edit was taken back", e);
+		return NotCalculated.text(e, nodes);
+	}
+
+	/**
+	 * Records that {@code pasted} were just added by a paste, and calculates the tables that come from a distribution, all as one step.
+	 * @param numericParts what the tables of some of them are calculated from
+	 * @param bins what changed before, so that their typed-in tables fit
+	 * @param learnedFromFile the note of the network that the nodes come from, or null
+	 * @return null, or why the nodes were taken out again
+	 */
+	private String recordPaste(List<Node> pasted, Map<ProbabilisticNode, NumericPart> numericParts, BinsFromCopy bins,
+			String learnedFromFile) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (graph instanceof Network && !pasted.isEmpty()) {
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, pasted,
 					Collections.<Edge> emptyList());
-			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
-					resource.getString("pasteItem"), afterUndoOrRedo));
+			UndoableEdit edit = bins.before(
+					new NodeGroupEdit(snapshot, (Network) graph, false, resource.getString("pasteItem"), afterUndoOrRedo));
+			String noteBefore = LearnedFromFile.textOf(graph);
+			LearnedFromFile.addFrom(graph, learnedFromFile); // the tables bring their numbers along (#3408)
+			UndoableEdit note = LearnedFromFileEdit.between(graph, noteBefore);
+			if (note != null) {
+				edit = NumericNodes.together(resource.getString("pasteItem"), Arrays.asList(edit, note));
+			}
+			if (numericParts.isEmpty()) {
+				// ordinary nodes change no calculated table, so one elsewhere can't be a reason to refuse them
+				undoManager.addEdit(edit);
+				return null;
+			}
+			List<Node> all = new ArrayList<Node>(((Network) graph).getNodes()); // a refused paste takes its nodes out again
+			try {
+				undoManager.addEdit(NumericNodes.follow((Network) graph, edit, numericParts, afterUndoOrRedo));
+			} catch (NumericModelException e) {
+				return notCalculated(e, all);
+			}
 		}
+		return null;
 	}
 
 	/** Where every node was when the current drag started; null when no drag is under way. */
@@ -2098,6 +2437,7 @@ public class GraphPane extends UCanvas {
 				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
 		if (edit != null) {
 			undoManager.addEdit(edit);
+			fitBoxesToNames(); // what was in the way may have moved
 		}
 	}
 
@@ -2113,22 +2453,158 @@ public class GraphPane extends UCanvas {
 					Collections.singletonList(node), Collections.<Edge> emptyList());
 			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
 					resource.getString("addNodeEdit"), afterUndoOrRedo));
+			addedHere.add(node);
 		}
+	}
+
+	/** The nodes that the user added with a tool, so that nobody has typed their first table. */
+	private final java.util.Set<Node> addedHere = Collections.newSetFromMap(new java.util.IdentityHashMap<Node, Boolean>());
+
+	/** @return whether the user added this node here, with a tool: not from a file, not pasted */
+	boolean isAddedHere(Node node) {
+		return addedHere.contains(node);
 	}
 
 	/**
 	 * Records that the user just drew {@code edge}. Undo removes it and writes back the
 	 * child's table as it was before ({@code childBefore}), rather than averaging the new
 	 * parent away, so edits made to the bigger table don't leak into the restored one.
+	 *
+	 * @return false if a calculated table couldn't follow, so that the arc is gone again
 	 */
-	private void recordAddedArc(Edge edge, NodeGroupSnapshot.TableState childBefore) {
+	private boolean recordAddedArc(Edge edge, NodeGroupSnapshot.TableState childBefore) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (graph instanceof Network && containsSameEdge(graph.getEdges(), edge)) {
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph,
 					Collections.<Node> emptyList(), Collections.singletonList(edge));
-			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+			return record(new NodeGroupEdit(snapshot, (Network) graph, false,
 					resource.getString("addArcEdit"), afterUndoOrRedo, childBefore));
 		}
+		return true;
+	}
+
+	/**
+	 * True if this canvas says no to an arc that would make a cycle, or be the second one between two nodes (issue #3483). A
+	 * canvas of its own class, such as those for MEBN fragments and OOBN classes, has its own rules and may override this.
+	 */
+	protected boolean isDrawnArcChecked() {
+		return getClass() == GraphPane.class;
+	}
+
+	/** Checks an arc the user has just drawn; if it can't stay, the user reads why. */
+	private boolean refusesDrawnArc(Edge drawn) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (!isDrawnArcChecked() || !(graph instanceof Network)) {
+			return false;
+		}
+		Node parent = drawn.getOriginNode();
+		Node child = drawn.getDestinationNode();
+		if (parent == child) {
+			return true; // released on the node where it began: the user changed their mind, or only clicked
+		}
+		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusalOfNew((Network) graph, parent, child);
+		String message = refusal == null ? numberRefusedBy(parent, child) : "drawArcCycle";
+		if (message == null) {
+			return false;
+		}
+		if (refusal == ArcTurnEdit.Refusal.ARC_EXISTS) {
+			message = parent.getChildren().contains(child) ? "drawArcExists" : "drawArcOtherWay";
+		}
+		tellArcRefused("drawArcRefusedTitle", message, drawn);
+		return true;
+	}
+
+	/** @return the message for a decision or a utility node that would depend on a number, or null if the arc is allowed */
+	private static String numberRefusedBy(Node parent, Node child) {
+		if (!NumericNodes.isNumber(parent)) {
+			return null;
+		}
+		return child instanceof DecisionNode ? "arcNumberToDecision" : child instanceof UtilityNode ? "arcNumberToUtility" : null;
+	}
+
+	private void tellArcRefused(String titleKey, String messageKey, Edge edge) {
+		tellRefused(titleKey, text(messageKey, edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
+	}
+
+	void tellRefused(String titleKey, String message) {
+		if (refusalHandler != null) {
+			refusalHandler.accept(resource.getString(titleKey), message);
+		}
+	}
+
+	/** An arc is turned only where the network can be edited, as with every other change of its structure. */
+	@Override
+	public boolean isArcTurnEnabled() {
+		return isStructureEditable();
+	}
+
+	/**
+	 * Turns an arc as one undo step, with the tables of both nodes (issue #3483). An arc that can't be turned stays, and the
+	 * user reads why. A canvas whose graph isn't a {@link Network} with this arc can't record the step and turns it as before.
+	 */
+	@Override
+	public void turnArc(Edge edge) {
+		if (!isStructureEditable()) {
+			return;
+		}
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (!(graph instanceof Network) || !containsSameEdge(graph.getEdges(), edge)) {
+			super.turnArc(edge);
+			return;
+		}
+		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusal((Network) graph, edge);
+		String message = refusal == null ? numberRefusedBy(edge.getDestinationNode(), edge.getOriginNode()) : messageKey(refusal);
+		if (message == null && NumericNodes.uses(edge.getDestinationNode(), edge.getOriginNode()) && !marksLines(edge.getDestinationNode())) {
+			message = "arcUsedInvert";
+		}
+		ArcTurnEdit edit = null;
+		if (message == null) {
+			try {
+				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString("invertArcEdit"), afterUndoOrRedo);
+			} catch (IllegalArgumentException e) {
+				Debug.println(GraphPane.class, "A node refused its new parent", e); // a rule of a plug-in's node
+				message = messageKey(ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED);
+			}
+		}
+		if (message != null) {
+			tellArcRefused("invertArcRefusedTitle", message, edge);
+			return;
+		}
+		if (record(edit)) {
+			afterUndoOrRedo.run();
+		}
+	}
+
+	private static String messageKey(ArcTurnEdit.Refusal refusal) {
+		switch (refusal) {
+		case CYCLE:
+			return "invertArcCycle";
+		case ARC_EXISTS:
+			return "invertArcExists";
+		default:
+			return "invertArcParent";
+		}
+	}
+
+	/** Shows why an edit was refused, by default in a dialog. */
+	private java.util.function.BiConsumer<String, String> refusalHandler = new java.util.function.BiConsumer<String, String>() {
+		public void accept(final String title, final String message) {
+			if (GraphicsEnvironment.isHeadless()) {
+				return;
+			}
+			// later, so the menu of the arc closes before the dialog appears
+			SwingUtilities.invokeLater(new Runnable() {
+				public void run() {
+					JOptionPane.showMessageDialog(GraphPane.this, message, title,
+							JOptionPane.INFORMATION_MESSAGE);
+				}
+			});
+		}
+	};
+
+	/** Replaces what happens when this canvas refuses an edit; it gets the title and the message. Null ignores it. */
+	public void setRefusalHandler(java.util.function.BiConsumer<String, String> handler) {
+		this.refusalHandler = handler;
 	}
 
 	/** True if {@code edges} holds this very edge object ({@link Edge#equals} compares ends). */
@@ -2165,6 +2641,7 @@ public class GraphPane extends UCanvas {
 			}
 			update();
 			refreshTablePanel();
+			showInNumbers(); // the assistant undoes steps without this canvas
 			repaint();
 		}
 	};
@@ -2183,15 +2660,24 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		Node owner = screen.getTableOwner();
-		if (owner == null) {
-			return;
-		}
-		UShape shape = containsSameNode(graph.getNodes(), owner) ? getNodeUShape(owner) : null;
-		if (shape == null) {
+		if (owner != null && !showPanelOf(owner)) {
 			screen.clearTable();
-		} else {
-			onShapeChanged(shape); // rebuilds the panel the way selecting the node does
 		}
+	}
+
+	/**
+	 * Builds the panel above the canvas for a node, the way selecting it does. While the network is compiled, selecting a node only
+	 * changes the name and the description there.
+	 * @return whether the node is in the network; if not, nothing is changed
+	 */
+	boolean showPanelOf(Node node) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		UShape shape = graph != null && containsSameNode(graph.getNodes(), node) ? getNodeUShape(node) : null;
+		if (shape == null) {
+			return false;
+		}
+		onShapeChanged(shape);
+		return true;
 	}
 
 	/** True if {@code nodes} holds this very node object ({@link Node#equals} compares names). */
@@ -2212,11 +2698,12 @@ public class GraphPane extends UCanvas {
 	/**
 	 * The node's properties now, to pass to {@link #recordNodeEdit} after changing it; null
 	 * if nothing would be recorded (no network, compiled mode, no node, or a node that is
-	 * not in the network).
+	 * not in the network). While the network compiles it is recorded: a field that loses the
+	 * focus when the compilation starts still applies its text, and that must be undoable later.
 	 */
 	public NodeEdit.State captureNodeForUndo(Node node) {
 		Graph graph = controller == null ? null : controller.getGraph();
-		if (node == null || !(graph instanceof Network) || !isStructureEditable()
+		if (node == null || !(graph instanceof Network) || isCompiled()
 				|| !containsSameNode(graph.getNodes(), node)) {
 			return null; // e.g. a table still shown for a node no longer in the network
 		}
@@ -2225,7 +2712,10 @@ public class GraphPane extends UCanvas {
 
 	/**
 	 * Records the change made to a node since {@code before} as one undo step, unless
-	 * nothing changed.
+	 * nothing changed. Calculated tables follow it, and distributions that name the node or its
+	 * states get the new names. A change that isn't possible is taken back, and the user reads
+	 * why: the table of a node whose table is calculated, the states of a number, or one that
+	 * would leave another node's distribution without a state it uses (issue #3483).
 	 *
 	 * @param before      {@link #captureNodeForUndo} from just before the change; null
 	 *                    records nothing
@@ -2244,9 +2734,35 @@ public class GraphPane extends UCanvas {
 						afterNodeEditUndoneOrRedone(node);
 					}
 				});
-		if (edit != null) {
-			undoManager.addEdit(edit);
+		if (edit == null) {
+			return;
 		}
+		boolean otherStates = !stateNames(node).equals(before.getStates());
+		boolean otherTable = TABLE_EDITS.contains(resourceKey);
+		if (!otherStates && !otherTable && node.getName().equals(before.getName())) {
+			undoManager.addEdit(edit); // the description: no table depends on it
+			return;
+		}
+		String refusal = otherStates ? CptTableModel.statesRefusal(node) : otherTable ? CptTableModel.tableRefusal(node) : null;
+		if (refusal != null) {
+			edit.undo();
+			tellRefused("nothingChangedTitle", refusal);
+			return;
+		}
+		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
+				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)),
+				Collections.singletonMap(node, before.getStates()));
+	}
+
+	/** The edits that change numbers in a node's table, by the key of their name. */
+	private static final List<String> TABLE_EDITS = Collections.unmodifiableList(Arrays.asList("editTableEdit", "tableFunctionEdit"));
+
+	private static List<String> stateNames(Node node) {
+		List<String> states = new ArrayList<String>();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			states.add(node.getStateAt(i));
+		}
+		return states;
 	}
 
 	/**
@@ -2264,11 +2780,44 @@ public class GraphPane extends UCanvas {
 	}
 
 	/**
+	 * Makes these columns add up to 1, as one undo step: each is divided by its sum, and a column of zeros gets the same
+	 * probability for every state (#4250). The other columns keep their numbers.
+	 */
+	void makeColumnsAddUpTo1(Collection<TableCheck.Column> columns) {
+		Map<Node, List<TableCheck.Column>> byNode = new java.util.LinkedHashMap<Node, List<TableCheck.Column>>();
+		for (TableCheck.Column column : columns) {
+			byNode.computeIfAbsent(column.getNode(), node -> new ArrayList<TableCheck.Column>()).add(column);
+		}
+		List<UndoableEdit> edits = new ArrayList<UndoableEdit>();
+		String name = resource.getString("columnsAddUpTo1Edit");
+		for (Node node : byNode.keySet()) {
+			NodeEdit.State before = captureNodeForUndo(node);
+			if (before == null) {
+				continue;
+			}
+			byNode.get(node).forEach(TableCheck.Column::makeAddUpTo1);
+			UndoableEdit edit = NodeEdit.between(before, name, null, () -> afterNodeEditUndoneOrRedone(node));
+			if (edit != null) {
+				edits.add(edit);
+			}
+		}
+		if (!edits.isEmpty()) {
+			record(NumericNodes.together(name, edits));
+			refreshTablePanel();
+		}
+	}
+
+	/**
 	 * After a node edit is undone or redone: the canvas is redrawn (the name may have
 	 * changed) and the node is selected and shown in the table panel, so the user sees
 	 * what undo changed. Falls back to the plain refresh if the node is not on the canvas.
 	 */
 	private void afterNodeEditUndoneOrRedone(Node node) {
+		selectAndShow(node);
+	}
+
+	/** Selects this node alone and shows its table, name and description. */
+	void selectAndShow(Node node) {
 		if (controller != null) {
 			controller.unselectAll();
 		}
@@ -2362,6 +2911,9 @@ public class GraphPane extends UCanvas {
 				&& nowNanos - lastKeyboardCommandNanos < DUPLICATE_WINDOW_NANOS;
 	}
 
+	/** A paste names no more nodes than this that it left out; then it says how many more there are. */
+	private static final int MOST_NODES_LEFT_OUT_BY_NAME = 8;
+
 	/** Holds the paste logic, which lives in {@link CopyPasteKeyManager} for historical reasons. */
 	private final CopyPasteKeyManager pasteSupport = new CopyPasteKeyManager();
 
@@ -2428,9 +2980,13 @@ public class GraphPane extends UCanvas {
 		 * @param pasted receives the new nodes, in paste order
 		 * @return messages for the user (unlinked parents, skipped nodes); never null
 		 */
-		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted) {
+		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted,
+				Map<ProbabilisticNode, NumericPart> numericParts, BinsFromCopy bins) {
 			List<String> warnings = new ArrayList<String>();
-			List<SelectionSnapshot.Entry> entries = snapshot.getEntries();
+			List<SelectionSnapshot.Entry> entries = withoutThoseThatCannotBePasted(snapshot.getEntries(), warnings, bins);
+			if (entries.isEmpty()) {
+				return warnings;
+			}
 
 			// Place the copies relative to the mouse: the first node's centre goes there.
 			Node firstNode = entries.get(0).getNode();
@@ -2466,6 +3022,7 @@ public class GraphPane extends UCanvas {
 					continue;
 				}
 				List<Integer> missingParents = new ArrayList<Integer>();
+				List<Node> linkedParents = new ArrayList<Node>();
 				List<Node> parents = entry.getParents();
 				for (int i = 0; i < parents.size(); i++) {
 					Node originalParent = parents.get(i);
@@ -2480,6 +3037,10 @@ public class GraphPane extends UCanvas {
 					} else {
 						addPastedArc(parent, clone);
 					}
+					linkedParents.add(parent);
+				}
+				if (entry.getNumericPart() != null && clone instanceof ProbabilisticNode) {
+					numericParts.put((ProbabilisticNode) clone, NumericNodes.pasted(entry, clone, linkedParents));
 				}
 				// 3. The table, averaged over parents that could not be linked.
 				copyTable(entry, clone, missingParents);
@@ -2487,6 +3048,72 @@ public class GraphPane extends UCanvas {
 
 			onSelectionChanged();
 			return warnings;
+		}
+
+		/**
+		 * Leaves out the nodes whose distribution uses a parent that the copy can't be linked to, because it is neither pasted nor in
+		 * this network. That can leave out their children too, so it goes on until nothing changes. Also leaves out the nodes with a
+		 * typed-in table below a number that has other bins than when they were copied, if it can't get those back.
+		 * @param warnings gets a line for each node left out, and after eight of them how many more there are
+		 * @param bins gives numbers in this network the bins from the copy back
+		 */
+		private List<SelectionSnapshot.Entry> withoutThoseThatCannotBePasted(List<SelectionSnapshot.Entry> entries,
+				List<String> warnings, BinsFromCopy bins) {
+			List<Node> networkNodes = controller.getGraph().getNodes();
+			List<SelectionSnapshot.Entry> kept = new ArrayList<SelectionSnapshot.Entry>(entries);
+			Map<Node, String> leftOut = new IdentityHashMap<Node, String>();
+			for (int before = -1; before != kept.size();) {
+				before = kept.size();
+				List<Node> pastedOriginals = new ArrayList<Node>();
+				for (SelectionSnapshot.Entry entry : kept) {
+					pastedOriginals.add(entry.getNode());
+				}
+				for (java.util.Iterator<SelectionSnapshot.Entry> it = kept.iterator(); it.hasNext();) {
+					SelectionSnapshot.Entry entry = it.next();
+					if (entry.getNumericPart() == null) {
+						List<Integer> staying = new ArrayList<Integer>();
+						for (int i = 0; i < entry.getParents().size(); i++) {
+							Node parent = entry.getParents().get(i);
+							if (!containsSameObject(pastedOriginals, parent) && containsSameObject(networkNodes, parent)) {
+								staying.add(i);
+							}
+						}
+						Node number = bins.giveBack(entry, staying);
+						if (number != null) {
+							it.remove();
+							String failed = bins.getTrouble() == null ? number.getName() : NotCalculated.nodeOf(bins.getTrouble(), networkNodes);
+							leftOut.put(entry.getNode(), failed.equals(number.getName()) // it needs other steps for itself
+									? text("pasteOtherSteps", entry.getNode().getName(), number.getName())
+									: text("pasteStepsNotCalculated", entry.getNode().getName(), number.getName(), failed));
+						}
+						continue;
+					}
+					List<String> missing = new ArrayList<String>();
+					for (ParentReference used : entry.getNumericPart().getDistribution().getParents()) {
+						int i = entry.getParentNames().indexOf(used.getName());
+						Node parent = i < 0 ? null : entry.getParents().get(i);
+						if (parent == null || !containsSameObject(pastedOriginals, parent) && !containsSameObject(networkNodes, parent)) {
+							missing.add(used.getName());
+						}
+					}
+					if (!missing.isEmpty()) {
+						it.remove();
+						leftOut.put(entry.getNode(), java.text.MessageFormat.format(
+								resource.getString(missing.size() == 1 ? "pasteNumericParent" : "pasteNumericParents"),
+								entry.getNode().getName(), String.join(", ", missing)));
+					}
+				}
+			}
+			int lines = 0;
+			for (SelectionSnapshot.Entry entry : entries) { // in the order of the selection
+				if (leftOut.containsKey(entry.getNode()) && lines++ < MOST_NODES_LEFT_OUT_BY_NAME) {
+					warnings.add(leftOut.get(entry.getNode()));
+				}
+			}
+			if (lines > MOST_NODES_LEFT_OUT_BY_NAME) {
+				warnings.add(java.text.MessageFormat.format(resource.getString("pasteMore"), lines - MOST_NODES_LEFT_OUT_BY_NAME));
+			}
+			return kept;
 		}
 
 		/**
@@ -2532,7 +3159,7 @@ public class GraphPane extends UCanvas {
 			for (int k = missingParents.size() - 1; k >= 0; k--) {
 				int parentIndex = missingParents.get(k);
 				int variable = parentIndex + 1; // table variable 0 is the node itself
-				float[] weights = SelectionSnapshot.parentWeights(entry.getParents().get(parentIndex));
+				float[] weights = entry.getParentWeights(parentIndex);
 				values = SelectionSnapshot.marginalizeOut(sizes, values, variable, weights);
 				sizes = SelectionSnapshot.without(sizes, variable);
 			}

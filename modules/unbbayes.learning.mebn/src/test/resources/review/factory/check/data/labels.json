@@ -1,0 +1,26 @@
+{
+  "Machine.Type": [
+    "Lathe",
+    "Press",
+    "Saw"
+  ],
+  "Machine.Stopped": [
+    "no",
+    "yes"
+  ],
+  "Reading.Load": [
+    "(-inf, 50.7]",
+    "(50.7, 65.9667]",
+    "(65.9667, +inf]"
+  ],
+  "Reading.Temperature": [
+    "(-inf, 62.3333]",
+    "(62.3333, 71.6]",
+    "(71.6, +inf]"
+  ],
+  "Alarm.Kind": [
+    "Heat",
+    "Noise",
+    "Oil"
+  ]
+}

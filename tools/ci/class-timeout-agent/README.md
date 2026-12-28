@@ -60,9 +60,10 @@ Limits:
 `tools/ci/class-timeouts.properties` holds `class.<FQCN>=<seconds>`, generated from Org · tools'
 baseline of the last main runs by `tools/ci/class_timeouts.py`
 (`seconds = max(floor, ceil(k * p90))`, with k = 3 and a 300 s floor in the file). A class missing
-from it (a new class, or one with fewer than 3 runs) gets the agent's own, more generous floor
-(900 s) and a one-time
-`[class-timeout] warning: no budget for ...` line. A module may also ship
+from it (a new class, or one with fewer than 3 runs) gets the agent's own floor of
+180 s and a one-time
+`[class-timeout] warning: no budget for ...` line. It was 900 s until a hanging class held a merge-queue Build for
+15 minutes (#3627). In 10 merge-queue and 3 nightly Builds on 2026-12-24 the longest of these classes took 59 s. A module may also ship
 `src/test/resources/test-timeouts.properties` with the same keys; its entries win.
 
 To refresh the budgets after a new baseline:
@@ -81,11 +82,11 @@ As agent arguments (`=key=value,key=value`) or system properties `unbbayes.test.
 | Key | Default | Meaning |
 |---|---|---|
 | `budgets` | none | path of the budgets file |
-| `floor` | 900 | seconds for a class with no budget |
+| `floor` | 180 | seconds for a class with no budget |
 | `unknown` | 1800 | seconds of tests with no class named before `<unknown>` fires |
 | `grace` | 30 | seconds between the interrupt and the halt (not scaled) |
 | `period` | 1000 | milliseconds between samples |
-| `scale` | 1.0 | factor on every budget, the floor and `unknown` alike, for slow runners (`unbbayes.test.timeout.scale`); with 2, a class with no budget gets 1800 s and `<unknown>` 3600 s |
+| `scale` | 1.0 | factor on every budget, the floor and `unknown` alike, for slow runners (`unbbayes.test.timeout.scale`); with 2, a class with no budget gets 360 s and `<unknown>` 3600 s |
 | `dir` | `target/surefire-reports/class-timeouts` | folder for thread dumps, relative to the module |
 | `disabled` | false | `true` turns the agent off (`unbbayes.test.timeout.disabled`) |
 

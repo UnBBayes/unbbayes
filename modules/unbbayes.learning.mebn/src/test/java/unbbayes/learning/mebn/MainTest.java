@@ -148,7 +148,25 @@ public class MainTest {
 			org.junit.Assume.assumeNoException("a core released before #2244 has no TableTooLargeException", e);
 			return;
 		}
-		final RuntimeException thrown = (RuntimeException) tooLarge.getConstructor(long.class).newInstance(3221225472L);
+		JSONObject got = queryThatThrows((RuntimeException) tooLarge.getConstructor(long.class).newInstance(3221225472L));
+		assertEquals(false, got.getBoolean("built"));
+		assertEquals("TOO_LARGE", got.getString("code"));
+		assertTrue(got.getString("error"), got.getString("error").contains("TableTooLargeException") && got.getString("error").contains("3221225472"));
+	}
+
+	/** #3239: an index error can be any defect, so {@code ask} must not take it for a question that is too large and leave rows out. */
+	@Test
+	public void anIndexErrorInTheBuildIsNotCalledTooLarge() throws Exception {
+		JSONObject got = queryThatThrows(new ArrayIndexOutOfBoundsException(7));
+		assertEquals(false, got.getBoolean("built"));
+		assertEquals("NOT_BUILT", got.getString("code"));
+		for (Throwable size : new Throwable[] { new OutOfMemoryError(), new NegativeArraySizeException() }) {
+			assertEquals("TOO_LARGE", Main.notBuiltCode(size));
+		}
+	}
+
+	/** The record of a small query whose SSBN build throws {@code thrown}; the command itself succeeds. */
+	private JSONObject queryThatThrows(final RuntimeException thrown) throws Exception {
 		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-e", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));
 		JSONObject query = fx.getJSONArray("queries").getJSONObject(0);
 		File posteriors = new File(tmp.getRoot(), "too-large.json");
@@ -163,10 +181,7 @@ public class MainTest {
 			RoundTrip.pruneProbe = null;
 		}
 		assertEquals(q.err, 0, q.code);
-		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
-				.getJSONObject(0);
-		assertEquals(false, got.getBoolean("built"));
-		assertTrue(got.getString("error"), got.getString("error").contains("TableTooLargeException") && got.getString("error").contains("3221225472"));
+		return new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
 	}
 
 	@Test
@@ -194,6 +209,7 @@ public class MainTest {
 		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 				.getJSONObject(0);
 		assertEquals(false, got.getBoolean("built"));
+		assertEquals("TOO_LARGE", got.getString("code"));
 		String error = got.getString("error"); // #2496: names the real cause (heap or 2^31), never the exporter's 2^20 guard
 		assertTrue(error, error.contains("too large") && error.contains("UnBBayes") && !error.contains("2^20"));
 	}

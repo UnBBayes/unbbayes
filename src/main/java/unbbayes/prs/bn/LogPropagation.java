@@ -3,6 +3,7 @@ package unbbayes.prs.bn;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -41,12 +42,13 @@ final class LogPropagation {
 	 * @param network : has the findings.
 	 * @param tree : its junction tree. Its tables are replaced, unless this returns NaN.
 	 * @param fromNodes : true to start from the tables of the nodes, because the compiled ones had lost digits already.
+	 * @param logTables : the exact logarithms of some nodes' tables, used instead of them if fromNodes is true; may be null.
 	 * @return the natural logarithm of the probability of all findings: negative infinity if they can't all be true, and
 	 *         NaN if a finding or a node's table fits in no clique, so that there is no answer.
 	 */
-	static double run(SingleEntityNetwork network, JunctionTree tree, boolean fromNodes) {
+	static double run(SingleEntityNetwork network, JunctionTree tree, boolean fromNodes, Map<Node, double[]> logTables) {
 		LogPropagation pass = new LogPropagation(tree);
-		if (!pass.fill(network, fromNodes)) {
+		if (!pass.fill(network, fromNodes, logTables)) {
 			return Double.NaN;
 		}
 		Clique root = tree.getCliques().get(0);
@@ -65,7 +67,7 @@ final class LogPropagation {
 	}
 
 	/** Reads the tables and enters the findings. False if something fits in no clique. */
-	private boolean fill(SingleEntityNetwork network, boolean fromNodes) {
+	private boolean fill(SingleEntityNetwork network, boolean fromNodes, Map<Node, double[]> logTables) {
 		List<Clique> cliques = tree.getCliques();
 		for (int k = 0; k < cells.length; k++) {
 			PotentialTable table = cliques.get(k).getProbabilityFunction();
@@ -97,9 +99,12 @@ final class LogPropagation {
 			}
 			PotentialTable table = cliques.get(k).getProbabilityFunction();
 			if (own != null) {
-				double[] logs = new double[own.tableSize()];
-				for (int i = 0; i < logs.length; i++) {
-					logs[i] = log(own.getValue(i));
+				double[] logs = logTables == null ? null : logTables.get(node);
+				if (logs == null) {
+					logs = new double[own.tableSize()];
+					for (int i = 0; i < logs.length; i++) {
+						logs[i] = log(own.getValue(i));
+					}
 				}
 				multiply(cells[k], logs, positions(table, variables(own)));
 			}

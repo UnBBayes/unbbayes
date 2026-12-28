@@ -64,6 +64,7 @@ final class SignInServer {
 		List<String> ret = new ArrayList<>(List.of("--server.port=0", "--spring.datasource.url=" + db.getJdbcUrl(),
 				"--spring.datasource.username=" + db.getUsername(), "--spring.datasource.password=" + db.getPassword(),
 				"--unbbayes.web.trust-proxy=true", "--unbbayes.web.auth.mode=on",
+				"--unbbayes.web.limits.networks=2000", // every test class shares the database, and some bring a whole class
 				"--unbbayes.web.auth.base-url=" + BASE_URL, "--unbbayes.web.auth.github.client-id=" + MockProvider.CLIENT_ID,
 				"--unbbayes.web.auth.github.client-secret=" + MockProvider.CLIENT_SECRET,
 				"--unbbayes.web.auth.oidc.mock.name=Mock ID", "--unbbayes.web.auth.oidc.mock.issuer-uri=" + provider.issuer,

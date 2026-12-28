@@ -56,7 +56,7 @@ public class LearningWindowTest {
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
-	private final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
+	private ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
 	private final List<LearningWindow> windows = new ArrayList<LearningWindow>();
 	private Preferences prefs;
 
@@ -173,6 +173,10 @@ public class LearningWindowTest {
 					assertFalse(b.getString(step.titleKey()).isEmpty());
 					assertFalse(b.getString(step.lineKey()).isEmpty());
 				}
+				for (LearningPath.Phase phase : path.phases()) {
+					assertFalse(b.getString(phase.titleKey()).isEmpty());
+					assertFalse(b.getString(phase.doingKey()).isEmpty());
+				}
 				for (String step : path.programSteps()) {
 					assertFalse(b.getString("program." + step).isEmpty());
 				}
@@ -183,8 +187,11 @@ public class LearningWindowTest {
 					assertFalse(b.getString("programState." + state.name().toLowerCase(Locale.ROOT)).isEmpty());
 				}
 			}
-			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "cannot-continue", "cannot-write", "step-failed", "unexpected-error" }) {
-				assertFalse(b.getString("reason." + reason).isEmpty());
+			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "not-ready", "date-to-pick", "over-limit", "cannot-continue", "cannot-write", "step-failed", "unexpected-error",
+					RunModel.OTHER_VERSION, RunModel.CANNOT_START, RunModel.FILES_MISSING, RunModel.TOO_OLD }) {
+				for (String key : new String[] { "reason." + reason, "why." + reason, "why." + reason + ".text" }) {
+					assertFalse(b.getString(key).isEmpty());
+				}
 			}
 		}
 		java.util.Set<String> en = new java.util.TreeSet<String>(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).keySet());
@@ -208,7 +215,7 @@ public class LearningWindowTest {
 		Files.write(new File(damaged, "events.jsonl").toPath(), "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}\n".getBytes(StandardCharsets.UTF_8));
 		Files.write(new File(damaged, "run.json").toPath(), "{\"seed\":".getBytes(StandardCharsets.UTF_8));
 		for (File dir : new File[] { done, old, empty, gone, damaged, old }) { // old twice: listed once, at the top
-			folders.add(CHECK, dir, dir.getName());
+			folders.add(CHECK, dir, dir.getName(), null);
 		}
 		Files.write(file.toPath(), "damaged line\n".getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
 
@@ -222,7 +229,7 @@ public class LearningWindowTest {
 				"done | Check: 60 rows of Object, seed 7 | 4 of 6 arcs recovered"), seen);
 
 		for (int i = 0; i < RunFolders.KEPT + 3; i++) {
-			folders.add(CHECK, new File(tmp.getRoot(), "run" + i), "run" + i);
+			folders.add(CHECK, new File(tmp.getRoot(), "run" + i), "run" + i, null);
 		}
 		assertEquals(RunFolders.KEPT, folders.list().size());
 		assertEquals("run" + (RunFolders.KEPT + 2), folders.list().get(0).getName());
@@ -307,7 +314,7 @@ public class LearningWindowTest {
 			String events = new String(Files.readAllBytes(new RunFolder(request.getOutDir()).events().toPath()), StandardCharsets.UTF_8);
 			assertEquals(mode + ": one last event\n" + events, 2, events.split("\"cancelled\"", -1).length);
 			RunFolders folders = new RunFolders(new File(tmp.getRoot(), mode + ".jsonl"));
-			folders.add(CHECK, request.getOutDir(), "x");
+			folders.add(CHECK, request.getOutDir(), "x", null);
 			assertEquals(mode, "DCLLL", states(folders.list().get(0).toModel()));
 		}
 	}
@@ -329,8 +336,16 @@ public class LearningWindowTest {
 			calls.add("show " + folder.getDir().getName());
 		}
 
+		public void openLearned(File ubf) {
+			calls.add("open " + ubf.getName());
+		}
+
 		public void browse(String url) {
 			calls.add("browse " + url);
+		}
+
+		public void openFolder(File dir) {
+			calls.add("folder " + dir.getName());
 		}
 	}
 
@@ -421,6 +436,12 @@ public class LearningWindowTest {
 		});
 	}
 
+	private static FakeHost hostOf(LearningWindow w) throws Exception {
+		java.lang.reflect.Field f = LearningWindow.class.getDeclaredField("host");
+		f.setAccessible(true);
+		return (FakeHost) f.get(w);
+	}
+
 	private static void answer(LearningWindow w, final File file) {
 		start(w).asker = new StartPage.Asker() {
 			public File ask(Component over, String title, File proposed, String filter, String... extensions) {
@@ -429,12 +450,27 @@ public class LearningWindowTest {
 		};
 	}
 
+	/** The next tables that the user chooses are ones without a problem, about which {@link FakeMebnLearning} knows. */
+	private void plainTables(LearningWindow w) {
+		w.fake = LearnMTheoryTest.fake("tables");
+		w.places = new File(tmp.getRoot(), "places");
+		answer(w, new File(tmp.getRoot(), "plain"));
+	}
+
+	private static void untilRead(final LearningWindow w) throws Exception {
+		until(w, new Callable<Boolean>() {
+			public Boolean call() {
+				return named(w, "main").isEnabled();
+			}
+		});
+	}
+
 	@Test
 	public void theTwoWaysAndARunOpenTheirSteps() throws Exception {
 		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
 		follow(request("done"), "events");
-		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone");
-		folders.add(CHECK, new File(tmp.getRoot(), "done"), "Vehicle");
+		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone", null);
+		folders.add(CHECK, new File(tmp.getRoot(), "done"), "Vehicle", null);
 		final FakeHost host = new FakeHost();
 		final LearningWindow w = window(host, true, folders);
 		final Component button = named(w, "chooseTables");
@@ -450,16 +486,27 @@ public class LearningWindowTest {
 			public Void call() {
 				answer(w, new File("Open.ubf"));
 				click(w, "chooseMTheory");
-				assertEquals("[check Open.ubf]", host.calls.toString());
+				assertEquals("check.setup", w.getStep().getId());
+				assertEquals("MEBN Learning: Open", w.getTitle());
+				assertEquals("the window has its own page for it", "[]", host.calls.toString());
+				click(w, "startPage");
 
-				answer(w, new File("my-tables"));
+				plainTables(w);
 				click(w, "chooseTables");
 				assertEquals("own.data", w.getStep().getId());
-				assertEquals("MEBN Learning: my-tables", w.getTitle());
+				assertEquals("MEBN Learning: plain", w.getTitle());
 				assertEquals("the list of steps has its width", StepRail.RAIL_WIDTH - 1, named(w, "step.own.data").getPreferredSize().width);
 				assertFalse("a locked step can't be opened", named(w, "step.own.learn").isEnabled());
 				key(w, "step3");
 				assertEquals("own.data", w.getStep().getId());
+				key(w, "mainButton");
+				assertEquals("the tables are still being read", "own.data", w.getStep().getId());
+				return null;
+			}
+		});
+		untilRead(w);
+		onSwing(new Callable<Void>() {
+			public Void call() {
 				key(w, "mainButton");
 				assertEquals("own.columns", w.getStep().getId());
 				assertEquals("Step 1, Data, done", named(w, "step.own.data").getAccessibleContext().getAccessibleName());
@@ -482,9 +529,10 @@ public class LearningWindowTest {
 				runs.setRowSelectionInterval(0, 0);
 				open(runs);
 				assertEquals("check.compare", w.getStep().getId());
-				click(w, "main");
-				assertEquals("show done", host.calls.get(1));
+				click(w, "openBoth");
+				assertEquals("[show done]", host.calls.toString());
 				click(w, "step.check.learn");
+				click(w, "detailsToggle");
 				assertTrue(((javax.swing.JTextArea) named(w, "details")).getText().contains("Read the tables: done"));
 				return null;
 			}
@@ -537,8 +585,8 @@ public class LearningWindowTest {
 	@Test
 	public void whatHasTheKeyboardHasAnOutline() throws Exception {
 		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
-		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone");
-		folders.add(CHECK, new File(tmp.getRoot(), "gone2"), "Gone too");
+		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone", null);
+		folders.add(CHECK, new File(tmp.getRoot(), "gone2"), "Gone too", null);
 		final LearningWindow w = window(new FakeHost(), false, folders);
 		onSwing(new Callable<Void>() {
 			public Void call() {
@@ -557,8 +605,14 @@ public class LearningWindowTest {
 		onSwing(new Callable<Void>() {
 			public Void call() {
 				assertOutlined(found, "chooseTables", 4, 0);
-				answer(found, new File("my-tables"));
+				plainTables(found);
 				click(found, "chooseTables");
+				return null;
+			}
+		});
+		untilRead(found);
+		onSwing(new Callable<Void>() {
+			public Void call() {
 				assertOutlined(found, "main", 4, 0);
 				return null;
 			}
@@ -568,7 +622,7 @@ public class LearningWindowTest {
 	@Test
 	public void aNewThemeReachesTheOpenPageAndTheOneBehindIt() throws Exception {
 		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
-		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone");
+		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone", null);
 		final LearningWindow w = window(new FakeHost(), true, folders);
 		final Object before = UIManager.get("Panel.background");
 		onSwing(new Callable<Void>() {
@@ -579,8 +633,19 @@ public class LearningWindowTest {
 					assertTrue(Ui.palette().isDarkPalette());
 					assertEquals("the start page", Ui.palette().nodeFill(), ((JTable) named(w, "recent")).getBackground());
 					assertEquals("no frame around it", 0, ((javax.swing.JScrollPane) start(w).getComponent(0)).getInsets().top);
-					answer(w, new File("my-tables"));
+					plainTables(w);
 					click(w, "chooseTables");
+				} finally {
+					UIManager.put("Panel.background", before);
+				}
+				return null;
+			}
+		});
+		untilRead(w);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				try {
+					theme(w, new Color(0x1E1E1E));
 					key(w, "mainButton");
 					theme(w, Color.WHITE);
 					assertEquals("own.columns", w.getStep().getId());
@@ -712,12 +777,14 @@ public class LearningWindowTest {
 	public void installTakesTheFileOfTheReleaseAndTheButtonsWork() throws Exception {
 		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
 		File bin = uv(INSTALLS);
-		final LearningWindow w = missing(release(true), bin);
-		assertTrue(onSwing(new Callable<String>() {
+		ProgramFile file = release(true);
+		final LearningWindow w = missing(file, bin);
+		String line = onSwing(new Callable<String>() {
 			public String call() {
 				return ((javax.swing.JTextField) named(w, "installLine")).getText();
 			}
-		}).contains("@mebn-learning-v0.3.0#"));
+		});
+		assertTrue(line, line.endsWith(" tool install " + file.getUrl())); // the same file as Install's
 		install(w);
 		String[] asked = log().split("\n");
 		assertEquals("the program just installed, by its full path", new File(bin, "mebn-learning") + " setup-java --version 0.3.0 --sha256 " + JAR_SHA256, asked[2]);
@@ -963,19 +1030,50 @@ public class LearningWindowTest {
 		assertEquals("asked once", "x\n", log());
 	}
 
+	/** Without the program, with an older one and after <i>go on with it</i>, all buttons stay inside a small window (#3994). */
+	@Test
+	public void theButtonsOfTheStartPageStayInsideASmallWindow() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			words = ResourceBundle.getBundle(Resources.class.getName(), language);
+			small(window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl"))), "no program");
+		}
+		olderProgram("0.2.0");
+		File bin = uv(INSTALLS);
+		for (Locale language : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			words = ResourceBundle.getBundle(Resources.class.getName(), language);
+			LearningWindow w = missing(release(true), bin);
+			if (named(w, "openUpdate") != null) { // remembered from the other language
+				clickNow(w, "openUpdate");
+			}
+			small(w, "an older program");
+			clickNow(w, "goOnWith");
+			small(w, "goes on with it");
+		}
+	}
+
+	private void small(final LearningWindow w, final String page) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				SmallWindow.check(w, words.getLocale() + ", Start, " + page);
+				return null;
+			}
+		});
+	}
+
 	/** The card offers the update, the user goes on with 0.2.0, and what that can't do is off with the reason. */
 	@Test
 	public void anOlderProgramCanStillBeUsed() throws Exception {
 		Assume.assumeFalse("the program is a shell script", WINDOWS);
 		File old = olderProgram("0.2.0"), bin = uv(INSTALLS);
-		LearningWindow w = missing(release(true), bin);
+		final LearningWindow w = missing(release(true), bin);
 		String page = page(w);
 		assertTrue(page, page.contains(words.getString("updateTitle")) && page.contains(say("updateText", "0.2.0", "0.3.0")) && page.contains(say("updateOwnData", "0.2.0"))
 				&& page.contains(say("updateStays", "0.2.0", old.getParent())) && page.contains(words.getString("installPython")));
 		assertEquals("Update to 0.3.0", textOf(w, "install"));
 		assertTrue(on(w, "chooseMTheory"));
 		assertFalse(on(w, "chooseTables") || on(w, "chooseSqlite"));
-		assertTrue(page, page.contains("Needs mebn-learning 0.3.0 or later"));
+		assertTrue(page, page.contains("Needs mebn-learning 0.4.0 or later"));
 		assertNull(named(w, "tryExample"));
 
 		clickNow(w, "goOnWith");
@@ -983,6 +1081,15 @@ public class LearningWindowTest {
 		assertEquals("Using mebn-learning 0.2.0. This window is made for 0.3.0.", textOf(w, "usingOlder"));
 		assertTrue(on(w, "chooseMTheory"));
 		assertFalse(on(w, "chooseTables"));
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				answer(w, new File("Open.ubf"));
+				return null;
+			}
+		});
+		clickNow(w, "chooseMTheory"); // it can't describe a model or report its progress: the dialog of 0.2.0 asks neither
+		assertEquals("[check Open.ubf]", hostOf(w).calls.toString());
+		assertNull(w.getStep());
 		LearningWindow again = missing(release(true), bin);
 		assertNotNull("remembered", named(again, "usingOlder"));
 		LearningWindow newer = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
@@ -1001,16 +1108,76 @@ public class LearningWindowTest {
 		assertTrue("the old one is still there", old.isFile());
 	}
 
+	/** This window sends options that 0.3.1 doesn't know when it learns from tables (#3684). */
 	@Test
 	public void aProgramThatCanLearnFromTablesStillDoes() throws Exception {
 		Assume.assumeFalse("the program is a shell script", WINDOWS);
-		olderProgram("0.3.0");
-		LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+		for (String version : new String[] { "0.3.1", "0.4.0" }) {
+			boolean can = version.equals("0.4.0");
+			olderProgram(version);
+			LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+					new ProgramInstaller(new ProgramFile("0.5.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
+			assertEquals("Update to 0.5.0", textOf(w, "install"));
+			assertFalse("uv is needed", on(w, "install"));
+			assertTrue(on(w, "goOnWith") && on(w, "chooseMTheory"));
+			assertEquals(version, can, on(w, "chooseTables"));
+			assertEquals(version, can, on(w, "chooseSqlite"));
+			String page = page(w);
+			assertEquals(page, !can, page.contains("With 0.3.1 you can check the learner, but not learn from your own data in this window."));
+			assertEquals(page, !can, page.contains("Needs mebn-learning 0.4.0 or later"));
+		}
+	}
+
+	/** Only the user's own tables need the newer program: a check of the learner still starts with 0.3.1 (reviewer on #4082). */
+	@Test
+	public void anOlderProgramStillChecksTheLearner() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		olderProgram("0.3.1");
+		RunModel m = new RunModel(LearningPaths.CHECK, "vehicle");
+		LearnRun run = new LearnRun(m, request("checked"), new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false),
 				new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
-		assertEquals("Update to 0.4.0", textOf(w, "install"));
-		assertFalse("uv is needed", on(w, "install"));
-		assertTrue(on(w, "chooseTables") && on(w, "goOnWith"));
-		assertFalse(page(w).contains("but not learn from your own data"));
+		startAndWait(run);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertFalse(RunModel.TOO_OLD.equals(m.getReason()));
+				assertTrue(m.getLines().toString(), m.getLines().get(0).contains(" e2e "));
+				return null;
+			}
+		});
+	}
+
+	private static void startAndWait(final LearnRun run) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				run.start();
+				return null;
+			}
+		});
+		long deadline = System.currentTimeMillis() + 30000;
+		while (LearnRun.going(run.getDir()) != null && System.currentTimeMillis() < deadline) {
+			Thread.sleep(20);
+		}
+	}
+
+	/** A run in the list opens with any program, so <i>Run again</i> and <i>Remove this arc</i> could still start an older one. */
+	@Test
+	public void anOlderProgramIsNotStartedOnTables() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (String version : new String[] { "0.3.1", "0.4.0" }) {
+			olderProgram(version);
+			ProgramInstaller installer = new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS);
+			RunModel m = new RunModel(LearningPaths.OWN_DATA, "tables");
+			LearnRun run = new LearnRun(m, new OwnDataRequest(tmp.newFolder(), tmp.newFile(), LearnSettings.USUAL, true, new File(tmp.getRoot(), "learned-" + version)),
+					new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false), installer);
+			startAndWait(run);
+			onSwing(new Callable<Void>() {
+				public Void call() {
+					assertEquals(version, version.equals("0.3.1"), RunModel.TOO_OLD.equals(m.getReason()));
+					assertEquals(version + m.getLines(), version.equals("0.3.1"), m.getLines().isEmpty());
+					return null;
+				}
+			});
+		}
 	}
 
 	/** In the folder where uv installs, the old file is replaced: then the card doesn't say that it stays. A failed update leaves the old one usable. */
@@ -1020,9 +1187,10 @@ public class LearningWindowTest {
 		File bin = uv("[ -f \"$0.second\" ] || { touch \"$0.second\"; echo 'error: Executable already exists: mebn-learning (use `--force` to overwrite)' >&2; exit 2; }\n" + INSTALLS);
 		program(bin, "mebn-learning", "0.2.0", "");
 		locator(false).setSetting(new File(bin, "mebn-learning").getPath());
-		LearningWindow w = missing(release(true), bin);
+		ProgramFile file = release(true);
+		LearningWindow w = missing(file, bin);
 		assertFalse(page(w), page(w).contains(" stays in "));
-		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install \"git+"));
+		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install " + file.getUrl()));
 		assertTrue(uvLog().delete());
 		install(w);
 		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(Ui.escape(say("programExists", bin))));
@@ -1071,7 +1239,12 @@ public class LearningWindowTest {
 		}
 		ProgramLocator onPath = new ProgramLocator(prefs, bin.getPath(), WINDOWS), notOnPath = new ProgramLocator(prefs, "", WINDOWS);
 		assertEquals("mebn-learning", onPath.inTerminal(new File(bin, name), home));
-		assertEquals('"' + new File(bin, name).getPath() + '"', notOnPath.inTerminal(new File(bin, name), home));
+		assertEquals((WINDOWS ? "& " : "") + '"' + new File(bin, name).getPath() + '"', notOnPath.inTerminal(new File(bin, name), home));
+		if (!WINDOWS) { // there, a colon ends a folder of the PATH
+			ProgramLocator windows = new ProgramLocator(prefs, "", true);
+			assertEquals("PowerShell runs a path in quotes only after &", "& \"" + new File(spaced, name).getPath() + '"', windows.inTerminal(new File(spaced, name), home));
+			assertEquals(new File(other, name).getPath().contains(" "), windows.inTerminal(new File(other, name), home).startsWith("&"));
+		}
 		Assume.assumeFalse("only a shell knows ~", WINDOWS);
 		assertEquals("another one is first on the PATH", "~/.local/bin/mebn-learning", onPath.inTerminal(new File(other, name), home));
 		assertEquals("~/\"my programs/mebn-learning\"", notOnPath.inTerminal(new File(spaced, name), home));
@@ -1213,5 +1386,438 @@ public class LearningWindowTest {
 			assertNull(label.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
 		}
 		assertNotNull(onSwing(() -> Ui.wrapped("x", 100, 12f, java.awt.Color.BLACK)).getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
+	}
+
+	// ---- the page that learns (#3020)
+
+	/** A request for either way; the fake needs only the folder. */
+	private static RunRequest asked(final File dir) {
+		return new RunRequest() {
+			public File getOutDir() {
+				return dir;
+			}
+
+			public List<String> argv(List<String> program) {
+				List<String> argv = new ArrayList<String>(program);
+				argv.addAll(Arrays.asList("--out", dir.getPath()));
+				return argv;
+			}
+
+			public List<File> missing() {
+				return Collections.emptyList();
+			}
+
+			public JSONObject toJson() {
+				return new JSONObject();
+			}
+		};
+	}
+
+	private LearningWindow learn(final LearningPath path, final RunRequest request, String mode, FakeHost host, RunFolders folders) throws Exception {
+		final LearningWindow w = window(host, true, folders);
+		w.fake = LearnMTheoryTest.fake(mode);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				w.learn(path, request, "vehicle-tables");
+				return null;
+			}
+		});
+		return w;
+	}
+
+	private RunFolders list() {
+		return new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
+	}
+
+	private static void until(final LearningWindow w, final Callable<Boolean> what) throws Exception {
+		long deadline = System.currentTimeMillis() + 45000;
+		while (!onSwing(what)) {
+			assertTrue("in time", System.currentTimeMillis() < deadline);
+			Thread.sleep(20);
+		}
+	}
+
+	private static void untilRun(final LearningWindow w, final StepState state) throws Exception {
+		until(w, new Callable<Boolean>() {
+			public Boolean call() {
+				return w.getModel().getRun() == state;
+			}
+		});
+	}
+
+	private static void untilReady(final LearningWindow w) throws Exception {
+		until(w, new Callable<Boolean>() {
+			public Boolean call() {
+				return w.getModel().getLines().contains("ready");
+			}
+		});
+	}
+
+	/** The states of the four steps, first letters. */
+	private static String phases(RunModel m) {
+		StringBuilder s = new StringBuilder();
+		for (LearningPath.Phase phase : m.getPath().phases()) {
+			s.append(m.stateOf(phase).name().charAt(0));
+		}
+		return s.toString();
+	}
+
+	private static String text(LearningWindow w, String name) {
+		return ((javax.swing.JLabel) named(w, name)).getText();
+	}
+
+	/** Every point where a program can be, on both ways: no step before it is open, and none after it has begun. */
+	@Test
+	public void theFourStepsFollowTheProgram() {
+		RunModel m = new RunModel(CHECK, "x");
+		m.starting();
+		assertEquals("RLLL", phases(m));
+		m.step("check", "done", 0.1, new JSONObject());
+		m.step("sample", "running", -1, new JSONObject());
+		assertEquals("RLLL", phases(m));
+		m.step("sample", "done", 1, new JSONObject());
+		m.step("import", "done", 0.25, new JSONObject());
+		assertEquals(1.35, m.secondsOf(CHECK.phases().get(0)), 1e-9);
+		assertEquals("DLLL", phases(m));
+		m.step("learn", "running", -1, new JSONObject());
+		assertEquals("DRLL", phases(m));
+		m.step("learn", "done", 1, new JSONObject());
+		m.step("export", "done", 1, new JSONObject());
+		assertEquals("one of its two steps is done", "DDRL", phases(m));
+		m.refused("step-failed");
+		assertEquals("stopped between two steps", "DDFL", phases(m));
+		assertEquals("write", m.goesOnWith().getId());
+		m.starting();
+		assertEquals("what is kept stays while the program looks at it", "DDRL", phases(m));
+		m.step("check", "running", -1, new JSONObject());
+		m.step("check", "done", 0.1, new JSONObject());
+		m.step("sample", "kept", -1, new JSONObject());
+		assertEquals("DDRL", phases(m));
+		assertEquals("write", m.goesOnWith().getId());
+		m.step("import", "running", -1, new JSONObject());
+		assertEquals("the program does it again after all", "RLLL", phases(m));
+		RunWords say = new RunWords(words, Locale.US);
+		assertEquals(Arrays.asList("", "0.01 s", "1.5 s", "12 s", "3 min 12 s", "1 h 20 min"),
+				Arrays.asList(say.took(-1), say.took(0.01), say.took(1.5), say.took(12.2), say.took(192), say.took(4800)));
+	}
+
+	@Test
+	public void theLearnPageFollowsARunAndOpensItsResult() throws Exception {
+		RunFolders folders = list();
+		final File dir = new File(tmp.getRoot(), "mine");
+		final LearningWindow w = learn(LearningPaths.OWN_DATA, asked(dir), "own-halves-step-failed", new FakeHost(), folders);
+		untilRun(w, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("DDDDF", phases(w.getModel()));
+				assertEquals("6 tables, 2,462 rows, 7 columns to learn", text(w, "about.read").replace('.', ','));
+				assertEquals("6 arcs found", text(w, "about.learn"));
+				assertFalse("Details starts closed", named(w, "details").getParent().getParent().isVisible());
+				click(w, "main");
+				assertEquals(StepState.RUNNING, w.getModel().getRun());
+				assertEquals("DDDDR", phases(w.getModel()));
+				return null;
+			}
+		});
+		untilRun(w, StepState.DONE);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("the result opens by itself", "own.quality", w.getStep().getId());
+				click(w, "step.own.learn");
+				assertEquals("DDDDD", phases(w.getModel()));
+				assertEquals("5 columns predicted better than by overall frequencies", text(w, "about.test"));
+				assertEquals("Done", text(w, "about.halves"));
+				assertEquals("a kept step has the time it took then", 0.5, w.getModel().secondsOf(LearningPaths.OWN_DATA.phases().get(1)), 1e-9);
+				assertTrue(w.getModel().getLines().toString(), w.getModel().getLines().toString().contains("--progress json --continue"));
+				return null;
+			}
+		});
+		assertEquals(1, folders.list().size());
+		assertEquals("a run opened later is the same", "DDDDD", phases(folders.list().get(0).toModel()));
+		assertEquals(0.5, folders.list().get(0).toModel().secondsOf(LearningPaths.OWN_DATA.phases().get(1)), 1e-9);
+	}
+
+	@Test
+	public void aRunningRunShowsHowFarItIsAndIsFoundAgain() throws Exception {
+		final RunFolders folders = list();
+		final File dir = new File(tmp.getRoot(), "mine");
+		final LearningWindow w = learn(LearningPaths.OWN_DATA, asked(dir), "own-test-wait", new FakeHost(), folders);
+		untilReady(w);
+		final RunModel model = onSwing(w::getModel);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("Round 3 of 5: learn on four fifths of the objects, predict the rest. About 6 minutes left", text(w, "about.test"));
+				assertEquals("Testing on rows it has not seen…", text(w, "status"));
+				assertNull("Ctrl+Enter stops nothing", named(w, "main"));
+				key(w, "mainButton");
+				for (Object k : w.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).allKeys()) {
+					assertFalse("Esc stops nothing", ((javax.swing.KeyStroke) k).getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE);
+				}
+				assertEquals(StepState.RUNNING, model.getRun());
+				Component toggle = named(w, "detailsToggle");
+				click(w, "detailsToggle");
+				model.line("one more line");
+				assertTrue("the page is followed in place", toggle == named(w, "detailsToggle"));
+				assertTrue(((javax.swing.JTextArea) named(w, "details")).getText().endsWith("one more line\n"));
+				w.showStart();
+				return null;
+			}
+		});
+		settle(w);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				JTable runs = (JTable) named(w, "recent");
+				assertEquals("Running…", runs.getValueAt(0, 2));
+				open(runs);
+				assertTrue("the run itself, not what its folder says", model == w.getModel());
+				click(w, "cancel");
+				assertEquals("Stopping…", text(w, "status"));
+				assertFalse(named(w, "cancel").isEnabled());
+				return null;
+			}
+		});
+		untilRun(w, StepState.CANCELLED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("DCLLL", phases(model));
+				assertEquals("You stopped this run.", text(w, "why"));
+				assertTrue(text(w, "whyText"), text(w, "whyText").contains("Run again goes on with: Test on rows it has not seen."));
+				assertTrue(named(w, "main").isEnabled());
+				return null;
+			}
+		});
+		assertNull(LearnRun.going(dir));
+	}
+
+	@Test
+	public void aMissingJavaCanBeChosen() throws Exception {
+		final FakeHost host = new FakeHost();
+		final LearningWindow w = learn(LearningPaths.OWN_DATA, asked(new File(tmp.getRoot(), "mine")), "own-export-java-not-found", host, list());
+		untilRun(w, StepState.FAILED);
+		final File java = tmp.newFile(WINDOWS ? "java.exe" : "java"), notes = tmp.newFile("notes.txt");
+		assertTrue(java.setExecutable(true));
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("3 of 5 steps finished. Nothing was lost.", text(w, "learnLine"));
+				assertEquals("UnBBayes couldn't start Java to write the MTheory", text(w, "why"));
+				assertEquals("Not run", text(w, "about.halves"));
+				click(w, "openRunFolder");
+				assertEquals("[folder mine]", host.calls.toString());
+				choose(w, notes);
+				assertTrue(text(w, "javaChosen"), text(w, "javaChosen").contains("Choose java itself"));
+				choose(w, java);
+				assertTrue(text(w, "javaChosen"), text(w, "javaChosen").contains(java.getName()));
+				assertTrue(((LearnPage) named(w, "learnPage")).error().contains("reason=java-not-found"));
+				click(w, "main");
+				return null;
+			}
+		});
+		untilRun(w, StepState.DONE);
+		assertTrue(onSwing(w::getModel).getLines().toString().contains("--java " + java.getPath()));
+	}
+
+	private static void choose(LearningWindow w, final File file) {
+		((LearnPage) named(w, "learnPage")).asker = new StartPage.Asker() {
+			public File ask(Component over, String title, File proposed, String filter, String... extensions) {
+				return file;
+			}
+		};
+		click(w, "chooseJava");
+	}
+
+	/** A run that was stopped while it looked at what it can keep is the same when it is opened later, also after the second time (review of #3369). */
+	@Test
+	public void aRunStoppedWhileItLooksBackIsReopenedAsItWas() {
+		String step = "{\"v\": 1, \"event\": \"step\", \"step\": \"%s\", \"state\": \"%s\", \"seconds\": 2}", run = "{\"v\": 1, \"event\": \"run\", \"state\": \"%s\", \"step\": \"%s\"}";
+		List<ProgressEvent> events = new ArrayList<ProgressEvent>();
+		for (String s : new String[] { "check", "copy", "sample", "import" }) {
+			events.add(ProgressEvent.parse(String.format(step, s, "running")));
+			events.add(ProgressEvent.parse(String.format(step, s, "done")));
+		}
+		events.add(ProgressEvent.parse(String.format(step, "learn", "running")));
+		events.add(ProgressEvent.parse(String.format(run, "cancelled", "learn")));
+		for (int stops = 0; stops < 3; stops++) {
+			RunModel m = new RunModel(CHECK, "x");
+			m.replay(events);
+			assertEquals("stopped again " + stops + " times", "DCLL", phases(m));
+			assertEquals("learn", m.getStoppedIn());
+			assertEquals("learn", m.goesOnWith().getId());
+			assertEquals(8, m.secondsOf(CHECK.phases().get(0)), 1e-9);
+			events.add(ProgressEvent.parse(String.format(step, "check", "running")));
+			events.add(ProgressEvent.parse(String.format(run, "continued", "")));
+			if (stops == 1) {
+				events.add(ProgressEvent.parse(String.format(step, "check", "done")));
+			}
+			events.add(ProgressEvent.parse(String.format(run, "cancelled", "check")));
+		}
+		events = new ArrayList<ProgressEvent>(events.subList(0, events.size() - 1)); // killed, not stopped
+		RunModel killed = new RunModel(CHECK, "x");
+		killed.replay(events);
+		assertEquals("DFLL", phases(killed));
+		events.add(ProgressEvent.parse(String.format(step, "check", "running")));
+		events.add(ProgressEvent.parse(String.format(run, "continued", "")));
+		events.add(ProgressEvent.parse(String.format(step, "check", "done")));
+		for (String s : new String[] { "copy", "sample", "import" }) {
+			events.add(ProgressEvent.parse("{\"v\": 1, \"event\": \"step\", \"step\": \"" + s + "\", \"state\": \"kept\"}"));
+		}
+		for (String s : new String[] { "learn", "export", "record", "compare" }) {
+			events.add(ProgressEvent.parse(String.format(step, s, "running")));
+			events.add(ProgressEvent.parse(String.format(step, s, "done")));
+		}
+		events.add(ProgressEvent.parse(String.format(run, "done", "")));
+		RunModel done = new RunModel(CHECK, "x");
+		done.replay(events);
+		assertEquals("DDDD", phases(done));
+		assertEquals("a kept step still has its time", 8, done.secondsOf(CHECK.phases().get(0)), 1e-9);
+	}
+
+	/** Two windows show the same stopped run: when one runs it again, the other one follows that instead of doing nothing. */
+	@Test
+	public void theSameRunInTwoWindowsIsFollowedByBoth() throws Exception {
+		RunFolders folders = list();
+		final RunRequest request = asked(new File(tmp.getRoot(), "mine"));
+		final LearningWindow first = learn(LearningPaths.OWN_DATA, request, "own-learn-step-failed", new FakeHost(), folders);
+		untilRun(first, StepState.FAILED);
+		final LearningWindow second = learn(LearningPaths.OWN_DATA, request, "own-learn-step-failed", new FakeHost(), folders);
+		untilRun(second, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				click(first, "main");
+				click(second, "main");
+				assertTrue(first.getModel() == second.getModel());
+				return null;
+			}
+		});
+		untilRun(second, StepState.DONE);
+	}
+
+	/** A check opened from the list has its command again, also after UnBBayes was closed. */
+	@Test
+	public void aRunOfTheListCanBeRunAgain() throws Exception {
+		RunFolders folders = list();
+		E2eRequest request = request("vehicle");
+		LearningWindow first = learn(CHECK, request, "check-learn-step-failed", new FakeHost(), folders);
+		untilRun(first, StepState.FAILED);
+		final LearningWindow w = window(new FakeHost(), true, folders);
+		w.fake = LearnMTheoryTest.fake("check-learn-step-failed");
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				open((JTable) named(w, "recent"));
+				assertEquals("DFLL", phases(w.getModel()));
+				assertEquals("The check stopped", text(w, "learnTitle"));
+				assertEquals("Stopped at Learn the arcs and the tables.", text(w, "status"));
+				click(w, "main");
+				return null;
+			}
+		});
+		untilRun(w, StepState.DONE);
+		List<String> lines = onSwing(w::getModel).getLines();
+		assertTrue(lines.toString(), lines.get(0).contains("--mtheory " + request.getMtheory().getAbsolutePath()) && lines.get(0).contains("--seed 7"));
+		assertEquals("the list has it once", 1, folders.list().size());
+	}
+
+	/** What the program would refuse isn't offered, and a refusal shows the folder as it still is. */
+	@Test
+	public void runAgainIsOffWhenItCannotWork() throws Exception {
+		RunFolders folders = list();
+		File dir = new File(tmp.getRoot(), "vehicle");
+		final LearningWindow first = learn(CHECK, request("vehicle"), "check-export-step-failed", new FakeHost(), folders);
+		untilRun(first, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				RunModel m = first.getModel();
+				m.starting();
+				m.step("check", "running", -1, new JSONObject());
+				m.finished(new PipelineRun.Outcome(PipelineRun.Status.FAILED, 2, null, Collections.<File>emptyList(), null,
+						ProgressEvent.parse("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 2, \"reason\": \"cannot-continue\"}")));
+				assertEquals("the steps are still there", "DDFL", phases(m));
+				assertEquals("This run can't go on from where it stopped", text(first, "why"));
+				return null;
+			}
+		});
+		assertTrue(LearnRun.isOtherVersion(new RunFolder(dir).madeBy(), "0.4.0"));
+		assertFalse(LearnRun.isOtherVersion(new RunFolder(dir).madeBy(), "0.3.0"));
+		assertFalse("a version that can't be told is left to the program", LearnRun.isOtherVersion(new RunFolder(dir).madeBy(), null));
+		assertTrue(new File(dir, "state.json").delete());
+		folders.add(CHECK, dir, "vehicle", request("other").toJson());
+		check(folders, "This run was made with another version of mebn-learning, so it can't go on from where it stopped. Start a new one.");
+		folders.add(CHECK, dir, "vehicle", null);
+		check(folders, "UnBBayes doesn't know which files this run was started with");
+	}
+
+	/** Found on Windows (#2852): the page said that the run folder can't be written in, and not which folder that is. */
+	@Test
+	public void aRunThatCannotWriteNamesItsFolder() throws Exception {
+		final String name = "a folder with a long name that has no end in one line of the card and goes on, and on, and on, so that the card has to break it, é";
+		final LearningWindow w = learn(CHECK, request(name), "check-export-step-failed", new FakeHost(), list());
+		untilRun(w, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertNull("only when a file couldn't be written", named(w, "whyFolder"));
+				w.getModel().finished(new PipelineRun.Outcome(PipelineRun.Status.FAILED, 3, null, Collections.<File>emptyList(), null,
+						ProgressEvent.parse("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 3, \"reason\": \"cannot-write\"}")));
+				assertEquals("A file couldn't be written", text(w, "why"));
+				return null;
+			}
+		});
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				paint(w, null); // gives the card its width
+				javax.swing.JLabel folder = (javax.swing.JLabel) named(w, "whyFolder");
+				String path = new File(tmp.getRoot(), name).getPath(), shown = folder.getText();
+				assertEquals(path, folder.getAccessibleContext().getAccessibleName());
+				assertTrue(shown, shown.split("<div>").length > 2);
+				assertEquals("all of it, in lines", Ui.escape(path), shown.replaceAll("<[^>]*>", ""));
+				assertTrue("not cut", folder.getPreferredSize().width <= folder.getWidth() + 1);
+				return null;
+			}
+		});
+	}
+
+	private void check(RunFolders folders, final String why) throws Exception {
+		final LearningWindow w = window(new FakeHost(), true, folders);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				open((JTable) named(w, "recent"));
+				assertFalse(named(w, "main").isEnabled());
+				assertTrue(text(w, "whyText"), text(w, "whyText").contains(why));
+				return null;
+			}
+		});
+	}
+
+	/** Without the program there is nothing to start; the start page says what to do. */
+	@Test
+	public void aRunWithoutTheProgramSaysSo() throws Exception {
+		final LearningWindow w = window(new FakeHost(), false, list());
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				w.learn(LearningPaths.OWN_DATA, asked(new File(tmp.getRoot(), "mine")), "mine");
+				return null;
+			}
+		});
+		untilRun(w, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("mebn-learning couldn't be started", text(w, "why"));
+				assertNull("there is no folder to open", named(w, "openRunFolder"));
+				click(w, "toStartPage");
+				assertNull(w.getStep());
+				return null;
+			}
+		});
+	}
+
+	/** UnBBayes ends its runs when it ends, and their folders say so. */
+	@Test
+	public void noRunIsLeftBehind() throws Exception {
+		final LearningWindow w = learn(LearningPaths.OWN_DATA, asked(new File(tmp.getRoot(), "mine")), "own-learn-wait", new FakeHost(), list());
+		untilReady(w);
+		assertTrue(PipelineRun.isGoing(new File(tmp.getRoot(), "mine")));
+		PipelineRun.stopAll(20000);
+		assertFalse(PipelineRun.isGoing(new File(tmp.getRoot(), "mine")));
+		String events = new String(Files.readAllBytes(new File(tmp.getRoot(), "mine/events.jsonl").toPath()), StandardCharsets.UTF_8);
+		assertTrue(events, events.trim().endsWith("\"step\":\"learn\"}") || events.contains("\"cancelled\""));
+		untilRun(w, StepState.CANCELLED);
 	}
 }

@@ -11,6 +11,7 @@ import static org.junit.Assert.fail;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 import org.json.JSONArray;
@@ -31,6 +33,10 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 
 /**
  * The plumbing of load_data, learn_network and fit_cpts (issue #1088) over a stub learner: the
@@ -49,6 +55,8 @@ public class LearningActionsTest {
 		DataLearner.Request lastRequest;
 		double lastWeight = -1;
 		double lastPseudocount = -1;
+		/** Runs while a table is fitted, for example to let time pass. */
+		Runnable duringFit = () -> { };
 
 		public List<String> getAlgorithms() {
 			return Arrays.asList("Fast", "Slow");
@@ -114,6 +122,7 @@ public class LearningActionsTest {
 		public JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight,
 				BooleanSupplier cancelled) throws Exception {
 			lastWeight = priorWeight;
+			duringFit.run();
 			maybeHang(cancelled);
 			JSONArray fitted = new JSONArray();
 			for (String column : data.getColumns()) {
@@ -197,6 +206,32 @@ public class LearningActionsTest {
 		assertNotNull(actions.get("load_data"));
 		assertNotNull(actions.get("learn_network"));
 		assertNotNull(actions.get("fit_cpts"));
+	}
+
+	/**
+	 * In a batch, the time that fit_cpts learns doesn't count for the soft evidence after it: the learner has a limit of its own.
+	 * The fits before and after it still share their time (#3886).
+	 */
+	@Test
+	public void theLearnersTimeIsNotTheSoftEvidences() {
+		ok("new_network", "{'name': 'visits'}");
+		ok("add_node", "{'name': 'A', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'B', 'states': ['high', 'low']}");
+		ok("load_data", "{'name': 'visits', 'columns': ['A', 'B'], 'rows': [['yes', 'high'], ['no', 'low']]}");
+		AtomicLong seconds = new AtomicLong(); // each look at the clock takes one second
+		session.setClock(() -> Duration.ofSeconds(seconds.getAndIncrement()).toNanos());
+		String soft = "{'action': 'set_evidence', 'args': {'evidence': {'A': {'soft': [0.3, 0.7]}, 'B': {'soft': [0.6, 0.4]}}}}";
+		String fit = "{'action': 'fit_cpts', 'args': {}}";
+
+		session.setSoftEvidenceLimit(Duration.ofDays(1));
+		ok("batch", "{'actions': [" + fit + ", " + soft + "]}");
+		long needed = seconds.get(); // no less than the evidence takes
+		learner.duringFit = () -> seconds.addAndGet(100000);
+		session.setSoftEvidenceLimit(Duration.ofSeconds(needed));
+		ok("batch", "{'actions': [" + fit + ", " + soft + "]}");
+
+		String many = String.join(", ", Collections.nCopies((int) needed, soft));
+		fails(ActionException.TIMEOUT, "batch", "{'actions': [" + soft + ", " + fit + ", " + many + "]}");
 	}
 
 	/** All data sets together stay under the cell limit; replacing one by name frees its cells. */
@@ -382,6 +417,22 @@ public class LearningActionsTest {
 		assertEquals(0.5f, cell(net, "A", 0), 1e-6);
 		assertEquals("llm", session.getProvenance(net.getNode("A")).sourceOf(0));
 		assertEquals(0.5f, cell(net, "B", 0), 1e-6);
+	}
+
+	/** A network with a calculated table is refused before the fit starts (#2803). */
+	@Test
+	public void fitCptsRefusesACalculatedTable() {
+		buildModel();
+		ok("load_data", "{'columns': ['A'], 'rows': [['yes']]}");
+		((ProbabilisticNode) session.getNetwork().getNode("B")).setNumericPart(NumericPart.numeric(
+				NumericType.REAL, NumericParser.numeric("normal(0, 1)",
+						NumericType.REAL, ParentTypes.of(Collections.<String, NumericType>emptyMap(),
+						Collections.<String, List<String>>emptyMap())),
+				Collections.<Double>emptyList(), 4));
+		learner.lastWeight = -1;
+		ActionException e = fails(ActionException.UNSUPPORTED_NODE, "fit_cpts", null);
+		assertTrue(e.getMessage(), e.getMessage().contains("the table of B is calculated"));
+		assertEquals("the learner didn't run", -1, learner.lastWeight, 0);
 	}
 
 	@Test

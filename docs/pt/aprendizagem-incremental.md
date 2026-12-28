@@ -47,7 +47,8 @@ atualização:
 1. compara os casos novos com as contagens guardadas, nó a nó. Se as contagens de um nó parecem as mesmas (um
    teste parecido com o de Kolmogorov-Smirnov), os pais dele ficam;
 2. senão, escolhe, entre as mudanças guardadas dos pais desse nó, a de melhor pontuação, desde que não crie um
-   ciclo;
+   ciclo. A pontuação é a MDL, com os casos
+   guardados e os novos juntos;
 3. aprende as tabelas de probabilidade da nova estrutura a partir dos casos novos e guarda as contagens dos
    casos novos como o próximo conjunto de fronteira.
 

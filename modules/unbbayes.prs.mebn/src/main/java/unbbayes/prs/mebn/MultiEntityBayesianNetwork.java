@@ -2,11 +2,14 @@ package unbbayes.prs.mebn;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -61,6 +64,9 @@ public class MultiEntityBayesianNetwork extends Network {
 	private int contextNodeNum = 1; 
     private int entityNum = 1; 
 	
+    /** The property with a {@link Supplier} of what the format of this model's file adds to it: see {@link #getFormatContent()}. */
+    public static final String FORMAT_CONTENT_PROPERTY = MultiEntityBayesianNetwork.class.getName() + ".formatContent";
+
     // Bridge pattern: separates this mebn representation and how mebn should be saved
     IBridgeImplementor storageImplementor = null;
     
@@ -78,6 +84,10 @@ public class MultiEntityBayesianNetwork extends Network {
 
 	/** What the model held when it was opened, created or last saved; null while nobody asked to know its changes. */
 	private transient MTheoryContent savedContent;
+
+	private transient Consumer<String> saveNotices;
+
+	private transient List<String> openingNotices;
 
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
@@ -114,6 +124,10 @@ public class MultiEntityBayesianNetwork extends Network {
 	public void startTrackingChanges() {
 		if (savedContent == null) {
 			savedContent = contentNow();
+			if (savedContent.equals(MTheoryContent.unknown())) {
+				// nothing could tell a later change, so it counts as changed until it is saved (#3314)
+				savedContent = MTheoryContent.neverSaved();
+			}
 		}
 	}
 
@@ -129,6 +143,43 @@ public class MultiEntityBayesianNetwork extends Network {
 	}
 
 	/**
+	 * Sets who hears what the user should check after this model was saved, such as steps that had no order (#3550). A window shows
+	 * it. Without a call to this method it goes to the error stream.
+	 *
+	 * @param saveNotices gets a text in the user's language; null for the error stream
+	 */
+	public void setSaveNotices(Consumer<String> saveNotices) {
+		this.saveNotices = saveNotices;
+	}
+
+	/** For the file formats: passes on what the user should check in the file that was just written. */
+	public void giveSaveNotice(String text) {
+		if (saveNotices == null) {
+			System.err.println(text);
+		} else {
+			saveNotices.accept(text);
+		}
+	}
+
+	/** For the file formats: keeps what the user should know about the file this model was opened from. It goes to the error stream too. */
+	public void addOpeningNotice(String text) {
+		if (openingNotices == null) {
+			openingNotices = new ArrayList<String>();
+		}
+		openingNotices.add(text);
+		System.err.println(text);
+	}
+
+	/**
+	 * What was missing in the file this model was opened from, such as steps without a place in the order (#3584). A window shows it.
+	 *
+	 * @return texts in the user's language; empty for a complete file
+	 */
+	public List<String> getOpeningNotices() {
+		return openingNotices == null ? Collections.<String>emptyList() : Collections.unmodifiableList(openingNotices);
+	}
+
+	/**
 	 * Whether closing would lose something the user changed: it compares what the files keep of the model with how it was when it
 	 * was opened, created or last saved. Findings, the knowledge base and generated networks don't count, because those files
 	 * don't have them.
@@ -137,6 +188,18 @@ public class MultiEntityBayesianNetwork extends Network {
 	 */
 	public boolean hasUnsavedChanges() {
 		return savedContent != null && !contentNow().equals(savedContent);
+	}
+
+	/**
+	 * What the model holds only because of its file format, such as the OWL properties of PR-OWL 2, for
+	 * {@link #hasUnsavedChanges()}. A format with a kind of model of its own overrides this. For a model of another kind that is
+	 * saved in the format, such as a new one, the format adds a {@link Supplier} as {@link #FORMAT_CONTENT_PROPERTY}.
+	 *
+	 * @return a value that later changes of the model don't change, and with equals by content; null if there is nothing
+	 */
+	protected Object getFormatContent() {
+		Object content = getProperty(FORMAT_CONTENT_PROPERTY);
+		return content instanceof Supplier ? ((Supplier<?>) content).get() : null;
 	}
 
 	/** @return what the model holds; a model that can't be read counts as changed, so that nothing is lost silently */

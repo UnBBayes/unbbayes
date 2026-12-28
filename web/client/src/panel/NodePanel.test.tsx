@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { messagesFor } from '../i18n';
 import type { NetworkDoc } from '../protocol/types';
@@ -46,6 +46,20 @@ describe('NodePanel', () => {
     join(doc);
     return { store, socket };
   }
+
+  it.each([4401, 4403, 4410])('cannot be typed in once no edit can be made any more, and keeps what was typed (%i, #3075)', (code) => {
+    const { store, socket } = setup();
+    fireEvent.change(cell('wet', 1), { target: { value: '0.7' } });
+    const fields = () => [...document.querySelectorAll<HTMLElement>('.node-panel input, .node-panel textarea, .node-panel select, .node-panel button')];
+    expect(cell('wet', 1).matches(':disabled')).toBe(false);
+    act(() => socket().onclose?.({ code }));
+    act(() => socket().onclose?.({ code }));
+    expect(store.status).toBe('closed');
+    expect(fields().length).toBeGreaterThan(7);
+    expect(fields().filter((f) => !f.matches(':disabled'))).toEqual([]);
+    expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(0);
+    expect(cell('wet', 1).value).toBe('0.7');
+  });
 
   it('shows the table with a column per parent and per state, and each row sum', () => {
     setup();

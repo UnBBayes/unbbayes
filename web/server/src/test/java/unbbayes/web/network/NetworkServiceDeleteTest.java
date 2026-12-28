@@ -259,4 +259,19 @@ class NetworkServiceDeleteTest {
 		assertEquals(NetworkService.DELETES_DISABLED, code(() -> service.delete(c, null, service.issueOwnerToken(c))));
 		assertTrue(service.exists(c));
 	}
+
+	/** {@code with-sign-in} is what a public server says once and for all (#3434). */
+	@Test
+	void deletesCanFollowSignIn() {
+		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), Limits.DEFAULTS);
+		for (String mode : List.of("off", "on")) {
+			service.setAllowDelete(" With-Sign-In ", mode);
+			assertEquals("on".equals(mode), service.isDeleteAllowed());
+			service.setAllowDelete("true", mode);
+			assertTrue(service.isDeleteAllowed());
+			service.setAllowDelete("false", mode);
+			assertFalse(service.isDeleteAllowed());
+			assertThrows(IllegalArgumentException.class, () -> service.setAllowDelete("with-signin", mode), "a typo stops the server");
+		}
+	}
 }

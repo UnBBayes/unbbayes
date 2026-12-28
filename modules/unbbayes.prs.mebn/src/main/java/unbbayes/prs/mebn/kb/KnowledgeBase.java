@@ -98,6 +98,7 @@ public interface KnowledgeBase {
 	 * @param file
 	 *            the file to save the concepts. If {@link #supportsLocalFile(boolean)} is false, a null
 	 *            value will be passed.
+	 * @throws java.io.UncheckedIOException as in {@link #saveFindings(MultiEntityBayesianNetwork, File)}
 	 */
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file);
 
@@ -111,6 +112,8 @@ public interface KnowledgeBase {
 	 *            the file to save the findings. 
 	 *            If {@link #supportsLocalFile()} is false, a null value
 	 *            will be passed.
+	 * @throws java.io.UncheckedIOException if the file can't be written, for example because the disk is full. Its message is for
+	 *            the user.
 	 */
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file);
 
@@ -127,6 +130,40 @@ public interface KnowledgeBase {
 	 * @throws UBIOException 
 	 */
 	public void loadModule(File file, boolean findingModule) throws UBIOException;
+
+	/**
+	 * Reads what a file of findings says, without loading it (#3388): loading can drop a line without a word.
+	 *
+	 * @param file the file
+	 * @return its statements; null if this knowledge base has no lines to read, such as an ontology
+	 * @throws FindingsFile.UnreadableException if the file stops making sense
+	 * @throws UBIOException                    if it can't be read
+	 * @see FindingsLoad
+	 */
+	public default FindingsFile readFindings(File file) throws UBIOException {
+		return null;
+	}
+
+	/**
+	 * Whether this knowledge base stores a number as the value of a finding (#2595). One that doesn't isn't given any, so that 28.4 doesn't
+	 * become the name of an entity.
+	 *
+	 * @return false unless it says otherwise
+	 * @see unbbayes.prs.mebn.entity.NumberEntity
+	 */
+	public default boolean keepsNumbers() {
+		return false;
+	}
+
+	/**
+	 * Whether this knowledge base can't store a value, because it keeps the word for itself (#3388).
+	 *
+	 * @param value the name of a state or an entity
+	 * @return true if a finding with it would be refused; false if it is stored, or if nobody knows
+	 */
+	public default boolean refuses(String value) {
+		return false;
+	}
 
 	/**
 	 * Evaluate a simple formula. A simple formula is a formula that doesn't have 

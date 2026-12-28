@@ -23,9 +23,11 @@ import unbbayes.io.XMLBIFIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.structure.JSONStructureIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObject;
@@ -87,8 +89,10 @@ public class TextModeRunner {
 			runner.run();
 		} catch (Throwable t) {
 			Debug.println(TextModeRunner.class, "Error running in test mode", t);
-			if (t instanceof IOException && t.getMessage() != null) {
-				// a problem in a file the user gave (e.g. an evidence file, #292): say what and where, then the usage
+			if ((t instanceof IOException || t instanceof DistributionRefusedException || t instanceof ImpossibleEvidenceException)
+					&& t.getMessage() != null) {
+				// a problem in a file the user gave (e.g. an evidence file, #292), or an algorithm that can't calculate it (#3847),
+				// or findings that can't all be true (#3188): say what and where, then the usage
 				System.err.println("Error: " + t.getMessage());
 			}
 			if (runner != null) {
@@ -216,7 +220,10 @@ public class TextModeRunner {
 		if (netFileName == null) {
 			netFileName = "bn.net";	// default input file if nothing was specified
 		}
-		return (ProbabilisticNetwork)getIO().load(new File(netFileName));
+		ProbabilisticNetwork network = (ProbabilisticNetwork)getIO().load(new File(netFileName));
+		// beside the output: what the answers don't count, such as the evidence that a Netica file has (#4119)
+		getIO().getLoadWarnings().forEach(System.err::println);
+		return network;
 	}
 
 	/**
@@ -415,6 +422,7 @@ public class TextModeRunner {
 		
 		// propagate the evidences
 		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm); // else it prints zeros without a word (#3188)
 	}
 
 	/**
@@ -490,6 +498,7 @@ public class TextModeRunner {
 			Debug.println(getClass(), "Using default algorithm: " + algorithm);
 		}
 
+		DistributionRefusedException.check(net, algorithm);
 		algorithm.setNetwork(net);
 		algorithm.run();
 		

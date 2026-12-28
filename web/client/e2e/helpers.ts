@@ -73,7 +73,8 @@ export async function openFile(page: Page, file: string) {
 }
 
 export async function waitForEditor(page: Page) {
-  await expect(page.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible({ timeout: 20_000 });
+  // a pattern, because a plain text ignores case and is also found in "Disconnected"
+  await expect(page.getByRole('status').filter({ hasText: /Connected/ })).toBeVisible({ timeout: 20_000 });
 }
 
 /** The ops the editor sends, for checks on what went over the wire. */

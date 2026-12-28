@@ -50,7 +50,11 @@ import unbbayes.prs.mebn.compiler.exception.TableFunctionMalformedException;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunction;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
 import unbbayes.prs.mebn.compiler.extension.jpf.UserDefinedFunctionPluginManager;
+import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Checker;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Compiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.And;
@@ -80,6 +84,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
@@ -393,6 +398,9 @@ public class Compiler implements ICompiler {
 	 * its occurrence probability.
 	 */
 	private TempTable tempTable = null;
+
+	/** the script in LPD 2 (#2594); null for today's language, which has its clauses in {@link #tempTable} */
+	private Lpd2Checker.Result lpd2;
 	
 	// if true, varSetName must use exact match for strong OVs. If false, then all parents containing at least one of the OVs will be considered
 	private boolean isExactMatchStrongOV = false;
@@ -484,6 +492,7 @@ public class Compiler implements ICompiler {
 		}
 		this.index = 0;
 		this.script = text;
+		this.lpd2 = null;
 		
 		getUserFunctionPluginManager().initialize();
 		
@@ -525,7 +534,19 @@ public class Compiler implements ICompiler {
 		if (this.script == null) {
 			return;
 		}
+		if (Lpd2Parser.isLpd2(this.script)) {
+			parseLpd2();
+			return;
+		}
 		LpdParser.Result result = LpdParser.parse(this.script);
+		if (getNode() != null) { // first, because this language can't read Heat = 30 either
+			List<LpdDiagnostic> numbers = LpdChecker.numbers(this.script, getNode());
+			if (!numbers.isEmpty()) {
+				this.index = numbers.get(0).getStart() + 1;
+				String message = numbers.get(0).getMessage();
+				throw new ScriptException(this.ssbnnode == null ? message : LpdDiagnostic.inTable(getNode().getName(), message));
+			}
+		}
 		if (!result.getErrors().isEmpty()) {
 			throw syntaxError(result.getErrors());
 		}
@@ -540,6 +561,34 @@ public class Compiler implements ICompiler {
 		this.index = this.script.length();
 	}
 	
+	/** Checks a script in LPD 2. Its errors come one at a time, as those of today's language do; the editor asks for all of them. */
+	private void parseLpd2() throws MEBNException {
+		if (!isToNormalize()) {
+			throw new ScriptException(getResource().getString("NotForUtilities"));
+		}
+		Lpd2Checker.Result found = Lpd2Compiler.check(this.script, getNode());
+		if (!found.getErrors().isEmpty()) {
+			this.index = found.getErrors().get(0).getStart() + 1;
+			String message = found.getErrors().get(0).getMessage();
+			// in a question, the user doesn't know which table it is
+			throw new ScriptException(this.ssbnnode == null ? message : LpdDiagnostic.inTable(getNode().getName(), message));
+		}
+		this.lpd2 = found;
+		this.index = this.script.length();
+	}
+
+	/** Fills the table from a script in LPD 2. The node keeps the warnings, for the answer. */
+	private PotentialTable fillFromLpd2() throws MEBNException {
+		for (SSBNNode parent : this.ssbnnode.getParents()) {
+			if (isChainNode(parent)) {
+				throw new ScriptException(MessageFormat.format(getResource().getString("NotWithLimitedParents"), getNode().getName()));
+			}
+		}
+		this.cpt = this.ssbnnode.getProbNode().getProbabilityFunction();
+		this.ssbnnode.setTableWarnings(Lpd2Compiler.fill(this.script, this.lpd2, this.ssbnnode, this.cpt, this.cancelled));
+		return this.cpt;
+	}
+
 	/**
 	 * this is identical to init(table)->parse()
 	 * @param table
@@ -988,6 +1037,14 @@ public class Compiler implements ICompiler {
 			return null;
 		}
 		
+		if (Lpd2Parser.isLpd2(ssbnnode.getTableFunction())) {
+			// Not from the cache: its key doesn't say which entities the model has, and an entity can come between two questions. A table
+			// from the cache would have no warnings either.
+			this.init(ssbnnode);
+			this.parse();
+			return fillFromLpd2();
+		}
+
 		// check content of cache
 		IProbabilityFunction cachedLPD = this.getCachedLPD(ssbnnode);
 		if (cachedLPD != null) {
@@ -1047,13 +1104,40 @@ public class Compiler implements ICompiler {
 			this.setNameToParentProbValuesCache(new HashMap<>());
 		}
 		
-		Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(ssbnnode.getProbNode().getName());
+		Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(cacheName(ssbnnode));
 		if (cache == null) {
 			cache = new TreeMap<>(this.getCacheParentsComparator());
-			this.getNameToParentProbValuesCache().put(ssbnnode.getProbNode().getName(), cache);
+			this.getNameToParentProbValuesCache().put(cacheName(ssbnnode), cache);
 		}
 		// fill cache
 		cache.put((List)ssbnnode.getParents(), cpt);
+	}
+
+	/**
+	 * The same parents can stand for other variables of the MFrag when a finding changes, or in another case of an unknown link (#4183): the wind at A2
+	 * is Windy(a) or Windy(b). The table is another one then.
+	 *
+	 * @return the node's name with what its MFrag calls the arguments of its parents
+	 */
+	private static String cacheName(SSBNNode node) {
+		StringBuilder name = new StringBuilder(node.getProbNode().getName());
+		for (SSBNNode parent : node.getParents()) {
+			name.append('|');
+			java.util.Set<String> namings = new java.util.TreeSet<String>(); // in any order
+			List<List<OVInstance>> all = new ArrayList<List<OVInstance>>(parent.getAllArgumentsForMFrag(node.getResident().getMFrag()));
+			if (parent.getArgumentsForMFrag(node.getResident().getMFrag()) != null) {
+				all.add(parent.getArgumentsForMFrag(node.getResident().getMFrag()));
+			}
+			for (List<OVInstance> naming : all) {
+				StringBuilder one = new StringBuilder();
+				for (OVInstance argument : naming) {
+					one.append(argument.getOv() == null ? null : argument.getOv().getName()).append(',');
+				}
+				namings.add(one.toString());
+			}
+			name.append(namings);
+		}
+		return name.toString();
 	}
 
 	/**
@@ -1068,7 +1152,7 @@ public class Compiler implements ICompiler {
 	 */
 	protected IProbabilityFunction getCachedLPD(SSBNNode ssbnnode) {
 		try {
-			Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(ssbnnode.getProbNode().getName());
+			Map<List<INode>, IProbabilityFunction> cache = this.getNameToParentProbValuesCache().get(cacheName(ssbnnode));
 			if (cache != null) {
 				// cached value
 				IProbabilityFunction cachedLPD = cache.get(ssbnnode.getParents());
@@ -1175,7 +1259,7 @@ public class Compiler implements ICompiler {
 			// compile, so they still do.
 			int entriesEnd = let.entries.get(let.entries.size() - 1).end;
 			if (!clause.getCellList().isEmpty() && this.script.substring(entriesEnd, let.body.start).indexOf(',') >= 0) {
-				throw new SomeStateUndeclaredException(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause"));
+				throw new SomeStateUndeclaredException(inNode(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause")));
 			}
 			buildCase(let.body, clause);
 		} else {
@@ -1251,7 +1335,7 @@ public class Compiler implements ICompiler {
 		
 		IExpressionValue value = buildExpression(entry.value, clause);
 		if (value == null) {
-			throw new TableFunctionMalformedException(getResource().getString("NonDeclaredVarStateAssignment"));
+			throw new TableFunctionMalformedException(inNode(getResource().getString("NonDeclaredVarStateAssignment")));
 		}
 		if (isVariable) {
 			// visible in this clause and in the clauses nested in it
@@ -1260,7 +1344,7 @@ public class Compiler implements ICompiler {
 		}
 		if (!value.isNumeric()) {
 			// state of nodes must be probabilities (numbers)
-			throw new TableFunctionMalformedException(getResource().getString("NonNumericProbAssignment"));
+			throw new TableFunctionMalformedException(inNode(getResource().getString("NonNumericProbAssignment")));
 		}
 		if (state != null) {
 			TempTableProbabilityCell cell = new TempTableProbabilityCell(null, null);
@@ -1398,7 +1482,7 @@ public class Compiler implements ICompiler {
 			throw new InvalidConditionantException(getNode().toString(), expected("'" + IDENTIFIER_LABEL + "'", name.start));
 		}
 		if (ov.getValueType() == null) {
-			throw new InvalidConditionantException("OV '" + ov + "' has no associated value.");
+			throw new InvalidConditionantException(inNode("OV '" + ov + "' has no associated value."));
 		}
 		Entity entity = null;
 		if (value != null) {
@@ -1710,6 +1794,14 @@ public class Compiler implements ICompiler {
 		String found = offset >= this.script.length() ? getResource().getString("EndOfScript") : "'" + this.script.charAt(offset) + "'";
 		return new TableFunctionMalformedException(getNode() + " : "
 				+ MessageFormat.format(getResource().getString("ExpectedButFound"), what, found, positionOf(offset)));
+	}
+
+	/**
+	 * A question can stop at a node that nobody asked about, so its error says whose table it is (#3819).
+	 * @return the message with the name of the node before it, or the message alone if this compiler has no node
+	 */
+	private String inNode(String message) {
+		return getNode() == null ? message : getNode() + " : " + message;
 	}
 
 	/**
@@ -5410,6 +5502,9 @@ public class Compiler implements ICompiler {
 		
 		// extract the original LPD script stored in the resident node
 		String originalScript = resident.getTableFunction();
+		if (Lpd2Parser.isLpd2(originalScript)) {
+			return; // Lpd2Compiler reads the context parents from the node, so the script stays as it is
+		}
 		if (originalScript == null || originalScript.trim().isEmpty()) {
 			// there is no need to change the script
 			// because default and non-default are the same

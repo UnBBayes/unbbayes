@@ -11,6 +11,8 @@ import java.util.Set;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -77,6 +79,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	/** The same, but already in the compiled tables. */
 	private boolean compiledLostDigits;
 
+	/** See {@link #setLogTables(Map)}; null if no table has them. */
+	private Map<Node, double[]> logTables;
+
 	/** True if the compiled tables were replaced by ones that have findings in them, so the nodes' tables don't give them. */
 	private boolean compiledWithFindings;
 
@@ -94,6 +99,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 	/** The largest total that lost cells can be compared with: {@link #logSinceCompiled}, less what tables were scaled down. */
 	private double logForLimit;
+
+	/** {@link #hasLostCombination} asks about no more than this, as each one takes a propagation. */
+	private static final int MOST_COMBINATIONS_ASKED = 1000;
 
 	/** What {@link #logOfLargeValues} gave after the last propagation that had lost digits. */
 	private double logOfLargeValues;
@@ -319,9 +327,27 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		if (rootClique == null) {
 			rootClique = cliques.get(0);
 		}
+		propagate(rootClique, isToContinueOnEmptySep);
+	}
+
+	/** One pass to the root and back, after the findings were entered. */
+	protected void propagate(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
 		resetTotal();
 		collectEvidence(rootClique, isToContinueOnEmptySep);
 		distributeEvidences(rootClique, isToContinueOnEmptySep);
+	}
+
+	/** Normalizes a clique during a propagation. */
+	protected float normalize(Clique clique) throws Exception {
+		return clique.normalize();
+	}
+
+	/** Puts back what a table had before a propagation, to do another one. */
+	protected void putBack(IRandomVariable place, float[] cells) {
+		System.arraycopy(cells, 0, ((PotentialTable) place.getProbabilityFunction()).getValues(), 0, cells.length);
+		if (place instanceof Clique) {
+			((Clique) place).smallestCell = 0;	// not known any more
+		}
 	}
 	
 
@@ -392,7 +418,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			if (mayOverflow) {
 				checkDivision(clique, largestExponent);
 			}
-			float factor = clique.normalize();
+			float factor = normalize(clique);
 			if (factor > 1) {
 				clique.smallestCell /= factor;	// else the cells only became larger
 			}
@@ -422,14 +448,15 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 	/**
 	 * After a propagation: true if the total is 0. The findings can't all be true then, or a product of small numbers
-	 * became 0; {@link EvidenceSupport} tells which (#2923).
+	 * became 0; {@link EvidenceSupport} tells which (#2923). A tree of a plug-in that keeps something else than sums can
+	 * answer for its own tables (#4239).
 	 */
-	boolean isEvidenceImpossible() {
+	protected boolean isEvidenceImpossible() {
 		return holdsProbabilities() && totalMantissa == 0 && !totalUnknown;
 	}
 
 	/** After a propagation: true if a table became all zeros or infinite only because floats end there (#2923). */
-	boolean isEvidenceTooImprobable() {
+	protected boolean isEvidenceTooImprobable() {
 		return holdsProbabilities() && (totalUnknown || Double.isNaN(totalMantissa));
 	}
 
@@ -459,6 +486,17 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	}
 
 	/**
+	 * Gives the exact logarithms of tables with numbers that are too small for a float, such as the density of a value far
+	 * out in a tail (#2803). They are used when a propagation is repeated with logarithms: its total is then right however
+	 * small it is. Call it after the network is compiled and before the propagation. The node's own table has the
+	 * same numbers, as far as a float can hold them.
+	 * @param logTables : for each such node, the natural logarithm of each cell of its table. They aren't copied.
+	 */
+	public void setLogTables(Map<Node, double[]> logTables) {
+		this.logTables = logTables == null || logTables.isEmpty() ? null : logTables;
+	}
+
+	/**
 	 * To call by the network after its propagation. If cells lost digits, and the total is so small that they can matter,
 	 * this repeats the propagation with logarithms in double ({@link LogPropagation}), from the compiled tables. So the
 	 * tables, the marginals and the total are right also when many findings contradict each other (#2923).
@@ -479,18 +517,23 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		double log = failed || totalUnknown ? Double.NaN : Math.log(totalMantissa) + totalExponent * Math.log(2);
 		logSinceCompiled += log;
 		logForLimit += log - scaledDown * Math.log(2);
-		if (!(lostDigits || compiledLostDigits || totalUnknown || failed)) {
+		boolean fromNodes = compiledLostDigits || logTables != null;
+		if (!(lostDigits || fromNodes || totalUnknown || failed)) {
 			return !failed;
 		}
 		logOfLargeValues = logOfLargeValues(network);
 		if (logForLimit - logOfLargeValues >= LOG_SAFE_TOTAL) {
+			if (network.isID() && hasLostCombination(network)) {
+				totalUnknown = true;
+				logForLimit = Double.NaN;
+			}
 			return !failed;
 		}
 		double all = Double.NaN;
 		if (getClass() == JunctionTree.class && !network.isID() && !changedOutside
-				&& !(compiledLostDigits && compiledWithFindings)) {
+				&& !(fromNodes && compiledWithFindings)) {
 			try {
-				all = LogPropagation.run(network, this, compiledLostDigits);
+				all = LogPropagation.run(network, this, fromNodes, logTables);
 			} catch (OutOfMemoryError e) {
 				Debug.println(getClass(), "Not enough memory to repeat the propagation in double", new Exception(e));
 			}
@@ -508,6 +551,55 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		// the total is the one of this propagation alone, as in float
 		setTotal(Double.isNaN(before) || Double.isInfinite(before) ? all : all - before);
 		return true;
+	}
+
+	/**
+	 * The best option of a decision is chosen without the options under which the findings are impossible: those with a
+	 * probability of 0 in the tables. If digits were lost, such a 0 can also be a combination of options that is possible, but
+	 * too improbable for a float. {@link OptionWeights} knows, and without such a combination nothing is computed (#3520).
+	 * @return true if one was lost, or if there are too many to tell: the total can look normal all the same
+	 */
+	private boolean hasLostCombination(SingleEntityNetwork network) {
+		OptionWeights weights = null;
+		int asked = 0;
+		Set<Map<DecisionNode, Integer>> known = new HashSet<Map<DecisionNode, Integer>>();
+		for (Clique clique : cliques) {
+			PotentialTable left = probabilitiesOfChoices(clique);
+			for (int i = 0; left != null && i < left.tableSize(); i++) {
+				if (left.getValue(i) != 0) {
+					continue;
+				}
+				int[] states = left.getMultidimensionalCoord(i);
+				Map<DecisionNode, Integer> choices = new HashMap<DecisionNode, Integer>();
+				for (int k = 0; k < states.length; k++) {
+					choices.put((DecisionNode) left.getVariableAt(k), states[k]);
+				}
+				if (!known.add(choices)) {
+					continue;
+				}
+				if (weights == null) {
+					weights = OptionWeights.of(network, logTables);
+				}
+				if (++asked > MOST_COMBINATIONS_ASKED || !weights.isImpossible(choices)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return the total of a clique's table for each combination of its open decisions; null if it has none */
+	protected static PotentialTable probabilitiesOfChoices(Clique clique) {
+		PotentialTable left = (PotentialTable) clique.getProbabilitiesOfOptions().clone();
+		for (Node node : clique.getNodesList()) {
+			if (!(node instanceof DecisionNode) || ((DecisionNode) node).isMade()) {
+				if (left.variableCount() == 1) {
+					return null;
+				}
+				left.removeVariable(node);
+			}
+		}
+		return left;
 	}
 
 	/**
@@ -638,6 +730,11 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			}
 		}
 		return smallest;
+	}
+
+	/** Says that a propagation lost numbers that count, so there is no answer. */
+	protected void setTotalUnknown() {
+		totalUnknown = true;
 	}
 
 	/** Starts the total of a propagation at 1. */

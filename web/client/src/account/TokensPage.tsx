@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import type { Messages } from '../i18n';
+import { SiteFooter } from '../privacy/SiteFooter';
 import { TopBar } from '../shell/Shell';
 import { START_PAGE, AccountError } from './account';
 import { useAccount } from './AccountProvider';
@@ -35,6 +36,7 @@ export function TokensPage({ messages, fetcher = fetch }: PageProps) {
             </section>
           ))}
       </main>
+      <SiteFooter messages={messages} fetcher={fetcher} />
     </div>
   );
 }

@@ -271,7 +271,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		float[] marginal;
 		for (int i = 0; i < samplingNodeOrderQueue.size(); i++) {
 			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
-			if (!node.hasEvidence()) {
+			if (!isObserved(node)) {
 				marginal = new float[node.getStatesSize()];
 				float sum = 0.0f;
 				for (int j = 0; j < marginal.length; j++) {
@@ -322,7 +322,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			}
 
 			// Compute pmf and sample state of the nth node (one node sampled per trial - in order)
-			if (!node.hasEvidence()) {
+			if (!isObserved(node)) {
 				pmf = getProbabilityMassFunction(sampledStates, getParentsIndexesInQueue(node), getChildrenIndexesInQueue(node), node);
 
 				sampledStates[nodeIndex] = getState(pmf);
@@ -341,7 +341,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			// For every other non-evidence node, compute and
 			// store its pmf (to compute expectation) based on the new sampledStates
 			node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);
-			if (counted && !node.hasEvidence() && (nTrial == 0 || i != nodeIndex)) {
+			if (counted && !isObserved(node) && (nTrial == 0 || i != nodeIndex)) {
 				pmf = getProbabilityMassFunction(sampledStates, getParentsIndexesInQueue(node), getChildrenIndexesInQueue(node), node);
 				addToMarginals(node, pmf);
 			}
@@ -349,6 +349,34 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
 		}
 
+	}
+
+	/**
+	 * @return true if the evidence gives the state of the node, so that nothing is left to sample. False for "not this state"
+	 *         and for uncertain evidence, which leave states open (#4260)
+	 */
+	static boolean isObserved(TreeVariable node) {
+		return node.hasEvidence() && !node.isNegativeFinding() && !node.hasLikelihood();
+	}
+
+	/**
+	 * What the evidence of a node that isn't observed multiplies the probability of each state by (#4260): its number in
+	 * uncertain evidence; 0 for the excluded state of "not this state", and 1 for the others.
+	 * @return null if the node has no such evidence
+	 * @throws IllegalStateException if the numbers depend on other nodes, which the chains can't count
+	 */
+	static double[] getStrengths(TreeVariable node) {
+		if (!node.isNegativeFinding() && !node.hasLikelihood()) {
+			return null;
+		}
+		if (node.hasLikelihood() && node.getLikelihoodParents() != null && !node.getLikelihoodParents().isEmpty()) {
+			throw new IllegalStateException(MessageFormat.format(resources().getString("gibbsDependentEvidence"), node.getName()));
+		}
+		double[] strengths = new double[node.getStatesSize()];
+		for (int state = 0; state < strengths.length; state++) {
+			strengths[state] = node.hasLikelihood() ? node.getLikelihood()[state] : state == node.getEvidence() ? 0 : 1;
+		}
+		return strengths;
 	}
 
 	/**
@@ -376,6 +404,9 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * evidence is impossible, or too unlikely to reach by sampling
 	 */
 	protected void drawStartingState(int[] sampledStates) {
+		for (Node node : samplingNodeOrderQueue) {
+			getStrengths((TreeVariable) node); // refuses evidence that the chain can't count, before it starts
+		}
 		for (int attempt = 0; attempt < MAX_START_ATTEMPTS; attempt++) {
 			LikelihoodWeightingSampling lw = new LikelihoodWeightingSampling();
 			// share the generator, so a seeded Gibbs run is reproducible (#336)
@@ -491,6 +522,10 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				probChild = getProbabilityMassFunction(childIndex, sampledStatesCopy)[sampledStatesCopy[childIndex]];
 				pmf[i] *= probChild;
 			}
+		}
+		double[] strengths = getStrengths(node);
+		for (int i = 0; strengths != null && i < pmf.length; i++) {
+			pmf[i] *= strengths[i];
 		}
 		double total = 0;
 		for (int i = 0; i < pmf.length; i++) {
@@ -766,7 +801,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		if (lastChains == null) {
 			return Double.NaN;
 		}
-		if (((TreeVariable) node).hasEvidence()) {
+		if (isObserved((TreeVariable) node)) {
 			return 0;
 		}
 		return lastChains.standardError(samplingNodeOrderQueue.indexOf(node), state);

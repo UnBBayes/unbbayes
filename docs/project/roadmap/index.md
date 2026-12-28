@@ -12,7 +12,7 @@ The plan changes often, so the page reads the latest plan when you open it.
 **When.** *Now* means being built. *Next* is the project's next release in the agreed order: it starts once
 the releases it depends on have shipped and the team has room. *Later* is planned, but not started.
 
-**Latest by.** The month a release should ship at the latest. It is a limit, not a promise: a release can ship sooner.
+**No dates.** A release ships when it is ready, so this page gives no target dates.
 
 **How work is ordered.** Each project has one team, which works through its releases in an agreed order.
 A release starts only when the releases it depends on have shipped. The line above the tables says how many

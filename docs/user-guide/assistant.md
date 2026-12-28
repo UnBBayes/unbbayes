@@ -1,11 +1,12 @@
 # The UnBBayes Assistant
 
 !!! warning "Preview"
-    The assistant is new: it is in development builds and alpha releases, not in final
-    releases yet (issues #488, #489 and #918). It needs a language
-    model, either on your computer or from a cloud service, and its answers can be wrong.
-    UnBBayes computes every number. If the assistant states a number that no UnBBayes tool
-    produced, the panel flags it in red.
+    The assistant is new: it is in development builds and alpha releases, not in final releases
+    yet (issues #488, #489 and #918). It needs a language model, either on your computer or
+    from a cloud service, and its answers can be wrong. UnBBayes calculates the probabilities,
+    from the numbers in the network's tables. In a table that the assistant fills in, they are
+    its own estimates. If the assistant states a number that no UnBBayes tool produced, the
+    panel flags it in red.
 
 The assistant is a hands-on helper that sits beside the editor and works in your window. It
 builds or fixes your network, fills in tables, and shows how evidence changes the
@@ -68,17 +69,55 @@ The first time, pick the model service:
 | Service | Cost | Where your network goes |
 |---|---|---|
 | **Ollama** on this computer | free | stays on this computer |
+| **Ollama** on another computer, by its address | free | that computer |
 | **Google Gemini** | your own key: free tier or paid; in the European Economic Area, Switzerland and the United Kingdom, a paid key | Google |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
+Ollama can also use a model on another computer, or one of its cloud models. Then your network and questions go
+there, and the set-up says where.
+
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull qwen3.5:9b` in a terminal (about 7 GB; it runs on a 16 GB Mac). In our
+`ollama pull qwen3.5:9b` in a terminal (about 7 GB to download). [How much memory a
+model takes](#how-much-memory-a-model-takes) has the numbers. In our
 [evaluation](../developer/assistant-evaluation.md) it showed results in the window and built
 networks well, at about 10 seconds per task. If you have the memory for it,
 nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
 If several models are installed, UnBBayes picks the first of nemotron-3.5-lightning:30b,
-qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a
-model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
+qwen3.5:9b, gpt-oss:20b, gemma4:12b and qwen3:8b. It never picks llama3.2, which is too small to
+build networks. Without a model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
+
+The assistant asks Ollama for a context of 32,768 tokens, the amount of text the model can read at once, so there
+is nothing to set. If you set a larger one in Ollama, it keeps yours. Two messages can still come up:
+
+- **Ollama read only part of the request.** The conversation outgrew the context, or your version of Ollama is too
+  old to be asked. Set the context length the message gives in Ollama's settings, or start a new conversation.
+- **The model is too large for this computer.** It didn't fit in memory, or it was too slow because of that. Close other programs, or choose a smaller model.
+
+### How much memory a model takes
+
+After one question, on our test Mac, which has 128 GB:
+
+| Model in Ollama | Memory |
+|---|---|
+| nemotron-3.5-lightning:30b | 20 GB |
+| qwen3.5:9b | 8 GB |
+| gpt-oss:20b | 13 GB |
+| gemma4:12b | 9 GB |
+| qwen3:8b | 9 GB |
+
+While it loads and reads the first question, nemotron-3.5-lightning:30b took up to 39 GB for a moment.
+
+A long conversation takes more. With qwen3.5:9b it was up to 16 GB in the first 30 requests, and up to 18 GB when the
+conversation filled the context, after 44. A new conversation starts small again. We haven't tried any of these models on
+a computer with less memory. If yours has 16 GB, click **New chat** for each new network, and choose a smaller model if
+the computer gets slow.
+
+When a conversation ends, or you close UnBBayes, it has Ollama unload the model, which frees that memory. The next
+conversation then starts about 6 seconds later on that Mac. UnBBayes unloads only a model that it loaded itself, on this
+computer, and leaves it alone if it sees that another program has used it too. Any other model stays until Ollama unloads it, by default after
+five minutes without use.
+
+### Your key
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
 can read that file. UnBBayes ships with no key and sends nothing until you send a message.
@@ -134,11 +173,18 @@ problem in plain words, then fixes them in your window one at a time, each with 
 
 Ask for a network, for example "Build me a network for why the grass is wet: rain or the
 sprinkler." The assistant adds the nodes and the arrows, fills in every table with its own
-estimates, and shows the result in the window, compiled, with the bars. Then it tells you what it
-did: a list headed **What I filled in**, with each table in words; a **Try it** line with one
-thing to click; and one question, whether to change any numbers, add a node, or go through the
-tables step by step. The network records them as the assistant's estimates (source *llm*);
-change any of them in the table editor or by asking.
+estimates, and shows the result in the window, compiled, with the bars. Then it tells you what
+it did, usually with a list headed **What I filled in**, with each table in words; a **Try it**
+line with one thing to click; and one question, whether to change any numbers, add a node, or
+go through the tables step by step. The network records them as the assistant's estimates
+(source *llm*); change any of them in the table editor or by asking.
+
+**Look at each table before you use the network.** The numbers are always the assistant's own
+estimates, even when it doesn't say so. Read them in the network, not in the answer. A model
+can fill in numbers that make no sense, and the network still compiles. Click **Return to edit
+mode**, then the node. In the wet-grass network, the grass has to be at least as likely to be
+wet with rain and the sprinkler as with only one of them. If it isn't, type the right numbers
+in the table yourself. Asked to change one row, the assistant sometimes changes other tables too.
 
 A small model sometimes stops before every table is filled in. The assistant then sends it back to
 finish, up to five times, and arranges and compiles the network itself if only that is left. If the
@@ -219,9 +265,9 @@ was stopped, so it doesn't pick the work back up unless you ask.
 - **Big tables with noisy-OR**: fill an 8-row table from four numbers.
 - **Meet the assistant**: what the assistant does in your window.
 
-Click one to start. The lesson opens the network it needs (a copy of an example is saved in
-`~/.unbbayes/lessons`, or a new network) and posts its first step. The lesson bar, above the
-message box, shows where you are:
+Click one to start. The lesson opens the network it needs (a copy of an example, or a new
+network) and posts its first step. The copy has no file yet: **File > Save** asks where to put
+it. The lesson bar, above the message box, shows where you are:
 
 - **Check** looks at your network and window. If the step is done, the next one appears; if
   not, it says what is still missing, for example "The network isn't compiled yet."
@@ -296,6 +342,9 @@ you share.
 
 - The card's **Undo** takes back only its own change. If you edited the network after it,
   the card says so: use **Edit > Undo** to step back through your edits first.
+- Cards from an earlier conversation, for example before you switched to another network or changed the settings, no
+  longer have **Undo** or **Clear**, and say so. In that network's own window, **Edit > Undo** takes back its last
+  change, and **Reset beliefs** clears its evidence.
 - Answers can include tables, lists and headings.
 - When it shows evidence, the assistant compiles your network and changes the evidence in
   your window; that's the point. When it only needs a number for itself, it queries a copy,

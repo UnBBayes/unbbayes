@@ -291,6 +291,49 @@ def test_summary_and_report(tmp_path, generated):
     assert summary["primary"] == data["primary"]
 
 
+def test_a_tie_on_independent_columns_is_supported_and_the_report_says_what_that_means(tmp_path):
+    """Nothing to learn (#2861): every column is drawn at random, so A0 and ONE tie and the verdict is "supported"."""
+    rng = np.random.default_rng(2861)
+
+    def table(name: str, n: int, links: dict[str, int]) -> RawTable:
+        data = {"id": [str(i) for i in range(n)]}
+        data |= {f: [str(int(j)) for j in rng.integers(0, m, size=n)] for f, m in links.items()}
+        data |= {f"{name}_{c}": [f"s{int(v)}" for v in rng.integers(0, 3, size=n)] for c in "ab"}
+        return RawTable(name, list(data), data, ["id"], {})
+
+    tables = {
+        "customer": table("customer", 300, {}),
+        "product": table("product", 100, {}),
+        "orders": table("orders", 2000, {"customer_id": 300, "product_id": 100}),
+    }
+    links = [ForeignKey("orders", (f"{t}_id",), t) for t in ("customer", "product")]
+    db = RawDatabase("random", tables, links)
+    summary = h5.run([(db, "customer", None)], out=tmp_path, resamples=300, second_rule_set=False)
+
+    assert summary["primary"]["verdict"] == "supported"
+    assert abs(summary["primary"]["databases"][0]["point"]) < 0.001
+    families = summary["losses"][0]["fragments"]
+    assert len(families) == 30  # six columns, five folds
+    none = sum(not f["parents"] for f in families)
+    assert none >= 25
+    md = (tmp_path / "h5.md").read_text()
+    verdict, meaning = (
+        md.index("**Verdict: supported.**"),
+        md.index("Supported means no worse than `ONE` by more than 0.01"),
+    )
+    assert verdict < meaning < md.index("| database | rules |")
+    assert "A tie counts, so this alone does not show that the model predicts well." in md
+    assert f"- random: {none} of 30\n" in md
+
+
+def test_families_without_parent_counts_each_database():
+    losses = [
+        {"name": "x", "fragments": [{"parents": []}, {"parents": [["a", False]]}, {"parents": []}]},
+        {"name": "y", "fragments": [{"parents": [["a", True]]}]},
+    ]
+    assert h5.families_without_parent(losses) == [("x", 2, 3), ("y", 0, 1)]
+
+
 def test_to_many_share_counts_the_learned_parents():
     assert h5.to_many_share([_fake("x", [0.0], [0.0], [0])]) == (1, 2)
 

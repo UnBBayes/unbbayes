@@ -17,9 +17,10 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.entity.Entity;
 
 /**
- * The field in which a row of the Model tree is renamed: F2, a double-click or the menu opens it, Enter renames and Esc leaves
+ * The field in which a row of the side bar is renamed: F2, a double-click or the menu opens it, Enter renames and Esc leaves
  * the name as it was. A name that can't be used keeps the field open, with a red outline and the reason in the status line.
  */
 class RenameField extends DefaultCellEditor {
@@ -37,11 +38,23 @@ class RenameField extends DefaultCellEditor {
 	 * @param say    shows the reason, and null takes it away
 	 */
 	RenameField(String accessibleName, BiFunction<Object, String, String> rename, Consumer<String> say) {
-		super(new JTextField());
+		super(new Field());
 		this.rename = rename;
 		this.say = say;
 		field().setName("rename");
 		field().getAccessibleContext().setAccessibleName(accessibleName);
+	}
+
+	/** The field, which ends at the tree's edge: then it follows the cursor through a long name. */
+	private static class Field extends JTextField {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public void setBounds(int x, int y, int width, int height) {
+			int room = getParent() == null ? 0 : getParent().getWidth() - x;
+			super.setBounds(x, y, room > 0 ? Math.min(width, room) : width, height);
+		}
 	}
 
 	private JTextField field() {
@@ -52,7 +65,7 @@ class RenameField extends DefaultCellEditor {
 	static String nameOf(Object element) {
 		return element instanceof MFrag ? ((MFrag) element).getName()
 				: element instanceof MultiEntityBayesianNetwork ? ((MultiEntityBayesianNetwork) element).getName()
-						: ((Node) element).getName();
+						: element instanceof Entity ? ((Entity) element).getName() : ((Node) element).getName();
 	}
 
 	/** F2 and the menu send no event. With the mouse it takes a double-click. */

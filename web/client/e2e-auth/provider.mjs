@@ -9,7 +9,7 @@ const redirectBase = process.argv[3];
 const issuer = `http://localhost:${port}`;
 const CLIENT = 'test-client';
 const SECRET = 'test-secret';
-const PEOPLE = { ana: 'Ana Souza', bruno: 'Bruno Lima' };
+const PEOPLE = { ana: 'Ana Souza', bruno: 'Bruno Lima', carla: 'Carla Dias' };
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const base64 = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');

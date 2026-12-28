@@ -289,4 +289,85 @@ public class EditMenuTest {
 			}
 		});
 	}
+
+	/** The window of another editor: no {@link NetworkWindow}, and it says which canvas the menu edits (#3373). */
+	private static class OtherWindow extends JInternalFrame implements EditableCanvasWindow {
+		private static final long serialVersionUID = 1L;
+		private GraphPane canvas;
+
+		@Override
+		public GraphPane getEditableCanvas() {
+			return canvas;
+		}
+	}
+
+	@Test
+	public void everyCommandReachesTheCanvasOfAnotherEditorsWindow() {
+		OtherWindow other = new OtherWindow();
+		other.canvas = window.getGraphPane();
+		EditMenu menu = menu(other);
+		int nodes = net.getNodeCount();
+
+		menu.perform(Command.SELECT_ALL);
+		assertEquals(nodes, other.canvas.getSelectedGroup().size());
+		menu.perform(Command.COPY);
+		menu.perform(Command.PASTE);
+		assertEquals(2 * nodes, net.getNodeCount());
+		menu.perform(Command.UNDO);
+		assertEquals(nodes, net.getNodeCount());
+		menu.perform(Command.REDO);
+		assertEquals(2 * nodes, net.getNodeCount());
+		menu.perform(Command.SELECT_ALL);
+		menu.perform(Command.CUT);
+		assertEquals(0, net.getNodeCount());
+		menu.perform(Command.UNDO);
+		assertEquals(2 * nodes, net.getNodeCount());
+		menu.perform(Command.SELECT_ALL);
+		menu.perform(Command.DELETE);
+		assertEquals(0, net.getNodeCount());
+
+		menu.refreshEnabledState();
+		assertEquals("Undo names the step", other.canvas.getUndoManager().getUndoPresentationName(),
+				menu.getItem(Command.UNDO).getText());
+	}
+
+	/** Such as while a question runs: every item is off, and a shortcut does nothing. */
+	@Test
+	public void nothingHappensWhileAWindowHasNoCanvasToEdit() {
+		OtherWindow other = new OtherWindow();
+		EditMenu menu = menu(other);
+		menu.refreshEnabledState();
+		for (Command command : Command.values()) {
+			assertFalse(command.name(), menu.getItem(command).isEnabled());
+			assertEquals(Target.NONE, EditMenu.resolveTarget(command, null, other));
+			menu.perform(command);
+		}
+		assertEquals("a text field keeps its own", Target.FOCUSED_COMPONENT,
+				EditMenu.resolveTarget(Command.COPY, new JTextField(), other));
+	}
+
+	@Test
+	public void aTextFieldInAnotherEditorsWindowComesBeforeItsCanvas() {
+		OtherWindow other = new OtherWindow();
+		other.canvas = window.getGraphPane();
+		for (Command command : new Command[] {Command.CUT, Command.COPY, Command.PASTE, Command.DELETE, Command.SELECT_ALL}) {
+			assertEquals(command.name(), Target.FOCUSED_COMPONENT, EditMenu.resolveTarget(command, new JTextField(), other));
+		}
+	}
+
+	@Test
+	public void aCompiledNetworkHasNoCanvasToEdit() throws Exception {
+		assertEquals(window.getGraphPane(), window.getEditableCanvas());
+		NetworkWindow compiled = new NetworkWindow(net) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isCompiled() {
+				return true;
+			}
+		};
+		assertEquals(null, compiled.getEditableCanvas());
+		assertEquals(Target.NONE, EditMenu.resolveTarget(Command.PASTE, null, compiled));
+		compiled.dispose();
+	}
 }

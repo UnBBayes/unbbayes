@@ -461,7 +461,7 @@ public class ProvenanceTest extends ActionTestSupport {
 		File outside = folder.newFolder("outside");
 		File victim = new File(outside, "victim.json");
 		Files.write(victim.toPath(), "keep me".getBytes(StandardCharsets.UTF_8));
-		File link = new File(allowed, "d.net" + Provenance.SIDE_FILE_SUFFIX);
+		File link = Provenance.sideFile(new File(allowed, "d.net"));
 		try {
 			Files.createSymbolicLink(link.toPath(), victim.toPath());
 		} catch (UnsupportedOperationException | IOException | SecurityException e) {
@@ -492,7 +492,7 @@ public class ProvenanceTest extends ActionTestSupport {
 
 		// a dangling link: saving must not create its target
 		File missing = new File(outside, "created.json");
-		File dangling = new File(allowed, "e.net" + Provenance.SIDE_FILE_SUFFIX);
+		File dangling = Provenance.sideFile(new File(allowed, "e.net"));
 		Files.createSymbolicLink(dangling.toPath(), missing.toPath());
 		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.01, 0.99], 'source': 'user'}");
 		fails(ActionException.PATH_NOT_ALLOWED, "save_network", "{'path': '" + new File(allowed, "e.net").getPath() + "'}");
@@ -547,5 +547,30 @@ public class ProvenanceTest extends ActionTestSupport {
 		Files.write(Provenance.sideFile(file).toPath(), big);
 		JSONObject opened = ok("open_network", "{'path': '" + file.getPath() + "'}");
 		assertTrue(opened.getJSONArray("warnings").toString(), opened.getJSONArray("warnings").toString().contains("the limit is"));
+	}
+
+	/** Issue #3408: save_network and open_network keep the note that the network was learned from a file, and never show it. */
+	@Test
+	public void saveAndOpenKeepTheNoteOfALearnedNetwork() throws Exception {
+		buildDiseaseTest();
+		unbbayes.prs.LearnedFromFile.add(session.getNetwork(), java.util.Arrays.asList("Disease", "Test"));
+		String note = unbbayes.prs.LearnedFromFile.textOf(session.getNetwork());
+		String id = unbbayes.prs.LearnedFromFile.of(session.getNetwork()).getId();
+		for (String name : new String[] { "l.net", "l.xml" }) {
+			String path = "{'path': '" + new File(folder.getRoot(), name).getPath() + "'}";
+			ok("save_network", path);
+			ok("new_network", "{'name': 'Empty'}");
+			org.junit.Assert.assertNull(unbbayes.prs.LearnedFromFile.of(session.getNetwork()));
+			String answer = ok("open_network", path).toString() + ok("describe_network", null);
+			assertEquals(note, unbbayes.prs.LearnedFromFile.textOf(session.getNetwork()));
+			assertFalse(answer, answer.contains(id));
+		}
+		// a format with no place for it: the note is beside the file
+		File netica = new File(folder.getRoot(), "l.dne");
+		new unbbayes.io.DneIO().save(netica, session.getNetwork());
+		unbbayes.io.LearnedFromFileIO.saveBeside(netica, new unbbayes.io.DneIO(), session.getNetwork());
+		String answer = ok("open_network", "{'path': '" + netica.getPath() + "'}").toString();
+		assertEquals(note, unbbayes.prs.LearnedFromFile.textOf(session.getNetwork()));
+		assertFalse(answer, answer.contains(id));
 	}
 }

@@ -92,9 +92,9 @@
    "args": ["Obj1"],
    "node": "ObjectType",
    "marginals": [
-    0.032823827,
+    0.032823823,
     0.9491047,
-    0.018071476
+    0.018071473
    ],
    "ssbnNodes": 6,
    "states": [
@@ -107,9 +107,9 @@
    "args": ["Obj2"],
    "node": "ObjectType",
    "marginals": [
-    0.1856162,
-    0.012708523,
-    0.80167526
+    0.11912155,
+    0.01188491,
+    0.8689935
    ],
    "ssbnNodes": 6,
    "states": [
@@ -137,9 +137,9 @@
    "args": ["Rpt2"],
    "node": "ImageTypeReport",
    "marginals": [
-    0.25877744,
-    0.123662025,
-    0.6175605
+    0.21062028,
+    0.12647198,
+    0.66290766
    ],
    "ssbnNodes": 8,
    "states": [
@@ -195,11 +195,11 @@
    ],
    "node": "Speed",
    "marginals": [
-    2.5775487E-4,
-    0.013798783,
-    0.98428786,
-    0.0016406947,
-    1.49770885E-5
+    4.5924222E-5,
+    0.009452943,
+    0.99028856,
+    2.0918276E-4,
+    3.3926E-6
    ],
    "ssbnNodes": 6,
    "states": [
@@ -217,11 +217,11 @@
    ],
    "node": "Speed",
    "marginals": [
-    4.592423E-5,
-    0.009452943,
-    0.99028856,
-    2.0918278E-4,
-    3.3926005E-6
+    2.5775487E-4,
+    0.013798781,
+    0.98428786,
+    0.0016406946,
+    1.4977088E-5
    ],
    "ssbnNodes": 6,
    "states": [
@@ -313,5 +313,5 @@
  ],
  "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
  "id": "module-VehicleIdentification",
- "issues": ["#2419"]
+ "issues": []
 }

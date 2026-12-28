@@ -106,10 +106,31 @@ public class Linkage {
 			for (int j = c.getChildrenSize()-1; j>=0; j--) {
 				Clique c2 = c.getChildAt(j);
 				if (c2.getNodes().containsAll(c.getNodes())) {
+					replaceWithChild(c, c2);
 					removeLink(link);
 					break;					
 				}					
 			}
+		}
+	}
+	
+	/**
+	 * Puts a child into the place of its parent, which has only nodes of the child. If the parent's other children went to the
+	 * parent's parent, or nowhere because the parent is the root, their separator would be lost, and the probabilities of its
+	 * nodes would count twice (#201).
+	 */
+	private static void replaceWithChild(Clique c, Clique child) {
+		for (int i = c.getChildrenSize()-1; i>=0; i--) {
+			Clique other = c.getChildAt(i);
+			if (other != child) {
+				c.removeChild(other);
+				child.addChild(other);
+				other.setParent(child);
+			}
+		}
+		if (c.getParent() == null) {
+			c.removeChild(child);
+			child.setParent(null);
 		}
 	}
 	
@@ -138,9 +159,6 @@ public class Linkage {
 			for (int j = 0; j < c.getNodes().size(); j++) {
 				tab.addVariable(c.getNodes().get(j));
 			}
-			for (int j = tab.tableSize()-1; j>=0; j--) {
-				tab.setValue(j, 1);				
-			}
 		}
 
 		
@@ -150,9 +168,17 @@ public class Linkage {
 			for (int c = 0; c < auxSep.getNodes().size(); c++) {
 				tab.addVariable(auxSep.getNodes().get(c));
 			}
-			for (int j = tab.tableSize()-1; j>=0; j--) {
-				tab.setValue(j, 1);				
-			}
+		}
+		resetTables();
+	}
+
+	/** Nothing has passed between the two sections yet. */
+	void resetTables() {
+		for (Link link : linkList) {
+			link.getClique().getProbabilityFunction().fillTable(1);
+		}
+		for (int i = jt.getSeparatorsSize() - 1; i >= 0; i--) {
+			jt.getSeparatorAt(i).getProbabilityFunction().fillTable(1);
 		}
 	}
 	
@@ -242,6 +268,9 @@ public class Linkage {
 	private void removeRedundance() {
 		for (int i = jt.getSeparatorsSize()-1; i >=0; i--) {
 			Separator sep = jt.getSeparatorAt(i);
+			if (sep.getNodes().isEmpty()) {
+				continue; // the two parts share nothing, so nothing counts twice
+			}
 			PotentialTable oldRedTab = (PotentialTable) sep.getProbabilityFunction().clone();
 			
 			 ArrayList<Node> toDie = SetToolkit.clone(sep.getClique2().getNodes());
@@ -250,7 +279,7 @@ public class Linkage {
 				(PotentialTable) sep.getClique2().getProbabilityFunction().clone();
 				
 			for (int j = toDie.size()-1; j >= 0; j--) {
-				tA.removeVariable(toDie.get(i));
+				tA.removeVariable(toDie.get(j));
 			}
 			
 			for (int j = tA.tableSize()-1; j>=0; j--) {

@@ -174,6 +174,26 @@ public abstract class OpLogContract {
 		assertTrue(log().find(newId(), "ana", "c1").isEmpty());
 	}
 
+	/** By id alone, whoever the author is (#3809): in version order, and only in this network. */
+	@Test
+	void findsOpsByTheirIdsWhoeverMadeThem() {
+		String id = newId();
+		String other = newId();
+		log().create(id);
+		log().create(other);
+		OpRecord first = op(id, 1, "guest:1", "c1");
+		OpRecord second = op(id, 2, "user:7", "c2");
+		OpRecord sameId = op(id, 3, "user:7", "c1");
+		for (OpRecord r : List.of(first, second, sameId, op(other, 1, "guest:1", "c3"))) {
+			log().append(r);
+		}
+		assertEquals(List.of(first, sameId), log().findByIds(id, List.of("c1")));
+		assertEquals(List.of(first, second, sameId), log().findByIds(id, List.of("c2", "c3", "c1")));
+		assertEquals(List.of(), log().findByIds(id, List.of("c3")));
+		assertEquals(List.of(), log().findByIds(id, List.of()));
+		assertEquals(List.of(), log().findByIds(newId(), List.of("c1")));
+	}
+
 	@Test
 	void refusesAnOpForAnUnknownNetwork() {
 		String id = newId();
@@ -403,6 +423,27 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void anOwnersDeletedNetworksAreListedTheLastDeletedFirst() {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Instant weekAgo = now.minus(7, ChronoUnit.DAYS);
+		for (Ownership owner : List.of(Ownership.ofUser(newUser()), Ownership.ofGuest("guest-" + UUID.randomUUID()))) {
+			owned(owner, now);
+			String last = owned(owner, now.minusSeconds(60));
+			String first = owned(owner, now);
+			String gone = owned(owner, now);
+			log().markDeleted(last, now);
+			log().markDeleted(first, weekAgo);
+			log().markDeleted(gone, weekAgo.minusSeconds(1));
+			List<OpLog.Entry> listed = log().listDeleted(owner, weekAgo, 10);
+			assertEquals(List.of(last, first), listed.stream().map(OpLog.Entry::networkId).toList());
+			assertEquals(List.of(now, weekAgo), listed.stream().map(OpLog.Entry::deletedAt).toList());
+			assertEquals(1, log().listDeleted(owner, weekAgo, 1).size());
+		}
+		assertEquals(List.of(), log().listDeleted(Ownership.ofUser(newUser()), weekAgo, 10));
+		assertThrows(IllegalArgumentException.class, () -> log().listDeleted(Ownership.LEGACY, weekAgo, 10), "strangers' networks");
+	}
+
+	@Test
 	void anOwnersLiveNetworksAreCountedAndAGuestsAreListed() {
 		Ownership guest = Ownership.ofGuest("guest-" + UUID.randomUUID());
 		Ownership ana = Ownership.ofUser(newUser());
@@ -525,6 +566,31 @@ public abstract class OpLogContract {
 		String gone = owned(guest, cutoff.minusSeconds(1));
 		assertTrue(log().expire(gone, Ownership.State.GUEST, cutoff, now));
 		assertFalse(log().claim(gone, guest, ana.ownerUser(), false));
+	}
+
+	/** Class mode (#3888). */
+	@Test
+	void onlyAnAccountsLiveNetworkCanBeForItsOwnerToEditAlone() {
+		Ownership ana = Ownership.ofUser(newUser());
+		String id = newId();
+		log().create(id, ana);
+		assertFalse(log().isOnlyOwnerEdits(id));
+		assertTrue(log().setOnlyOwnerEdits(id, true));
+		assertTrue(log().isOnlyOwnerEdits(id));
+		assertTrue(log().listOwned(ana.ownerUser(), 10).getFirst().onlyOwnerEdits());
+		assertTrue(log().markDeleted(id, Instant.now()));
+		assertFalse(log().setOnlyOwnerEdits(id, false), "a deleted network keeps it");
+		assertTrue(log().restore(id, Instant.now()));
+		assertTrue(log().isOnlyOwnerEdits(id));
+		assertTrue(log().setOnlyOwnerEdits(id, false));
+		assertFalse(log().isOnlyOwnerEdits(id));
+		for (Ownership nobodys : List.of(Ownership.LEGACY, Ownership.ofGuest("g"), Ownership.TOKEN_ONLY)) {
+			String other = newId();
+			log().create(other, nobodys);
+			assertFalse(log().setOnlyOwnerEdits(other, true), "nobody could switch it off again");
+		}
+		assertFalse(log().setOnlyOwnerEdits(newId(), true));
+		assertFalse(log().isOnlyOwnerEdits(newId()));
 	}
 
 	@Test

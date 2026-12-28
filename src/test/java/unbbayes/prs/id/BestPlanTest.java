@@ -250,6 +250,37 @@ public class BestPlanTest {
 		assertEquals(Status.BEST_FOR_EACH_RESULT, BestPlan.of(net, 3).getEntry(net.getNode("Drill")).getStatus());
 	}
 
+	/**
+	 * The 2,000 results aren't listed, so the junction tree isn't calculated for each of them. They don't count for the limit of cells
+	 * times results, and the first decision keeps its numbers.
+	 */
+	@Test
+	public void resultsThatAreNotListedDoNotMakeTheDiagramTooLarge() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many results");
+		int results = 2000;
+		Node first = add(net, new DecisionNode(), "First", 2);
+		Node seen = add(net, new ProbabilisticNode(), "Seen", results);
+		Node second = add(net, new DecisionNode(), "Second", 2);
+		Node utility = add(net, new UtilityNode(), "U", 0);
+		net.addEdge(new Edge(first, seen));
+		net.addEdge(new Edge(first, second));
+		net.addEdge(new Edge(seen, second));
+		net.addEdge(new Edge(first, utility));
+		net.addEdge(new Edge(second, utility));
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 1f / results);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < 4; i++) {
+			utilities.setValue(i, 10 * (i + 1));
+		}
+		BestPlan plan = BestPlan.of(net);
+		assertEquals(Status.EXPECTED_UTILITIES, plan.getEntry(first).getStatus());
+		assertArrayEquals(new double[] { 30, 40 }, plan.getEntry(first).getValues(), UTILITY_DELTA);
+		assertEquals(Status.TOO_MANY_RESULTS, plan.getEntry(second).getStatus());
+	}
+
 	@Test
 	public void aFindingAfterAnOpenDecisionAsksForTheDecision() throws Exception {
 		ProbabilisticNetwork net = oilWildcatter();
@@ -270,11 +301,114 @@ public class BestPlanTest {
 		assertNull(BestPlan.of(net).getFirstOpenDecision());
 	}
 
+	// ---- a decision in the middle is made already (#3806) ----
+
+	/** D0, D1, D2, D3 in this order, and D2 is made. D3 is reached only through D2, but it is still open. */
+	@Test
+	public void anOpenDecisionAfterOneThatIsMadeIsInThePlan() throws Exception {
+		for (boolean below : new boolean[] { false, true }) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("D2 is made");
+			Node[] decisions = new Node[4];
+			for (int i = 0; i < decisions.length; i++) {
+				decisions[i] = add(net, new DecisionNode(), "D" + i, 2);
+				if (i > 0) {
+					net.addEdge(new Edge(decisions[i - 1], decisions[i]));
+				}
+			}
+			Node both = add(net, new UtilityNode(), "U", 0);
+			net.addEdge(new Edge(decisions[0], both));
+			net.addEdge(new Edge(decisions[3], both));
+			((UtilityNode) both).getProbabilityFunction().setValues(new float[] { 10, 40, 30, 20 }); // D0 changes first
+			Node second = add(net, new UtilityNode(), "V", 0);
+			net.addEdge(new Edge(decisions[1], second));
+			((UtilityNode) second).getProbabilityFunction().setValues(new float[] { 10, 40 });
+			Node chance = null;
+			if (below) {
+				chance = add(net, new ProbabilisticNode(), "Z0", 2);
+				net.addEdge(new Edge(decisions[3], chance));
+				((ProbabilisticNode) chance).getProbabilityFunction().setValues(new float[] { .9f, .1f, .2f, .8f });
+			}
+			((TreeVariable) decisions[2]).addFinding(0);
+
+			BestPlan plan = BestPlan.of(net);
+			assertEquals(Arrays.asList("s1"), plan.getEntry(decisions[0]).getBest());
+			assertArrayEquals(new double[] { 70, 80 }, plan.getEntry(decisions[0]).getValues(), 1e-4);
+			assertEquals(Arrays.asList("s1"), plan.getEntry(decisions[1]).getBest());
+			assertNull(plan.getEntry(decisions[2]));
+			// only the next decision is filled in, so what comes later waits
+			for (Node later : below ? new Node[] { decisions[3], chance } : new Node[] { decisions[3] }) {
+				assertEquals(later.getName(), Status.DECIDE_FIRST, plan.getEntry(later).getStatus());
+				assertEquals("D0", plan.getEntry(later).getDecision());
+			}
+
+			((TreeVariable) decisions[0]).addFinding(1); // now D3 is the next one after D1
+			plan = BestPlan.of(net);
+			assertEquals(Status.EXPECTED_UTILITIES, plan.getEntry(decisions[3]).getStatus());
+			assertEquals(Arrays.asList("s0"), plan.getEntry(decisions[3]).getBest());
+			assertArrayEquals(new double[] { 80, 60 }, plan.getEntry(decisions[3]).getValues(), 1e-4);
+			if (below) {
+				assertEquals(Status.PROBABILITIES, plan.getEntry(chance).getStatus());
+				assertArrayEquals(new double[] { .9, .1 }, plan.getEntry(chance).getValues(), 1e-6);
+			}
+		}
+	}
+
+	/** Four decisions, any of them made, with more arrows between them and nodes below them that nobody sees. */
+	@Test
+	public void anyDecisionsMadeGiveTheDirectSum() throws Exception {
+		int behind = 0; // plans with an open decision that the first one reaches only through one that is made
+		for (int seed = 0; seed < 150; seed++) {
+			Random random = new Random(seed);
+			ProbabilisticNetwork net = randomNetworkOfFour(random);
+			int made = 1 + random.nextInt(14); // not none and not all of the four
+			List<Node> open = new ArrayList<Node>();
+			for (int i = 0; i < 4; i++) {
+				Node decision = net.getNode("D" + i);
+				if ((made >> i & 1) != 0) {
+					((TreeVariable) decision).addFinding(random.nextInt(decision.getStatesSize()));
+				} else {
+					open.add(decision);
+				}
+			}
+			BestPlan plan = checkAgainstDirectSum("seed " + seed, net);
+			for (Node decision : open) {
+				String where = "seed " + seed + ", " + decision;
+				Entry entry = plan.getEntry(decision);
+				assertTrue(where + " is open, but not in the plan", entry != null);
+				assertFalse(where, entry.getStatus() == Status.PROBABILITIES);
+				for (INode child : decision.getChildNodes()) {
+					if (child instanceof ProbabilisticNode) {
+						assertTrue(where + ": " + child + " is not in the plan", plan.getEntry((Node) child) != null);
+					}
+				}
+				behind += decision == open.get(0) || reaches(open.get(0), decision) ? 0 : 1;
+			}
+		}
+		assertTrue("only " + behind + " plans had a decision behind one that is made", behind > 20);
+	}
+
+	/** @return true if arrows lead from one node to the other, but not through a decision that is made */
+	private static boolean reaches(INode from, Node to) {
+		for (INode child : from.getChildNodes()) {
+			if (child == to || !(child instanceof DecisionNode && ((DecisionNode) child).isMade()) && reaches(child, to)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	@Test
 	public void decisionsWithoutAnOrderAreRefused() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("no order");
 		add(net, new DecisionNode(), "A", 2);
 		add(net, new DecisionNode(), "B", 2);
+		assertEquals("their order makes no difference (#4120)", "A", BestPlan.of(net).getFirstOpenDecision());
+		// A sees X and B doesn't, and a utility joins them
+		add(net, new ProbabilisticNode(), "X", 2);
+		net.addEdge(new Edge(net.getNode("X"), net.getNode("A")));
+		Node utility = add(net, new UtilityNode(), "U", 0);
+		net.addEdge(new Edge(net.getNode("A"), utility));
+		net.addEdge(new Edge(net.getNode("B"), utility));
 		try {
 			BestPlan.of(net);
 			fail("two decisions without an order");
@@ -403,17 +537,21 @@ public class BestPlanTest {
 		return ret;
 	}
 
-	/** D0, O1, D1, O2, D2, and then everything that is never seen: the order in which things are known. */
+	/** D0, O1, D1, O2, D2, O3, D3, and then everything that is never seen: the order in which things are known. */
 	private static List<Node> order(ProbabilisticNetwork net) {
 		List<Node> ret = new ArrayList<Node>();
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 4; i++) {
 			for (String name : new String[] { "O" + i, "D" + i }) {
 				if (net.getNode(name) != null) {
 					ret.add(net.getNode(name));
 				}
 			}
 		}
-		ret.add(net.getNode("H"));
+		for (String name : new String[] { "H", "Z0", "Z1" }) {
+			if (net.getNode(name) != null) {
+				ret.add(net.getNode(name));
+			}
+		}
 		return ret;
 	}
 
@@ -533,6 +671,50 @@ public class BestPlanTest {
 			net.addEdge(new Edge(made.get(i), utility));
 			net.addEdge(new Edge(hidden, utility));
 		}
+		fillTables(net, random);
+		return net;
+	}
+
+	/**
+	 * D0 to D3. Some follow the one before directly and some see a node that depends on it; some have an arrow from an earlier
+	 * decision. Z0 and Z1 are below a decision and are never seen.
+	 */
+	private static ProbabilisticNetwork randomNetworkOfFour(Random random) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("random, four decisions");
+		Node hidden = add(net, new ProbabilisticNode(), "H", 2);
+		Node[] made = new Node[4];
+		for (int i = 0; i < made.length; i++) {
+			made[i] = add(net, new DecisionNode(), "D" + i, 2);
+			if (i > 0) {
+				net.addEdge(new Edge(made[i - 1], made[i]));
+				if (random.nextBoolean()) {
+					Node seen = add(net, new ProbabilisticNode(), "O" + i, 2);
+					net.addEdge(new Edge(hidden, seen));
+					net.addEdge(new Edge(made[random.nextInt(i)], seen));
+					net.addEdge(new Edge(seen, made[i]));
+				}
+			}
+			if (i > 1 && random.nextInt(3) == 0) {
+				net.addEdge(new Edge(made[random.nextInt(i - 1)], made[i]));
+			}
+		}
+		for (int i = 0; i < 2; i++) {
+			Node below = add(net, new ProbabilisticNode(), "Z" + i, 2);
+			net.addEdge(new Edge(made[random.nextInt(4)], below));
+			net.addEdge(new Edge(hidden, below));
+		}
+		for (int i = 0; i < 3; i++) {
+			Node utility = add(net, new UtilityNode(), "U" + i, 0);
+			int one = random.nextInt(4);
+			net.addEdge(new Edge(made[one], utility));
+			net.addEdge(new Edge(made[(one + 1 + random.nextInt(3)) % 4], utility));
+			net.addEdge(new Edge(i == 0 ? net.getNode("Z0") : hidden, utility));
+		}
+		fillTables(net, random);
+		return net;
+	}
+
+	private static void fillTables(ProbabilisticNetwork net, Random random) {
 		for (Node node : net.getNodes()) {
 			if (node instanceof ProbabilisticNode) {
 				PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
@@ -556,7 +738,6 @@ public class BestPlanTest {
 				}
 			}
 		}
-		return net;
 	}
 
 	private static Node add(ProbabilisticNetwork net, Node node, String name, int states) {

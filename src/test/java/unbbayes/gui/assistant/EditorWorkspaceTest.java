@@ -10,6 +10,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
 
 import javax.swing.SwingUtilities;
 
@@ -24,6 +26,11 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericTables;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 
 /**
  * Tests the assistant's tools on a real editor window (issue #489): reads use a copy and leave
@@ -117,6 +124,32 @@ public class EditorWorkspaceTest {
 		assertTrue(impact.toString(), impact.isOk());
 		assertTrue(impact.toString(), impact.getData().getJSONArray("impacts").toString().contains("\"Smoker\""));
 		assertFalse(impact.getData().has("windowEvidenceLeftOut"));
+	}
+
+	/**
+	 * Once it is propagated, likelihood evidence lives in a node of its own. The copy that evidence_impact reads has it, so its
+	 * posterior is the one that the window shows (#3972).
+	 */
+	@Test
+	public void propagatedLikelihoodReachesEvidenceImpact() throws Exception {
+		ActionResult shown = workspace.show(json("{'evidence': {'Dyspnoea': '" + net.getNode("Dyspnoea").getStateAt(0) + "'}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		SwingUtilities.invokeAndWait(() -> {
+			TreeVariable smoker = (TreeVariable) net.getNode("Smoker");
+			float[] weights = new float[smoker.getStatesSize()];
+			java.util.Arrays.fill(weights, .1f);
+			weights[0] = .9f;
+			smoker.addLikeliHood(weights);
+			window.getController().propagate();
+		});
+		TreeVariable target = (TreeVariable) net.getNode("LungCancer");
+		ActionResult impact = workspace.read("evidence_impact", json("{'target': 'LungCancer'}"));
+		assertTrue(impact.toString(), impact.isOk());
+		int state = 0;
+		while (!target.getStateAt(state).equals(impact.getData().getString("state"))) {
+			state++;
+		}
+		assertEquals(impact.toString(), target.getMarginalAt(state), impact.getData().getDouble("with"), 1e-4);
 	}
 
 	/** The posterior of a node's first state in a show or query result. */
@@ -218,6 +251,25 @@ public class EditorWorkspaceTest {
 			assertEquals(original.getProbabilityFunction().getValue(i), copied.getProbabilityFunction().getValue(i),
 					1e-6);
 		}
+	}
+
+	/** A number and its calculated table are still that in the copy (#2803, part 6). */
+	@Test
+	public void theCopyKeepsANumber() throws Exception {
+		ProbabilisticNetwork numbers = new ProbabilisticNetwork("numbers");
+		ProbabilisticNode size = new ProbabilisticNode();
+		size.setName("Size");
+		size.appendState("?");
+		size.getProbabilityFunction().addVariable(size);
+		numbers.addNode(size);
+		size.setNumericPart(NumericPart.numeric(NumericType.REAL,
+				NumericParser.numeric("normal(3, 2)", NumericType.REAL, ParentTypes.of(Collections.emptyMap(), Collections.emptyMap())), Arrays.asList(4.5), 6));
+		NumericTables.compute(numbers);
+
+		ProbabilisticNode copied = (ProbabilisticNode) EditorWorkspace.copy(numbers).getNode("Size");
+		assertNotNull(copied.getNumericPart());
+		assertEquals(size.getNumericPart(), copied.getNumericPart());
+		assertEquals(size.getStatesSize(), copied.getStatesSize());
 	}
 
 	@Test

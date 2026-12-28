@@ -1,8 +1,9 @@
 // The desktop's toolbar icons (issue #898, design web-editor-ux.md): Lucide (ISC, see
 // src/main/resources/icons/svg/lucide/LICENSE) and the UnBBayes node icons, read from the core's
-// resources at build time, so the desktop and the web show the same pictures.
+// resources at build time, so the desktop and the web show the same pictures. What only the web has
+// is in ./icons.
 
-const files = import.meta.glob('../../../../src/main/resources/icons/svg/*/*.svg', {
+const files = import.meta.glob(['../../../../src/main/resources/icons/svg/*/*.svg', './icons/*.svg'], {
   query: '?raw',
   import: 'default',
   eager: true,

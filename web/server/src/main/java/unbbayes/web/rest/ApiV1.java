@@ -35,7 +35,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * and its OpenAPI document.
  * <ul>
  * <li>{@code unbbayes.web.api.v1.enabled} (default {@code true}): self-hosted and CI servers serve
- * {@code /api/v1}; the public instance turns it off until Web 1.2.0 brings login (§7). Off, every
+ * {@code /api/v1}; the public instance has it on only together with sign-in (§7, #3696). Off, every
  * {@code /api/v1/...} path answers 404 {@code not_found}, as if it did not exist, and so does its document
  * (the v1 group is not registered, {@code /v3/api-docs/v1} answers 404, and the default document leaves
  * the v1 paths out). The switch is enforced twice, so no spelling of a path gets around it: a filter on

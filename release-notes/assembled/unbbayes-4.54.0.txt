@@ -1,0 +1,29 @@
+==== release-notes/unbbayes/4120.api.md
+`unbbayes.prs.id.DecisionOrder` gives the order in which decisions are made, or the two decisions whose order is missing.
+`JunctionTreeAlgorithm.run()` and `BestPlan.of` use it, so they accept decisions without an order where it makes no
+difference. `JunctionTreeAlgorithm.sortDecisionNodes` and the older `ProbabilisticNetwork.compile()` still accept only an order
+given by arcs.
+==== release-notes/unbbayes/4120.feature.md
+Influence diagrams calculate decisions that don't depend on each other. Two decisions without an order between them were
+always refused, also where the order makes no difference: when they are in separate parts of the network, or when the same
+chance nodes are known at both. UnBBayes now chooses an order itself there, and adds no arc to your network. Where the order
+can matter, the message now names the two decisions and says which arc gives their order.
+
+changes.xml: Influence diagrams calculate decisions without an order between them where every order gives the same answers.
+Where the order can matter, UnBBayes still asks for it.
+==== release-notes/unbbayes/4119.api.md
+New: BaseIO.getEvidence() gives the evidence that the last file has beside its network, as a FileEvidence. A reader still enters nothing; a program calls FileEvidence.enter(network) after it has compiled the network, and propagates. Readers of plug-ins need no change: the default is no evidence.
+==== release-notes/unbbayes/4119.feature.md
+UnBBayes enters the evidence that a Netica file (.dne) was saved with: states, options of decisions, likelihoods, and numbers on nodes with ranges. In the network window, the first Compile after opening enters it, and Undo or Reset takes it back like any other evidence. For the assistant and MCP clients, open_network enters it and the first answer names it. If the findings are impossible together, none is entered and a message says so. A message also names evidence that can't be used, for example a number outside all ranges. Saving the network doesn't keep the evidence.
+
+changes.xml: UnBBayes enters the evidence that a Netica file was saved with: in the network window with the first Compile, and for the assistant and MCP clients with open_network. Java programs get it from BaseIO.getEvidence().
+==== release-notes/unbbayes/4119.feature.text-mode.md
+Text mode writes the messages about the file that it opens beside its output, on the error stream, for example that it doesn't count the evidence of a Netica file.
+
+changes.xml: none
+==== release-notes/unbbayes/4119.api.undefined.md
+New: LoadWarning.DNE_PROBS_UNDEFINED, for Netica files whose tables have cases without probabilities (@undef). Its arguments are the number of nodes and their names.
+==== release-notes/unbbayes/4119.fix.more-files.md
+More Netica files (.dne) open: nodes made from templates (define node), nodes whose states have only numbers (levels or numstates), the lines of a node in any order, #0 and @imposs in a function table, @undef in a table, and comments between /# and #/. A whole number in evidence is the number of the state, counted from 0, and a measured value (value = 5) goes to its range. A table with too few or too many values is refused with a message that names the node and the line. Before, such a file opened with zeros in the table, or ended in a Java error. The messages about files that UnBBayes doesn't read are now in Portuguese too.
+
+changes.xml: More Netica files open: templates, states that have only numbers, the lines of a node in any order, #0, @imposs and @undef in tables. A table with a wrong number of values is refused with a message.

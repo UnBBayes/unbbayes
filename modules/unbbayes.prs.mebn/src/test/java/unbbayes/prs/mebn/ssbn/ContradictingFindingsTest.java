@@ -254,8 +254,11 @@ public class ContradictingFindingsTest {
 					new SoftEvidenceEntity("evidence", new ArrayList<Float>(Arrays.asList(0.9f, 0.05f, 0.05f)), likelihood), m.getMebn()));
 			Answer a = HeadlessMebn.query(m, Collections.<Finding>emptyList(), Collections.singletonList(new Question("ObjectType", "Obj1")),
 					new Options()).getAnswers().get(0);
-			// a likelihood multiplies the prior; soft evidence is the posterior itself
-			double[] expected = likelihood ? new double[] { 0.09 / 0.135, 0.04 / 0.135, 0.005 / 0.135 } : new double[] { 0.9, 0.05, 0.05 };
+			// a likelihood multiplies what the reports of the object's speed say (#3481); soft evidence is the posterior itself
+			double[] reports = HeadlessMebnTest.OBJ1; // derived by hand in VehicleIdentificationByHandTest, with this same prior
+			double sum = reports[0] * 0.9 + reports[1] * 0.05 + reports[2] * 0.05;
+			double[] expected = likelihood ? new double[] { reports[0] * 0.9 / sum, reports[1] * 0.05 / sum, reports[2] * 0.05 / sum }
+					: new double[] { 0.9, 0.05, 0.05 };
 			assertArrayEquals("likelihood " + likelihood + ": " + Arrays.toString(a.getMarginals()), expected, a.getMarginals(), 1e-6);
 			assertEquals("float32", a.getPrecision());
 		}

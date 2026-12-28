@@ -159,7 +159,8 @@ public class ActionRegistry {
 			ActionResult ret = null;
 			session.beginCall();
 			try {
-				ret = action.execute(session, new Args(name, args));
+				session.takeNotes(); // none left over from a call that failed
+				ret = action.execute(session, new Args(name, args)).withNotes(session.takeNotes());
 			} catch (ActionException e) {
 				ret = ActionResult.failed(name, e);
 			} catch (RuntimeException e) {
@@ -253,7 +254,7 @@ public class ActionRegistry {
 				callArgs.add(call.optJSONObject("args"));
 			}
 			String stepName = args.optString("name");
-			Map<String, Finding> evidenceBefore = new LinkedHashMap<String, Finding>(session.getEvidence());
+			Runnable evidenceBefore = session.rememberEvidence();
 			session.beginGroup(stepName == null ? StructureActions.RESOURCES.getString("batchEdit") : stepName);
 			JSONArray results = new JSONArray();
 			boolean undoable = false;
@@ -264,10 +265,7 @@ public class ActionRegistry {
 				ActionResult result = registry.run(session, names.get(i), callArgs.get(i));
 				if (!result.isOk()) {
 					session.cancelGroup();
-					session.clearEvidence();
-					for (Map.Entry<String, Finding> entry : evidenceBefore.entrySet()) {
-						session.putEvidence(entry.getKey(), entry.getValue());
-					}
+					evidenceBefore.run();
 					ActionException cause = result.getError();
 					throw new ActionException(cause.getCode(), "actions[" + i + "] (" + names.get(i)
 							+ ") failed, so nothing was changed: " + cause.getMessage(), cause.getHint(), cause);

@@ -6,10 +6,14 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
@@ -21,22 +25,34 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import unbbayes.io.exception.UBIOException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
+import unbbayes.prs.bn.numeric.NumericSummary;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
+import unbbayes.prs.mebn.kb.FindingsFile;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
+import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
@@ -144,7 +160,8 @@ public final class HeadlessMebn {
 		 *                   or one of the call's own entities ({@link HeadlessMebn#query(Model, Map, List, List, Options)}).
 		 *                   An entity known only to the PowerLoom module ({@code .plm}) is an {@link ErrorCode#UNKNOWN_ENTITY}
 		 *                   error here, unlike in a {@link Question}: the finding is checked before the module is loaded.
-		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name
+		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name; for a node that stands for a
+		 *                   number, the number with a decimal point, e.g. {@code 28.4}
 		 */
 		public Finding(String node, String[] arguments, String state) {
 			this.node = node;
@@ -180,6 +197,11 @@ public final class HeadlessMebn {
 		private final double[] doubleMarginals;
 		private final String doubleError;
 		private final String precision;
+		private String label;
+		private String labelReason;
+		private Double average;
+		private double[] nineOfTen;
+		private double[] wideStep;
 
 		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
 				String doubleError, String precision) {
@@ -214,6 +236,37 @@ public final class HeadlessMebn {
 		/** @return why the double-precision pass gave no posterior (soft evidence, a clique too big for one array), or null */
 		public String getDoubleError() {
 			return doubleError;
+		}
+
+		/**
+		 * @return {@code exact}, or {@code approximate} if a table uses the value of a number that nobody observed, because the steps of that number
+		 *         stand for all their values; null if the network has no number (#2595)
+		 */
+		public String getLabel() {
+			return label;
+		}
+
+		/** @return why the answer is approximate, such as {@code Reading(M1) uses the value of Room(R1)}; null if it isn't */
+		public String getLabelReason() {
+			return labelReason;
+		}
+
+		/** @return the average of a number; null for a node with states, or if its table gives only the probabilities of {@code bins} */
+		public Double getAverage() {
+			return average;
+		}
+
+		/** @return two values with 9 of 10 of the probability between them, and as much below as above; null when {@link #getAverage()} is */
+		public double[] getNineOfTen() {
+			return nineOfTen == null ? null : nineOfTen.clone();
+		}
+
+		/**
+		 * @return where the step begins and ends that holds nearly all of the answer about a number, so that the answer is coarse. More steps help;
+		 *         null if no step does
+		 */
+		public double[] getWideStep() {
+			return wideStep == null ? null : wideStep.clone();
 		}
 
 		/** @return the resident node that was queried */
@@ -315,7 +368,10 @@ public final class HeadlessMebn {
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
 		private final String findingsSha256;
+		private List<String> warnings = Collections.emptyList();
 		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
+
+		private List<String> knowledgeBaseProblems = Collections.emptyList();
 
 		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int helperNodes, int largestClique,
 				long largestCliqueCells, long totalCells, Model model, String findingsSha256) {
@@ -366,6 +422,14 @@ public final class HeadlessMebn {
 			return doublePosterior;
 		}
 
+		/**
+		 * @return what the PowerLoom file has that isn't in the answers as the file says it, one line each with the reason; empty if
+		 *         everything was used (#3388)
+		 */
+		public List<String> getKnowledgeBaseProblems() {
+			return knowledgeBaseProblems;
+		}
+
 		/** @return the number of nodes of the SSBN, without the {@link #getHelperNodes() helper nodes} */
 		public int getSsbnNodes() {
 			return ssbnNodes;
@@ -377,6 +441,14 @@ public final class HeadlessMebn {
 		 */
 		public int getHelperNodes() {
 			return helperNodes;
+		}
+
+		/**
+		 * @return what may make the answers wrong although they were computed, in the user's language: such as a table that names a variable
+		 *         its MFrag doesn't have (#3472); usually empty
+		 */
+		public List<String> getWarnings() {
+			return warnings;
 		}
 
 		/** @return the number of variables in the largest clique of the SSBN's junction tree */
@@ -416,10 +488,13 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
-		 *         "largestCliqueCells":..,"totalCells":..}, and "helperNodes":h after "nodes" if there are any (#2593),"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
+		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
-		 *         decimal form, unless the answer's own precision is float64 (#2792)
+		 *         decimal form, unless the answer's own precision is float64 (#2792). A network with helper nodes (#2593) also has
+		 *         {@code "helperNodes":h} after {@code "nodes"}. If there are {@link #getWarnings() warnings}, {@code "warnings":[..]}
+		 *         comes before "answers". If the network has a number (#2595), each answer also has {@code "label"} and {@code "labelReason"},
+		 *         and the answer about a number {@code "average"}, {@code "nineOfTen":[low,high]} and {@code "wideStep"}, null or two ends
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -432,7 +507,11 @@ public final class HeadlessMebn {
 					.append("},\"provenance\":{\"engineVersion\":").append(quote(engineVersion()))
 					.append(",\"buildId\":").append(quote(buildId)).append(",\"modelSha256\":").append(quote(modelSha256))
 					.append(",\"knowledgeBaseSha256\":").append(quote(knowledgeBaseSha256))
-					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append("},\"answers\":[");
+					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append('}');
+			for (int i = 0; i < warnings.size(); i++) {
+				sb.append(i == 0 ? ",\"warnings\":[" : ",").append(quote(warnings.get(i))).append(i == warnings.size() - 1 ? "]" : "");
+			}
+			sb.append(",\"answers\":[");
 			for (int i = 0; i < answers.size(); i++) {
 				Answer a = answers.get(i);
 				if (i > 0) {
@@ -451,6 +530,13 @@ public final class HeadlessMebn {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
 				sb.append("],\"precision\":").append(quote(a.precision));
+				if (a.label != null) {
+					sb.append(",\"label\":").append(quote(a.label)).append(",\"labelReason\":").append(a.labelReason == null ? "null" : quote(a.labelReason));
+				}
+				if (a.average != null) {
+					sb.append(",\"average\":").append(a.average).append(",\"nineOfTen\":").append(ends(a.nineOfTen)).append(",\"wideStep\":")
+							.append(ends(a.wideStep));
+				}
 				if (doublePosterior) {
 					sb.append(",\"doubleMarginals\":");
 					if (a.doubleMarginals == null) {
@@ -465,7 +551,20 @@ public final class HeadlessMebn {
 				}
 				sb.append('}');
 			}
-			return sb.append("]}").toString();
+			sb.append(']');
+			if (!knowledgeBaseProblems.isEmpty()) {
+				sb.append(",\"knowledgeBaseProblems\":[");
+				for (int i = 0; i < knowledgeBaseProblems.size(); i++) {
+					sb.append(i > 0 ? "," : "").append(quote(knowledgeBaseProblems.get(i)));
+				}
+				sb.append(']');
+			}
+			return sb.append('}').toString();
+		}
+
+		/** JSON has no infinity: an open end is null. */
+		private static String ends(double[] ends) {
+			return ends == null ? "null" : "[" + (Double.isInfinite(ends[0]) ? "null" : ends[0]) + "," + (Double.isInfinite(ends[1]) ? "null" : ends[1]) + "]";
 		}
 
 		private static String quote(String s) {
@@ -555,6 +654,17 @@ public final class HeadlessMebn {
 		private long timeoutMillis = 0;
 		private boolean doublePosterior = false;
 		private boolean nodeTables = false;
+		private Runnable whenReady;
+
+		/**
+		 * @param whenReady runs once in the call, when the entities of the call and of the knowledge base file are on the model and before
+		 *                  the network is built; null (default) for nothing. A script can name an entity that only they have, so what
+		 *                  checks or translates the scripts has to run here (#3164). They are off the model again after the call.
+		 */
+		public Options whenReady(Runnable whenReady) {
+			this.whenReady = whenReady;
+			return this;
+		}
 
 		/**
 		 * @param nodeTables also return the table of every SSBN node ({@link Result#getNodeTables()}); default false. The
@@ -663,7 +773,9 @@ public final class HeadlessMebn {
 
 	/**
 	 * Like {@link #query(Model, List, List, Options)}, with entities of the call: instances added to the model for this call
-	 * only (a learned MTheory has none of its own), by type name, in the order given. A name the model already has under the
+	 * only (a learned MTheory has none of its own), by type name. The new entities of an ordered type, such as time steps, come
+	 * after those the model and its PowerLoom file have, in the order given; a call that gives the model's own in another order is
+	 * a {@link ErrorCode#BAD_ARGUMENTS} error (they used to have no order, which gave wrong answers, #3550). A name the model already has under the
 	 * same type is used as is; a name it has under another type is a {@link ErrorCode#BAD_ARGUMENTS} error that names both
 	 * types (it used to be reused silently under its own type, #2437).
 	 *
@@ -714,23 +826,40 @@ public final class HeadlessMebn {
 	}
 
 	/**
-	 * The findings on each resident node and the entity instances of the model before the knowledge-base file's findings are
-	 * copied onto it, so that each call leaves the model as it found it (calls are repeatable, #358).
+	 * The model before a call puts its entities, and the entities and findings of the knowledge-base file, on it: the findings on
+	 * each resident node, the entity instances and the order of the steps. So each call leaves the model as it found it (calls are
+	 * repeatable, #358).
 	 */
 	private static final class ModelSnapshot {
 		private final MultiEntityBayesianNetwork mebn;
 		private final Map<ResidentNode, List<RandomVariableFinding>> findings = new LinkedHashMap<ResidentNode, List<RandomVariableFinding>>();
-		private final List<ObjectEntityInstance> instances;
+		private final Set<ObjectEntityInstance> instances = Collections.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+		private final Set<String> names;
+		/** each step with the ones before and after it */
+		private final Map<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]> links =
+				new IdentityHashMap<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]>();
 
-		ModelSnapshot(MultiEntityBayesianNetwork mebn) {
+		/** @param withFindings whether the call may copy a file's findings to the model */
+		ModelSnapshot(MultiEntityBayesianNetwork mebn, boolean withFindings) {
 			this.mebn = mebn;
-			for (ResidentNode r : mebn.getDomainResidentNodes()) {
-				findings.put(r, new ArrayList<RandomVariableFinding>(r.getRandomVariableFindingList()));
+			if (withFindings) {
+				for (ResidentNode r : mebn.getDomainResidentNodes()) {
+					findings.put(r, new ArrayList<RandomVariableFinding>(r.getRandomVariableFindingList()));
+				}
 			}
-			instances = new ArrayList<ObjectEntityInstance>(mebn.getObjectEntityContainer().getListEntityInstances());
+			instances.addAll(mebn.getObjectEntityContainer().getListEntityInstances());
+			names = new HashSet<String>(mebn.getNamesUsed());
+			for (ObjectEntity type : mebn.getObjectEntityContainer().getListEntity()) {
+				for (ObjectEntityInstance i : type.getInstanceList()) {
+					if (i instanceof ObjectEntityInstanceOrdereable) {
+						ObjectEntityInstanceOrdereable step = (ObjectEntityInstanceOrdereable) i;
+						links.put(step, new ObjectEntityInstanceOrdereable[] { step.getPrev(), step.getProc() });
+					}
+				}
+			}
 		}
 
-		/** Puts back the findings and removes the instances that were added since the snapshot. */
+		/** Puts back the findings and the order of the steps, and removes the instances that were added since the snapshot. */
 		void restore() {
 			for (Map.Entry<ResidentNode, List<RandomVariableFinding>> e : findings.entrySet()) {
 				e.getKey().getRandomVariableFindingList().retainAll(e.getValue());
@@ -741,7 +870,73 @@ public final class HeadlessMebn {
 					mebn.getObjectEntityContainer().removeEntityInstance(i);
 				}
 			}
+			mebn.getNamesUsed().retainAll(names);
+			for (Map.Entry<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]> e : links.entrySet()) {
+				e.getKey().setPrev(e.getValue()[0]);
+				e.getKey().setProc(e.getValue()[1]);
+			}
 		}
+	}
+
+	/**
+	 * The order of an ordered type's steps in a call (#3550): the model's, then those of its facts file, then the call's own new
+	 * ones, as the call gives them.
+	 *
+	 * @param type  the type, before the call's steps are added to it
+	 * @param facts the model's facts file, or null
+	 * @param given the names in the call
+	 * @return the names; null if the model has steps without an order, unless the call names all of them and there is no file
+	 * @throws HeadlessMebnException {@link ErrorCode#BAD_ARGUMENTS} if the call has them in another order than the model
+	 */
+	private static List<String> orderOfSteps(ObjectEntity type, File facts, List<String> given) throws HeadlessMebnException, UBIOException {
+		List<String> known = PowerLoomKB.orderWithFile(type, facts);
+		boolean ordered = known != null;
+		if (!ordered) {
+			known = new ArrayList<String>();
+			for (ObjectEntityInstanceOrdereable step : ObjectEntityInstanceOrdereable.inOrder(type)) {
+				known.add(step.getName());
+			}
+		}
+		// names are compared without case, as the model looks them up
+		List<String> inModel = new ArrayList<String>();
+		for (String name : known) {
+			inModel.add(name.toLowerCase(Locale.ROOT));
+		}
+		Set<String> inCall = new LinkedHashSet<String>();
+		for (String name : given) {
+			inCall.add(name.toLowerCase(Locale.ROOT));
+		}
+		if (!ordered) {
+			if (facts != null || !inCall.containsAll(inModel)) {
+				return null;
+			}
+			List<String> order = new ArrayList<String>(inCall);
+			for (ObjectEntityInstanceOrdereable step : ObjectEntityInstanceOrdereable.inOrder(type)) { // some may be linked
+				ObjectEntityInstanceOrdereable before = step.getPrev();
+				if (before != null && order.indexOf(before.getName().toLowerCase(Locale.ROOT)) > order.indexOf(step.getName().toLowerCase(Locale.ROOT))) {
+					throw otherOrder(type, given, before.getName() + ", " + step.getName());
+				}
+			}
+			return order;
+		}
+		int last = -1;
+		for (String name : inCall) {
+			int at = inModel.indexOf(name);
+			int now = at < 0 ? inModel.size() : at; // a new one comes after all of them
+			if (now < last) {
+				throw otherOrder(type, given, String.join(", ", known) + (last == inModel.size() ? ", and then the new ones" : ""));
+			}
+			last = now;
+		}
+		Set<String> order = new LinkedHashSet<String>(inModel);
+		order.addAll(inCall);
+		return new ArrayList<String>(order);
+	}
+
+	private static HeadlessMebnException otherOrder(ObjectEntity type, List<String> given, String known) {
+		return new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "The call gives the steps of " + type.getName() + " as "
+				+ String.join(", ", given) + ", but the model has them in another order: " + known
+				+ ". Give the model's steps in its order, or leave them out of the call.");
 	}
 
 	/**
@@ -756,8 +951,16 @@ public final class HeadlessMebn {
 	 * @throws HeadlessMebnException {@link ErrorCode#SSBN_FAILED} naming each node that declares no states
 	 */
 	static void checkEveryNodeHasStates(MultiEntityBayesianNetwork mebn) throws HeadlessMebnException {
+		try {
+			NumberNotAnsweredException.checkTypes(mebn);
+		} catch (NumberNotAnsweredException e) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, e.getMessage());
+		}
 		List<String> names = new ArrayList<String>();
 		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			if (node.getNumber() != null) {
+				continue;
+			}
 			if (node.getPossibleValueLinkList() == null || node.getPossibleValueLinkList().isEmpty()) {
 				names.add(node.getName());
 			}
@@ -766,6 +969,36 @@ public final class HeadlessMebn {
 			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: the model is unfinished, "
 					+ names.size() + " resident node(s) declare no states, and the generator refuses a model with any: "
 					+ String.join(", ", names));
+		}
+	}
+
+	/**
+	 * Loads the PowerLoom file into the model and the knowledge base.
+	 *
+	 * @param problems gets the lines that couldn't be used, with their reasons (#3388)
+	 * @throws HeadlessMebnException if the file stops making sense, says something else than the model, or can't be read
+	 */
+	private static void loadFile(MultiEntityBayesianNetwork mebn, KnowledgeBase kb, File file, List<String> problems)
+			throws HeadlessMebnException, UBIOException {
+		FindingsLoad load;
+		try {
+			load = FindingsLoad.read(mebn, kb, file);
+		} catch (FindingsFile.UnreadableException e) {
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, e.getMessage(), e);
+		}
+		if (!load.getDifferences().isEmpty()) {
+			// a call can't be asked which values win, so it doesn't choose in silence
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, file.getName() + " has another value than the model: "
+					+ load.getDifferences());
+		}
+		load.apply(null);
+		load.complete(kb); // the model can have findings of its own: getMebn() gives it to a script
+		if (!load.getUnread().isEmpty()) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The findings of these nodes couldn't be read: " + load.getUnread());
+		}
+		for (FindingsLoad.Problem problem : load.getProblems()) {
+			problems.add(problem.getLines().isEmpty() ? problem.toString() : "Line "
+					+ problem.getLines().toString().replaceAll("[\\[\\]]", "") + ": " + problem);
 		}
 	}
 
@@ -787,6 +1020,8 @@ public final class HeadlessMebn {
 				callText.append(f.node).append('(').append(String.join(",", f.arguments)).append(")=").append(f.state).append('\n');
 			}
 		}
+		// the model keeps the networks that were made from it, to be saved with it; this call's own one would only fill the memory (#4183)
+		java.util.Set<SSBN> networksBefore = new java.util.HashSet<SSBN>(mebn.getGeneratedSSBNs());
 		String findingsHash = sha256(callText.toString().getBytes(StandardCharsets.UTF_8));
 		MEBNQueryService service = new MEBNQueryService();
 		List<Query> queries = new ArrayList<Query>();
@@ -806,9 +1041,9 @@ public final class HeadlessMebn {
 			// generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
 			// fillKnowledgeBase copies the model's instances to PowerLoom. The extra findings go into PowerLoom after the file's
 			// own facts, so one that contradicts a fact makes PowerLoom raise a clash: an error, not a silent choice.
-			List<ObjectEntityInstance> addedInstances = new ArrayList<ObjectEntityInstance>();
 			List<RandomVariableFinding> added = new ArrayList<RandomVariableFinding>();
-			ModelSnapshot snapshot = null;
+			ModelSnapshot snapshot = new ModelSnapshot(mebn, model.knowledgeBaseFile != null);
+			Map<ObjectEntity, List<String>> steps = new LinkedHashMap<ObjectEntity, List<String>>(); // the order of each ordered type in the call
 			KnowledgeBase kb = null;
 			try {
 				if (entities != null) {
@@ -817,12 +1052,14 @@ public final class HeadlessMebn {
 						if (type == null) {
 							throw new HeadlessMebnException(ErrorCode.UNKNOWN_TYPE, "Unknown entity type " + e.getKey());
 						}
+						if (type.isOrdereable()) {
+							steps.put(type, orderOfSteps(type, model.knowledgeBaseFile, e.getValue()));
+						}
 						for (String name : e.getValue()) {
 							ObjectEntityInstance existing = mebn.getObjectEntityContainer().getEntityInstanceByName(name);
 							if (existing == null) {
 								ObjectEntityInstance instance = type.addInstance(name);
 								mebn.getObjectEntityContainer().addEntityInstance(instance);
-								addedInstances.add(instance);
 							} else if (existing.getInstanceOf() != type) {
 								// reusing it would query an entity of the wrong type without a word (#2437)
 								throw new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "Entity " + name + " of the call is given as "
@@ -838,15 +1075,20 @@ public final class HeadlessMebn {
 					}
 				}
 				checkEveryNodeHasStates(mebn);
-				kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
-				if (model.knowledgeBaseFile != null) {
-					kb.loadModule(model.knowledgeBaseFile, true);
-					// As the GUI does after loading a findings file (MEBNController.loadFindingsFile): copy the file's findings
-					// onto the resident nodes, which is where the generator reads evidence. Without it a fact of the file such as
-					// StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is taken off in finally.
-					snapshot = new ModelSnapshot(mebn);
-					for (ResidentNode resident : mebn.getDomainResidentNodes()) {
-						kb.fillFindings(resident);
+				kb = PowerLoomKB.getNewInstanceKB();
+				List<String> problems = new ArrayList<String>();
+				if (model.knowledgeBaseFile == null) {
+					service.fillKnowledgeBase(mebn, kb);
+				} else {
+					// The file's findings go onto the resident nodes, which is where the generator reads evidence, as the editors do. Without
+					// it a fact of the file such as StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is
+					// taken off in finally. The model's own findings go into the knowledge base too, which the context nodes ask.
+					loadFile(mebn, kb, model.knowledgeBaseFile, problems);
+				}
+				// after the file, which may bring steps that come before the call's own (#3550)
+				for (Map.Entry<ObjectEntity, List<String>> e : steps.entrySet()) {
+					if (e.getValue() != null) {
+						PowerLoomKB.linkInOrder(e.getKey(), e.getValue());
 					}
 				}
 				// an entity the question names must exist, in the model or in the PowerLoom facts: no silent empty answer
@@ -862,8 +1104,13 @@ public final class HeadlessMebn {
 					added.add(f);
 					kb.insertRandomVariableFinding(f);
 				}
+				if (opt.whenReady != null) {
+					opt.whenReady.run();
+				}
 				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
-				return answers(ssbn, questions, opt, model, findingsHash);
+				Result result = answers(ssbn, questions, opt, model, findingsHash);
+				result.knowledgeBaseProblems = Collections.unmodifiableList(problems);
+				return result;
 			} catch (HeadlessMebnException e) {
 				throw e;
 			} catch (Exception e) {
@@ -872,8 +1119,13 @@ public final class HeadlessMebn {
 					if (t instanceof FamilyTooLarge || t instanceof SSBNTableTooLargeException) {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
 					}
+					if (t instanceof ImpossibleNumbersException || t instanceof ImpossibleEvidenceException) {
+						throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, t.getMessage(), t);
+					}
 				}
-				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
+				// these say what is wrong
+				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException || e instanceof SSBNNodeGeneralException) && e.getMessage() != null;
+				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + (forTheUser ? e.getMessage() : e), e);
 			} finally {
 				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM
 				// and finalises the definitions it still holds on every later call: a definition left over from a call whose SSBN
@@ -902,14 +1154,8 @@ public final class HeadlessMebn {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
 				}
-				// the file's findings and instances first (the snapshot was taken after the call's entities were added), then the call's entities
-				if (snapshot != null) {
-					snapshot.restore();
-				}
-				for (ObjectEntityInstance instance : addedInstances) {
-					instance.getInstanceOf().removeInstance(instance);
-					mebn.getObjectEntityContainer().removeEntityInstance(instance);
-				}
+				mebn.getGeneratedSSBNs().retainAll(networksBefore);
+				snapshot.restore();
 			}
 		}
 	}
@@ -1116,7 +1362,7 @@ public final class HeadlessMebn {
 	}
 
 	/** Resolves the names of a finding against the MTheory, without changing it. */
-	private static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
+	static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
 		ResidentNode node = mebn.getDomainResidentNode(f.node);
 		if (node == null) {
 			throw new HeadlessMebnException(ErrorCode.UNKNOWN_NODE, "Finding on unknown resident node " + f.node);
@@ -1131,6 +1377,14 @@ public final class HeadlessMebn {
 			if (arguments[i] == null) {
 				throw new HeadlessMebnException(ErrorCode.UNKNOWN_ENTITY, "Finding on " + f.node + ": unknown entity " + f.arguments[i]);
 			}
+		}
+		if (NumberFindings.isNumber(node)) {
+			NumberEntity number = NumberEntity.read(f.state);
+			if (number == null || !NumberFindings.fits(node, number.getValue())) {
+				throw new HeadlessMebnException(ErrorCode.UNKNOWN_STATE, "Finding on " + f.node + ": " + f.state
+						+ (number == null ? " isn't a number" : " doesn't fit " + NumberFindings.typeOf(node)));
+			}
+			return new RandomVariableFinding(node, arguments, number, mebn);
 		}
 		StateLink state = node.getPossibleValueByName(f.state);
 		if (state == null) {
@@ -1163,7 +1417,10 @@ public final class HeadlessMebn {
 			throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, "The largest clique has " + largestCells + " cells ("
 					+ largest + " variables), more than the cap of " + opt.maxCells);
 		}
-		boolean findings = hasFindings(net);
+		NumberNetwork numbers = ssbn.getNumbers();
+		// the core has checked the findings then, and it can keep weights that the tables, which the pass reads, have no room for
+		boolean observed = numbers != null && numbers.hasObservedNumber();
+		boolean findings = !observed && hasFindings(net);
 		List<Answer> answers = new ArrayList<Answer>();
 		for (Question q : questions) {
 			StringBuilder name = new StringBuilder(q.node).append("__");
@@ -1184,6 +1441,11 @@ public final class HeadlessMebn {
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
 				sum += marginals[i];
 			}
+			boolean value = observed && numbers.isObserved(node);
+			if (value) { // the network has only the value and "other"
+				states = numbers.getStates(node);
+				marginals = numbers.getBeliefs(node);
+			}
 			String precision = PRECISION;
 			double[] exact = findings || !(sum > 0) ? exactOrRefuse(ssbn, net, node, q) : null;
 			if (exact != null && differs(marginals, exact)) {
@@ -1192,7 +1454,9 @@ public final class HeadlessMebn {
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
-			if (opt.doublePosterior) {
+			if (opt.doublePosterior && observed) {
+				doubleError = "a number was observed, and the double-precision pass can't read the weights of its value";
+			} else if (opt.doublePosterior) {
 				try {
 					doubleMarginals = LogPosterior.of(net, node).posterior;
 				} catch (RuntimeException e) {
@@ -1201,15 +1465,47 @@ public final class HeadlessMebn {
 					doubleError = "out of memory in the double-precision pass";
 				}
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
+			Answer answer = new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision);
+			if (numbers != null) {
+				about(answer, numbers, node);
+			}
+			answers.add(answer);
 		}
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount() - ssbn.getHelperNodes().size(),
 				ssbn.getHelperNodes().size(), largest, largestCells, totalCells, model,
 				findingsHash);
+		List<String> warnings = new ArrayList<String>();
+		for (SSBNWarning warning : ssbn.getWarningList() == null ? new ArrayList<SSBNWarning>() : ssbn.getWarningList()) {
+			warnings.add(warning.getExplanation() + "\n" + warning.getDetalhedExplanation());
+			for (Answer answer : answers) {
+				if (warning.isLeavingOut() && "exact".equals(answer.label)) {
+					answer.label = "approximate";
+					answer.labelReason = warning.getExplanation();
+				}
+			}
+		}
+		result.warnings = Collections.unmodifiableList(warnings);
 		if (opt.nodeTables) {
 			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net, ssbn.getHelperNodes()));
 		}
 		return result;
+	}
+
+	/** What the core knows about the answer, in a network with a number (#2595). */
+	private static void about(Answer answer, NumberNetwork numbers, ProbabilisticNode node) {
+		AnswerPrecision label = numbers.getPrecision(node);
+		if (numbers.isNumber(node)) {
+			NumericSummary summary = numbers.getSummary(node);
+			label = summary.getPrecision();
+			if (summary.isKnownInside()) {
+				answer.average = summary.average();
+				NumericSummary.End[] ends = summary.between(.9);
+				answer.nineOfTen = new double[] { ends[0].getValue(), ends[1].getValue() };
+				answer.wideStep = summary.getWideStep();
+			}
+		}
+		answer.label = label.isExact() ? "exact" : "approximate";
+		answer.labelReason = numbers.getReason(label);
 	}
 
 	/** The table of every probabilistic node of the network, by node name (#2012). */

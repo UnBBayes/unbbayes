@@ -118,7 +118,7 @@ Cada arquivo dá as probabilidades do passo 2, as mesmas do Netica:
 
 As tabelas, os estados e as posições passaram pelos dois formatos. O que cada formato mantém e perde em outras
 redes (por exemplo, o `.net` não guarda nós contínuos; o XMLBIF guarda tudo) está em
-[File formats](../reference/file-formats.md) (em inglês).
+[Formatos de arquivo](referencia-formatos.md).
 
 `Threat_Assessment.dne` não tem *nós de título* do Netica (caixas de texto, como o título e o copyright de
 `coma.dne` em `examples/bn/dne/` do código-fonte). Outros arquivos do Netica podem ter: o UnBBayes abre cada um
@@ -129,4 +129,4 @@ formatos.
 
 - [Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md): as mesmas conversões em código Java,
   incluindo o Netica.
-- [File formats](../reference/file-formats.md) (em inglês): todos os formatos e o que cada um mantém.
+- [Formatos de arquivo](referencia-formatos.md): todos os formatos e o que cada um mantém.

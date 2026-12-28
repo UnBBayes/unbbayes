@@ -44,12 +44,17 @@ import json
 import math
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
 from .core import FK, Attr, Schema, Skeleton
+
+Reading = Callable[
+    [str, int, int], None
+]  # hears of a table before it is read: its name, its number from 1, and of how many
 
 MISSING_TOKENS = {"", "null", "na", "n/a", "nan", "none", "?"}
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$")
@@ -65,12 +70,14 @@ class Rules:
     keep_values: int  # most frequent values kept when a categorical column has too many
     max_plain: int  # a categorical column with at most this many values keeps all of them
     merge_empty: bool = False  # a bin that no training row is in becomes part of a neighbour (#3250)
+    dates_from: float = 1.0  # a column is one of dates when at least this part of its values look like one (#3011)
 
 
 MAIN = Rules("main", 3, 5, 6)
 SENSITIVITY = Rules("sensitivity", 2, 3, 4)
 RULE_SETS = {r.name: r for r in (MAIN, SENSITIVITY)}
-OWN = Rules("own", 3, 5, 6, merge_empty=True)  # a user's own tables: MAIN without empty bins. No part of the evaluation
+# A user's own tables: MAIN without empty bins, and a few typing errors don't turn dates into text. No part of the evaluation
+OWN = Rules("own", 3, 5, 6, merge_empty=True, dates_from=0.9)
 
 
 @dataclass
@@ -82,6 +89,9 @@ class RawTable:
     data: dict[str, list]
     primary_key: list[str] = field(default_factory=list)
     kinds: dict[str, str] = field(default_factory=dict)  # declared column kinds (see _KINDS)
+    learn_too: frozenset[str] = (
+        frozenset()
+    )  # columns of a key or a link that are learned as well (#3315); only for a user's own data
 
     @property
     def n(self) -> int:
@@ -136,6 +146,8 @@ class Loaded:
     notes: list[dict]  # {table, column, action, reason}
     dates: dict[str, dict[str, list]] = field(default_factory=dict)  # table -> date column -> raw values
     columns: list[Column] = field(default_factory=list)  # every column of every table, in the order they were read
+    # table -> the columns of its key, and the key of each row kept. Only ``owndata.py`` gives it; the learner doesn't read it
+    keys: dict[str, tuple[list[str], list[tuple[str, ...] | None]]] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------------------------
@@ -206,7 +218,7 @@ def _quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def load_sqlite(path: str | Path) -> RawDatabase:
+def load_sqlite(path: str | Path, reading: Reading | None = None) -> RawDatabase:
     """Read every table of a SQLite file; keys come from its PRIMARY KEY and FOREIGN KEY declarations.
 
     The file is opened read-only. SQLite types guide nothing here: numeric versus categorical is inferred from
@@ -227,7 +239,9 @@ def load_sqlite(path: str | Path) -> RawDatabase:
         ]
         tables: dict[str, RawTable] = {}
         fks: list[ForeignKey] = []
-        for t in names:
+        for number, t in enumerate(names, start=1):
+            if reading:
+                reading(t, number, len(names))
             info = con.execute(f"PRAGMA table_info({_quote(t)})").fetchall()
             cols = [r[1] for r in info]
             pk = [r[1] for r in sorted((r for r in info if r[5] > 0), key=lambda r: r[5])]
@@ -605,6 +619,23 @@ def _to_float(v) -> float | None:
         return None
 
 
+_SAYS_YEAR = re.compile(r"(?i:year)|(?<![A-Za-z])([Aa]nos?(?![a-z])|ANOS?(?![A-Za-z]))|(?<=[a-z])Anos?(?![a-z])")
+
+
+def are_years(column: str, cells) -> bool:
+    """Whether a column of numbers holds years, which are shown without a comma (#3561): its name has *year* in it, or the word
+    *ano* or *anos* (Portuguese, also as in *NascAno*), and every number is whole and from 1000 to 2999. A quantity such as 1,250 keeps its comma."""
+    numbers = (_to_float(v) for v in cells if not _is_missing(v))
+    return bool(_SAYS_YEAR.search(column)) and all(
+        x is not None and x.is_integer() and 1000 <= x <= 2999 for x in numbers
+    )
+
+
+def mostly_dates(texts: list[str], least: float) -> bool:
+    """Whether at least the part ``least`` of ``texts`` look like a date."""
+    return sum(1 for s in texts if _DATE.match(s)) >= least * len(texts)
+
+
 def _classify(table: str, col: str, cells: list, declared: str | None, rules: Rules) -> tuple[str, str, str]:
     """The kind of a non-key column, the reason in words and the reason as a code, applying the plan's drop rules."""
     present = [v for v in cells if not _is_missing(v)]
@@ -623,7 +654,7 @@ def _classify(table: str, col: str, cells: list, declared: str | None, rules: Ru
             return "categorical", "numeric with few distinct values: one state each", "few-numbers"
         return "numeric", "numeric", "numbers"
     strs = [str(v) for v in present]
-    if all(_DATE.match(s.strip()) for s in strs):
+    if mostly_dates([s.strip() for s in strs], rules.dates_from):
         return "date", "dates are dropped (kept only to order a split)", "date"
     if strs and sum(len(s) for s in strs) / len(strs) >= 40:
         return "text", "free text (mean length 40 or more)", "free-text"
@@ -823,7 +854,7 @@ def preprocess(
     for t in types:
         outgoing = [f for f in fks if f.src == t]
         raw = db.tables[t]
-        key_cols = set(raw.primary_key) | fk_columns[t]
+        key_cols = (set(raw.primary_key) | fk_columns[t]) - raw.learn_too
         rest = [c for c in raw.columns if c not in key_cols]
         if len(outgoing) >= 2 and not rest:
             note(
@@ -848,7 +879,7 @@ def preprocess(
             if train_rows is None or t not in train_rows
             else np.asarray(train_rows[t], dtype=bool)
         )
-        key_cols = set(raw.primary_key) | fk_columns[t]
+        key_cols = (set(raw.primary_key) | fk_columns[t]) - raw.learn_too
         for c in raw.columns:
             if c in key_cols:
                 note(t, c, "dropped", "primary or foreign key (an identifier)")

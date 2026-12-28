@@ -7,24 +7,38 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.Test;
 
+import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
+import unbbayes.prs.mebn.entity.exception.TypeAlreadyExistsException;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
@@ -43,6 +57,85 @@ public class ModelControllerEditingTest {
 			fail("there is no MFrag to put it in");
 		} catch (MFragDoesNotExistException expected) {
 			assertEquals("no name was taken", names, model.getNamesUsed());
+		}
+	}
+
+	/** The names stayed taken, and nobody could find what had them (#3620). */
+	@Test
+	public void deletingAnMFragFreesTheNamesOfItsNodes() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		String mfragName = mfrag.getName();
+		controller.renameResidentNode(controller.insertResidentNode(10, 20), "IsLate");
+		controller.renameResidentNode(controller.insertResidentNode(30, 40), "IsPaid");
+		String input = controller.insertInputNode(50, 60).getName();
+		String context = controller.insertContextNode(70, 80).getName();
+		controller.removeMFrag(mfrag);
+		for (String name : new String[] {mfragName, "IsLate", "IsPaid", input, context}) {
+			assertFalse(name, model.getNamesUsed().contains(name));
+		}
+		controller.insertMFrag();
+		controller.renameResidentNode(controller.insertResidentNode(10, 20), "IsLate");
+		ObjectEntity order = controller.createObjectEntity(null);
+		assertTrue(controller.renameObjectEntity(order, "IsPaid"));
+	}
+
+	/** Two MFrags can each have an input node called IX1 in a file; an entity can have a node's name in an old one (#3596). */
+	@Test
+	public void aNameThatSomethingElseStillHasStaysTaken() throws Exception {
+		MFrag first = controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		InputNode input = controller.insertInputNode(50, 60);
+		MFrag second = controller.insertMFrag();
+		controller.insertInputNode(50, 60).setName(input.getName());
+		controller.createObjectEntity(null).setName(node.getName());
+		controller.removeMFrag(first);
+		assertTrue("the other MFrag has it", model.getNamesUsed().contains(input.getName()));
+		assertTrue("an entity has it", model.getNamesUsed().contains(node.getName()));
+		controller.removeMFrag(second);
+		assertFalse("nothing has it any more", model.getNamesUsed().contains(input.getName()));
+	}
+
+	/** The new editor deletes an MFrag's nodes one by one. A variable's name was never one of the model's. */
+	@Test
+	public void deletingANodeOrAVariableLeavesTheNameOfSomethingElseTaken() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		OrdinaryVariable variable = controller.addOrdinaryVariable();
+		ObjectEntity entity = controller.createObjectEntity(null);
+		variable.setName(entity.getName());
+		controller.delete(variable);
+		assertTrue("the entity has it", model.getNamesUsed().contains(entity.getName()));
+		entity.setName(node.getName());
+		controller.delete(node);
+		assertTrue("the entity has it", model.getNamesUsed().contains(node.getName()));
+	}
+
+	/** A state is the model's: another node can use it, so it isn't deleted with the MFrag. */
+	@Test
+	public void theStatesOfADeletedMFragKeepTheirNames() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		controller.addPossibleValue(controller.insertResidentNode(10, 20), "Late");
+		controller.removeMFrag(mfrag);
+		assertTrue(controller.existsPossibleValue("Late"));
+		assertTrue(model.getNamesUsed().contains("Late"));
+	}
+
+	@Test
+	public void theNamesOfEachMFragOfStarTrekAreFreeAfterItIsDeleted() throws Exception {
+		File file = new File("examples/mebn/StarTrek/StarTrek.ubf");
+		int mfrags = UbfIO.getInstance().loadMebn(file).getDomainMFragList().size();
+		for (int i = 0; i < mfrags; i++) {
+			ModelController opened = new ModelController(UbfIO.getInstance().loadMebn(file));
+			MFrag mfrag = opened.getModel().getDomainMFragList().get(i);
+			List<String> names = new ArrayList<String>();
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				names.add(node.getName());
+			}
+			assertTrue(opened.getModel().getNamesUsed().containsAll(names));
+			opened.removeMFrag(mfrag);
+			for (String name : names) {
+				assertFalse(name, opened.getModel().getNamesUsed().contains(name));
+			}
 		}
 	}
 
@@ -201,6 +294,51 @@ public class ModelControllerEditingTest {
 		assertNull(model.getObjectEntityContainer().getObjectEntityByName(duplicate.getName()));
 	}
 
+	/** Tries the name for the entity: it is refused, and nothing in the model changes. */
+	private static void refused(ModelController commands, ObjectEntity entity, String name) throws Exception {
+		MultiEntityBayesianNetwork model = commands.getModel();
+		String before = entity.getName();
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		String entities = model.getObjectEntityContainer().getListEntity().toString();
+		try {
+			commands.renameObjectEntity(entity, name);
+			fail(name + " belongs to something else");
+		} catch (TypeAlreadyExistsException expected) {
+			assertEquals(before, entity.getName());
+			assertEquals(before + "_label", entity.getType().getName());
+			assertEquals(names, model.getNamesUsed());
+			assertEquals(entities, model.getObjectEntityContainer().getListEntity().toString());
+			assertSame(entity, model.getObjectEntityContainer().getObjectEntityByName(before));
+		}
+	}
+
+	/** The model held the name twice, and a file saved from it as PR-OWL 2 froze the program (#3596). */
+	@Test
+	public void anEntityDoesNotGetTheNameOfSomethingElse() throws Exception {
+		controller.renameMTheory("Store");
+		controller.renameMFrag(controller.insertMFrag(), "Vehicle");
+		controller.renameResidentNode(controller.insertResidentNode(10, 20), "IsLate");
+		ObjectEntity order = controller.createObjectEntity(null);
+		controller.renameObjectEntity(order, "Order");
+		controller.createEntityInstance(order, "O1");
+		for (String name : new String[] {"Vehicle", "IsLate", "O1", "Store"}) {
+			refused(controller, order, name);
+		}
+		assertTrue(controller.renameObjectEntity(order, "Purchase"));
+	}
+
+	@Test
+	public void norInAModelFromAFile() throws Exception {
+		ModelController opened = new ModelController(UbfIO.getInstance().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf")));
+		ObjectEntity ship = opened.getModel().getObjectEntityContainer().getObjectEntityByName("Starship");
+		for (MFrag mfrag : opened.getModel().getDomainMFragList()) {
+			refused(opened, ship, mfrag.getName());
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				refused(opened, ship, node.getName());
+			}
+		}
+	}
+
 	@Test
 	public void removingAnOrderedInstanceJoinsItsNeighbours() throws Exception {
 		ObjectEntity step = controller.createObjectEntity(null);
@@ -215,5 +353,89 @@ public class ModelControllerEditingTest {
 		assertEquals("T0", previous.getPrev().getName());
 		assertSame(previous, previous.getPrev().getProc());
 		assertFalse(model.getNamesUsed().contains("T1"));
+	}
+
+	/** Names of entities are compared without small and capital letters, so an entity finds itself (#2879). */
+	@Test
+	public void anEntityCanChangeTheCaseOfItsOwnNameButNotTakeAnothers() throws Exception {
+		ObjectEntity ship = controller.createObjectEntity(null);
+		controller.createEntityInstance(ship, "st1");
+		controller.createEntityInstance(ship, "ST2");
+		ObjectEntityInstance first = model.getObjectEntityContainer().getEntityInstanceByName("st1");
+		controller.renameEntityInstance(first, "ST1");
+		assertEquals("ST1", first.getName());
+		assertFalse(model.getNamesUsed().contains("st1"));
+		try {
+			controller.renameEntityInstance(first, "st2");
+			fail("ST2 has that name");
+		} catch (EntityInstanceAlreadyExistsException expected) {
+			assertEquals("ST1", first.getName());
+		}
+	}
+
+	private static NodeNumber number(String type) {
+		return new NodeNumber(NumericType.parse(type));
+	}
+
+	private void find(ResidentNode node, Entity value) {
+		node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[0], value, model));
+	}
+
+	/** The name stayed taken, and nothing in the model had it (#2595). */
+	@Test
+	public void aStateThatANumberRefusesLeavesNoNameBehind() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		controller.makeNumber(node, number("Real[0..100]"));
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		try {
+			controller.addPossibleValue(node, "high");
+			fail("a number has no states");
+		} catch (IllegalStateException expected) {
+			assertEquals(names, model.getNamesUsed());
+			assertFalse(controller.existsPossibleValue("high"));
+		}
+	}
+
+	/** Its states and findings go away, and nothing else (#2595). */
+	@Test
+	public void aNodeWithStatesBecomesANumberAndGoesBack() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		node.setTableFunction("[ high = 1 ]");
+		controller.addPossibleValue(node, "high");
+		CategoricalStateEntity high = model.getCategoricalStatesEntityContainer().getCategoricalState("high");
+		find(node, high);
+		assertEquals(node.getRandomVariableFindingList(), NumberFindings.thatDoNotFit(node, number("Real")));
+
+		controller.makeNumber(node, number("Real[0..100]"));
+		assertEquals(number("Real[0..100]"), node.getNumber());
+		assertTrue(node.getPossibleValueLinkList().isEmpty());
+		assertTrue(node.getRandomVariableFindingList().isEmpty());
+		assertFalse("the state no longer names the node", high.isPossibleValueOf(node));
+		assertEquals("[ high = 1 ]", node.getTableFunction());
+
+		find(node, NumberEntity.of(30));
+		controller.makeNodeWithStates(node);
+		assertNull(node.getNumber());
+		assertTrue(node.getRandomVariableFindingList().isEmpty());
+		controller.addPossibleValue(node, high);
+		assertTrue(high.isPossibleValueOf(node));
+	}
+
+	/** With new limits, only the findings outside go away (#2595). */
+	@Test
+	public void aFindingOutsideTheNewLimitsGoesAway() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		controller.makeNumber(node, number("Real[0..100]"));
+		find(node, NumberEntity.of(30));
+		RandomVariableFinding outside = new RandomVariableFinding(node, new ObjectEntityInstance[0], NumberEntity.of(80.5), model);
+		node.addRandomVariableFinding(outside);
+		assertTrue(NumberFindings.thatDoNotFit(node, number("Real[0..200]")).isEmpty());
+		assertEquals("80.5 isn't a whole number", Arrays.asList(outside), NumberFindings.thatDoNotFit(node, number("Int")));
+		controller.makeNumber(node, number("Real[0..50]"));
+		assertEquals(1, node.getRandomVariableFindingList().size());
+		assertEquals("30", node.getRandomVariableFindingList().get(0).getState().getName());
 	}
 }

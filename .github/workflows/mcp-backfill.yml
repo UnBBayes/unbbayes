@@ -76,6 +76,10 @@ jobs:
           done
           ls -l target/mcp-release/*.zip
           for z in target/mcp-release/*.zip; do unzip -l "$z" | grep -q "/lib/unbbayes-$UNBBAYES_CORE.jar" || { echo "$z lacks core $UNBBAYES_CORE" >&2; exit 1; }; done
+          # tags from 1.4.0 on carry the Learning plug-in too (#1008); package.sh of the tag puts it there
+          if [ -f tools/release/mcp/add-learning.sh ]; then
+            for z in target/mcp-release/*.zip; do unzip -l "$z" | grep -q "/lib/unbbayes.learning.jar" || { echo "$z lacks the Learning plug-in" >&2; exit 1; }; done
+          fi
 
       - name: Check the Linux one without a system Java
         run: |

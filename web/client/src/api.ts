@@ -1,7 +1,7 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
-import type { GuestLimit } from './account/account';
-import { recentNetworks, rememberNetwork } from './home/recent';
+import { START_PAGE, type GuestLimit } from './account/account';
+import { recentNetworks } from './home/recent';
 
 /** What GET /api/info answers. */
 export interface ServiceInfo {
@@ -18,6 +18,12 @@ export interface ServiceInfo {
   deleteRetentionDays?: number;
   /** True if people can sign in here (#1347); absent with sign-in off and from older servers. */
   signIn?: boolean;
+  /** The address of this server's privacy notice (#3558); absent with sign-in off, or if the operator has set none. */
+  privacyNotice?: string;
+  /** The address of this server's terms of use (#3863); absent with sign-in off, or if the operator has set none. */
+  termsOfUse?: string;
+  /** When networks from before accounts stop opening by their link, and until when they can surely be claimed (#1349). */
+  legacyLinks?: { end: string; claimBy: string };
   /** Where to count a visit (#1398): set only by the hosted public copy; absent means count nothing. */
   analytics?: string;
 }
@@ -64,6 +70,8 @@ function keepOwnerToken(network: NetworkView): NetworkView {
 }
 
 const EXAMPLE_KEY = 'unbbayes.example.';
+/** How many copies of an example are asked about, one request each. */
+const MOST_COPIES = 30;
 
 /**
  * True if this browser may delete the network as listed: it holds the owner token, and the network
@@ -117,7 +125,7 @@ export function explainServiceError(error: ServiceError, messages: {
 }
 
 /** The service's error body as a ServiceError; a body that is not one gets the code "http_<status>". */
-async function failure(response: Response): Promise<ServiceError> {
+export async function failure(response: Response): Promise<ServiceError> {
   try {
     const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown; details?: { guestLimit?: GuestLimit } | null };
     if (typeof body.code === 'string' && typeof body.message === 'string') {
@@ -157,11 +165,18 @@ export interface ListedNetwork {
   version: number;
   created: string;
   lastChange: string;
+  /** What this account may do there, and whose it is, if it joined somebody else's network (#1349). */
+  role?: 'viewer' | 'editor';
+  by?: string;
+  byProviders?: string[];
+  /** Set if it was deleted and can still be restored (#3434). */
+  deletedAt?: string;
+  restorableUntil?: string;
 }
 
-/** The networks on the service, the most recently changed first. */
-export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): Promise<ListedNetwork[]> {
-  const response = await fetcher(`/api/networks?limit=${limit}`, { headers: { Accept: 'application/json' } });
+/** The networks on the service, the most recently changed first. `more` adds to the query. */
+export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50, more = ''): Promise<ListedNetwork[]> {
+  const response = await fetcher(`/api/networks?limit=${limit}${more}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) {
     throw new Error(`GET /api/networks answered ${response.status}`);
   }
@@ -189,6 +204,18 @@ export async function deleteNetwork(networkId: string, fetcher: typeof fetch = f
   }
 }
 
+/** Gives a network this browser made another name; the service trims it and takes 1 to 100 characters. */
+export async function renameNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...ownerHeaders(networkId) },
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
 /** Brings back a network this browser deleted, while the server still keeps it (#1283). */
 export async function restoreNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}/restore`, {
@@ -200,18 +227,27 @@ export async function restoreNetwork(networkId: string, fetcher: typeof fetch = 
   }
 }
 
+/** The latest networks this browser imported as that example. Not all are in its list: that has none of an account's (#1349). */
+function copiesOf(example: string): string[] {
+  try {
+    const marked = Object.keys(localStorage).filter((key) => key.startsWith(EXAMPLE_KEY) && localStorage.getItem(key) === example)
+      .map((key) => key.slice(EXAMPLE_KEY.length));
+    const opened = recentNetworks().map((n) => n.id).filter((id) => marked.includes(id));
+    return [...new Set([...opened, ...marked])].slice(0, MOST_COPIES);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * This browser's own unedited copy of a start-page example, if it has one: the newest network it opened
- * as that example (remembered when it was imported, #1283) that is still at version 1. Opening an example
+ * as that example (marked when it was imported, #1283) that is still at version 1. Opening an example
  * again reopens it instead of making another (#1260). Only this browser's copies count: the service gives
  * every import a network of its own, so no visitor lands in another's (#1879).
  */
 export async function ownUneditedCopy(example: string, fetcher: typeof fetch = fetch): Promise<string | null> {
-  for (const { id } of recentNetworks()) {
+  for (const id of copiesOf(example)) {
     try {
-      if (localStorage.getItem(EXAMPLE_KEY + id) !== example) {
-        continue;
-      }
       const response = await fetcher(`/api/networks/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
       if (!response.ok) {
         continue;
@@ -246,7 +282,6 @@ export async function importNetwork(file: File, fetcher: typeof fetch = fetch, e
     try {
       // remembered so the start page offers no Delete the server would refuse
       localStorage.setItem(EXAMPLE_KEY + network.id, example);
-      rememberNetwork(network.id, null); // so the next open of this example finds this browser's own copy (#1879)
     } catch {
       // storage off: Delete shows and the server explains
     }
@@ -260,17 +295,47 @@ export function importWarnings(network: NetworkView): string[] {
   return Array.isArray(warnings) ? warnings.filter((w): w is string => typeof w === 'string') : [];
 }
 
+/**
+ * Makes a network of one's own with the content of another as the server has it now. An export has no evidence, so the
+ * copy has none (docs/design/web-sign-in-ux.md §7). It goes through .net, which also keeps the order of a node's parents,
+ * or through .xml for a network that .net can't hold: one with continuous nodes.
+ */
+export async function copyNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+  const file = async (format: ExportFormat) => {
+    const response = await fetcher(exportUrl(networkId, format));
+    if (!response.ok) {
+      throw await failure(response);
+    }
+    return new File([await response.blob()], `copy.${format}`);
+  };
+  const content = await file('net').catch((error: unknown) => {
+    if (error instanceof ServiceError && error.code === 'io_error') {
+      return file('xml');
+    }
+    throw error;
+  });
+  const copy = await importNetwork(content, fetcher);
+  // a file's name can't hold every network name; without its name the copy still opens
+  await renameNetwork(copy.id, name, fetcher).catch(() => undefined);
+  return copy;
+}
+
 /** The URL that downloads a network's current version in a format. */
 export function exportUrl(networkId: string, format: ExportFormat): string {
   return `/api/networks/${encodeURIComponent(networkId)}/export?format=${format}`;
 }
 
-/** The editor's URL for a network. */
 /** The start page: this page without its ?network= parameter (#1256). */
 export function homeUrl(): string {
   return location.pathname;
 }
 
+/** The editor's page for a network just opened from the gallery: `opened` makes it show the model's credit (#1800). */
+export function openedUrl(networkId: string, model: string | null): string {
+  return `${START_PAGE}${editorUrl(networkId)}${model ? `&opened=${encodeURIComponent(model)}` : ''}`;
+}
+
+/** The editor's URL for a network. */
 export function editorUrl(networkId: string): string {
   return `?network=${encodeURIComponent(networkId)}`;
 }

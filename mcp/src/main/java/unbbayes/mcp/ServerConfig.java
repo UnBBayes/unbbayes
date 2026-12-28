@@ -11,6 +11,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.actions.NetworkSession;
+
 /**
  * Command-line options of the server: the allowed folders, the resource limits (rule 6 of #138) and
  * the transport (stdio, or Streamable HTTP with {@code --http}, issue #724).
@@ -27,7 +29,15 @@ public final class ServerConfig {
 			"  --max-nodes N           most nodes in a network (default 5000)",
 			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
 			"  --max-networks N        most networks kept open; the least recently used is closed (default 8)",
-			"  --timeout-seconds N     time limit of every tool call (default 30)",
+			"  --timeout-seconds N     time limit of every tool call but the learning ones (default 30)",
+			"  --learn-timeout-seconds N",
+			"                          time limit of learn_network and fit_cpts, when learning is installed (default "
+					+ NetworkSession.DEFAULT_LEARN_TIMEOUT_SECONDS + ")",
+			"  --max-data-file-mb N    largest data file load_data reads, in MiB (default "
+					+ (NetworkSession.DEFAULT_MAX_DATA_FILE_BYTES >> 20) + ")",
+			"  --max-data-rows N       most rows in a data set (default " + NetworkSession.DEFAULT_MAX_DATA_ROWS + ")",
+			"  --max-data-cells N      most cells (rows times columns) in all data sets of one network (default "
+					+ NetworkSession.DEFAULT_MAX_DATA_CELLS + ")",
 			"  --read-only             only tools that change no network and no file (open, describe, query, ...)",
 			"  --http PORT             serve MCP over Streamable HTTP at http://HOST:PORT/mcp instead of stdio",
 			"                          (0 picks a free port)",
@@ -36,6 +46,9 @@ public final class ServerConfig {
 			"                          better: set UNBBAYES_MCP_TOKEN. Without either, one is made and printed",
 			"  --no-auth               accept requests without a token (only when HOST is a loopback address)",
 			"  --allow-origin ORIGIN   a browser Origin to accept besides loopback ones (repeatable)",
+			"  --call-log FILE         add one JSON line per tool call to FILE: time, tool, status, duration and the arguments' names",
+			"                          (or set UNBBAYES_MCP_CALL_LOG); off by default",
+			"  --call-log-args         also write the arguments' values, which can hold private numbers and names",
 			"  --debug                 turn on the core's debug output (it goes to stderr, like all logs)",
 			"  --version, -V           print the server's version (to stdout) and exit",
 			"  --help                  print this text (to stderr) and exit");
@@ -43,7 +56,8 @@ public final class ServerConfig {
 	/** The options that take a value; any other argument is an unknown option. */
 	private static final java.util.Set<String> VALUE_OPTIONS = new java.util.HashSet<String>(java.util.Arrays.asList(
 			"--root", "--examples", "--max-file-mb", "--max-nodes", "--max-clique-entries", "--max-networks",
-			"--timeout-seconds", "--http", "--host", "--token", "--allow-origin"));
+			"--timeout-seconds", "--learn-timeout-seconds", "--max-data-file-mb", "--max-data-rows", "--max-data-cells",
+			"--http", "--host", "--token", "--allow-origin", "--call-log"));
 
 	private final List<Path> roots;
 	/** Folders the tools may read but not write: the extension's bundled examples. */
@@ -53,6 +67,11 @@ public final class ServerConfig {
 	private long maxCliqueEntries = 20_000_000L;
 	private int maxNetworks = 8;
 	private long timeoutMillis = 30_000L;
+	// the learning tools' limits (#736): the core's own defaults, so there is one place that sets them
+	private int learnTimeoutSeconds = NetworkSession.DEFAULT_LEARN_TIMEOUT_SECONDS;
+	private long maxDataFileBytes = NetworkSession.DEFAULT_MAX_DATA_FILE_BYTES;
+	private int maxDataRows = NetworkSession.DEFAULT_MAX_DATA_ROWS;
+	private long maxDataCells = NetworkSession.DEFAULT_MAX_DATA_CELLS;
 	private boolean help;
 	private boolean version;
 	private boolean debug;
@@ -63,10 +82,16 @@ public final class ServerConfig {
 	private String token;
 	private boolean tokenGenerated;
 	private boolean noAuth;
+	/** Where tool calls are recorded (#1981), or null: no record. */
+	private Path callLog;
+	private boolean callLogArgs;
 	private final List<String> allowedOrigins = new ArrayList<String>();
 
 	/** Environment variable that holds the bearer token, so it stays out of the process list. */
 	public static final String TOKEN_ENV = "UNBBAYES_MCP_TOKEN";
+
+	/** Environment variable that names the call log, for clients that start the server with fixed options (#1981). */
+	public static final String CALL_LOG_ENV = "UNBBAYES_MCP_CALL_LOG";
 
 	/** Address the HTTP transport listens on by default: this computer only. */
 	public static final String DEFAULT_HOST = "127.0.0.1";
@@ -108,6 +133,7 @@ public final class ServerConfig {
 		List<String> rootValues = new ArrayList<String>();
 		List<String> exampleValues = new ArrayList<String>();
 		boolean createRoots = false;
+		String callLogValue = null;
 		ServerConfig config = new ServerConfig(roots);
 		for (int i = 0; i < args.length; i++) {
 			String arg = args[i];
@@ -133,6 +159,10 @@ public final class ServerConfig {
 			}
 			if (arg.equals("--no-auth")) {
 				config.noAuth = true;
+				continue;
+			}
+			if (arg.equals("--call-log-args")) {
+				config.callLogArgs = true;
 				continue;
 			}
 			if (arg.equals("--root") && (i + 1 >= args.length || args[i + 1].startsWith("--"))) {
@@ -169,6 +199,18 @@ public final class ServerConfig {
 			case "--timeout-seconds":
 				config.timeoutMillis = positive(arg, value) * 1000L;
 				break;
+			case "--learn-timeout-seconds":
+				config.learnTimeoutSeconds = (int) Math.min(Integer.MAX_VALUE, positive(arg, value));
+				break;
+			case "--max-data-file-mb":
+				config.maxDataFileBytes = positive(arg, value) * 1024L * 1024L;
+				break;
+			case "--max-data-rows":
+				config.maxDataRows = (int) Math.min(Integer.MAX_VALUE, positive(arg, value));
+				break;
+			case "--max-data-cells":
+				config.maxDataCells = positive(arg, value);
+				break;
 			case "--http":
 				config.httpPort = port(value);
 				break;
@@ -177,6 +219,9 @@ public final class ServerConfig {
 				break;
 			case "--token":
 				config.token = value;
+				break;
+			case "--call-log":
+				callLogValue = value;
 				break;
 			case "--allow-origin":
 				config.allowedOrigins.add(origin(value));
@@ -200,6 +245,19 @@ public final class ServerConfig {
 		}
 		if (roots.isEmpty() && !config.help && !config.version) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
+		}
+		String callLogSetting = env == null ? null : env.get(CALL_LOG_ENV);
+		if (named(callLogValue)) {
+			config.callLog = file("--call-log", callLogValue);
+		} else if (named(callLogSetting)) {
+			try {
+				config.callLog = file(CALL_LOG_ENV, callLogSetting);
+			} catch (IllegalArgumentException e) {
+				// an optional setting of the extension must not keep the server from starting
+				System.err.println("unbbayes-mcp: " + e.getMessage() + "; the server goes on without a call log");
+			}
+		} else if (config.callLogArgs) {
+			throw new IllegalArgumentException("--call-log-args needs --call-log FILE, or " + CALL_LOG_ENV);
 		}
 		config.checkHttpOptions(env);
 		return config;
@@ -319,6 +377,29 @@ public final class ServerConfig {
 		return Paths.get(home, "Documents", "UnBBayes");
 	}
 
+	/** Whether a file was named: like a blank --root, an extension setting that nobody filled in is not one. */
+	private static boolean named(String value) {
+		return value != null && !value.trim().isEmpty() && !value.contains("${");
+	}
+
+	/**
+	 * A file named by the user, as an absolute path. "~/" is the home folder: no shell expands it in a client's settings.
+	 * Quotes around the whole value are taken off: Windows' "Copy as path" adds them.
+	 */
+	private static Path file(String option, String given) {
+		String value = given.trim();
+		if (value.length() > 2 && value.startsWith("\"") && value.endsWith("\"")) {
+			value = value.substring(1, value.length() - 1);
+		}
+		String home = System.getProperty("user.home");
+		String path = value.startsWith("~/") && home != null ? home + value.substring(1) : value;
+		try {
+			return Paths.get(path).toAbsolutePath();
+		} catch (java.nio.file.InvalidPathException e) {
+			throw new IllegalArgumentException(option + " needs a file name, not " + value);
+		}
+	}
+
 	private static Path realFolder(String value, boolean create) {
 		Path path = Paths.get(value);
 		if (create && !Files.exists(path)) {
@@ -377,11 +458,35 @@ public final class ServerConfig {
 	}
 
 	/**
-	 * The time limit of every tool call, not only open_network and query. After a call times out,
-	 * the server refuses calls until its thread ends ({@link McpTools#BUSY}).
+	 * The time limit of every tool call, not only open_network and query; the learning calls get
+	 * {@link #getLearnTimeoutSeconds()} on top. After a call times out, the server refuses calls
+	 * until its thread ends ({@link McpTools#BUSY}).
 	 */
 	public long getTimeoutMillis() {
 		return timeoutMillis;
+	}
+
+	/**
+	 * How long the learner may run in one learn_network or fit_cpts call (#736). Past it the call
+	 * fails with {@code timeout}, and its network stays open and unchanged.
+	 */
+	public int getLearnTimeoutSeconds() {
+		return learnTimeoutSeconds;
+	}
+
+	/** The largest data file load_data reads, in bytes (#736). */
+	public long getMaxDataFileBytes() {
+		return maxDataFileBytes;
+	}
+
+	/** The most rows a data set may have (#736). */
+	public int getMaxDataRows() {
+		return maxDataRows;
+	}
+
+	/** The most cells (rows times columns) all the data sets of one open network may hold together (#736). */
+	public long getMaxDataCells() {
+		return maxDataCells;
 	}
 
 	/**
@@ -421,6 +526,16 @@ public final class ServerConfig {
 	/** @return the origins accepted besides loopback ones, lower case, without a final slash */
 	public List<String> getAllowedOrigins() {
 		return Collections.unmodifiableList(allowedOrigins);
+	}
+
+	/** @return the file that gets one line per tool call (#1981), or null if none was named */
+	public Path getCallLog() {
+		return callLog;
+	}
+
+	/** @return true if the call log also gets the arguments' values */
+	public boolean isCallLogArgs() {
+		return callLogArgs;
 	}
 
 	/** For tests: read-only or not. */

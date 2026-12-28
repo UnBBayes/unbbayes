@@ -104,18 +104,34 @@ model already has under another type is a `BAD_ARGUMENTS` error that names both 
 Where entities may come from: a finding's entities must be instances of the model (the UBF file) or the call's own
 entities; a question's entities may also come from the PowerLoom file (`.plm`). An entity known only to the `.plm` is an
 `UNKNOWN_ENTITY` error in a finding.
+From MEBN 1.24.0 the result names the lines of the PowerLoom file that weren't used as they stand, each with its number and the
+reason: `Result.getKnowledgeBaseProblems()`, and `knowledgeBaseProblems` in the JSON (only if there are any). Examples are a value that isn't
+one of the node's states, an entity of the wrong type, or two values for the same entities, of which neither is used. Look at this
+list before you trust an answer. A file that stops making sense, for example because a bracket is missing, is a `BAD_INPUT` error
+that names the line. A file with another value than a finding on the model itself (`Model.getMebn()`) is a `BAD_INPUT` error too (#3388).
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
-calls in the same program fail; the next MEBN release fixes this (#1771). The tests
+calls in the same program fail; MEBN 1.23.0 fixes this (#1771). The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
 check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
 values are derived without UnBBayes, by an enumeration that
 [`VehicleIdentificationByHandTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/VehicleIdentificationByHandTest.java)
 re-runs. The same call from a shell prints the JSON
 (`java -cp <core and MEBN jars> unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model m.ubf [--kb facts.plm] --input call.json
-[--no-prune] [--max-cells N] [--timeout-ms N] [--double]`, the input file has `entities`, `findings` and `queries`; see
-the class comment). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
+[--no-prune] [--max-cells N] [--timeout-ms N] [--double] [--to-lpd2 new.ubf]`, the input file has `entities`, `findings` and `queries`; see
+the class comment; `--to-lpd2`, from MEBN 1.25.0, [translates the model's scripts](../user-guide/lpd2.md#translate-your-scripts)). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
 covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
+
+From MEBN 1.24.0 `Result.getWarnings()`, and `warnings` in the JSON (only if there are any), say what may make an answer wrong
+although it was computed. One such warning names a table that uses a variable its MFrag doesn't have (#3472): the table
+compiles, but evidence it should read counts for nothing. Code that generates the network itself finds the same warnings in
+`SSBN.getWarningList()`.
+
+From MEBN 1.26.0 a node can stand for a number, and then its answer has more. `Answer.getStates()` and `getMarginals()` are its steps with their
+probabilities, `getAverage()` is the average, and `getNineOfTen()` gives the two ends between which 9 of 10 values are. In a network with a number, `getLabel()`
+of every answer says `exact` or `approximate`, and `getLabelReason()` names the first formula that made it approximate. The JSON has the same fields: `average`,
+`nineOfTen`, `label` and `labelReason`. They are missing in a model without numbers. The finding of a number is its text, such as `28.4`. A table that uses the
+values of too many numbers is a `CELL_CAP_EXCEEDED` error that says what helps; the core's limit, `unbbayes.numeric.maxTableCells`, applies there.
 
 ### More about the API
 
@@ -128,7 +144,7 @@ covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
 | likelihood evidence | `node.addLikeliHood(new float[] {1f, 0.8f})`, one value per state ([`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) has an example) |
 | propagate | `algorithm.propagate()` after entering evidence |
 | remove all evidence | `algorithm.reset()` |
-| probability of the evidence | `net.PET()` (not meaningful for influence diagrams, [#193](https://github.com/UnBBayes/unbbayes/issues/193)) |
+| probability of the evidence | `net.PET()` (in an influence diagram, the average over the options of the open decisions) |
 | expected utilities | on an influence diagram, `decisionNode.getMarginalAt(i)` is the expected utility of option `i` (see [Make a decision with the API](../tutorials/influence-diagrams-api.md)) |
 | evaluate evidence nodes | `unbbayes.evaluation.ExactEvaluation` (see [Evaluating a network](../user-guide/evaluation.md#from-java)) |
 | build a network in code | [`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) adds a node, an arc and a table to Asia |

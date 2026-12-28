@@ -15,11 +15,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 
 /**
- * {@code unbbayes.web.allow-delete=false} (#1261), as a public server with no sign-in runs: DELETE
+ * {@code unbbayes.web.allow-delete=with-sign-in} (#3434) while sign-in is off, as the public server runs (#1261): DELETE
  * answers 403 {@code deletes_disabled}, the network stays, and /api/info tells the start page to
  * hide Delete.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "unbbayes.web.allow-delete=false")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "unbbayes.web.allow-delete=with-sign-in")
 class DeletesDisabledRestTest {
 
 	@Autowired

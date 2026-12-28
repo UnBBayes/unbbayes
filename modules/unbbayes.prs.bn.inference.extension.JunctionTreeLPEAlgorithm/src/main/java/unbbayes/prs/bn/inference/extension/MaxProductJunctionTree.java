@@ -612,4 +612,27 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	public synchronized void setNodesToIgnore(Collection<INode> nodesToIgnore) {
 		this.nodesToIgnore = nodesToIgnore;
 	}
+
+	/**
+	 * After a propagation: true if no combination of states is left, so a clique's table has only zeros. The findings can't
+	 * all be true then, or they are too improbable for a float (#4239). Trees that extend this one can have other numbers in
+	 * their tables, where 0 says nothing.
+	 */
+	@Override
+	protected boolean isEvidenceImpossible() {
+		if (getClass() != MaxProductJunctionTree.class && getClass() != MinProductJunctionTree.class) {
+			return false;
+		}
+		for (Clique clique : getCliques()) {
+			PotentialTable table = clique.getProbabilityFunction();
+			boolean isEmpty = table.tableSize() > 0;
+			for (int i = 0; i < table.tableSize() && isEmpty; i++) {
+				isEmpty = !(table.getValue(i) > 0); // NaN isn't an answer either
+			}
+			if (isEmpty) {
+				return true;
+			}
+		}
+		return false;
+	}
 }

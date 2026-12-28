@@ -107,7 +107,7 @@ final class SetExplanation extends AbstractAction {
 		UndoableEdit edit = HierarchyActions.withHierarchy(session, session.getNetwork(),
 				ExplanationEdit.between(node, before, name, session.refreshHook()), hierarchy, name);
 		if (edit != null) {
-			session.record(edit);
+			session.recordLabel(edit);
 		}
 		JSONObject data = argsOf(node.getName(), ExplanationEdit.capture(node));
 		String summary = explanation

@@ -8,6 +8,9 @@ text (the ``<article>`` of the Material theme) must equal the text of the page j
 regressed, a deploy that was cancelled or never ran, or a page that is missing all fail the run, so nothing goes
 unnoticed (2026-12-16: the release run of docs-v4.49.0.3 was cancelled and the site silently kept the old pages).
 
+The published list of plug-ins, ``plugins.json`` (#4065), must be the built one, character by character: UnBBayes reads it.
+When the built site has none, it isn't checked.
+
 GitHub Pages caches pages for up to 10 minutes, so pages that do not match yet are fetched again, with a query string
 that skips the cache, until ``--wait`` seconds have passed. ``--wait 0`` checks once: on a site that was not rebuilt
 from the manifest it lists every page that is not the release the manifest names.
@@ -31,6 +34,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+PLUGIN_LIST = "plugins.json"
 SKIP = ("docs/project/sourceforge/*", "docs/wiki/*")
 _ARTICLE = re.compile(r'<article class="md-content__inner[^"]*">(.*?)</article>', re.S)
 _STAMP = re.compile(r'<meta name="unbbayes-docs-source" content="([^"]*)">')
@@ -97,6 +101,14 @@ def compare(page, url, built_html, bust):
     return True, want or "matches"
 
 
+def compare_list(url, built, bust):
+    """(ok, detail) for the published list of plug-ins: the live file against the built one."""
+    status, body = fetch(url + ("?check=%d" % bust if bust else ""))
+    if status != 200:
+        return False, "HTTP %s" % status
+    return (True, "matches") if body == built else (False, "the live list differs from the built one")
+
+
 def check(tree, base, wait, workers=8):
     """Check every page; return {page: (ok, detail, url)}. Pages that fail are retried until ``wait`` seconds pass."""
     tree = Path(tree)
@@ -106,13 +118,18 @@ def check(tree, base, wait, workers=8):
         f = built_file(site_dir, page)
         if f.exists():  # a page MkDocs did not render (excluded, not a page) is not checked
             todo[page] = f.read_text()
+    plugin_list = site_dir / PLUGIN_LIST
+    if plugin_list.exists():
+        todo[PLUGIN_LIST] = plugin_list.read_text(encoding="utf-8")
     results, deadline, bust = {}, time.time() + wait, 0
+    urls = {p: base.rstrip("/") + "/" + p if p == PLUGIN_LIST else page_url(base, p) for p in todo}
     while True:
         with ThreadPoolExecutor(workers) as pool:
-            futures = {p: pool.submit(compare, p, page_url(base, p), todo[p], bust) for p in todo}
+            futures = {p: pool.submit(compare_list, urls[p], todo[p], bust) if p == PLUGIN_LIST
+                       else pool.submit(compare, p, urls[p], todo[p], bust) for p in todo}
         for p, fut in futures.items():
             ok, detail = fut.result()
-            results[p] = (ok, detail, page_url(base, p))
+            results[p] = (ok, detail, urls[p])
         todo = {p: todo[p] for p in todo if not results[p][0]}
         if not todo or time.time() >= deadline:
             return results

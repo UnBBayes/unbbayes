@@ -21,13 +21,15 @@ import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
 
 /**
  * {@code evaluate} (issue #968): the desktop's "Evaluate network" (unbbayes.evaluation) on the
  * session's network. For one target node and a set of evidence nodes it estimates how often the
  * evidence would identify the target's true state: the confusion matrix CM[i][j] = P(the most
  * probable state given the evidence is i | the true state is j), its probability of correct
- * classification (PCC, the trace weighted by the target's prior), and for each evidence node its
+ * classification (PCC, the mean of the diagonal: every target state counts the same, whatever its
+ * prior, and a state that can't happen under the conditions doesn't count, #3803), and for each evidence node its
  * PCC alone, the PCC of the others without it, its marginal improvement, its cost and its cost
  * rate (cost / (individual PCC * 100)), ranked by marginal improvement as in the desktop.
  * <p>
@@ -36,6 +38,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * desktop's numbers. The exact method ({@link ExactEvaluation}) enumerates every configuration of
  * the target and the evidence, so it is limited to small sets. Conditions are hard findings the
  * sample is drawn with, as the desktop dialog's "condition" column.
+ * <p>
+ * In a network with a number (#2803) the answer also says whether it is exact. Two different errors can make it
+ * approximate: a child that uses the value of a number that has only bins, with either method, and the sample. More
+ * trials make only the second one smaller, and {@code standardError} is about that one alone, so the reason names both.
  * <p>
  * The evaluation runs on a copy of the network, so the session, its evidence and its junction
  * tree are untouched. It stops with {@code too_large} after {@link #timeLimitMillis}, so a large
@@ -61,7 +67,9 @@ final class Evaluate extends AbstractAction {
 						+ "'Evaluate network'): the confusion matrix (rows: the state the evidence points to, "
 						+ "columns: the true state), the probability of correct classification (PCC) and, for each "
 						+ "evidence node, its PCC alone, the PCC without it, its marginal improvement and cost "
-						+ "rate, best first. 'approximate' (default) samples with likelihood weighting; give "
+						+ "rate, best first. The PCC is the mean over the target's states, each with the same weight, "
+						+ "without the ones that can't happen under the conditions; 'impossibleStates' names those. "
+						+ "'approximate' (default) samples with likelihood weighting; give "
 						+ "'seed' for repeatable numbers. 'exact' enumerates, so only for a few small nodes. "
 						+ "Changes nothing.",
 				Schema.object().required("target", Schema.string("The chance node to identify"))
@@ -77,7 +85,7 @@ final class Evaluate extends AbstractAction {
 	}
 
 	@Override
-	protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+	protected ActionResult run(final NetworkSession session, Args args) throws ActionException {
 		ProbabilisticNetwork net = session.requireNetwork();
 		for (Node node : net.getNodes()) {
 			if (!(node instanceof ProbabilisticNode)) {
@@ -155,17 +163,24 @@ final class Evaluate extends AbstractAction {
 					"'method' must be " + APPROXIMATE + " or " + EXACT);
 		}
 
-		if (!conditions.isEmpty()) {
+		AnswerPrecision bins = null; // only in a network with a number
+		if (!conditions.isEmpty() || NumericNodes.anyIn(net)) {
 			// impossible conditions would give a confusion matrix of NaN: refuse them first
 			Map<String, Finding> findings = new java.util.LinkedHashMap<String, Finding>();
 			for (Map.Entry<String, Integer> condition : conditions.entrySet()) {
 				findings.put(condition.getKey(),
 						Finding.state(session.node(condition.getKey()).getStateAt(condition.getValue())));
 			}
-			session.withFindings(findings, new NetworkSession.Work<Void>() {
+			// every number of the answer follows from the probabilities of the target and the evidence together
+			final List<Node> together = new ArrayList<Node>();
+			together.add(target);
+			for (String name : evidence) {
+				together.add(session.node(name));
+			}
+			bins = session.withFindings(findings, new NetworkSession.Work<AnswerPrecision>() {
 				@Override
-				public Void call() {
-					return null;
+				public AnswerPrecision call() {
+					return session.numericAnswer() == null ? null : session.numericAnswer().precision(together);
 				}
 			});
 		}
@@ -236,7 +251,8 @@ final class Evaluate extends AbstractAction {
 		JSONObject data = new JSONObject().put("target", target.getName())
 				.put("states", new JSONArray(NetworkSession.states(target)))
 				.put("evidence", evidenceJSON).put("conditions", conditionsJSON).put("method", method)
-				.put("pcc", NetworkSession.decimal(pcc)).put("confusionMatrix", matrix);
+				.put("pcc", NetworkSession.decimal(pcc)).put("confusionMatrix", matrix)
+				.put("impossibleStates", new JSONArray(evaluation.getImpossibleTargetStates()));
 		if (APPROXIMATE.equals(method)) {
 			float error = evaluation.getError();
 			data.put("sampleSize", sampleSize).put("standardError", Float.isNaN(error) ? JSONObject.NULL
@@ -246,8 +262,19 @@ final class Evaluate extends AbstractAction {
 				data.put("seed", seed);
 			}
 		}
+		boolean isApproximate = false;
+		if (bins != null) {
+			InferenceActions.putPrecision(data, bins);
+			if (APPROXIMATE.equals(method)) {
+				data.put("precision", APPROXIMATE).put("approximateBecause", bins.isExact()
+						? "the numbers come from a sample; standardError is its error"
+						: data.getString("approximateBecause") + ", and the numbers come from a sample; standardError is the error of "
+								+ "the sample only");
+			}
+			isApproximate = APPROXIMATE.equals(data.getString("precision"));
+		}
 		String summary = "PCC of " + target.getName() + " from " + evidenceNames + ": "
-				+ String.format(java.util.Locale.ROOT, "%.4f", pcc)
+				+ String.format(java.util.Locale.ROOT, "%.4f", pcc) + (isApproximate ? " (approximate)" : "")
 				+ (ranked.isEmpty() ? "" : "; most useful: " + ranked.get(0).getName()) + ".";
 		return ok(summary, data, false);
 	}

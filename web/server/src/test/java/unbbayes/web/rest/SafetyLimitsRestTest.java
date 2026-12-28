@@ -17,7 +17,8 @@ import org.springframework.core.env.Environment;
 
 /** The safety limits seen from outside (#1263): the network cap answers 507, creating too fast 429. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-		properties = { "unbbayes.web.limits.networks=3", "unbbayes.web.limits.create-per-minute=4" })
+		properties = { "unbbayes.web.limits.networks=3", "unbbayes.web.limits.create-per-minute=4",
+				"unbbayes.web.limits.address.create-burst=4" })
 class SafetyLimitsRestTest {
 
 	@Autowired

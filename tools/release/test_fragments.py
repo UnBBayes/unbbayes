@@ -200,6 +200,14 @@ Number\tRequest ID\tSummary
         self.assertIn("\n2\t301\t\tLater.\n", self.read("RELEASE.txt"))
         self.assertLess(self.section("4.52.0").index("FEATURE"), self.section("4.52.0").index("BUG"))
 
+    def test_new_rows_and_a_new_list_go_above_the_notes(self):
+        notes = CORE_NOTES.replace("4.51.0", "4.52.0", 1).replace("opens.\n", "opens.\n\nNOTES\n- The reader is new (10).\n", 1)
+        rows = [fr.Fragment(None, "unbbayes", issue, kind, text, None, [], None, None)
+                for issue, kind, text in (("21", "fix", "Second."), ("22", "api", "New method."))]
+        out = fr.add_to_notes(notes, "unbbayes", "4.52.0", None, None, rows, self.fail)
+        self.assertIn("opens.\n2\t21\t\tSecond.\n\nAPI CHANGES (source and binary)\nNumber\tRequest ID\tSummary\n"
+                      "1\t22\t\tNew method.\n\nNOTES\n- The reader is new (10).\n\nUNBBAYES VERSION 4.50.0", out)
+
     def test_a_crlf_plugin_with_its_header_base_and_notes(self):
         self.fragment("400.feature", "A feature.", MEBN)
         self.fragment("400.note", "Needs core 4.51.0 or later.", MEBN)

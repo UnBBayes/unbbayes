@@ -3,6 +3,7 @@ package unbbayes.util.extension.bn.inference;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 
 /**
  * This is a interface which every inference algorithm should implement.
@@ -31,10 +32,62 @@ public interface IInferenceAlgorithm {
 	/**
 	 * Runs the algorithm given the current state
 	 * of the attributes.
+	 * It doesn't look for nodes that the algorithm can't calculate: a program that calls this itself
+	 * asks {@link unbbayes.prs.bn.numeric.DistributionRefusedException#check(Graph, IInferenceAlgorithm)} first.
 	 * @throws IllegalStateException : this exception
 	 * may also be used for general purpose.
 	 */
 	public void run() throws IllegalStateException;
+	
+	/**
+	 * Whether the answers are right for a network with a node whose table comes from a distribution
+	 * (see {@link unbbayes.prs.bn.ProbabilisticNode#getNumericPart()}). Such a table has steps that stand for numbers, and an
+	 * algorithm that takes them for states gives a wrong answer without a message. So the window and the
+	 * text mode refuse the network unless the algorithm says that it can.
+	 * @return false, unless an algorithm overrides this. An algorithm that extends one that can has to answer for itself.
+	 */
+	public default boolean canCalculateDistributions() {
+		return false;
+	}
+	
+	/**
+	 * What the user should know about the last calculation although it has an answer, for example that a sampler stopped at its
+	 * time limit (#4259). The window shows it in the status line until the next calculation.
+	 * @return null if there is nothing to say
+	 */
+	public default StatusNotice getStatusNotice() {
+		return null;
+	}
+	
+	/**
+	 * What the numbers of uncertain evidence mean ({@link unbbayes.prs.bn.TreeVariable#addLikeliHood(float[])}): the probabilities
+	 * that the node should end up with, or likelihoods. The window asks for the ones that the algorithm counts (#4289).
+	 * An algorithm that hands the evidence to another one has to pass on its answer.
+	 * @return true for new probabilities; false, unless an algorithm overrides this, for likelihoods
+	 */
+	public default boolean takesNewProbabilities() {
+		return false;
+	}
+	
+	/**
+	 * The new probabilities that were given for a node, as they were entered. Once they are propagated, the network holds only
+	 * likelihoods that followed from them, so the window asks for them here before another algorithm calculates (#4295).
+	 * An algorithm that overrides {@link #takesNewProbabilities()} has to override this too.
+	 * @param node a node that the algorithm added to the network for uncertain evidence, or the node with the evidence if it adds none
+	 * @return the probability of each state; null if the evidence is a likelihood, or there is none
+	 */
+	public default float[] getNewProbabilities(INode node) {
+		return null;
+	}
+	
+	/**
+	 * Whether {@link #propagate()} changes the user's network for good, for example deletes nodes with a finding. The window then
+	 * enters the evidence when somebody chooses this algorithm, but leaves the propagation to the user (#4295).
+	 * @return true if so; false if it only calculates, or puts everything back
+	 */
+	public default boolean propagationChangesNetwork() {
+		return false;
+	}
 	
 	/**
 	 * Obtains the name of this algorithm

@@ -118,8 +118,8 @@ pergunta, **SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)**. O desenho tem uma 
 decisão que você perguntou. A árvore de evidências à esquerda tem todos os nós; a figura a mostra com todos
 fechados menos dois.
 
-![A janela do SSID, com o título "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,66 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, a pesquisa, a decisão AllowableCatchVolume__NORTHSEA_YEAR2015 e a utilidade UtilitySea__NORTHSEA_YEAR2015 de 2015](../assets/tutorials/medg-pt/light/04-ssid.png#only-light)
-![A janela do SSID, com o título "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,66 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, a pesquisa, a decisão AllowableCatchVolume__NORTHSEA_YEAR2015 e a utilidade UtilitySea__NORTHSEA_YEAR2015 de 2015](../assets/tutorials/medg-pt/dark/04-ssid.png#only-dark)
+![A janela do SSID, com o título "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,64 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, a pesquisa, a decisão AllowableCatchVolume__NORTHSEA_YEAR2015 e a utilidade UtilitySea__NORTHSEA_YEAR2015 de 2015](../assets/tutorials/medg-pt/light/04-ssid.png#only-light)
+![A janela do SSID, com o título "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,64 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, a pesquisa, a decisão AllowableCatchVolume__NORTHSEA_YEAR2015 e a utilidade UtilitySea__NORTHSEA_YEAR2015 de 2015](../assets/tutorials/medg-pt/dark/04-ssid.png#only-dark)
 
 Para um nó de decisão a árvore mostra a **utilidade esperada** de cada escolha, dadas as observações, em vez de
 uma probabilidade:
@@ -138,9 +138,9 @@ ano é quase certamente pouco:
 
 | Estado | ActualFishVolume em 2015 |
 |---|---|
-| High | 0,16 % |
-| Medium | 0,18 % |
-| Low | 99,66 % |
+| High | 0,17 % |
+| Medium | 0,19 % |
+| Low | 99,64 % |
 | absurd | 0,00 % |
 
 O peixe não muda a escolha, porque neste exemplo a utilidade olha só para a pesca. Dê a **UtilitySea** uma

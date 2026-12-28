@@ -22,6 +22,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.plaf.basic.BasicMenuBarUI;
 
 import org.osgi.framework.Bundle;
 import org.protege.editor.core.ProtegeManager;
@@ -327,6 +328,7 @@ public class Protege41EntityPanelBuilder extends JPanel implements IMEBNEditionP
 				
 				// remove some undesired menu items
 				this.removeUndesiredMenuItemFromMenuBar(menuBar, bundle, mebn, mediator);
+				paintInsideAWindow(menuBar);
 				
 				// create a panel containing both workspace and the menu bar
 				JPanel workspacePanel = new JPanel(new BorderLayout());
@@ -393,6 +395,20 @@ public class Protege41EntityPanelBuilder extends JPanel implements IMEBNEditionP
 		return (Component)workspace;
 		
 //		return view;
+	}
+
+	/**
+	 * On a Mac, FlatLaf leaves the painting of menu bars to the system's look, which is made for the bar at the top of the screen.
+	 * For a bar inside a window it throws, so this one gets Swing's plain painter, also after the user changes the theme (#2217).
+	 */
+	static void paintInsideAWindow(final JMenuBar menuBar) {
+		if (menuBar.getUI() != null && menuBar.getUI().getClass().getName().startsWith("com.apple.")) {
+			menuBar.setUI(new BasicMenuBarUI());
+		}
+		if (menuBar.getClientProperty(BasicMenuBarUI.class) == null) { // the tab may be made again for the same bar
+			menuBar.putClientProperty(BasicMenuBarUI.class, Boolean.TRUE);
+			menuBar.addPropertyChangeListener("UI", e -> paintInsideAWindow(menuBar));
+		}
 	}
 
 	/**

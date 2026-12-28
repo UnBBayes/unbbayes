@@ -1,8 +1,11 @@
 """``mebn-learning check-data``: every problem listed at once, the choices applied, the user's files untouched (#3009)."""
 
+import contextlib
+import copy
 import csv
 import hashlib
 import json
+import pickle
 import shutil
 import sqlite3
 from pathlib import Path
@@ -10,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import mtheory, owndata
+from mebn_learning import mtheory, owndata, relational
 from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.importer import import_database
@@ -117,7 +120,9 @@ def test_the_example_can_be_learned_and_its_choices_given_back(spoiled, tmp_path
     with open(run / "left-out.csv", newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     assert len(rows) == 45
+    why = json.loads(rows[0].pop("why"))
     assert rows[0] == {"table": "Report", "row": "5", "key": "0:p5", "reason": "ReportedRegion is empty"}
+    assert why == {"code": "empty", "columns": ["ReportedRegion"]}
     assert "Who is left out of Report" in (run / "import-report.md").read_text(encoding="utf-8")
     assert main(["learn", str(run / "data")]) == 0
     first = {f.name: f.read_bytes() for f in run.iterdir() if f.is_file()}
@@ -169,7 +174,7 @@ def test_tables_without_problems_give_the_same_data_as_the_evaluations_import(na
     done = check_to_folder(PICTURES / name, tmp_path / "run")
     assert done.report["problems"] == [] and done.left_out == []
     files = {f.name for f in (tmp_path / "eval").iterdir()} - {"import-report.md"}
-    assert {f.name for f in (tmp_path / "run" / "data").iterdir()} == files
+    assert {f.name for f in (tmp_path / "run" / "data").iterdir()} == files | {owndata.KEYS_FILE}  # not for the learner
     for f in files:
         assert (tmp_path / "run" / "data" / f).read_bytes() == (tmp_path / "eval" / f).read_bytes(), f
 
@@ -253,7 +258,8 @@ def test_a_row_without_its_own_key_is_left_out_and_counted(tmp_path):
     tables = {"A": ["id,x", "a1,u", ",v", "a3,u"], "B": ["id,a,y", "1,a1,u", "2,a3,v"]}
     c = check_data(folder(tmp_path, tables, [("B", "a", "A")]))
     assert counts(c.report) == {("empty-row-key", "A", "id"): 1}
-    assert c.left_out == [{"table": "A", "row": 2, "key": "", "reason": "its key id is empty"}]
+    why = {"code": "empty-key", "columns": ["id"]}
+    assert c.left_out == [{"table": "A", "row": 2, "key": "", "reason": "its key id is empty", "why": why}]
 
 
 @pytest.mark.parametrize("stated", [[], ["day"]])
@@ -287,18 +293,100 @@ def test_links_to_a_table_that_is_left_out_are_not_used_and_no_row_goes(tmp_path
     assert c.loaded.order == ["B.y"]  # the link's column stays an identifier
 
 
-def test_a_key_of_several_columns_is_reported_as_not_used_yet(tmp_path):
-    tables = {"W": ["day,hour,rain", "1,1,yes", "1,2,no"], "F": ["id,day,hour,late", "1,1,1,yes", "2,1,2,no"]}
-    links = [{"table": "F", "columns": ["day", "hour"], "references": "W"}]
-    r = check_data(folder(tmp_path, tables, keys={"W": ["day", "hour"]}, foreign_keys=links)).report
-    assert r["ready"] and not r["links"][0]["used"] and "several columns" in r["links"][0]["reason"]
-
-
 def test_nothing_is_written_to_learn_from_when_every_row_would_go(tmp_path):
     src = folder(tmp_path, {"A": ["id,x", "a,u"], "B": ["id,a,y", "1,,u", "2,z,v"]}, [("B", "a", "A")])
     done = check_to_folder(src, tmp_path / "run")
     assert done.report["to_settle"] == ["B: every row would be left out"]
     assert not (tmp_path / "run" / "data").exists()
+
+
+# --- the reasons as codes, for a window in another language (#3019)
+
+
+def test_the_reasons_have_a_code_with_its_values(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "a,u", "b,v"], "B": ["id,a,y", "1,,u", "2,z,v", "3,a,u", "4,b,v"], "C": ["id,b,w", "8,2,u", "9,3,v"]},
+                 [("B", "a", "A"), ("C", "b", "B")])  # fmt: skip
+    bad = {
+        "Empty.csv": (b"", {"code": "empty-file"}),
+        "Latin.csv": ("id,x\n1,é\n".encode("latin-1"), {"code": "not-utf-8"}),
+        "Semi.csv": (b"id;x\n1;2\n", {"code": "no-commas"}),
+        "NoName.csv": (b"id,,x\n1,2,3\n", {"code": "no-name", "column": 2}),
+        "Twice.csv": (b"id,x,x\n1,2,3\n", {"code": "same-name", "name": "x"}),
+        "Cells.csv": (b"id,x\n1,2,3\n", {"code": "cells", "cells": 3, "header": 2}),
+        "Quote.csv": (b'id,x\n1,"a"b\n', {"code": "not-csv", "said": "',' expected after '\"'"}),
+    }
+    (files := tmp_path / "files").mkdir()
+    for name, (text, _) in bad.items():
+        (files / name).write_bytes(text)
+    found = check_data(files).report["files_not_read"]
+    assert {f["file"]: f["why"] for f in found} == {n: why for n, (_, why) in bad.items()}
+    c = check_data(src)
+    assert [(x["table"], x["row"], x["why"]) for x in c.left_out] == [
+        ("B", 1, {"code": "empty", "columns": ["a"]}),
+        ("B", 2, {"code": "not-there", "columns": ["a"], "value": "z", "table": "A"}),
+        ("C", 1, {"code": "belongs", "table": "B"}),
+    ]
+    json.dumps(c.report)
+
+
+def test_what_is_missing_has_a_code_too_and_a_report_can_be_copied(tmp_path):
+    (empty := tmp_path / "empty").mkdir()
+    (none,) = check_data(empty).report["files_not_read"]
+    assert none["why"] == {"code": "no-csv"}
+    src = folder(tmp_path, {"A": ["id,x", "a,u", "b,v"], "B": ["id,x", "1,u"]})
+    (src / "B.csv").unlink()
+    spec = json.loads((src / "database.json").read_text())
+    spec["tables"]["a/b"] = {"primary_key": ["id"]}
+    (src / "database.json").write_text(json.dumps(spec))
+    report = check_data(src).report
+    assert {f["file"]: f["why"]["code"] for f in report["files_not_read"]} == {
+        "B.csv": "no-file",
+        "a/b.csv": "file-name",
+    }
+    with contextlib.closing(sqlite3.connect(tmp_path / "none.sqlite")) as db:
+        db.execute("CREATE TABLE t (x)")
+        db.execute("DROP TABLE t")
+        db.commit()
+    (none,) = check_data(tmp_path / "none.sqlite").report["files_not_read"]
+    assert none["why"] == {"code": "no-tables"}
+    for again in (copy.deepcopy(report), pickle.loads(pickle.dumps(report))):
+        assert again == report and again["files_not_read"][0]["reason"].why == report["files_not_read"][0]["reason"].why
+
+
+def test_a_link_that_is_not_used_says_why_as_a_code(tmp_path):
+    tables = {"A": ["n,x", "a,u", "a,v"], "B": ["id,a,y", "1,a,u", "2,a,v", "3,,u"]}
+    src = folder(tmp_path, tables, [("B", "a", "A")], keys={"A": []})
+    (link,) = check_data(src, [pick("no-key", "A", [], "leave-table-out")]).report["links"]
+    assert link["why"] == {"code": "leave-table-out", "table": "A"}
+    (link,) = check_data(src).report["links"]
+    assert link["why"] == {"code": "no-key-yet"}
+    (tmp_path / "two").mkdir()
+    src = folder(tmp_path / "two", {"A": ["id,x", "a,u", "b,v"], "B": tables["B"]}, [("B", "a", "A")])
+    (link,) = check_data(src, [pick("empty-key", "B", ["a"], "drop-link", "A")]).report["links"]
+    assert not link["used"] and link["why"] == {"code": "drop-link"}
+    (link,) = check_data(src).report["links"]
+    assert link["used"] and link["reason"] is None and "why" not in link
+
+
+def test_each_column_says_what_it_can_depend_on(tmp_path):
+    tables = {
+        "A": ["id,x,z", "a,u,p", "b,v,q", "c,u,q"],
+        "B": ["id,a,y", "1,a,u", "2,b,v", "3,a,v"],
+        "C": ["id,b,w", "7,1,u", "8,2,v", "9,3,v"],
+        "D": ["id,c,k", "4,7,u", "5,8,v", "6,9,u"],
+        "Alone": ["id,m", "1,u", "2,v", "3,u"],
+    }
+    c = check_data(folder(tmp_path, tables, [("B", "a", "A"), ("C", "b", "B"), ("D", "c", "C")]))
+    can = {f"{f['table']}.{f['column']}": f["can_depend_on"] for f in c.report["columns"] if f["learn"]}
+    assert can == {  # at most two links away, whatever the order
+        "A.x": ["A.z", "B.y", "C.w"],
+        "A.z": ["A.x", "B.y", "C.w"],
+        "B.y": ["A.x", "A.z", "C.w", "D.k"],
+        "C.w": ["A.x", "A.z", "B.y", "D.k"],
+        "D.k": ["B.y", "C.w"],
+        "Alone.m": [],
+    }
+    assert all("can_depend_on" not in f for f in c.report["columns"] if not f["learn"])
 
 
 # --- who is left out
@@ -395,6 +483,57 @@ def test_a_number_has_its_groups_and_cut_points(tmp_path):
         ("group", high, None, 10),
     ]
     assert [s["state"] for s in f["states"]] == c.loaded.labels["T.delay"]
+
+
+YEARS = range(1990, 2020)
+
+
+def test_groups_are_named_in_one_place_and_two_limits_never_look_the_same():
+    names = owndata.group_names
+    assert names([10.0, 16.5]) == ["up to 10", "10 to 16.5", "over 16.5"]
+    assert names([71.6]) == ["up to 71.6", "over 71.6"] and names([]) == ["any number"]
+    assert names([1.0000001, 1.0000002]) == ["up to 1.0000001", "1.0000001 to 1.0000002", "over 1.0000002"]
+    assert names([0.123456789]) == ["up to 0.123457", "over 0.123457"]
+    assert names([1234567.5]) == ["up to 1,234,568", "over 1,234,568"]  # and not 1.23457e+06
+    assert names([-0.5, 0.0, None]) == ["up to -0.5", "-0.5 to 0", "0 to infinity", "over infinity"]
+    assert owndata.group_limits([1.5]) == [{"over": None, "up_to": 1.5}, {"over": 1.5, "up_to": None}]
+
+
+@pytest.mark.parametrize(
+    ("column", "values", "says"),
+    [
+        ("year", YEARS, "up to 1999.67, 1999.67 to 2009.33, over 2009.33"),
+        ("ModelYear", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        ("ano_nascimento", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        ("AnoNascimento", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        (
+            "year",
+            [*range(1950, 1980), "NA"],
+            "up to 1959.67, 1959.67 to 1969.33, over 1969.33",
+        ),  # an empty cell says nothing
+        ("NascAno", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        ("seats", range(1950, 1981), "up to 1,960, 1,960 to 1,970, over 1,970"),  # a quantity in the same range
+        ("plano", range(1950, 1981), "up to 1,960, 1,960 to 1,970, over 1,970"),  # ends in ano, and isn't a year
+        ("cost_per_year", range(1000, 4100, 100), "up to 2,000, 2,000 to 3,000, over 3,000"),  # too large for years
+        ("year", [*range(1950, 1980), 1980.5], "up to 1,960, 1,960 to 1,970, over 1,970"),  # not whole
+    ],
+)
+def test_years_have_no_comma_and_quantities_keep_theirs(tmp_path, column, values, says):
+    n = len(values)
+    c = check_data(folder(tmp_path, {"T": lines(**{column: values, "y": ("ab" * n)[:n]})}))
+    f = facts(c.report)["T", column]
+    assert f"3 groups: {says}." in owndata.column_text(f)
+    assert f.get("years", False) == ("," not in says.replace(", ", " "))
+    low, high = (f"{x:g}" for x in f["cuts"])  # what is saved is the same for both, and has no comma
+    assert c.loaded.labels[f"T.{column}"][:3] == [f"(-inf, {low}]", f"({low}, {high}]", f"({high}, +inf]"]
+
+
+def test_a_number_of_years_is_not_a_year():
+    """Its name has *year* in it, and one large value alone doesn't make the others years (#3561)."""
+    assert not relational.are_years("years_employed", [*range(1, 31), 1250])
+    assert relational.are_years("year_employed", [1000, 2999]) and not relational.are_years(
+        "year_employed", [999, 2000]
+    )
 
 
 HOURS = [*[40] * 10, 10, 15, 18, 20, 22, 25, 28, 30, 34, 36]  # a cap: the last group had no row
@@ -524,16 +663,16 @@ def test_the_mapping_of_an_exported_model_names_what_went_to_other(tmp_path):
     assert mapping.read_bytes() == before
 
 
-def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values(tmp_path):
-    """#3013: else the mapping would name values of the earlier tables, or a state that isn't there."""
+def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values_and_keys(tmp_path):
+    """#3013, #3239: else the mapping would name values of the earlier tables, and a row would be found by an earlier key."""
     src = folder(tmp_path, {"T": lines(x=[*"aaabbbcccdddeeefg", "h"])})
     check_to_folder(src, tmp_path / "run")
     data = tmp_path / "run" / "data"
-    assert (data / owndata.MERGED_FILE).exists()
+    assert (data / owndata.MERGED_FILE).exists() and (data / owndata.KEYS_FILE).exists()
     (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
     import_database(src, data)
     import_database(src, tmp_path / "new")
-    assert not (data / owndata.MERGED_FILE).exists()
+    assert not (data / owndata.MERGED_FILE).exists() and not (data / owndata.KEYS_FILE).exists()
     assert all((data / f.name).read_bytes() == f.read_bytes() for f in (tmp_path / "new").iterdir())
 
 
@@ -793,6 +932,15 @@ def test_the_run_folder_is_never_the_users_and_is_replaced_whole(tmp_path):
     assert (run / "data" / "B.csv").exists()
     assert main(["check-data", str(src), str(run)]) == 2  # without the choice there is nothing to learn from
     assert not list((run / "data").iterdir())
+
+
+def test_tables_inside_the_run_folder_are_refused_and_kept(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"]})
+    run = tmp_path / "run"
+    check_to_folder(src, run)
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    assert main(["check-data", str(run / "data"), str(run)]) == 3
+    assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
 
 
 def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):

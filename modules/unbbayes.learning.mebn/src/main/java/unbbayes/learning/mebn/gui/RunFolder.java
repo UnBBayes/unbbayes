@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /**
  * The files a finished {@code mebn-learning e2e} run leaves in its run folder, as the comparison report's layout
  * names them (python/mebn-learning/docs/comparison-report.md): the original MTheory, the learned one and the
@@ -39,6 +42,36 @@ public final class RunFolder {
 		return new File(dir, "report.md");
 	}
 
+	/** @return the report with everything it has to say, for a program to read */
+	public File report() {
+		return new File(dir, "report.json");
+	}
+
+	/** @return which table each attribute of the original was drawn into */
+	File mapping() {
+		return new File(dir, "mapping.json");
+	}
+
+	/** The questions of a check's report, and what its population gave. */
+	File queries() {
+		return new File(dir, "queries.json");
+	}
+
+	/** @return the learned model with its probabilities, for the program to ask */
+	File theory() {
+		return new File(new File(dir, "learned"), "theory.json");
+	}
+
+	/** @return the user's own tables as the program learned from them (#3014) */
+	File data() {
+		return new File(new File(dir, "check"), "data");
+	}
+
+	/** @return the rows of the user's tables that were left out, and why */
+	File leftOut() {
+		return new File(new File(dir, "check"), "left-out.csv");
+	}
+
 	/** @return the run's progress events, one a line (#3012); mebn-learning 0.2.0 wrote none */
 	public File events() {
 		return new File(dir, "events.jsonl");
@@ -54,6 +87,24 @@ public final class RunFolder {
 			}
 		}
 		return all;
+	}
+
+	/** @return what lets the program go on after a stop (#3153); mebn-learning 0.2.0 wrote none */
+	public File state() {
+		return new File(dir, "state.json");
+	}
+
+	/** @return the version of mebn-learning that made the folder, which alone can go on in it, or null when it doesn't say */
+	String madeBy() {
+		try {
+			JSONObject record = new JSONObject(new String(Files.readAllBytes(state().toPath()), StandardCharsets.UTF_8)).optJSONObject("record");
+			JSONObject versions = record == null ? null : record.optJSONObject("versions");
+			return versions == null ? null : versions.optString("mebn_learning", null);
+		} catch (IOException e) {
+			return null; // the program will say what is wrong with it
+		} catch (JSONException e) {
+			return null;
+		}
 	}
 
 	/** @return what the run was: its inputs, seed and sizes; written late, so a run that failed may have none */

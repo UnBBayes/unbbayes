@@ -203,8 +203,8 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   - The cookie's `Max-Age` is the 90 days, so closing the browser doesn't sign anyone out. It is written
     only when a session is made, so 14 days there would end a session in daily use; the server ends idle
     sessions itself.
-  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour, not
-    Spring Session's once a minute, so that a database that sleeps when idle can sleep.
+  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour together with
+    every other clean-up (`HourlyCleanUp`, #3875), not Spring Session's once a minute, so that a database that sleeps when idle can sleep.
 - **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** with the first
   network the visitor creates or imports in the editor, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random
   value. The server stores only its SHA-256 as the guest principal, on the networks it owns, so the browser never
@@ -263,7 +263,7 @@ network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the
              + state text check (state in ('legacy','guest','private'))
              + restored_at timestamptz null                           -- V6; restarts a guest network's retention
                                                                       -- no guests table: the hash on the network is enough (#1348)
-network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
+network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,   -- V9
                  primary key (network_id, user_id))
 share_links  (id uuid pk, network_id, token_hash text unique,          -- V7; hashes in hex, like owner_hash
               role check (role in ('viewer','editor')),
@@ -325,7 +325,11 @@ spring_session, spring_session_attributes
   can "Save a copy to my account".
 - **The call** is `POST /api/v1/networks/{id}/claim` with the token in `X-Owner-Token`, one network at a time, so each
   succeeds or fails on its own. Repeating it does no harm. The owner token stops working, and everyone else who has the
-  network open is disconnected at once (4401 or 4403). Claiming by guest principal comes with #1348.
+  network open is disconnected at once (4401 or 4403). A guest's network needs no token: the
+  guest cookie the browser sends along shows that it made it (#1348). That works only in the editor, not under `/api/v1`,
+  which has no guests.
+- **What to offer:** `POST /api/account/claimable` takes the owner tokens the browser still holds and answers with the
+  guest's networks and the ones among the tokens' that can be claimed. It is a POST so that no token gets into an address.
 - **A claim is never refused for the number of networks the account has.** The network exists already, and refusing would
   lose it to its maker when the grace period ends. It counts like any other when the account next makes one.
 
@@ -380,12 +384,18 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 |---|---|---|---|
 | read (open, query, export) | anyone with the id | the guest principal; for an orphaned former legacy network, its owner-token holder until purge | owner, member, link holder |
 | edit (ops) | anyone with the id | the guest principal | owner, editor, editor-link holder |
+| read earlier versions and past edits (#3885) | as edit | as edit | as edit; a token needs only the scope `read` |
 | rename, delete, restore | owner-token holder | the guest principal | owner |
 | share (links, members) | — (claim first) | — | owner |
 | claim | owner-token holder; the guest principal that made it | the guest principal (after sign-in); for an orphaned former legacy network, its owner-token holder until purge | — |
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
+- **Class mode** (#3888, `network.only_owner_edits`) only takes away: while the owner has switched editing off for everybody
+  else, an editor or an editor-link holder may do what a viewer may, over the WebSocket, REST and with an access token. That
+  includes earlier versions. Roles and links aren't touched, so switching it off gives back what everybody had, no more. Only
+  the owner may switch it, in the browser. **When blocking an account is built (#3876), the switch must not count while its
+  owner is blocked:** nobody could edit the network then, and nobody could switch it off.
 - **Renaming from the editor** goes over the WebSocket, as every edit does. Where only the owner token's holder may rename,
   the server's `ready` message says `renameNeedsToken`, and the editor sends the token its browser keeps inside the rename
   op, never in the URL (#2972). The server checks it for each such op and keeps it neither in the log nor for the connection.
@@ -421,6 +431,18 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   It doesn't remove members who clicked "Join".
 - **The owner sees the member list** (display names, role, joined date) with **Remove**, and can
   revoke links one by one.
+- **As built (#1349, members, server):**
+  - `POST /api/v1/networks/{id}/members` is the "Join" click. It needs a link that works and an account, and gives the link's
+    role. Joining by a link for editors makes a viewer an editor; no link takes a role away.
+  - `GET`, `PATCH .../{member}` (the role) and `DELETE .../{member}` are the owner's. The list has the providers next to the
+    name, because anyone can choose any name. A network has at most 200 members.
+  - Whoever has both a membership and a link may do the most that one of them allows.
+  - An open editor whose role changes closes with 1013 and connects again, so that it is told the new one; a removed member's
+    closes with 4403.
+  - **Removing a member, or making them a viewer, does not revoke the link they came by.** While it works they can join
+    again with its role, and revoking it later does not undo that. So the owner revokes the link first.
+  - A deleted network keeps its members, and restoring it brings them back.
+  - The networks somebody joined are open to their API tokens too, within the token's scopes. No token can join.
 
 ### 5a. Gallery maintainers (decided by Rommel, 2026-12-12: "by account")
 
@@ -492,7 +514,7 @@ leave room for it.
   one from nobody, as before.
 - A refused bearer (unknown, revoked, past its end, or not one of ours) gets `401 unauthenticated` with
   `WWW-Authenticate: Bearer`. A missing scope gets `403 forbidden_role` with `insufficient_scope` in the message.
-- **No token can share, claim or open a share link:** the table gives these to no scope. They need the session.
+- **No token can share, claim, join or open a share link:** the table gives these to no scope. They need the session.
 - A token with only `mcp` opens nothing yet. The page offers `read` and `write`.
 - An account has at most 20 tokens that work. One past its end stays in the list for 30 days, so its owner sees why a script
   stopped; a revoked one leaves the list at once. Either is deleted 30 days after it ended. "Sign out everywhere" ends sessions, not tokens.
@@ -509,6 +531,8 @@ leave room for it.
 - **Who sees what:**
   - display names are shown to collaborators on networks you edit, and to the owner of a network
     whose link you redeem while signed in;
+  - the owner's display name and sign-in providers are shown to people who open their network by a link while signed in, and
+    to its members. Somebody without an account doesn't get them (#3434);
   - authors in the op log are pseudonymous ids.
 - **Where:** Neon Postgres (AWS us-east-1) and Cloud Run (us-east4). The notice names both, and
   Google and GitHub for sign-in.
@@ -518,16 +542,24 @@ leave room for it.
   - private networks: until deleted;
   - sessions: 90 days at most;
   - tokens: at most 1 year;
-  - deleted accounts: purged after 7 days.
+  - deleted accounts: the name and the sign-in ids at once, the networks 7 days later, and the row that is left as
+    `unbbayes.web.account.purge` says.
   - **Backups:** purged data survives in Neon's history and backups for that plan's retention window.
     The notice states it (unverified length; Rommel's plan sets it).
-- **Account deletion** (self-service):
-  - it first offers a data export (JSON plus each network as `.net`);
-  - it offers to **transfer ownership** of each shared network to one of its editors. Networks that
-    aren't transferred are soft-deleted, and their members are told on their next open;
-  - it signs out everywhere and revokes tokens and links;
-  - after 7 days the user row is purged, and ops by that user show "deleted user": the pseudonymous id
-    stays in the log, and the display name is gone.
+- **Account deletion** (self-service, #3824; the small form of Web 1.2.0):
+  - the signed-in person deletes their own account, after a sign-in from the last 10 minutes. There is no other way to ask for it:
+    no e-mail address is stored, so nobody could tell whose account a letter means;
+  - **at once, in one transaction:** the display name, the provider ids, sessions, tokens, share links and memberships are
+    deleted, and the account's networks are soft-deleted, shared ones too. If a step fails, nothing has changed. Open editors
+    close after the commit: with 4410 on the account's own networks, elsewhere with 4401 and the reason `account deleted`;
+  - it can't be undone. Nobody can restore the networks, and the same person can sign in again at once: they get a new, empty account;
+  - it works with `unbbayes.web.allow-delete=false` too, which protects networks from people they don't belong to;
+  - **a request already on its way** can still make, claim or restore a network, or finish a sign-in. The hourly clean-up takes that away;
+  - **what stays** is a row with a random id and times, and edits in other people's networks under that id, without the name.
+    What the person typed there stays too. `unbbayes.web.account.purge` says what happens to the row
+    `unbbayes.web.account.delete.retention` (7 days) later: `off` (the default: nothing), `list` (the log says once an hour how
+    many there are) or `delete`. The networks are purged as any deleted network, whatever this says;
+  - **later (#3825):** a data export (JSON plus each network as `.net`), and handing shared networks to one of their editors.
 - **Recovery:** there is none beyond the provider. The account page asks users to link a second
   provider, and says why.
 - **The data notice** (`/privacy`, #1341) covers all of the above. Rommel approves the text.
@@ -586,6 +618,8 @@ leave room for it.
 - **`GET /api/v1/networks`:**
   - anonymous callers and guests get the gallery list, capped by `list-networks` (#1342);
   - signed-in callers can add `?scope=mine|shared` (the default for them is `gallery,mine,shared`);
+  - `?deleted=true` adds the caller's own deleted networks that can still be restored, after the others (#3434). Guests can
+    ask for theirs in the editor's own API;
   - personalised responses are `Cache-Control: private` with `Vary: Cookie, Authorization`, and their
     `ETag`s are never shared with the public gallery list;
   - the cursor is opaque and stable over the union.

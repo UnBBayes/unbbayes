@@ -1,0 +1,678 @@
+{
+ "format": "mebn-learning/own-data-report/1",
+ "version": "0.3.0.dev0",
+ "seed": 0,
+ "max_parents": 2,
+ "min_support": 20,
+ "aggregators": [
+  "VALUE",
+  "ANY"
+ ],
+ "check": {
+  "rows_left_out": 0,
+  "links_not_used": []
+ },
+ "score": "given-all-known",
+ "test_uses": 1,
+ "level": 99.2857,
+ "columns": [
+  {
+   "column": "Region.TerrainType",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0167,
+   "learned_from": [
+    48,
+    48,
+    48,
+    48,
+    48
+   ],
+   "rows": 60,
+   "groups": 60,
+   "picks": [
+    {
+     "value": "OffRoad",
+     "rows": 6,
+     "found": 6,
+     "at_random": 1.8
+    },
+    {
+     "value": "Road",
+     "rows": 6,
+     "found": 6,
+     "at_random": 2.8
+    },
+    {
+     "value": "VeryRough",
+     "rows": 6,
+     "found": 6,
+     "at_random": 1.4
+    }
+   ],
+   "given_all": {
+    "mean": 1.106063,
+    "low": 0.99517,
+    "high": 1.220545
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Region.Weather",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0167,
+   "learned_from": [
+    48,
+    48,
+    48,
+    48,
+    48
+   ],
+   "rows": 60,
+   "groups": 60,
+   "picks": [],
+   "given_all": {
+    "mean": -0.0,
+    "low": -0.0,
+    "high": -0.0
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "no-better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Object.ObjectType",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [
+    "Object.Location"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0325,
+   "learned_from": [
+    322,
+    317,
+    320,
+    313,
+    328
+   ],
+   "rows": 400,
+   "groups": 60,
+   "picks": [
+    {
+     "value": "NonVehicle",
+     "rows": 40,
+     "found": 24,
+     "at_random": 3.9
+    },
+    {
+     "value": "Tracked",
+     "rows": 40,
+     "found": 40,
+     "at_random": 20.0
+    },
+    {
+     "value": "Wheeled",
+     "rows": 40,
+     "found": 40,
+     "at_random": 16.1
+    }
+   ],
+   "given_all": {
+    "mean": 0.566099,
+    "low": 0.388263,
+    "high": 0.717407
+   },
+   "parents": {
+    "mean": 0.332076,
+    "low": 0.241233,
+    "high": 0.421676
+   },
+   "over_one_row": {
+    "mean": 0.002714,
+    "low": -0.006516,
+    "high": 0.012367
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Report.GISReport",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [
+    "Report.ReportedObject",
+    "Object.Location"
+   ],
+   "other_paths": 1,
+   "passed_over": [],
+   "largest_group": 0.0325,
+   "learned_from": [
+    322,
+    317,
+    320,
+    313,
+    328
+   ],
+   "rows": 400,
+   "groups": 60,
+   "picks": [
+    {
+     "value": "OffRoad",
+     "rows": 40,
+     "found": 33,
+     "at_random": 14.4
+    },
+    {
+     "value": "Road",
+     "rows": 40,
+     "found": 32,
+     "at_random": 16.7
+    },
+    {
+     "value": "VeryRough",
+     "rows": 40,
+     "found": 31,
+     "at_random": 8.9
+    }
+   ],
+   "given_all": {
+    "mean": 0.624499,
+    "low": 0.485237,
+    "high": 0.753098
+   },
+   "parents": {
+    "mean": 0.624499,
+    "low": 0.485237,
+    "high": 0.753098
+   },
+   "over_one_row": {
+    "mean": 0.000229,
+    "low": -7.2e-05,
+    "high": 0.0006
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Report.ImageTypeReport",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [
+    "Report.ReportedObject",
+    "Object.Location"
+   ],
+   "other_paths": 1,
+   "passed_over": [],
+   "largest_group": 0.0325,
+   "learned_from": [
+    322,
+    317,
+    320,
+    313,
+    328
+   ],
+   "rows": 400,
+   "groups": 60,
+   "picks": [
+    {
+     "value": "NonVehicle",
+     "rows": 40,
+     "found": 33,
+     "at_random": 6.8
+    },
+    {
+     "value": "Tracked",
+     "rows": 40,
+     "found": 24,
+     "at_random": 17.5
+    },
+    {
+     "value": "Wheeled",
+     "rows": 40,
+     "found": 25,
+     "at_random": 15.7
+    }
+   ],
+   "given_all": {
+    "mean": 0.310628,
+    "low": 0.16701,
+    "high": 0.447609
+   },
+   "parents": {
+    "mean": 0.310628,
+    "low": 0.16701,
+    "high": 0.447609
+   },
+   "over_one_row": {
+    "mean": 0.001407,
+    "low": -0.000148,
+    "high": 0.004352
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Object_TimeStep.Speed",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [
+    "Object_TimeStep.Object",
+    "Object.Location"
+   ],
+   "other_paths": 0,
+   "passed_over": [
+    {
+     "table": "TimeStep",
+     "rows": 2,
+     "groups": null
+    }
+   ],
+   "largest_group": 0.0325,
+   "learned_from": [
+    644,
+    634,
+    640,
+    626,
+    656
+   ],
+   "rows": 800,
+   "groups": 60,
+   "picks": [
+    {
+     "value": "Fast",
+     "rows": 80,
+     "found": 31,
+     "at_random": 4.9
+    },
+    {
+     "value": "Medium",
+     "rows": 80,
+     "found": 65,
+     "at_random": 29.4
+    },
+    {
+     "value": "Slow",
+     "rows": 80,
+     "found": 65,
+     "at_random": 37.8
+    },
+    {
+     "value": "Stationary",
+     "rows": 80,
+     "found": 7,
+     "at_random": 5.2
+    },
+    {
+     "value": "VeryFast",
+     "rows": 80,
+     "found": 5,
+     "at_random": 2.7
+    }
+   ],
+   "given_all": {
+    "mean": 0.522207,
+    "low": 0.418933,
+    "high": 0.620763
+   },
+   "parents": {
+    "mean": 0.522207,
+    "low": 0.418933,
+    "high": 0.620763
+   },
+   "over_one_row": {
+    "mean": 0.001113,
+    "low": -0.000402,
+    "high": 0.004423
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Report_TimeStep.MTI",
+   "unit": "group",
+   "group_of": [
+    "Region"
+   ],
+   "path": [
+    "Report_TimeStep.Report",
+    "Report.ReportedObject",
+    "Object.Location"
+   ],
+   "other_paths": 1,
+   "passed_over": [
+    {
+     "table": "TimeStep",
+     "rows": 2,
+     "groups": null
+    }
+   ],
+   "largest_group": 0.0325,
+   "learned_from": [
+    644,
+    634,
+    640,
+    626,
+    656
+   ],
+   "rows": 800,
+   "groups": 60,
+   "picks": [
+    {
+     "value": "Fast",
+     "rows": 80,
+     "found": 22,
+     "at_random": 10.0
+    },
+    {
+     "value": "Medium",
+     "rows": 80,
+     "found": 39,
+     "at_random": 28.1
+    },
+    {
+     "value": "NoReport",
+     "rows": 80,
+     "found": 12,
+     "at_random": 12.6
+    },
+    {
+     "value": "Slow",
+     "rows": 80,
+     "found": 41,
+     "at_random": 29.3
+    }
+   ],
+   "given_all": {
+    "mean": 0.170175,
+    "low": 0.118986,
+    "high": 0.220835
+   },
+   "parents": {
+    "mean": 0.170175,
+    "low": 0.118986,
+    "high": 0.220835
+   },
+   "over_one_row": {
+    "mean": 1.7e-05,
+    "low": -2.2e-05,
+    "high": 6.1e-05
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  }
+ ],
+ "halves": 20,
+ "arcs": [
+  {
+   "parent": "Region.TerrainType",
+   "links": [
+    "~Report.ReportedObject",
+    "Report.ReportedRegion"
+   ],
+   "child": "Object.ObjectType",
+   "same_rows": [
+    [
+     "Object.Location"
+    ]
+   ],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.332076,
+    "low": 0.241233,
+    "high": 0.421676
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Region"
+     ],
+     "found": 20,
+     "kept": 0.5018
+    }
+   ]
+  },
+  {
+   "parent": "Region.TerrainType",
+   "links": [
+    "Report.ReportedRegion"
+   ],
+   "child": "Report.GISReport",
+   "same_rows": [
+    [
+     "Report.ReportedObject",
+     "Object.Location"
+    ]
+   ],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.624499,
+    "low": 0.485237,
+    "high": 0.753098
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Region"
+     ],
+     "found": 20,
+     "kept": 0.5018
+    }
+   ]
+  },
+  {
+   "parent": "Object.ObjectType",
+   "links": [
+    "Report.ReportedObject"
+   ],
+   "child": "Report.ImageTypeReport",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.310628,
+    "low": 0.16701,
+    "high": 0.447609
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Region"
+     ],
+     "found": 20,
+     "kept": 0.5018
+    }
+   ]
+  },
+  {
+   "parent": "Object.ObjectType",
+   "links": [
+    "Object_TimeStep.Object"
+   ],
+   "child": "Object_TimeStep.Speed",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.234368,
+    "low": 0.146666,
+    "high": 0.326078
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Region"
+     ],
+     "found": 20,
+     "kept": 0.5018
+    },
+    {
+     "unit": "group",
+     "of": [
+      "Object"
+     ],
+     "found": 20,
+     "kept": 0.5
+    }
+   ]
+  },
+  {
+   "parent": "Region.TerrainType",
+   "links": [
+    "Object_TimeStep.Object",
+    "Object.Location"
+   ],
+   "child": "Object_TimeStep.Speed",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.071516,
+    "low": 0.027081,
+    "high": 0.11654
+   },
+   "helps": true,
+   "found": 14,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Region"
+     ],
+     "found": 14,
+     "kept": 0.5018
+    },
+    {
+     "unit": "group",
+     "of": [
+      "Object"
+     ],
+     "found": 14,
+     "kept": 0.5
+    }
+   ]
+  },
+  {
+   "parent": "Object.ObjectType",
+   "links": [
+    "Report_TimeStep.Report",
+    "Report.ReportedObject"
+   ],
+   "child": "Report_TimeStep.MTI",
+   "same_rows": [],
+   "support": 1.0,
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.170175,
+    "low": 0.118986,
+    "high": 0.220835
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Region"
+     ],
+     "found": 20,
+     "kept": 0.5018
+    },
+    {
+     "unit": "group",
+     "of": [
+      "Object"
+     ],
+     "found": 20,
+     "kept": 0.5
+    },
+    {
+     "unit": "group",
+     "of": [
+      "Report"
+     ],
+     "found": 20,
+     "kept": 0.5
+    }
+   ]
+  }
+ ],
+ "reversed_order": {
+  "joined": 3,
+  "of": 6
+ },
+ "same_information": [],
+ "only_together": [],
+ "dates": null,
+ "random_days": null,
+ "says": {
+  "headline": "It predicts 6 of your 7 columns better than their overall frequencies.",
+  "notes": [
+   "Your tables have no dates, so the hidden rows were picked at random.",
+   "Don't rely on this model to predict Region.Weather. It found nothing that goes with Region.Weather, so there it can only repeat how often each value occurs.",
+   "The tested rows lead to only 2 rows of TimeStep, too few to test on others. So the test is on new rows of Region within the same 2 rows of TimeStep. This says nothing about other rows of TimeStep.",
+   "Rows in different groups can still point to the same row of another table, so the ranges can be somewhat too narrow.",
+   "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
+  ]
+ }
+}

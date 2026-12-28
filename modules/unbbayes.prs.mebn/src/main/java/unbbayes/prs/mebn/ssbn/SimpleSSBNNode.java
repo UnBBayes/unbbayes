@@ -35,6 +35,7 @@ public class SimpleSSBNNode implements INode {
 	private static int ssbnNodeCount = 0; 
 	private int id; 
 	
+	private boolean withoutInfluence;
 	private ResidentNode residentNode;
 	
 	private MFragInstance mFragInstance;
@@ -68,6 +69,10 @@ public class SimpleSSBNNode implements INode {
 	private int stepsForChainNodeToReachMainNode = 0;	// values <= 0 indicate that this node does not belong to a chain
 	
 	private Collection<ResidentNodePointer> predicateContextNodeParents;
+
+	private List<LinkCases.Case> linkCases;
+	private NodeSearch search;
+	private boolean searchComplete;
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
@@ -275,6 +280,15 @@ public class SimpleSSBNNode implements INode {
 		this.state = state;
 	}
 	
+	/**
+	 * Whether this node was observed and lost a parent when the network was pruned (#2595, #4173). Then the evidence separates
+	 * all its parents from the question, or they were observed too, so its table only multiplies everything with the same number. The script
+	 * can't tell which, without the parent.
+	 */
+	boolean isWithoutInfluence() {
+		return withoutInfluence;
+	}
+
 	public boolean isFinding(){
 		return (state != null); 
 	}
@@ -293,6 +307,34 @@ public class SimpleSSBNNode implements INode {
 
 	public void setEvaluatedForHomeMFrag(boolean evaluatedForHomeMFrag) {
 		this.evaluatedForHomeMFrag = evaluatedForHomeMFrag;
+	}
+
+	/** @return what the parents are for each combination of the unknown links (#4173); null if no link is unknown */
+	List<LinkCases.Case> getLinkCases() {
+		return linkCases;
+	}
+
+	/** @return the parents that a search through unknown links finds (#4183), or null */
+	NodeSearch getSearch() {
+		return search;
+	}
+
+	void setSearch(NodeSearch search) {
+		this.search = search;
+		this.searchComplete = true;
+	}
+
+	/** @return whether the search for its parents left nothing out, though there are unknown links */
+	boolean isSearchComplete() {
+		return searchComplete;
+	}
+
+	void setSearchComplete(boolean searchComplete) {
+		this.searchComplete = searchComplete;
+	}
+
+	void setLinkCases(List<LinkCases.Case> linkCases) {
+		this.linkCases = linkCases;
 	}
 
 	public List<SimpleContextNodeFatherSSBNNode> getContextParents() {
@@ -520,6 +562,9 @@ public class SimpleSSBNNode implements INode {
 	 * @see unbbayes.prs.INode#removeParentNode(unbbayes.prs.INode)
 	 */
 	public void removeParentNode(INode parent) {
+		if (isFinding()) { // without the parent, the script could give the finding a probability of 0
+			withoutInfluence = true;
+		}
 		this.parents.remove(parent);
 	}	
 	

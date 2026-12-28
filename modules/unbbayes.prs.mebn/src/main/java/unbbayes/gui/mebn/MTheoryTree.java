@@ -6,8 +6,10 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.Collections;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.function.Predicate;
 
 import javax.swing.ImageIcon;
 import javax.swing.JMenuItem;
@@ -138,8 +140,10 @@ public class MTheoryTree extends JTree {
 		
 		itemDelete.addActionListener(new ActionListener(){
 			public void actionPerformed(ActionEvent ae){
-				mebnController.removeDomainMFrag((MFrag)objectSelected); 
-				repaint(); 
+				if (mayDelete(objectSelected)) {
+					mebnController.removeDomainMFrag((MFrag)objectSelected); 
+					repaint(); 
+				}
 			}
 		}); 		
 		
@@ -171,6 +175,15 @@ public class MTheoryTree extends JTree {
 		popupMFrag.add(itemInput); 
 	}
 
+	/** Asks before a delete; the tests answer without a dialog. */
+	Predicate<String> confirm = question -> FormulaQuestion.ask(this, question);
+
+	/** Asks the user if a formula names what is about to be deleted (#3245). */
+	private boolean mayDelete(Object element) {
+		String question = FormulaQuestion.about(Collections.singleton(element));
+		return question == null || confirm.test(question);
+	}
+
 	private void createPopupMenuNode(){
 		
 		popupNode = new JPopupMenu(); 
@@ -179,6 +192,9 @@ public class MTheoryTree extends JTree {
 
 		itemDelete.addActionListener(new ActionListener(){
 			public void actionPerformed(ActionEvent ae){
+				if (!mayDelete(objectSelected)) {
+					return;
+				}
 				mebnController.deleteSelected(objectSelected); 
 				//by young
 				mebnController.getScreen().getGraphPane().update(); 

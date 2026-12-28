@@ -924,6 +924,15 @@ def _iv(p: dict) -> str:
     return f"{p['point']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}]"
 
 
+def families_without_parent(losses: list[dict]) -> list[tuple[str, int, int]]:
+    """For each database: its name, how many of A0's families have no learned parent, and how many families it has.
+
+    Descriptive (#2861). Where no family has a parent, A0 uses each column's own frequencies and can only tie with a
+    baseline that found nothing either.
+    """
+    return [(r["name"], sum(not f.get("parents") for f in r["fragments"]), len(r["fragments"])) for r in losses]
+
+
 def render(summary: dict) -> str:
     """The H5 report in Markdown: the verdict, one row per database, the secondaries and the learned fragments."""
     p = summary["primary"]
@@ -939,6 +948,15 @@ def render(summary: dict) -> str:
             f"**Verdict: {p['verdict']}.** Supported if at least three quarters of the databases lie below the bar and "
             "none wholly above; refuted if half or more lie wholly above."
         ),
+        "",
+        (
+            f"Supported means no worse than `ONE` by more than {summary['bar']} nats. A tie counts, so this alone does "
+            "not show that the model predicts well."
+        ),
+        "",
+        "Families with no learned parent (a family is one column, learned once per fold):",
+        "",
+        *(f"- {name}: {none} of {total}" for name, none, total in families_without_parent(summary["losses"])),
         "",
         "| database | rules | held-out values | clusters | A0 − ONE | call |",
         "|---|---|---:|---:|---|---|",

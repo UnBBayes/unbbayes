@@ -356,6 +356,89 @@ class PomVersionsTest(unittest.TestCase):
         self.assertEqual(0, sv.main([str(file), "--root", str(self.root), "--check-poms"]))
 
 
+class CoreVersionTest(unittest.TestCase):
+    """``core_version_problems`` and ``--check-core-version`` (#4169): the core that the modules are built with."""
+
+    CORE_RELEASES = ("release/4.54.0", "refs/heads/release/4.54.0", "refs/tags/v4.54.0", "release/5.0.0-rc1", "refs/tags/v5.0.0-rc1")
+    OTHER_RELEASES = ("release/learning-1.18.1", "refs/tags/learning-v1.18.1", "release/plugins-4.50.0-p5",
+                      "refs/tags/plugins-v4.50.0-p5", "refs/heads/release/web-1.2.0", "refs/tags/docs-v4.54.0.1")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def tree(self, core, **modules):
+        """Write a root pom of version ``core``, and for each module a pom that is built with the core named."""
+        (self.root / "pom.xml").write_text(f"<project><artifactId>unbbayes</artifactId><version>{core}</version></project>\n")
+        for name, version in modules.items():
+            path = self.root / "modules" / name / "pom.xml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # as in unbbayes.learning: the release profile names another property, and a comment may name an old core
+            path.write_text(f"<project><artifactId>{name}</artifactId><version>1.0.0</version><properties>\n"
+                            "<!-- once <unbbayes.core.version>4.1.0-SNAPSHOT</unbbayes.core.version> -->\n"
+                            "<unbbayes.core.release>4.50.0</unbbayes.core.release>\n"
+                            f"<unbbayes.core.version>{version}</unbbayes.core.version></properties>\n"
+                            "<profiles><profile><id>release</id><properties>"
+                            "<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>"
+                            "</properties></profile></profiles></project>\n")
+
+    def problems(self, target):
+        return [(pom.split("/")[1], version) for pom, version, _ in sv.core_version_problems(self.root, target)]
+
+    def test_the_right_tree_passes(self):
+        self.tree("4.54.0", learning="4.54.0", montecarlo="4.54.0")
+        for target in self.CORE_RELEASES + self.OTHER_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([], self.problems(target))
+
+    def test_the_faults_of_4_54_0_are_found_on_a_core_release(self):
+        self.tree("4.54.0", learning="4.54.0-SNAPSHOT", mebnlearning="4.53.0", montecarlo="4.54.0")
+        for target in self.CORE_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([("learning", "4.54.0-SNAPSHOT"), ("mebnlearning", "4.53.0")], self.problems(target))
+
+    def test_a_core_branch_that_was_just_cut_passes(self):
+        # its version is set by a pull request into the branch, for the core and the modules together
+        self.tree("4.54.0-SNAPSHOT", learning="4.54.0-SNAPSHOT")
+        self.assertEqual([], self.problems("release/4.54.0"))
+
+    def test_another_release_may_name_an_older_core(self):
+        # Learning 1.18.1 (#4110)
+        self.tree("4.55.0-SNAPSHOT", learning="4.54.1", montecarlo="4.55.0-SNAPSHOT")
+        for target in self.OTHER_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([], self.problems(target))
+
+    def test_another_release_may_not_name_the_snapshot_of_another_core(self):
+        self.tree("4.55.0-SNAPSHOT", learning="4.54.0-SNAPSHOT")
+        for target in self.OTHER_RELEASES:
+            with self.subTest(target):
+                self.assertEqual([("learning", "4.54.0-SNAPSHOT")], self.problems(target))
+
+    def test_main_fails_and_names_the_module_and_the_version(self):
+        self.tree("4.54.0", learning="4.54.0-SNAPSHOT")
+        args = ["versions.txt", "--root", str(self.root), "--check-core-version", "--target", "release/4.54.0"]
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, sv.main(args))
+        self.assertIn("modules/learning/pom.xml: unbbayes.core.version is 4.54.0-SNAPSHOT, but on release/4.54.0 it must be 4.54.0 ",
+                      err.getvalue())
+        self.tree("4.54.0", learning="4.54.0")
+        self.assertEqual(0, sv.main(args))
+
+    def test_it_finds_the_modules_of_this_repository(self):
+        # the four of #4169, found by the property; a core release would refuse each of them if it named another core
+        poms = {pom.split("/")[1] for pom, _, _ in self.with_core("0.0.1")}
+        self.assertLessEqual({"unbbayes.learning", "unbbayes.learning.incrementalLearning", "unbbayes.learning.mebn",
+                              "unbbayes.simulation.montecarlo.sampling"}, poms)
+
+    def with_core(self, core):
+        """The problems of this repository's poms on a core release, if its core were ``core``."""
+        root, project = Path(__file__).resolve().parents[2], sv._project
+        with unittest.mock.patch.object(sv, "_project", lambda text: (project(text)[0], core)):
+            return sv.core_version_problems(root, "release/0.0.1")
+
+
 class FrozenNotesTest(unittest.TestCase):
     """``--check-frozen`` (#1556): RELEASE.txt sections a ``v*`` tag released stay as the tag has them."""
 
@@ -814,9 +897,10 @@ class ShippedNotesTest(unittest.TestCase):
                          sv.missing_notes_sections(self.root, {"unbbayes.prs.sbn.plugin": "0.2.0"}, records, True))
 
     def test_main_reads_the_target_for_shipped_notes(self):
-        # #3065: MEBN 1.23.1, published after release/mebn-learning-0.2.0 was cut, turned that branch red
+        # #3065: MEBN 1.23.1, published after release/mebn-learning-0.2.0 was cut, turned that branch red. The assistant has no list of
+        # its own modules, so it is asked for every module
         releases = ("release/4.51.0", "refs/heads/release/4.51.0", "refs/tags/v4.51.0",
-                    "release/mebn-learning-0.2.0", "refs/heads/release/mebn-learning-0.2.0", "refs/tags/learning-v1.16.0")
+                    "release/assistant-0.2.0", "refs/heads/release/assistant-0.2.0", "refs/tags/assistant-v0.2.0")
         newer, older = "sbn-v0.2.1 unbbayes.prs.sbn.plugin-0.2.1-dist.zip\n", "v4.49.0 unbbayes.prs.sbn.plugin-0.1.4-dist.zip\n"
         for target in releases:
             code, out, err = self.run_main("0.2.0", newer, target)
@@ -834,6 +918,20 @@ class ShippedNotesTest(unittest.TestCase):
             code, out, err = self.run_main("0.2.0", newer, target)
             self.assertEqual((1, ""), (code, out), target)
             self.assertIn("no section for unbbayes.prs.sbn.plugin 0.2.1", err)
+
+    def test_a_products_release_is_asked_for_its_own_modules_only(self):
+        # #3279: release/mebn-1.23.2 was red for the notes of Learning 0.2.0, which it doesn't ship
+        shipped = "v4.49.0 unbbayes.prs.sbn.plugin-0.1.4-dist.zip\n"
+        for target in ("release/mebn-1.23.2", "refs/heads/release/mebn-1.23.2", "refs/tags/mebn-v1.23.2", "release/web-1.2.0",
+                       "refs/tags/mcp-v1.3.0", "release/mebn-learning-0.3.0", "refs/tags/mebn-learning-v0.3.0"):
+            self.assertEqual((0, "", ""), self.run_main("0.2.2", shipped, target), target)
+        # main, a core release and the plug-ins release, whose module it is, still ask; so does a product without a list
+        for target in ("main", "refs/heads/main", "release/4.52.0", "refs/tags/v4.52.0", "release/plugins-4.51.0-p1",
+                       "refs/tags/plugins-v4.51.0-p1", "release/assistant-0.2.0"):
+            code, _, err = self.run_main("0.2.2", shipped, target)
+            self.assertEqual(1, code, target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.2.2 (current)", err, target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.1.4", err, target)
 
     def run_main(self, version, assets, target):
         """``(exit code, stdout, stderr)`` of ``--check-shipped-notes --target``, with ``version`` in versions.txt."""

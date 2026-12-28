@@ -504,9 +504,9 @@ public final class CheckActions {
 		private static List<Integer> invalidRows(CptLayout layout) {
 			List<Integer> ret = new ArrayList<Integer>();
 			for (int r = 0; r < layout.getRowCount(); r++) {
-				boolean bad = Math.abs(layout.rowSum(r) - 1) > CptLayout.SUM_TOLERANCE;
+				boolean bad = !layout.addsUpTo1(layout.rowSum(r));
 				for (int s = 0; !bad && s < layout.getStateCount(); s++) {
-					bad = !(layout.get(r, s) >= 0);
+					bad = !CptLayout.isProbability(layout.get(r, s));
 				}
 				if (bad) {
 					ret.add(r);

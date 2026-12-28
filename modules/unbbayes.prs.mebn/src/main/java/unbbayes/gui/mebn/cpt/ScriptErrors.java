@@ -15,12 +15,17 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Compiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.util.ResourceController;
 
-/** Shows every error of an LPD script at once, or the warnings of one that compiles, for both script editors (#2602). */
-final class ScriptErrors {
+/**
+ * Finds every error of an LPD script at once, or the warnings of one that compiles, for all script editors (#2602, #2883), and shows them in the
+ * classic ones.
+ */
+public final class ScriptErrors {
 
 	/** the largest size of the list, in characters; it has room for four lines for each message */
 	private static final int ROWS = 12;
@@ -36,9 +41,12 @@ final class ScriptErrors {
 	 * @return the errors that the parser and the checker find; empty when the compiler refused the script for another reason, such as
 	 *         probabilities that do not add up to 1
 	 */
-	static List<LpdDiagnostic> find(ICompiler compiler, ResidentNode node, String script) {
+	public static List<LpdDiagnostic> find(ICompiler compiler, ResidentNode node, String script) {
 		if (compiler == null || compiler.getClass() != Compiler.class) {
 			return Collections.emptyList();
+		}
+		if (Lpd2Parser.isLpd2(script)) {
+			return Lpd2Compiler.check(script, node).getErrors();
 		}
 		List<String> functions = new ArrayList<String>();
 		for (IUserDefinedFunctionBuilder builder : ((Compiler) compiler).getUserFunctionPluginManager().getFunctionBuilders()) {
@@ -51,12 +59,12 @@ final class ScriptErrors {
 	 * @param compiler the node's compiler, which accepted the script; the list is empty for another plug-in's compiler
 	 * @return what is probably a mistake although the script compiles, such as a misspelt state; empty when the check itself fails
 	 */
-	static List<LpdDiagnostic> warnings(ICompiler compiler, ResidentNode node, String script) {
+	public static List<LpdDiagnostic> warnings(ICompiler compiler, ResidentNode node, String script) {
 		if (compiler == null || compiler.getClass() != Compiler.class) {
 			return Collections.emptyList();
 		}
 		try {
-			return LpdChecker.warnings(script, node);
+			return Lpd2Parser.isLpd2(script) ? Lpd2Compiler.check(script, node).getWarnings() : LpdChecker.warnings(script, node);
 		} catch (RuntimeException e) {
 			// The script compiled. The editors call this where they catch the compiler's errors, so without this they would show the
 			// failure as an error in the script (#3161).

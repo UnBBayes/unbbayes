@@ -15,6 +15,7 @@ import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,7 +24,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.IntPredicate;
@@ -37,6 +37,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.numeric.NumericPartText;
 import unbbayes.prs.builder.IProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNodeBuilder;
@@ -62,6 +63,9 @@ public class DneIO implements BaseIO {
 	// since the StreamTokenizer is not counting linenumber depending on the configuration,
 	// let's count it by ourselves
 	protected long lineno = 1;
+
+	/** see {@link #setStatesOnly(boolean)} */
+	private boolean isStatesOnly = false;
 	
 	/**
 	 * RGB colours of probabilistic description/explanation nodes read by
@@ -107,6 +111,41 @@ public class DneIO implements BaseIO {
 
 	/** Line of the first skipped block of each kind of {@link #nodesWithIgnoredBlocks} (#120). */
 	private Map<String, Integer> ignoredBlockLines = new HashMap<String, Integer>();
+
+	/** Nodes with names and also number ranges, whose ranges were left out (#4118), and those with another number of names than ranges. */
+	private final List<String> nodesWithRangesLeftOut = new ArrayList<String>();
+	private final List<String> nodesWithOtherCount = new ArrayList<String>();
+	private int rangesLine;
+
+	/** The evidence of the file, which this reader doesn't enter (#4119), with a weight for each state. */
+	private final Map<Node, float[]> evidenceWeights = new LinkedHashMap<Node, float[]>();
+	private int evidenceLine;
+	private FileEvidence evidence = FileEvidence.none();
+
+	/** The most states without names that "numstates" can ask for: a file of a few bytes must not take long to open (#4119). */
+	private static final int MAX_NUMBERED_STATES = 10000;
+
+	/** The largest table that a node can have. It is made as soon as the parents are read, before its values are counted. */
+	private static final long MAX_TABLE_CELLS = 10000000;
+	/** Evidence that can't be used, such as "Age = 15" if no range has this number, and the first node with it. */
+	private final List<String> evidenceNotUsed = new ArrayList<String>();
+	private String nodeNotUsed;
+	private int notUsedLine;
+
+	/** Chance nodes without a table, whose states got equal probabilities (#4140): those without an equation, and those with one. */
+	private final List<String> nodesWithoutTable = new ArrayList<String>();
+	private final List<String> nodesWithEquationOnly = new ArrayList<String>();
+	/** Nodes with cases that have no probabilities yet, {@code @undef}, whose states got equal ones there (#4119). */
+	private final List<String> nodesWithUndefined = new ArrayList<String>();
+	private int undefinedLine;
+	/** Whether the table that was just read has no values. */
+	private boolean isTableEmpty;
+	/** Of the node being loaded: the names in "states" (null without it), and "levels". The entries of a "functable" need them. */
+	private List<String> stateIds;
+	private boolean hasStateNames;
+	private List<String> levels = new ArrayList<String>();
+	private int withoutTableLine;
+	private int equationOnlyLine;
 
 	/** Line of the "node" declaration being loaded, for its warnings (#120). */
 	private int nodeDeclarationLine = 0;
@@ -166,6 +205,9 @@ public class DneIO implements BaseIO {
 			try {
 				net = networkBuilder.buildNetwork(id);	// guarantee that old network is discarded
 				this.load(input, net, networkBuilder);	// reload network using new config
+			} catch (IOException e) {
+				setToUseAbsurdState(backup);
+				throw e; // says what is wrong with the file
 			} catch (Exception e) {
 				setToUseAbsurdState(backup);			// restore backup
 				throw new IOException(e);
@@ -241,7 +283,9 @@ public class DneIO implements BaseIO {
 			this.endOfFileExpected = false;
 			loadDeclarations(input, net, networkBuilder);
 		} catch (RuntimeException e) {
-			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+			LoadException refusal = new LoadException(refusal((int) this.lineno, "dneDamaged"));
+			refusal.initCause(e);
+			throw refusal;
 		}
 	}
 
@@ -255,10 +299,18 @@ public class DneIO implements BaseIO {
 		this.fileExplanationRGB = null;
 		this.nodesWithIgnoredBlocks.clear();
 		this.ignoredBlockLines.clear();
+		this.nodesWithRangesLeftOut.clear();
+		this.nodesWithOtherCount.clear();
+		this.evidenceWeights.clear();
+		this.evidence = FileEvidence.none();
+		this.evidenceNotUsed.clear();
+		this.nodesWithoutTable.clear();
+		this.nodesWithEquationOnly.clear();
+		this.nodesWithUndefined.clear();
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
 		this.lineno = 1;
 		Reader r = new StringReader(this.normalizeStrings(this.readText(input)));
-		StreamTokenizer st = new StreamTokenizer(r);
+		StreamTokenizer st = new DneTokenizer(r, resource); // each node with its states first and its table last
 		this.setUpStreamTokenizer(st);
 
 		// treat header 
@@ -321,6 +373,8 @@ public class DneIO implements BaseIO {
 		ProbabilisticNode.setNetworkColors(net, this.fileDescriptionRGB, this.fileExplanationRGB);
 		
 		this.reportIgnoredBlocks();
+		this.reportLeftOut();
+		this.reportWithoutTable();
 	}	
 
 	/**
@@ -331,6 +385,12 @@ public class DneIO implements BaseIO {
 	 */
 	public List<LoadWarning> getLoadWarnings() {
 		return Collections.unmodifiableList(this.loadWarnings);
+	}
+
+	/** The evidence that the last file was saved with (#4119). It isn't in the network. */
+	@Override
+	public FileEvidence getEvidence() {
+		return this.evidence;
 	}
 
 	/**
@@ -354,6 +414,42 @@ public class DneIO implements BaseIO {
 			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_BLOCK_IGNORED,
 					(nodes.size() == 1) ? nodes.get(0) : null, (line == null) ? 0 : line.intValue(),
 					kind, nodes.size(), String.join(", ", nodes), kind.equals("user") ? 1 : 0));
+		}
+	}
+
+	/** Adds one warning for all nodes whose number ranges were left out, and one for all whose evidence was (#4118). */
+	private void reportLeftOut() {
+		int ranges = this.nodesWithRangesLeftOut.size();
+		if (ranges > 0) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_RANGES_LEFT_OUT, ranges == 1 ? this.nodesWithRangesLeftOut.get(0) : null,
+					this.rangesLine, ranges, String.join(", ", this.nodesWithRangesLeftOut), this.nodesWithOtherCount.size(),
+					String.join(", ", this.nodesWithOtherCount)));
+		}
+		this.evidence = new FileEvidence(this.evidenceWeights);
+		List<String> nodes = new ArrayList<String>();
+		this.evidenceWeights.keySet().forEach(node -> nodes.add(node.getName()));
+		if (!nodes.isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_LEFT_OUT, nodes.size() == 1 ? nodes.get(0) : null,
+					this.evidenceLine, nodes.size(), String.join(", ", nodes)));
+		}
+		int notUsed = this.evidenceNotUsed.size();
+		if (notUsed > 0) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_EVIDENCE_NOT_USED, notUsed == 1 ? this.nodeNotUsed : null,
+					this.notUsedLine, notUsed, String.join(", ", this.evidenceNotUsed)));
+		}
+	}
+
+	/** Adds one warning for all chance nodes without a table, one for those that have an equation instead (#4140), and one for gaps in tables. */
+	private void reportWithoutTable() {
+		reportWithoutTable(LoadWarning.DNE_PROBS_MISSING, this.nodesWithoutTable, this.withoutTableLine);
+		reportWithoutTable(LoadWarning.DNE_EQUATION_ONLY, this.nodesWithEquationOnly, this.equationOnlyLine);
+		reportWithoutTable(LoadWarning.DNE_PROBS_UNDEFINED, this.nodesWithUndefined, this.undefinedLine);
+	}
+
+	private void reportWithoutTable(String code, List<String> nodes, int line) {
+		if (!nodes.isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(code, nodes.size() == 1 ? nodes.get(0) : null, line, nodes.size(),
+					String.join(", ", nodes)));
 		}
 	}
 
@@ -411,7 +507,9 @@ public class DneIO implements BaseIO {
 
 		do {
 			st.nextToken();
-			if (st.ttype == StreamTokenizer.TT_EOL) {
+			if (st instanceof DneTokenizer) {
+				this.lineno = st.lineno(); // not always the next line: a template is above its nodes
+			} else if (st.ttype == StreamTokenizer.TT_EOL) {
 				this.lineno++;
 			}
 
@@ -427,8 +525,7 @@ public class DneIO implements BaseIO {
 		if (st.ttype == StreamTokenizer.TT_EOF && !this.endOfFileExpected) {
 			// the file ends inside a declaration; without this, loops that wait for a ';' or a '}' would
 			// read TT_EOF forever (#1034)
-			throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
-					+ ": unexpected end of file");
+			throw new LoadException(refusal(getLine(st), "dneUnexpectedEnd"));
 		}
 		return st.ttype;
 	}
@@ -463,9 +560,7 @@ public class DneIO implements BaseIO {
 		while (depth > 0) {
 			getNext(st);
 			if (st.ttype == StreamTokenizer.TT_EOF) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": end of file in node " + nodeName);
+				throw new LoadException(refusal(getLine(st), "dneEndInNode", nodeName));
 			} else if (st.ttype == '{') {
 				depth++;
 			} else if (st.ttype == '}') {
@@ -539,7 +634,7 @@ public class DneIO implements BaseIO {
 	 * character: replaced by that character;</li>
 	 * <li>\" for a quote, \\ for a backslash and \n for a line break: kept (StreamTokenizer decodes them).</li>
 	 * </ul>
-	 * Text outside strings, and "//" comments, are kept.
+	 * Text outside strings, and "//" comments, are kept; {@code /# ... #/} comments are not.
 	 * @param text : the text of a DNE file
 	 * @return the text with the strings rewritten
 	 */
@@ -557,6 +652,14 @@ public class DneIO implements BaseIO {
 				}
 				ret.append(text, i, end);
 				i = end;
+			} else if (c == '/' && i + 1 < length && text.charAt(i + 1) == '#') {
+				// a comment up to #/, which can have several lines: only its line breaks stay
+				int end = text.indexOf("#/", i + 2);
+				for (end = (end < 0) ? length : end + 2; i < end; i++) {
+					if (text.charAt(i) == '\n' || text.charAt(i) == '\r') {
+						ret.append(text.charAt(i));
+					}
+				}
 			} else if (c == '"') {
 				ret.append(c);
 				i++;
@@ -639,6 +742,7 @@ public class DneIO implements BaseIO {
 		st.wordChars('\u00A0', '\u00FF'); // characters with accents
 		st.wordChars('_', '_');
 		st.wordChars('-', '-');
+		st.wordChars('+', '+'); // Netica writes 1e+006 (#4118)
 		st.wordChars('0', '9');
 		st.wordChars('.', '.');
 		st.wordChars('%', '%');
@@ -750,10 +854,7 @@ public class DneIO implements BaseIO {
 		if (this.getNext(st) == StreamTokenizer.TT_WORD) {
 			String name = st.sval;
 			if (this.getNext(st) == '{') {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": param " + name + " is a disconnected input node of a network fragment (it has no table)."
-						+ " UnBBayes does not support disconnected nodes");
+				throw new LoadException(refusal(getLine(st), "dneParam", name));
 			}
 		}
 		st.pushBack();
@@ -880,20 +981,20 @@ public class DneIO implements BaseIO {
 
 			Node parent;
 			Edge edge;
+			long cells = Math.max(1, node.getStatesSize());
 			while (getNext(st) != ';') {
 				parent = net.getNode(st.sval);
 				if (parent == null) {
 					// Netica declares the parents of a node before it, except the parents through
 					// time-delay links of a dynamic network (issue #113), which UnBBayes does not support
-					String line = ERROR_NET + " l." + ((st.lineno() < this.lineno)?this.lineno:st.lineno()) + ": ";
 					if (st.sval.equals(node.getName())) {
-						throw new LoadException(line + "node " + node.getName()
-								+ " is its own parent, through a time-delay link (\"delays\" of a dynamic network)."
-								+ " UnBBayes does not support dynamic networks");
+						throw new LoadException(refusal(getLine(st), "dneOwnParent", node.getName()));
 					}
-					throw new LoadException(line + "parent " + st.sval + " of node " + node.getName()
-							+ " is not declared before it. Netica writes it so only for a time-delay link"
-							+ " (\"delays\" of a dynamic network), which UnBBayes does not support");
+					throw new LoadException(refusal(getLine(st), "dneParentNotBefore", st.sval, node.getName()));
+				}
+				cells = Math.min(cells * Math.max(1, parent.getStatesSize()), Integer.MAX_VALUE); // stays far from an overflow
+				if (cells > MAX_TABLE_CELLS && node.getType() != Node.DECISION_NODE_TYPE) { // a decision has no table
+					throw new LoadException(refusal(getLine(st), "dneTableTooLarge", node.getName(), MAX_TABLE_CELLS));
 				}
 				edge = new Edge(parent, node);
 				try {
@@ -942,7 +1043,8 @@ public class DneIO implements BaseIO {
 	 * <br/>
 	 * The "kind" of the node (issue #85):
 	 * <ul>
-	 * <li>NATURE: a chance node (node itself);</li>
+	 * <li>NATURE: a chance node (node itself). Its "belief" is the result that Netica last showed, with the evidence of that
+	 * moment in it, so it is never read as the table. Without a table, all states are equally likely (#4140);</li>
 	 * <li>DECISION: a decision node, built by networkBuilder. Its parents are information arcs.
 	 * Its "functable" (the policy Netica writes after solving the network) and "belief" are ignored:
 	 * UnBBayes computes the policy when it compiles the network;</li>
@@ -953,8 +1055,7 @@ public class DneIO implements BaseIO {
 	 * <li>ASSUME (old Netica files): a chance node;</li>
 	 * <li>DISCONNECTED, ADVERSARY: not supported, a {@link LoadException} is thrown.</li>
 	 * </ul>
-	 * Netica writes "kind" first in a node. A DECISION or UTILITY kind after the "parents" of the
-	 * node cannot be applied, so a {@link LoadException} is thrown then.
+	 * The attributes can be in any order in the file: the {@link DneTokenizer} puts "kind" and the states first, and the table last.
 	 * @param st
 	 * @param node: node to be filled. It is replaced by a node built by networkBuilder if its kind is DECISION or UTILITY.
 	 * @param net : network where node will be inserted.
@@ -963,29 +1064,28 @@ public class DneIO implements BaseIO {
 	 */
 	protected void loadNodeDeclarationBody(StreamTokenizer st , Node node, SingleEntityNetwork net,
 			IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
-		boolean isParentsDeclared = false;	// if true, the "parents" were read (so the node cannot be replaced anymore)
 		boolean isConstantNode = false;	// if true, this node is a constant (i.e. do not represent random variable)
-		boolean isProbDeclared = false;	// if true, then there is a "probs" block and we should fill CPT from it. If false, then we need to fill CPT from belief block.
-		boolean isTableRead = false;	// if true, the table of the node was read ("probs", "functable" or "belief") (#120)
+		boolean isTableRead = false;	// if true, the table of the node was read ("probs" or "functable") (#120)
+		boolean hasEquation = false;	// if true, the node has an "equation", which isn't read (#4140)
 		int stateTitlesLine = 0;	// line of "statetitles", for its warnings (#120)
-		
-		// if true, then there was a "state" block to handle states. 
-		// If false, there was a "statetitles block" to handle states.
-		// If null/empty, no state was read yet.
-		Optional<Boolean> isStateHandled = Optional.empty();	
+		DneFinding finding = null;	// the "evidence", or else the "value", which need the states (#4119)
+		int findingLine = 0;
+		boolean isEvidence = false;	// if true, the finding is the "evidence", which counts more than the "value"
 		
 		// the entries of "states" and "statetitles" (null for an empty entry), if read (issue #113)
-		List<String> stateIds = null;
+		this.stateIds = null;
 		List<String> stateTitles = null;
+		this.levels = new ArrayList<String>();
+		int limitsLine = 0;
+		int numbered = 0;	// "numstates", for a node without names and levels (#4119)
+		boolean isStatesAdded = false;
 		
 		// the words of the current attribute that is not read, e.g. "user U1" before a block (#116)
 		List<String> ignoredWords = new ArrayList<String>();
 		
 		while (st.ttype != '}') {
 			if (st.ttype == StreamTokenizer.TT_EOF) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": end of file in node " + node.getName());
+				throw new LoadException(refusal(getLine(st), "dneEndInNode", node.getName()));
 			}
 			if (st.ttype == '"') {
 				// a value (e.g. of a "comment" or a user field), never an attribute (issue #111)
@@ -1009,6 +1109,10 @@ public class DneIO implements BaseIO {
 				this.skipBlock(st, node.getName());
 				continue;
 			}
+			if (!isStatesAdded && (st.sval.equals("parents") || st.sval.equals("probs") || st.sval.equals("functable"))) {
+				isConstantNode |= addStates(node, stateTitles, numbered, isConstantNode); // the DneTokenizer puts them before these
+				isStatesAdded = true;
+			}
 			if (st.sval.equals("whenchanged")) {
 				// ignore
 				while (getNext(st) != ';');
@@ -1025,110 +1129,70 @@ public class DneIO implements BaseIO {
 			} else if (st.sval.equals("states")
 					|| st.sval.equals("statetitles")) {
 
-				// set this to false if node shall not be updated
-				boolean isToUpdateNode = true;
 				List<String> entries = new ArrayList<String>();
 				if (st.sval.equals("states")) {
-					stateIds = entries;
+					this.stateIds = entries;
 				} else {
 					stateTitles = entries;
 					stateTitlesLine = getLine(st);
 				}
-
-				if (st.sval.equals("states")) {
-					if (isStateHandled.isPresent()
-							&& !isStateHandled.get().booleanValue()) {
-						// "states" found after handling "statetitles".
-						// Do not read redundant states anymore.
-						isToUpdateNode = false;
-					} else {
-						isStateHandled = Optional.of(true);
-					}
-				} else {
-					// st.sval is "statetitles"
-					if (isStateHandled.isPresent()
-							&& isStateHandled.get().booleanValue()) {
-						// "statetitles" found after handling "states".
-						// Do not read redundant states anymore.
-						isToUpdateNode = false;
-					} else {
-						isStateHandled = Optional.of(false);
-					}
-				}
-				int numStates = 0;
 				// read states until we find ';'
 				// getNext shall not skip ',' and ';'
 				String lastStateBeforeSplitter = null; // last state read until ','
+				boolean isEmpty = true;
 				for (int token = getNext(st, ',',';'); token != ';'; token = getNext(st, ',', ';')) {
+					isEmpty = false;
 					if (token == ',') {
-						if (lastStateBeforeSplitter == null && isToUpdateNode) {
-							node.appendState("unknownState" + numStates);
-						}
 						entries.add(lastStateBeforeSplitter);
 						lastStateBeforeSplitter = null;
 					} else {
-						if (isToUpdateNode) {
-							node.appendState(st.sval);
-						}
 						lastStateBeforeSplitter = st.sval;
 					}
-					numStates++;
 				}
-				if (numStates <= 0) {
-					throw new IOException("Found node with 0 states: " + node);
+				if (isEmpty) {
+					throw new LoadException(refusal(getLine(st), "dneNoStates", node.getName()));
 				}
 				entries.add(lastStateBeforeSplitter);
-				if (numStates == 1 && isToUpdateNode) {
-					// nodes with only 1 state is actually a constant
-					// (not if the list is ignored: "statetitles" with 1 entry after 2 "states" (#116))
-					isConstantNode = true;
-				}
-				if (numStates > 1 && isToUseAbsurdState() && isToUpdateNode
-						&& node.getType() != Node.DECISION_NODE_TYPE) {
-					// decision nodes do not get the absurd state: it would be a decision option
-					// all nodes should have the absurd state
-					String absurdState = "absurd";
-					// guarantee uniqueness of the name of the state
-					if (this.indexOfState(node, absurdState) >= 0) {
-						// append a numeric suffix to "absurd" in order to
-						// become unique
-						for (int i = 0; i < Integer.MAX_VALUE; i++) {
-							if (this.indexOfState(node, absurdState + i) < 0) {
-								absurdState += i;
-								break;
-							}
-						}
-					}
-					node.appendState(absurdState);
-					this.nodesWithAbsurdState.add(node);
-				}
 				// If continuous, but in a discrete way
 			} else if (st.sval.equals("levels")) {
+				limitsLine = getLine(st);
+				this.levels.clear();
+				while (getNext(st) != ';') {
+					this.levels.add(st.sval);
+				}
+			} else if (st.sval.equals("numstates") && ignoredWords.isEmpty()) {
 				getNext(st);
-				if (!isDiscreteNode) {
-					String stateBeginValue = st.sval;
-					while (getNext(st) != ';') {
-						node.appendState(stateBeginValue + "To" + st.sval);
-						stateBeginValue = st.sval;
-					}
-				} else {
-					do {
-						if (isToAppendLevelsToState()) {
-							node.appendState(st.sval);
-						}
-					} while (getNext(st) != ';');
+				if (!st.sval.matches("0*[1-9]\\d*")) {
+					throw new LoadException(refusal(getLine(st), "dneNoStates", node.getName()));
+				}
+				String number = st.sval.replaceFirst("^0+", "");
+				if (number.length() > 9 || Integer.parseInt(number) > MAX_NUMBERED_STATES) {
+					throw new LoadException(refusal(getLine(st), "dneTooManyStates", node.getName(), number, MAX_NUMBERED_STATES));
+				}
+				numbered = Integer.parseInt(number);
+				getNext(st);
+			} else if (st.sval.equals("evidence") && ignoredWords.isEmpty()) { // not a name in another attribute, such as "inputs"
+				int line = getLine(st);
+				DneFinding found = readFinding(st, false);
+				if (found != null) {
+					finding = found;
+					findingLine = line;
+					isEvidence = true;
+				}
+			} else if (st.sval.equals("value") && ignoredWords.isEmpty()) {
+				int line = getLine(st);
+				DneFinding found = readFinding(st, true);
+				if (found != null && !isEvidence) {
+					finding = found;
+					findingLine = line;
 				}
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
-				isParentsDeclared = true;
 			} else if (st.sval.equals("delays")) {
 				// the time delay of each link from a parent (dynamic networks, issue #113): all must be 0
 				while (getNext(st) != ';') {
 					if (st.ttype == StreamTokenizer.TT_WORD && !st.sval.matches("0+")) {
-						throw new LoadException(ERROR_NET + " l."
-								+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-								+ ": node " + node.getName() + " has a time-delay link (\"delays\" of a dynamic network)."
-								+ " UnBBayes does not support dynamic networks");
+						throw new LoadException(refusal(getLine(st), "dneDelays", node.getName()));
 					}
 				}
 				getNext(st);
@@ -1145,28 +1209,19 @@ public class DneIO implements BaseIO {
 			} else if ((st.sval.equals("probs") || st.sval.equals("functable"))
 					&& node.getType() == Node.UTILITY_NODE_TYPE) {
 				loadUtilityTable(st, node);
-				isProbDeclared = true;
-				isTableRead = true;
-			} else if (st.sval.equals("belief") && node.getType() == Node.UTILITY_NODE_TYPE) {
-				// the expected utility Netica computed: ignore
-				while (getNext(st) != ';');
-				getNext(st);
-			} else if (st.sval.equals("probs") ) {
-				loadPotentialDataOrdinal(st, node);
-				isProbDeclared = true;
 				isTableRead = true;
 			} else if (st.sval.equals("belief")) {
-				if (!isProbDeclared) {
-					// if "probs" block is not declared, we need to fill CPT with the belief block
+				// the probabilities or the expected utility Netica computed, with the evidence in them: never a table (#4140)
+				while (getNext(st) != ';');
+				getNext(st);
+			} else if (st.sval.equals("probs") || st.sval.equals("functable")) {
+				this.isTableEmpty = false;
+				if (st.sval.equals("probs")) {
 					loadPotentialDataOrdinal(st, node);
-					isTableRead = true;
 				} else {
-					getNext(st);
+					loadPotentialDataFuncTable(st, node);
 				}
-			} else if (st.sval.equals("functable")) {
-				loadPotentialDataFuncTable(st, node);
-				isProbDeclared = true;
-				isTableRead = true;
+				isTableRead = !this.isTableEmpty; // "probs = ();" is no table
 			} else if (st.sval.equals("visual")) {
 				getNext(st); // The name of the visual
 				getNext(st);
@@ -1177,9 +1232,7 @@ public class DneIO implements BaseIO {
 					while (depth > 0) {
 						getNext(st);
 						if (st.ttype == StreamTokenizer.TT_EOF) {
-							throw new LoadException(ERROR_NET + " l."
-									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-									+ ": end of file in node " + node.getName());
+							throw new LoadException(refusal(getLine(st), "dneEndInNode", node.getName()));
 						} else if (st.ttype == '{') {
 							depth++;
 						} else if (st.ttype == '}') {
@@ -1215,12 +1268,6 @@ public class DneIO implements BaseIO {
 					boolean isDecision = kind.equalsIgnoreCase("DECISION");
 					int type = isDecision ? Node.DECISION_NODE_TYPE : Node.UTILITY_NODE_TYPE;
 					if (node.getType() != type) {
-						if (isParentsDeclared) {
-							throw new LoadException(ERROR_NET + " l."
-									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-									+ ": the kind " + kind + " of node " + node.getName()
-									+ " must be declared before its parents");
-						}
 						Node built = (isDecision ? networkBuilder.getDecisionNodeBuilder()
 								: networkBuilder.getUtilityNodeBuilder()).buildNode();
 						built.setName(node.getName());
@@ -1234,10 +1281,7 @@ public class DneIO implements BaseIO {
 						node = built;
 					}
 				} else if (kind.equalsIgnoreCase("DISCONNECTED") || kind.equalsIgnoreCase("ADVERSARY")) {
-					throw new LoadException(ERROR_NET + " l."
-							+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-							+ ": node " + node.getName() + " has kind = " + kind
-							+ ", which UnBBayes does not support (only NATURE, DECISION, UTILITY, CONSTANT and ASSUME)");
+					throw new LoadException(refusal(getLine(st), "dneKind", node.getName(), kind));
 				} else if (!kind.equalsIgnoreCase("NATURE") && !kind.equalsIgnoreCase("CONSTANT")) {
 					// e.g. ASSUME in old Netica files: load as a chance node
 					Debug.println(getClass(), "Loading node " + node.getName() + " of kind " + kind + " as a chance node");
@@ -1251,10 +1295,20 @@ public class DneIO implements BaseIO {
 				if (st.sval.equals(";")) {
 					ignoredWords.clear();
 				} else if (st.ttype == StreamTokenizer.TT_WORD) {
+					hasEquation |= ignoredWords.isEmpty() && st.sval.equals("equation");
 					ignoredWords.add(st.sval);
 				}
 				getNext(st);
 			}
+		}
+		if (!isStatesAdded) {
+			isConstantNode |= addStates(node, stateTitles, numbered, isConstantNode);
+		}
+		if (this.stateIds != null || stateTitles != null) {
+			checkRangesLeftOut(node, this.stateIds != null ? this.stateIds.size() : stateTitles.size(), this.levels, limitsLine);
+		}
+		if (finding != null && !isConstantNode) { // the number of a constant is its value, not evidence
+			keepFinding(node, finding, findingLine); // before the titles, because it has the identifiers
 		}
 		if (stateIds != null && stateTitles != null) {
 			// after the whole node, because a "functable" names the states by their identifiers
@@ -1268,13 +1322,168 @@ public class DneIO implements BaseIO {
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		} else if (!isTableRead && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-			// a chance node without a table: its table is not filled in (#120)
-			this.addLoadWarning(LoadWarning.create(LoadWarning.DNE_PROBS_MISSING, node.getName(),
-					this.nodeDeclarationLine, node.getName()));
+			// a chance node without a table: for Netica, its states are equally likely, except if it has an equation (#120, #4140)
+			this.setEqualProbabilities(node);
+			if (hasEquation) {
+				if (this.nodesWithEquationOnly.isEmpty()) {
+					this.equationOnlyLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithEquationOnly.add(node.getName());
+			} else {
+				if (this.nodesWithoutTable.isEmpty()) {
+					this.withoutTableLine = this.nodeDeclarationLine;
+				}
+				this.nodesWithoutTable.add(node.getName());
+			}
 		}
 		net.addNode(node);
 	}
+
+	/** @return the value up to the ";", or null if there is none. All signs count: what isn't known here must not look like a state. */
+	private DneFinding readFinding(StreamTokenizer st, boolean isValue) throws IOException {
+		List<String> words = new ArrayList<String>();
+		while (st.nextToken() != ';') {
+			if (st.ttype == StreamTokenizer.TT_WORD) {
+				words.add(st.sval);
+			} else if (st.ttype == '"') {
+				words.add('"' + st.sval + '"');
+			} else if (st.ttype == StreamTokenizer.TT_EOF) {
+				st.pushBack();
+				getNext(st); // throws that the file ends here
+			} else if (st.ttype > ' ' && !(words.isEmpty() && st.ttype == '=')) {
+				words.add(String.valueOf((char) st.ttype));
+			}
+		}
+		st.pushBack();
+		getNext(st);
+		return words.isEmpty() ? null : new DneFinding(words, isValue);
+	}
+
+	private void keepFinding(Node node, DneFinding finding, int line) {
+		boolean isDecision = node.getType() == Node.DECISION_NODE_TYPE;
+		float[] weights = isDecision || node.getType() == Node.PROBABILISTIC_NODE_TYPE
+				? finding.weights(statesInFile(node), this.hasStateNames ? namesInFile(node) : Collections.<String>emptyList(), this.levels, isDiscreteNode, isDecision) : null;
+		if (weights != null) {
+			if (this.evidenceWeights.isEmpty()) {
+				this.evidenceLine = line;
+			}
+			this.evidenceWeights.put(node, Arrays.copyOf(weights, node.getStatesSize())); // the "absurd" state gets 0
+			return;
+		}
+		if (this.evidenceNotUsed.isEmpty()) {
+			this.nodeNotUsed = node.getName();
+			this.notUsedLine = line;
+		}
+		this.evidenceNotUsed.add(node.getName() + " = " + finding);
+	}
+
+	/**
+	 * Gives every state of the node the same probability, in every column of its table (#4140). The "absurd" state (see
+	 * {@link #isToUseAbsurdState()}) gets 0, and 1 in the columns where a parent is in its own.
+	 */
+	private void setEqualProbabilities(Node node) {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		int states = node.getStatesSize();
+		boolean hasAbsurdState = this.nodesWithAbsurdState.contains(node);
+		float equal = 1f / (hasAbsurdState ? states - 1 : states);
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			boolean isAbsurdState = hasAbsurdState && cell % states == states - 1; // the states of the node itself vary fastest
+			if (hasAbsurdState && this.isAbsurdStateLinearCoord(table, cell, true)) {
+				table.setValue(cell, isAbsurdState ? 1f : 0f);
+			} else {
+				table.setValue(cell, isAbsurdState ? 0f : equal);
+			}
+		}
+	}
 	
+	/**
+	 * Adds the states of a node (#4119): those with a name; else a range between each two "levels", or, if the node is discrete, one
+	 * for each level, with the number as its name; else as many as "numstates" says, with the names state0, state1 and so on, because
+	 * Netica counts them from 0. The "absurd" state comes last (see {@link #isToUseAbsurdState()}), except on a decision.
+	 * @return whether the node is a constant, because it has one state
+	 */
+	private boolean addStates(Node node, List<String> titles, int numbered, boolean isConstant) throws LoadException {
+		if (node.getType() == Node.UTILITY_NODE_TYPE) {
+			return false;
+		}
+		List<String> names = new ArrayList<String>();
+		List<String> declared = this.stateIds != null ? this.stateIds : titles;
+		this.hasStateNames = declared != null;
+		if (declared != null) {
+			for (String name : declared) {
+				names.add(name != null ? name : "unknownState" + names.size());
+			}
+			if (isDiscreteNode && isToAppendLevelsToState()) {
+				names.addAll(this.levels);
+			}
+		} else if (!this.levels.isEmpty() && isDiscreteNode) {
+			Map<String, Integer> times = new HashMap<String, Integer>();
+			for (String level : this.levels) { // a number can be there twice
+				int again = times.merge(level, 1, Integer::sum);
+				names.add(again == 1 ? level : level + "_" + again);
+			}
+		} else if (!this.levels.isEmpty()) {
+			for (int i = 1; i < this.levels.size(); i++) {
+				names.add(this.levels.get(i - 1) + "To" + this.levels.get(i));
+			}
+		} else if (!isConstant) {
+			for (int i = 0; i < numbered; i++) {
+				names.add("state" + i);
+			}
+		}
+		if (names.isEmpty() && !isConstant) {
+			throw new LoadException(refusal(this.nodeDeclarationLine, "dneNoStates", node.getName()));
+		}
+		names.forEach(node::appendState);
+		if (names.size() > 1 && isToUseAbsurdState() && node.getType() != Node.DECISION_NODE_TYPE) {
+			String absurdState = "absurd";
+			for (int i = 0; this.indexOfState(node, absurdState) >= 0; i++) {
+				absurdState = "absurd" + i;
+			}
+			node.appendState(absurdState);
+			this.nodesWithAbsurdState.add(node);
+		}
+		return names.size() == 1;
+	}
+
+	/** @return how many states of the node are in the file */
+	private int statesInFile(Node node) {
+		return node.getStatesSize() - (this.nodesWithAbsurdState.contains(node) ? 1 : 0);
+	}
+
+	/** @return the states of the node being loaded, by their identifiers if it has them */
+	private List<String> namesInFile(Node node) {
+		List<String> names = new ArrayList<String>();
+		int count = statesInFile(node);
+		for (int i = 0; i < count; i++) {
+			names.add(this.stateIds != null && this.stateIds.size() == count && this.stateIds.get(i) != null ? this.stateIds.get(i)
+					: node.getStateAt(i));
+		}
+		return names;
+	}
+
+	private String refusal(int line, String key, Object... args) {
+		return ERROR_NET + " l." + line + ": " + MessageFormat.format(resource.getString(key), args);
+	}
+
+	/**
+	 * Remembers a node with names whose number ranges aren't used, for {@link #reportLeftOut()}. A discrete node has a value for
+	 * each state there, not ranges; but one more limit than names can only be ranges, also without "discrete = FALSE".
+	 */
+	private void checkRangesLeftOut(Node node, int names, List<String> limits, int line) {
+		int ranges = limits.size() - 1;
+		if (ranges < 1 || isDiscreteNode && ranges != names) {
+			return;
+		}
+		if (this.nodesWithRangesLeftOut.isEmpty()) {
+			this.rangesLine = line;
+		}
+		this.nodesWithRangesLeftOut.add(node.getName());
+		if (ranges != names) {
+			this.nodesWithOtherCount.add(node.getName());
+		}
+	}
+
 	/**
 	 * Names the states of a node that has both "states" and "statetitles" (issue #113): a state is
 	 * named by its title, as when there is no "states" line (so the names UnBBayes writes in
@@ -1366,12 +1575,12 @@ public class DneIO implements BaseIO {
 					+ resource.getString("LoadException4"));
 		}
 
-		int nDim = 0;
-		
-		float probSum = 0f;			// sum of a column in cpt (the sum is usually 1, except for cpts having tags instead of numbers, like "@imposs").
+		int line = getLine(st);
+		int states = statesInFile(node);
+		List<Float> values = new ArrayList<Float>();
+		boolean hasUndefined = false;
 		while (getNext(st) != ';') {
-			float value = Float.NaN;	// Float.NaN will represent any unknown value
-			if (st.sval.equalsIgnoreCase("imposs")) {
+			if (st.sval.equalsIgnoreCase("@imposs")) {
 				if (!isToUseAbsurdState()) {
 					// cannot represent @Imposs without using the absurd state.
 					throw new HasImpossProbDeclarationException(
@@ -1381,15 +1590,37 @@ public class DneIO implements BaseIO {
 							+ resource.getString("LoadException4"));
 				}
 				// @Imposs is represented in unbbayes as absurd with 100% probability and all other states with 0% probability
-				value = 0; 
+				values.add(0f);
+			} else if (st.sval.equalsIgnoreCase("@undef")) {
+				values.add(Float.NaN);
+				hasUndefined = true;
 			} else {
 				try {
-					value = Float.parseFloat(st.sval);
+					values.add(Float.parseFloat(st.sval));
 				} catch (NumberFormatException e) {
-					// ignore number format
-					Debug.println(getClass(), e.getMessage() ,e);
+					throw new LoadException(refusal(getLine(st), "dneNotANumber", node.getName(), st.sval));
 				}
 			}
+		}
+		if (values.isEmpty()) {
+			this.isTableEmpty = true;
+			return;
+		}
+		checkCount(node, auxPotentialTable, values.size(), states, line);
+		if (hasUndefined) {
+			for (int column = 0; column < values.size(); column += states) {
+				List<Float> cells = values.subList(column, column + states);
+				if (cells.contains(Float.NaN)) { // equals, not ==, so it finds it
+					Collections.fill(cells, 1f / states);
+				}
+			}
+			addUndefined(node, line);
+		}
+
+		int nDim = 0;
+		
+		float probSum = 0f;			// sum of a column in cpt (the sum is usually 1, except for cpts having tags instead of numbers, like "@imposs").
+		for (float value : values) {
 			/*
 			 * if isToUseAbsurdState() == true, the following routine should fill the cpt as the following example:
 			 * 
@@ -1439,6 +1670,51 @@ public class DneIO implements BaseIO {
 		}
 	}
 	
+	/** Refuses a table with another number of values than its node and its parents need, instead of filling it up with zeros. */
+	private void checkCount(Node node, PotentialTable table, int values, int perCase, int line) throws LoadException {
+		long needed = perCase;
+		for (int i = 1; i < table.getVariablesSize(); i++) {
+			needed *= statesInFile((Node) table.getVariableAt(i));
+		}
+		if (values != needed) {
+			throw new LoadException(refusal(line, "dneTableSize", node.getName(), values, needed));
+		}
+	}
+
+	private void addUndefined(Node node, int line) {
+		if (this.nodesWithUndefined.isEmpty()) {
+			this.undefinedLine = line;
+		}
+		this.nodesWithUndefined.add(node.getName());
+	}
+
+	/**
+	 * @param word an entry of a "functable": a state by its name, {@code #0} for the first one, its number without the sign, as older
+	 * files have it, or, if the node has ranges, a number in one of them
+	 * @return the index of the state
+	 */
+	private int stateOf(Node node, String word, int line) throws LoadException {
+		int count = statesInFile(node);
+		int state = -1;
+		if (this.hasStateNames) { // else a number is not a name: "2" is the third state, also if one has the value 2
+			state = namesInFile(node).indexOf(word);
+			state = state < 0 ? indexOfState(node, word) : state; // in another case, or by its title
+		}
+		if (state < 0 && word.matches("#?\\d{1,9}") && (isDiscreteNode || word.startsWith("#"))) {
+			state = Integer.parseInt(word.replace("#", ""));
+		} else if (state < 0 && !isDiscreteNode) {
+			float[] weights = new DneFinding(Collections.singletonList(word), true).weights(count, Collections.<String>emptyList(),
+						this.levels, false, true);
+			for (int i = 0; weights != null && i < count; i++) {
+				state = weights[i] > 0 ? i : state;
+			}
+		}
+		if (state < 0 || state >= count) {
+			throw new LoadException(refusal(line, "dneNoSuchState", node.getName(), word));
+		}
+		return state;
+	}
+
 	/**
 	 * Loads potential declaration's content assuming it is declaring
 	 * deterministic declaration (i.e. only 1 and 0)
@@ -1466,22 +1742,44 @@ public class DneIO implements BaseIO {
 		// so make sure table contains only zeros.
 		auxPotentialTable.fillTable(0);
 		
-		int cptIndex = 0;
+		int line = getLine(st);
+		List<Integer> entries = new ArrayList<Integer>(); // the index of a state; -1 for @undef
 		while (getNext(st) != ';') {
-			// extract the index of the state to set to 1
-			int indexOfStateToSetTo1 = indexOfState(node, st.sval);
-			if (indexOfStateToSetTo1 < 0) {
-				throw new IOException(node + " does not have state " + st.sval);
+			if (st.sval.equalsIgnoreCase("@imposs")) {
+				if (!isToUseAbsurdState()) {
+					throw new HasImpossProbDeclarationException(ERROR_NET + " l." + getLine(st) + resource.getString("LoadException4"));
+				}
+				entries.add(node.getStatesSize() - 1); // the "absurd" state
+			} else {
+				entries.add(st.sval.equalsIgnoreCase("@undef") ? -1 : stateOf(node, st.sval, getLine(st)));
 			}
-			
+		}
+		if (entries.isEmpty()) {
+			this.isTableEmpty = true;
+			return;
+		}
+		checkCount(node, auxPotentialTable, entries.size(), 1, line);
+		if (entries.contains(-1)) {
+			addUndefined(node, line);
+		}
+
+		int cptIndex = 0;
+		for (int indexOfStateToSetTo1 : entries) {
 			// convert cptIndex to multi-dimensional coordinate (so that we can use indexOfStateToSetTo1 directly)
 			int[] multidimensionalCoord = auxPotentialTable.getMultidimensionalCoord(cptIndex);
 			
-			// make the state of main node (i.e. auxPotentialTable.getVariableAt(0)) to point to indexOfStateToSetTo1
-			multidimensionalCoord[0] = indexOfStateToSetTo1;
-			
-			// set the cell (of the CPT) of that state to 1. Note: by default, all other cells are supposedly 0.
-			auxPotentialTable.setValue(auxPotentialTable.getLinearCoord(multidimensionalCoord), 1);
+			if (indexOfStateToSetTo1 < 0) {
+				for (int i = 0; i < statesInFile(node); i++) {
+					multidimensionalCoord[0] = i;
+					auxPotentialTable.setValue(auxPotentialTable.getLinearCoord(multidimensionalCoord), 1f / statesInFile(node));
+				}
+			} else {
+				// make the state of main node (i.e. auxPotentialTable.getVariableAt(0)) to point to indexOfStateToSetTo1
+				multidimensionalCoord[0] = indexOfStateToSetTo1;
+				
+				// set the cell (of the CPT) of that state to 1. Note: by default, all other cells are supposedly 0.
+				auxPotentialTable.setValue(auxPotentialTable.getLinearCoord(multidimensionalCoord), 1);
+			}
 			
 			// move multidimensionalCoord to the end of the column, convert to linear coordinate and increment 1, so that we reach first cell of next column.
 			multidimensionalCoord[0] = auxPotentialTable.getVariableAt(0).getStatesSize()-1;
@@ -1513,31 +1811,22 @@ public class DneIO implements BaseIO {
 	protected void loadUtilityTable(StreamTokenizer st, Node node) throws LoadException, IOException {
 		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
 		table.fillTable(0);
-		int index = 0;
+		int line = getLine(st);
+		List<Float> values = new ArrayList<Float>();
 		while (getNext(st) != ';') {
-			while (index < table.tableSize() && isAbsurdStateLinearCoord(table, index, true)) {
-				table.setValue(index++, 0);
-			}
-			if (index >= table.tableSize()) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": utility node " + node.getName() + " has more than " + table.tableSize() + " values");
-			}
 			try {
-				table.setValue(index++, Float.parseFloat(st.sval));
+				values.add(Float.parseFloat(st.sval));
 			} catch (NumberFormatException e) {
-				throw new LoadException(ERROR_NET + " l."
-						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-						+ ": utility node " + node.getName() + " has the value " + st.sval + ", which is not a number");
+				throw new LoadException(refusal(getLine(st), "dneNotANumber", node.getName(), st.sval));
 			}
 		}
-		while (index < table.tableSize() && isAbsurdStateLinearCoord(table, index, true)) {
-			table.setValue(index++, 0);
-		}
-		if (index != table.tableSize()) {
-			throw new LoadException(ERROR_NET + " l."
-					+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
-					+ ": utility node " + node.getName() + " has " + index + " values instead of " + table.tableSize());
+		checkCount(node, table, values.size(), 1, line);
+		int index = 0;
+		for (float value : values) {
+			while (isAbsurdStateLinearCoord(table, index, true)) {
+				index++; // stays 0
+			}
+			table.setValue(index++, value);
 		}
 	}
 	
@@ -1622,6 +1911,15 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
+	 * Says what {@link #save(File, Graph)} does with a node whose table is calculated from a distribution (issue #2803).
+	 * @param statesOnly true to save its states and its table, without the distribution; false, the default, to refuse the network,
+	 * so that nobody loses a distribution without a word
+	 */
+	public void setStatesOnly(boolean statesOnly) {
+		this.isStatesOnly = statesOnly;
+	}
+
+	/**
 	 * Checks that a node can be saved in a DNE file: discrete chance nodes, decision nodes and utility nodes can (issue #85).
 	 * @param node : node to check
 	 * @throws IllegalArgumentException if the node cannot be saved
@@ -1640,6 +1938,10 @@ public class DneIO implements BaseIO {
 			}
 		} else if (!(node instanceof IRandomVariable) || node.getStatesSize() <= 0) {
 			kind = "non-discrete";
+		}
+		if (!isStatesOnly && !NumericPartText.of(node).isEmpty()) {
+			throw new IllegalArgumentException("Cannot save the distribution of node " + node.getName()
+					+ " in the Netica .dne format, which has only states and tables. Save the network as .net or .xml instead.");
 		}
 		if (kind != null) {
 			throw new IllegalArgumentException("Cannot save the " + kind + " node " + node.getName()
@@ -1724,12 +2026,13 @@ public class DneIO implements BaseIO {
 	
 	/**
 	 * @return the nodes of the network, each node after its parents
-	 * (the loader resolves the parents of a node when it reads the node).
+	 * (the loader resolves the parents of a node when it reads the node). The nodes that likelihood evidence added
+	 * are left out (#3972).
 	 */
 	protected List<Node> parentsFirst(SingleEntityNetwork net) {
 		List<Node> ordered = new ArrayList<Node>();
 		Set<Node> visited = new HashSet<Node>();
-		for (Node node : net.getNodes()) {
+		for (Node node : net.getOwnNodes()) {
 			this.addParentsFirst(node, ordered, visited);
 		}
 		return ordered;

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from mebn_learning import bridge
 from mebn_learning.importer import MERGED_FILE
+from mebn_learning.progress import run_program
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
@@ -49,11 +51,13 @@ class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
 
 
-# a bridge jar older than this package (a --classpath or $MEBN_LEARNING_CLASSPATH that names the last release's, #3015)
-OLD_JAVA_SIDE = (
-    "the Java side is older than this mebn-learning and can't check an answer: run 'mebn-learning setup-java', and leave "
-    "out --classpath and $MEBN_LEARNING_CLASSPATH if they name the old one"
+SET_UP = (
+    "run 'mebn-learning setup-java', and leave out --classpath and $MEBN_LEARNING_CLASSPATH if they name the old one"
 )
+# a bridge jar older than this package (a --classpath or $MEBN_LEARNING_CLASSPATH that names the last release's, #3015)
+OLD_JAVA_SIDE = f"the Java side is older than this mebn-learning and can't do all it needs: {SET_UP}"
+# What an older Java side doesn't know, that of 0.2.0 or, for the last one, 0.3.1. Its --help names all its options, so an old one can be told before any work (#3546)
+NEW_OPTIONS = ("--labels", "--mapping", "--check", "--mode-as")
 
 
 class JavaNotFoundError(JavaSideError):
@@ -78,11 +82,10 @@ def check_java(java: str | None = None) -> None:
     only fails when it is run."""
     exe = find_java(java)
     try:
-        done = subprocess.run(
+        done = run_program(
             [exe, "-version"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            check=False,
             timeout=JAVA_ANSWERS_WITHIN,
         )
     except subprocess.TimeoutExpired:
@@ -91,6 +94,26 @@ def check_java(java: str | None = None) -> None:
         raise JavaNotFoundError(f"{exe} does not start: {e.strerror or e}") from None
     if done.returncode != 0:
         raise JavaNotFoundError(f"{exe} is not a working Java ('java -version' failed): install a JDK or pass --java")
+
+
+def check_java_side(
+    classpath: str | None = None, java: str | None = None, options: tuple[str, ...] = NEW_OPTIONS
+) -> None:
+    """Asks the Java side for its ``--help``, and raises :class:`JavaSideError` when it doesn't start or doesn't know one
+    of ``options``."""
+    cmd = java_command(["--help"], classpath, java)
+    find_java(java)
+    try:
+        done = run_program(cmd, capture_output=True, text=True, timeout=JAVA_ANSWERS_WITHIN)
+    except subprocess.TimeoutExpired:
+        raise JavaSideError(f"the Java side did not answer '--help' in {JAVA_ANSWERS_WITHIN} seconds") from None
+    if done.returncode != 0:
+        lines = [x.strip() for x in done.stderr.splitlines() if x.strip() and not x.startswith("Picked up ")]
+        said = next((x for x in lines if x.startswith("Error: ")), lines[0] if lines else f"exit {done.returncode}")
+        raise JavaSideError(f"the Java side doesn't start ({said.removeprefix('Error: ')}): {SET_UP}")
+    known = set(re.findall(r"--[a-z-]+", done.stdout))
+    if not known.issuperset(options):
+        raise JavaSideError(OLD_JAVA_SIDE)
 
 
 def java_command(
@@ -134,7 +157,10 @@ def run_java(args: list[str], classpath: str | None = None, java: str | None = N
     """Runs the Java command; its stdout and stderr pass through; returns its exit code (0 done, 1 failed, 2 usage)."""
     cmd = java_command(args, classpath, java)
     find_java(java)
-    done = subprocess.run(cmd, stdout=sys.stdout, stderr=sys.stderr, check=False)
+    new = tuple(x for x in NEW_OPTIONS if x in args)
+    if new:  # else an old one can do it too
+        check_java_side(classpath, java, new)
+    done = run_program(cmd, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode
 
 
@@ -146,6 +172,7 @@ def export_args(
     gate_as: str | None,
     data: Path | None = None,
     mapping: Path | None = None,
+    mode_as: str | None = None,
 ) -> list[str]:
     """``data`` and ``mapping`` go together (#3013): the states get the names of the values in the data folder, and the
     mapping file gets the original of each one."""
@@ -158,6 +185,8 @@ def export_args(
         args += ["--report", str(report)]
     if gate_as:
         args += ["--gate-as", gate_as]
+    if mode_as:
+        args += ["--mode-as", mode_as]
     if data is not None:
         labels = data / "labels.json"
         if not labels.is_file():
@@ -189,6 +218,7 @@ def query_args(
     out: Path,
     observe: list[str] | None,
     mapping: Path | None = None,
+    mode_as: str | None = None,
 ) -> list[str]:
     if not nodes or len(nodes) != len(entities):
         raise ValueError("give one --entity for every --node (at least one pair)")
@@ -199,4 +229,6 @@ def query_args(
         args += ["--observe", ",".join(observe)]
     if mapping is not None:
         args += ["--mapping", str(mapping)]
+    if mode_as:
+        args += ["--mode-as", mode_as]
     return [*args, "--out", str(out)]

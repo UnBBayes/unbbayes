@@ -111,7 +111,7 @@ The same facts can be drawn on the picture. The methods obey them, whatever the 
 | *A can't point to B* | never has that arc; the other direction is still possible |
 | *A comes before B* | never has an arc from B to A. An arc from A to B is possible, not required. Nothing is said about other variables, or about a path from B to A through them |
 
-*Comes before* is stored for each pair, with `StructureConstraints.forbid(B, A)`. Its list of tiers isn't used: *A before B* and *C before D* would then also rule out an arc from D to A, which nobody said.
+*Comes before* is stored for each pair, with `StructureConstraints.comesBefore(A, B)`, which forbids the arc from B to A. Its list of tiers isn't used: *A before B* and *C before D* would then also rule out an arc from D to A, which nobody said.
 
 Lines that can't all hold are marked before the run: *These three lines form a circle: Asia, Tuberculose, TbOrca.*
 
@@ -246,7 +246,7 @@ classDiagram
     class LearningStep {
         <<Strategy>>
         +load(LearningRequest)
-        +save(LearningRequest)
+        +save(LearningRequest.Builder)
         +problems()
     }
     class LearningRequest {
@@ -255,7 +255,7 @@ classDiagram
     }
     class LearningRun {
         <<Observer>>
-        +start()
+        +learn() LearningResult
         +stopAndKeep()
         +cancel()
     }
@@ -264,9 +264,10 @@ classDiagram
     }
     class ReviewModel {
         <<Command>>
-        +turn(arc)
-        +remove(arc)
-        +fits()
+        +direct(from, to)
+        +add(from, to)
+        +remove(from, to)
+        +checkDirections()
     }
     LearningPage o-- LearningStep
     LearningStep --> LearningRequest
@@ -275,7 +276,7 @@ classDiagram
     ReviewModel --> LearningResult
 ```
 
-`LearningRequest`, `LearningRun`, `LearningResult` and `ReviewModel` have no window, so tests, Java programs and the MCP server can use them. Incremental Learning adds its task to the
+`LearningRequest`, `LearningRun`, `LearningResult` and `ReviewModel` have no window, so tests, Java programs and the MCP server can use them. [Learning 2.0: the API without windows](learning-2-api.md) describes them, and its names are the ones to build. Incremental Learning adds its task to the
 start page through the extension point `LearningEntry`, as the older page proposes: it needs Learning, and Learning doesn't need it.
 
 **Today's code already has** GES as the default, arc strength with progress and cancel (`BootstrapArcStrength`), required and forbidden arcs and an order (`StructureConstraints`), missing values in the tables (`ParameterFitter`), CSV files with codes for missing (`CsvDataSet`), and the check that chosen directions still fit.

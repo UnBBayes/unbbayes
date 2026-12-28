@@ -13,7 +13,10 @@ import java.io.Reader;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Stack;
 
@@ -25,6 +28,7 @@ import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
@@ -32,7 +36,10 @@ import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
+import unbbayes.prs.bn.numeric.NumericPartText;
 import unbbayes.prs.builder.IProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNodeBuilder;
@@ -68,6 +75,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	/** Single array containing "net" */
 	public static final String[] SUPPORTED_EXTENSIONS = {"net"};
 
+	/** The network's attribute that holds the note {@link LearnedFromFile}; other programs and older versions skip it (issue #3408). */
+	static final String LEARNED_FROM_FILE = "UnBBayes_LearnedFromFile";
+
 	public static final String UNBBAYES_COLOR_ATTRIBUTE_NAME = "UNBBAYES_NODE_COLOR";
 	
 	private String name = "NET";
@@ -80,9 +90,20 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	private boolean isToDisableDirection = false;
 
 	private boolean forceTableSizeJointState = false;
+
+	private boolean isToSaveEvidenceNodes = false;
 	
 	/** Non-fatal problems found by the last load (issue #116). */
 	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
+
+	/** The texts of nodes with a distribution (issue #2803), until all nodes and arcs are there: {@link #loadNumericParts}. */
+	private final Map<Node, Map<String, String>> numericTexts = new IdentityHashMap<Node, Map<String, String>>();
+
+	/** The nodes whose tables are counts, as the file being read names them (#4250); null if it doesn't. */
+	private List<String> countTableNames = null;
+
+	/** The nodes whose counts the file being written names in its {@code net} block (#4250). */
+	private final java.util.Set<Node> savedWithCounts = java.util.Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 
 	/** Line of the "tree" declaration of the last load, for the warning of repaired labels (#120). */
 	private int hierarchyLine = 0;
@@ -163,7 +184,23 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
-	 * Saves a network in basic NET file format.
+	 * @param isToSaveEvidenceNodes true to write the nodes that likelihood evidence added to the network too. It is for a copy
+	 * that has to give the same answers as the network with its evidence. The default is false: a file that the user keeps has
+	 * only the user's nodes (#3972).
+	 * @see SingleEntityNetwork#isEvidenceNode(unbbayes.prs.INode)
+	 */
+	public void setToSaveEvidenceNodes(boolean isToSaveEvidenceNodes) {
+		this.isToSaveEvidenceNodes = isToSaveEvidenceNodes;
+	}
+
+	/** @return see {@link #setToSaveEvidenceNodes(boolean)} */
+	public boolean isToSaveEvidenceNodes() {
+		return isToSaveEvidenceNodes;
+	}
+
+	/**
+	 * Saves a network in basic NET file format. The nodes that likelihood evidence added are left out, unless
+	 * {@link #setToSaveEvidenceNodes(boolean)} was called.
 	 * If you need to save it to a stream other than
 	 * a file, then change {@link #setPrintStreamBuilder(IPrintStreamBuilder)}
 	 * @param  output file where the net should be saved.
@@ -209,27 +246,22 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 
 	/** Writes the whole network, in NET format, to the stream (the stream is not closed). */
 	private void writeNetTo(PrintStream stream, SingleEntityNetwork net) {
+		this.savedWithCounts.clear(); // the net block fills it
 		this.saveNetHeader(stream, net);
 
 		
 		// start filling node/decision/utility declaration
 		
-		int nodeSize = net.getNodeCount();
-		Node auxNode1;
-		for (int c1 = 0; c1 < nodeSize; c1++) {
-			auxNode1 =  net.getNodeAt(c1);
-			
-			this.saveNodeDeclaration(stream, auxNode1, net);
-			
+		List<Node> nodes = isToSaveEvidenceNodes() ? net.getNodes() : net.getOwnNodes();
+		for (Node node : nodes) {
+			this.saveNodeDeclaration(stream, node, net);
 		}
 		/* 
 		 * end of variable writing
 		 * let's start writing potenciais!
 		 */
-		for (int c1 = 0; c1 < net.getNodeCount(); c1++) {
-			auxNode1 = (Node) net.getNodeAt(c1);
-
-			this.savePotentialDeclaration(stream, auxNode1, net);
+		for (Node node : nodes) {
+			this.savePotentialDeclaration(stream, node, net);
 		}
 	}
 	
@@ -282,10 +314,16 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
+		boolean loaded = false;
 		try {
 			loadDeclarations(input, net, networkBuilder);
+			loaded = true;
 		} catch (RuntimeException e) {
 			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+		} finally {
+			if (!loaded) {
+				net.getNodes().forEach(this.numericTexts::remove);
+			}
 		}
 	}
 
@@ -297,6 +335,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
 		this.lineno = 1;
 		this.hierarchyLine = 0;
+		this.countTableNames = null;
 		this.nodesWithHuginDeclarations.clear();
 		this.huginDeclarations.clear();
 		this.huginDeclarationLine = 0;
@@ -869,6 +908,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
             Integer.parseInt(st.sval);
             //ProbabilisticNode.setExplanationColor(Integer.parseInt(st.sval));
             //by young end
+        } else if (st.sval.equals(LEARNED_FROM_FILE)) {
+			getNext(st);
+			LearnedFromFile.setText(net, st.sval); // also one that can't be read
+        } else if (st.sval.equals(CountTables.ATTRIBUTE)) {
+			getNext(st);
+			this.countTableNames = CountTables.names(st.sval);
         }
 		
 	}
@@ -1088,6 +1133,71 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		repairUnescapedHierarchyLabels(net);
 		// links the hierarchy to the description nodes, and adds the missing ones at its top level (#66)
 		net.updateNodeHierarchy();
+		// here, and not in load: the OOBN plug-in has a load of its own, which ends with this call
+		this.separateCounts(net); // first, because a distribution can depend on the probabilities above it
+		this.loadNumericParts(net);
+	}
+
+	/**
+	 * The tables that the file names as counts get the probabilities of those counts, which stay in the network (#4250). A column
+	 * of zeros, a case that was never seen, becomes an even split. The other tables are left as the file has them.
+	 */
+	private void separateCounts(SingleEntityNetwork net) {
+		if (this.countTableNames == null) {
+			return;
+		}
+		NormalizeTableFunction normalizer = new NormalizeTableFunction(true);
+		for (Node node : net.getNodes()) {
+			if (node instanceof ProbabilisticNode && this.countTableNames.contains(node.getName())) {
+				CountTables.keep(net, (ProbabilisticNode) node, true);
+				normalizer.applyFunction((ProbabilisticTable) ((ProbabilisticNode) node).getProbabilityFunction());
+			}
+		}
+		this.countTableNames = null;
+	}
+
+	/**
+	 * Writes the names of the nodes that are saved with their counts, if there are any (#4250).
+	 * @see #getCountsToSave(Node, SingleEntityNetwork)
+	 */
+	protected void saveCountTableNodeList(PrintStream stream, SingleEntityNetwork net) {
+		this.savedWithCounts.clear();
+		StringBuilder names = new StringBuilder();
+		for (Node node : net.getNodes()) {
+			if (getCountsToSave(node, net) != null) {
+				this.savedWithCounts.add(node);
+				names.append(names.length() == 0 ? "" : ",").append(node.getName());
+			}
+		}
+		if (names.length() > 0) {
+			stream.println("     " + CountTables.ATTRIBUTE + " = \"" + escapeString(names.toString()) + "\";");
+		}
+	}
+
+	/**
+	 * @return the counts to write instead of the node's probabilities: those that were read with it, or learned, as long as its
+	 * table still agrees with them. Null to write the table
+	 */
+	protected PotentialTable getCountsToSave(Node node, SingleEntityNetwork net) {
+		return CountTables.ofUnchangedTable(node, net);
+	}
+
+	/**
+	 * Gives the nodes that were read with a distribution their {@link unbbayes.prs.bn.numeric.NumericPart} (issue #2803). It is
+	 * called when all nodes, arcs and tables are there. What can't be taken over as the file has it becomes a warning.
+	 * @param net the network that was read
+	 */
+	protected void loadNumericParts(SingleEntityNetwork net) {
+		Map<Node, Map<String, String>> texts = new IdentityHashMap<Node, Map<String, String>>();
+		for (Node node : net.getNodes()) {
+			Map<String, String> text = this.numericTexts.remove(node);
+			if (text != null) {
+				texts.put(node, text);
+			}
+		}
+		for (NumericPartText.Problem problem : NumericPartText.restore(net, texts)) {
+			this.addLoadWarning(LoadWarning.of(problem));
+		}
 	}
 
 	/**
@@ -1211,6 +1321,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				stdDev[i] = Double.parseDouble(array.get(i));
 			}
 			node.setStandardDeviation(stdDev);
+		} else if (NumericPartText.isKey(st.sval)) {
+			String key = st.sval;
+			if (getNext(st) == '"') {
+				this.numericTexts.computeIfAbsent(node, n -> new LinkedHashMap<String, String>()).put(key, st.sval);
+				getNext(st);
+			}
 		} else if (st.sval.equals("%descricao")) {
 			getNext(st);
 			node.setExplanationDescription(
@@ -1362,12 +1478,16 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
 			stream.println("     tree = \"" + escapeString(tree) + "\";");
+		String learnedFromFile = LearnedFromFile.textOf(net);
+		if (learnedFromFile != null)
+			stream.println("     " + LEARNED_FROM_FILE + " = \"" + escapeString(LearnedFromFile.inAscii(learnedFromFile)) + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Description = \"" + ProbabilisticNode.getDescriptionColor().getRGB() + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Explanation = \"" + ProbabilisticNode.getExplanationColor().getRGB() + "\";");
 		
         //by young
 //      stream.println("     UnBBayes_Color_Utility = \"" + "1" + "\";");
 //		stream.println("     UnBBayes_Color_Decision = \"" + "1" + "\";");
+		saveCountTableNodeList(stream, net);
         //stream.println("     UnBBayes_Color_Utility = \"" + UtilityNode.getColor().getRGB() + "\";");
 		//stream.println("     UnBBayes_Color_Decision = \"" + DecisionNode.getColor().getRGB() + "\";");
 		//by young end
@@ -1457,6 +1577,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 							"     states = (" + auxString.toString() + ");");
 					}
 				}
+				// an older version skips these attributes and reads a node with states (issue #2803)
+				NumericPartText.of(node).forEach((key, text) -> stream.println("     " + key + " = \"" + escapeString(text) + "\";"));
 				
 				if (node.getInformationType() == Node.EXPLANATION_TYPE)
 		                        {
@@ -1551,8 +1673,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			stream.println(" );");
 		
 		} else if (node instanceof IRandomVariable) {
-			PotentialTable auxTabPot =
-				(PotentialTable)((IRandomVariable) node).getProbabilityFunction();
+			PotentialTable auxTabPot = this.savedWithCounts.contains(node) ? getCountsToSave(node, net)
+				: (PotentialTable)((IRandomVariable) node).getProbabilityFunction();
 			int sizeVa1 = auxTabPot.variableCount();
 			
 			// stores whether this node is an utility.
@@ -1872,5 +1994,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	public java.util.List<File> getFilesWritten(File output, Graph graph) {
 		boolean mine = graph == null || graph instanceof SingleEntityNetwork;
 		return java.util.Collections.singletonList(mine ? withExtension(output) : output);
+	}
+
+	/** The note is an attribute of the network, {@link #LEARNED_FROM_FILE}. */
+	@Override
+	public boolean keepsLearnedFromFile(File file) {
+		return true;
 	}
 }

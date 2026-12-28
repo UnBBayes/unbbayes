@@ -36,10 +36,13 @@ final class IntervalBounds {
 	 * @return {@code {"node", "states", "lower", "upper", "method", "vertexCombinations", "rowsDropped", "evidence",
 	 *         "tablesUsed", "tablesNotNeeded", "tablesAsPoints"}}; {@code method} is {@code "exact"} or
 	 *         {@code "outer"}, the words of the design note's output section
-	 * @throws ActionException if the node is not a chance node, a finding is not a hard one, or the bounds are refused
+	 * @throws ActionException if the node is not a chance node, the network has a number, a finding is not a hard one, or the bounds
+	 *         are refused
 	 */
 	static JSONObject answer(NetworkSession session, String queryName) throws ActionException {
 		ProbabilisticNode query = StructureActions.chanceNode(session, queryName);
+		// an interval around an approximate probability would look like a guarantee that it isn't (#2803)
+		NumericNodes.requireNoNumber(session.requireNetwork(), "Bounds can't be calculated in");
 		Map<ProbabilisticNode, Integer> evidence = hardEvidence(session);
 		IntervalProvenance provenance = IntervalProvenance.of(session);
 		BoundsResult bounds;

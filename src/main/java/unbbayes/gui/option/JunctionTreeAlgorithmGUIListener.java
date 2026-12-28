@@ -9,11 +9,16 @@ import java.util.Locale;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.INetworkMediator;
+import unbbayes.controller.LongPropagation;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.SoftEvidenceFit;
+import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
@@ -204,10 +209,25 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 			NetworkWindow screen = getScreen(algorithm);
 			if (screen != null) {
 				// if we have access to the controller, update status label
-				screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+				setStatus(screen, JunctionTreeAlgorithm.getResource().getString("statusReady"));
 			}
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
+		}
+	}
+
+	/**
+	 * For an update on its own thread (#2988) the event thread sets it, later: it may wait for that update just now. Any
+	 * other caller finds it set, as before.
+	 */
+	private static void setStatus(final NetworkWindow screen, final String text) {
+		if (LongPropagation.runAfterwards(() -> screen.setStatus(text))) {
+			return;
+		}
+		if (BeliefUpdates.isUpdateThread()) {
+			SwingUtilities.invokeLater(() -> screen.setStatus(text));
+		} else {
+			screen.setStatus(text);
 		}
 	}
 
@@ -221,7 +241,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	 * @param probability the probability as a float
 	 * @param log its natural logarithm, see {@link unbbayes.prs.bn.IJunctionTree#getLogN()}
 	 */
-	static String percentText(float probability, double log) {
+	public static String percentText(float probability, double log) {
 		if (!(probability < Float.MIN_NORMAL) || Double.isNaN(log) || Double.isInfinite(log)) {
 			return (probability * 100.0) + "%";
 		}
@@ -232,7 +252,8 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 
 	/**
 	 * Sets the status label of the mediator's window to the probability of evidence
-	 * (see {@link unbbayes.prs.bn.SingleEntityNetwork#PET()}).
+	 * (see {@link unbbayes.prs.bn.SingleEntityNetwork#PET()}). New probabilities (soft evidence) have no probability of their
+	 * own, so it is that of the other evidence. If they only just fit together, it says so instead (#3494).
 	 * Failures are only logged, as before.
 	 */
 	public void onAfterPropagate(IInferenceAlgorithm algorithm) {
@@ -241,8 +262,14 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 			if (screen != null && algorithm instanceof JunctionTreeAlgorithm) {
 				// if we have access to the controller, update status label
 				SingleEntityNetwork net = ((JunctionTreeAlgorithm) algorithm).getNet();
-				screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
-						+ percentText(net.PET(), net.getJunctionTree().getLogN()));
+				SoftEvidenceFit fit = ((JunctionTreeAlgorithm) algorithm).getSoftEvidenceFit();
+				if (fit != null && !fit.isExact()) {
+					setStatus(screen, ResourceController.newInstance().getBundle(BnResources.class.getName()).getString("onlyJustFit"));
+					return;
+				}
+				setStatus(screen, JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
+						+ percentText(fit != null ? fit.getProbabilityOfEvidence() : net.PET(),
+								fit != null ? fit.getLogProbabilityOfEvidence() : net.getJunctionTree().getLogN()));
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed to update status label.", e);

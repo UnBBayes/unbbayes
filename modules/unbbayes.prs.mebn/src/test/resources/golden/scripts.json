@@ -238,6 +238,7 @@
    "pins": "a name that matches no parent through the varset makes only its own comparison false: the other side of | still counts",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "findings": [["StarshipZone", "ST0", "Z0"]],
    "node": "ZoneMD",
    "args": [
     "Z1",
@@ -250,6 +251,7 @@
    "pins": "the same, negated: ~ makes that comparison true and the other side of & decides",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "findings": [["StarshipZone", "ST0", "Z0"]],
    "node": "ZoneMD",
    "args": [
     "Z1",
@@ -259,16 +261,17 @@
   },
   {
    "id": "not-a-parent-without-instance",
-   "pins": "an input of the MFrag with no instance in this network (asked for Z1 at T2, the ancestor Z1 at T3 has no starship) makes its comparison false, so ~ makes it true",
+   "pins": "an input of the MFrag with no instance in this network (Z2 at T0, the first step, has no step before) makes its comparison false, so ~ makes it true",
+   "otherInLpd2": "a set has only the instances whose parents are all in the network, so any is false",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "findings": [["StarshipZone", "ST0", "Z0"]],
    "node": "ZoneMD",
    "args": [
-    "Z1",
-    "T2"
+    "Z2",
+    "T0"
    ],
-   "table": "ZoneMD__Z1_T3",
-   "script": "if any st have ( ~ CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
+   "script": "if any tPrev have ( ~ ZoneMD = High ) [ Low = .9, Medium = .05, High = .05 ] else [ Low = .5, Medium = .3, High = .2 ]"
   }
  ]
 }

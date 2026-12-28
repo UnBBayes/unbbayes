@@ -27,7 +27,7 @@ def test_the_exported_file_answers_in_the_words_of_the_data(tmp_path):
     labels = {
         a["name"]: [odd[(i + k) % len(odd)] for k in range(a["r"])] for i, a in enumerate(theory["schema"]["attrs"])
     }
-    # "inactive" comes second: MEBN 1.23.1, which the bridge jar has, reads a small i there as an "if"
+    # "inactive" comes second: MEBN 1.23.1, which the bridge jar of 0.3 has, reads a small i there as an "if"
     labels["Region.Weather"] = ["São Paulo", "inactive"]
     # it is observed below, and PowerLoom, which holds the findings, has a class of that name
     labels["Region.TerrainType"][:2] = ["Unknown", "Assert"]

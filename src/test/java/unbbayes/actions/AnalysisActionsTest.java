@@ -69,7 +69,19 @@ public class AnalysisActionsTest extends ActionTestSupport {
 		JSONObject fixed = decision(ok("expected_utilities", "{'evidence': {'D1': 'steering'}}"), "D1");
 		assertTrue(fixed.getBoolean("fixedByEvidence"));
 		assertEquals("steering", fixed.getString("best"));
-		fails(ActionException.INVALID_EVIDENCE, "expected_utilities", "{'evidence': {'D1': {'not': 'steering'}}}");
+		// ruling one out: the others keep their numbers (#3675)
+		JSONObject without = decision(ok("expected_utilities", "{'evidence': {'D1': {'not': 'steering'}}}"), "D1");
+		assertFalse(without.getBoolean("fixedByEvidence"));
+		assertEquals("[\"steering\"]", without.getJSONArray("impossible").toString());
+		for (int i = 0; i < eu.length(); i++) {
+			if ("steering".equals(d1.getJSONArray("options").getString(i))) {
+				assertTrue(without.getJSONArray("expectedUtilities").isNull(i));
+			} else {
+				assertEquals(eu.getDouble(i), without.getJSONArray("expectedUtilities").getDouble(i), 1e-4);
+			}
+		}
+		assertEquals("transmission", without.getString("best"));
+		fails(ActionException.INVALID_EVIDENCE, "expected_utilities", "{'evidence': {'D1': {'likelihood': [1, 1, 1, 0.5]}}}");
 		// query on an influence diagram reports P(evidence) too (#936)
 		JSONObject q = ok("query", "{'evidence': {'C7': 'peach'}}");
 		assertFalse(q.isNull("probabilityOfEvidence"));

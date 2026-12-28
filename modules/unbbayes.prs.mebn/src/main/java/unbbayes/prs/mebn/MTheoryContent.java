@@ -41,6 +41,10 @@ final class MTheoryContent {
 		parts.put("name", text(model.getName()));
 		parts.put("description", text(model.getDescription()));
 		parts.put("label", text(model.getLabel()));
+		Object format = model.getFormatContent();
+		if (format != null) {
+			parts.put("format", format);
+		}
 		for (MFrag mfrag : model.getDomainMFragList()) {
 			content.addMFrag(mfrag);
 		}
@@ -53,6 +57,13 @@ final class MTheoryContent {
 	/** @return the content of a model that can't be read; it isn't equal to that of one that can, so it counts as changed */
 	static MTheoryContent unknown() {
 		return new MTheoryContent();
+	}
+
+	/** @return the content that no model ever has, not even one that can't be read */
+	static MTheoryContent neverSaved() {
+		MTheoryContent content = new MTheoryContent();
+		content.parts.put("never saved", Boolean.TRUE);
+		return content;
 	}
 
 	/** Many places write an empty text where there was none; that is no change. */
@@ -112,6 +123,9 @@ final class MTheoryContent {
 
 	private static List<Object> states(ResidentNode node) {
 		List<Object> states = new ArrayList<Object>();
+		if (node.getNumber() != null || node.isNumberWithoutType()) {
+			states.add(Arrays.<Object>asList("number", node.getNumber())); // it can't change, and equals looks at its unit too
+		}
 		for (StateLink link : node.getPossibleValueLinkList()) {
 			Entity state = link.getState();
 			states.add(Arrays.<Object>asList(state.getName(), link.isGloballyExclusive(),

@@ -35,6 +35,7 @@ import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.SSBNNodeJacket;
 import unbbayes.prs.mebn.ssbn.SSBNNodeList;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.InvalidContextNodeFormulaException;
 import unbbayes.prs.mebn.ssbn.exception.InvalidOperationException;
@@ -659,6 +660,7 @@ public abstract class AbstractSSBNGenerator implements ISSBNGenerator{
 			throw new SSBNNodeGeneralException();
 		}
 		
+		StepOrder.check(objectEntityOrdereable);
 		ObjectEntityInstanceOrdereable prev = objectEntityInstanceOrdereable.getPrev(); 
 		
 		if(prev == null){
@@ -771,6 +773,7 @@ public abstract class AbstractSSBNGenerator implements ISSBNGenerator{
 			throw new SSBNNodeGeneralException();
 		}
 		
+		StepOrder.check(objectEntityOrdereable);
 		ObjectEntityInstanceOrdereable proc = objectEntityInstanceOrdereable.getProc(); 
 		
 		if(proc == null){

@@ -1,5 +1,8 @@
 package unbbayes.actions;
 
+import java.util.List;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -67,6 +70,17 @@ public final class ActionResult {
 	public ActionResult withInverse(String inverseAction, JSONObject inverseArgs) {
 		JSONObject call = new JSONObject().put("action", inverseAction).put("args", inverseArgs);
 		return new ActionResult(action, summary, data, undoable, error, call);
+	}
+
+	/** This result with more notes, such as evidence that was removed: in the summary, and in the data's "notes". */
+	ActionResult withNotes(List<String> notes) {
+		if (notes.isEmpty()) {
+			return this;
+		}
+		JSONArray all = data.optJSONArray("notes") == null ? new JSONArray() : data.getJSONArray("notes");
+		notes.forEach(all::put);
+		data.put("notes", all);
+		return new ActionResult(action, summary + " " + String.join(" ", notes), data, undoable, error, inverse);
 	}
 
 	/** The inverse, as {"action": name, "args": {...}}; null if there is none. */

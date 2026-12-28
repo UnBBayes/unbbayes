@@ -21,7 +21,7 @@ their own computer:
 | `ghcr.io/unbbayes/unbbayes-web:<version>` | The Docker image from `web/Dockerfile`, on GitHub's container registry |
 | `SHA256SUMS.txt` | Checksums of the files above |
 
-There is no login yet (design D10). Both ways of running it must listen on localhost only:
+Sign-in is off by default ([how to turn it on](web-hosting.md)). So both ways of running it must listen on localhost only:
 - `web/compose.yaml` already publishes `127.0.0.1:8080`.
 - The jar must default to `server.address=127.0.0.1`, and the image must set `0.0.0.0` inside the
   container.
@@ -110,5 +110,7 @@ Final (needs Rommel's go):
   empty "Unreleased" section.
 - [ ] The tag contains the release's docs pages and none for another unpublished release. After
   Rommel publishes, merge the news post PR.
+- [ ] Deploying the public copy ([web-hosting.md](web-hosting.md#the-gate-copy)), with Rommel's go: build the image, run the
+  gate on the gate copy, and **drop the gate copy** (`GATE_DROP=1`) before the preview.
 - [ ] Announce it only where Rommel says.
 - [ ] Post on #97 when it is done.

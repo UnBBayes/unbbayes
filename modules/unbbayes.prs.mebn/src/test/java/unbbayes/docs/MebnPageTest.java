@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -76,14 +77,14 @@ public class MebnPageTest {
 	public static Collection<Object[]> pages() {
 		return Arrays.asList(new Object[][] {
 			{ "docs/tutorials/mebn.md", "Random variable", "Findings", "Node", "State", "Situation 1",
-					"With ST3 = Freighter" },
+					"With ST3 = Freighter", "With x", "With LPD 2" },
 			{ "docs/pt/mebn.md", "Variável aleatória", "Evidências", "Nó", "Estado", "Situação 1",
-					"Com ST3 = Freighter" },
+					"Com ST3 = Freighter", "Com x", "Com LPD 2" },
 		});
 	}
 
 	private final String pagePath;
-	private final String variable, findings, node, state, situation, withFreighter;
+	private final String variable, findings, node, state, situation, withFreighter, withX, withLpd2;
 	private TutorialPage page;
 	private MultiEntityBayesianNetwork mtheory;
 	private KnowledgeBase kb;
@@ -97,9 +98,11 @@ public class MebnPageTest {
 	 * @param state header of its state column
 	 * @param situation header of the column for situation 1
 	 * @param withFreighter header of the column with the new finding
+	 * @param withX header of the column with the renamed variable
+	 * @param withLpd2 header of the column with the table of step 9
 	 */
 	public MebnPageTest(String pagePath, String variable, String findings, String node, String state,
-			String situation, String withFreighter) {
+			String situation, String withFreighter, String withX, String withLpd2) {
 		this.pagePath = pagePath;
 		this.variable = variable;
 		this.findings = findings;
@@ -107,6 +110,8 @@ public class MebnPageTest {
 		this.state = state;
 		this.situation = situation;
 		this.withFreighter = withFreighter;
+		this.withX = withX;
+		this.withLpd2 = withLpd2;
 	}
 
 	/** Opens the MTheory and loads the situation as Load Knowledge Base does. */
@@ -186,6 +191,44 @@ public class MebnPageTest {
 		List<LpdDiagnostic> warnings = LpdChecker.warnings(script.group(1), danger);
 		assertEquals(warnings.toString(), 1, warnings.size());
 		assertEquals(LpdDiagnostic.Code.UNUSED_VARIABLE, warnings.get(0).getCode());
+	}
+
+	/**
+	 * Step 8: the answer stays when the variable st of DangerToSelf_MFrag is called x, because the table follows (#3472). With the old
+	 * table, which earlier versions left, it is the table's last case.
+	 */
+	@Test
+	public void aRenamedVariable() throws Exception {
+		TutorialPage.Table table = page.tableWithColumn(withX);
+		ResidentNode danger = mtheory.getDomainResidentNode("DangerToSelf");
+		String oldTable = danger.getTableFunction();
+		assertStates(table, 1, query());
+		new ModelController(mtheory).renameOrdinaryVariable(danger.getMFrag().getOrdinaryVariableByName("st"), "x");
+		assertTrue(danger.getTableFunction(), danger.getTableFunction().startsWith("if any x have"));
+		assertStates(table, 2, query());
+		danger.setTableFunction(oldTable);
+		assertStates(table, 3, query());
+	}
+
+	/** Step 9: the table in LPD 2 (#2594). */
+	@Test
+	public void aTableThatCounts() throws Exception {
+		String text = new String(Files.readAllBytes(TutorialPage.projectFile(pagePath).toPath()), StandardCharsets.UTF_8).replace("\r", "");
+		Matcher script = Pattern.compile("```lpd\n(.*?)\n```", Pattern.DOTALL).matcher(text.substring(text.indexOf("\n## 9. ")));
+		assertTrue("the script", script.find());
+		mtheory.getDomainResidentNode("DangerToSelf").setTableFunction(script.group(1));
+		assertStates(page.tableWithColumn(withLpd2), 1, query());
+	}
+
+	/** Checks one column of the tables of steps 8 and 9, whose rows are the states of DangerToSelf__ST0_T0. */
+	private void assertStates(TutorialPage.Table table, int column, Network ssbn) {
+		ProbabilisticNode danger = (ProbabilisticNode) ssbn.getNode("DangerToSelf__ST0_T0");
+		assertEquals(table.where() + ": rows", danger.getStatesSize(), table.rows().size());
+		for (List<String> row : table.rows()) {
+			assertEquals(table.where() + ", column \"" + table.header().get(column) + "\", " + row.get(0),
+					Math.round(table.number(row, column) * 100),
+					Math.round(danger.getMarginalAt(stateIndex(danger, row.get(0))) * 10000));
+		}
 	}
 
 	/** Runs DangerToSelf(ST0, T0) with the editor's default SSBN algorithm and returns the SSBN. */

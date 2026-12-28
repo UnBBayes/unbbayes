@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -81,6 +82,26 @@ final class Outbox {
 				} finally {
 					writingSince.set(0);
 					queued.addAndGet(-counted);
+				}
+			});
+		} catch (RejectedExecutionException e) {
+			// closed meanwhile
+		}
+	}
+
+	/** Asks the client whether it is there; its pong comes back by itself. Never blocks. */
+	void ping() {
+		if (isOver()) {
+			return;
+		}
+		try {
+			sender.execute(() -> {
+				try {
+					if (!isOver() && session.isOpen()) {
+						session.sendMessage(new PingMessage());
+					}
+				} catch (IOException | RuntimeException e) {
+					close("ping failed: " + e);
 				}
 			});
 		} catch (RejectedExecutionException e) {

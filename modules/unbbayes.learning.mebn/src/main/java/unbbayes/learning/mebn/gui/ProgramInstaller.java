@@ -185,7 +185,7 @@ class ProgramInstaller {
 		}
 		Result r;
 		try {
-			r = run(null, new StringBuilder(), answerMillis, program.getPath(), "setup-java", "--check");
+			r = run(true, null, new StringBuilder(), answerMillis, program.getPath(), "setup-java", "--check");
 		} catch (IOException e) {
 			return false; // a run will say what is wrong with it
 		}
@@ -202,7 +202,13 @@ class ProgramInstaller {
 	 * @return its version when it is older than this plug-in's, or null: the same, a newer one, or no answer that can be read
 	 */
 	synchronized String olderVersion(File program) {
-		if (file == null || program == null) {
+		String version = file == null ? null : version(program);
+		return version != null && isOlder(version, file.getVersion()) ? version : null;
+	}
+
+	/** @return the version of a program, asked once, or null when it doesn't say a release's */
+	synchronized String version(File program) {
+		if (program == null) {
 			return null;
 		}
 		String asked = program.getPath() + '|' + program.lastModified();
@@ -210,7 +216,7 @@ class ProgramInstaller {
 			StringBuilder said = new StringBuilder();
 			Result r;
 			try {
-				r = run(null, said, answerMillis, program.getPath(), "--version");
+				r = run(true, null, said, answerMillis, program.getPath(), "--version");
 			} catch (IOException e) {
 				return null; // a run will say what is wrong with it
 			}
@@ -218,7 +224,7 @@ class ProgramInstaller {
 			told = asked; // also without an answer: the page asks each time its window is activated, and can't wait for it each time
 			toldVersion = r.code == 0 && m.find() ? m.group(1) : null;
 		}
-		return toldVersion != null && isOlder(toldVersion, file.getVersion()) ? toldVersion : null;
+		return toldVersion;
 	}
 
 	/** @return whether the first version comes before the second. Only the three numbers count: 0.3.0rc1 isn't older than 0.3.0 */
@@ -238,7 +244,7 @@ class ProgramInstaller {
 		File uv = findUv();
 		if (uvPlace == null && uv != null) {
 			try {
-				Result r = run(null, new StringBuilder(), answerMillis, uv.getPath(), "tool", "dir", "--bin");
+				Result r = run(false, null, new StringBuilder(), answerMillis, uv.getPath(), "tool", "dir", "--bin");
 				if (r.code == 0 && new File(r.last).isAbsolute()) {
 					uvPlace = new File(r.last);
 				}
@@ -258,10 +264,10 @@ class ProgramInstaller {
 		progress.downloadingJavaPart();
 		StringBuilder details = new StringBuilder("mebn-learning ").append(file.getVersion()).append('\n');
 		try {
-			Result r = run(null, details, 0, program.getPath(), "setup-java", "--version", file.getVersion(), "--sha256", file.getJavaSha256());
+			Result r = run(true, null, details, 0, program.getPath(), "setup-java", "--version", file.getVersion(), "--sha256", file.getJavaSha256());
 			if (r.code == EXIT_SAVE) {
 				// it says where its Java part would be
-				String where = run(null, new StringBuilder(), answerMillis, program.getPath(), "setup-java", "--check").last;
+				String where = run(true, null, new StringBuilder(), answerMillis, program.getPath(), "setup-java", "--check").last;
 				if (where.startsWith("missing: ")) {
 					throw new Failure(Reason.SAVE, true, r.why(), details.toString(), new File(where.substring("missing: ".length())).getParentFile());
 				}
@@ -308,7 +314,7 @@ class ProgramInstaller {
 				throw new IOException("uv is no longer there");
 			}
 			progress.installing();
-			Result installed = run(dir, details, 0, uv.getPath(), "tool", "install", wheel.getPath());
+			Result installed = run(false, dir, details, 0, uv.getPath(), "tool", "install", wheel.getPath());
 			if (installed.code != 0) {
 				if (details.indexOf(EXISTS) >= 0) {
 					throw new Failure(Reason.EXISTS, false, installed.why(), details.toString(), new File(uv(dir, details, uv.getPath(), "tool", "dir", "--bin")));
@@ -406,7 +412,7 @@ class ProgramInstaller {
 
 	/** @return the last line uv printed */
 	private static String uv(File dir, StringBuilder details, String... command) throws IOException {
-		Result r = run(dir, details, 0, command);
+		Result r = run(false, dir, details, 0, command);
 		if (r.code != 0) {
 			throw new IOException(r.why());
 		}
@@ -428,11 +434,14 @@ class ProgramInstaller {
 		}
 	}
 
-	/** @param millis how long it may take, or 0 for as long as it needs */
-	private static Result run(File dir, final StringBuilder details, final long millis, String... command) throws IOException {
+	/**
+	 * @param ours whether the command is mebn-learning, and not uv
+	 * @param millis how long it may take, or 0 for as long as it needs
+	 */
+	private static Result run(boolean ours, File dir, final StringBuilder details, final long millis, String... command) throws IOException {
 		details.append("> ").append(String.join(" ", command)).append('\n');
 		final String[] last = { "" };
-		final PipelineProcess process = new PipelineProcess(Arrays.asList(command), dir);
+		final PipelineProcess process = new PipelineProcess(Arrays.asList(command), dir, ours);
 		java.util.Timer timer = null;
 		if (millis > 0) {
 			timer = new java.util.Timer(true);

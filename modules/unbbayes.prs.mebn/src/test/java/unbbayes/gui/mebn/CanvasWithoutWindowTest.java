@@ -137,8 +137,8 @@ public class CanvasWithoutWindowTest {
 			assertEquals(nodes, editor.getCurrentMFrag().getNodes());
 			assertTrue(canvas.insertEdge(new Edge(nodes.get(1), nodes.get(0))));
 
-			// the canvas tells the editor what is selected. Drawing it again from the model needs a core newer than
-			// the 4.49.0 this module is built on: GraphPaneWithoutWindowTest covers it there
+			// the canvas tells the editor what is selected. GraphPaneWithoutWindowTest covers
+			// drawing it again from the model
 			canvas.setShapeStateAll(UShape.STATE_NONE, null);
 			canvas.getNodeUShape(nodes.get(0)).setState(UShape.STATE_SELECTED, null);
 			canvas.onSelectionChanged();

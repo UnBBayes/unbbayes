@@ -79,6 +79,10 @@ jobs:
       - name: Plug-ins tag check
         run: tools/release/central/test-plugins-tag.sh
 
+      # the MCP dry run skips (warning) a server that needs a newer core than the released one it builds on (#1008)
+      - name: MCP core gate skips on a newer core and fails on anything else
+        run: tools/release/central/test-mcp-core-gate.sh
+
       # a published Learning POM with a SNAPSHOT or a test-scope dependency is refused (#1482)
       - name: Published-POM check refuses SNAPSHOT and test-scope dependencies
         run: tools/release/central/test-check-published-pom.sh

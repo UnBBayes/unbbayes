@@ -1,6 +1,7 @@
 package unbbayes.web.network;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,6 +49,12 @@ public interface OpLog {
 	/** The logged op with this author and client op id, if any. */
 	Optional<OpRecord> find(String networkId, String author, String clientOpId);
 
+	/**
+	 * The logged ops with one of these client op ids, whoever their authors are, in version order (#3809). Two authors can
+	 * have used the same id, so there can be more than one for an id.
+	 */
+	List<OpRecord> findByIds(String networkId, Collection<String> clientOpIds);
+
 	/** The latest version; 0 for a new or unknown network. */
 	long latestVersion(String networkId);
 
@@ -61,8 +68,11 @@ public interface OpLog {
 	 * @param version    its latest version; 0 while empty
 	 * @param lastChange when its latest op was logged; {@code created} while empty
 	 * @param named      the op that named it; null while empty
+	 * @param deletedAt  when it was soft-deleted; null for a live network
+	 * @param onlyOwnerEdits as {@link #isOnlyOwnerEdits}
 	 */
-	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named) {
+	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named, Instant deletedAt,
+			boolean onlyOwnerEdits) {
 	}
 
 	/** The action that renames a network (#1262); a list takes the name from the latest one. */
@@ -77,8 +87,19 @@ public interface OpLog {
 	/** As {@link #list(int)}, only the networks this account owns (#1349). */
 	List<Entry> listOwned(java.util.UUID user, int limit);
 
+	/** As {@link #list(int)}, only the networks of others that this account is a member of (#1349). */
+	List<Entry> listJoined(java.util.UUID user, int limit);
+
 	/** As {@link #list(int)}, only the networks this guest owns (#1348). */
 	List<Entry> listOwnedByGuest(String principal, int limit);
+
+	/**
+	 * This account's or guest's soft-deleted networks (#3434), the most recently deleted first.
+	 *
+	 * @param owner an ownership with an account or a guest in it
+	 * @param since leaves out what was deleted before then
+	 */
+	List<Entry> listDeleted(Ownership owner, Instant since, int limit);
 
 	/**
 	 * How many live networks this account or guest has (#1348); soft-deleted ones do not count.
@@ -164,6 +185,16 @@ public interface OpLog {
 	 * @return false if it was given away, deleted or purged in the meantime
 	 */
 	boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted);
+
+	/** Whether nobody but the owner may edit the network now (#3888); false for an unknown one. */
+	boolean isOnlyOwnerEdits(String networkId);
+
+	/**
+	 * Switches editing off or on for everybody but the owner (#3888). It stays with the network while that is deleted.
+	 *
+	 * @return false if there is no such live network, or no account owns it
+	 */
+	boolean setOnlyOwnerEdits(String networkId, boolean onlyOwner);
 
 	/** Keeps the SHA-256 of a network's owner token (#1283); null clears it. */
 	void setOwnerHash(String networkId, String hash);

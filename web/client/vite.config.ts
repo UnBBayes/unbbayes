@@ -16,6 +16,7 @@ export default defineConfig({
       '/v3': service,
       '/auth': service,
       '/account/link': service,
+      '/privacy': service,
     },
   },
   build: {

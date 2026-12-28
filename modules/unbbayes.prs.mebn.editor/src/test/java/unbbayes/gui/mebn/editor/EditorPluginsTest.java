@@ -125,6 +125,24 @@ public class EditorPluginsTest {
 		}
 	}
 
+	/** Only for a model with the name that the test gives it. */
+	public static class PickyTab extends Tab {
+		static String wanted;
+
+		@Override
+		public boolean isFor(MultiEntityBayesianNetwork model) {
+			return model.getName().equals(wanted);
+		}
+	}
+
+	/** Can't say whether it is for a model. */
+	public static class UnsureTab extends Tab {
+		@Override
+		public boolean isFor(MultiEntityBayesianNetwork model) {
+			throw new IllegalStateException("for the test");
+		}
+	}
+
 	/** Can't be made. */
 	public static class BrokenTab implements EditorPanel {
 		@Override
@@ -274,7 +292,11 @@ public class EditorPluginsTest {
 			holder.setPluginsDirectoryName(new File("plugins").getAbsolutePath());
 			holder.setUserPluginsDirectory(new File(folder.getRoot(), "plugins"));
 		}
-		model = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		open(new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf")), openClassic);
+	}
+
+	private void open(MultiEntityBayesianNetwork shown, Runnable openClassic) throws Exception {
+		model = shown;
 		on(() -> {
 			editor = new MEBNEditor(model, null, openClassic, Locale.ENGLISH, holder);
 			editor.setSize(1280, 700);
@@ -347,14 +369,14 @@ public class EditorPluginsTest {
 		on(() -> {
 			Component panel = find("pluginPanel");
 			assertEquals("plug-in: DangerToSelf", ((JLabel) panel).getText());
-			List<Component> inspector = Arrays.asList(panel.getParent().getComponents());
-			assertTrue("under the name", inspector.indexOf(find("inspectorName")) < inspector.indexOf(panel));
-			assertTrue("above the button", inspector.indexOf(panel) < inspector.size() - 1);
+			assertEquals("among what the editor says about the node", "nodePanel", panel.getParent().getName());
+			assertEquals("DangerToSelf", ((javax.swing.text.JTextComponent) find("nodeName")).getText());
 		});
 		on(() -> {
-			assertFalse("no knowledge base yet, and showing the button makes none", find("knowledgeBase").isEnabled());
-			assertNull(((AbstractButton) find("knowledgeBase")).getIcon());
-			assertNull(editor.getController().getModelController().getKnowledgeBaseInUse());
+			assertEquals("Knowledge base: empty", ((AbstractButton) find("knowledgeBase")).getText());
+			editor.knowledgeBaseMenu();
+			assertNull("showing the button and its menu makes no knowledge base",
+					editor.getController().getModelController().getKnowledgeBaseInUse());
 			editor.getController().getModelController().getKnowledgeBase();
 			JPopupMenu menu = editor.knowledgeBaseMenu();
 			AbstractButton button = (AbstractButton) find("knowledgeBase");
@@ -365,7 +387,8 @@ public class EditorPluginsTest {
 			JLabel detail = (JLabel) menu.getComponent(1);
 			assertEquals("at localhost", detail.getText());
 			assertTrue("it is there to be read", detail.isEnabled());
-			assertEquals("<html>Test: connected\nat localhost", menu.getAccessibleContext().getAccessibleDescription());
+			assertEquals("the plug-in's lines come first", "<html>Test: connected\nat localhost\n16 entities, no observations",
+					menu.getAccessibleContext().getAccessibleDescription());
 		});
 	}
 
@@ -438,7 +461,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			assertSame(panel[0], find("pluginPanel"));
 			assertEquals(Collections.singletonList("model"), events);
-			assertTrue(((javax.swing.text.JTextComponent) find("inspectorName")).getText().startsWith("Danger("));
+			assertTrue(((javax.swing.text.JTextComponent) find("nodeName")).getText().equals("Danger"));
 			given.selectNode(resident("HarmPotential"));
 		});
 		on(() -> assertNotSame(panel[0], find("pluginPanel")));
@@ -492,7 +515,7 @@ public class EditorPluginsTest {
 					edit.run();
 					fail("it was edited");
 				} catch (IllegalStateException e) {
-					assertEquals("Editing is paused until the answer is ready.", e.getMessage());
+					assertEquals("You can change the model when the question ends.", e.getMessage());
 				}
 			}
 			assertNull(resident("Late"));
@@ -548,13 +571,139 @@ public class EditorPluginsTest {
 		assertFalse(holder.getWeakOnReloadListeners().isEmpty());
 	}
 
+	/** As PR-OWL 2's tabs, which need a model that is stored in an ontology (#2217). */
+	@Test
+	public void aTabThatIsNotForTheModelIsNotThere() throws Exception {
+		plugin(ID, extension("EditorTab", "unsure", code(UnsureTab.class), "name", "Unsure")
+				+ extension("EditorTab", "picky", code(PickyTab.class), "name", "Picky")
+				+ extension("EditorSideBarTab", "side", code(PickyTab.class), "name", "Picky side"));
+		PickyTab.wanted = "another model";
+		open(null);
+		on(() -> {
+			assertNull("no row of tabs with only MTheory in it", editor.getTopTabs());
+			assertEquals(4, editor.getSideBar().getTabCount());
+			assertTrue("the plug-in is made for this editor", all(editor, "classicOnly").isEmpty());
+
+			PickyTab.wanted = model.getName();
+			holder.notifyReload(this);
+			assertEquals("MTheory and the one for this model", 2, editor.getTopTabs().getTabCount());
+			assertEquals(5, editor.getSideBar().getTabCount());
+			click(ID + ".picky");
+			assertEquals(Collections.singletonList("tab made"), events);
+		});
+	}
+
+	/** The way back from a table of nodes above the editor (#2217). */
+	@Test
+	public void showingANodeLeavesThePluginsTabAndTheMap() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click("viewMap");
+			click(ID + ".top");
+			assertEquals(1, editor.getTopTabs().getSelectedIndex());
+			given.selectNode(new ResidentNode("Elsewhere", new MFrag("Other", model)));
+			assertEquals("a node that isn't in the model changes nothing", 1, editor.getTopTabs().getSelectedIndex());
+			given.selectNode(resident("DangerToSelf"));
+			assertEquals(0, editor.getTopTabs().getSelectedIndex());
+			assertTrue("the canvas, not the map", ((AbstractButton) find("viewModel")).isSelected());
+			assertEquals(Collections.singletonList(resident("DangerToSelf")), given.getSelectedNodes());
+		});
+	}
+
+	/** From the side bar the user can add nodes while the map, or a tab above the editor, is in front of the canvas. */
+	@Test
+	public void aNewNodeAndANoteAreSeenWhateverWasInFront() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			click("viewMap");
+			click(ID + ".top");
+			given.showNote(null, null);
+			assertEquals("nothing to see", 1, editor.getTopTabs().getSelectedIndex());
+			given.showNote("One wasn't added.", null);
+			assertCanvasInFront();
+			assertTrue(isShown(find("note")));
+			click("viewMap");
+			click(ID + ".top");
+			given.addNode(new ResidentNode("Fresh", given.getCurrentMFrag()));
+			assertCanvasInFront();
+			assertEquals(Collections.singletonList(resident("Fresh")), given.getSelectedNodes());
+		});
+	}
+
+	@Test
+	public void aNoteIsSeenInAModelWithoutAnMFragToo() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null); // finds the plug-ins
+		open(new MultiEntityBayesianNetwork("Empty"), null);
+		on(() -> {
+			assertTrue(isShown(find("emptyModel")));
+			click(ID + ".side");
+			given.showNote("Add an MFrag first.", null);
+			assertTrue(isShown(find("note")));
+		});
+	}
+
+	private void assertCanvasInFront() {
+		assertEquals(0, editor.getTopTabs().getSelectedIndex());
+		assertTrue(((AbstractButton) find("viewModel")).isSelected());
+	}
+
+	/** @return whether no page above it is hidden behind another */
+	private boolean isShown(Component component) {
+		for (Component one = component; one != editor; one = one.getParent()) {
+			if (!one.isVisible()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@Test
+	public void aNodeWithoutAPlaceGoesToTheMiddleBesideTheOthers() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			given.addNode(new ResidentNode("First", given.getCurrentMFrag()));
+			given.addNode(new ResidentNode("Second", given.getCurrentMFrag()));
+			assertEquals(Collections.singletonList(resident("Second")), given.getSelectedNodes());
+		});
+		on(() -> assertFalse("no node covers another", ((MFragNodeShape) editor.getCanvas().getNodeUShape(resident("First"))).getBody()
+				.intersects(((MFragNodeShape) editor.getCanvas().getNodeUShape(resident("Second"))).getBody())));
+	}
+
+	@Test
+	public void aNoteStaysAboveTheCanvasUntilItIsDismissed() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			given.showNote("<html>One wasn't added.", "Its name is taken.");
+			assertEquals("a plug-in's words aren't HTML", "<html>One wasn't added. Its name is taken.",
+					((javax.swing.text.JTextComponent) find("noteText")).getText());
+			given.showNote("Another.", null);
+			assertEquals("one at a time", "Another.", ((javax.swing.text.JTextComponent) find("noteText")).getText());
+			click("dismissNote");
+			assertTrue(all(editor, "note").isEmpty());
+			given.showNote("Again.", null);
+			given.showNote(null, null);
+			assertTrue(all(editor, "note").isEmpty());
+			given.showNote("The old plug-in's.", null);
+			holder.notifyReload(this);
+			assertTrue(all(editor, "note").isEmpty());
+		});
+	}
+
 	@Test
 	public void withoutPluginsNothingIsAdded() throws Exception {
 		open(null);
 		on(() -> {
 			assertNull(editor.getTopTabs());
 			assertEquals(4, editor.getSideBar().getTabCount());
-			assertTrue(all(editor, "tools").isEmpty());
+			assertEquals("the editor's own tools", 1, all(editor, "tools").size());
 			assertTrue("MEBN's own Identity node works here", all(editor, "classicOnly").isEmpty());
 		});
 	}
@@ -636,6 +785,8 @@ public class EditorPluginsTest {
 		on(() -> {
 			click(ID + ".side");
 			for (double zoom : new double[] {1, 2, 0.5}) {
+				editor.getController().insertDomainMFrag(); // an empty one, where no node is in the way
+				editor.getCanvas().resetGraph();
 				editor.getCanvas().setZoom(zoom);
 				String name = "at" + (int) (zoom * 100);
 				assertTrue(editor.drop(new StringSelection(name), new Point(200, 100)));

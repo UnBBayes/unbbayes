@@ -696,25 +696,28 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 	
 
+	/**
+	 * Keeps the cells of one state of a variable and drops the others, in one pass over the table (#3531). It doesn't take the
+	 * variable off the list.
+	 * @param control the last index of the variables
+	 * @param index the variable
+	 * @param coord not used; a subclass can still override this method
+	 * @param state the state to keep
+	 */
 	protected void finding(int control, int index, int coord[], int state) {
-		if (control == -1) {
-			int linearCoordToKill = getLinearCoord(coord);
-			if (coord[index] == state) {
-				int linearCoordDestination = linearCoordToKill - coord[index]*factorsPT[index];
-				float value = dataPT.data[linearCoordToKill];
-				dataPT.data[linearCoordDestination] = value;
+		int stride = factorsPT[index]; // how far apart two states of the variable are
+		int block = stride * variableList.get(index).getStatesSize();
+		int before = dataPT.size;
+		int kept = 0; // never ahead of the cell that is read
+		for (int start = 0; start < before; start += block) {
+			for (int i = 0; i < stride; i++) {
+				dataPT.data[kept++] = dataPT.data[start + i + state * stride];
 			}
-			dataPT.remove(linearCoordToKill);
-			return;
 		}
-
-		int fim = (index == control) ? 1 : 0;
-		Node node = variableList.get(control);
-		for (int i = node.getStatesSize()-1; i >= fim; i--) {
-			coord[control] = i;
-			finding(control-1, index, coord, state);
-		}
+		dataPT.size = kept;
+		Arrays.fill(dataPT.data, kept, before, 0);
 	}
+
 
 
 	/**

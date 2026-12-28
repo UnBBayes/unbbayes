@@ -100,6 +100,24 @@ public class MTheoryUnsavedChangesTest {
 		counts("an entity's instance", () -> controller.createEntityInstance(starship, "enterprise"));
 	}
 
+	/** Its changes can't be told, so closing asks; and after a save it doesn't ask again (#3314). */
+	@Test
+	public void aModelThatCantBeReadCountsAsChangedUntilItIsSaved() {
+		MultiEntityBayesianNetwork broken = new MultiEntityBayesianNetwork("Broken") {
+			@Override
+			public String getDescription() {
+				throw new IllegalStateException("can't be read");
+			}
+		};
+		assertFalse("nobody tracks it", broken.hasUnsavedChanges());
+		broken.startTrackingChanges();
+		assertTrue(broken.hasUnsavedChanges());
+		broken.startTrackingChanges(); // a second editor
+		assertTrue(broken.hasUnsavedChanges());
+		broken.markSaved();
+		assertFalse(broken.hasUnsavedChanges());
+	}
+
 	@Test
 	public void theFormulaOfAContextNodeCounts() throws Exception {
 		for (MFrag mfrag : model.getDomainMFragList()) {
@@ -141,9 +159,8 @@ public class MTheoryUnsavedChangesTest {
 
 		MultiEntityBayesianNetwork reopened = new UbfIO().loadMebn(file);
 		assertEquals("new", reopened.getDescription());
-		// what is in the comparison is in the file. #3293: this node's state isn't globally exclusive any more
-		assertEquals(Collections.singleton("MFrag StarshipData_MFrag/resident IsOwnStarship"),
-				MTheoryContent.of(model).differences(MTheoryContent.of(reopened)));
+		// what is in the comparison is in the file
+		assertEquals(Collections.emptySet(), MTheoryContent.of(model).differences(MTheoryContent.of(reopened)));
 	}
 
 	@Test

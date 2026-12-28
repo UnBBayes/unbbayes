@@ -16,13 +16,17 @@ import {
   type Edge as FlowEdge,
   type EdgeChangeset,
   type NodeChangeset,
+  type OnBeforeDelete,
   type OnDelete,
   type OnNodeDrag,
+  type Viewport,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
-import { rememberNetwork } from '../home/recent';
+import { forgetUnopenable, noteOpened, recentNetworks } from '../home/recent';
+import { GalleryDialog } from '../gallery/GalleryDialog';
+import { openedUrl } from '../api';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
@@ -38,6 +42,14 @@ import '../shell/shell.css';
 import { Icon } from '../shell/Icon';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { ShareDialog } from '../account/ShareDialog';
+import { ShareNote } from '../account/ShareNote';
+import { SharedStrip } from '../account/SharedStrip';
+import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
+import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
+import { Ask } from '../account/Ask';
+import { changeName } from '../account/messages';
+import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -60,13 +72,14 @@ import {
   moveOps,
   toFlowEdges,
   toFlowNodes,
+  utilitiesNote,
   wouldCycle,
   type BeliefFlowNode,
   type CanvasOp,
 } from './graph';
 import { useNetwork } from './useNetwork';
 import { useExpectedUtilities } from './useExpectedUtilities';
-import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
+import { copyNodes, isOversizedClip, parseClip, pasteOps } from './clipboard';
 import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
 import { inLightTheme, networkHtml, printHtml, tableHtml } from '../print/print';
 
@@ -120,6 +133,14 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
+/**
+ * The free edge that Fit leaves on each side (#3638). With the unit: since React Flow 13 a bare number means pixels, and 0.15
+ * was no margin at all.
+ */
+const FIT_MARGIN = '7%';
+/** How far one can zoom out, and Fit too: 76 cards side by side need 0.03 on a phone. React Flow's own limit is 0.5. */
+const MIN_ZOOM = 0.02;
+
 const LEFT_PANEL_KEY = 'unbbayes.leftPanel';
 
 /** The evidence panel is open unless it was closed (kept per browser). */
@@ -140,11 +161,76 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest } = useNetwork(store);
-  const { account, metLimit, refused } = useAccount();
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
+  const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
+  const accountId = account?.signedIn ? account.id : undefined;
+  useEffect(() => {
+    if (accountId) {
+      store.signedInAs(accountId);
+    } else if (signIn === 'off' || (signIn === 'on' && account)) {
+      store.signedInAs(null);
+    }
+  }, [store, accountId, signIn, account]);
+  useEffect(() => {
+    if (keptMade > 0) {
+      notify({ text: messages.account.keptMade });
+    }
+  }, [keptMade, notify, messages]);
+  useEffect(() => {
+    if (ended || signInEnded) {
+      void refresh(); // the top bar still shows who was signed in
+    }
+  }, [ended, signInEnded, refresh]);
+  const endedLegacy = useEndedLegacy(store.networkId);
   // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
-  const canRename = status !== 'closed' && mayRename;
+  const canEdit = status !== 'closed' && !viewOnly;
+  const canRename = canEdit && mayRename;
+  /** What the person tried to use though they may only view the network: the reason shows beside it (#1349). */
+  const [explained, setExplained] = useState<HTMLElement | null>(null);
+  const explain = viewOnly && status !== 'closed' ? setExplained : undefined;
+  const blocked = explain && onlyExplains(explain);
+  // the owner gave this person another role: the server ends the connection, and the next one says which
+  const role = useRef<string | null>(null);
+  useEffect(() => {
+    if (status !== 'ready') {
+      return;
+    }
+    if (role.current && shared && shared.role !== role.current) {
+      notify({ text: viewOnly ? messages.account.nowViewer : messages.account.nowEditor });
+      setExplained(null);
+    }
+    role.current = shared?.role ?? null;
+  }, [status, shared, viewOnly, notify, messages]);
+  // `Share` (#1349): the owner's dialog, signing in first for a guest, or why this person can't, beside the button
+  const [sharing, setSharing] = useState(false);
+  const [noShare, setNoShare] = useState<HTMLElement | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const own = !shared && !legacy && !guest && !!account?.signedIn;
+  const share = useCallback(
+    (button: HTMLElement) => {
+      if (shared || legacy) {
+        setNoShare(button);
+      } else if (own) {
+        setSharing(true);
+      } else {
+        wantShare(true);
+        openSignIn({ kind: 'share' });
+      }
+    },
+    [shared, legacy, own, wantShare, openSignIn],
+  );
+  useEffect(() => {
+    if (shareWanted && own && status === 'ready') {
+      wantShare(false);
+      setSharing(true);
+    }
+  }, [shareWanted, own, status, wantShare]);
+  // whose the network is comes with the first `ready`; the button stays through a lost connection
+  const known = useRef(false);
+  known.current ||= status === 'ready';
+  const canAskToShare = signIn === 'on' && !!account && !!doc && known.current && status !== 'closed';
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
+  const utilitiesText = doc && expected.utilities ? utilitiesNote(doc, expected.utilities, messages) : null;
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
@@ -154,6 +240,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // the network's name is edited in place in the top bar (#1262); F2, the palette and a click start it
   const [renaming, setRenaming] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, refused, ...start }), [start, refused]);
   const newNetwork = useCallback(() => {
     void startNew(messages, startDeps).then((problem) => problem && setNotice(problem));
@@ -194,11 +281,25 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // this browser's own networks, for the start page: a public server lists only its gallery (#1332)
   const openedId = doc?.networkId;
   const openedName = doc?.name ?? null;
+  /** The account this page was opened with: what `ready` says about the network is for it. */
+  const openedAs = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (openedId) {
-      rememberNetwork(openedId, openedName);
+    openedAs.current ??= accountId;
+    if (openedAs.current !== accountId && (accountId || !signInEnded)) {
+      return; // the sign-in ended or is another's, but the connection is still the first one's: its networks are not noted
     }
-  }, [openedId, openedName]);
+    // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
+    if (openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
+      noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
+    }
+  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
+  // one that does not open any more leaves the list (§6); while signed out of it, signing in again may open it
+  const gone = signIn === 'on' && (deleted || (ended !== null && ended !== 'signed-out'));
+  useEffect(() => {
+    if (gone) {
+      forgetUnopenable(store.networkId);
+    }
+  }, [gone, store]);
 
   useEffect(() => {
     if (doc && spread === undefined) {
@@ -228,7 +329,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
-  }, [doc, beliefs, stale, expected.utilities, spread]);
+    // also when a change was not made: the canvas may have moved or removed something already (#3670)
+  }, [doc, beliefs, stale, expected.utilities, spread, notMade]);
 
   // the account changes while the page is open, which is no reason to say a refusal again
   const offerSignIn = useRef(metLimit);
@@ -246,10 +348,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, [beliefsLimit]);
 
   const send = useCallback(
-    (op: CanvasOp | null) => {
+    (op: CanvasOp | null, told = false) => {
       if (op) {
         setNotice(null);
-        void store.edit(op.action, op.args);
+        void store.edit(op.action, op.args, told);
       }
     },
     [store],
@@ -283,15 +385,75 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     [doc, messages, send],
   );
 
+  // how high the notices are, so that on a phone the last row of a panel can be scrolled above them (shell.css)
+  const notices = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--ub-notices', `${notices.current?.offsetHeight ?? 0}px`);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (notices.current) {
+      observer?.observe(notices.current);
+    }
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--ub-notices');
+    };
+  }, []);
+
+  /** The question before a delete or cut that can't be undone, while it is open (#3670). */
+  const [losing, setLosing] = useState<{ cut: boolean; answer: (yes: boolean) => void } | null>(null);
+  /** Whether the person agreed to the delete that comes next. */
+  const agreed = useRef(false);
+  /** Whether to go on: at once if it can be undone, else as the person answers. */
+  const askFirst = useCallback(
+    (op: CanvasOp | null, cut: boolean) =>
+      op && store.undoTooLarge(op.action, op.args)
+        ? new Promise<boolean>((resolve) => {
+            setLosing({
+              cut,
+              answer: (yes) => {
+                setLosing(null);
+                agreed.current = yes;
+                resolve(yes);
+              },
+            });
+          })
+        : null,
+    [store],
+  );
+  useEffect(() => {
+    if (losing && !canEdit) {
+      losing.answer(false);
+    }
+  }, [losing, canEdit]);
+  /** Deletes what is still there: somebody else may have changed the network while the question was open. */
+  const deleteNow = useCallback(
+    (names: string[], cut: { from: string; to: string }[], step: string) => {
+      const now = store.view();
+      const ops = deleteOps(
+        names.filter((name) => now?.nodes.some((n) => n.name === name)),
+        cut.filter((e) => now?.edges.some((x) => x.from === e.from && x.to === e.to)),
+      );
+      send(asOne(ops, step), agreed.current);
+      agreed.current = false;
+    },
+    [store, send],
+  );
+
+  // before the canvas takes the nodes away, so that Cancel leaves them and the selection as they were
+  const onBeforeDelete: OnBeforeDelete<BeliefFlowNode, FlowEdge> = useCallback(
+    async ({ nodes: gone, edges: cut }) => {
+      const ops = deleteOps(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })));
+      return (await askFirst(asOne(ops, messages.deleteStep), false)) ?? true;
+    },
+    [askFirst, messages],
+  );
   const onDelete: OnDelete<BeliefFlowNode, FlowEdge> = useCallback(
     ({ nodes: gone, edges: cut }) => {
-      const ops = deleteOps(
-        gone.map((n) => n.id),
-        cut.map((e) => ({ from: e.source, to: e.target })),
-      );
-      send(asOne(ops, messages.deleteStep));
+      deleteNow(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })), messages.deleteStep);
     },
-    [messages, send],
+    [messages, deleteNow],
   );
 
   const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
@@ -339,19 +501,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const onPaneClick = useCallback(
     (event: MouseEvent) => {
       if (tool !== 'select') {
-        if (status !== 'closed') {
+        if (canEdit) {
           addNodeAt(event.clientX, event.clientY, tool);
         }
         setTool('select');
       }
     },
-    [tool, status, addNodeAt],
+    [tool, canEdit, addNodeAt],
   );
 
   // the chance tool needs a network and a connection, as its rail button does
-  const canPlace = !!doc && status !== 'closed';
+  const canPlace = !!doc && canEdit;
 
-  const canEdit = status !== 'closed';
   const undo = useCallback(
     (again: boolean) => {
       if (!canEdit) {
@@ -376,6 +537,35 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, [history.resets, messages]);
 
   const [layingOut, setLayingOut] = useState(false);
+  /** The view that the last fit gave, until then null: somebody who moved the canvas since then keeps their view. */
+  const fitted = useRef<Viewport | null>(null);
+  /** Brings the whole network on screen, in the next frame, when the cards are where they belong. */
+  const fit = useCallback(
+    (duration = 0) => {
+      requestAnimationFrame(() => {
+        void flow.fitView({ padding: FIT_MARGIN, duration }).then(() => {
+          fitted.current = flow.getViewport();
+        });
+      });
+    },
+    [flow],
+  );
+  // The evidence panel takes its place from the canvas, on a phone nearly all of it. It appears with the first document and is
+  // then shown or hidden: a network that was fitted is fitted again, a frame later, when the canvas has its new width.
+  const panelShown = leftPanel && doc !== null;
+  const panelWas = useRef(false);
+  useEffect(() => {
+    if (panelWas.current === panelShown) {
+      return;
+    }
+    panelWas.current = panelShown;
+    const now = flow.getViewport();
+    const last = fitted.current;
+    if (fitView && (last === null || (last.x === now.x && last.y === now.y && last.zoom === now.zoom))) {
+      requestAnimationFrame(() => fit());
+    }
+  }, [panelShown, fitView, fit, flow]);
+
   /** Lays the network out with ELK and sends it as one step (#903), then fits it on screen. */
   const autoLayout = useCallback(async () => {
     if (!doc || layingOut) {
@@ -392,14 +582,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       if (op) {
         send({ action: op.action, args: { ...op.args, name: messages.layoutStep } });
         setSpread(null); // the layout's positions are made for the cards: no scaling on top (#1257)
-        requestAnimationFrame(() => void flow.fitView({ padding: 0.2, duration: 200 }));
+        fit(200);
       }
     } catch (error) {
       setNotice(messages.layoutFailed(error instanceof Error ? error.message : String(error)));
     } finally {
       setLayingOut(false);
     }
-  }, [doc, flow, layingOut, layouter, messages, send, view]);
+  }, [doc, fit, flow, layingOut, layouter, messages, send, view]);
 
   // The spread (#1257): when the first document arrives, and when the view changes (cards grow from
   // compact to beliefs), scale the file's positions about their centre until the cards clear each
@@ -415,10 +605,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       return;
     }
     const first = spreadView.current === null;
-    spreadView.current = view;
     let next = spreadFor(current.nodes, view);
+    if (next === null && status === 'connecting' && first) {
+      return; // the layout is an edit, and only `ready` says whether this browser may make one (#1349)
+    }
+    spreadView.current = view;
     if (next === null) {
-      if (status !== 'closed' && !fellBack) {
+      if (canEdit && !fellBack) {
         setFellBack(true);
         void autoLayout();
         next = NO_SPREAD; // the layout moves the nodes themselves
@@ -428,15 +621,17 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     }
     setSpread(next === NO_SPREAD || next.factor === 1 ? null : next);
     if (!first) {
-      requestAnimationFrame(() => void flow.fitView({ padding: 0.15, duration: 200 }));
+      fit(200);
+    } else if (fitView) {
+      fit(); // again: React Flow's own first fit can come before the cards are spread
     }
-  }, [doc, view, status, fellBack, autoLayout, flow]);
+  }, [doc, view, status, canEdit, fellBack, autoLayout, fit, fitView]);
 
   const clearEvidence = useCallback(() => {
-    if (doc && status !== 'closed') {
+    if (doc && canEdit) {
       send(clearAllOp(doc));
     }
-  }, [doc, status, send]);
+  }, [doc, canEdit, send]);
   /** Ctrl+L: the evidence panel's filter, opening the panel if needed (#905). */
   const filterNodes = useCallback(() => {
     setLeftPanel(true);
@@ -608,8 +803,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, []);
 
   const evidence: EvidenceHandler = useMemo(
-    () => ({ onState, onSoft: setSoftNode, enabled: status !== 'closed', messages }),
-    [onState, status, messages],
+    () => ({ onState, onSoft: explain ? undefined : setSoftNode, explain, enabled: status !== 'closed', messages }),
+    [onState, explain, status, messages],
   );
 
   const clearAll = doc ? clearAllOp(doc) : null;
@@ -645,6 +840,35 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
+  const undoAndRedo = (
+    <>
+      <Tip label={messages.undo} shortcut="Mod+Z">
+        <button
+          type="button"
+          className="ub-icon-button"
+          aria-label={messages.undo}
+          disabled={!blocked && (!canEdit || !history.undoReady)}
+          onClick={() => undo(false)}
+          {...blocked}
+        >
+          <Icon name="undo-2" />
+        </button>
+      </Tip>
+      <Tip label={messages.redo} shortcut="Mod+Shift+Z">
+        <button
+          type="button"
+          className="ub-icon-button ub-flip"
+          aria-label={messages.redo}
+          disabled={!blocked && (!canEdit || !history.redoReady)}
+          onClick={() => undo(true)}
+          {...blocked}
+        >
+          <Icon name="undo-2" />
+        </button>
+      </Tip>
+    </>
+  );
+
   // copy, cut and paste of the selected nodes with the arcs between them (#909), through the
   // system clipboard; not while typing in a field or a dialog, which keep their own
   const selectedNames = useMemo(() => nodes.filter((n) => n.selected).map((n) => n.id), [nodes]);
@@ -656,12 +880,19 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       data.setData('text/plain', JSON.stringify(clip));
       pastes.current = 0;
-      if (cut && status !== 'closed') {
-        send(asOne(deleteOps(clip.nodes.map((n) => n.name), []), messages.cutStep));
+      if (cut && canEdit) {
+        const names = clip.nodes.map((n) => n.name);
+        const cutNow = () => deleteNow(names, [], messages.cutStep);
+        const answer = askFirst(asOne(deleteOps(names, []), messages.cutStep), true);
+        if (answer) {
+          void answer.then((yes) => yes && cutNow());
+        } else {
+          cutNow();
+        }
       }
       return true;
     },
-    [doc, selectedNames, status, send, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, messages],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -670,12 +901,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         return true;
       }
       const clip = parseClip(text);
-      if (!doc || !clip || status === 'closed') {
+      if (!doc || !clip || !canEdit) {
         return false;
       }
       const pasted = pasteOps(doc, clip, { x: 40 * (pastes.current + 1), y: 40 * (pastes.current + 1) }, messages.pasteStep);
-      // the server would close the socket on it, and the store would resend it on every reconnect
-      if (pasted && opChars(pasted.op) > MAX_OP_CHARS) {
+      if (pasted && store.tooLarge(pasted.op)) {
         setNotice(messages.pasteTooLarge);
         return true;
       }
@@ -686,10 +916,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       return true;
     },
-    [doc, status, send, messages],
+    [doc, canEdit, send, messages, store],
   );
   useEffect(() => {
-    const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]');
+    const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]');
     // text selected on the page (in a panel, the status bar) is copied as text, not as nodes
     const selectingText = () => {
       const selection = window.getSelection();
@@ -770,7 +1000,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     if (!doc) {
       return [];
     }
-    const editing = status !== 'closed';
+    const editing = canEdit;
     const list: Command[] = [];
     const add = (id: string, label: string, run: () => void, shortcut?: string, when = true) => {
       if (when) {
@@ -780,6 +1010,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', canRename);
     add('new-network', messages.newNetwork, newNetwork);
     add('open-file', messages.openFile, () => filePicker.current?.click());
+    add('open-gallery', messages.gallery.open, () => setGallery(true));
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
     for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
       add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
@@ -797,7 +1028,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
     add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
     add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
-    add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
+    add('fit', messages.fitView, () => fit());
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
     for (const n of doc.nodes) {
@@ -821,9 +1052,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, status, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
+  }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, fit, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
 
-  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
+  const statusText = status === 'ready' ? (late ? messages.statusSaving : messages.statusReady)
+    : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : late ? messages.statusNotSaved : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
@@ -866,6 +1098,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           }
         }}
       />
+      {gallery && (
+        <GalleryDialog
+          messages={messages}
+          fetcher={startDeps.fetcher}
+          onClose={() => setGallery(false)}
+          onOpened={(id, model) => location.assign(openedUrl(id, model?.id ?? null))}
+        />
+      )}
       <TopBar
         messages={messages}
         homeHref={homeUrl()}
@@ -875,10 +1115,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         fileItems={[
           { label: messages.newNetwork, onSelect: newNetwork },
           { label: messages.openFile, onSelect: () => filePicker.current?.click() },
+          { label: messages.gallery.open, onSelect: () => setGallery(true), opensDialog: true },
         ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}
+        badge={doc && explain && <ViewOnlyChip messages={messages} explain={explain} />}
         exportHint={messages.exportHint}
+        onShare={canAskToShare ? share : undefined}
         exports={
           doc
             ? [
@@ -892,6 +1135,32 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               ]
             : undefined
         }
+        commands={[
+          [{ items: [{ label: messages.paletteOpen, onSelect: () => setPalette(true), disabled: !doc, opensDialog: true, shortcut: 'Mod+K' }] }],
+          [
+            {
+              items: [
+                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
+                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
+                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+              ],
+            },
+            ...(explain
+              ? []
+              : [
+                  {
+                    label: messages.arrangeMenu,
+                    items: [...ALIGNMENTS, ...DISTRIBUTIONS].map((a) => ({
+                      label: arrangeLabels[a],
+                      onSelect: () => arrangeSelection(a),
+                      disabled: !canEdit || selected.length < minimumFor(a),
+                    })),
+                  },
+                ]),
+          ],
+        ]}
+        quick={undoAndRedo}
         actions={
           <>
             <Tip label={messages.paletteLabel} shortcut="Mod+K">
@@ -901,28 +1170,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
                 <kbd>{keys('Mod+K')}</kbd>
               </button>
             </Tip>
-            <Tip label={messages.undo} shortcut="Mod+Z">
-              <button
-                type="button"
-                className="ub-icon-button"
-                aria-label={messages.undo}
-                disabled={!canEdit || !history.undoReady}
-                onClick={() => undo(false)}
-              >
-                <Icon name="undo-2" />
+            {undoAndRedo}
+            {blocked ? (
+              <button type="button" className="ub-button" {...blocked}>
+                <Icon name="align-start-vertical" />
+                {messages.arrangeMenu}
+                <span className="ub-caret" aria-hidden="true" />
               </button>
-            </Tip>
-            <Tip label={messages.redo} shortcut="Mod+Shift+Z">
-              <button
-                type="button"
-                className="ub-icon-button ub-flip"
-                aria-label={messages.redo}
-                disabled={!canEdit || !history.redoReady}
-                onClick={() => undo(true)}
-              >
-                <Icon name="undo-2" />
-              </button>
-            </Tip>
+            ) : (
             <Menu.Root>
               <Tip label={messages.arrangeHint}>
                 <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2}>
@@ -947,7 +1202,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>
-            <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
+            )}
+            <button type="button" className="ub-button" disabled={!blocked && (!clearAll || !canEdit)} onClick={() => send(clearAll)} {...blocked}>
               <Icon name="bn-reset-evidence" />
               {messages.clearEvidence}
             </button>
@@ -964,7 +1220,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
               label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
               active: tool === type,
-              disabled: !canPlace,
+              disabled: !explain && !canPlace,
+              explain,
               onClick: () => setTool(tool === type ? 'select' : type),
             })),
           ],
@@ -984,16 +1241,28 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               disabled: !doc,
               onClick: () => setAnalysis((a) => !a),
             },
-            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !canPlace || layingOut || !doc?.nodes.length, onClick: () => void autoLayout() },
+            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() },
           ],
           [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
             { id: 'zoom-out', icon: 'minus', label: messages.zoomOut, onClick: () => void flow.zoomOut() },
-            { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => void flow.fitView({ padding: 0.15 }) },
+            { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => fit() },
           ],
         ]}
       />
-      {guest && <GuestBanner messages={messages} />}
+      {ended && ended !== 'signed-out' && ended !== 'account-deleted' && endedLegacy ? (
+        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} asking={claiming} onAsking={setClaiming} onClaimed={() => undefined} />
+      ) : ended ? (
+        <EndedStrip messages={messages} ended={ended} kept={store.keptCount} lost={store.lostCount} />
+      ) : full ? (
+        <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
+      ) : legacy && !deleted ? (
+        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
+      ) : shared && !deleted ? (
+        <SharedStrip messages={messages} networkId={store.networkId} shared={shared} onJoined={() => store.reconnect()} />
+      ) : (
+        guest && <GuestBanner messages={messages} />
+      )}
       <div className="editor-body">
         {leftPanel && doc && (
           <EvidencePanel
@@ -1002,8 +1271,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             evidence={evidence}
             messages={messages}
             pEvidence={pEvidence}
-            onClearAll={clearAll && status !== 'closed' ? () => send(clearAll) : null}
-            onLoadEvidence={status !== 'closed' ? (file) => void loadEvidence(file) : null}
+            onClearAll={clearAll && canEdit ? () => send(clearAll) : null}
+            onLoadEvidence={canEdit ? (file) => void loadEvidence(file) : null}
             onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
             onFind={findNode}
             onClose={toggleLeftPanel}
@@ -1021,14 +1290,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
               isValidConnection={isValidConnection}
+              onBeforeDelete={onBeforeDelete}
               onDelete={onDelete}
               onNodeDragStop={onNodeDragStop}
               onPaneClick={onPaneClick}
-              deleteKeyCode={deleteKeys}
+              deleteKeyCode={viewOnly ? null : deleteKeys}
+              nodesDraggable={!viewOnly}
               nodeOrigin={nodeOrigin}
               zoomOnDoubleClick={false}
-              nodesConnectable={status !== 'closed'}
+              nodesConnectable={canEdit}
               fitView={fitView}
+              fitViewOptions={{ padding: FIT_MARGIN }}
+              minZoom={MIN_ZOOM}
               proOptions={{ hideAttribution: true }}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
@@ -1052,6 +1325,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               {messages.viewCompact}
             </button>
           </div>
+          <div className="ub-notices" ref={notices}>
+          <DroppedEdits messages={messages} edits={dropped} closed={!canEdit} onClose={() => store.dismissDropped()} />
           {deleted && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />
@@ -1092,6 +1367,19 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               )}
             </div>
           )}
+          {notMade && (
+            // in a box of its own, which no other message replaces and only the person closes (#3670)
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{messages.notMade(notMade.kind, notMade.count, notMade.change && changeName(notMade.change, messages.account.edits), notMade.needed)}</span>
+              <Tip label={messages.dismiss}>
+                <button type="button" className="ub-icon-button" aria-label={messages.dismiss} onClick={() => store.dismissNotMade()}>
+                  <Icon name="minus" />
+                </button>
+              </Tip>
+            </div>
+          )}
+          </div>
         </div>
         {analysis && doc ? (
           <AnalysisPanel
@@ -1106,12 +1394,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           />
         ) : (
           selected.length === 1 && (
-            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} onConditional={status !== 'closed' ? setConditionalNode : undefined} />
+            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={canEdit ? setSoftNode : undefined} onConditional={canEdit ? setConditionalNode : undefined} />
           )
         )}
         {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
         {shortcuts && <ShortcutsDialog messages={messages} onClose={() => setShortcuts(false)} />}
-        {softTarget && doc && status !== 'closed' && (
+        {softTarget && doc && canEdit && (
           <SoftEvidenceDialog
             key={softTarget.name}
             node={softTarget.name}
@@ -1122,7 +1410,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
             onClose={() => setSoftNode(null)}
           />
         )}
-        {conditionalTarget && doc && status !== 'closed' && (
+        {conditionalTarget && doc && canEdit && (
           <ConditionalLikelihoodDialog
             key={conditionalTarget.name}
             doc={doc}
@@ -1133,20 +1421,36 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           />
         )}
       </div>
+      {losing && (
+        <Ask
+          text={losing.cut ? messages.cutForGood : messages.deleteForGood}
+          yes={losing.cut ? messages.cutStep : messages.deleteStep}
+          no={messages.cancel}
+          onYes={() => losing.answer(true)}
+          onNo={() => losing.answer(false)}
+        />
+      )}
+      {sharing && account && !ended && !deleted && (
+        <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
+      )}
+      {noShare && (shared || legacy) && (
+        <ShareNote messages={messages} networkId={store.networkId} shared={shared} linkEnds={linkEnds} beside={noShare} onClaim={() => setClaiming(true)} onClose={() => setNoShare(null)} />
+      )}
+      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
       <StatusBar
         connection={statusText}
-        connected={connected}
+        connected={connected && !late}
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          // the beliefs' notice already says why the network doesn't compile
-          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
-          stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
+          stale && doc && connected && !late ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
+        // the beliefs' notice already says why the network doesn't compile
+        note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}
         trailing={
           <>
             <ServiceVersions messages={messages} />
-            <span className="ub-hint">{messages.canvasHint}</span>
+            {doc && !viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
           </>
         }
       />

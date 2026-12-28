@@ -151,7 +151,9 @@ public class Lpd2CheckerTest {
 		assertEquals("Klingon", condition("Species(s) = klingon", "UNKNOWN_STATE klingon").getFix());
 		assertEquals("Line 1, column 26: 'Vulcan' is not a value of 'Species(s)'. Its values are: Klingon, Friend, 1.",
 				condition("Species(s) = Vulcan", "UNKNOWN_STATE Vulcan").getMessage());
-		condition("Subject(t) = ST9", "UNKNOWN_STATE ST9");
+		Lpd2Checker.Result later = check(STATES, false, when("Subject(t) = ST9"));
+		assertEquals("the entity can come later", Collections.emptyList(), later.getErrors());
+		assertEquals(LpdDiagnostic.Code.MISSING_ENTITY, later.getWarnings().get(0).getCode());
 		assertEquals("Low", error("{ low: 1 }", "UNKNOWN_STATE low").getFix());
 		assertEquals("Line 1, column 6: 'Loww' is not a state of 'N'. Its values are: Low, Medium, High.", error("Loww", "UNKNOWN_STATE Loww")
 				.getMessage());

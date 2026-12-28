@@ -4,24 +4,21 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: probabilities as ranges, not only as single numbers
+**Subject:** UnBBayes {{core}} released: Netica files give the right answers
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.50.0 (23 December 2026).
+It follows 4.53.0 (December 2026).
 
 What is new:
 
-- Interval answers: when the numbers of a table are known only as ranges, UnBBayes gives the lowest and highest
-  probability they allow, in the desktop and in the action layer. The MCP server gets it in version 1.3.0,
-  its next release.
-- Plug-ins also load from a folder of your own, ~/.unbbayes/plugins.
-- One notice at start-up names every plug-in that cannot be used, and says why.
-- Large networks compile and propagate faster, with the same results.
-
-Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
+- UnBBayes enters the evidence that a Netica file (.dne) was saved with, when you compile it the first time.
+- A node without a table no longer gets a result that Netica had saved as its table. Some answers change, so please open such
+  files again, as Netica saved them.
+- More Netica files open. When one can't be read, the message names the node and says why.
+- Influence diagrams no longer need an order between decisions that don't depend on each other.
 
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
@@ -43,15 +40,14 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: when the numbers in your model are only known as ranges, it gives the lowest and highest probability they allow. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: Netica files open with the evidence they were saved with, and give the right answers. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] Published numbers often come as ranges: "sensitivity between 0.85 and 0.95".
-{{core}} keeps the range with the table's source and answers with the lowest and highest probability it allows, and
-says whether that interval is exact.
+[Optional personal line from Rommel.] Netica files now open with the evidence
+they were saved with, and give the right answers.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

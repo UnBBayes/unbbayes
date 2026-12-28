@@ -83,6 +83,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"bootstrapResamplesError","O número de reamostras deve ser um inteiro maior ou igual a 1, como 50."},
 		{"bootstrapThresholdError","O limiar de força do arco deve ser um número de 0 até 1 (sem incluir o 1), como 0,5."},
 		{"bootstrapSeedError","A semente deve ser um número inteiro, como 1."},
+		{"bootstrapCaseLimitError","A média bootstrap não pode usar estes dados: as contagens somam {0} casos, e o máximo é {1}."},
 		{"bootstrapCompleteDataError","A média bootstrap precisa de dados completos:\n{0}\nDesmarque-a para aprender com dados faltantes."},
 		{"bootstrapFailed","A média bootstrap falhou:\n{0}"},
 		// o passo da estrutura: arcos que um DAG da classe aprendida pode apontar para qualquer lado (#1906)
@@ -92,6 +93,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"likelihoodParameterLearningName","Aprendizagem de parâmetros por verossimilhança"},
 		{"openNetworkToTrain","Abrir rede para treinar"},
 		{"openTrainingData","Abrir dados de treinamento"},
+		{"classStatesWithoutRecords","Nenhum registro tem estes estados da classe: {0}.\nNeles, todos os estados de uma pista têm a mesma probabilidade."},
+		{"clueIsNoChildOfClass","A rede precisa de um arco da classe {1} para {0}; sem ele, não há tabela a aprender para {0}. Nada foi alterado."},
 		{"skippedCellsMessage","{0} célula(s) dos dados de treinamento foram ignoradas:\n"},
 		{"skippedCellsAndMore","... e mais {0}."},
 		{"skippedCellsTitle","Dados de treinamento"},

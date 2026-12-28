@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -213,6 +215,65 @@ class ApiTokenTest {
 		HttpResponse<String> refused = json(nobody, "POST", NETWORKS, "{}");
 		assertEquals("401 login_required", code(refused));
 		assertTrue(refused.headers().firstValue("www-authenticate").isEmpty(), "a limit, not a challenge");
+	}
+
+	/** What is left of an account's rate is the same for its scripts and its editors, over any network and from any address (#3696). */
+	@Test
+	void aScriptSharesTheRateOfItsAccountsBrowsers() throws Exception {
+		TestBrowser owner = signedIn();
+		String text = make(owner, 90, "write").getString("token");
+		String id = create(script(text));
+		String at = NETWORKS + "/" + id;
+		assertEquals(200, json(script(text), "POST", at + "/actions/add_node", NODE.formatted("A")).statusCode());
+		TestSocket editor = ShareLinkTest.open(owner, SERVER.base, id);
+		editor.next("ready");
+
+		HttpResponse<String> refused = untilRefused(() -> json(script(text), "POST", at + "/query", "{}"));
+		assertEquals("429 rate_limited", code(refused));
+		assertEquals("1", refused.headers().firstValue("retry-after").orElse(""));
+		assertTrue(refused.body().contains("this account"), refused.body());
+		// the editor is told to wait too: a burst of its own would let these through
+		for (int i = 0; i < 40; i++) {
+			editor.op("move_node", "{\"name\":\"A\",\"x\":" + i + ",\"y\":1}");
+		}
+		assertEquals("rate_limited", editor.next("busy").getJSONObject("error").getString("code"));
+		editor.ws.abort();
+
+		// each kind of call takes from it
+		for (Callable<HttpResponse<String>> call : List.<Callable<HttpResponse<String>>>of(
+				() -> json(script(text), "POST", at + "/actions/move_node", "{\"name\":\"A\",\"x\":1,\"y\":1}"),
+				() -> json(script(text), "POST", at + "/actions/describe_network", "{}"),
+				() -> json(script(text), "PATCH", at, "{\"name\":\"B\"}"))) {
+			assertEquals("429 rate_limited", code(untilRefused(call)));
+		}
+		// and nobody else pays for it
+		TestBrowser other = script(make(signedIn(), 90, "write").getString("token"));
+		assertEquals(200, json(other, "POST", NETWORKS + "/" + create(other) + "/actions/describe_network", "{}").statusCode());
+	}
+
+	/** Reads with GET have a rate of their own, per account too. */
+	@Test
+	void readsAreCountedForTheAccountAndNotForItsAddress() throws Exception {
+		String text = make(signedIn(), 90, "write").getString("token");
+		String id = create(script(text));
+		AtomicInteger n = new AtomicInteger();
+		// an unknown node each time, so that no answer is remembered
+		HttpResponse<String> refused = untilRefused(() -> script(text).send("GET", NETWORKS + "/" + id
+				+ "/actions/query?args=%7B%22targets%22%3A%5B%22N" + n.incrementAndGet() + "%22%5D%7D", null));
+		assertEquals("429 rate_limited", code(refused));
+		assertTrue(refused.body().contains("this account"), refused.body());
+	}
+
+	/** Sends the same call until the answer is 429; well over a burst, although some of it comes back meanwhile. */
+	private static HttpResponse<String> untilRefused(Callable<HttpResponse<String>> call) throws Exception {
+		HttpResponse<String> last = null;
+		for (int i = 0; i < 400; i++) {
+			last = call.call();
+			if (last.statusCode() == 429) {
+				return last;
+			}
+		}
+		throw new AssertionError("never refused: " + last.statusCode() + " " + last.body());
 	}
 
 	@Test

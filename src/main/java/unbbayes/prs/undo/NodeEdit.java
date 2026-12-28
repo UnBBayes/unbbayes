@@ -12,6 +12,7 @@ import javax.swing.undo.UndoableEdit;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
@@ -68,6 +69,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 			return node;
 		}
 
+		/** The node's name. */
+		public String getName() {
+			return name;
+		}
+
 		/** The node's state names, in order. */
 		public List<String> getStates() {
 			return Collections.unmodifiableList(states);
@@ -99,7 +105,12 @@ public class NodeEdit extends AbstractUndoableEdit {
 				}
 				node.setName(name);
 			}
+			String descriptionBefore = node.getDescription();
 			node.setDescription(description);
+			if (network instanceof SingleEntityNetwork && ((SingleEntityNetwork) network).getNodeHierarchy() != null) {
+				// if its place among the folders followed the edit, it follows back (#2985)
+				((SingleEntityNetwork) network).getNodeHierarchy().relabelLinked(node, descriptionBefore);
+			}
 			int countBefore = node.getStatesSize();
 			// add or drop states at the end, as the + and − buttons do, so tables resize the
 			// same way; a node that refuses (e.g. a utility node) would loop forever

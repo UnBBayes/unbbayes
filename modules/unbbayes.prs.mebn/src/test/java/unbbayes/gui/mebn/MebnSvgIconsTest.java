@@ -27,32 +27,33 @@ import unbbayes.controller.mebn.IconController;
  */
 public class MebnSvgIconsTest {
 
-	/** This plug-in's descriptor, relative to the module (the test's working folder). */
-	static final String PLUGIN_XML = "plugins/unbbayes.prs.mebn/plugin.xml";
-
 	/**
-	 * The icon code calls SvgIcons.fromUrl and IconController.svgOrBitmap, which first
-	 * shipped in core 4.37.52; an older core would throw NoClassDefFoundError or
-	 * NoSuchMethodError at the first icon lookup, so plugin.xml asks for that core (#1805).
+	 * Every plug-in of the ZIP asks for the core that the module is built with: one that the pom moves to a newer core, and that
+	 * still accepts an older one, could fail in the middle of a session (#3167). The icons alone need 4.37.52 (#1805).
 	 */
 	@Test
-	public void requiresACoreWithSvgIcons() throws Exception {
-		javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-		org.w3c.dom.NodeList imports = factory.newDocumentBuilder()
-				.parse(new File(PLUGIN_XML)).getElementsByTagName("import");
-		org.w3c.dom.Element core = null;
-		for (int i = 0; i < imports.getLength(); i++) {
-			org.w3c.dom.Element e = (org.w3c.dom.Element) imports.item(i);
-			if ("unbbayes.util.extension.core".equals(e.getAttribute("plugin-id"))) {
-				core = e;
+	public void requiresTheCoreItIsBuiltWith() throws Exception {
+		String core = parse("pom.xml").getElementsByTagName("unbbayes.core.release").item(0).getTextContent().trim();
+		for (String plugin : Arrays.asList("unbbayes.prs.mebn", "unbbayes.io.mebn.UbfIO", "unbbayes.prs.mebn.identity")) {
+			org.w3c.dom.NodeList imports = parse("plugins/" + plugin + "/plugin.xml").getElementsByTagName("import");
+			org.w3c.dom.Element found = null;
+			for (int i = 0; i < imports.getLength(); i++) {
+				org.w3c.dom.Element e = (org.w3c.dom.Element) imports.item(i);
+				if ("unbbayes.util.extension.core".equals(e.getAttribute("plugin-id"))) {
+					found = e;
+				}
 			}
+			assertTrue(plugin + " imports the core", found != null);
+			assertEquals(plugin, core, found.getAttribute("plugin-version"));
+			assertEquals(plugin, "compatible", found.getAttribute("match"));
 		}
-		assertTrue("plugin.xml imports the core", core != null);
-		assertEquals("4.37.52", core.getAttribute("plugin-version"));
-		assertEquals("greater-or-equal", core.getAttribute("match"));
 	}
 
+	private static org.w3c.dom.Document parse(String file) throws Exception {
+		javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		return factory.newDocumentBuilder().parse(new File(file));
+	}
 
 	/** {@code <parameter id="icon" value="..."/>} in a plugin.xml. */
 	static final Pattern ICON = Pattern.compile("<parameter\\s+id=\"icon\"\\s+value=\"([^\"]+)\"");

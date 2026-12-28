@@ -1,15 +1,19 @@
 package unbbayes.learning.bootstrap;
 
+import java.util.Arrays;
 import java.util.Random;
 
 import unbbayes.learning.CancelFlag;
 import unbbayes.learning.LearningBudget;
 import unbbayes.learning.LearningCancelledException;
+import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.bench.Dag;
 import unbbayes.learning.bench.Dataset;
 import unbbayes.learning.bench.LearningTask;
 import unbbayes.learning.bench.StructureLearner;
 import unbbayes.learning.bench.StructureMetrics;
+import unbbayes.learning.constraint.KnownDirections;
+import unbbayes.learning.constraint.Pdag;
 
 /**
  * Bootstrap arc strength and model averaging (issue #833): learns a structure from each of many
@@ -58,6 +62,29 @@ public class BootstrapArcStrength {
 	/** The default number of resamples, bnlearn's default. */
 	public static final int DEFAULT_REPLICATES = 200;
 
+	/** Learning failed on every resample, so there is nothing to count (#3131). */
+	public static final class AllFailedException extends IllegalStateException {
+		private static final long serialVersionUID = 1L;
+		private final int failed;
+		private final String firstFailure;
+
+		AllFailedException(String message, int failed, String firstFailure) {
+			super(message);
+			this.failed = failed;
+			this.firstFailure = firstFailure;
+		}
+
+		/** @return the number of resamples, which all failed. */
+		public int getFailed() {
+			return failed;
+		}
+
+		/** @return why the first one failed. */
+		public String getFirstFailure() {
+			return firstFailure;
+		}
+	}
+
 	private final StructureLearner learner;
 	private final Dataset data;
 	private int replicates = DEFAULT_REPLICATES;
@@ -68,6 +95,8 @@ public class BootstrapArcStrength {
 	private CancelFlag cancelFlag;
 	private LearningBudget budget = LearningBudget.unlimited();
 	private Progress progress;
+	private CancelFlag stopFlag;
+	private StructureConstraints knowledge;
 
 	/**
 	 * Told how far a run is (issue #1863), on the thread that runs it, so a window must hand the
@@ -91,12 +120,16 @@ public class BootstrapArcStrength {
 		if (learner == null || data == null) {
 			throw new IllegalArgumentException("the learner and the data are required");
 		}
-		if (data.size() == 0) {
+		long cases = data.getCaseCount();
+		if (cases == 0) {
 			throw new IllegalArgumentException("the data have no cases");
+		}
+		if (cases > Integer.MAX_VALUE) {
+			throw new IllegalArgumentException("the data have more than " + Integer.MAX_VALUE + " cases");
 		}
 		this.learner = learner;
 		this.data = data;
-		this.sampleSize = data.size();
+		this.sampleSize = (int) cases;
 		this.order = new int[data.getVariableCount()];
 		for (int i = 0; i < order.length; i++) {
 			order[i] = i;
@@ -180,6 +213,30 @@ public class BootstrapArcStrength {
 		return this;
 	}
 
+	/**
+	 * Sets the flag that stops the run and keeps the resamples that are done (#3131); null for none. It is
+	 * looked at before every resample after the first. A learner that stops itself for it, with a
+	 * {@link LearningCancelledException}, also ends the run, and its resample isn't counted. The strengths are
+	 * then those of a run with fewer resamples ({@link ArcStrengths#isStoppedEarly()}).
+	 *
+	 * @return this
+	 */
+	public BootstrapArcStrength setStopFlag(CancelFlag stopFlag) {
+		this.stopFlag = stopFlag;
+		return this;
+	}
+
+	/**
+	 * Sets what is already known (#3131), for a learner that obeys it: a direction that the facts fix then
+	 * counts in full, and not half for each direction. Null for nothing, which counts as before.
+	 *
+	 * @return this
+	 */
+	public BootstrapArcStrength setKnowledge(StructureConstraints knowledge) {
+		this.knowledge = knowledge == null || knowledge.isEmpty() ? null : knowledge.copy();
+		return this;
+	}
+
 	/** Sets who is told after each resample (issue #1863); null for nobody. */
 	public BootstrapArcStrength setProgress(Progress progress) {
 		this.progress = progress;
@@ -190,8 +247,8 @@ public class BootstrapArcStrength {
 	 * Learns a structure from each resample and counts the arcs.
 	 * 
 	 * @return the arc strengths and directions.
-	 * @throws IllegalStateException if learning failed on every resample (the message gives the
-	 *                               first reason).
+	 * @throws AllFailedException if learning failed on every resample (the message gives the first
+	 *                            reason).
 	 * @throws LearningCancelledException if the run was cancelled through the {@link CancelFlag}, by
 	 *                                    interrupting the thread, or by the learner itself.
 	 */
@@ -210,20 +267,30 @@ public class BootstrapArcStrength {
 		boolean stoppedEarly = false;
 		for (int r = 0; r < replicates; r++) {
 			checkCancelled();
-			if (r > 0 && budget.shouldStop()) {
+			if (r > 0 && (isStopped() || budget.shouldStop())) {
 				stoppedEarly = true;
 				break;
 			}
-			int[][] resample = new int[sampleSize][];
-			for (int k = 0; k < sampleSize; k++) {
-				resample[k] = rows[random.nextInt(rows.length)];
+			Dataset sample;
+			if (data.getCounts() == null) {
+				int[][] resample = new int[sampleSize][];
+				for (int k = 0; k < sampleSize; k++) {
+					resample[k] = rows[random.nextInt(rows.length)];
+				}
+				sample = new Dataset(data.getNames(), states, resample);
+			} else {
+				sample = drawnRows(states, CountedResample.draw(data.getCounts(), sampleSize, random));
 			}
-			Dataset sample = new Dataset(data.getNames(), states, resample);
 			String failure;
 			try {
 				Dag learned = learner.learn(new LearningTask("bootstrap", sample, seed + r + 1, order, order));
 				failure = count(learned, weight);
 			} catch (LearningCancelledException e) {
+				checkCancelled();
+				if (r > 0 && isStopped()) {
+					stoppedEarly = true;
+					break;
+				}
 				throw e; // a cancel, not a failed resample
 			} catch (Exception e) {
 				failure = e.toString();
@@ -243,10 +310,28 @@ public class BootstrapArcStrength {
 		// a cancel during the last resample's progress report still returns nothing
 		checkCancelled();
 		if (counted == 0) {
-			throw new IllegalStateException(learner.getName() + " failed on all " + (counted + failed) + " resamples; "
-					+ firstFailure);
+			throw new AllFailedException(learner.getName() + " failed on all " + failed + " resamples; " + firstFailure,
+					failed, firstFailure);
 		}
 		return new ArcStrengths(data.getNames(), weight, counted, failed, firstFailure, stoppedEarly);
+	}
+
+	/** The rows that were drawn at least once, with how often. */
+	private Dataset drawnRows(String[][] states, int[] drawn) {
+		int[][] rows = new int[drawn.length][];
+		int[] counts = new int[drawn.length];
+		int size = 0;
+		for (int i = 0; i < drawn.length; i++) {
+			if (drawn[i] > 0) {
+				rows[size] = data.getRows()[i];
+				counts[size++] = drawn[i];
+			}
+		}
+		return new Dataset(data.getNames(), states, Arrays.copyOf(rows, size), Arrays.copyOf(counts, size));
+	}
+
+	private boolean isStopped() {
+		return stopFlag != null && stopFlag.isCancelled();
 	}
 
 	/**
@@ -282,6 +367,9 @@ public class BootstrapArcStrength {
 			} else if (!learned.isAcyclic()) {
 				return "the learned arcs form a cycle";
 			}
+			if (knowledge != null) {
+				return countSure(dag, weight);
+			}
 			graph = StructureMetrics.cpdag(dag);
 		} else {
 			graph = StructureMetrics.asPdag(learned);
@@ -297,6 +385,21 @@ public class BootstrapArcStrength {
 					weight[b][a] += 1;
 				}
 			}
+		}
+		return null;
+	}
+
+	/** Counts a network's directions as {@link KnownDirections} finds them. */
+	private String countSure(Dag dag, double[][] weight) {
+		Pdag network = new Pdag(Arrays.asList(dag.getNames()));
+		for (int[] arc : dag.arcs()) {
+			network.addDirected(arc[0], arc[1]);
+		}
+		Pdag sure = KnownDirections.of(network, knowledge);
+		for (int[] arc : dag.arcs()) {
+			boolean open = sure.isUndirected(arc[0], arc[1]);
+			weight[arc[0]][arc[1]] += open ? 0.5 : 1;
+			weight[arc[1]][arc[0]] += open ? 0.5 : 0;
 		}
 		return null;
 	}

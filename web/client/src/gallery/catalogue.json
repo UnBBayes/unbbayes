@@ -1,0 +1,205 @@
+[
+ {
+  "id": "asia",
+  "title": "Asia (chest clinic)",
+  "nodes": 8,
+  "authors": "S. L. Lauritzen and D. J. Spiegelhalter",
+  "year": 1988,
+  "citation": "S. L. Lauritzen, D. J. Spiegelhalter. Local computations with probabilities on graphical structures and their application to expert systems. JRSS B 50(2), 1988.",
+  "doi": "10.1111/j.2517-6161.1988.tb01721.x",
+  "sourcePage": "https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net",
+  "url": "https://www.bnlearn.com/bnrepository/asia/asia.net.gz",
+  "sha256": "6a33b310ba39f7ea237bd4430ce1da423bb83446bc25e0ae32b168ba025f3008",
+  "sha256Unpacked": null,
+  "licence": "own",
+  "copy": {
+   "file": "examples/bn/net/asia.net",
+   "sha256": "7211f1e54facd367083bc4ccb786bb6bcc805d52e8634f2f77fe6b8500e85c8a"
+  },
+  "differs": null
+ },
+ {
+  "id": "sachs",
+  "title": "Sachs protein signalling",
+  "nodes": 11,
+  "authors": "K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger and G. P. Nolan",
+  "year": 2005,
+  "citation": "K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan. Causal protein-signaling networks derived from multiparameter single-cell data. Science 308, 2005.",
+  "doi": "10.1126/science.1105809",
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-small.html#sachs",
+  "url": "https://www.bnlearn.com/bnrepository/sachs/sachs.net.gz",
+  "sha256": "3aa4b51d4ac5dc402a0ae4a5bc081136305dc68d93c522334f6abe5ececb2f1d",
+  "sha256Unpacked": null,
+  "licence": "permitted",
+  "copy": {
+   "file": "examples/gallery/bnlearn/sachs.net",
+   "sha256": "96c3e9cb586879dafa552a4ce17cc47751ef8ffc1b7283b590999c40badc9fa7"
+  },
+  "differs": null
+ },
+ {
+  "id": "child",
+  "title": "CHILD",
+  "nodes": 20,
+  "authors": "D. J. Spiegelhalter and R. G. Cowell",
+  "year": 1992,
+  "citation": "D. J. Spiegelhalter, R. G. Cowell. Learning in probabilistic expert systems. Bayesian Statistics 4, Clarendon Press, 1992.",
+  "doi": null,
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-medium.html#child",
+  "url": "https://www.bnlearn.com/bnrepository/child/child.net.gz",
+  "sha256": "4697e600b0099bef5f2e554052c15ed2d1e289300f31e54cfad162d556a095ea",
+  "sha256Unpacked": null,
+  "licence": "permitted",
+  "copy": {
+   "file": "examples/gallery/bnlearn/child.net",
+   "sha256": "73575a195da2c01787e229ffc312c17eec0ca37c9d6f045073bd2a23a31a1406"
+  },
+  "differs": null
+ },
+ {
+  "id": "alarm",
+  "title": "ALARM",
+  "nodes": 37,
+  "authors": "I. A. Beinlich, H. J. Suermondt, R. M. Chavez and G. F. Cooper",
+  "year": 1989,
+  "citation": "I. A. Beinlich, H. J. Suermondt, R. M. Chavez, G. F. Cooper. The ALARM monitoring system: a case study with two probabilistic inference techniques for belief networks. AIME 1989, Springer.",
+  "doi": "10.1007/978-3-642-93437-7_28",
+  "sourcePage": "https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net",
+  "url": "https://www.bnlearn.com/bnrepository/alarm/alarm.net.gz",
+  "sha256": "bb4f862efaee9ee0d979066ee043353c4426d5f2cf665faee5722fb866efb5f6",
+  "sha256Unpacked": null,
+  "licence": "own",
+  "copy": {
+   "file": "examples/bn/net/alarm.net",
+   "sha256": "da216fa55cb61fc276d4511b454563f5c0c5de7b75ae39661de2d48db8a6a163"
+  },
+  "differs": {
+   "en": "This file is UnBBayes's own version: its probabilities differ from bnlearn's copy (for example, Disconnect is 0.05 here and 0.10 there), so results won't match bnlearn's file.",
+   "pt": "Este arquivo é a versão do próprio UnBBayes: as probabilidades dele são diferentes das da cópia do bnlearn (por exemplo, Disconnect é 0,05 aqui e 0,10 lá), então os resultados não vão coincidir com os do arquivo do bnlearn."
+  }
+ },
+ {
+  "id": "insurance",
+  "title": "Insurance",
+  "nodes": 27,
+  "authors": "J. Binder, D. Koller, S. Russell and K. Kanazawa",
+  "year": 1997,
+  "citation": "J. Binder, D. Koller, S. Russell, K. Kanazawa. Adaptive probabilistic networks with hidden variables. Machine Learning 29, 1997.",
+  "doi": "10.1023/A:1007421730016",
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-medium.html#insurance",
+  "url": "https://www.bnlearn.com/bnrepository/insurance/insurance.net.gz",
+  "sha256": "f2904bc5db503397e99d64b46f2935a6a817c377ccd4b9d4946272a132f50c73",
+  "sha256Unpacked": null,
+  "licence": "permitted",
+  "copy": {
+   "file": "examples/gallery/bnlearn/insurance.net",
+   "sha256": "218529b2a7fdc6890f956595d26254e197c37dc7c33273db3d12b3d8e97eb13c"
+  },
+  "differs": null
+ },
+ {
+  "id": "water",
+  "title": "Water (wastewater treatment)",
+  "nodes": 32,
+  "authors": "F. V. Jensen, U. Kjaerulff, K. G. Olesen and J. Pedersen",
+  "year": 1989,
+  "citation": "F. V. Jensen, U. Kjaerulff, K. G. Olesen, J. Pedersen. Et forprojekt til et ekspertsystem for drift af spildevandsrensning. Technical report, Judex Datasystemer, Aalborg, 1989.",
+  "doi": null,
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-medium.html#water",
+  "url": "https://www.bnlearn.com/bnrepository/water/water.net.gz",
+  "sha256": "a301f1f8b0b775da656adfcb35a4f57eef6f72185118f26942c0c8111b93a478",
+  "sha256Unpacked": "db44bffe650676a2231c04f213ce05251e43c614bfdd67094d45ab9f1cc59192",
+  "licence": "not-stated",
+  "copy": null,
+  "differs": null
+ },
+ {
+  "id": "mildew",
+  "title": "Mildew (MIDAS)",
+  "nodes": 35,
+  "authors": "A. L. Jensen and F. V. Jensen",
+  "year": 1996,
+  "citation": "A. L. Jensen, F. V. Jensen. MIDAS: an influence diagram for management of mildew in winter wheat. UAI 1996.",
+  "doi": null,
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-medium.html#mildew",
+  "url": "https://www.bnlearn.com/bnrepository/mildew/mildew.net.gz",
+  "sha256": "740e0286f09da3b9e450d0bdce07202fb4281560e80c1d683f960ca555ef6b24",
+  "sha256Unpacked": "fdafa1739216b71651cc7328f603f9b0494631bf35cc26f943f120ee92333610",
+  "licence": "not-stated",
+  "copy": null,
+  "differs": null
+ },
+ {
+  "id": "hailfinder",
+  "title": "Hailfinder",
+  "nodes": 56,
+  "authors": "B. Abramson, J. Brown, W. Edwards, A. Murphy and R. L. Winkler",
+  "year": 1996,
+  "citation": "B. Abramson, J. Brown, W. Edwards, A. Murphy, R. L. Winkler. Hailfinder: a Bayesian system for forecasting severe weather. Int. J. Forecasting 12(1), 1996.",
+  "doi": "10.1016/0169-2070(95)00664-8",
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-large.html#hailfinder",
+  "url": "https://www.bnlearn.com/bnrepository/hailfinder/hailfinder.net.gz",
+  "sha256": "59d8b0a70b2f2d69e4ab1a427988fd4e838e1d705c35cd4d444cbffaad27cff7",
+  "sha256Unpacked": null,
+  "licence": "permitted",
+  "copy": {
+   "file": "examples/gallery/bnlearn/hailfinder.net",
+   "sha256": "c4ebbee6558f8f753ff11c24f19bbac34a0bbd7f37e07b00d766a94d5f32c686"
+  },
+  "differs": null
+ },
+ {
+  "id": "win95pts",
+  "title": "Win95pts (printer troubleshooting)",
+  "nodes": 76,
+  "authors": "J. Breese (Microsoft Research)",
+  "year": null,
+  "citation": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository.",
+  "doi": null,
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-medium.html#win95pts",
+  "url": "https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz",
+  "sha256": "c28f838774615a28a8f814343d6559aa4546b6d3e4797abe08fd077317841604",
+  "sha256Unpacked": null,
+  "licence": "permitted",
+  "copy": {
+   "file": "examples/gallery/bnlearn/win95pts.net",
+   "sha256": "fcaf1383d06cbb9dd8845e310d8a881c50382786a989293577c829ab80ffe3ae"
+  },
+  "differs": {
+   "en": "This copy comes from bnlearn. It differs from the original model in 269 of 574 table rows: in 238 of them, every state has the same probability.",
+   "pt": "Esta cópia vem do bnlearn. Ela difere do modelo original em 269 das 574 linhas das tabelas: em 238 delas, todos os estados têm a mesma probabilidade."
+  }
+ },
+ {
+  "id": "andes",
+  "title": "ANDES (physics tutoring student model)",
+  "nodes": 223,
+  "authors": "C. Conati, A. S. Gertner, K. VanLehn and M. J. Druzdzel",
+  "year": 1997,
+  "citation": "C. Conati, A. S. Gertner, K. VanLehn, M. J. Druzdzel. On-line student modeling for coached problem solving using Bayesian networks. User Modeling (UM97), Springer, 1997.",
+  "doi": "10.1007/978-3-7091-2670-7_24",
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-verylarge.html#andes",
+  "url": "https://www.bnlearn.com/bnrepository/andes/andes.net.gz",
+  "sha256": "4533d3a9a7a699bf7993b17e43c186f08b8071cba5287164134953fbdff227e6",
+  "sha256Unpacked": "7283a907800c413a99dd76059984023e984545925670b191ede91e5717d870d9",
+  "licence": "not-stated",
+  "copy": null,
+  "differs": null
+ },
+ {
+  "id": "hepar2",
+  "title": "HEPAR II",
+  "nodes": 70,
+  "authors": "A. Onisko",
+  "year": 2003,
+  "citation": "A. Onisko. Probabilistic Causal Models in Medicine: Application to Diagnosis of Liver Disorders. PhD thesis, Polish Academy of Sciences, 2003.",
+  "doi": null,
+  "sourcePage": "https://www.bnlearn.com/bnrepository/discrete-large.html#hepar2",
+  "url": "https://www.bnlearn.com/bnrepository/hepar2/hepar2.net.gz",
+  "sha256": "2344681cccaf6f0de2ee5ca6627c890c2012cf83f71dbe41d98acd262e339641",
+  "sha256Unpacked": "bb9daaeee8bb5867f088ae9b24b8907da5b7832ebf038f2a06a6106509d26ebd",
+  "licence": "not-stated",
+  "copy": null,
+  "differs": null
+ }
+]

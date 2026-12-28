@@ -27,6 +27,8 @@ public final class ErrorCodes {
 	public static final String URI_TOO_LONG = "uri_too_long";
 	/** No share link that works has this id or this token (#1349): revoked, over, or never made. */
 	public static final String UNKNOWN_LINK = "unknown_link";
+	/** This network has no such member (#1349). */
+	public static final String UNKNOWN_MEMBER = "unknown_member";
 	/** An access token that is wrong, expired or revoked (#1352). */
 	public static final String UNAUTHENTICATED = "unauthenticated";
 	/** A batch with more calls than the server runs at once (#1464). */
@@ -59,7 +61,7 @@ public final class ErrorCodes {
 			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
 			NetworkService.LOGIN_REQUIRED, NetworkService.FORBIDDEN_ROLE,
 			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS, UNKNOWN_LINK,
-			UNAUTHENTICATED)));
+			UNKNOWN_MEMBER, UNAUTHENTICATED)));
 
 	private ErrorCodes() {
 	}
@@ -82,6 +84,7 @@ public final class ErrorCodes {
 		switch (code) {
 		case UNKNOWN_NETWORK:
 		case UNKNOWN_LINK:
+		case UNKNOWN_MEMBER:
 			return HttpStatus.NOT_FOUND;
 		case BUSY:
 		case NetworkService.CLOSED:

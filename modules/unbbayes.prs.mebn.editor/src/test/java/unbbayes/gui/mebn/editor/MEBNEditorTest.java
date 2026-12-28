@@ -7,7 +7,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -35,6 +34,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -47,14 +47,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
-import unbbayes.gui.mebn.MEBNNetworkWindow;
-import unbbayes.gui.mebn.MTheoryGraphPane;
-import unbbayes.gui.mebn.MTheoryViewPane;
-import unbbayes.gui.mebn.cpt.CPTFrame;
-import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.editor.resources.Resources;
 import unbbayes.gui.mebn.editor.resources.Resources_pt;
 import unbbayes.io.mebn.UbfIO;
@@ -261,8 +255,8 @@ public class MEBNEditorTest {
 			ModelTree tree = editor.getModelTree();
 			MFrag mfrag = mfrag("DangerToSelf_MFrag");
 			assertEquals(Arrays.asList("menuRename", "menuAddMFrag"), names(tree.menuOf(starTrek)));
-			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuDelete"),
-					names(tree.menuOf(mfrag)));
+			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuAddVariable", "mapHide",
+					"menuDelete"), names(tree.menuOf(mfrag)));
 			assertEquals(Arrays.asList("menuRename", "menuDelete"),
 					names(tree.menuOf(mfrag.getResidentNodeList().get(0))));
 			JPopupMenu input = tree.menuOf(mfrag.getInputNodeList().get(0));
@@ -349,7 +343,7 @@ public class MEBNEditorTest {
 	public void theQuestionBeforeDeletingSaysWhatItsButtonsDo() throws Exception {
 		open(1280);
 		on(() -> {
-			JOptionPane question = editor.deleteQuestion("Delete <html><b>x?");
+			JOptionPane question = editor.question("Delete <html><b>x?", "Delete");
 			assertEquals(Arrays.asList("Delete", "Cancel"), Arrays.asList(question.getOptions()));
 			assertEquals("Cancel", question.getInitialValue());
 			assertNull("a name is text", ((JComponent) question.getMessage())
@@ -415,6 +409,8 @@ public class MEBNEditorTest {
 			choose(starship, "menuDelete");
 			assertEquals(1, asked.size());
 			assertTrue(asked.get(0), asked.get(0).contains("Starship_MFrag"));
+			assertTrue("the input nodes that stay (#3384): " + asked.get(0), asked.get(0).contains(
+					"- " + copy[0].getName() + " in DangerToSelf_MFrag: OperatorSpecies"));
 			assertEquals("the answer was no", 8, starTrek.getDomainMFragList().size());
 			editor.setConfirm(question -> true);
 			choose(starship, "menuDelete");
@@ -423,8 +419,66 @@ public class MEBNEditorTest {
 			assertEquals(7, starTrek.getDomainMFragList().size());
 			assertFalse(rows().toString(), rows().contains("Starship_MFrag"));
 			assertNull("the copy has nothing to copy now", copy[0].getInputInstanceOf());
+			assertEquals(" ", copy[0].getLabel());
 			assertFalse("its nodes' names are free", starTrek.getNamesUsed().contains("OperatorSpecies"));
 			assertFalse(starTrek.getNamesUsed().contains("Starship_MFrag"));
+		});
+	}
+
+	/** The Delete key on a variable that is an argument: the formulas of other MFrags lose it, so it asks (#3323). */
+	@Test
+	public void deletingAnArgumentThatOtherMFragsUseAsksFirst() throws Exception {
+		open(1280);
+		MFrag data = mfrag("StarshipData_MFrag");
+		ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+		unbbayes.prs.mebn.OrdinaryVariable ship = zone.getOrdinaryVariableList().get(0);
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			editor.getController().getModelController().getModel().setCurrentMFrag(data);
+			editor.getCanvas().resetGraph();
+			editor.getCanvas().getNodeUShape(ship).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals(asked.toString(), 1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).contains("StarshipExistence_MFrag: ( StarshipZone(st) = z )"));
+			assertEquals(1, zone.getOrdinaryVariableList().size());
+			editor.setConfirm(question -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertTrue(zone.getOrdinaryVariableList().isEmpty());
+			assertTrue(mfrag("StarshipExistence_MFrag").getContextNodeList().stream()
+					.anyMatch(context -> context.getLabel().equals("( StarshipZone() = z )")));
+		});
+	}
+
+	/** Side bar and canvas: a no deletes nothing, and the question names the formulas that would be left without the node (#3245). */
+	@Test
+	public void deletingANodeThatAFormulaNamesAsksFirst() throws Exception {
+		open(1280);
+		MFrag data = mfrag("StarshipData_MFrag");
+		ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			choose(zone, "menuDelete");
+			assertEquals(asked.toString(), 1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).contains("StarshipZone") && asked.get(0).contains("Starship_MFrag"));
+			choose(data, "menuDelete");
+			assertEquals("one question for the MFrag, with the formulas in it", 2, asked.size());
+			assertTrue(asked.get(1), asked.get(1).contains("StarshipData_MFrag and all its nodes")
+					&& asked.get(1).contains("StarshipZone"));
+			assertEquals("a line is a label", asked.get(1).split("\n").length,
+					((JComponent) editor.question(asked.get(1), "Delete").getMessage()).getComponentCount());
+			editor.getController().getModelController().getModel().setCurrentMFrag(data);
+			editor.getCanvas().resetGraph();
+			editor.getCanvas().getNodeUShape(zone).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals("the Delete key asks too", 3, asked.size());
+			assertTrue(data.getResidentNodeList().contains(zone));
+			assertNotNull("its shape stays", editor.getCanvas().getNodeUShape(zone));
+			editor.setConfirm(question -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertFalse(data.getResidentNodeList().contains(zone));
+			assertNull(editor.getCanvas().getNodeUShape(zone));
 		});
 	}
 
@@ -543,73 +597,68 @@ public class MEBNEditorTest {
 		});
 	}
 
-	private MTheoryViewPane shownMap() {
-		MTheoryViewPane map = ((MEBNNetworkWindow) editor.getClassicViews().controller().getScreen()).getMtheoryViewPane();
-		assertTrue("it is in the editor", SwingUtilities.isDescendingFrom(map, editor));
-		assertTrue("it can be seen", map.isVisible());
-		return map;
-	}
-
+	/** A wide window shows every node of an MFrag and needs no bar; a small one starts at the nodes' top left corner. */
 	@Test
-	public void theMapShowsTheClassicMTheoryView() throws Exception {
+	public void anMFragOpensAtItsNodes() throws Exception {
 		open(1280);
-		on(() -> assertFalse("it isn't made before it is needed", editor.getClassicViews().isMade()));
-		on(() -> ((AbstractButton) find(editor, "viewMap")).doClick());
-		on(() -> {
-			MTheoryViewPane map = shownMap();
-			assertTrue(map.getParent().isVisible());
-			assertFalse("one status line is enough", ((BorderLayout) map.getLayout())
-					.getLayoutComponent(BorderLayout.SOUTH).isVisible());
-			assertFalse(editor.getColumns().isVisible());
-			assertEquals(8, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
-		});
-		on(() -> ((AbstractButton) find(editor, "viewModel")).doClick());
-		on(() -> choose(starTrek, "menuAddMFrag"));
-		on(() -> ((AbstractButton) find(editor, "viewMap")).doClick());
-		on(() -> {
-			MTheoryViewPane map = shownMap();
-			assertEquals("it shows the model as it is now", 9, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
-			// its Edit button leaves it
-			((MEBNNetworkWindow) editor.getClassicViews().controller().getScreen()).changeToMEBNEditionPane();
-			assertTrue(editor.getColumns().isVisible());
-			assertFalse(map.getParent().isVisible());
-		});
-	}
-
-	@Test
-	public void editTableOpensTheClassicTableWindow() throws Exception {
-		open(1280);
-		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
-		CPTFrame[] table = new CPTFrame[1];
-		on(() -> {
-			editor.getClassicViews().controller().setLPDFrameFactory(new CPTFrameFactory() {
-				@Override
-				public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
-					return table[0] = new CPTFrame(mediator, node) {
-						private static final long serialVersionUID = 1L;
-
-						@Override
-						protected void initComponents() {
-							setFocusableWindowState(false); // a test never takes the keyboard
-							super.initComponents();
-						}
-					};
-				}
+		for (MFrag mfrag : starTrek.getDomainMFragList()) {
+			on(() -> editor.getModelTree().getCommands().open(mfrag));
+			on(() -> {
+				Rectangle nodes = editor.getCanvas().getContentBounds();
+				Rectangle seen = editor.getCanvas().getVisibleRect();
+				JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, editor.getCanvas());
+				assertEquals(mfrag.getName(), seen.width < nodes.x + nodes.width, pane.getHorizontalScrollBar().isVisible());
+				assertTrue(mfrag.getName() + ": " + seen + nodes, nodes.x >= seen.x && nodes.y >= seen.y);
+				assertTrue("no empty place first", seen.x == 0 || seen.contains(nodes.x, nodes.y));
+				assertEquals("all of them if they fit", nodes.width <= seen.width && nodes.height <= seen.height,
+						seen.contains(nodes));
 			});
-			editor.getModelTree().getTree().setSelectionPath(rowOf(danger));
-		});
-		on(() -> ((AbstractButton) find(editor, "editTable")).doClick());
+		}
+		// nodes far away from the corner
+		MFrag far = starTrek.getMFragByName("DangerToSelf_MFrag");
 		on(() -> {
-			assertSame(danger, table[0].getResidentNode());
-			assertTrue(table[0].isShowing());
-			assertTrue(rename(danger, "Risk"));
-			assertEquals("Risk", table[0].getTitle());
-			CPTFrame first = table[0];
-			editor.getClassicViews().openTable(danger);
-			assertSame("it is still the node's window, with what was typed", first, table[0]);
-			assertTrue(first.isDisplayable());
-			editor.getCanvas().onShapeDeleted(editor.getCanvas().getNodeUShape(danger));
-			assertFalse("a node that is gone has no table, wherever it was deleted", table[0].isDisplayable());
+			for (Node node : far.getNodes()) {
+				node.setPosition(node.getPosition().x + 3000, node.getPosition().y + 2000);
+			}
+			show(new MEBNEditor(starTrek, null, Locale.ENGLISH), 1280);
+			editor.getModelTree().getCommands().open(far);
+		});
+		on(() -> {
+			Rectangle nodes = editor.getCanvas().getContentBounds();
+			assertTrue("they are far away", nodes.x > 2000);
+			assertTrue(editor.getCanvas().getVisibleRect() + " " + nodes,
+					editor.getCanvas().getVisibleRect().contains(nodes.x, nodes.y));
+		});
+	}
+
+	/** A name that is too long is cut at its end, with all of it in its tooltip, and the side bar never slides sideways. */
+	@Test
+	public void aLongNameInTheTreeIsCutAtItsEnd() throws Exception {
+		open(1280);
+		String name = "An_MFrag_whose_name_is_much_longer_than_the_side_bar_is_wide";
+		MFrag mfrag = starTrek.getDomainMFragList().get(0);
+		on(() -> assertNull(editor.getModelTree().getCommands().rename(mfrag, name)));
+		on(() -> {
+			JTree tree = editor.getModelTree().getTree();
+			assertEquals("as wide as the side bar", tree.getParent().getWidth(), tree.getWidth());
+			int row = 0;
+			while (((DefaultMutableTreeNode) tree.getPathForRow(row).getLastPathComponent()).getUserObject() != mfrag) {
+				row++;
+			}
+			Rectangle place = tree.getRowBounds(row);
+			assertTrue("it is longer", place.x + place.width > tree.getWidth());
+			assertEquals(name, tree.getToolTipText(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, place.x + 5, place.y + 5, 0, false)));
+			Component shown = tree.getCellRenderer().getTreeCellRendererComponent(tree, tree.getPathForRow(row).getLastPathComponent(),
+					false, false, false, row, false);
+			shown.setBounds(place);
+			assertEquals("the row ends where the tree does", tree.getWidth(), shown.getX() + shown.getWidth());
+			Rectangle other = tree.getRowBounds(row + 1);
+			assertNull("a name that fits", tree.getToolTipText(
+					new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, other.x + 5, other.y + 5, 0, false)));
+			tree.startEditingAtPath(tree.getPathForRow(row));
+			Component field = find(tree, "rename");
+			assertEquals("so does its field", tree.getWidth(), field.getX() + field.getWidth());
+			tree.cancelEditing();
 		});
 	}
 
@@ -744,7 +793,8 @@ public class MEBNEditorTest {
 			assertEquals(8, window.getEditor().getModel().getDomainMFragList().size());
 			assertTrue(window.getTitle(), window.getTitle().endsWith("StarTrek.ubf"));
 			assertSame(window.getEditor().getModel(), window.getPersistingGraph());
-			assertTrue(window.getEditor().getStatus().getText().contains("StarTrek.ubf"));
+			// the first MFrag's nodes were too close, which the user has to know; the title has the file's name
+			assertEquals(new Words().get("nodesMovedApart"), window.getEditor().getStatus().getText());
 			window.dispose();
 		});
 	}
@@ -766,7 +816,9 @@ public class MEBNEditorTest {
 
 	private static void checkButtons(Container parent) {
 		for (Component child : parent.getComponents()) {
-			if (child instanceof AbstractButton && !child.getClass().getName().startsWith("com.formdev")
+			// a hidden one, such as the status line's action while there is nothing to offer, has no words yet
+			if (child instanceof AbstractButton && child.isVisible() && !child.getClass().getName().startsWith("com.formdev")
+					&& !child.getClass().getName().startsWith("com.apple.laf") // the arrow of a combo box on macOS
 					&& !child.getClass().getName().startsWith("javax.swing.plaf")) {
 				String words = child.getAccessibleContext().getAccessibleName();
 				assertTrue(child.getName() + " has no words", words != null && !words.trim().isEmpty());

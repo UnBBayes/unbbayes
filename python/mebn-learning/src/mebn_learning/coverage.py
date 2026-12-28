@@ -27,6 +27,7 @@ import itertools
 import re
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -108,6 +109,21 @@ class Graph:
         return [o[1] for o in self.po[s][p] if isinstance(o, tuple)]
 
 
+_CHILD_PARENT = re.compile(r"^\s*(\w+)\(.*<-\s*(\w+)\(")
+
+# Why an arc isn't stated, for a program that chooses its own words: the start of the status, and its code
+REASONS = {
+    "on its own instances": "own-instances",
+    "the parent is a relation given as data": "parent-is-given",
+    "an end is no stated variable": "no-stated-variable",
+    "an end is no column of the data": "no-column",
+    "the parent's pairs are not given": "pairs-not-given",
+    "no relation given as data ties": "no-link",
+    "tied along": "several-chains",
+    "the chain has": "chain-too-long",
+}
+
+
 @dataclass
 class Arc:
     """One parent link of a resident node, decided by the rules."""
@@ -122,6 +138,36 @@ class Arc:
     @property
     def stated(self) -> bool:
         return self.status == "stated"
+
+    @property
+    def child(self) -> str | None:
+        m = _CHILD_PARENT.match(self.label)
+        return m.group(1) if m else None
+
+    @property
+    def parent(self) -> str | None:
+        m = _CHILD_PARENT.match(self.label)
+        return m.group(2) if m else None
+
+    @property
+    def reason(self) -> str:
+        """Why it isn't stated, in words; "" when it is."""
+        return "" if self.stated else self.status.removeprefix("not stated: ")
+
+    @property
+    def code(self) -> str | None:
+        """The code of :data:`REASONS`, or None when it is stated."""
+        return None if self.stated else next(c for start, c in REASONS.items() if self.reason.startswith(start))
+
+
+@dataclass
+class Variable:
+    """A resident node: the entity types of its arguments, in their order, the rule that states it, or "" when none does, and what its
+    values are: ``boolean``, ``categorical``, ``entity:<type>``, or something else that no rule reads."""
+
+    arguments: list[str]
+    rule: str
+    values: str
 
 
 @dataclass
@@ -144,6 +190,8 @@ class Coverage:
     gates: list[tuple[str, str, str]] = field(default_factory=list)  # child, condition, "gate" / "no gate"
     undecided: list[str] = field(default_factory=list)
     context_kinds: dict[str, int] = field(default_factory=dict)
+    variables: dict[str, Variable] = field(default_factory=dict)
+    own_parents: list[str] = field(default_factory=list)  # listed as their own direct parent: no arc (#3040)
 
     # counts as the plan's table reads them
     @property
@@ -199,6 +247,20 @@ class Coverage:
     def reference_size(self) -> int:
         return self.reference_slots + self.n_gates
 
+    def not_learnable(self) -> list[dict]:
+        """The arcs that the learner has no way to express, by name, each with its reason in words (#3012) and its code (#3024)."""
+        rows = [
+            {"child": a.child, "parent": a.parent, "arc": a.label, "reason": a.reason, "code": a.code}
+            for a in self.counted
+            if not a.stated
+        ]
+        return sorted(rows, key=lambda r: r["arc"])
+
+    @property
+    def relations(self) -> set[str]:
+        """The variables that are relations when they are given as data (V2 and V3)."""
+        return {v for v, x in self.variables.items() if x.rule in ("V2", "V3")}
+
     def not_stated_reasons(self) -> dict[str, int]:
         return dict(sorted(collections.Counter(a.status for a in self.counted if not a.stated).items()))
 
@@ -210,7 +272,11 @@ def _short(name: str) -> str:
     return name.removeprefix("Domain_Res.")
 
 
-def analyse(graph: Graph, name: str = "") -> Coverage:
+def analyse(graph: Graph, name: str = "", columns: Collection[str] | None = None) -> Coverage:
+    """The coverage of a model. ``columns`` names the variables that are columns in the data, to be learned (#3024). A relation among them
+    is drawn like any variable, not given as data: V2 and V3 don't hold for it, so it ties nothing. An arc with an end that isn't a column
+    isn't stated. By default the relations are given, and everything else is a column."""
+    drawn = set(columns or ())
     g = graph
     res = g.of_type("Domain_Res")
     inputs = g.of_type("Generative_input")
@@ -280,6 +346,13 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
             return inst[0] if inst else par
         return par
 
+    def parents(r: str) -> list[str]:
+        """The parents of a resident node. A node that is listed as its own is left out, as UnBBayes does (``createParents``
+        in ``BuilderStructureImpl``, #3040). A parent through an input node, such as an earlier time step, is another entry."""
+        return [p for p in g.out(r, "hasParent", "isParentOf") if p != r]
+
+    cov.own_parents = sorted(_short(r) for r in res if r in g.out(r, "hasParent", "isParentOf"))
+
     # rows of the resident nodes
     info: dict[str, tuple[str, list[str], str, int]] = {}
     arg_ids: dict[str, list[str]] = {}
@@ -289,7 +362,7 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
             home(r, "isResidentNodeIn", "hasResidentNode"),
             [ov_type(o) for o in a],
             value_kind(r),
-            len(g.out(r, "hasParent", "isParentOf")),
+            len(parents(r)),
         )
         arg_ids[r] = a
 
@@ -300,8 +373,14 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
     cov.context = len(top)
 
     v1 = {r for r, (m, ty, k, n) in info.items() if len(ty) == 1 and k in DISCRETE}
-    v2 = {r for r, (m, ty, k, n) in info.items() if len(ty) == 1 and k.startswith("entity:") and n == 0}
-    v3 = {r for r, (m, ty, k, n) in info.items() if len(ty) == 2 and k == "boolean" and n == 0}
+    v2 = {
+        r
+        for r, (m, ty, k, n) in info.items()
+        if len(ty) == 1 and k.startswith("entity:") and n == 0 and _short(r) not in drawn
+    }
+    v3 = {
+        r for r, (m, ty, k, n) in info.items() if len(ty) == 2 and k == "boolean" and n == 0 and _short(r) not in drawn
+    }
 
     def tree(c: str):
         head = g.out(c, "isContextInstanceOf", "hasContextInstance")
@@ -373,10 +452,14 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
             v4.add(r)
     stated = v1 | v2 | v3 | v4
     cov.v1, cov.v2, cov.v3, cov.v4 = len(v1), len(v2), len(v3), len(v4)
+    rules = {r: rule for rule, found in (("V1", v1), ("V2", v2), ("V3", v3), ("V4", v4)) for r in found}
+    cov.variables = {_short(r): Variable(info[r][1], rules.get(r, ""), info[r][2]) for r in res}
     cov.not_stated_vars = sorted(_short(r) for r in set(res) - stated)
 
     def why_not(r: str) -> str:
         _, ty, k, _ = info[r]
+        if _short(r) in drawn:
+            return "a relation that isn't given as data (V2, V3)"
         if len(ty) not in (1, 2):
             return f"{len(ty)} arguments: V1 to V4 read one or two (V1 to V4)"
         if len(ty) == 1:
@@ -474,7 +557,7 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
                     cov.gates.append(
                         (_short(r), ("not " if q[3] else "") + _short(b), "gate" if is_gate else "no gate")
                     )
-        for par in sorted(g.out(r, "hasParent", "isParentOf")):
+        for par in sorted(parents(r)):
             base = parent_base(par)
             par_ovs = ov_terms(par)
             label = (
@@ -531,12 +614,24 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
                         arc.reading = "with link tables" if pairs_used or r in v4 or base in v4 else "direct"
                         arc.use = use(decl, _short(base), to_one)
             cov.arcs.append(arc)
+    if columns is not None:
+        cov.gates = [x for x in cov.gates if x[0] in columns and x[1].removeprefix("not ") in columns]
+        for i, full in enumerate(analyse(graph, name).arcs):
+            arc = cov.arcs[i]
+            if full.stated and full.use == "not named":  # left out of every count, as before
+                cov.arcs[i] = full
+            elif arc.stated and not full.stated:
+                # what is left of the ties reaches rows that the drawn relation would have excluded
+                status = "not stated: no relation given as data ties the two as the model does (A3)"
+                cov.arcs[i] = Arc(label=arc.label, status=status)
+            elif arc.stated and not {arc.child, arc.parent} <= set(columns):
+                cov.arcs[i] = Arc(label=arc.label, status="not stated: an end is no column of the data (A1)")
     return cov
 
 
-def analyse_file(path: str | Path) -> Coverage:
+def analyse_file(path: str | Path, columns: Collection[str] | None = None) -> Coverage:
     p = Path(path)
-    return analyse(Graph.from_path(p), name=p.name)
+    return analyse(Graph.from_path(p), p.name, columns)
 
 
 # --- output -----------------------------------------------------------------------------------------------------
@@ -564,6 +659,10 @@ def report(c: Coverage) -> str:
         f"  arcs: {len(c.arcs)}; left out because the local distribution never names the parent: {c.left_out}; "
         f"counted: {len(c.counted)}"
     )
+    if c.own_parents:
+        lines.append(
+            f"    no arc, and in no count: listed as its own direct parent, which UnBBayes skips: {', '.join(c.own_parents)}"
+        )
     lines.append(
         f"    stated: direct {c.stated_direct}, with link tables {len(c.stated_arcs)} (of them loosely {c.loosely}); "
         f"not stated {c.not_stated}"

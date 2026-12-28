@@ -29,6 +29,8 @@ public class Dataset {
 	private final String[] names;
 	private final String[][] states;
 	private final int[][] rows;
+	/** How many cases each row stands for; null when each is one. */
+	private final int[] counts;
 
 	/**
 	 * @param names  variable names, one per column.
@@ -36,6 +38,20 @@ public class Dataset {
 	 * @param rows   the cases; {@code rows[r][c]} is a state index of variable {@code c}.
 	 */
 	public Dataset(String[] names, String[][] states, int[][] rows) {
+		this(names, states, rows, null);
+	}
+
+	/**
+	 * Data with counts (#3131), which take no more memory than their rows. Only a learner that reads
+	 * {@link #getCounts()} can learn from them, as {@link UnBBayesLearner} does.
+	 *
+	 * @param counts how many cases each row stands for, 0 or more; null when each is one.
+	 * @see #Dataset(String[], String[][], int[][])
+	 */
+	public Dataset(String[] names, String[][] states, int[][] rows, int[] counts) {
+		if (counts != null && counts.length != rows.length) {
+			throw new IllegalArgumentException(counts.length + " counts but " + rows.length + " rows");
+		}
 		if (names.length != states.length) {
 			throw new IllegalArgumentException(names.length + " names but " + states.length + " state lists");
 		}
@@ -52,6 +68,24 @@ public class Dataset {
 		this.names = names.clone();
 		this.states = states.clone();
 		this.rows = rows;
+		this.counts = counts;
+	}
+
+	/** @return how many cases each row stands for, not a copy; null when each is one (#3131). */
+	public int[] getCounts() {
+		return counts;
+	}
+
+	/** @return the number of cases: the sum of the counts, or the number of rows (#3131). */
+	public long getCaseCount() {
+		if (counts == null) {
+			return rows.length;
+		}
+		long sum = 0;
+		for (int count : counts) {
+			sum += count;
+		}
+		return sum;
 	}
 
 	/** @return the number of variables (columns). */
@@ -59,7 +93,7 @@ public class Dataset {
 		return names.length;
 	}
 
-	/** @return the number of cases (rows). */
+	/** @return the number of rows; with counts, {@link #getCaseCount()} is the number of cases. */
 	public int size() {
 		return rows.length;
 	}

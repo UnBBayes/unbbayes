@@ -155,7 +155,7 @@
 /* toasts */
 .ub-toasts {
   position: fixed;
-  bottom: 40px;
+  bottom: calc(40px + var(--ub-cookie-bar, 0px));
   left: 50%;
   z-index: 60;
   transform: translateX(-50%);
@@ -179,7 +179,7 @@
 
 /* the account page */
 .account-page {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--ub-cookie-bar, 0px));
   background: var(--ub-canvas);
 }
 
@@ -243,6 +243,10 @@
   margin-top: 8px;
 }
 
+.account-privacy {
+  margin: 0 0 1rem;
+}
+
 /* a guest's banner: a card on the home page, a strip under the editor's top bar */
 .guest-banner {
   display: flex;
@@ -270,6 +274,15 @@
   flex: none;
 }
 
+/* on a line of its own on the start page; in the editor's strip it follows the text, so that the strip stays low (#3863) */
+.guest-banner .guest-terms {
+  display: block;
+}
+
+.guest-terms a {
+  white-space: nowrap;
+}
+
 .editor > .guest-banner {
   grid-area: strip;
   min-height: 32px;
@@ -278,6 +291,15 @@
   padding: 1px 8px 1px 14px;
   border-width: 0 0 1px;
   border-radius: 0;
+}
+
+/* room above and below several lines; one line still fits the 32 px */
+.editor > .guest-banner p {
+  padding: 5px 0;
+}
+
+.editor > .guest-banner .guest-terms {
+  display: inline;
 }
 
 .editor:has(> .guest-banner) {
@@ -299,10 +321,272 @@
   }
 }
 
+.ended-strip .ub-icon:first-child {
+  color: var(--ub-warning);
+}
+
+.ended-strip a.ub-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* keeping the networks from before the sign-in */
+.keep-list {
+  max-height: 40vh;
+  margin: 12px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.keep-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+}
+
+.keep-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.keep-when {
+  flex: none;
+  color: var(--ub-muted);
+}
+
+.keep-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dropped-edits {
+  flex-wrap: wrap;
+}
+
+.dropped-edits > span {
+  flex: 1;
+}
+
+.dropped-edits ul {
+  flex-basis: 100%;
+  max-height: 30vh;
+  margin: 0;
+  padding: 0 0 6px 18px;
+  overflow: auto;
+}
+
 .sign-in-networks {
   display: inline-flex;
   align-items: center;
   color: inherit;
   text-decoration: none;
   margin-right: 16px;
+}
+
+/* somebody else's network (#1349): the button stands in the sentence, which says before it what joining shows */
+.shared-strip .ub-button {
+  margin: 1px 2px;
+}
+
+.link-page {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 20vh 1.5rem 1.5rem;
+  text-align: center;
+}
+
+.link-page h1 {
+  font-size: 1.25rem;
+}
+
+.link-page p {
+  margin: 0 0 1.25rem;
+}
+
+.link-page a.ub-button {
+  text-decoration: none;
+}
+
+/* somebody who may only view (#1349): the chip beside the name, and its text beside what they tried to use */
+.view-only-chip {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 999px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-only-chip:hover {
+  background: var(--ub-hover);
+}
+
+.note-beside {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 16px));
+  padding: 12px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+.note-beside p {
+  margin: 0 0 10px;
+}
+
+.note-beside p:last-child {
+  margin: 0;
+}
+
+.belief-state-button[aria-disabled='true'],
+.evidence-row-button[aria-disabled='true'] {
+  cursor: default;
+}
+
+.panel-view-only {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--ub-muted);
+}
+
+.share-open {
+  flex: none;
+}
+
+.ub-dialog.share-dialog {
+  box-sizing: border-box;
+  width: 520px;
+}
+
+.share-dialog h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.share-dialog h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+}
+
+.share-make {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-once {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--ub-accent);
+  border-radius: 9px;
+}
+
+.share-once p {
+  margin: 0 0 8px;
+}
+
+.share-once > div {
+  display: flex;
+  gap: 8px;
+}
+
+.share-once input {
+  flex: 1;
+  min-width: 0;
+}
+
+.share-rows {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--ub-divider);
+}
+
+.share-rows li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* a long name is cut; its tooltip and a screen reader have the whole of it */
+.share-person {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.share-line {
+  display: block;
+  flex-basis: 100%;
+}
+
+.ub-dialog.share-ask {
+  box-sizing: border-box;
+  width: 400px;
+}
+
+/* on a phone it is a full sheet, with each row's buttons under it */
+@media (max-width: 480px) {
+  .ub-dialog.share-dialog {
+    width: 100vw;
+    min-width: 0;
+    max-width: none;
+    height: 100vh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ub-dialog.share-ask {
+    min-width: 0;
+  }
+
+  .share-rows li > :first-child {
+    flex-basis: 100%;
+  }
+}
+
+/* deleting the account (#3824) */
+.ub-dialog.delete-account {
+  box-sizing: border-box;
+  width: 460px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.delete-account label,
+.delete-account input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.delete-account label {
+  margin-bottom: 6px;
 }

@@ -17,9 +17,10 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 
 /**
- * The bar above the canvas with the tools that have a word (Core 5.0, #2981). When the words don't fit, the ones that
- * may go first lose theirs ({@link WordTool#setLosesWordFirst}); when that isn't enough, all the others do. It goes by
- * the measured width, so it is right in any language and at any text size.
+ * The bar above the canvas with the tools that have a word (Core 5.0, #2981). When the words don't fit, the tools first get
+ * less space around them. Then the ones that may go first lose their words ({@link WordTool#setLosesWordFirst}), and then the
+ * others; the tool that is on keeps its word as long as that one fits. It goes by the measured width, so it is right in any
+ * language and at any text size.
  * <p>
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
  * thread, like every Swing component.
@@ -30,8 +31,8 @@ public class WordToolBar extends PartRow {
 
 	private static final long serialVersionUID = 1L;
 
-	/** Which words show. */
-	private static final int ALL = 0, WITHOUT_THE_FIRST_TO_GO = 1, NONE = 2;
+	/** Which words show. In all but the first there is less space around the tools. */
+	private static final int ALL = 0, ALL_TIGHT = 1, WITHOUT_THE_FIRST_TO_GO = 2, THE_ACTIVE_ONE = 3, NONE = 4;
 	/** The space between two tools, in pixels at 100%. */
 	private static final int BETWEEN = 2;
 
@@ -49,6 +50,7 @@ public class WordToolBar extends PartRow {
 	/** Adds a tool at the end, and returns it. */
 	public WordTool addTool(WordTool tool) {
 		add(tool);
+		tool.addItemListener(e -> revalidate()); // the one that is on may keep its word when the others have none
 		return tool;
 	}
 
@@ -93,11 +95,16 @@ public class WordToolBar extends PartRow {
 	}
 
 	private static boolean withWord(WordTool tool, int words) {
-		return words == ALL || words == WITHOUT_THE_FIRST_TO_GO && !tool.losesWordFirst();
+		return words <= ALL_TIGHT || words == WITHOUT_THE_FIRST_TO_GO && !tool.losesWordFirst()
+				|| words <= THE_ACTIVE_ONE && tool.isSelected();
+	}
+
+	private static int side(int words) {
+		return words == ALL ? WordTool.SIDE : WordTool.SIDE_TIGHT;
 	}
 
 	private static Dimension size(Component c, int words) {
-		return c instanceof WordTool ? ((WordTool) c).size(withWord((WordTool) c, words)) : c.getPreferredSize();
+		return c instanceof WordTool ? ((WordTool) c).size(withWord((WordTool) c, words), side(words)) : c.getPreferredSize();
 	}
 
 	/** Places the tools in a row, with the words there is room for. */
@@ -144,6 +151,7 @@ public class WordToolBar extends PartRow {
 				Dimension size = size(c, words);
 				if (c instanceof WordTool) {
 					((WordTool) c).setWordShown(withWord((WordTool) c, words));
+					((WordTool) c).setSide(side(words));
 				}
 				if (c instanceof Space) {
 					size.width += free;

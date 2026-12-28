@@ -55,10 +55,13 @@ def main(argv):
                     f.write("Expected: **%s** = %s (tolerance %s)\n\n" % (e["what"], e["value"], e["tol"]))
                 f.write("- [ ] tool called   - [ ] number quoted\n\n")
         f.write("## Afterwards\n\n"
-                "Tell the agent the file is saved. It writes `results/desktop-<name>.jsonl` and the before/after table on "
-                "#1496. Claude Desktop 18.35 does not log tool calls: `~/Library/Logs/Claude/mcp-server-UnBBayes.log` holds "
-                "only the handshake (`initialize`, `tools/list`, `resources/list`), so the tool names in the sheet are "
-                "the only record. Please write them down.\n")
+                "Tell the agent the file is saved, and where the call log is. It writes `results/desktop-<name>.jsonl` and the "
+                "before/after table on #1496.\n\n"
+                "**The call log (MCP 1.4.0 or later):** Claude Desktop keeps no record of tool calls, but UnBBayes can (#1981). "
+                "Before the first prompt, give a new file under Settings > Extensions > UnBBayes > *Call log file*, such as "
+                "`~/Documents/unbbayes-calls.jsonl`. Afterwards, `desktop_to_jsonl.py ... --call-log FILE` compares the tool "
+                "names in the sheet with it and names the prompts to look at. Without the log, the tool names in the sheet are "
+                "the only record. Please write them down either way, in the order Claude called them.\n")
 
 
 if __name__ == "__main__":

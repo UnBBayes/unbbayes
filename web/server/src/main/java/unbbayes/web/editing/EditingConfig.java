@@ -25,16 +25,18 @@ public class EditingConfig implements WebSocketConfigurer {
 		this.allowedOrigins = allowedOrigins;
 	}
 
+	/** The characters Tomcat keeps room for in every connection, from its start to its end, used or not. */
+	private static final int CONNECTION_BUFFER = 8 * 1024;
+
 	/**
-	 * The largest message a client may send, in characters ({@code unbbayes.web.ws-max-message-size},
-	 * 1 MB by default; Tomcat's own default is 8 KB, too small for a batch or a node with a long
-	 * description). A larger message closes the connection with code 1009.
+	 * A small buffer for each connection. A longer message comes in pieces, which {@link EditingHandler} puts together up
+	 * to {@code unbbayes.web.ws-max-message-size}.
+	 * So a connection costs little memory, whatever the longest message may be (#3592).
 	 */
 	@Bean
-	public ServletServerContainerFactoryBean webSocketContainer(
-			@Value("${unbbayes.web.ws-max-message-size:1048576}") int maxMessageSize) {
+	public ServletServerContainerFactoryBean webSocketContainer() {
 		ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
-		container.setMaxTextMessageBufferSize(maxMessageSize);
+		container.setMaxTextMessageBufferSize(CONNECTION_BUFFER);
 		return container;
 	}
 

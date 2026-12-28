@@ -85,6 +85,28 @@ def test_a2_a_variable_on_its_own_instances_is_not_stated():
     assert a.status == "not stated: on its own instances (A2)"
 
 
+def test_a_variable_listed_as_its_own_direct_parent_is_no_arc_and_one_through_an_input_node_is():
+    """#3040: UnBBayes skips a resident node that is listed as its own parent. An earlier step of it is a real parent."""
+    b = Builder()
+    b.ov("F", "z", "Zone")
+    b.ov("F", "t", "TimeStep")
+    b.ov("F", "tPrev", "TimeStep")
+    b.res("X", "F", ["z", "t"], "cat", parents=["X", "iX"], decl="X = hi if X = hi")
+    b.inp("iX", "X", "F", ["z", "tPrev"])
+    b.ov("G", "y", "Zone")
+    b.res("Alone", "G", ["y"], "bool", parents=["Alone"], decl="true = 1")
+    b.res("Y", "G", ["y"], "cat")
+    b.ctx("G", ("Alone", "y"))
+    c = run(b)
+    assert [(a.label, a.status) for a in c.counted] == [
+        ("X(z, t) <- X(z, tPrev)", "not stated: on its own instances (A2)")
+    ]
+    assert c.own_parents == ["Alone", "X"] and len(c.arcs) == c.not_stated == 1
+    assert "listed as its own direct parent, which UnBBayes skips: Alone, X\n" in cv.report(c)
+    assert ("Y", "Alone", "gate") in c.gates  # it has no parents, so it can be one
+    assert "its own direct parent" not in cv.report(run(base()))
+
+
 def test_a3_one_step_forwards_is_stated_by_value_and_direct():
     b = base()
     b.res("P", "F", ["b"], "cat")
@@ -284,7 +306,7 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "mebn"
 FIVE = {
     # file: variables direct/linked of N, arcs counted, left out, stated direct/linked, loosely, not stated, gates, no gate, beyond two
     "VehicleIdentification/VehicleIdentification": (8, 10, 10, 8, 0, 4, 6, 0, 2, 0, 0, 0),
-    "StarTrek/StarTrek": (10, 17, 17, 25, 0, 9, 20, 7, 5, 7, 6, 1),
+    "StarTrek/StarTrek": (10, 17, 17, 24, 0, 9, 20, 7, 4, 7, 6, 1),
     "LahoreBombing/LahoreBombing39": (4, 6, 18, 29, 0, 0, 0, 0, 29, 0, 0, 0),
     "PROGNOS/prognos-v02": (13, 16, 18, 18, 0, 10, 11, 1, 7, 0, 0, 0),
     "CGU/FraudInPublicProcurement-v04": (18, 23, 24, 17, 1, 5, 11, 1, 6, 0, 0, 2),

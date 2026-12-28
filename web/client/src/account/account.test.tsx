@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
+import { UNSENT_KEPT_MS } from '../protocol/unsent';
+import { keepAs } from '../test/unsent';
 import { TopBar } from '../shell/Shell';
 import { readOutcome, returnTo, waysIn, type Account, type Outcome } from './account';
 import { AccountControl, initials, shortName } from './AccountControl';
@@ -35,6 +37,9 @@ function server(account: Account, answer: (method: string, path: string, body: s
     }
     if (path.startsWith('/api/networks')) {
       return Response.json([]);
+    }
+    if (path === '/api/account/claimable') {
+      return Response.json({ guest: [], owned: [] });
     }
     state.calls.push(`${init?.method} ${path} ${init?.body ?? ''}`.trim());
     return answer(init?.method ?? 'GET', path, init?.body as string | undefined);
@@ -97,7 +102,7 @@ describe('with sign-in off', () => {
     await act(async () => undefined);
     expect(asked).toEqual(['/api/info']);
     expect(container.innerHTML).toBe(before);
-    expect(container.querySelector('.sign-in-open, .account-chip, .ub-toasts, [role="dialog"]')).toBeNull();
+    expect(container.querySelector('.sign-in-open, .account-chip, .ub-toast, [role="dialog"]')).toBeNull();
   });
 
   it('answers /account with the start page', async () => {
@@ -122,7 +127,7 @@ describe('the sign-in dialog', () => {
     expect(document.activeElement).toBe(buttons[0]);
     const form = buttons[0]!.closest('form')!;
     expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['post', '/auth/login/google']);
-    expect(within(dialog).getByText(/No e-mail, no password/)).toBeTruthy();
+    expect(within(dialog).getByText(/No e‑mail, no password/)).toBeTruthy();
     const privacy = within(dialog).getByRole('link', { name: /Privacy notice/ });
     expect(privacy.getAttribute('href')).toBe(messagesFor('en').privacyUrl);
     expect(privacy.getAttribute('target')).toBe('_blank');
@@ -340,6 +345,16 @@ describe('the account page', () => {
     expect(within(dialog).getByRole('button', { name: 'Not now' })).toBeTruthy();
   });
 
+  it('deletes unsent edits that are too old when the page starts, with nobody signed in (#3075)', () => {
+    const op = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
+    keepAs('ana', 'n1', [op], Date.now() - UNSENT_KEPT_MS);
+    const page = keepAs('ana', 'n2', [op]);
+    const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
+    render(<AccountProvider messages={messagesFor('en')} fetcher={fetcher}><p>page</p></AccountProvider>);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual([`unbbayes.unsent.ana.n2.${page}`]);
+    localStorage.clear();
+  });
+
   it('says when the session has ended elsewhere', async () => {
     const { state, fetcher } = server(BOTH, () => {
       state.account = GUEST;
@@ -349,6 +364,18 @@ describe('the account page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink GitHub' }));
     expect((await screen.findByRole('dialog')).textContent).toContain("You've been signed out.");
     expect(await screen.findByText('Sign in to see your account.')).toBeTruthy();
+  });
+
+  it.each([
+    ['en', 'Sessions', 'API tokens', "after signing out. API tokens still work too: check your API tokens and revoke any you don't recognise."],
+    ['pt', 'Sessões', 'tokens de API', 'depois de sair. Os tokens de API também continuam funcionando: confira seus tokens de API e revogue os que não reconhece.'],
+  ] as const)('says before the button that API tokens outlive signing out everywhere (%s, #3335)', async (locale, title, link, words) => {
+    page(server(ANA).fetcher, vi.fn(), locale);
+    const section = within(await screen.findByRole('region', { name: title }));
+    const tokens = section.getByRole('link', { name: link });
+    expect(tokens.getAttribute('href')).toBe('/account/tokens');
+    expect(tokens.closest('p')!.textContent).toContain(words);
+    expect(tokens.compareDocumentPosition(section.getByRole('button')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('signs out everywhere, after pointing at the sign-in methods', async () => {

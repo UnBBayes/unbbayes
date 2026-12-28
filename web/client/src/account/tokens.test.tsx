@@ -29,6 +29,9 @@ function open(tokens: ApiToken[], account: Account = ANA, locale: Locale = 'en')
     if (path === '/api/account') {
       return Response.json(account);
     }
+    if (path === '/api/account/claimable') {
+      return Response.json({ guest: [], owned: [] }); // nothing from before the sign-in (#1348)
+    }
     if (method === 'GET') {
       return Response.json(state.tokens);
     }

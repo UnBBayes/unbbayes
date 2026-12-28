@@ -224,9 +224,9 @@ whether its committee is suspicious.
 ### Connect
 
 Click the gear button of the tool bar, **Open MEBN Options**. In the **Knowledge Base** tab, select
-**Triplestore Reasoner**. Under
-Connection Configuration, enter the **Database URL** `http://localhost:7200/` and the **Repository Name**
-`procurement`, and click **Connect**. A message says "Connection sucessfull." and the status turns to a green ON.
+**Triplestore Reasoner**. Under it, enter the **Database URL** `http://localhost:7200/` and the **Repository name**
+`procurement`, and click **Connect**. A message says that you are connected, and so does the status beside the
+button.
 Click **Confirm**.
 
 ![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with Database URL http://localhost:7200/, Repository Name procurement, a Connect button and a green ON status](../assets/tutorials/prowl2-rl/light/03-knowledge-base.png#only-light)
@@ -337,13 +337,16 @@ loads the same scene file and checks both numbers, and compares them with a hand
 
 ## Known issues
 
+- **Some conditions can't be saved in a PR-OWL 2 format yet:** ∀, ∃, a comparison with true, false or absurd, and, except in the text
+  mode, a comparison with an entity. The save stops, a message names the condition, and your old files stay as they were. Save as
+  UnBBayes' own `.ubf` instead: it keeps them from MEBN 1.24.0 on ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
+- **A question can stop at a condition.** The PR-OWL 2 knowledge base checks a yes-or-no node, a comparison with `=` between a
+  variable, a state or an entity and one other variable or node, and ¬ in front of these. The Triplestore Reasoner also checks ∧ and
+  ∨ between them. With any other condition, such as one with →, ∀ or ∃, the question stops, and a message names the condition and its
+  MFrag ([#3583](https://github.com/UnBBayes/unbbayes/issues/3583)). Instead of *A* ∧ *B*, you can use two context nodes, *A* and *B*.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,
   knowledge base and tabs keep their English names; in the dark theme, the reasoner's parameters in MEBN
   Options are on a white panel.
-- [#573](https://github.com/UnBBayes/unbbayes/issues/573): in the dark theme, some MEBN text is hard to read
-  (the Description box, the argument labels of the Query dialog).
-- [#557](https://github.com/UnBBayes/unbbayes/issues/557): the SSBN algorithm prints a long trace on standard
-  output (in the terminal you started UnBBayes from).
 - The MEBN buttons have icons and no text; hover over a button to see its name.
 
 ## Next steps

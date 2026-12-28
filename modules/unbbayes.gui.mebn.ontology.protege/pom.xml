@@ -6,7 +6,7 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.16-SNAPSHOT</version>
+	<version>1.2.17-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -15,9 +15,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
@@ -82,7 +81,7 @@
 		<!-- The released core this PR-OWL 2 release is pinned to (versioning.md section 8, #1504), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.53.0</unbbayes.core.release>
 		<!-- Felix 2.0 (embedded Protégé 4.1) needs these on Java 9+, as the core jar's manifest gives them to
 			users (Add-Opens, issue #585). Surefire passes argLine to the forked test JVM. -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
@@ -128,7 +127,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.24.0-SNAPSHOT</version>
+				<version>1.27.0-SNAPSHOT</version>
 			</dependency>
 			
 			<dependency>
@@ -324,14 +323,6 @@
 			    <version>3.1.0.1620</version>
 			</dependency>
 			
-			<!-- Protege 4.1 depends on log4j. Usually, there is no need to load log4j if we do not want to use it in the top application (log4j was designed in that way), but
-			     because Protege 4.1 loads log4j using OSGI and OSGI seems to (literally) stop loading classes when it cannot find a dependency (i.e. log4j), it destroys one of the major
-			     advantages of log4j (i.e. the option to disable it just by not loading its jar) -->
-			<dependency>
-			    <groupId>log4j</groupId>
-			    <artifactId>log4j</artifactId>
-			    <version>1.2.16</version>
-			</dependency>
 			 
 			 <!-- Protege's JAXB to correctly parse XML files -->
 			 <dependency>
@@ -368,9 +359,9 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
-			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.53.0-SNAPSHOT</version>
+			<!-- test scope only, from the reactor's core, because the pages that it checks are this checkout's.
+			     The release profile excludes exactly this artifact. -->
+			<version>4.55.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -405,7 +396,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -432,12 +423,6 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Protégé Based Ontology Editor, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 	<scm>
 		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
@@ -448,7 +433,7 @@
 	<!--
 		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
 		PR-OWL 2 (Protégé) release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
-		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
+		core (unbbayes.core.release above, from Maven Central). Run: mvn -Prelease verify.
 	-->
 	<profiles>
 		<profile>

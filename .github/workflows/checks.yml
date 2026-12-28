@@ -8,8 +8,8 @@
 # - doc-links: relative links and anchors in changed Markdown files resolve, and when the
 #   PR touches the docs site, `mkdocs build --strict` passes;
 # - release-kit: every changed REVIEW*.md file accounts for the whole release kit.
-# - version-steps: each next version in tools/release/versions.txt is the released one or one
-#   versioning.md section 4 step from it (#2073).
+# - release-checks: each next version in tools/release/versions.txt is the released one or one
+#   versioning.md section 4 step from it (#2073); a PR edits no released RELEASE.txt section (#2444).
 #
 # The scripts are in tools/checks/ (tests: python3 -m unittest discover tools/checks) and the
 # one allow-list is tools/checks/allowlist.toml. CONTRIBUTING.md, "Fast PR checks", says how to
@@ -57,10 +57,32 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-        with:
+        id: code
+        timeout-minutes: 2
+        continue-on-error: true
+        with: &code
           persist-credentials: false
           # The merge commit and its first parent (the base): enough for the PR's diff.
           fetch-depth: 2
+      # The second try, when the first one stood still for 2 minutes or failed (#4098). GitHub's fetches sometimes stand still for 16 to 21 minutes;
+      # a healthy one takes 13 s, the slowest of 1,477 took 54 s. The folder is emptied first. The second try has no continue-on-error: if it fails, the job fails.
+      - &clear-the-folder
+        name: Second try of the checkout, first clear the folder
+        if: steps.code.outcome == 'failure'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "::warning title=Second try of the checkout::The first one stood still for 2 minutes or failed (#4098)."
+          # What is left of the first try. Only on GitHub's machines: on our own Mac other programs use git too.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM git.exe || true; else pkill -9 -x 'git|git-remote-http.*' || true; fi
+          fi
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+      - name: Second try of the checkout
+        if: steps.code.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with: *code
 
       # Every step below has `!cancelled()`: without it a failed step would skip the ones after it, and one
       # failure would hide another. The job still fails when any step fails.
@@ -82,6 +104,9 @@ jobs:
           python3 tools/checks/security_manager.py || status=1
           # every plug-in that ships says which core it needs, so Core 5.0 can refuse the 4.x ones (#3167)
           python3 tools/checks/plugin_imports.py || status=1
+          # no module can get log4j 1.x again: end of life, with open CVEs (#1382)
+          python3 tools/checks/log4j1.py || status=1
+          python3 tools/checks/plugin_pages.py $CHECK_MODE || status=1
           python3 -m unittest discover tools/checks || status=1
           python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1
           # the gallery's unit tests: catalogue, download records and pages (#1798); no network, no Java
@@ -115,42 +140,38 @@ jobs:
           NO_MKDOCS_2_WARNING: '1'
         run: mkdocs build --strict --site-dir site
 
+      - name: plugin-list
+        # The published list of plug-ins says what the published ZIPs say (#4065). Only a pull request that changes it
+        # reads them.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git diff --quiet HEAD^1 HEAD -- plugin-pages/published.json || python3 tools/release/plugin_list.py check
+
       - name: release-kit
         id: release-kit
         if: ${{ !cancelled() }}
         run: python3 tools/checks/release_kit.py $CHECK_MODE
 
       # versions.txt against the last releases (#2073): each next version is the released one or one versioning.md
-      # §4 step from it, where "released" is versions.txt at the last core tag v<x.y.z> and any final pom version at
-      # a final tag since (Learning released on its own, the plug-ins team's tags) or on a cut release/* branch, tagged
-      # or not (#2849). Tags and branches come at depth 1: the check reads their files and dates, never their history.
-      - name: version-steps
-        id: version-steps
+      # §4 step from it. On a pull request also: it edits no RELEASE.txt section that a release tag since v4.49.0 shipped or
+      # that a cut release/* branch has (#2444), and the issues that its new release-note fragments name exist (#2797).
+      # In a pull request into a release branch the checks are those of main's newest commit, not the branch's old copy
+      # (#3279), with this job's read-only token and no secrets. release_checks.py fetches what they read, at depth 1.
+      - name: release-checks
+        id: release-checks
         if: ${{ !cancelled() }}
-        run: |
-          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*' \
-            '+refs/heads/release/*:refs/remotes/origin/release/*'
-          python3 tools/release/check_version_steps.py
-          # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
-          python3 tools/release/check_latest.py --flags
-          python3 -m unittest discover tools/release -p 'test_check_latest.py'
-
-      # A pull request must not edit a RELEASE.txt section that a release tag since v4.49.0 shipped, or that a cut
-      # release/* branch already has (#2444; it would have failed #2404 and #2406). Reads the tags and the release
-      # branches at depth 1, and each product release's assets with gh. Only on pull requests.
-      - name: frozen-notes
-        id: frozen-notes
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ github.base_ref }}
+          TARGET: ${{ github.event.merge_group.base_ref || github.base_ref || github.ref }}
+          PR_BASE: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
         run: |
-          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
-          git fetch --quiet --no-tags --depth=1 origin '+refs/heads/release/*:refs/remotes/origin/release/*' || true
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr --base HEAD^1 \
-            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
-          # the issues that the pull request's new release-note fragments name exist (#2797); GitHub out of reach only warns
-          python3 tools/release/fragments.py check --base HEAD^1 --repo "$GITHUB_REPOSITORY"
+          status=0
+          python3 tools/release/release_checks.py pull-request --target "$TARGET" --repo "$GITHUB_REPOSITORY" $PR_BASE || status=1
+          # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
+          python3 tools/release/check_latest.py --flags || status=1
+          python3 -m unittest discover tools/release -p 'test_check_latest.py' || status=1
+          exit "$status"
 
       # The Python package's lint, inside this required check (#2839). python.yml does not start in the merge queue and
       # none of its jobs is required, so a pull request with a failed `lint` merged (#2821) and main's Python run was
@@ -180,7 +201,7 @@ jobs:
           DOC_LINKS: ${{ steps.doc-links.outcome }}
           MKDOCS: ${{ steps.mkdocs.outcome }}
           RELEASE_KIT: ${{ steps.release-kit.outcome }}
-          VERSION_STEPS: ${{ steps.version-steps.outcome }}
+          RELEASE_CHECKS: ${{ steps.release-checks.outcome }}
           PYTHON_LINT: ${{ steps.python-lint.outcome }}
         run: |
           {
@@ -190,6 +211,6 @@ jobs:
             echo "| private-paths | $PRIVATE_PATHS |"
             echo "| doc-links | $DOC_LINKS (docs site build: $MKDOCS) |"
             echo "| release-kit | $RELEASE_KIT |"
-            echo "| version-steps | $VERSION_STEPS |"
+            echo "| release-checks | $RELEASE_CHECKS |"
             echo "| python-lint | $PYTHON_LINT |"
           } >> "$GITHUB_STEP_SUMMARY"

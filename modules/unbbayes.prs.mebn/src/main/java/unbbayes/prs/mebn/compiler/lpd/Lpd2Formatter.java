@@ -59,6 +59,70 @@ public final class Lpd2Formatter {
 		return out.toString();
 	}
 
+	/**
+	 * Formats a script and keeps its comments (#3164). A comment after something on its line stays after it; one on a line of its own
+	 * comes before the line of what follows it.
+	 *
+	 * @param script an LPD 2 script without syntax errors
+	 * @return the formatted text
+	 * @throws IllegalArgumentException if the script has syntax errors
+	 */
+	public static String format(String script) {
+		Lpd2Parser.Result parsed = Lpd2Parser.parse(script);
+		if (parsed.getScript() == null) {
+			throw new IllegalArgumentException(parsed.getErrors().get(0).getMessage());
+		}
+		String text = format(parsed.getScript());
+		List<int[]> comments = Lpd2Parser.comments(script);
+		if (comments.isEmpty()) {
+			return text;
+		}
+		List<int[]> words = Lpd2Parser.words(script);
+		List<int[]> newWords = Lpd2Parser.words(text);
+		if (words.size() != newWords.size()) {
+			throw new IllegalStateException("The formatted script has other words:\n" + text);
+		}
+		String[] lines = text.split("\n");
+		StringBuilder[] before = new StringBuilder[lines.length + 1];
+		StringBuilder[] after = new StringBuilder[lines.length + 1];
+		for (int i = 0; i < before.length; i++) {
+			before[i] = new StringBuilder();
+			after[i] = new StringBuilder();
+		}
+		int[] lineOfWord = new int[newWords.size() + 1];
+		lineOfWord[newWords.size()] = lines.length; // what comes after the last word
+		int line = 0;
+		int at = 0;
+		for (int i = 0; i < newWords.size(); i++) {
+			for (; at < newWords.get(i)[0]; at++) {
+				line += text.charAt(at) == '\n' ? 1 : 0;
+			}
+			lineOfWord[i] = line;
+		}
+		for (int[] comment : comments) {
+			int word = 0; // the first one after the comment
+			while (word < words.size() && words.get(word)[0] < comment[0]) {
+				word++;
+			}
+			String own = script.substring(comment[0], comment[1]).trim();
+			int start = comment[0];
+			while (start > 0 && script.charAt(start - 1) != '\n' && script.charAt(start - 1) != '\r') {
+				start--;
+			}
+			if (word > 0 && !script.substring(start, comment[0]).trim().isEmpty()) {
+				after[lineOfWord[word - 1]].append(' ').append(own);
+			} else {
+				String next = lineOfWord[word] < lines.length ? lines[lineOfWord[word]] : "";
+				before[lineOfWord[word]].append(next, 0, next.length() - next.trim().length()).append(own).append('\n');
+			}
+		}
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < lines.length; i++) {
+			out.append(before[i]).append(lines[i]).append(after[i]).append('\n');
+		}
+		return out.append(before[lines.length]).toString();
+	}
+
 	static void write(StringBuilder out, Node node) {
 		new Lpd2Formatter(out).node(node);
 	}

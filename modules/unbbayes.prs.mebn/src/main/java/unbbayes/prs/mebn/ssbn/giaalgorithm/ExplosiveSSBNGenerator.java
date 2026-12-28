@@ -17,6 +17,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
 import unbbayes.prs.mebn.ssbn.ContextNodeEvaluator;
 import unbbayes.prs.mebn.ssbn.MFragInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
@@ -90,6 +91,7 @@ public class ExplosiveSSBNGenerator extends AbstractSSBNGenerator  {
 	MEBNException, InvalidParentException {
 
 
+		NumberNotAnsweredException.check(query.getMebn());
 		ssbnNodeList = new SSBNNodeList(); 
 		ssbnNodesMap = new TreeMap<String, SSBNNode>(); 
 		warningList = new ArrayList<SSBNWarning>(); 
@@ -166,6 +168,9 @@ public class ExplosiveSSBNGenerator extends AbstractSSBNGenerator  {
 		if(currentNode.getEvaluationState() == EvaluationSSBNNodeState.EVALUATED_COMPLETE){
 			return; 
 		}
+
+		unbbayes.prs.mebn.ssbn.LinkCase.refuse(currentNode.getUniqueName(), currentNode.getResident().getMFrag(),
+				new java.util.ArrayList<OVInstance>(currentNode.getArguments()), getKnowledgeBase()); // #4173
 
 		if(currentNode.getEvaluationState() == EvaluationSSBNNodeState.NOT_EVALUATED){
 

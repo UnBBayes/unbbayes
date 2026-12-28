@@ -83,8 +83,8 @@ public interface Transport {
 
 	/**
 	 * Sends a request whose answer may be streamed as server-sent events (issue #723). If the
-	 * answer is {@code text/event-stream} and not an error, its lines go to {@code lines} as they
-	 * arrive and the response's body is null. Otherwise, the body is read whole, as by
+	 * answer is {@code text/event-stream}, or Ollama's {@code application/x-ndjson} (#3154), and
+	 * not an error, its lines go to {@code lines} as they arrive and the response's body is null. Otherwise, the body is read whole, as by
 	 * {@link #send}. This default does not stream: it calls {@link #send}, so test transports
 	 * that only implement {@code send} keep working.
 	 */
@@ -228,7 +228,7 @@ public interface Transport {
 				connection.setConnectTimeout(timeoutMs);
 				connection.setReadTimeout(timeoutMs);
 				connection.setRequestProperty("Accept", lines == null ? "application/json"
-						: "application/json, text/event-stream");
+						: "application/json, application/x-ndjson, text/event-stream");
 				for (Map.Entry<String, String> header : headers.entrySet()) {
 					connection.setRequestProperty(header.getKey(), header.getValue());
 				}
@@ -258,7 +258,8 @@ public interface Transport {
 					throw new IOException("error " + status + " (redirected to " + to.getPath() + ")");
 				}
 				String type = connection.getContentType();
-				if (lines != null && status < 400 && type != null && type.startsWith("text/event-stream")) {
+				if (lines != null && status < 400 && type != null
+						&& (type.startsWith("text/event-stream") || type.startsWith("application/x-ndjson"))) {
 					// the read time limit applies between lines, so a long answer is not cut off
 					BufferedReader reader = new BufferedReader(
 							new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));

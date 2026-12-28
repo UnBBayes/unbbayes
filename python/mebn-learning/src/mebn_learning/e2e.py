@@ -33,19 +33,22 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TextIO
 
-from . import __version__, bridge, mtheory
+from . import __version__, bridge, estimate, mtheory
 from .core import PRIOR_BDEU1
+from .jobs import ProcessEndedError
 from .progress import (
     BAD_INPUT,
     CANNOT_CONTINUE,
     CANNOT_WRITE,
     JAVA_NOT_FOUND,
     JAVA_SIDE_MISSING,
+    OVER_LIMIT,
     STEP_FAILED,
     UNEXPECTED,
     Cancelled,
     Progress,
     cancellable,
+    run_program,
 )
 from .steps import CannotContinueError, Steps, is_new, sha256_file
 
@@ -68,6 +71,7 @@ OUTPUTS = {
     "record": ["mapping.json", "queries.json", "run.json"],
     "compare": ["report.json", "report.md"],
 }
+JAVA_STEPS = ("sample", "export", "compare")
 
 EXIT_OK, EXIT_UNEXPECTED, EXIT_INPUT, EXIT_WRITE, EXIT_STEP = 0, 1, 2, 3, 4
 EXIT_CANCELLED = 130  # what a shell reports for Ctrl+C
@@ -78,6 +82,8 @@ JavaRunner = Callable[[str, list[str], str, Path], int]
 
 class InputError(ValueError):
     """An input is missing or unreadable, or the output folder is not empty (exit 2)."""
+
+    reason = BAD_INPUT
 
 
 class StepError(RuntimeError):
@@ -186,15 +192,15 @@ def copy_original(mtheory_file: Path, out: Path) -> Path:
 def java_runner(classpath: str | None = None, java: str | None = None) -> JavaRunner:
     """Runs a main class of the Java side as ``export`` does (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge
     jar), with its stdout and stderr in the step's log file."""
-    # fail now, before any step, if there is no Java side; Java first, as the bridge jar is of no use without it
+    # fail now, before any step, if there is no Java side or an old one; Java first, as the bridge jar is of no use without it
     mtheory.check_java(java)
-    mtheory.java_command([], classpath, java)
+    mtheory.check_java_side(classpath, java)
 
     def run(step: str, args: list[str], main_class: str, log: Path) -> int:
         cmd = mtheory.java_command(args, classpath, java, main_class=main_class)
         log.parent.mkdir(parents=True, exist_ok=True)
         with open(log, "w", encoding="utf-8") as fh:
-            return subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, check=False).returncode
+            return run_program(cmd, stdout=fh, stderr=subprocess.STDOUT).returncode
 
     return run
 
@@ -465,26 +471,35 @@ def run(
     continues the run that stopped in ``out``; with nothing there it starts from the beginning.
     """
     progress = Progress(events)
+
+    def cycle() -> str:
+        _cycle(
+            Path(mtheory_file),
+            Path(population),
+            seed,
+            Path(out),
+            classpath,
+            java,
+            options,
+            queries_off,
+            max_queries,
+            max_cells,
+            timeout_ms,
+            runner,
+            Steps(progress, OUTPUTS, java=JAVA_STEPS),
+            go_on,
+        )
+        return summary(Path(out))
+
+    return guarded(progress, cycle)
+
+
+def guarded(progress: Progress, work: Callable[[], str]) -> int:
+    """Do ``work`` and print the line it returns. An error becomes a message, an exit code and the last event."""
     code, reason = EXIT_UNEXPECTED, UNEXPECTED
     try:
         with cancellable():
-            _cycle(
-                Path(mtheory_file),
-                Path(population),
-                seed,
-                Path(out),
-                classpath,
-                java,
-                options,
-                queries_off,
-                max_queries,
-                max_cells,
-                timeout_ms,
-                runner,
-                Steps(progress, OUTPUTS),
-                go_on,
-            )
-            line = summary(Path(out))
+            line = work()
     except Cancelled:
         print("mebn-learning: cancelled", file=sys.stderr)
         progress.cancelled()
@@ -492,15 +507,17 @@ def run(
     except _CompareError as e:  # compare has printed its message
         code, reason = e.code, BAD_INPUT if e.code == EXIT_INPUT else CANNOT_WRITE
     except InputError as e:
-        code, reason = _say(EXIT_INPUT, e), BAD_INPUT
+        code, reason = _say(EXIT_INPUT, e), e.reason
     except CannotContinueError as e:
         code, reason = _say(EXIT_INPUT, e), CANNOT_CONTINUE
     except mtheory.JavaNotFoundError as e:
         code, reason = _say(EXIT_INPUT, e), JAVA_NOT_FOUND
     except (mtheory.JavaSideError, bridge.BridgeError) as e:
         code, reason = _say(EXIT_INPUT, e), JAVA_SIDE_MISSING
-    except StepError as e:
+    except (StepError, ProcessEndedError) as e:
         code, reason = _say(EXIT_STEP, e), STEP_FAILED
+    except estimate.NotAgreedError:
+        code, reason = estimate.EXIT_ASK, OVER_LIMIT
     except OSError as e:
         code, reason = _say(EXIT_WRITE, f"cannot read or write a file of the run: {e}"), CANNOT_WRITE
     except BaseException:

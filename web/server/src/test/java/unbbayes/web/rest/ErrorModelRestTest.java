@@ -22,7 +22,7 @@ import org.springframework.http.ResponseEntity;
  * {@code Retry-After} and the same number in {@code details.retryAfterSeconds}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-		properties = "unbbayes.web.limits.create-per-minute=1")
+		properties = { "unbbayes.web.limits.create-per-minute=1", "unbbayes.web.limits.address.create-burst=1" })
 class ErrorModelRestTest {
 
 	@Autowired

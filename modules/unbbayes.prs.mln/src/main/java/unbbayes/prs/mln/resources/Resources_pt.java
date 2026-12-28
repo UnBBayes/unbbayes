@@ -20,6 +20,10 @@ public class Resources_pt extends ListResourceBundle {
 				+ " não foi possível ler as configurações dele:\n{0}\n\n"
 				+ "Coloque o endereço do servidor (jdbc), o usuário e a senha em\n{1}" },
 		{ "dbConnectionErrorTitle", "MLN: sem banco de dados" },
+		{ "inferErrorTitle", "MLN: a inferência parou" },
+		{ "inferError", "O Tuffy encontrou um erro, então não há resposta:\n\n{0}\n\n"
+				+ "Corrija-o e clique em Inferir de novo." },
+		{ "inferPartFailed", "Uma parte da inferência falhou: {0}" },
 		{ "dbConnectionError", "Inferir executa o Tuffy, que precisa de um servidor de banco de dados PostgreSQL.\n"
 				+ "Não foi possível conectar a {0} como usuário {1}:\n{2}\n\n"
 				+ "Inicie um servidor PostgreSQL ou altere as configurações em\n{3}" },
@@ -35,6 +39,7 @@ public class Resources_pt extends ListResourceBundle {
 		{ "value", "Valor" },
 		{ "inferenceType", "Tipo de inferência: " },
 		{ "operationError", "Erro na operação" },
+		{ "parametersMissing", "Não foi possível ler o arquivo dos parâmetros, então a aba Parâmetros está vazia:\n{0}" },
 		{ "apply", "Aplicar" },
 		{ "save", "Salvar" },
 		{ "load", "Abrir" },

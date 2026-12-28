@@ -28,7 +28,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core stays at 1.8; only this module needs 17 (records). See open question 6 in #138. -->
 		<maven.compiler.release>17</maven.compiler.release>
-		<unbbayes.version>4.53.0-SNAPSHOT</unbbayes.version>
+		<unbbayes.version>4.55.0-SNAPSHOT</unbbayes.version>
 	</properties>
 
 	<repositories>
@@ -95,6 +95,12 @@
 							<!-- file names as copied by maven-dependency-plugin (jpf-1.5-SNAPSHOT.jar, not a timestamp) -->
 							<useUniqueVersions>false</useUniqueVersions>
 						</manifest>
+						<manifestEntries>
+							<!-- added to the libraries: the UnBBayes Learning plug-in, if it is there (#1008). The downloads
+							     carry it (tools/release/mcp/add-learning.sh). Java skips a file that is missing, and the
+							     server then has no learning tools. -->
+							<Class-Path>lib/unbbayes.learning.jar</Class-Path>
+						</manifestEntries>
 					</archive>
 				</configuration>
 			</plugin>

@@ -25,6 +25,8 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
     tools/release/set_versions.py tools/release/versions.txt --check-poms   # each pom has its versions.txt number (#2874)
+    tools/release/set_versions.py tools/release/versions.txt --check-core-version --target release/4.54.0
+        # on a release: the core that modules are built with, <unbbayes.core.version>, is this tree's core (#4169)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
         # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
@@ -354,6 +356,37 @@ def pom_version_mismatches(root, versions):
     return found
 
 
+#: the core that a module is built with, where a pom writes the number; the ``release`` profile names another property here
+_BUILD_CORE = re.compile(r"<unbbayes\.core\.version>\s*([^<\s$]+)\s*</unbbayes\.core\.version>")
+
+
+def ships_core(target):
+    """True when ``target`` is a release branch or tag of the core, a release candidate's too: ``release/5.0.0``,
+    ``refs/tags/v5.0.0-rc1``. ``is_core_release`` leaves out the candidates, which freeze no notes."""
+    return re.fullmatch(r"(?:refs/heads/)?release/\d[^/]*|(?:refs/tags/)?v\d[^/]*", target or "") is not None
+
+
+def core_version_problems(root, target):
+    """Return ``(pom, version, core)`` for every pom that is built with the wrong core on the release ``target`` (#4169):
+    ``version`` is its ``unbbayes.core.version``, ``core`` the version in the root pom.
+
+    - **A release of the core:** every module names this tree's core. In release/4.54.0 (#4168) three still said
+      4.54.0-SNAPSHOT and one 4.53.0. Maven doesn't notice, because the ``release`` profile replaces the property.
+    - **Any other release:** a module may also name another core with a final number, as a plug-in made for an older core
+      does. This tree's core may be a SNAPSHOT there: the branch is cut from main, and the plug-in's ZIP is built with
+      the ``release`` profile. A SNAPSHOT of another core is a leftover.
+
+    The poms are found by the property, so a new module is checked too."""
+    core = _project(_read(Path(root) / "pom.xml"))[1]
+    found = []
+    for pom in _files(root, "pom.xml"):
+        for version in _BUILD_CORE.findall(re.sub(r"<!--.*?-->", "", _read(pom), flags=re.S)):
+            final = re.fullmatch(r"\d+(?:\.\d+)*", version) is not None
+            if version != core and (ships_core(target) or not final):
+                found.append((pom.relative_to(root).as_posix(), version, core))
+    return found
+
+
 # ---------------------------------------------------------------- released sections stay frozen (#1556)
 
 #: today's known edits under released headers, one ``path version reason`` per line; each line goes
@@ -591,7 +624,7 @@ def _notes_for(root, folder):
         folder = folder.parent
 
 
-def missing_notes_sections(root, versions, shipped, release=False, skipped=None):
+def missing_notes_sections(root, versions, shipped, release=False, skipped=None, scope=None):
     """``(folder, artifactId, version, why)`` for each module version with no RELEASE.txt section (#2319).
 
     Every version that shipped in a ZIP gets a section, even one that only says it was released with a core
@@ -604,11 +637,14 @@ def missing_notes_sections(root, versions, shipped, release=False, skipped=None)
 
     ``release`` (``is_release``, #2856, #3065): a shipped version newer than the one ``versions`` names is not asked
     for, because this release carries the older one. Each one let through is appended to ``skipped`` (a list), if given,
-    as a line to print."""
+    as a line to print.
+
+    ``scope``: a predicate on the artifactId; only the modules it keeps are asked for. A product's release branch asks for
+    that product's own (#3279): ``release/mebn-1.23.2`` was red for Learning 0.2.0, published after its cut."""
     found = []
     for pom in _files(root, "pom.xml"):
         artifact, _ = _project(_read(pom))
-        if artifact is None or artifact == "unbbayes.modules":
+        if artifact is None or artifact == "unbbayes.modules" or (scope is not None and not scope(artifact)):
             continue
         wanted = {}
         if artifact in versions:
@@ -1045,6 +1081,8 @@ def main(argv=None):
     parser.add_argument("--check-poms", action="store_true",
                         help="only check that each pom's own version is its versions-file number, "
                              "-SNAPSHOT or -rc<n> aside (#2874)")
+    parser.add_argument("--check-core-version", action="store_true",
+                        help="only check that the modules are built with the right core on the release --target (#4169)")
     parser.add_argument("--check-frozen", action="store_true",
                         help="only check that RELEASE.txt sections released at --tag are unchanged (#1556)")
     parser.add_argument("--tag", default=None,
@@ -1065,7 +1103,8 @@ def main(argv=None):
                         help="with --check-frozen-pr: the release/* branch the PR targets (skipped: its own PRs write its "
                              "notes); on a core release (release/x.y.z) a section newer than the version versions.txt carries may "
                              "be missing (#2856). With --check-shipped-notes: the branch or tag checked; on any release branch "
-                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065). "
+                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065), and on a "
+                             "product's only its own modules are (#3279). "
                              "With --check-frozen: the branch or tag checked; on a release branch or tag, a section may be "
                              "the copy it got at its cut from main (#3170)")
     parser.add_argument("--check-shipped-notes", action="store_true",
@@ -1097,8 +1136,12 @@ def main(argv=None):
                 return 1
         since = None if args.since == "all" else args.since
         skipped = []
+        scope = None
+        if is_release(args.target):  # a product's branch or tag is asked for its own modules, as its version steps are (#3279)
+            import check_version_steps as steps  # imports this module
+            scope = steps.branch_scope([steps.tag_branch(args.target)])
         missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since),
-                                         is_release(args.target), skipped)
+                                         is_release(args.target), skipped, scope)
         pending = []
         if is_release(args.target):  # what this release ships must be assembled (#2797)
             import fragments  # imports this module
@@ -1157,6 +1200,15 @@ def main(argv=None):
                   f"'python3 tools/release/set_versions.py {args.versions} --suffix=-SNAPSHOT') (#2874)",
                   file=sys.stderr)
         return 1 if drifted else 0
+    if args.check_core_version:
+        if not args.target:
+            parser.error("--check-core-version needs --target")
+        wrong = core_version_problems(root, args.target)
+        for pom, version, core in wrong:
+            allowed = core if ships_core(args.target) else f"{core} or a released core"
+            print(f"error: {pom}: unbbayes.core.version is {version}, but on {args.target} it must be {allowed} (#4169)",
+                  file=sys.stderr)
+        return 1 if wrong else 0
     if args.check_notes:
         # report every disagreement, then fail if there was any
         mismatches_found = release_notes_mismatches(root, read_versions(args.versions))

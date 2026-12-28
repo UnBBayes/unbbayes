@@ -5,7 +5,6 @@ import java.awt.Font;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -56,15 +55,16 @@ class InspectorContent extends JPanel {
 	/** Puts a plug-in's panel in the place of the hint: under the name, above the buttons. */
 	void setPanel(JComponent panel) {
 		hint.setVisible(false);
+		Pause.stays(panel); // it hears of the pause, and knows what it can still show
 		panel.setAlignmentX(LEFT_ALIGNMENT);
 		add(panel, getComponentZOrder(hint));
 	}
 
-	/** Puts a button at the bottom. */
-	void addButton(JButton button) {
-		button.setAlignmentX(LEFT_ALIGNMENT);
+	/** Puts something at the bottom. */
+	void addPart(JComponent part) {
+		part.setAlignmentX(LEFT_ALIGNMENT);
 		add(Box.createVerticalStrut(UIScale.scale(16)));
-		add(button);
+		add(part);
 	}
 
 	@Override

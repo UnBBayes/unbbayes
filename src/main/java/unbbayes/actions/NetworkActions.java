@@ -2,7 +2,6 @@ package unbbayes.actions;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -12,7 +11,9 @@ import org.json.JSONObject;
 import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.DneIO;
+import unbbayes.io.FileEvidence;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
@@ -129,7 +130,7 @@ public final class NetworkActions {
 			NetworkNameEdit edit = NetworkNameEdit.between(net, before,
 					StructureActions.RESOURCES.getString("networkNameEdit"), session.refreshHook());
 			if (edit != null) {
-				session.record(edit);
+				session.recordLabel(edit);
 			}
 			return ok("Renamed the network " + (before == null ? "" : before + " ") + "to " + name + ".",
 					new JSONObject().put("name", name), edit != null)
@@ -144,7 +145,8 @@ public final class NetworkActions {
 					"Opens a Bayesian network or influence diagram from a file (.net Hugin, .dne Netica "
 							+ "or .xml XMLBIF), replacing the network open in this session, with the provenance of "
 							+ "its tables if it was saved next to it. Returns the same overview as "
-							+ "describe_network, plus any warnings from reading the file.",
+							+ "describe_network, plus any warnings from reading the file. Evidence that a .dne file was "
+							+ "saved with is entered: the answers count it until clear_evidence.",
 					Schema.object().required("path", Schema.string(
 							"The file's path; relative paths are resolved against the first allowed folder")),
 					false);
@@ -178,14 +180,15 @@ public final class NetworkActions {
 				throw new ActionException(ActionException.TOO_LARGE, file.getName() + " has "
 						+ net.getNodeCount() + " nodes; the limit here is " + session.getMaxNodes());
 			}
+			LearnedFromFileIO.loadBeside(file, io, net);
 			session.replaceNetwork(net, file);
+			session.enterFileEvidence(io.getEvidence()); // so the message says that it counts (#4119)
 			// where the tables' numbers came from, if it was saved with them (#735)
 			List<String> provenanceWarnings = Provenance.read(session, file);
 			session.refresh();
 			JSONObject data = describe(session);
 			JSONArray warnings = new JSONArray();
-			List<LoadWarning> loaded = io.getLoadWarnings();
-			for (LoadWarning warning : loaded == null ? Collections.<LoadWarning>emptyList() : loaded) {
+			for (LoadWarning warning : FileEvidence.whenEntered(io.getLoadWarnings())) {
 				warnings.put(new JSONObject().put("code", warning.getCode()).put("node", warning.getNodeName())
 						.put("line", warning.getLine()).put("message", warning.getMessage(Locale.ENGLISH)));
 			}
@@ -196,7 +199,9 @@ public final class NetworkActions {
 			data.put("provenanceFile", Provenance.hasSideFile(file) ? Provenance.sideFile(file).getPath()
 					: JSONObject.NULL);
 			return ok("Opened " + file.getName() + ": " + net.getNodeCount() + " nodes and "
-					+ net.getEdges().size() + " arcs. " + tablesSentence(session), data, false);
+					+ net.getEdges().size() + " arcs. " + tablesSentence(session) + (session.getEvidence().isEmpty() ? ""
+							: " The file has evidence, which counts in the answers: " + InferenceActions.describeEvidence(session.getEvidence())
+									+ ". clear_evidence removes it."), data, false);
 		}
 	}
 
@@ -276,7 +281,8 @@ public final class NetworkActions {
 			super("describe_network",
 					"Describes the network open in this session: its nodes (type, states, parents, "
 							+ "children, position x and y, and where their tables' numbers came from: how many rows per source), the "
-							+ "evidence entered, which tables are still defaults, whether it is compiled, and what "
+							+ "distribution of a node that is a number or has a calculated table, the evidence entered, "
+							+ "which tables are still defaults, whether it is compiled, and what "
 							+ "undo and redo would do. Use it first to see what is there.",
 					Schema.object(), true);
 		}
@@ -298,7 +304,10 @@ public final class NetworkActions {
 	 */
 	static String tablesSentence(NetworkSession session) throws ActionException {
 		List<String> defaults = session.nodesWithDefaultTables();
-		session.requireNetwork();
+		ProbabilisticNetwork net = session.requireNetwork();
+		if (defaults.isEmpty() && NumericNodes.anyIn(net)) {
+			return "Every table is set: query says for each probability whether it is exact or approximate.";
+		}
 		if (defaults.isEmpty()) {
 			return "Every table is set: query gives exact probabilities.";
 		}
@@ -335,6 +344,7 @@ public final class NetworkActions {
 				entry.put("readOnly", true);
 				entry.put("distribution", ContinuousNodes.distribution((ContinuousNode) node));
 			}
+			NumericNodes.describe(node, entry);
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
 			}

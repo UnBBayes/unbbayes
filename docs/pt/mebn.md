@@ -5,7 +5,8 @@ genérico: uma *MTheory* diz como qualquer nave, zona ou relatório de sensor se
 UnBBayes monta uma rede bayesiana para a situação do momento, a *rede bayesiana específica da situação*
 (SSBN), quando você faz uma pergunta. Neste tutorial você abre a MTheory *Starship*, carrega uma situação com
 cinco naves, pergunta quanto perigo a nossa nave corre, depois acrescenta uma evidência e pergunta de novo.
-Leva uns quinze minutos.
+Leva uns quinze minutos. As seções 5 a 10 vão além: dois outros algoritmos, os erros de um script,
+mudanças no modelo, uma tabela que conta e um número.
 
 *In English: [A first MEBN model and query](../tutorials/mebn.md).
 Sem o editor, em código Java: [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md).*
@@ -35,12 +36,14 @@ inglês. Os nomes do modelo (nós, estados, entidades) ficam em inglês, como no
 MEBN é um plug-in. Na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
 `unbbayes.prs.mebn-<versão>-dist.zip` e descompacte-o na pasta `plugins/` da sua pasta do UnBBayes. Abra o
 UnBBayes de novo: **Arquivo > Abrir...** (*File > Open...*) passa a abrir arquivos `.ubf` (MTheories), e a
-barra de ferramentas ganha um botão para uma nova MEBN. As duas últimas seções usam também o plug-in
+barra de ferramentas ganha um botão para uma nova MEBN. As seções 5 e 6 usam também o plug-in
 **MEBN Noisy-MAX** (`unbbayes.prs.mebn.ssbn.noisymax-<versão>-dist.zip`) e o plug-in **MEBN Gibbs**
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<versão>-dist.zip`), instalados do mesmo jeito.
+O MEBN Noisy-MAX precisa também do plug-in Noisy-MAX para redes comuns
+(`unbbayes.prs.bn.inference.extension.NoisyMax-<versão>-dist.zip`).
 O MEBN Gibbs precisa de mais dois plug-ins, instalados do mesmo jeito: o plug-in de amostragem de Gibbs
 (`unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`) e o que ele usa, a amostragem de Monte Carlo
-(`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, **Grounded Gibbs Sampling**
+(`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, o algoritmo
 não aparece na lista **SSBN Algorithm**, e o UnBBayes mostra na abertura um aviso com o nome do plug-in que falta:
 descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os plug-ins ainda aparece em inglês.)
 
@@ -48,8 +51,8 @@ descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os p
 ![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/dark/missing-plugin.png#only-dark)
 
 Você também pode descompactar plug-ins em **`~/.unbbayes/plugins`**, uma pasta só sua, dentro da sua pasta pessoal,
-que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Ponha cada
-plug-in em uma só das duas pastas: uma segunda cópia é recusada.
+que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Se um
+plug-in estiver nas duas pastas, vale a cópia mais nova; antes do Core 4.53.0, ponha cada plug-in em uma só delas.
 
 ### Encontre o plug-in
 
@@ -69,6 +72,11 @@ O *potencial de dano* (*HarmPotential*) de cada uma depende disso; o *perigo par
 nave depende do potencial de dano de todas as outras, quantas forem.
 
 - `StarTrek.ubf` e `StarTrek.owl`: a MTheory, em PR-OWL. Mantenha os dois arquivos juntos.
+  A partir do MEBN 1.24.0, um arquivo `.ubf` cortado, por exemplo por uma cópia que falhou, abre com uma mensagem que
+  diz o que falta ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
+  Arquivos salvos com o MEBN 1.25.0 ou mais novo terminam com a linha `% End of file`, e assim todo corte é percebido
+  ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)). Em arquivos mais antigos, dois tipos de corte abrem sem mensagem: um logo depois
+  do título da última parte, e um entre dois tipos ordenados, que deixa o segundo tipo sem ordem.
 - `KnowledgeBase_Situation1.plm`: uma situação, na linguagem do PowerLoom: as naves ST0 (a nossa) a ST4, três
   zonas, quatro relatórios de sensor, os instantes T0 a T3 e o que se sabe sobre eles.
 
@@ -88,7 +96,7 @@ Um MFrag tem três tipos de nó:
 - nós **de entrada** (cinza) são variáveis aleatórias definidas em outro MFrag e usadas aqui como pais:
   **HarmPotential(st, t)** de cada outra nave *st*;
 - nós **de contexto** (verdes) dizem quando o MFrag vale: *s* é a nossa nave (**IsOwnStarship(s)**) e *st* é
-  outra (**¬(s = st)**).
+  outra (**¬(s = st)**). O [passo 8](#o-que-uma-condição-pode-dizer) diz o que mais uma condição pode dizer.
 
 ## 2. Carregue a situação
 
@@ -141,18 +149,24 @@ O UnBBayes monta a SSBN: um nó para cada variável aleatória de cada entidade 
 as evidências inseridas (um visto verde), e a compila. O nó da pergunta, **DangerToSelf__ST0_T0**, é o último
 da árvore à esquerda.
 
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada: nós como ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada: nós como ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
 O perigo é *Un*acceptable (inaceitável) com 74,43 % (coluna **Situação 1** abaixo). O potencial de dano de
 cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance de torpedos (100 %), ST4 está
 camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (48,23 %). ST1 é um
 cargueiro (5 %).
 
-!!! note "74,58 % em vez de 74,43 %?"
-    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
-    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
-    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
+!!! note "Uma mensagem sobre StarshipZone"
+    A partir do MEBN 1.26.0, a resposta vem com uma mensagem, porque a situação não diz em que zona está a nossa própria nave ST0. Todas as zonas então contam.
+    [Quando ninguém sabe uma ligação](mebn-ligacoes-desconhecidas.md) explica a mensagem.
+
+!!! note "74,51 % ou 74,58 % em vez de 74,43 %?"
+    Você tem uma versão anterior do MEBN: a 1.23.3 responde 74,51 %, e a 1.23.2 e as mais antigas respondem 74,58 %. O
+    modelo de exemplo delas tem um erro de digitação no script de `SRDistance`, e por isso um relatório de sensor não diz nada
+    sobre a distância de uma nave ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). As versões anteriores à 1.23.3 também
+    mudam a ordem dos passos de tempo quando carregam a situação ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). O MEBN
+    1.24.0 não tem nenhuma das duas falhas.
 
 ## 4. Acrescente uma evidência e pergunte de novo
 
@@ -191,6 +205,15 @@ numa mensagem; as versões anteriores mostram 0 em todos os estados, sem mensage
 remover ou mudar uma delas, os outros nós mostram suas probabilidades sem nenhuma evidência, e a barra de status diz isso.
 Para ver, abra `StarTrek_Laxmi.ubf` com a situação `KB_Laxmi.plm`, os dois nos exemplos StarTrek, e pergunte
 **OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui.
+
+**Muitas evidências que se contradizem, mas podem ser todas verdadeiras,** ainda podem dar números errados nesta janela, sem
+mensagem ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)). O [`HeadlessMebn`](mebn-api.md#consultas-sem-janela-em-poucas-linhas)
+confere isso nas suas respostas; use-o quando um modelo tem muitos relatórios assim.
+
+**Evidências incertas** precisam da opção **Habilitar evidência não exata (em teste)** (*Enable soft/likelihood evidence (under
+test)*) das **Opções para MEBN**, que vem desligada. Não use, na mesma pergunta, uma verossimilhança num nó e novas probabilidades
+em outro: uma das duas pode contar como se fosse do outro tipo, sem mensagem. Novas probabilidades em vários nós também podem não
+terminar nos números que você digitou ([#3482](https://github.com/UnBBayes/unbbayes/issues/3482)).
 
 ## 5. Outro algoritmo de SSBN: Noisy-MAX
 
@@ -263,14 +286,14 @@ rede bayesiana.
    **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
    **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,75%, Low 4,76%, Medium 7,04%, Un 74,45%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,75%, Low 4,76%, Medium 7,04%, Un 74,45%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87,62 % | 87,50 % | não |
 | OR(a) | Parent__A = Yes | 50,00 % | 50,00 % | não |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,46 % | 74,43 % | não |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,45 % | 74,43 % | não |
 
 *Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco; uma execução
 sem alerta fica a no máximo **2 pontos percentuais** do valor exato. Em 20 execuções a maior diferença foi 0,8
@@ -288,7 +311,7 @@ com um limite que acompanha o heap (seu tamanho dividido por 2.048 bytes por cé
 O MEBN 1.24.0 e os seguintes podem dar a um nó acima desse limite uma **cadeia** de tabelas pequenas no lugar da grande, com
 a mesma resposta. A cadeia é possível quando todas as condições do script são sobre as mesmas variáveis, como em
 `if any y have (...) [...] else if any y have (...) [...]`. Um script com uma condição sobre `y` e outra sobre `x` ainda não
-pode ter uma.
+pode ter uma ([#3227](https://github.com/UnBBayes/unbbayes/issues/3227)).
 
 Na rede, o nó passa a ter nós auxiliares, como `OR__a__chain1`, um depois do outro. Cada um lê os pais de uma entidade e
 passa adiante o que o script precisa saber até ali. **As setas dos pais vão para os nós auxiliares, e não para `OR__a`, e
@@ -346,35 +369,174 @@ argumentos: esse nome não corresponde a nenhum deles. Um pai na condição tamb
 variáveis está depois de `any` ou `all`. Em `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` precisa de `st`,
 e sem ela a comparação é sempre falsa.
 
+A partir do MEBN 1.24.0, uma consulta também avisa sobre um nome assim, quando a resposta usa a tabela. As versões anteriores
+deixavam o nome antigo nas tabelas quando você renomeava uma variável; por isso, um arquivo salvo com uma delas pode ter esse
+nome. Corrija o nome na tabela e pergunte de novo.
+
 Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
+
+## 8. Renomeie e exclua
+
+Um modelo muda enquanto você o constrói. A partir do MEBN 1.24.0, o editor mantém certo o resto do modelo quando você renomeia
+algo, e pergunta antes de uma exclusão que afeta outros nós.
+
+**Renomeie uma variável.** Na árvore, clique duas vezes em **DangerToSelf_MFrag**. Na MFrag, clique no nó verde
+**isA(st,Starship)**, a variável da outra nave. O nome dela aparece acima da MFrag: troque **st** por **x** e tecle Enter. As
+condições e os nós de entrada mostram o novo nome na hora. A tabela de **DangerToSelf(s, t)** também o tem: a primeira linha
+agora começa com `if any x have`.
+
+![DangerToSelf_MFrag depois da troca: a variável x com o tipo Starship acima dela, os nós de contexto isA(x,Starship) e não s = x, e os nós de entrada OperatorSpecies(x) e HarmPotential(x,t)](../assets/tutorials/mebn-change-pt/light/01-renamed.png#only-light)
+![DangerToSelf_MFrag depois da troca: a variável x com o tipo Starship acima dela, os nós de contexto isA(x,Starship) e não s = x, e os nós de entrada OperatorSpecies(x) e HarmPotential(x,t)](../assets/tutorials/mebn-change-pt/dark/01-renamed.png#only-dark)
+
+Faça de novo a pergunta do passo 3, **DangerToSelf** com **ST0** e **T0**. Se você abriu o modelo de novo, carregue antes a
+situação. Um novo nome não muda nada na resposta:
+
+| Estado de DangerToSelf__ST0_T0 | Com st | Com x | Com x, mas st na tabela |
+|---|---|---|---|
+| Un | 74,43 % | 74,43 % | 10,00 % |
+| Hi | 13,75 % | 13,75 % | 20,00 % |
+| Medium | 7,05 % | 7,05 % | 30,00 % |
+| Low | 4,76 % | 4,76 % | 40,00 % |
+
+A última coluna é o que as versões anteriores respondiam, sem mensagem: elas deixavam **st** na tabela, e por isso nenhuma das
+condições dela correspondia a uma nave. É também a resposta para um arquivo salvo assim, mas a partir do MEBN 1.24.0 a consulta
+avisa sobre isso (passo 7). O mesmo vale para um nó residente: o novo nome vai para todas as tabelas que usam o nó. Se o editor não
+pode mudar uma tabela, porque ela tem um erro ou porque o nome pode querer dizer outra coisa ali, uma mensagem a lista
+([#3253](https://github.com/UnBBayes/unbbayes/issues/3253), [#3472](https://github.com/UnBBayes/unbbayes/issues/3472)).
+
+**Exclua um nó.** Na árvore, abra **Starship_MFrag**, clique com o botão direito em **OperatorSpecies(st)** e escolha
+**Delete** (o menu ainda está em inglês). O nó de entrada de DangerToSelf_MFrag representa esse nó, e por isso o editor pergunta
+antes:
+
+![A pergunta antes de excluir OperatorSpecies: o nó de entrada IX8 em DangerToSelf_MFrag, OperatorSpecies(x), o representa e vai ficar vazio; Cancelar e Excluir mesmo assim](../assets/tutorials/mebn-change-pt/light/02-delete.png#only-light)
+![A pergunta antes de excluir OperatorSpecies: o nó de entrada IX8 em DangerToSelf_MFrag, OperatorSpecies(x), o representa e vai ficar vazio; Cancelar e Excluir mesmo assim](../assets/tutorials/mebn-change-pt/dark/02-delete.png#only-dark)
+
+Clique em **Cancelar** (*Cancel*). O editor faz a mesma pergunta quando você exclui uma MFrag ou uma variável que outros nós usam,
+ou tira um argumento de um nó residente. Antes, ele não dizia nada: os outros nós perdiam uma parte, e às vezes não era mais
+possível salvar o modelo ([#3245](https://github.com/UnBBayes/unbbayes/issues/3245), [#3323](https://github.com/UnBBayes/unbbayes/issues/3323), [#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)).
+
+**Nomes.** Um nome não pode começar com um dígito. Uma entidade não pode receber o nome de uma MFrag, de um
+nó ou de qualquer outra coisa do modelo que não seja uma entidade; o editor diz que o nome já está em uso
+([#3596](https://github.com/UnBBayes/unbbayes/issues/3596)).
+
+### O que uma condição pode dizer
+
+Um nó de contexto pode comparar com um estado ou uma entidade, como em `OperatorSpecies(st) = Klingon` ou `s = ST0`, e pode usar ∀
+(para todo) e ∃ (existe). A partir do MEBN 1.24.0, uma pergunta pode usar tudo isso, e um modelo `.ubf` salvo guarda tudo; antes,
+uma pergunta que precisava de uma condição assim parava com um erro interno, e partes da condição se perdiam no arquivo
+([#3545](https://github.com/UnBBayes/unbbayes/issues/3545), [#3548](https://github.com/UnBBayes/unbbayes/issues/3548)).
+
+- **Um modelo de uma versão anterior** pode ter condições em que falta uma parte. Quando você o abre, uma mensagem as lista, e `…`
+  mostra cada lacuna. Escreva o que falta e salve o modelo. Até lá, uma pergunta que precisa de uma dessas condições para e diz
+  qual é.
+- **O MEBN 1.24.0 pode deixar algumas entidades de fora.** Quando uma condição tem uma variável cujas entidades o UnBBayes precisa
+  procurar, a busca da 1.24.0 pode deixar algumas de fora, sem aviso, se a condição tiver "=" junto com ∨, →, ↔ ou ¬. A resposta usa
+  então menos pais do que deveria. O MEBN 1.25.0 encontra todas ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
+- **Um estado chamado `Unknown` não pode ser comparado.** O nome tem um sentido próprio no PowerLoom, e por isso uma condição assim
+  nunca é conhecida.
+- **Modelos PR-OWL 2** ainda podem perder partes de uma condição quando você os salva ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)).
+
+### Feche o modelo
 
 **Feche a janela do modelo** quando terminar. Se você mudou o modelo, por exemplo com **Salvar** na janela da tabela, o
 UnBBayes pergunta se deve salvar o arquivo dele, com a [mesma pergunta de uma rede](primeira-rede.md). Evidências e consultas
 não são mudanças, porque o arquivo do modelo não as guarda. Isso precisa do MEBN 1.24.0 e do UnBBayes 4.52.0 ou posteriores;
 as versões anteriores fecham sem perguntar.
 
+## 9. Conte os pais em uma tabela
+
+A partir do MEBN 1.25.0, uma tabela pode ser escrita em **LPD 2**, uma nova versão da linguagem de scripts. Ela sabe contar: *duas ou
+mais naves podem nos causar dano* é uma condição só.
+
+Abra `StarTrek.ubf` e carregue a situação de novo, como nos passos 1 e 2. Na árvore, clique duas vezes em **DangerToSelf(s, t)** e
+clique em **Editar Tabela**. Troque o script por este:
+
+```lpd
+lpd2
+// Duas ou mais naves que podem nos causar dano são piores do que uma.
+let harmful = count { st : HarmPotential(st, t) };
+case {
+  harmful >= 2 -> { Un: 0.8, Hi: 0.2 };
+  harmful = 1 -> { Un: 0.3, Hi: 0.3, rest };
+  else -> Low
+}
+```
+
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/light/01-script.png#only-light)
+![O editor de tabelas de DangerToSelf com o script em LPD 2: os nós à esquerda, o script à direita, e Salvar, Compilar e Fechar embaixo](../assets/tutorials/mebn-lpd2-pt/dark/01-script.png#only-dark)
+
+A primeira palavra, `lpd2`, diz qual é a linguagem. `rest` dá o que sobra a `Medium` e `Low`, em partes iguais.
+
+Clique em **Compilar**, depois em **Salvar** e em **Fechar**. Faça de novo a pergunta do passo 3, **DangerToSelf** com **ST0** e
+**T0**:
+
+| Estado de DangerToSelf__ST0_T0 | Com LPD 2 |
+|---|---|
+| Un | 77,74 % |
+| Hi | 20,45 % |
+| Medium | 0,90 % |
+| Low | 0,90 % |
+
+![A SSBN da pergunta: DangerToSelf__ST0_T0 na árvore à esquerda com Hi 20,45%, Low 0,9%, Medium 0,9% e Un 77,74%](../assets/tutorials/mebn-lpd2-pt/light/03-answer.png#only-light)
+![A SSBN da pergunta: DangerToSelf__ST0_T0 na árvore à esquerda com Hi 20,45%, Low 0,9%, Medium 0,9% e Un 77,74%](../assets/tutorials/mebn-lpd2-pt/dark/03-answer.png#only-dark)
+
+ST2 pode nos causar dano com certeza, e ST4 com 90,81 % (passo 3); por isso, *duas ou mais* é muito provável. A resposta é diferente da
+do passo 3 porque esta tabela diz outra coisa, não por causa da linguagem.
+
+[O guia da LPD 2](lpd2.md) tem o resto: condições, números e o que acontece quando falta um pai ou uma entidade.
+
+## 10. Pergunte sobre um número
+
+A partir do MEBN 1.26.0, um nó pode ser um número. O exemplo aqui é outro modelo: uma sala de servidores tem um ar-condicionado que pode
+estar quebrado, e três sensores medem a temperatura, com erro de cerca de 2 °C.
+
+1. **Abra o modelo.** Escolha **Arquivo > Abrir...** e abra `ServerRoom.ubf`, na pasta `examples/mebn/ServerRoom/` do plug-in. Na árvore,
+   clique duas vezes em **Room_MFrag** e depois em **Temperature(r)**. Na página à esquerda, o botão com a pequena curva é **Um número**.
+   Abaixo dele está o que o nó é: uma temperatura qualquer, em °C, calculada em 64 passos. Ele não tem estados.
+
+   ![A página do nó Temperature: Mínimo e Máximo vazios, Unidade °C, Passos de cálculo 64, Só números inteiros desmarcado; à direita, Room_MFrag com Cooling(r) e Temperature(r)](../assets/tutorials/mebn-numbers-pt/light/01-type.png#only-light)
+   ![A página do nó Temperature: Mínimo e Máximo vazios, Unidade °C, Passos de cálculo 64, Só números inteiros desmarcado; à direita, Room_MFrag com Cooling(r) e Temperature(r)](../assets/tutorials/mebn-numbers-pt/dark/01-type.png#only-dark)
+
+2. **Carregue os fatos.** Carregue `ServerRoom.plm`, como no [passo 2](#2-carregue-a-situação). O sensor S1 mostra 28,4 °C, e S2 mostra
+   27,1 °C. S3 está na mesma sala, e ninguém o leu ainda.
+3. **Pergunte** por **Cooling(r)** com **R1**, como no [passo 3](#3-faça-uma-pergunta). A temperatura da sala está na mesma
+   resposta: a curva, a média e a faixa em que ela fica em 9 de 10 casos, 24 a 30 °C.
+
+   ![A resposta com dois sensores: Cooling__R1 broken 50,44%, Temperature__r1 como curva com média 27,0 °C, Reading__S1 28,4 °C e Reading__S2 27,1 °C com marcas verdes](../assets/tutorials/mebn-numbers-pt/light/02-two-sensors.png#only-light)
+   ![A resposta com dois sensores: Cooling__R1 broken 50,44%, Temperature__r1 como curva com média 27,0 °C, Reading__S1 28,4 °C e Reading__S2 27,1 °C com marcas verdes](../assets/tutorials/mebn-numbers-pt/dark/02-two-sensors.png#only-dark)
+
+4. **Informe o que S3 mostra.** Acrescente a evidência **Reading(s)** com **S3**, como no
+   [passo 4](#4-acrescente-uma-evidência-e-pergunte-de-novo). Um número não tem lista de estados: digite `29,3` em **Valor** e
+   clique em **+**. A linha abaixo do campo diz que valores o sensor pode mostrar. `280` é recusado: "Reading vai de -50 a 150 °C."
+
+   ![O painel de evidências com Reading: argumento S3 (Sensor), Valor 29,3 °C e, abaixo, -50 a 150 °C](../assets/tutorials/mebn-numbers-pt/light/03-finding.png#only-light)
+   ![O painel de evidências com Reading: argumento S3 (Sensor), Valor 29,3 °C e, abaixo, -50 a 150 °C](../assets/tutorials/mebn-numbers-pt/dark/03-finding.png#only-dark)
+
+5. **Faça a mesma pergunta de novo.** A faixa agora é de 26 a 30 °C.
+
+   ![A resposta com três sensores: Cooling__R1 broken 72,73%, Temperature__r1 com média 28,0 °C e uma curva mais estreita, Reading__S3 29,3 °C com marca verde](../assets/tutorials/mebn-numbers-pt/light/04-three-sensors.png#only-light)
+   ![A resposta com três sensores: Cooling__R1 broken 72,73%, Temperature__r1 com média 28,0 °C e uma curva mais estreita, Reading__S3 29,3 °C com marca verde](../assets/tutorials/mebn-numbers-pt/dark/04-three-sensors.png#only-dark)
+
+| Resposta | Dois sensores | Três sensores |
+|---|---|---|
+| Cooling está quebrado (`broken`) | 50,4 % | 72,7 % |
+| Média de Temperature | 27,0 °C | 28,0 °C |
+
+O ar-condicionado quebra em 10 % das salas. Duas leituras em torno de 28 °C deixam a chance em meio a meio, e a terceira torna o defeito
+provável.
+
+**≈ quer dizer que a resposta é próxima, não exata.** Os valores exatos são 50,6 % e 73,3 %. Clique em um nó com ≈, e a linha no pé da janela
+diz por quê. [Números em um modelo MEBN](mebn-numeros.md) explica mais e tem o resto: como escrever a tabela de um número, o que uma evidência pode ser e quando uma pergunta para.
+
 ## Problemas conhecidos
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): Opções para MEBN lista os algoritmos de SSBN numa
   ordem aleatória, numa linha que corta o último nome; role a linha para ver todos.
-- [#667](https://github.com/UnBBayes/unbbayes/issues/667): no tema escuro, a barra de botões do diálogo de
-  alerta é branca e **Fechar** fica difícil de ler.
-- As versões do plug-in MEBN Gibbs até a 0.0.2 dão probabilidades erradas quando um nó é função
-  determinística dos pais (0 % ou 100 % em `or.ubf`) e falham na pergunta das naves
-  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)). A versão 0.1.3 responde à pergunta das naves
-  com 76 % a 79 % e um alerta de que a estimativa não é confiável
-  ([#675](https://github.com/UnBBayes/unbbayes/issues/675)); a 0.1.4 corrige as duas coisas.
+- Use a versão 0.1.4 ou mais nova do plug-in MEBN Gibbs: as mais antigas podem dar probabilidades erradas.
 - A amostragem de Gibbs não tem opção de semente, então os números mudam a cada execução
   ([#551](https://github.com/UnBBayes/unbbayes/issues/551)).
 - [#558](https://github.com/UnBBayes/unbbayes/issues/558): os nomes de nós da SSBN escrevem algumas entidades
-  em minúsculas (`HarmPotential__st3_T0` ao lado de `StarshipClass__ST3`); o título da janela escreve o
-  arquivo em minúsculas.
-- [#569](https://github.com/UnBBayes/unbbayes/issues/569): os zips do plug-in MEBN até a versão 1.20.18 não
-  trazem `KnowledgeBase_Situation1.plm`. Se ele não estiver em `examples/mebn/StarTrek/`, baixe
-  [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
-  para essa pasta.
-- [#573](https://github.com/UnBBayes/unbbayes/issues/573): no tema escuro, alguns textos do MEBN são difíceis
-  de ler (a caixa Descrição, os números de evidências, os rótulos dos argumentos do diálogo Query).
+  em minúsculas (`HarmPotential__st3_T0` ao lado de `StarshipClass__ST3`).
 - [#574](https://github.com/UnBBayes/unbbayes/issues/574): alguns textos do editor MEBN estão errados ou em
   inglês ("Base de conhecimento carregado", "Ready", "Query").
 - Os botões do MEBN têm ícones e nenhum texto; passe o mouse sobre um botão para ver o nome.
@@ -384,3 +546,5 @@ as versões anteriores fecham sem perguntar.
 - [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md): a mesma pergunta em código Java.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)
   (em inglês): links para os tutoriais antigos, sobre como construir uma MTheory.
+- [Tabelas MEBN em LPD 2](lpd2.md): a linguagem do passo 9.
+- [Números em um modelo MEBN](mebn-numeros.md): o guia do passo 10.

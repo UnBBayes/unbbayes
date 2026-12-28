@@ -82,7 +82,7 @@ Follow the steps below to create a model with temporal recursion in PR-OWL 1.
 ![EntityInstancePanelClickTimeStep.png](dynamic-recursive-models-in-unbbayes-mebn/EntityInstancePanelClickTimeStep.png)
 
 
-6\. Add the instances *T0*, *T1*, and *T2* (in this order). Use the up/down button to sort them if needed. 
+6\. Add the instances *T0*, *T1*, and *T2* (in this order). Use the up/down button to sort them if needed. If the window says that they have no order yet, because a program added them, move one up or down to set the order you see.
 
 ![CreateT0T1T2Enter.png](dynamic-recursive-models-in-unbbayes-mebn/CreateT0T1T2Enter.png)
 

@@ -1,9 +1,12 @@
 package unbbayes.gui.mebn.editor;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.util.ResourceController;
 
 /** The editor's words in one language. Numbers are written as they are, without separators. */
@@ -38,6 +41,22 @@ class Words {
 		}
 		// an apostrophe is a quote to MessageFormat
 		return new MessageFormat(get(key).replace("'", "''")).format(shown);
+	}
+
+	/** @return a percentage as "12.5%", with the language's decimal sign */
+	String percent(double percent) {
+		return new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(bundle.getLocale())).format(percent) + "%";
+	}
+
+	/** @return a whole number as "4,100,625", with the language's sign between the thousands */
+	String number(long number) {
+		return new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(bundle.getLocale())).format(number);
+	}
+
+	/** @return "5 entities", or "4 entities, ordered" */
+	String entities(ObjectEntity type) {
+		int n = type.getInstanceList().size();
+		return (n == 0 ? get("entitiesZero") : count("entities", n)) + (type.isOrdereable() ? ", " + get("orderedShort") : "");
 	}
 
 	/** @return "1 MFrag" or "8 MFrags", from the keys <code>key + "One"</code> and <code>key + "Many"</code> */

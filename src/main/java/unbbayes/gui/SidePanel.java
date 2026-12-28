@@ -175,7 +175,7 @@ public class SidePanel extends JPanel {
 		}
 	}
 
-	private static class Cross implements Icon {
+	static class Cross implements Icon {
 
 		@Override
 		public void paintIcon(Component c, Graphics g0, int x, int y) {

@@ -185,6 +185,8 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 	 * @see unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)
 	 */
 	public void save(File output, Graph net) throws IOException {
+		// without its .ubf file, the model would lose the types of its numbers (#2595)
+		UbfIO.refuseNumbers((MultiEntityBayesianNetwork)net);
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		// not in saveMebn, which UbfIO calls before its own file is written
 		((MultiEntityBayesianNetwork)net).markSaved();
@@ -235,7 +237,16 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 
 		// the old files stay as they were if this fails (#3242)
 		final JenaOWLModel ontology = jenaOWLModel;
-		SafeSave.write(file, written -> saver.saveMebn(written, mebn, ontology));
+		SafeSave.write(file, written -> {
+			try {
+				saver.saveMebn(written, mebn, ontology);
+			} catch (IOMebnException e) {
+				if (e.getCause() != null && SafeSave.firstCause(e) instanceof IOException) { // for example, the disk is full
+					throw SafeSave.notWritten(written.getName(), e);
+				}
+				throw e;
+			}
+		});
 
 	   // update reference to last edited ontology
 	   try{

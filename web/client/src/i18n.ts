@@ -2,6 +2,9 @@
 
 import { accountMessages, type AccountMessages } from './account/messages';
 import { tokenMessages, type TokenMessages } from './account/tokenMessages';
+import type { MissingUtilities } from './canvas/graph';
+import { privacyMessages, type PrivacyMessages } from './privacy/messages';
+import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
 
@@ -11,6 +14,10 @@ export interface Messages {
   account: AccountMessages;
   /** The API tokens page (#1352). */
   tokens: TokenMessages;
+  /** The site footer and the cookie bar (#3558). */
+  privacy: PrivacyMessages;
+  /** From the gallery or a URL (#1800). */
+  gallery: GalleryMessages;
   title: string;
   subtitle: string;
   checking: string;
@@ -26,6 +33,9 @@ export interface Messages {
   newNodeStates: string[];
   statusConnecting: string;
   statusReady: string;
+  /** An edit has waited for the server for a while (#3809). */
+  statusSaving: string;
+  statusNotSaved: string;
   statusClosed: string;
   cycle: (from: string, to: string) => string;
   rejected: (action: string, message: string) => string;
@@ -115,6 +125,16 @@ export interface Messages {
   utilityNoChildren: (name: string) => string;
   expectedUtilityOf: (node: string, option: string, value: string) => string;
   bestOption: string;
+  /** What an option shows instead of its expected utility when the evidence is impossible under it (#3490). */
+  impossibleOption: string;
+  impossibleOptionOf: (node: string, option: string) => string;
+  /** Why a decision has no expected utilities yet, and what to do about it; the desktop's words (#3528). */
+  missingUtilities: (node: string, missing: MissingUtilities) => string;
+  missingUtilityOf: (node: string, option: string) => string;
+  /** Why no option is the best: this evidence depends on the decision (#3528). */
+  noBestOption: (node: string, evidence: string[]) => string;
+  /** Why an option has no expected utility once the decision is made; the desktop's words (#3521). */
+  notChosenOption: (node: string, chosen: string) => string;
   noExpectedUtilities: (error: string) => string;
   tableLoading: string;
   tableDefault: string;
@@ -223,6 +243,8 @@ export interface Messages {
   shortcutRuleOut: string;
   close: string;
   helpMenu: string;
+  /** The button for the commands that a narrow window has no room for (#3645). */
+  moreMenu: string;
   cmdGoTo: string;
   cmdEditTable: string;
   cmdClearNode: string;
@@ -337,6 +359,13 @@ export interface Messages {
   undoChanged: (node: string) => string;
   /** The last edit can't be taken back, so undo starts again after it. */
   undoReset: string;
+  /** Before a delete or a cut that can't be undone, because the undo would be too large to send (#3670). */
+  deleteForGood: string;
+  cutForGood: string;
+  /** Changes that were too large to send; `change` names it if the person made others after it. */
+  notMade: (kind: 'change' | 'undo', count: number, change: string | null, needed: number) => string;
+  /** A question to the server that was too large. */
+  readTooLarge: string;
   updating: string;
   probabilityOfEvidence: (p: number) => string;
   /** The same number when some evidence is soft: the weights' scale makes it a likelihood (#906). */
@@ -462,6 +491,8 @@ const messages: Record<Locale, Messages> = {
   en: {
     account: accountMessages.en,
     tokens: tokenMessages.en,
+    privacy: privacyMessages.en,
+    gallery: galleryMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
@@ -474,6 +505,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['yes', 'no'],
     statusConnecting: 'Connecting…',
     statusReady: 'Connected',
+    statusSaving: 'Saving changes…',
+    statusNotSaved: 'Connecting… changes not saved yet',
     statusClosed: 'Disconnected',
     cycle: (from: string, to: string) => `An arc from ${from} to ${to} would make a cycle.`,
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
@@ -556,6 +589,16 @@ const messages: Record<Locale, Messages> = {
     utilityNoChildren: (name: string) => `${name} is a utility node: arcs can go into it, not out of it.`,
     expectedUtilityOf: (node: string, option: string, value: string) => `Expected utility of ${node} = ${option}: ${value}`,
     bestOption: 'best',
+    impossibleOption: 'impossible',
+    impossibleOptionOf: (node: string, option: string) => `${node} = ${option} is impossible with this evidence, so it has no expected utility.`,
+    missingUtilities: (node: string, { decide, enter, remove }: MissingUtilities) =>
+      remove.length === 0
+        ? `No expected utilities for ${node} yet. This network is too large to calculate them while ${decide} is open, so decide ${decide} first.`
+        : `No expected utilities for ${node} yet. Decide ${decide}, add evidence on ${enter.length > 2 ? `everything that is known at ${decide}` : enter.join(' and ')}, or remove the evidence ${remove.length > 2 ? `that depends on ${decide}` : `on ${remove.join(' and ')}`}.`,
+    missingUtilityOf: (node: string, option: string) => `Expected utility of ${node} = ${option}: not known yet.`,
+    noBestOption: (node: string, evidence: string[]) =>
+      `No best option for ${node}: ${evidence.length > 2 ? 'some of the evidence depends' : `the evidence on ${evidence.join(' and ')} depends`} on this decision. The numbers answer a what-if. They don't say which option to choose.`,
+    notChosenOption: (node: string, chosen: string) => `Not chosen: you decided ${node} = ${chosen}.`,
     noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
@@ -657,6 +700,7 @@ const messages: Record<Locale, Messages> = {
     shortcutRuleOut: 'Rule a state out',
     close: 'Close',
     helpMenu: 'Help',
+    moreMenu: 'More',
     cmdGoTo: 'Go to node',
     cmdEditTable: 'Edit node and table',
     cmdClearNode: 'Clear its evidence',
@@ -788,6 +832,19 @@ const messages: Record<Locale, Messages> = {
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
     redoHint: 'Redo (⇧⌘Z / Ctrl+Y)',
     undoReset: "That edit can't be undone here, so undo starts again after it.",
+    deleteForGood: "Delete the selection? There is too much here to undo in one step, so this can't be undone. To keep a copy, cancel and export the network first.",
+    cutForGood: 'Cut the selection? There is too much here to undo in one step, and it may also be too much to paste back, so you could lose it. To keep a copy, cancel and export the network first.',
+    notMade: (kind, count, change, needed) => {
+      const what = count > 1
+        ? `${count} changes were too large to make here in one step, so they weren't made. Make them in smaller steps, or use the UnBBayes desktop app.`
+        : kind === 'undo'
+          ? "That is too large to undo in one step, so it wasn't undone. Undo starts again from here."
+          : "That change is too large to make here in one step, so it wasn't made. Make it in smaller steps, or use the UnBBayes desktop app.";
+      const it = count > 1 ? 'them' : 'it';
+      const later = needed === 0 ? '' : needed === 1 ? ` 1 later change needed ${it} and wasn't made either.` : ` ${needed} later changes needed ${it} and weren't made either.`;
+      return `${change ? `Not made: ${change}. ` : ''}${what}${later}`;
+    },
+    readTooLarge: 'That is too large to send at once.',
     undoChanged: (node: string) => `Can't take this back: ${node} was changed by someone else since. Edit it by hand instead.`,
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
@@ -881,6 +938,8 @@ const messages: Record<Locale, Messages> = {
   pt: {
     account: accountMessages.pt,
     tokens: tokenMessages.pt,
+    privacy: privacyMessages.pt,
+    gallery: galleryMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
@@ -893,6 +952,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['sim', 'não'],
     statusConnecting: 'Conectando…',
     statusReady: 'Conectado',
+    statusSaving: 'Salvando alterações…',
+    statusNotSaved: 'Conectando… alterações ainda não salvas',
     statusClosed: 'Desconectado',
     cycle: (from: string, to: string) => `Um arco de ${from} para ${to} criaria um ciclo.`,
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
@@ -975,6 +1036,16 @@ const messages: Record<Locale, Messages> = {
     utilityNoChildren: (name: string) => `${name} é um nó de utilidade: arcos podem entrar nele, não sair.`,
     expectedUtilityOf: (node: string, option: string, value: string) => `Utilidade esperada de ${node} = ${option}: ${value}`,
     bestOption: 'melhor',
+    impossibleOption: 'impossível',
+    impossibleOptionOf: (node: string, option: string) => `${node} = ${option} é impossível com estas evidências e por isso não tem utilidade esperada.`,
+    missingUtilities: (node: string, { decide, enter, remove }: MissingUtilities) =>
+      remove.length === 0
+        ? `Ainda não há utilidades esperadas para ${node}. Esta rede é grande demais para calculá-las enquanto ${decide} estiver em aberto, por isso decida ${decide} primeiro.`
+        : `Ainda não há utilidades esperadas para ${node}. Decida ${decide}, ${enter.length > 2 ? `adicione evidências em tudo o que se sabe em ${decide}` : `adicione uma evidência em ${enter.join(' e ')}`} ou ${remove.length > 2 ? `remova as evidências que dependem de ${decide}` : `remova a evidência de ${remove.join(' e ')}`}.`,
+    missingUtilityOf: (node: string, option: string) => `Utilidade esperada de ${node} = ${option}: ainda desconhecida.`,
+    noBestOption: (node: string, evidence: string[]) =>
+      `Sem melhor opção para ${node}: ${evidence.length > 2 ? 'parte das evidências depende' : `a evidência de ${evidence.join(' e ')} depende`} desta decisão. Os números respondem a um "e se". Eles não dizem qual opção escolher.`,
+    notChosenOption: (node: string, chosen: string) => `Não escolhida: você decidiu ${node} = ${chosen}.`,
     noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
@@ -1071,11 +1142,12 @@ const messages: Record<Locale, Messages> = {
     shortcutFind: 'Encontrar um nó (a paleta de comandos)',
     shortcutFilter: 'Filtrar os nós no painel de evidências',
     shortcutSelectAll: 'Selecionar todos os nós',
-    shortcutDelete: 'Excluir a seleção',
+    shortcutDelete: 'Remover a seleção',
     shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',
     helpMenu: 'Ajuda',
+    moreMenu: 'Mais',
     cmdGoTo: 'Ir para o nó',
     cmdEditTable: 'Editar o nó e a tabela',
     cmdClearNode: 'Limpar a evidência dele',
@@ -1207,6 +1279,19 @@ const messages: Record<Locale, Messages> = {
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
     redoHint: 'Refazer (⇧⌘Z / Ctrl+Y)',
     undoReset: 'Essa edição não pode ser desfeita aqui; o desfazer recomeça a partir dela.',
+    deleteForGood: 'Remover a seleção? Há coisas demais aqui para desfazer de uma vez, então não será possível desfazer. Para guardar uma cópia, cancele e exporte a rede antes.',
+    cutForGood: 'Recortar a seleção? Há coisas demais aqui para desfazer de uma vez, e talvez também para colar de volta, então você pode perder tudo isso. Para guardar uma cópia, cancele e exporte a rede antes.',
+    notMade: (kind, count, change, needed) => {
+      const what = count > 1
+        ? `${count} alterações eram grandes demais para serem feitas aqui de uma vez, então não foram feitas. Faça-as em partes menores ou use o aplicativo UnBBayes para computador.`
+        : kind === 'undo'
+          ? 'Isso é grande demais para desfazer de uma vez, então não foi desfeito. O desfazer recomeça a partir daqui.'
+          : 'Essa alteração é grande demais para ser feita aqui de uma vez, então não foi feita. Faça-a em partes menores ou use o aplicativo UnBBayes para computador.';
+      const it = count > 1 ? 'delas' : kind === 'undo' ? 'disso' : 'dela';
+      const later = needed === 0 ? '' : needed === 1 ? ` 1 alteração posterior dependia ${it} e também não foi feita.` : ` ${needed} alterações posteriores dependiam ${it} e também não foram feitas.`;
+      return `${change ? `Não foi feita: ${change}. ` : ''}${what}${later}`;
+    },
+    readTooLarge: 'Isso é grande demais para enviar de uma vez.',
     undoChanged: (node: string) => `Não é possível desfazer: ${node} foi alterado por outra pessoa depois. Edite-o à mão.`,
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,

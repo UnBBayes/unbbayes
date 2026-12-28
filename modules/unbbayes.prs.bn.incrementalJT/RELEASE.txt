@@ -1,3 +1,14 @@
+UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE VERSION 1.0.7
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.0.6, released in plugins-v4.50.0-p4.
+
+BUG LIST
+Number	Request ID	Summary
+1	3738		Likelihood evidence works in the approximate junction tree, for the programs that use it with virtual nodes. In networks with a loop, the first propagation with evidence failed. Evidence that depends on another node was counted several times when no clique holds both nodes, and could be lost when other evidence changed.
+2	3851		Likelihood evidence now changes the probabilities when *Junction tree (incremental)* is chosen in the window. Until now the window accepted it and then showed the old probabilities, without a message. Programs that make the algorithm themselves need `setToCreateVirtualNode(true)` for that. For the programs that already do so, answers in the approximate junction tree change in this release: evidence that depends on another node is counted once.
+
+
 UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE VERSION 1.0.6
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

@@ -11,7 +11,10 @@ probable parent set (MAP). Every arc carries its ``source``: ``data`` here (no e
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextlib import nullcontext
+from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
@@ -22,6 +25,7 @@ from .core import (
     Grounder,
     Schema,
     Skeleton,
+    Slot,
     candidate_slots,
     check_prior,
     config_index,
@@ -32,6 +36,7 @@ from .core import (
     variants,
 )
 from .dataio import feature_to_dict, gate_to_dict, schema_to_dict
+from .jobs import Pool
 
 FORMAT = "mebn-learning-theory/1"
 #: A table row fitted on fewer cases than this is marked in the report (pilot Experiment 6: a user must see
@@ -51,6 +56,91 @@ def check_aggregators(names: Iterable[str]) -> list[str]:
     return names
 
 
+def candidates(schema: Schema, order: list[str], child: str, max_len: int, allowed: frozenset[str] | None) -> list:
+    """The candidate parent slots of ``child``: on the columns before it in ``order``, with an aggregator to use."""
+    cand = candidate_slots(schema, child, max_len, allowed=set(order[: order.index(child)]))
+    return cand if allowed is None else [sl for sl in cand if variants(schema, sl, allowed)]
+
+
+def candidate_gates(schema: Schema, etype: str, search_gates: bool = True) -> list[Gate | None]:
+    """The gating contexts searched for the columns of ``etype``: each subclass, and not that subclass."""
+    return [Gate(s, side) for s in schema.subs.get(etype, []) for side in (True, False)] if search_gates else []
+
+
+@dataclass
+class Work:
+    """What learning any column of a dataset needs. A process that learns several columns works out each path of links once."""
+
+    schema: Schema
+    order: list[str]
+    skel: Skeleton
+    values: dict[str, np.ndarray]
+
+    @cached_property
+    def g(self) -> Grounder:
+        return Grounder(self.schema, self.skel)
+
+    @property
+    def learning(self) -> Work:
+        return self
+
+
+def _learn_one(shared, item: tuple[str, dict]) -> dict:
+    work, (child, kw) = shared.learning, item
+    return learn_family(work.schema, work.order, work.g, work.values, child, **kw)
+
+
+def learn_family(
+    schema: Schema,
+    order: list[str],
+    g: Grounder,
+    values: dict[str, np.ndarray],
+    child: str,
+    cand: list[Slot],
+    max_parents: int,
+    search_gates: bool,
+    noisy_or_candidate: bool,
+    noisy_or_margin: float,
+    min_support: int,
+    allowed: frozenset[str] | None,
+    prior: str,
+    mode_slots: frozenset[Slot] | None = None,
+) -> dict:
+    """One column of :func:`learn_theory`, as it is in the theory, with ``cand`` as its candidate parents."""
+    attr = schema.attr(child)
+    if not cand:
+        # The first templates of the order have no candidate parent: their theory is the marginal.
+        marginal = fitted_table(values[child], attr.r, [], [], prior=prior)
+        family = _family_json(schema, child, [], [], None, 0.0, marginal, 0.0, "data", 1.0)
+        _add_support(family, schema, g, values, child, [], None, min_support)
+        family["local_distribution"] = "table"
+        return family
+    m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior, mode_slots)
+    fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
+    feats, gate, mask, table = m["feats"], m["gate"], m["mask"], m["table"]
+    # Posterior probability that some gating context applies (weight of all gated sets).
+    gate_p = float(w[np.array([x is not None for x in fs.gates])].sum())
+    arcs = [
+        {
+            "path": [{"fk": s.fk, "fwd": s.fwd} for s in sl.path],
+            "attr": sl.attr,
+            "description": f"{sl.attr} via {describe_path(schema, attr.etype, sl.path)}",
+            "probability": float(pip[j]),
+            "source": "data",
+        }
+        for j, sl in enumerate(cand)
+    ]
+    arcs.sort(key=lambda a: -a["probability"])
+    family = _family_json(schema, child, arcs, feats, gate, gate_p, table, evidence, "data", float(w[best]))
+    _add_support(family, schema, g, values, child, feats, mask, min_support)
+    if noisy_or_candidate:
+        cand_no = family_noisy_or(schema, g, values, child, cand, m, noisy_or_margin, allowed)
+        if cand_no is not None:
+            family["noisy_or"] = _noisy_or_json(schema, child, cand_no)
+    family["local_distribution"] = "noisy-or" if family.get("noisy_or", {}).get("chosen") else "table"
+    return family
+
+
 def learn_theory(
     schema: Schema,
     order: list[str],
@@ -64,6 +154,11 @@ def learn_theory(
     min_support: int = MIN_SUPPORT,
     aggregators: Iterable[str] | None = None,
     prior: str = PRIOR_BDEU1,
+    on_column: Callable[[str], None] | None = None,
+    among: Callable[[str], Callable[[Slot], bool] | None] | None = None,
+    jobs: int = 1,
+    pool: Pool | None = None,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -79,55 +174,47 @@ def learn_theory(
     three, the learner as registered). ``("VALUE", "ANY")`` gives a theory every family of which exports to UnBBayes as an
     exact table (``MODE`` has no exact local-distribution form there). The slots left with no aggregator are not
     candidates, and the theory then carries ``"aggregators": [...]``; without the option the output has no such key.
+    ``mode_slots`` are the only slots where ``MODE`` may be used: those whose table UnBBayes can build (see ``mode.py``). The theory
+    then carries ``"mode_as": "helper"``, which says how it has to be exported. The default, None, is ``MODE`` wherever
+    ``aggregators`` allows it, and such a theory doesn't export.
     ``prior`` is the prior over table cells, in every family's score and fitted table: ``BDeu1`` (default; BDeu with
     equivalent sample size 1, A0's prior) or ``CELL1`` (one imaginary case per cell; evaluation plan 1.7, section 3.1).
     With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
     the learner's as before, byte for byte (``report.md`` gains one sentence naming the prior). The subclass shares (``subclass_shares``) are not a learned family and keep
     their smoothing under either prior.
+    ``among`` gives for a column which of its candidate parents it may have, or None for all (default: all, for every column).
+    ``on_column`` is called with each column's name when it is learned (for progress); it changes nothing.
+    ``jobs`` is how many columns are learned at once, each in a process of its own; the theory is the same, byte for byte. A program
+    that asks for more than one needs ``if __name__ == "__main__":`` around its start. ``pool`` is one that is
+    open already, whose shared object has these tables as its ``learning``.
     """
     check_prior(prior)
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
-    g = Grounder(schema, skel)
     families: dict[str, dict] = {}
-    for i, child in enumerate(order):
-        attr = schema.attr(child)
-        cand = candidate_slots(schema, child, max_len, allowed=set(order[:i]))
-        if allowed is not None:
-            cand = [sl for sl in cand if variants(schema, sl, allowed)]
-        if not cand:
-            # The first templates of the order have no candidate parent: their theory is the marginal.
-            marginal = fitted_table(values[child], attr.r, [], [], prior=prior)
-            families[child] = _family_json(schema, child, [], [], None, 0.0, marginal, 0.0, "data", 1.0)
-            _add_support(families[child], schema, g, values, child, [], None, min_support)
-            families[child]["local_distribution"] = "table"
-            continue
-        m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior)
-        fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
-        feats, gate, mask, table = m["feats"], m["gate"], m["mask"], m["table"]
-        # Posterior probability that some gating context applies (weight of all gated sets).
-        gate_p = float(w[np.array([x is not None for x in fs.gates])].sum())
-        arcs = [
-            {
-                "path": [{"fk": s.fk, "fwd": s.fwd} for s in sl.path],
-                "attr": sl.attr,
-                "description": f"{sl.attr} via {describe_path(schema, attr.etype, sl.path)}",
-                "probability": float(pip[j]),
-                "source": "data",
-            }
-            for j, sl in enumerate(cand)
-        ]
-        arcs.sort(key=lambda a: -a["probability"])
-        families[child] = _family_json(
-            schema, child, arcs, feats, gate, gate_p, table, evidence, "data", float(w[best])
-        )
-        _add_support(families[child], schema, g, values, child, feats, mask, min_support)
-        if noisy_or_candidate:
-            cand_no = family_noisy_or(schema, g, values, child, cand, m, noisy_or_margin, allowed)
-            if cand_no is not None:
-                families[child]["noisy_or"] = _noisy_or_json(schema, child, cand_no)
-        families[child]["local_distribution"] = (
-            "noisy-or" if families[child].get("noisy_or", {}).get("chosen") else "table"
-        )
+    kw = {
+        "max_parents": max_parents,
+        "search_gates": search_gates,
+        "noisy_or_candidate": noisy_or_candidate,
+        "noisy_or_margin": noisy_or_margin,
+        "min_support": min_support,
+        "allowed": allowed,
+        "prior": prior,
+        "mode_slots": mode_slots,
+    }
+
+    def item(child: str) -> tuple[str, dict]:
+        """``among`` is asked here: its answer is a function, which can't be sent to another process."""
+        cand, stays = candidates(schema, order, child, max_len, allowed), among and among(child)
+        return child, {**kw, "cand": cand if stays is None else [s for s in cand if stays(s)]}
+
+    with Pool(jobs, Work(schema, order, skel, values)) if pool is None else nullcontext(pool) as run:
+        # With several jobs the last columns first: they have the most candidate parents, so no job is left with one at the end
+        children = order if run.jobs == 1 else order[::-1]
+        for i, family in run.run(_learn_one, [item(child) for child in children]):
+            families[children[i]] = family
+            if on_column:
+                on_column(children[i])
+    families = {child: families[child] for child in order}
     out = {
         "format": FORMAT,
         "min_support": min_support,
@@ -144,6 +231,8 @@ def learn_theory(
     }
     if allowed is not None:
         out["aggregators"] = sorted(allowed)
+    if mode_slots is not None and (allowed is None or "MODE" in allowed):
+        out["mode_as"] = "helper"
     if prior != PRIOR_BDEU1:
         out["prior"] = prior
     return out
@@ -157,7 +246,7 @@ def _feature_state_label(schema: Schema, etype: str, f, j: int) -> str:
         return f"{attr} = {j}"
     if kind == "ANY":
         return f"{'some' if j == 1 else 'no'} {attr} = {f.agg[1]}"
-    return f"most frequent {attr} = {j}" if j < schema.attr(f.slot.attr).r else f"no {attr} instance"
+    return f"most common {attr} = {j}" if j < schema.attr(f.slot.attr).r else f"no {attr} instance"
 
 
 def _add_support(
@@ -255,6 +344,7 @@ def map_family(
     search_gates: bool = True,
     aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> dict:
     """The exact posterior over the parent sets of ``child`` and its most probable (MAP) set with the fitted table.
 
@@ -264,13 +354,19 @@ def map_family(
     cells in the scores and the table (``BDeu1``, the default, or ``CELL1``; see :func:`learn_theory`).
     """
     attr = schema.attr(child)
-    gates: list[Gate | None] = []
-    if search_gates:
-        for s in schema.subs.get(attr.etype, []):
-            gates += [Gate(s, True), Gate(s, False)]
+    gates = candidate_gates(schema, attr.etype, search_gates)
     logit = np.full(len(cand), math.log(1.0 / len(cand)))
     fs = score_family(
-        schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators, prior=prior
+        schema,
+        g,
+        values,
+        child,
+        cand,
+        max_parents=max_parents,
+        gates=gates,
+        aggregators=aggregators,
+        prior=prior,
+        mode_slots=mode_slots,
     )
     w, pip, evidence = posterior(fs, logit)
     best = int(np.argmax(w))

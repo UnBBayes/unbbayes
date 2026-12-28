@@ -28,6 +28,22 @@ public enum Comparison {
 		}
 	}
 
+	/** @return the comparison that says the same with the two sides swapped: a < b is b > a */
+	Comparison swapped() {
+		switch (this) {
+		case LESS:
+			return MORE;
+		case AT_MOST:
+			return AT_LEAST;
+		case MORE:
+			return LESS;
+		case AT_LEAST:
+			return AT_MOST;
+		default:
+			return this;
+		}
+	}
+
 	/** @return the comparison as it is written */
 	@Override
 	public String toString() {

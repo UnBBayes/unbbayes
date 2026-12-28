@@ -47,6 +47,17 @@ class ManifestRulesTest(unittest.TestCase):
         # An older docs release republished must not fail the run.
         self.assertIsNone(compose_site.stale_product("docs-v4.49.0.2", MANIFEST, TIMES.get))
 
+    def test_a_docs_release_that_only_a_product_names_is_current(self):
+        # As docs-v4.52.2.2, which held only pages of the web version (#4162). It is newer than the site tag.
+        manifest = {"site": dict(MANIFEST["site"]), "products": [dict(p) for p in MANIFEST["products"]]}
+        times = dict(TIMES, **{"docs-v4.50.0.1": 600})
+        self.assertIn("docs-v4.50.0.1 was published", compose_site.stale_product("docs-v4.50.0.1", manifest, times.get))
+        manifest["products"][0]["tag"] = "docs-v4.50.0.1"
+        self.assertIsNone(compose_site.stale_product("docs-v4.50.0.1", manifest, times.get))
+        # Another product's own release still needs its line.
+        manifest["products"][0]["tag"] = "v4.50.0"
+        self.assertIsNotNone(compose_site.stale_product("v4.50.0", manifest, times.get))
+
     def test_pre_releases_and_unknown_tags_never_fail(self):
         self.assertIsNone(compose_site.stale_product("learning-v1.17.0-rc1", MANIFEST, lambda t: 999))
         self.assertIsNone(compose_site.stale_product("assistant-v4.49.0-alpha2", MANIFEST, lambda t: 999))
@@ -368,6 +379,24 @@ class CheckLiveTest(unittest.TestCase):
             finally:
                 check_live.fetch = orig
 
+    def test_the_list_of_plug_ins(self):
+        """#4065: a list that never arrived, or an older one, fails; without a list, nothing is asked for."""
+        built, asked = '{"format": 1, "plugins": {"ação": {}}}\n', []
+        orig = check_live.fetch
+        self.addCleanup(setattr, check_live, "fetch", orig)
+        with tempfile.TemporaryDirectory() as t:
+            Path(t, "docs").mkdir()
+            Path(t, "site").mkdir()
+            check_live.fetch = lambda url: asked.append(url) or (404, "")
+            self.assertEqual({}, check_live.check(t, "https://x.org/u/", 0))
+            self.assertEqual([], asked)
+            Path(t, "site", "plugins.json").write_text(built, encoding="utf-8")
+            for answer, ok in (((200, built), True), ((200, '{"format": 1}'), False), ((404, ""), False)):
+                check_live.fetch = lambda url, answer=answer: answer
+                result = check_live.check(t, "https://x.org/u/", 0)
+                self.assertEqual({"plugins.json"}, set(result))
+                self.assertEqual((ok, "https://x.org/u/plugins.json"), (result["plugins.json"][0], result["plugins.json"][2]))
+
     def test_pages_to_check_skips_the_frozen_archives(self):
         with tempfile.TemporaryDirectory() as t:
             for rel in ("docs/a.md", "docs/wiki/w.md", "docs/project/sourceforge/bugs/1.md", "docs/project/p.md"):
@@ -385,6 +414,18 @@ class DocsSiteWorkflowTest(unittest.TestCase):
         wf = yaml.safe_load((HERE.parents[1] / ".github" / "workflows" / "docs-site.yml").read_text())
         cls.on = wf.get("on", wf.get(True))
         cls.jobs = wf["jobs"]
+        cls.concurrency = wf["concurrency"]
+
+    def test_a_run_that_deploys_nothing_cannot_cancel_a_waiting_deploy(self):
+        """Only the runs that build share the group `docs-site`; any other run has a group of its own (#3129)."""
+        deploys = " ".join(self.jobs["build"]["if"].split())
+        self.assertEqual("${{ (" + deploys + ") && 'docs-site' || format('docs-site-no-deploy-{0}', github.run_id) }}",
+                         " ".join(self.concurrency["group"].split()))
+
+    def test_waiting_deploys_queue_up(self):
+        """Without `queue: max`, a second release cancels the first one's waiting deploy and manifest check (#3129)."""
+        self.assertEqual("max", self.concurrency["queue"])
+        self.assertIs(False, self.concurrency["cancel-in-progress"])
 
     def test_triggers_are_the_docs_run_and_manual_only(self):
         """No push, pull request or schedule deploys (#1487): only a release's Docs run, or a person."""

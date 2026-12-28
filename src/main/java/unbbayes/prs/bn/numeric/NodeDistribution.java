@@ -1,9 +1,11 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -34,6 +36,11 @@ public abstract class NodeDistribution {
 		throw new NumericModelException(this + " is for a numeric node, not for one with states.");
 	}
 
+	/** @return the natural logarithm of each number of {@link #discrete}, also where the number itself is too small for a double */
+	double[] logDiscrete(List<String> states, ParentValues parents) {
+		return Arrays.stream(discrete(states, parents)).map(Math::log).toArray();
+	}
+
 	/** @return the parents that the distribution names, in the order of the text */
 	public Set<ParentReference> getParents() {
 		Set<ParentReference> parents = new LinkedHashSet<ParentReference>();
@@ -42,6 +49,39 @@ public abstract class NodeDistribution {
 	}
 
 	abstract void eachParent(Consumer<ParentReference> action);
+
+	/**
+	 * @param parent a parent's present name, in a plain network
+	 * @param newName its new name, or the same one
+	 * @param states the new name of each of its states that gets one; empty for none
+	 * @return the same distribution, written with the new names
+	 */
+	public NodeDistribution renamed(String parent, String newName, Map<String, String> states) {
+		return renamed(new Renaming(parent, newName, states));
+	}
+
+	/**
+	 * @param states the new name of each state of the node itself that gets one
+	 * @return the same distribution, written with the new names
+	 */
+	public NodeDistribution withOwnStates(Map<String, String> states) {
+		return renamed(new Renaming(states));
+	}
+
+	abstract NodeDistribution renamed(Renaming renaming);
+
+	/** Tells how the distribution uses each parent. A parameter always needs the parent's value. */
+	void eachUse(ParentUses uses) {
+		eachParent(uses::value);
+	}
+
+	/** Tells each part that isn't a <code>case</code>, in the order of the text. */
+	void eachBody(Consumer<NodeDistribution> action) {
+		action.accept(this);
+	}
+
+	/** @return whether it is for a node with states; if not, it is for a number */
+	abstract boolean isDiscrete();
 
 	@Override
 	public final boolean equals(Object other) {
@@ -92,6 +132,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		double[] logDiscrete(List<String> states, ParentValues parents) {
+			return choose(parents).logDiscrete(states, parents);
+		}
+
+		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			for (int i = 0; i < bodies.size(); i++) {
 				if (i < conditions.size()) {
@@ -99,6 +144,41 @@ public abstract class NodeDistribution {
 				}
 				bodies.get(i).eachParent(action);
 			}
+		}
+
+		@Override
+		void eachUse(ParentUses uses) {
+			for (Condition condition : conditions) {
+				condition.eachUse(uses);
+			}
+			for (NodeDistribution body : bodies) {
+				body.eachUse(uses);
+			}
+		}
+
+		@Override
+		void eachBody(Consumer<NodeDistribution> action) {
+			for (NodeDistribution body : bodies) {
+				body.eachBody(action);
+			}
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return bodies.get(0).isDiscrete(); // the parser reads every arm for the same kind of node
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			List<Condition> newConditions = new ArrayList<Condition>();
+			List<NodeDistribution> newBodies = new ArrayList<NodeDistribution>();
+			for (Condition condition : conditions) {
+				newConditions.add(condition.renamed(renaming));
+			}
+			for (NodeDistribution body : bodies) {
+				newBodies.add(body.renamed(renaming));
+			}
+			return new Case(newConditions, newBodies);
 		}
 
 		@Override
@@ -133,6 +213,16 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Normal(mean.renamed(renaming), sd.renamed(renaming));
+		}
+
+		@Override
 		public String toString() {
 			return "normal(mean: " + mean + ", sd: " + sd + ")";
 		}
@@ -157,6 +247,16 @@ public abstract class NodeDistribution {
 		void eachParent(Consumer<ParentReference> action) {
 			low.eachParent(action);
 			high.eachParent(action);
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Uniform(low.renamed(renaming), high.renamed(renaming));
 		}
 
 		@Override
@@ -196,6 +296,16 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Truncate(inner.renamed(renaming), low.renamed(renaming), high.renamed(renaming));
+		}
+
+		@Override
 		public String toString() {
 			return "truncate(" + inner + ", " + low + ", " + high + ")";
 		}
@@ -214,9 +324,11 @@ public abstract class NodeDistribution {
 		@Override
 		public NumericDistribution numeric(NumericType type, ParentValues parents) {
 			if (edges[0] < type.getLow() || edges[edges.length - 1] > type.getHigh()) {
-				throw new NumericModelException(this + " has a bin outside the range of " + type + ".");
+				throw new NumericModelException(this + " has a bin outside the range of " + type + ".", -1,
+						NumericModelException.Reason.BINS_OUTSIDE);
 			}
-			return new BinsDistribution(edges, Expression.values(probabilities, parents), type.isWhole());
+			return new BinsDistribution(edges, Expression.values(probabilities, parents), Expression.logs(probabilities, parents),
+					type.isWhole());
 		}
 
 		@Override
@@ -224,6 +336,16 @@ public abstract class NodeDistribution {
 			for (Expression probability : probabilities) {
 				probability.eachParent(action);
 			}
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Bins(edges, renaming.all(probabilities));
 		}
 
 		@Override
@@ -245,16 +367,30 @@ public abstract class NodeDistribution {
 			this.formula = formula;
 		}
 
+		NumericModelException refusal(NumericType type) {
+			return new NumericModelException("The value " + formula + " is fixed by the parents, so it has no density. Write the"
+					+ " formula in the child that uses it, or give the node a small standard deviation: normal(mean: " + formula
+					+ ", sd: 0.01).", formula.getPosition(), NumericModelException.Reason.ONE_VALUE, formula.toString(), type);
+		}
+
 		@Override
 		public NumericDistribution numeric(NumericType type, ParentValues parents) {
-			throw new NumericModelException("The value " + formula + " is fixed by the parents, so it has no density. Write the"
-					+ " formula in the child that uses it, or give the node a small standard deviation: normal(mean: " + formula
-					+ ", sd: 0.01).", formula.getPosition());
+			throw refusal(type);
 		}
 
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			formula.eachParent(action);
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Formula(formula.renamed(renaming));
 		}
 
 		@Override
@@ -280,6 +416,16 @@ public abstract class NodeDistribution {
 
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return true;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new State(renaming.ownState(state));
 		}
 
 		@Override
@@ -314,20 +460,47 @@ public abstract class NodeDistribution {
 			return row;
 		}
 
-		/** 1 - p. For a link it is computed by itself: 1 - logistic(40) would be 0, and it is 4e-18. */
+		@Override
+		double[] logDiscrete(List<String> states, ParentValues parents) {
+			double[] row = super.logDiscrete(states, parents);
+			row[index(states, "true")] = p.log(parents);
+			Expression rest = rest();
+			if (rest != null) {
+				row[index(states, "false")] = rest.log(parents);
+			}
+			return row;
+		}
+
 		private double rest(double yes, ParentValues parents) {
+			Expression rest = rest();
+			return rest == null ? 1 - yes : rest.evaluate(parents);
+		}
+
+		/** 1 - p, for a link; else null. It is computed by itself: 1 - logistic(40) would be 0, and it is 4e-18. */
+		private Expression rest() {
 			if (p instanceof Expression.Call) {
 				Expression.Call call = (Expression.Call) p;
 				if (call.function == Expression.Function.logistic || call.function == Expression.Function.probit) {
-					return call.function.apply(new double[] { -call.arguments.get(0).evaluate(parents) });
+					return new Expression.Call(call.function, Collections.<Expression>singletonList(
+							new Expression.Negation(call.arguments.get(0), call.getPosition())), call.getPosition());
 				}
 			}
-			return 1 - yes;
+			return null;
 		}
 
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			p.eachParent(action);
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return true;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Bernoulli(p.renamed(renaming));
 		}
 
 		@Override
@@ -360,6 +533,24 @@ public abstract class NodeDistribution {
 			return row;
 		}
 
+		@Override
+		double[] logDiscrete(List<String> states, ParentValues parents) {
+			double[] row = discrete(states, parents);
+			if (!softmax) {
+				return Expression.logs(entries, parents);
+			}
+			double[] x = Expression.values(entries, parents);
+			int largest = 0;
+			for (int i = 0; i < x.length; i++) {
+				largest = x[i] > x[largest] ? i : largest;
+			}
+			double[] logs = new double[x.length];
+			for (int i = 0; i < x.length; i++) {
+				logs[i] = Math.log(row[largest]) + x[i] - x[largest];
+			}
+			return logs;
+		}
+
 		private static double[] softmax(double[] x) {
 			double largest = Double.NEGATIVE_INFINITY;
 			for (double each : x) {
@@ -382,6 +573,16 @@ public abstract class NodeDistribution {
 			for (Expression entry : entries) {
 				entry.eachParent(action);
 			}
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return true;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Categorical(renaming.all(entries), softmax);
 		}
 
 		@Override

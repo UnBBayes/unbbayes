@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -49,17 +50,17 @@ class ShareLinkTest {
 		links.setClock(InstantSource.system());
 	}
 
-	private static String code(HttpResponse<String> response) {
+	static String code(HttpResponse<String> response) {
 		return response.statusCode() + " " + new JSONObject(response.body()).optString("code");
 	}
 
-	private static TestBrowser visitor() throws Exception {
+	static TestBrowser visitor() throws Exception {
 		TestBrowser browser = new TestBrowser();
 		browser.account();
 		return browser;
 	}
 
-	private static TestBrowser signedIn(String name) throws Exception {
+	static TestBrowser signedIn(String name) throws Exception {
 		SERVER.provider.deny = false;
 		SERVER.provider.person = new Person("share-" + UUID.randomUUID(), name, null, null);
 		TestBrowser browser = new TestBrowser();
@@ -68,13 +69,13 @@ class ShareLinkTest {
 		return browser;
 	}
 
-	private static String create(TestBrowser browser) throws Exception {
+	static String create(TestBrowser browser) throws Exception {
 		HttpResponse<String> made = browser.script("POST", "/api/networks", "{\"name\":\"Asia\"}");
 		assertEquals(201, made.statusCode(), made.body());
 		return new JSONObject(made.body()).getString("id");
 	}
 
-	private static JSONObject share(TestBrowser owner, String id, String role, Instant ends) throws Exception {
+	static JSONObject share(TestBrowser owner, String id, String role, Instant ends) throws Exception {
 		HttpResponse<String> made = owner.script("POST", "/api/networks/" + id + "/share-links",
 				new JSONObject().put("role", role).put("expiresAt", ends == null ? null : ends.toString()).toString());
 		assertEquals(201, made.statusCode(), made.body());
@@ -82,7 +83,7 @@ class ShareLinkTest {
 		return new JSONObject(made.body());
 	}
 
-	private static HttpResponse<String> redeem(TestBrowser browser, JSONObject link) throws Exception {
+	static HttpResponse<String> redeem(TestBrowser browser, JSONObject link) throws Exception {
 		return browser.script("POST", "/api/v1/share-links/redeem",
 				new JSONObject().put("token", link.getString("token")).toString());
 	}
@@ -95,7 +96,7 @@ class ShareLinkTest {
 		return Long.parseLong(cookie.replaceAll(".*Max-Age=(\\d+).*", "$1"));
 	}
 
-	private static TestSocket open(TestBrowser browser, String base, String id) {
+	static TestSocket open(TestBrowser browser, String base, String id) {
 		TestSocket socket = new TestSocket();
 		WebSocket.Builder builder = HTTP.newWebSocketBuilder().header("Origin", "http://localhost")
 				.header("X-Forwarded-For", browser.headers.get("X-Forwarded-For")).header("Cookie", browser.cookies.entrySet()
@@ -136,7 +137,21 @@ class ShareLinkTest {
 		TestSocket socket = open(reader, SERVER.base, id);
 		JSONObject ready = socket.next("ready");
 		assertEquals("viewer", ready.getJSONObject("shared").getString("role"));
-		assertEquals("Ana", ready.getJSONObject("shared").getString("by"));
+		// a link may be passed on to anyone: the owner's name is for people with an account only (#3434)
+		assertEquals(Set.of("role", "member"), ready.getJSONObject("shared").keySet());
+		TestBrowser guest = visitor();
+		create(guest);
+		redeem(guest, link);
+		TestSocket guests = open(guest, SERVER.base, id);
+		assertEquals(Set.of("role", "member"), guests.next("ready").getJSONObject("shared").keySet());
+		guests.ws.abort();
+		TestBrowser bia = signedIn("Bia");
+		redeem(bia, link);
+		TestSocket bias = open(bia, SERVER.base, id);
+		JSONObject shared = bias.next("ready").getJSONObject("shared");
+		assertEquals("Ana", shared.getString("by"));
+		assertEquals("[\"mock\"]", shared.getJSONArray("byProviders").toString(), "anyone can choose the name Ana");
+		bias.ws.abort();
 		assertTrue(ready.getBoolean("renameNeedsToken"));
 		socket.op("add_node", NODE.formatted("A"));
 		assertEquals("forbidden_role", socket.next("rejected").getJSONObject("error").getString("code"));

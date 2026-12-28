@@ -137,6 +137,34 @@ public class AssistantPanelTest {
 		return ret;
 	}
 
+	/** With only llama3.2, no service is chosen, and the note says which model to get. It can still be typed (#3470). */
+	@Test
+	public void aModelThatIsTooWeakIsNotChosenForTheUser() throws Exception {
+		model.ollamaModels = Arrays.asList("llama3.2:latest");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+			AssistantPanel panel = made[0];
+			assertNull(panel.selectedProviderForTest());
+			SwingUtilities.invokeAndWait(() -> {
+				for (int i = 0; i < 2; i++) { // before and after choosing Ollama
+					String shown = panel.setupTextsForTest();
+					assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+							? "Ollama is running with: llama3.2:latest. The assistant needs a larger model. In a terminal: ollama pull qwen3.5:9b"
+							: "O Ollama está rodando com: llama3.2:latest. O assistente precisa de um modelo maior. Num terminal: ollama pull qwen3.5:9b"));
+					panel.selectProviderForTest(Provider.OLLAMA);
+				}
+				panel.saveSetupForTest();
+				assertFalse("no model: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());
+				panel.modelFieldForTest().setText("llama3.2");
+				panel.saveSetupForTest();
+			});
+			settle(panel);
+			assertEquals("llama3.2", AssistantSettings.load(settings).getModel());
+		}
+	}
+
 	@Test
 	public void setupSavesSettingsAndThenChats() throws Exception {
 		File settings = folder.newFolder();
@@ -150,7 +178,25 @@ public class AssistantPanelTest {
 		assertEquals(Provider.OLLAMA, saved.getProvider());
 		assertEquals("qwen3.5:9b", saved.getModel());
 		assertNull(saved.getApiKey());
-		assertTrue(panel.getConversationHtml().contains("Every number comes from UnBBayes"));
+		assertTrue(panel.getConversationHtml().contains("UnBBayes calculates the probabilities."));
+	}
+
+	/**
+	 * The first message says which numbers are the assistant's own (#3613). It used to say that every number
+	 * comes from UnBBayes, which isn't true of the tables that the assistant fills in.
+	 */
+	@Test
+	public void theFirstMessageSaysThatTableNumbersAreEstimates() {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			boolean english = locale == Locale.ENGLISH;
+			ResourceBundle text = ResourceBundle.getBundle("unbbayes.gui.assistant.resources.AssistantResources", locale);
+			for (String key : new String[] { "welcome", "welcomeAskFirst" }) {
+				String message = text.getString(key);
+				assertTrue(message, message.contains(english ? "The numbers I put into tables are my own estimates"
+						: "Os números que eu ponho nas tabelas são estimativas minhas"));
+				assertFalse(message, message.contains(english ? "very number comes from" : "odos os números vêm"));
+			}
+		}
 	}
 
 	/** Without Ollama no service is chosen for the user, and nothing can be saved or sent (#2906). */
@@ -167,13 +213,204 @@ public class AssistantPanelTest {
 			String texts = panel.setupTextsForTest();
 			assertTrue(texts, texts.contains(models == null ? "Ollama is not running on this computer."
 					: "Ollama is running but has no model yet."));
-			assertTrue(texts, texts.contains("With Ollama, everything stays on this computer."));
+			assertTrue(texts, texts.contains("Ollama can run it on this computer, and then your network and questions stay here."));
 
 			SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
 			assertFalse("nothing chosen: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());
 			assertTrue("still the setup screen", panel.getConversationHtml().isEmpty());
 			assertTrue(panel.setupTextsForTest().startsWith("Choose a service"));
 		}
+	}
+
+	/** With Other, the note names the address in the field as it is typed, and never says "null" (#3353). */
+	@Test
+	public void theCloudNoteFollowsTheTypedAddress() throws Exception {
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		AssistantPanel panel = panel(folder.newFolder());
+		SwingUtilities.invokeAndWait(() -> {
+			panel.selectProviderForTest(Provider.CUSTOM);
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("are sent to the address you type."));
+			for (String partial : new String[] { "h", "https:", "https://", "my address" }) {
+				panel.urlFieldForTest().setText(partial);
+				assertFalse(partial, panel.setupTextsForTest().contains("null"));
+				assertTrue(partial, panel.setupTextsForTest().contains("the address you type"));
+			}
+			panel.urlFieldForTest().setText("https://models.example.org/v1");
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("are sent to models.example.org."));
+			panel.selectProviderForTest(Provider.OLLAMA);
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("Runs on this computer"));
+		});
+	}
+
+	/** With Ollama at another address, no text says that the network stays on this computer (#3475). */
+	@Test
+	public void ollamaElsewhereIsNotThisComputer() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			boolean en = locale == Locale.ENGLISH;
+			String here = en ? "this computer" : "neste computador";
+			model.ollamaModels = Arrays.asList("qwen3.5:9b");
+			File settings = folder.newFolder();
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+			AssistantPanel panel = made[0];
+			settle(panel);
+			SwingUtilities.invokeAndWait(() -> {
+				panel.selectProviderForTest(Provider.OLLAMA);
+				for (String address : new String[] { "http://localhost:11434/v1", "http://127.0.0.1:11434/v1", "http://[::1]:11434/v1" }) {
+					panel.urlFieldForTest().setText(address);
+					String shown = panel.setupTextsForTest();
+					assertTrue(shown, shown.contains(en ? "Runs on this computer: your network and questions stay here."
+							: "Roda neste computador: a sua rede e as suas perguntas ficam aqui."));
+					assertTrue("its models", shown.contains("qwen3.5:9b"));
+				}
+				for (String partial : new String[] { "", "http", "http://", "localhost:11434" }) {
+					panel.urlFieldForTest().setText(partial);
+					String shown = panel.setupTextsForTest();
+					assertTrue(shown, shown.contains(en ? "Runs at the address you type: " : "Roda no endereço que você digitar: "));
+					assertFalse(shown, shown.contains(here));
+				}
+				panel.urlFieldForTest().setText("http://lab-server:11434/v1");
+				String shown = panel.setupTextsForTest().replace("&#39;", "'");
+				assertTrue(shown, shown.contains(en
+						? "Runs on lab-server: your questions and the network's names and numbers are sent there."
+						: "Roda em lab-server: as suas perguntas e os nomes e números da rede são enviados para lá."));
+				assertFalse(shown, shown.contains(here));
+				assertFalse("this computer's models say nothing about that one", shown.contains("qwen3.5:9b"));
+				panel.saveSetupForTest();
+			});
+			settle(panel);
+			assertEquals("qwen3.5:9b · " + (en ? "on lab-server" : "em lab-server"), panel.modelLabelForTest().getText());
+			assertEquals(en ? "Ollama on lab-server" : "Ollama em lab-server", panel.modelLabelForTest().getToolTipText());
+			SwingUtilities.invokeAndWait(() -> {
+				panel.showSetup();
+				assertTrue("saved, it shows again", panel.setupTextsForTest().contains("lab-server"));
+				assertFalse(panel.setupTextsForTest().contains(here));
+			});
+			assertFalse(panel.text("provider.OLLAMA"), panel.text("provider.OLLAMA").contains(here));
+		}
+	}
+
+	/** The line in the chat for this computer, a long name, and a saved address with no computer in it (#3475). */
+	@Test
+	public void theChatSaysWhereOllamaRuns() throws Exception {
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		String[][] cases = { { "http://localhost:11434/v1", "on this computer", "Ollama on this computer" },
+				{ "http://a-very-long-name-of-a-computer.lab.example.org:11434/v1", "on a-very-long-na…b.example.org",
+						"Ollama on a-very-long-name-of-a-computer.lab.example.org" },
+				{ "lab-server:11434", "at the address you saved", "qwen3:8b · at the address you saved" } };
+		for (String[] each : cases) {
+			File settings = folder.newFolder();
+			AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+			saved.setBaseUrl(each[0]);
+			saved.save(settings);
+			AssistantPanel panel = panel(settings);
+			assertEquals("qwen3:8b · " + each[1], panel.modelLabelForTest().getText());
+			assertEquals(each[2], panel.modelLabelForTest().getToolTipText());
+		}
+	}
+
+	/** One of Ollama's cloud models has the address of this computer, and still nothing says that it runs here (#3479). */
+	@Test
+	public void aModelOnOllamasServersIsNotThisComputer() throws Exception {
+		model.cloudModel = "gpt-oss:120b-cloud";
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			boolean en = locale == Locale.ENGLISH;
+			model.ollamaModels = Arrays.asList(model.cloudModel);
+			File settings = folder.newFolder();
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+			AssistantPanel panel = made[0];
+			assertNull("never picked for the user", panel.selectedProviderForTest());
+			SwingUtilities.invokeAndWait(() -> {
+				panel.selectProviderForTest(Provider.OLLAMA);
+				assertEquals("", panel.modelFieldForTest().getText());
+				assertFalse("no model, no promise", panel.setupTextsForTest().contains(en ? "Runs on" : "Roda n"));
+				String only = panel.setupTextsForTest().replace("&#39;", "'");
+				assertTrue(only, only.contains(en
+						? "Ollama is running, but its models run on Ollama's servers: gpt-oss:120b-cloud. For one on this computer, in a terminal: ollama pull qwen3.5:9b"
+						: "O Ollama está rodando, mas os modelos dele rodam nos servidores da Ollama: gpt-oss:120b-cloud. Para ter um neste computador, num terminal: ollama pull qwen3.5:9b"));
+				for (String address : new String[] { "http://localhost:11434/v1", "http://127.0.0.1:11434" }) {
+					panel.urlFieldForTest().setText(address);
+					panel.modelFieldForTest().setText("gpt-oss:120b-clou"); // half typed
+					String shown = panel.setupTextsForTest().replace("&#39;", "'");
+					assertTrue(shown, shown.contains(en
+							? "UnBBayes can't tell where this model runs, because it isn't in Ollama's list. It may be on Ollama's servers."
+							: "O UnBBayes não sabe onde este modelo roda, porque ele não está na lista do Ollama. Pode ser nos servidores da Ollama."));
+					panel.modelFieldForTest().setText("gpt-oss:120b-cloud");
+					shown = panel.setupTextsForTest().replace("&#39;", "'");
+					assertTrue(shown, shown.contains(en
+							? "This model runs on Ollama's servers: your questions and the network's names and numbers are sent there."
+							: "Este modelo roda nos servidores da Ollama: as suas perguntas e os nomes e números da rede são enviados para lá."));
+					assertFalse(shown, shown.contains(en ? "stay here" : "ficam aqui"));
+				}
+				panel.saveSetupForTest();
+			});
+			settle(panel);
+			assertEquals("gpt-oss:120b-cloud · " + (en ? "on Ollama's servers" : "nos servidores da Ollama"),
+					panel.modelLabelForTest().getText());
+			assertEquals("all of it, because the line can be cut", panel.modelLabelForTest().getText(),
+					panel.modelLabelForTest().getToolTipText());
+		}
+		model.ollamaModels = Arrays.asList(model.cloudModel, "mistral:7b");
+		AssistantPanel panel = panel(folder.newFolder());
+		assertEquals("the one on this computer", "mistral:7b", panel.modelFieldForTest().getText());
+	}
+
+	/** The chat asks the saved Ollama, also on another computer, and says so if it can't tell (#3479). */
+	@Test
+	public void theChatAsksOllamaWhereItsModelRuns() throws Exception {
+		model.cloudModel = "gpt-oss:120b-cloud";
+		String[][] cases = { { "http://lab-server:11434/v1", "gpt-oss:120b-cloud", "on Ollama's servers" },
+				{ "http://lab-server:11434/v1", "qwen3:8b", "on lab-server" },
+				{ "http://localhost:11434/v1", "qwen3:8b", "on this computer" },
+				{ "http://localhost:11434/v1", "qwen3.5:397b-cloud", "not known where it runs" }, };
+		for (String[] each : cases) {
+			model.ollamaModels = Arrays.asList(model.cloudModel, "qwen3:8b");
+			File settings = folder.newFolder();
+			AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+			saved.setBaseUrl(each[0]);
+			saved.setModel(each[1]);
+			saved.save(settings);
+			assertEquals(each[1] + " · " + each[2], panel(settings).modelLabelForTest().getText());
+		}
+		// Ollama isn't running yet, and is after the first question
+		model.ollamaModels = null;
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		AssistantPanel panel = panel(settings);
+		assertEquals("qwen3:8b · not known where it runs", panel.modelLabelForTest().getText());
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		model.text("Hello.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Hi"));
+		settle(panel);
+		assertEquals("qwen3:8b · on this computer", panel.modelLabelForTest().getText());
+	}
+
+	/** In a narrow window the model's name is cut, never the place, and the tooltip has the whole line (#3475). */
+	@Test
+	public void aNarrowWindowCutsTheModelsNameAndNotThePlace() throws Exception {
+		model.cloudModel = "a-model-with-a-rather-long-name:120b-instruct-cloud";
+		model.ollamaModels = Arrays.asList(model.cloudModel);
+		File settings = folder.newFolder();
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+		saved.setModel(model.cloudModel);
+		saved.save(settings);
+		AssistantPanel panel = panel(settings);
+		javax.swing.JLabel line = panel.modelLabelForTest();
+		String all = model.cloudModel + " · on Ollama's servers";
+		SwingUtilities.invokeAndWait(() -> {
+			for (int width : new int[] { 1200, 300, 1200 }) {
+				panel.fitModelLineForTest(width);
+				if (width == 1200) {
+					assertEquals(all, line.getText());
+				} else {
+					assertTrue(line.getText(), line.getText().matches("a-model.*… · on Ollama's servers"));
+					assertTrue(line.getPreferredSize().width <= width);
+					assertEquals(all, line.getToolTipText());
+				}
+				assertEquals("a screen reader gets all of it", all, line.getAccessibleContext().getAccessibleName());
+			}
+		});
 	}
 
 	/** Both of Google's rules show whenever Gemini is selected, before a key can be saved (#2906). */
@@ -266,6 +503,118 @@ public class AssistantPanelTest {
 					? "passes requests on to https://elsewhere.example. Nothing was sent there."
 					: "repassa os pedidos para https://elsewhere.example. Nada foi enviado para lá."));
 		}
+	}
+
+	/** Ollama read only part of the request: the panel says so and what to set, in the user's language (#3154). */
+	@Test
+	public void aCutRequestIsSaidWithWhatToSet() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		// the model calls a tool in the cut reply: it must not run
+		unbbayes.assistant.Transport cut = (method, url, headers, body, timeoutMs) -> new unbbayes.assistant.Transport.Response(200,
+				"{\"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"1\", \"type\": "
+						+ "\"function\", \"function\": {\"name\": \"add_node\", \"arguments\": \"{\\\"name\\\": \\\"X\\\", \\\"states\\\": "
+						+ "[\\\"a\\\", \\\"b\\\"]}\"}}]}}], \"usage\": {\"prompt_tokens\": 2050}}");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, cut, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "Ollama read only part of the request (2,050 of about "
+					: "o Ollama leu só parte do pedido (2.050 de cerca de "));
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+					? "In Ollama's settings, set the context length to 32,768 tokens or more" : "em 32.768 tokens ou mais"));
+		}
+		assertEquals("the call in the cut reply did not run", 0, session.getNetwork().getNodeCount());
+	}
+
+	/** A model that doesn't fit in memory with the context asked for (#3154) says what to do, not Ollama's buffers. */
+	@Test
+	public void aModelTooLargeForTheMemoryIsSaid() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport full = (method, url, headers, body, timeoutMs) -> url.endsWith("/api/chat")
+				? new unbbayes.assistant.Transport.Response(500, "{\"error\": \"ggml: failed to allocate buffer\"}")
+				: new unbbayes.assistant.Transport.Response(200, "{\"models\": []}");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, full, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "qwen3:8b is too large for this computer: there isn't enough free memory for it with the 32,768 tokens"
+					: "o qwen3:8b é grande demais para este computador: não há memória livre suficiente para ele com os 32.768 tokens"));
+			assertFalse(shown, shown.contains("buffer"));
+
+			File elsewhere = folder.newFolder(); // on another computer, it's that one's memory (#3475)
+			AssistantSettings there = AssistantSettings.of(Provider.OLLAMA, null);
+			there.setBaseUrl("http://lab-server:11434/v1");
+			there.save(elsewhere);
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), elsewhere, full, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+					? "qwen3:8b is too large for lab-server: there isn't enough free memory there for it with the 32,768 tokens"
+					: "o qwen3:8b é grande demais para lab-server: não há memória livre suficiente lá para ele com os 32.768 tokens"));
+		}
+	}
+
+	/** A model that takes too long to load (#3154) is not called too large: the cause can't be told. */
+	@Test
+	public void aModelSlowToLoadIsSaid() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport slow = (method, url, headers, body, timeoutMs) -> {
+			if (url.endsWith("/api/generate")) {
+				throw new java.net.SocketTimeoutException("Read timed out");
+			}
+			return new unbbayes.assistant.Transport.Response(200, "{\"models\": []}");
+		};
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, slow, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "Ollama took more than 120 seconds to load qwen3:8b."
+					: "o Ollama levou mais de 120 segundos para carregar o qwen3:8b."));
+		}
+	}
+
+	/** A new conversation unloads the local model that the old one made Ollama load, to free its memory (#3203). */
+	@Test
+	public void aNewConversationUnloadsTheModel() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		java.util.concurrent.CountDownLatch unloaded = new java.util.concurrent.CountDownLatch(1);
+		boolean[] loaded = new boolean[1];
+		unbbayes.assistant.Transport ollama = (method, url, headers, body, timeoutMs) -> {
+			if (url.endsWith("/api/generate")) {
+				loaded[0] = !body.contains("keep_alive");
+				if (!loaded[0]) {
+					unloaded.countDown();
+				}
+			}
+			String answer = url.endsWith("/api/ps") ? "{\"models\": [" + (loaded[0] ? "{\"name\": \"only-here:1b\", \"context_length\": 32768, "
+					+ "\"expires_at\": \"" + java.time.OffsetDateTime.now().plusMinutes(5) + "\"}" : "") + "]}"
+					: "{\"message\": {\"role\": \"assistant\", \"content\": \"Hi.\"}, \"done\": true}";
+			return new unbbayes.assistant.Transport.Response(200, answer);
+		};
+		File settings = folder.newFolder();
+		AssistantSettings chosen = AssistantSettings.of(Provider.OLLAMA, null);
+		chosen.setModel("only-here:1b"); // other tests leave conversations with the default model open
+		chosen.save(settings);
+		AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, ollama, Locale.ENGLISH));
+		SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+		settle(made[0]);
+		assertTrue("loaded while the conversation goes on", loaded[0]);
+		SwingUtilities.invokeAndWait(() -> made[0].newChat());
+		assertTrue("not unloaded", unloaded.await(10, java.util.concurrent.TimeUnit.SECONDS));
 	}
 
 	/** Settings that can't be saved say so, not that the conversation can't (#2930). */
@@ -661,6 +1010,31 @@ public class AssistantPanelTest {
 			panel.setSize(420, 600);
 			layOut(panel);
 			assertEquals(0, panel.scrollToLastQuestion());
+		});
+	}
+
+	/** Settings can't be saved while a turn runs: that would end its conversation under it (#3203). */
+	@Test
+	public void settingsAreNotSavedWhileAnAnswerRuns() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.holdAt(0).text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		model.awaitHold();
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().startsWith("The assistant is still working."));
+		});
+		model.release.countDown();
+		settle(panel);
+		model.text("Still the same conversation.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("And now?"));
+		settle(panel);
+		assertTrue("the conversation goes on", model.bodies.get(model.bodies.size() - 1).contains("How likely is flu?"));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+			assertFalse(panel.setupTextsForTest(), panel.setupTextsForTest().startsWith("The assistant is still"));
 		});
 	}
 
@@ -1208,6 +1582,135 @@ public class AssistantPanelTest {
 		assertEquals("Evidence cleared; the window shows the priors.", panel.getStatusForTest());
 	}
 
+	/** How often {@code what} is in the conversation. */
+	private static int count(AssistantPanel panel, String what) {
+		return panel.getConversationHtml().split(java.util.regex.Pattern.quote(what), -1).length - 1;
+	}
+
+	private AssistantPanel panel(AssistantPanel.Targets targets, boolean askFirst) throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings chosen = AssistantSettings.of(Provider.OLLAMA, null);
+		chosen.setAskFirst(askFirst);
+		chosen.save(settings);
+		AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(targets, settings, model, Locale.ENGLISH));
+		return made[0];
+	}
+
+	private void say(AssistantPanel panel, String message) throws Exception {
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest(message));
+		settle(panel);
+	}
+
+	/** After a switch of network, Undo on the first card can't take a change of the second network (#3352). */
+	@Test
+	public void anOldCardsUndoIsOffAfterASwitchOfNetwork() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		TwoWindows editor = new TwoWindows();
+		AssistantPanel panel = panel(editor, false);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}").text("Fever is there.");
+		say(panel, "Add fever.");
+		assertEquals(1, count(panel, AssistantPanel.LINK + "undo/1"));
+
+		editor.create(); // the user opens another network
+		model.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
+		say(panel, "Add rain.");
+		assertEquals("only the new card has Undo", 1, count(panel, AssistantPanel.LINK + "undo/1"));
+		assertEquals("the old one says why not", 1, count(panel, "so it has no Undo"));
+		assertTrue(panel.getConversationHtml().indexOf("so it has no Undo") < panel.getConversationHtml()
+				.indexOf(AssistantPanel.LINK + "undo/1"));
+
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNull("the new card undoes its own change", editor.second.getNetwork().getNode("Rain"));
+		assertNotNull("the other network is as it was", session.getNetwork().getNode("Fever"));
+	}
+
+	/** Clear on an evidence card from another network leaves the evidence of the one open now (#3352). */
+	@Test
+	public void anOldEvidenceCardsClearIsOffAfterASwitchOfNetwork() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		run("add_node", "{'name': 'Flu', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'Cough', 'states': ['yes', 'no']}");
+		TwoWindows editor = new TwoWindows();
+		AssistantPanel panel = panel(editor, false);
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': 'yes'}}").text("Flu is certain.");
+		say(panel, "Show me flu.");
+		assertEquals(1, count(panel, AssistantPanel.LINK + "clear/1"));
+
+		// the assistant itself moves to a new window, in the same conversation
+		model.calls(null, "new_network_window", "{}")
+				.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
+		say(panel, "Open a new network with rain.");
+		registry.run(editor.second, "set_evidence", new JSONObject("{\"evidence\": {\"Rain\": \"yes\"}}"));
+		assertTrue(editor.second.getEvidence().containsKey("Rain"));
+		assertEquals(0, count(panel, AssistantPanel.LINK + "clear/"));
+		assertEquals(1, count(panel, "so it has no Clear"));
+		String html = panel.getConversationHtml();
+		assertTrue("the sentence stands below the bars", html.contains("Cough = yes")
+				&& html.indexOf("Cough = yes") < html.indexOf("so it has no Clear"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "clear/1"));
+		assertTrue("the new network's evidence stays", editor.second.getEvidence().containsKey("Rain"));
+		assertTrue(session.getEvidence().containsKey("Flu"));
+	}
+
+	/** Settings › Save and start: a waiting proposal goes away and says so, and the message box works (#3352). */
+	@Test
+	public void saveAndStartTakesAWaitingProposalAway() throws Exception {
+		AssistantPanel panel = fluPanel(true);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		say(panel, "Add fever.");
+		assertTrue(panel.isProposalShown());
+
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+		});
+		assertFalse(panel.isProposalShown());
+		assertEquals(1, count(panel, "because a new conversation started"));
+		assertNull("it was not made", session.getNetwork().getNode("Fever"));
+
+		model.text("Hello.");
+		say(panel, "Hi");
+		assertEquals("the message box works again", 1, count(panel, "Hello."));
+	}
+
+	/** Settings › Save and start: Undo on the cards from before is off, and they say why (#3352). */
+	@Test
+	public void saveAndStartTurnsOldUndoOff() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}").text("Added.");
+		say(panel, "Add fever.");
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+		});
+		assertEquals(0, count(panel, AssistantPanel.LINK + "undo/"));
+		assertEquals(1, count(panel, "so it has no Undo"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNotNull(session.getNetwork().getNode("Fever"));
+	}
+
+	/** A lesson started while a proposal waits: the proposal goes away, and the lesson goes on (#3352). */
+	@Test
+	public void aLessonTakesAWaitingProposalAway() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		TwoWindows editor = new TwoWindows();
+		AssistantPanel panel = panel(editor, true);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		say(panel, "Add fever.");
+		assertTrue(panel.isProposalShown());
+
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/build-it"));
+		assertFalse(panel.isProposalShown());
+		assertEquals(1, count(panel, "because a new conversation started"));
+		assertNotNull(panel.getLessonForTest());
+		assertNull(session.getNetwork().getNode("Fever"));
+		assertEquals(0, editor.second.getNetwork().getNodeCount());
+		model.text("Hello.");
+		say(panel, "Hi");
+		assertEquals(1, count(panel, "Hello."));
+	}
+
 	/**
 	 * A show with a target draws its probability as a bar with UnBBayes's number (issue #718);
 	 * the evidence node itself gets no bar.
@@ -1582,6 +2085,8 @@ public class AssistantPanelTest {
 				card(panel, "set_hierarchy", "{'hierarchy': [{'folder': 'Causes', 'items': ['S', 'A']}]}"));
 		assertEquals("Removed the node folders", card(panel, "set_hierarchy", "{'hierarchy': []}"));
 		assertEquals("Filled in the table of L from counts", card(panel, "set_cpt_from_counts", "{'node': 'L', 'counts': []}"));
+		assertEquals("Gave T the distribution normal(60, 5)",
+				card(panel, "set_distribution", "{'node': 'T', 'type': 'Real', 'distribution': 'normal(60, 5)'}"));
 		AssistantPanel pt = panel(new Locale("pt", "BR"));
 		assertEquals("Cor do nó L mudada para #FF0000", card(pt, "set_node_color", "{'name': 'L', 'color': '#FF0000'}"));
 		assertEquals("Tabela de L preenchida a partir de contagens", card(pt, "set_cpt_from_counts", "{'node': 'L'}"));

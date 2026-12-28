@@ -43,8 +43,8 @@ REPO = "UnBBayes/unbbayes"
 #: type -> (list in RELEASE.txt, type in changes.xml, how far it raises the version: 0 nothing .. 3 major)
 TYPES = {"feature": ("FEATURE LIST", "add", 2), "fix": ("BUG LIST", "fix", 1), "breaking": ("FEATURE LIST", "update", 3),
          "api": ("API CHANGES (source and binary)", None, 0), "note": (None, None, 0)}
-#: the lists of a section, in the order in which a new one is put
-LISTS = ("FEATURE LIST", "BUG LIST", "KNOWN LIMITS", "API CHANGES")
+#: the parts of a section, in the order in which a new one is put; NOTES has no rows and stays below every list
+LISTS = ("FEATURE LIST", "BUG LIST", "KNOWN LIMITS", "API CHANGES", "NOTES")
 TABLE = "Number\tRequest ID\tSummary"
 REQUEST_IDS = ("Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the "
                "docs are not counted.")
@@ -53,7 +53,7 @@ DEV = "Rommel Carvalho"  # the dev of every entry of changes.xml so far; a fragm
 _NAME = re.compile(r"(\d+)\.([a-z]+)(?:\.([a-z0-9][a-z0-9-]*))?\.md")
 _FIELD = re.compile(r"(changes\.xml|also|dev):[ \t]*(.*)")
 _ROW = re.compile(r"(\d+)\t([^\t]*)\t(\t?)")
-_HEADING = re.compile(r"[A-Z][A-Z]+ [A-Z][A-Z ]*(?:\(.*\).*)?\s*$")
+_HEADING = re.compile(r"(?:NOTES|[A-Z][A-Z]+ [A-Z][A-Z ]*(?:\(.*\).*)?)\s*$")
 _RELEASE = re.compile(r"[ \t]*<release version=\"([^\"]+)\" date=\"([^\"]*)\".*?</release>[ \t]*\r?\n", re.S)
 _ACTION = re.compile(r"[ \t]*<action\b[^>]*\bissue=\"([^\"]*)\"[^>]*>(.*?)</action>[ \t]*\r?\n", re.S)
 
@@ -658,10 +658,16 @@ def issue_problem(number, repo=REPO):
     return None, f"can't ask GitHub about #{number}"
 
 
-def check(root, base=None, repo=REPO, ask=issue_problem, out=sys.stdout, err=sys.stderr):
+def check(root, base=None, repo=REPO, ask=issue_problem, out=sys.stdout, err=sys.stderr, target=None):
     """Print what would stop an assembly; return the exit code. ``base``: also ask GitHub about the issues of the
-    fragments added since that ref."""
+    fragments added since that ref. ``target``: the branch or tag checked, or the branch a pull request goes into. A release
+    cut before there were fragments has neither them nor ``names.tsv``, and passes (#3279)."""
     fragments, problems = load(root)
+    if not (root / NAMES).is_file():
+        if sv.is_release(target) and not fragments and not problems:
+            print("release-note fragments: no fragments in this tree", file=out)
+            return 0
+        raise Stop("\n".join(problems + [f"{NAMES} is missing"]))
     known = components(root)
     problems += component_problems(fragments, known, assembled(root))
     labels = names(root)
@@ -708,6 +714,7 @@ def main(argv=None):
     p = commands.add_parser("check", help="can every fragment be assembled?")
     p.add_argument("--base", help="also check the issue numbers of the fragments added since this ref (needs gh)")
     p.add_argument("--repo", default=REPO)
+    p.add_argument("--target", help="the branch or tag checked, or the branch a pull request goes into")
     p = commands.add_parser("next", help="the version the pending fragments lead to")
     p.add_argument("component", nargs="*")
     p = commands.add_parser("assemble", help="put the fragments into the notes")
@@ -724,7 +731,7 @@ def main(argv=None):
     root = args.root.resolve()
     try:
         if args.command == "check":
-            return check(root, args.base, args.repo)
+            return check(root, args.base, args.repo, target=args.target)
         if args.command == "sync":
             return sync(root, args.ref, args.component, args.dry_run)
         if args.command == "assemble":

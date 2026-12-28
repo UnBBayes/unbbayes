@@ -1,80 +1,94 @@
 # What's new in {{core}}
 
-UnBBayes {{core}} (December 2026) follows 4.50.0 (23 December 2026). Download it from the
+UnBBayes {{core}} (December 2026) follows 4.53.0 (December 2026). Download it from the
 [{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) and follow
 [Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
 [What's new](index.md).
 
-![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/light/bounds.png#only-light)
-![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/dark/bounds.png#only-dark)
+![The network window of {{core}} after Compile: the positive test comes from the Netica file, and the chance of being sick is 15.38 %](../../assets/whats-new/{{core}}/after/light/netica-evidence.png#only-light)
+![The network window of {{core}} after Compile: the positive test comes from the Netica file, and the chance of being sick is 15.38 %](../../assets/whats-new/{{core}}/after/dark/netica-evidence.png#only-dark)
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
 ## What changed
 
-{{core}} answers the question "how sure is this number?". When the numbers of a table are known only as ranges,
-UnBBayes gives the lowest and the highest probability they allow, not one number that looks exact.
+Netica files (`.dne`) give the right answers. UnBBayes now enters the evidence that such a file was saved with, and it no
+longer takes a saved result for a table, so **some answers change**.
 
-### New
+## Check your own work
 
-- **Interval answers** (#2587, #2588, #2589). A published number often comes as a range, such as "sensitivity between
-  0.85 and 0.95". Open a network saved with ranges and compile it: under the evidence tree, **Bounds from the tables'
-  ranges** gives the lowest and highest probability of each state given your findings. It says whether the interval is
-  exact or a wider one that surely contains the exact one. The new `bounds` action gives the same answer to Java
-  programs, and AI assistants get it with version 1.3.0 of the MCP server, the next one. Follow
-  [See how sure an answer is](../../tutorials/interval-answers.md).
-- **A plug-ins folder of your own** (#1782). UnBBayes also loads plug-ins from `~/.unbbayes/plugins`, so they stay
-  when you replace the installation. See
-  [Install the MEBN plug-in](../../tutorials/mebn.md#install-the-mebn-plug-in).
-- **A notice for plug-ins that cannot be used** (#2377, #2866). One notice at start-up names each of them, the reason
-  (for example, a plug-in it needs is missing or too old) and what to do, with the install page's address. It appears
-  once per session and replaces the older error window.
-- **A time limit for `learn_network`** (#1090). `time_limit_seconds` limits the whole call; a learner that supports it
-  keeps the best network found so far. It needs the Learning plug-in {{plugin:unbbayes.learning}}. See
-  [Learning from the API](../../tutorials/learning-api.md).
+- **Netica files (`.dne`) with a node that has no table:** open the original file again. Earlier versions took the
+  result that Netica had saved beside the node (`belief`) as its table, without a message, and the answers could be
+  wrong. A network that you saved from such a file with an earlier version keeps the wrong table, also as `.dne`. Start
+  again from the file that Netica saved (#4140).
+- **Such a node with an equation:** UnBBayes doesn't read equations. A message names the node, and you fill in its table
+  (#4140).
+- **Netica files saved with evidence:** the first **Compile** now enters it, so the numbers are not those of 4.53.0. For
+  the numbers without evidence, use **Undo** or **Reset** (#4119).
 
-### Fixed
+## New
 
-- **Large networks compile and propagate faster**, with the same results (#2684, #2692, #2693).
-- **Open and Save no longer start at the root of the disk** (#2905). When UnBBayes is started from there, they
-  start in your Documents folder; otherwise in the folder it was started from.
-- **Start-up no longer looks up the name of the computer** (#2903), which UnBBayes does not use. On Linux, Java itself
-  still looks it up once.
-- **Belief cards no longer overlap** in networks built through the action layer without positions (#1843). The
-  MCP server has this since its version 1.2.3.
-- Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694).
-- The main window's toolbar buttons have names for screen readers (#2385).
+- **The evidence of a Netica file counts** (#4119). The first **Compile** after opening enters the states, the options
+  of decisions, the likelihoods and the measured values that the file was saved with. The line below the network says
+  how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The guide lists the forms:
+  [Netica DNE](../../reference/file-formats.md#netica-dne).
+- **More Netica files open** (#4119): nodes made from templates, states that have only numbers, the lines of a node in
+  any order, and `@imposs` and `@undef` in a table.
+- **Decisions that don't depend on each other** (#4120). An influence diagram no longer needs an arc between two
+  decisions when their order makes no difference. When it can make one, the message names the two decisions and says
+  which arc gives their order.
+- **Text mode shows the messages about the file** beside its output, on the error stream (#4119).
 
-### For developers
+## Fixed
 
-- New public types in `unbbayes.prs.bn`: `PosteriorBounds`, `RowRanges`, `BoundsResult` and `BoundsRefusedException`
-  (#2587). The maths and the limits are in the [design note](../../design/interval-answers.md).
-- `DataLearner.Request` gains a constructor with a search limit (#1090), and `UnBBayesPluginContextHolder` gains the
-  user plug-ins folder (#1782). `UnBBayesFrame.showPluginDependencyError()`
-  is deprecated, because the new notice replaces it (#2866). Every other change is an addition.
+- **A Netica node without a table** gets the same probability for every state, as in Netica, and a message names it
+  (#4140).
+- **A Netica table with too few or too many values** is refused, and the message names the node and the line (#4119).
+  Before, the file opened with zeros in the table, or ended in a Java error.
+- **The messages about Netica files** are in Portuguese too (#4119).
+
+## For developers
+
+- `BaseIO.getEvidence()` gives the evidence that the last file has beside its network. A reader enters nothing itself:
+  call `FileEvidence.enter(network)` after you have compiled the network, then `propagate()` (#4119).
+- `LoadWarning.DNE_PROBS_MISSING` is now one warning for all nodes without a table, with other arguments.
+  `DNE_EQUATION_ONLY` and `DNE_PROBS_UNDEFINED` are new (#4140, #4119).
+- `unbbayes.prs.id.DecisionOrder` gives the order of the decisions, or the two whose order is missing (#4120).
+- **For influence diagrams, call `JunctionTreeAlgorithm.run()`.** The deprecated `ProbabilisticNetwork.compile()` can
+  give wrong expected utilities, without a message (#4148).
+
+Every change, and all the API changes, are in [`RELEASE.txt`](../../../RELEASE.txt).
 
 ## Known limits
 
-- **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
-  until 2027-01-01 (UTC). Until then, use the download.
-- **Four problems with evidence, also in 4.50.0.** The next four items; fixes are planned for 4.51.1.
-- **Observations that can't all be true** show every probability as 0, with no message (#2923). If you then remove one
-  of them, the numbers look normal but are wrong. **Reset beliefs** and enter the evidence again to get the right ones.
-- **Many strong observations can give a wrong answer with no error** when they contradict each other (#2923). In a test
-  on one node with three states, 15 observations for each state were enough. Very many observations that agree can show
-  NaN instead of an answer; 100 were enough in the same test.
-- **The probability of the evidence can be far too large** when many nodes are observed (#2916).
-- **Likelihood evidence in an influence diagram becomes certain** when you propagate a second
-  time, with no message. Before each new propagation, use **Reset beliefs** and enter all the evidence again (#3049).
-- **Bounds take only findings of the form "the node is in state S".** Any other finding is refused by name.
-- **Bounds follow a double-clicked finding at once; the beliefs wait for Propagate evidence** (#2867). Propagate
-  before you compare them.
-- With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a
-  network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact
-  inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with
-  PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- The Assistant is alpha.
+- **Netica files that don't open,** each with a message: a network over time (`delays`, #1178), a number that has no
+  ranges, a table of more than 10 million values, and more than 10,000 states without names (`numstates`) (#4119).
+- **Who enters the evidence of a Netica file:** the network window. MCP clients get it with the next MCP release, 1.4.0.
+  Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
+- **Likelihood Weighting** doesn't notice evidence that is impossible, also when it comes from a file. It then shows
+  numbers, or `NaN`, without a message (#4153).
+- **MEBN, when it isn't known which object something is linked to,** such as a flight's destination: MEBN treats all
+  candidates as equally likely, even if the model says otherwise, and it may not count what was observed behind the
+  link. Such answers can be wrong, without a message. If you know the link, enter it as a finding (#4172).
+- **Files with numbers in an older version.** An UnBBayes before 4.53.0 opens such a file as a network with states, and
+  loses the numbers if it saves it.
+- **The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) accept a network with a
+  number, while the other algorithms refuse it. They write a number as the calculation step it falls in, such as
+  `65..67.05`, and not as a single value (#4061).
+- **Small hills in a curve.** Before any evidence, the curve of a number below another number can show a small hill at each
+  end that isn't there. The average and the range of 9 of 10 cases are not read from the curve (#4077).
+- **Shapes of a number.** The lines under *Distribution* know two, *Normal* and *Uniform*. A probability for each interval
+  has no fields yet: write it as a text, for example `bins { 0..30: 0.2, 30..100: 0.8 }`. The nodes below can then only
+  compare the number with an end of an interval, such as 30. Otherwise the text is refused. A node with states below a number gets its chances by limits or from a table of its own, and not by a curve.
+- **Very improbable evidence.** An influence diagram may give no answer for many findings that are very improbable
+  together. A message says so (#2923).
+- After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables,
+  more later findings get that message than in 4.51.0. None of the answers given was wrong (#2923).
+- **Java programs with the incremental junction tree plug-in:** in a network of more than 100 nodes, the probabilities can
+  be wrong, without a message, when the program enters evidence and compiles again later. Call
+  `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` before the first `run()`; then it always compiles from
+  scratch. The program's own window isn't affected (#3923).
+- The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
 
 ## Version numbers
 

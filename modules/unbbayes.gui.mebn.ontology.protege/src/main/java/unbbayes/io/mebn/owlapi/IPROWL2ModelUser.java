@@ -16,6 +16,19 @@ import org.semanticweb.owlapi.util.DefaultPrefixManager;
 public interface IPROWL2ModelUser {
 	/** This is the default URI of a PR-OWL2 ontology */
 	public static final String PROWL2_NAMESPACEURI =  "http://www.pr-owl.org/pr-owl2.owl";
+
+	/**
+	 * The ontologies of PR-OWL 2 Decision, the format of MEDG. Their classes describe nodes, so they aren't types of a
+	 * model: a reader that took them for types waited for ever for the parent class, which is one of PR-OWL 2 (#3333).
+	 */
+	public static final java.util.List<String> DECISION_NAMESPACEURIS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+			"http://www.pr-owl.org/pr-owl-decision.owl", "http://www.pr-owl.org/pr-owl2-decision.owl",
+			"http://www.pr-owl.org/pr-owl1-decision.owl"));
+
+	/** The classes of decision and utility nodes in {@link #DECISION_NAMESPACEURIS}. */
+	public static final java.util.List<String> DECISION_NODE_CLASSES = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+			"DomainDecisionNode", "DomainUtilityNode"));
+
 	/** This is the default URI of a PR-OWL 1 (old) ontology */
 	public static final String OLD_PROWL_NAMESPACEURI = "http://www.pr-owl.org/pr-owl.owl";
 	

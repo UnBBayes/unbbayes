@@ -10,37 +10,55 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.RuleChain;
+import org.junit.rules.Timeout;
+import org.junit.runner.Description;
+import org.junit.runners.model.Statement;
 
 import unbbayes.controller.mebn.resources.Resources;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.WarningPanel;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /**
  * The MEBN window says so when findings can't all be true, instead of showing zeros (#3185). The tests drive the window's controller, and read and
  * close the real message window.
+ * <p>
+ * Each test runs on the event thread, as the program does. When another thread opens a message, the timer can close it when it is showing but
+ * <code>Dialog.show</code> hasn't made the loop that waits for it yet. Nothing ends that loop then (#3366).
  */
 public class ImpossibleFindingsWindowTest {
 
@@ -48,11 +66,39 @@ public class ImpossibleFindingsWindowTest {
 			+ "Until then, the other nodes show their probabilities without any findings.";
 	private static final String STATUS = "No answer for these findings. The numbers shown don't include them.";
 
+	/** A test takes a second or two. If one hangs all the same, only that test fails, and soon. */
+	@Rule
+	public final RuleChain rules = RuleChain.outerRule(Timeout.seconds(60)).around(ImpossibleFindingsWindowTest::onEventThread);
+
 	private MEBNController controller;
 	private ResourceBundle texts;
 	/** The messages shown since the last look, and the timer that reads and closes them. */
 	private final List<String> messages = Collections.synchronizedList(new ArrayList<String>());
 	private Timer reader;
+
+	/** Runs a test on the event thread, with {@link #setUp} and {@link #tearDown}, and throws here what it throws there. */
+	private static Statement onEventThread(Statement test, Description description) {
+		return new Statement() {
+			@Override
+			public void evaluate() throws Throwable {
+				if (GraphicsEnvironment.isHeadless()) {
+					test.evaluate(); // setUp skips it
+					return;
+				}
+				AtomicReference<Throwable> thrown = new AtomicReference<Throwable>();
+				SwingUtilities.invokeAndWait(() -> {
+					try {
+						test.evaluate();
+					} catch (Throwable e) {
+						thrown.set(e);
+					}
+				});
+				if (thrown.get() != null) {
+					throw thrown.get();
+				}
+			}
+		};
+	}
 
 	@Before
 	public void setUp() throws Exception {
@@ -92,9 +138,17 @@ public class ImpossibleFindingsWindowTest {
 
 	private void query(String folder, String model, String situation, String node, String argument) throws Exception {
 		File examples = new File("../../examples/mebn/" + folder);
-		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(new File(examples, model));
+		load(new File(examples, model), new File(examples, situation));
+		ask(node, argument);
+	}
+
+	private void load(File model, File situation) throws Exception {
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(model);
 		controller = new MEBNController(mebn, new MEBNNetworkWindow(mebn));
-		controller.loadFindingsFile(new File(examples, situation));
+		controller.loadFindingsFile(situation);
+	}
+
+	private void ask(String node, String argument) throws Exception {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
@@ -103,7 +157,7 @@ public class ImpossibleFindingsWindowTest {
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		controller.setSSBNGenerator(generator);
-		controller.executeQuery(Collections.singletonList(new MEBNQueryService().createQuery(mebn, node, argument)));
+		controller.executeQuery(Collections.singletonList(new MEBNQueryService().createQuery(controller.getMultiEntityBayesianNetwork(), node, argument)));
 	}
 
 	private void queryVehicles() throws Exception {
@@ -240,5 +294,39 @@ public class ImpossibleFindingsWindowTest {
 		assertEquals("Estas evid\u00eancias n\u00e3o podem ser todas verdadeiras: juntas, elas t\u00eam probabilidade 0 neste modelo. Remova ou mude uma delas.\n"
 				+ "At\u00e9 l\u00e1, os outros n\u00f3s mostram suas probabilidades sem nenhuma evid\u00eancia.", message());
 		assertEquals("Sem resposta para estas evid\u00eancias. Os n\u00fameros mostrados n\u00e3o as incluem.", status());
+	}
+
+	/** Two reports on one object get new probabilities. They move each other, and the window's list of warnings says where each ended (#3482). */
+	@Test
+	public void theWarningsSayWhichNodesMissTheirNumbers() throws Exception {
+		File examples = new File("../../examples/mebn/VehicleIdentification"), facts = File.createTempFile("reports", ".plm");
+		facts.deleteOnExit();
+		String text = new String(Files.readAllBytes(new File(examples, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
+		Files.write(facts.toPath(), text.replace("(REPORTEDOBJECT RPT2) OBJ2", "(REPORTEDOBJECT RPT2) OBJ1")
+				.replace("(REPORTEDREGION RPT2) RGN2", "(REPORTEDREGION RPT2) RGN1").getBytes(StandardCharsets.UTF_8));
+		load(new File(examples, "VehicleIdentification.ubf"), facts);
+		MultiEntityBayesianNetwork mebn = controller.getMultiEntityBayesianNetwork();
+		ResidentNode report = mebn.getDomainResidentNode("ImageTypeReport");
+		for (int reports = 1; reports <= 2; reports++) {
+			ObjectEntityInstance argument = mebn.getObjectEntityContainer().getEntityInstanceByName("Rpt" + reports);
+			report.addRandomVariableFinding(new RandomVariableFinding(report, new ObjectEntityInstance[] {argument},
+					new SoftEvidenceEntity("uncertain", Arrays.asList(0.2f, 0.3f, 0.5f), false), mebn));
+			ask("ObjectType", "Obj1");
+			List<String> said = new ArrayList<String>();
+			for (SSBNWarning warning : controller.getSSBN().getWarningList()) {
+				if (warning.getCode() == SSBNWarning.MISSED_NUMBERS) {
+					said.add(warning.getExplanation());
+				}
+			}
+			assertEquals("one node is on its numbers: " + said, reports == 1 ? 0 : 2, said.size());
+			if (reports == 2) {
+				assertTrue("the list is open", Arrays.stream(Window.getWindows()).anyMatch(w -> w instanceof JDialog && w.isShowing()
+						&& ((JDialog) w).getContentPane() instanceof WarningPanel));
+			}
+			if (!controller.getSSBN().getWarningList().isEmpty()) {
+				controller.closeWarningDialog();
+			}
+		}
+		assertNull(message());
 	}
 }

@@ -5,14 +5,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import org.json.JSONObject;
+
 /**
- * What the "Learn MTheory from data..." dialog asks the E1 pipeline to do (#2582): the original MTheory, the
+ * What a check of the learner asks the E1 pipeline to do (#2582): the original MTheory, the
  * population file (which individuals to sample, a JSON file as python/mebn-learning/docs/sampling.md describes), the
  * seed and the run folder, which must not exist or must be empty (E1 never overwrites a run). It turns them into the
  * argument list of {@code mebn-learning e2e}; the files go in as arguments, never through a shell (Uber TL's
  * condition 2 on #2582).
  */
-public final class E2eRequest {
+public final class E2eRequest implements RunRequest {
 
 	/** The subcommand of {@code mebn-learning} that runs the whole pipeline (E1, #2580). */
 	public static final String SUBCOMMAND = "e2e";
@@ -71,16 +73,33 @@ public final class E2eRequest {
 
 	/**
 	 * @return the run folder suggested for an MTheory and a seed: a sibling folder named after both, with -2, -3, ...
-	 *         added when that folder already holds a run
+	 *         added when that folder already holds a run; in the user's own folder when nothing can be written beside the MTheory
 	 */
 	public static File defaultOutDir(File mtheory, String seed) {
-		String name = mtheory.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed.trim();
 		File parent = mtheory.getAbsoluteFile().getParentFile();
+		return newDir(parent == null || parent.isDirectory() && !parent.canWrite() ? new File(System.getProperty("user.home")) : parent, runName(mtheory, seed));
+	}
+
+	static String runName(File mtheory, String seed) {
+		return mtheory.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed.trim();
+	}
+
+	/** @return a folder with this name that no run has, with -2, -3, ... added when it takes that */
+	static File newDir(File parent, String name) {
 		File dir = new File(parent, name);
-		for (int i = 2; !isEmptyOrAbsent(dir); i++) {
+		for (int i = 2; !isEmptyOrAbsent(dir) || LearnRun.going(dir) != null; i++) {
 			dir = new File(parent, name + "-" + i);
 		}
 		return dir;
+	}
+
+	/** @return whether a folder is there and can't be written in, or can't be made because the one it goes in is so */
+	private static boolean isClosed(File dir) {
+		File there = dir.getAbsoluteFile();
+		while (there != null && !there.exists()) {
+			there = there.getParentFile();
+		}
+		return there == null || !there.canWrite();
 	}
 
 	/**
@@ -104,6 +123,7 @@ public final class E2eRequest {
 		return seed;
 	}
 
+	@Override
 	public File getOutDir() {
 		return outDir;
 	}
@@ -128,14 +148,30 @@ public final class E2eRequest {
 			problems.add("problemOutDirIsFile");
 		} else if (!isEmptyOrAbsent(outDir)) {
 			problems.add("problemOutDirNotEmpty");
+		} else if (isClosed(outDir)) {
+			problems.add("problemOutDirClosed");
 		}
 		return problems;
 	}
 
-	/**
-	 * @param program how to start {@code mebn-learning}: its executable, or a longer prefix (a test's fake)
-	 * @return the full argument list for {@link ProcessBuilder}
-	 */
+	@Override
+	public List<File> missing() {
+		return new RunFolder(outDir).missing();
+	}
+
+	@Override
+	public JSONObject toJson() {
+		return new JSONObject().put("mtheory", mtheory.getAbsolutePath()).put("population", population.getAbsolutePath()).put("seed", seed);
+	}
+
+	/** @return the request {@link #toJson} came from, or null when something is missing in it */
+	static E2eRequest fromJson(JSONObject json, File outDir) {
+		String mtheory = json.optString("mtheory"), population = json.optString("population");
+		return mtheory.isEmpty() || population.isEmpty() || !json.has("seed") ? null
+				: new E2eRequest(new File(mtheory), new File(population), json.optLong("seed"), outDir);
+	}
+
+	@Override
 	public List<String> argv(List<String> program) {
 		List<String> argv = new ArrayList<String>(program);
 		argv.add(SUBCOMMAND);

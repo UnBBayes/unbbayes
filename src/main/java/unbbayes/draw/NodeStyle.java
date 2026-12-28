@@ -211,6 +211,34 @@ public final class NodeStyle {
 		return text.substring(0, end) + ellipsis;
 	}
 
+	/**
+	 * Cuts a name in its middle, because names that begin alike often differ at the end. What stands in brackets at the end stays whole, if at
+	 * least one letter of the name has room before it: <i>DistFr\u2026(ST1, T0)</i>.
+	 *
+	 * <b>Not yet public API:</b> it may change until MEBN 2.0 ships.
+	 *
+	 * @return the text, or as much of it as fits in this many pixels
+	 */
+	public static String fitInTheMiddle(java.awt.FontMetrics metrics, String text, int width) {
+		if (metrics.stringWidth(text) <= width) {
+			return text;
+		}
+		int bracket = text.endsWith(")") ? text.indexOf('(') : -1;
+		for (int before = bracket - 1; before > 0; before--) {
+			String cut = text.substring(0, before) + "\u2026" + text.substring(bracket);
+			if (metrics.stringWidth(cut) <= width) {
+				return cut;
+			}
+		}
+		for (int kept = text.length() - 1; kept > 0; kept--) {
+			String cut = text.substring(0, (kept + 1) / 2) + "\u2026" + text.substring(text.length() - kept / 2);
+			if (metrics.stringWidth(cut) <= width) {
+				return cut;
+			}
+		}
+		return "\u2026";
+	}
+
 	/** Spare pixels {@link #widthToFitLabel} adds, so rounding never brings back the ellipsis. */
 	public static final int FIT_SLACK = 2;
 

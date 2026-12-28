@@ -5,6 +5,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.io.File;
+import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.EventObject;
@@ -15,15 +16,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JToolBar;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.NetworkController;
+import unbbayes.controller.SENController;
 import unbbayes.controller.exception.InconsistentArgumentException;
 import unbbayes.controller.exception.InvalidOperationException;
 import unbbayes.draw.UShape;
@@ -35,10 +39,12 @@ import unbbayes.gui.mebn.DescriptionPane;
 import unbbayes.gui.mebn.MEBNEditionPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.OVariableEditionPane;
+import unbbayes.gui.mebn.TablesLeft;
 import unbbayes.gui.mebn.WarningPanel;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.cpt.ICPTFrameFactory;
+import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.io.BaseIO;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
@@ -61,6 +67,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -175,6 +182,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/*-------------------------------------------------------------------------*/
 
 	private boolean showSSBNGraph = false;
+	/** for the network of the last question, if it has a number (#2595) */
+	private NumbersInWindow numbersInWindow;
 	private Dimension dimensionSSBNGraph = new Dimension(1500, 1500);
 
 	/*-------------------------------------------------------------------------*/
@@ -190,6 +199,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/*-------------------------------------------------------------------------*/
 	// by identity: a node's hash code is its name's, so a node that is renamed would lose its window (#2877)
 	private Map<ResidentNode, JFrame> mapCpt = new IdentityHashMap<ResidentNode, JFrame>();
+
+	private Consumer<String> warn = text -> JOptionPane.showMessageDialog(
+			mebnEditionPane == null ? null : mebnEditionPane.getNetworkWindow(), text, null, JOptionPane.WARNING_MESSAGE);
 
 	/**
 	 * Reads the plug-ins' file formats again. It is a field because the holder of the plug-ins, which is never freed, has
@@ -276,6 +288,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				return MEBNController.this.newQueryService(); // which a subclass may change
 			}
 		};
+		if (multiEntityBayesianNetwork != null) { // later: the file is still being saved
+			multiEntityBayesianNetwork.setSaveNotices(text -> SwingUtilities.invokeLater(() -> warn.accept(text)));
+		}
 		open(multiEntityBayesianNetwork, screen);
 	}
 
@@ -529,6 +544,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		if (mFragActive != domainMFrag) {
 			// If the removed MFrag is not the active one, go back to the active
 			multiEntityBayesianNetwork.setCurrentMFrag(mFragActive);
+			getScreen().getGraphPane().update(); // its input nodes may have lost their node
 		} else if (multiEntityBayesianNetwork.getCurrentMFrag() != null) {
 			// If the removed MFrag is the active one, show the one that took its place
 			showGraphMFrag(multiEntityBayesianNetwork.getCurrentMFrag());
@@ -659,10 +675,35 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void renameDomainResidentNode(ResidentNode resident, String newName)
 			throws DuplicatedNameException, ReservedWordException {
-		modelController.renameResidentNode(resident, newName);
+		String oldName = resident.getName();
+		OpenTables windows = openTables(resident, newName);
+		LpdRename tables = modelController.renameResidentNodeAndTables(resident, newName);
+		windows.apply();
 
 		mebnEditionPane.repaint();
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
+
+		tellTablesLeft(oldName, resident, tables, windows);
+	}
+
+	private void tellTablesLeft(String oldName, Node renamed, LpdRename tables, OpenTables windows) {
+		String message = TablesLeft.message(oldName, renamed, tables.getLeft(), windows.getLeft());
+		if (message != null) {
+			warn.accept(message);
+		}
+	}
+
+	/**
+	 * Works out what the new name of a resident node or variable changes in the open table windows. The new editor
+	 * renames without this controller, but has its table windows.
+	 */
+	public OpenTables openTables(Node renamed, String newName) {
+		return new OpenTables(mapCpt, renamed, newName);
+	}
+
+	/** Changes how a warning is shown. A test has no dialog. */
+	public void setWarn(Consumer<String> warn) {
+		this.warn = warn;
 	}
 
 	/*-------------------------------------------------------------------------*/
@@ -1066,6 +1107,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				Debug.println(this.getClass(), "Unknown type of node: " + node);
 				mebnEditionPane.setDescriptionText(node.getDescription(), null); // null means default icon
 				this.nodeActive = node;
+				if (showSSBNGraph && numbersShown() != null) {
+					numbersInWindow.selected(node);
+				}
 			}
 		}
 
@@ -1208,9 +1252,13 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void renameOrdinaryVariable(OrdinaryVariable ov, String name)
 			throws DuplicatedNameException, ReservedWordException {
-		modelController.renameOrdinaryVariable(ov, name);
+		String oldName = ov.getName();
+		OpenTables windows = openTables(ov, name);
+		LpdRename tables = modelController.renameOrdinaryVariableAndTables(ov, name);
+		windows.apply();
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
 		mebnEditionPane.getEditOVariableTab().update();
+		tellTablesLeft(oldName, ov, tables, windows);
 	}
 
 	/*
@@ -1292,7 +1340,17 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void removeOrdinaryVariableInResident(OrdinaryVariable ordinaryVariable) {
 
-		ResidentNode resident = (ResidentNode) this.getScreen().getGraphPane().getSelected();
+		removeOrdinaryVariableInResident((ResidentNode) this.getScreen().getGraphPane().getSelected(), ordinaryVariable);
+
+	}
+
+	/**
+	 * Takes an argument off a resident node, and off every formula and input node that uses the node. It doesn't ask.
+	 *
+	 * @param resident the node that a panel shows, which may not be the one selected on the canvas
+	 */
+	public void removeOrdinaryVariableInResident(ResidentNode resident, OrdinaryVariable ordinaryVariable) {
+
 		resident.removeArgument(ordinaryVariable);
 		ordinaryVariable.removeIsOVariableOfList(resident);
 
@@ -1707,11 +1765,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
 			mebnEditionPane.setStatus(resource.getString("statusSavingKB"));
 			this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
-
-			modelController.saveFindings(file);
-
-			mebnEditionPane.setStatus(resource.getString("statusReady"));
-			this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			try {
+				modelController.saveFindings(file);
+			} finally { // also when the file can't be written
+				mebnEditionPane.setStatus(resource.getString("statusReady"));
+				this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			}
 		}
 	}
 
@@ -1731,6 +1790,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		if (!allRead) {
 			// PowerLoom gives a stack trace as its message, so the user gets a plain one
 			throw new MEBNException(resourcePN.getString("loadHasError"));
+		}
+		if (!modelController.getLeftOut().isEmpty()) { // the rest of the file is loaded
+			throw new MEBNException(resourcePN.getString("loadedButLeftOut") + "\n" + modelController.describeLeftOut());
 		}
 	}
 
@@ -1880,6 +1942,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			}
 			logUsedMemory();
 
+			numbersInWindow = NumbersInWindow.of(ssbn, getScreen());
+
 			// before the network is shown, so that its zeros never are
 			String noAnswer = ssbn != null && ssbn.getNetwork() instanceof ProbabilisticNetwork
 					? noAnswerText(ssbn.getAlgorithm(), (ProbabilisticNetwork) ssbn.getNetwork(), null) : null;
@@ -1887,6 +1951,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 			// show on display
 			showSSBN(ssbn);
+			if (numbersInWindow != null) {
+				getScreen().setStatus(resource.getString("statusReady")); // not what the question before left there
+				numbersInWindow.show(noAnswer == null);
+				getScreen().getEvidenceTree().updateTree(false);
+				numbersInWindow.listen();
+			}
 			if (noAnswer != null) {
 				showNoAnswer(noAnswer);
 			}
@@ -1901,6 +1971,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 				try {
 
+					if (noAnswer == null) { // otherwise the numbers are the ones without findings
+						warnAboutMissedNumbers(ssbn);
+					}
 					if (ssbn.getWarningList().size() > 0) {
 						openWarningDialog();
 					}
@@ -1921,6 +1994,17 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		}
 
 		return ret;
+	}
+
+	/** Adds a warning for each node that didn't end on the probabilities that the user gave it (#3482). */
+	static void warnAboutMissedNumbers(SSBN ssbn) {
+		List<SSBNWarning> warnings = SSBNWarning.missedNumbers(ssbn.getMissedNumbers());
+		if (!warnings.isEmpty()) {
+			if (ssbn.getWarningList() == null) {
+				ssbn.setWarningList(new ArrayList<SSBNWarning>());
+			}
+			ssbn.getWarningList().addAll(warnings);
+		}
 	}
 
 	/**
@@ -2261,6 +2345,29 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 	}
 
+	/** @return null if the network of the last question has no number, or another network took its place */
+	private NumbersInWindow numbersShown() {
+		return numbersInWindow != null && numbersInWindow.isAbout(getSpecificSituationBayesianNetwork()) ? numbersInWindow : null;
+	}
+
+	/**
+	 * Saves the network of a question as an ordinary network.
+	 * @return what the user has to know about the file, or null for nothing (#4212)
+	 */
+	public String saveNetworkOfQuestion(BaseIO io, File file, Graph network) throws IOException {
+		if (numbersShown() != null) {
+			return numbersInWindow.save(io, file, network);
+		}
+		io.save(file, network);
+		return null;
+	}
+
+	/** @return the core's controller of the network of a question, while it is shown and if it has a number (#2595); otherwise null, as before */
+	@Override
+	public SENController getSENController() {
+		return showSSBNGraph && numbersShown() != null ? numbersInWindow.getController() : super.getSENController();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -2272,6 +2379,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// the findings of the knowledge base are entered again, and they alone may be impossible
 			String noAnswer = noAnswerText(ssbn.getAlgorithm(), ssbn.getProbabilisticNetwork(), null);
 			clearNoAnswerStatus();
+			if (numbersShown() != null) {
+				numbersInWindow.show(noAnswer == null);
+				if (noAnswer == null && numbersInWindow.whatStays() != null) {
+					this.getScreen().setStatus(numbersInWindow.whatStays());
+				}
+			}
 			// by young2
 			this.getScreen().getEvidenceTree().updateTree(true);
 			if (noAnswer != null) {
@@ -2291,6 +2404,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		boolean temLikeliHood = false;
 		String noAnswer = null;
+		String kept = numbersShown() == null ? null : numbersInWindow.keepObserved();
 		try {
 			// following substitutes getSpecificSituationBayesianNetwork().updateEvidences()
 			IInferenceAlgorithm algorithm = getBNAlgorithm();
@@ -2305,9 +2419,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			algorithm.propagate();
 			noAnswer = noAnswerText(algorithm, netToPropagate, negative);
 			
-			if (!temLikeliHood) {
+			if (numbersShown() != null && numbersInWindow.isAnyObserved()) {
+				this.getScreen().setStatus(resource.getString("statusReady"));
+			} else if (!temLikeliHood) {
 				this.getScreen().setStatus(resourcePN.getString("statusEvidenceProbabilistic")
 						+ df.format(getSpecificSituationBayesianNetwork().PET() * 100.0));
+			}
+			if (numbersShown() != null) {
+				numbersInWindow.show(noAnswer == null); // after the status, because it adds what the signs mean
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -2324,6 +2443,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		if (noAnswer != null) {
 			showNoAnswer(noAnswer); // last, when the tree and the graph show what the message says
+		} else if (kept != null) {
+			this.getScreen().setStatus(kept);
 		}
 	}
 
@@ -2336,6 +2457,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 * @see unbbayes.controller.INetworkMediator#saveNetImage()
 	 */
 	public void saveNetImage(GraphPane pane) {
+		saveImage(pane.getGraphViewport(), new Dimension((int) pane.getBiggestPoint().x, (int) pane.getBiggestPoint().y));
+	}
+
+	/**
+	 * Asks for a file and saves in it what a component paints.
+	 *
+	 * @param comp the component, which doesn't have to be on the screen
+	 * @param size how large the picture is
+	 */
+	public void saveImage(Component comp, Dimension size) {
 		String images[] = { "PNG", "JPG", "GIF", "BMP" };
 		JFileChooser chooser = new JFileChooser(FileHistoryController.getInstance().getCurrentDirectory());
 		chooser.setMultiSelectionEnabled(false);
@@ -2345,11 +2476,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 		int opcao = chooser.showSaveDialog(getScreen());
 		if (opcao == JFileChooser.APPROVE_OPTION) {
-			Rectangle r = new Rectangle(0, 0, (int) pane.getBiggestPoint().x, (int) pane.getBiggestPoint().y);
-			Component comp = pane.getGraphViewport();
 			File file = new File(chooser.getSelectedFile().getPath());
 
-			boolean imageSaved = saveComponentAsImage(comp, r.width, r.height, file);
+			boolean imageSaved = saveComponentAsImage(comp, size.width, size.height, file);
 
 			if (imageSaved) {
 				FileHistoryController.getInstance().setCurrentDirectory(chooser.getCurrentDirectory());

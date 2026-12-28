@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.Color;
 import java.awt.Component;
@@ -12,6 +13,7 @@ import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Insets;
+import java.awt.Robot;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
@@ -355,6 +357,11 @@ public class StatusLineTest {
 			window.setSize(600, 400);
 			window.setVisible(true);
 		});
+		if (System.getProperty("os.name").startsWith("Linux")) {
+			// X11 reports the size of a new window once more, a little later. FlatLaf closes an open list when its window is
+			// resized, so a click before that report opens a list that closes again by itself (#3219).
+			new Robot().waitForIdle();
+		}
 	}
 
 	@After
@@ -385,15 +392,24 @@ public class StatusLineTest {
 		return open[0];
 	}
 
+	/** Clicks the count, which must open a new list; if none is open, the message says whether the click opened one at all. */
+	private void clickOpensTheList(String which, long when) throws Exception {
+		JPopupMenu[] list = new JPopupMenu[2];
+		SwingUtilities.invokeAndWait(() -> list[0] = probe.getOpenList());
+		clickTheCount(when);
+		boolean open = listIsOpen();
+		SwingUtilities.invokeAndWait(() -> list[1] = probe.getOpenList());
+		assertTrue(which + " click opens it, but the list " + (list[1] == list[0] ? "never opened" : "opened and closed again")
+				+ "; the count is at " + probe.getWarningCount().getBounds() + " in a line of " + probe.getSize(), open);
+	}
+
 	@Test
 	public void aSecondClickOnTheCountClosesTheList() throws Exception {
 		showProbe();
-		clickTheCount(1000);
-		assertTrue("the first click opens it", listIsOpen());
+		clickOpensTheList("the first", 1000);
 		clickTheCount(2000);
 		assertFalse("the second click closes it, and doesn't open it again", listIsOpen());
-		clickTheCount(3000);
-		assertTrue("the third click opens it", listIsOpen());
+		clickOpensTheList("the third", 3000);
 	}
 
 	@Test
@@ -448,7 +464,7 @@ public class StatusLineTest {
 				boolean english = locale == Locale.ENGLISH;
 				String loaded = english ? LOADED : "Base de conhecimento carregada: 16 entidades, 36 observa\u00e7\u00f5es.";
 				List<StatusLine> states = new ArrayList<StatusLine>();
-				for (int state = 0; state < 5; state++) {
+				for (int state = 0; state < 7; state++) {
 					StatusLine line = line(locale);
 					line.setText(loaded);
 					line.setValue(state == 0 ? null : "100%");
@@ -457,6 +473,16 @@ public class StatusLineTest {
 						line.getWarningCount().putClientProperty(FlatClientProperties.COMPONENT_FOCUS_OWNER, FOCUSED);
 						for (FocusListener listener : line.getWarningCount().getFocusListeners()) {
 							listener.focusGained(new FocusEvent(line.getWarningCount(), FocusEvent.FOCUS_GAINED));
+						}
+					}
+					if (state >= 5) { // a text with an action, then the same with the focus on it
+						line.setText(english ? "Nodes arranged." : "N\u00f3s organizados.", english ? "Undo" : "Desfazer", () -> { });
+						line.setWarnings(state == 5 ? null : WARNINGS);
+					}
+					if (state == 6) {
+						line.getAction().putClientProperty(FlatClientProperties.COMPONENT_FOCUS_OWNER, FOCUSED);
+						for (FocusListener listener : line.getAction().getFocusListeners()) {
+							listener.focusGained(new FocusEvent(line.getAction(), FocusEvent.FOCUS_GAINED));
 						}
 					}
 					states.add(line);
@@ -505,5 +531,85 @@ public class StatusLineTest {
 		parent.add(component);
 		layOut(component, width, height);
 		component.printAll(g);
+	}
+
+	/** A line whose windows don't take the focus: the test says who has it, and hears who gets it back. */
+	private static class ActionLine extends StatusLine {
+		private static final long serialVersionUID = 1L;
+		private Component owner;
+		private int givenBack;
+
+		@Override
+		Component focusOwner() {
+			return owner;
+		}
+
+		@Override
+		void giveFocusBack(Component before) {
+			givenBack++;
+		}
+	}
+
+	@Test
+	public void theActionBesideATextWorksOnceAndGoes() {
+		ActionLine line = new ActionLine();
+		List<String> done = new ArrayList<>();
+		assertFalse(line.getAction().isVisible());
+		line.setText("Nodes arranged.", "Undo", () -> {
+			done.add("undo");
+			line.setText("The nodes are back.");
+		});
+		assertEquals("Nodes arranged.", line.getText());
+		assertTrue(line.getAction().isVisible());
+		assertEquals("Undo", line.getAction().getAccessibleContext().getAccessibleName());
+		assertEquals("Nodes arranged.", line.getAction().getAccessibleContext().getAccessibleDescription());
+
+		layOut(line, 600, line.getPreferredSize().height);
+		Component text = line.getTextLabel();
+		assertTrue("right after the text", line.getAction().getX() - text.getX() - text.getWidth() < 20);
+
+		line.getAction().doClick(0);
+		assertEquals(Arrays.asList("undo"), done);
+		assertEquals("The nodes are back.", line.getText());
+		assertFalse(line.getAction().isVisible());
+		assertEquals("a click leaves the focus where it was", 0, line.givenBack);
+		assertFalse(line.getAction().isRequestFocusEnabled());
+	}
+
+	@Test
+	public void theNextTextTakesTheActionAwayAndTheFocusGoesBack() {
+		ActionLine line = new ActionLine();
+		line.setText("Nodes arranged.", "Undo", () -> fail("it is gone"));
+		line.owner = line.getAction();
+		line.setText("Saved.");
+		assertFalse(line.getAction().isVisible());
+		assertEquals(1, line.givenBack);
+		line.getAction().doClick(0); // it does nothing any more
+		line.setText("Saved.");
+		assertEquals("only an action that shows had it", 1, line.givenBack);
+	}
+
+	@Test
+	public void withoutANameOrAnythingToDoThereIsNoAction() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setText("Saved.", null, () -> { });
+		assertFalse(line.getAction().isVisible());
+		line.setText("Saved.", "Undo", null);
+		assertFalse(line.getAction().isVisible());
+		assertEquals("Saved.", line.getText());
+	}
+
+	@Test
+	public void theLineIsAsHighWithAnActionAndTheActionStaysWhenTheTextIsCut() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setText("Nodes arranged.");
+		int height = line.getPreferredSize().height;
+		line.setText("Nodes arranged.", "Undo", () -> { });
+		assertEquals(height, line.getPreferredSize().height);
+		line.setText(LOADED, "Undo", () -> { });
+		layOut(line, 200, height);
+		assertTrue("the text is cut", line.getTextLabel().getWidth() < line.getTextLabel().getPreferredSize().width);
+		assertEquals(line.getAction().getPreferredSize().width, line.getAction().getWidth());
+		assertTrue("inside the line", line.getAction().getX() + line.getAction().getWidth() <= 200);
 	}
 }

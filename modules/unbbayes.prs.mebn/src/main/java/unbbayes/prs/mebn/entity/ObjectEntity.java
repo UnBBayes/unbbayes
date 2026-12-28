@@ -2,7 +2,7 @@ package unbbayes.prs.mebn.entity;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -46,7 +46,7 @@ public class ObjectEntity extends Entity {
 		super(name, (container.getType(name + "_label")!=null)?container.getType(name + "_label"):container.createType(name + "_label")); 
 		typeContainer = container; 
 		
-		listObjectEntityInstance = new HashSet<ObjectEntityInstance>(); 
+		listObjectEntityInstance = new LinkedHashSet<ObjectEntityInstance>(); // in the order they were added
 	}
 	
 	/**

@@ -6,7 +6,7 @@
 	<name>UnBBayes Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.17.0-SNAPSHOT</version>
+	<version>1.18.1-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	
 	<licenses>
@@ -17,9 +17,8 @@
 	</licenses>
 	
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	
 	<inceptionYear>2010</inceptionYear>
@@ -165,16 +164,37 @@
 		     main, never from a branch. The "release" profile sets it to unbbayes.core.release, so a release is built
 		     only on a released core: Learning 1.16.0 needs a core release with DataLearner (4.50.0) and the pin
 		     raised to it, and until then its release build fails on the missing class. Move it with the core's version. -->
-		<unbbayes.core.version>4.53.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
 		<!-- Whether the core under test has DataLearner.Request.getSearchSeconds (#2481, core 4.51.0). True on main, so
 		     EngineDataLearnerTest fails if the core lacks it; the release profile, built on core 4.50.0, sets it false and
 		     the three time-limit tests are skipped there (#2811, Uber TL ruling). Remove with #2650's bridge when
 		     unbbayes.core.release reaches 4.51.0. -->
 		<unbbayes.core.expectSearchSeconds>true</unbbayes.core.expectSearchSeconds>
+		<!-- The same for the class unbbayes.prs.LearnedFromFile (#3408, core 4.53.0), with which a network keeps the note
+		     of #3409 when it is saved. Remove when unbbayes.core.release reaches 4.53.0. -->
+		<unbbayes.core.expectLearnedFromFile>true</unbbayes.core.expectLearnedFromFile>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- The benchmark's bundled bnlearn networks (#1895): the gallery's copies (#1894), with their README -->
+			<resource>
+				<directory>${project.basedir}/../../examples/gallery/bnlearn</directory>
+				<targetPath>unbbayes/learning/bench/bnlearn</targetPath>
+				<includes>
+					<include>sachs.net</include>
+					<include>child.net</include>
+					<include>insurance.net</include>
+					<include>hailfinder.net</include>
+					<include>win95pts.net</include>
+					<include>README.md</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<!-- Pinned so the build does not depend on the Maven version's default (#338) -->
 			<plugin>
@@ -184,6 +204,7 @@
 				<configuration>
 					<systemPropertyVariables>
 						<unbbayes.core.expectSearchSeconds>${unbbayes.core.expectSearchSeconds}</unbbayes.core.expectSearchSeconds>
+						<unbbayes.core.expectLearnedFromFile>${unbbayes.core.expectLearnedFromFile}</unbbayes.core.expectLearnedFromFile>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
@@ -226,7 +247,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>4.53.0-SNAPSHOT</version>
+			<version>4.55.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -269,7 +290,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -296,12 +317,6 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>UnBBayes Learning, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 	<!--
 		Release build (#1503, versioning.md section 8): the same rule as the core's release profile. A final
@@ -317,6 +332,8 @@
 				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 				<!-- core 4.50.0 has no search time limit (#2811) -->
 				<unbbayes.core.expectSearchSeconds>false</unbbayes.core.expectSearchSeconds>
+				<!-- and doesn't save the note "learned from a file" (#3408) -->
+				<unbbayes.core.expectLearnedFromFile>false</unbbayes.core.expectLearnedFromFile>
 			</properties>
 			<build>
 				<plugins>

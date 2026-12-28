@@ -187,6 +187,23 @@ contract (§1):
   - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
     their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
     (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
+  - **A release is checked with main's scripts** (the Uber TL's ruling, 2026-12-24, #3279). A release branch keeps the
+    scripts it was cut with, and those don't know the releases made since. So on release branches and tags, and in pull
+    requests into a release branch, `tools/release/release_checks.py` fetches main's newest commit and runs that commit's
+    checks on the branch's files. The log starts with `Release checks from main at <commit>`. If main can't be fetched, the
+    check fails. The scripts' own unit tests stay the branch's.
+    - **On a product's branch or tag, `--check-shipped-notes` asks only for that product's own modules**, as the version
+      steps do. A plug-ins release asks for every plug-in. Main and a core release ask for every module.
+    - **On a release, `--check-core-version` reads the core that each module is built with** (`unbbayes.core.version`,
+      #4169). On a core release it must be that core. On any other release it is this tree's core, a SNAPSHOT from main
+      included, or a core with a final number: a plug-in may be built for an older one.
+    - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
+      again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
+      the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking
+      for the technical go. Delete the file before the branch is merged into main: the checks refuse it there.
+    - **A tag can't get a pin**, because a new commit would end the technical go. Fix main first, then run the tag's failed
+      job again.
+    - Branches cut before this rule keep their own scripts.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
@@ -265,14 +282,16 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 - **What doesn't protect a 5.0 core:** `match="greater-or-equal"`, and an import without a version. JPF
   accepts any later core for both, 5.0 included. On 2026-12-23, 80 of the 114 core imports in this
   repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
-- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so our own
-  loader (#2395) applies the rule. It changes nothing on a 4.x core:
+- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so UnBBayes
+  applies the rule when it chooses the copies to load (`PluginCopies`, #2395), before JPF or our own loader starts. It
+  changes nothing on a 4.x core:
   - a plug-in whose import of the core names another major version than the running core, or no version, or a
     plug-in that doesn't import the core at all, isn't loaded. The last two count as 4, and
     `match="greater-or-equal"` doesn't get around the rule;
   - a plug-in that needs a refused one isn't loaded either, and the message says which one is missing;
-  - one message, in English and Portuguese, names every refused plug-in with its version, and says that it was made
-    for UnBBayes 4 and needs a newer version. UnBBayes and the other plug-ins start normally;
+  - one message, in English and Portuguese, names every plug-in that has no copy that can be used, or whose newest copy
+    can't be used, with its version, and says that it was made for UnBBayes 4 and needs a newer version. UnBBayes and the
+    other plug-ins start normally;
   - it applies to plug-ins made by others too, so the migration guide (#1050) tells their authors what to change.
 - **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
   version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
@@ -376,13 +395,13 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
        and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
        sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
-       describe 4.49.0. `docs.yml` deploys only a docs release (`docs-v*`) or a core `v*` release with no docs release of its version or newer
-       (#1859, building on #1506/#1507), so the carried modules' releases, like every other component's, only build and check, and their docs go live in step 3. Each GitHub release still mints its own Zenodo DOI.
+       describe 4.49.0. No release deploys its own tag's docs: *Docs site* deploys the pages of the releases that its manifest names
+       (#2158, #3129), so the pages of 4.49.0 go live in step 3, when the manifest names its docs release. Each GitHub release still mints its own Zenodo DOI.
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
-       bundle attached. That publication deploys the docs from the tag, and the news follows.
+       bundle attached. That publication starts the docs deploy, and the news follows.
        The `v4.49.0` tag was cut at step 1, before the 4.49.0 pages and the carried releases' docs existed, and tags
-       cannot move; so its own deploy would show older docs. Step 3 therefore also publishes a **docs release**:
+       cannot move; so its own tree has older docs. Step 3 therefore also publishes a **docs release**:
        tag `docs-v4.49.0` on a reviewed commit of `release/4.49.0` with those pages, a GitHub release with
        `--latest=false`, after the core's release, so the live docs are the ones of that commit
        (`docs/developer/docs-on-release.md`).

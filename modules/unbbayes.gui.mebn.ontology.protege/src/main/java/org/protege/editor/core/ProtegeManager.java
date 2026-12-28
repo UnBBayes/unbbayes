@@ -9,6 +9,8 @@ import org.protege.editor.owl.model.io.WebConnectionIRIMapper;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 
+import unbbayes.io.mebn.owlapi.ModelFolderIRIMapper;
+
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -294,6 +296,10 @@ public class ProtegeManager {
 					});
     			}
     		}
+            // then the model's folder, before the web and before Protégé asks the user (#2217)
+            if (editorKit.getModelManager() instanceof OWLModelManager) {
+                ((OWLModelManager) editorKit.getModelManager()).getOWLOntologyManager().addIRIMapper(new ModelFolderIRIMapper(uri));
+            }
             // local copies first: the OWL API asks the mapper added last first (#601)
             if (editorKit.getModelManager() instanceof OWLModelManager) {
                 synchronized (iriMappersForNewEditorKits) {

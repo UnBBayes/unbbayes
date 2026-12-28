@@ -52,15 +52,30 @@ per-module rule. A map with `missing_parts` can be used, because a test class it
 Stage 1 (UnBBayes#2820) only reports, and counts how often these matter before any test is skipped.
 
 - **Files a test reads instead of running:** networks, `plugin.xml`, or Java sources and class files an
-  architecture test scans. The selection rule sends every change outside Java sources to the per-module rule.
+  architecture test scans. So `select_tests.py` also selects every test class that names the changed file's folder, and a
+  change outside Java sources goes to the per-module rule.
 - **Interfaces and annotations.** They usually have no code of their own, so their list is empty although many
   classes depend on them (`INode.java`, for example). That is why an empty list goes to the per-module rule.
 - **Code that ends in an exception thrown further down.** JaCoCo notes that code ran only when it reaches the next of its
   marks, and an exception from a called method skips it. A test of an error path can be missing from a file's list.
 - **Constants.** The compiler copies a `static final` number or text into the classes that use it, so
   using one runs no code of the class that declares it.
+- **A test class that changed on main after the map was built.** The map has its old list until the next night.
 - **Code that runs once per JVM,** such as a static initialiser. It counts for the first test class that needs it, not for later ones.
 - **Work left on another thread** when a test class ends counts for the next one.
+
+## The report on each pull request (stage 1, UnBBayes#2820)
+
+`tools/ci/select_tests.py` reads the newest map at the end of the Build's `headless` job. On the run's summary page it
+lists the test classes the change would select, the ones that always run, and the files for which today's
+per-module rule decided, with the reason. **Every test still runs.** The rules for each kind of file are at the top of the script. The
+artifact `test-selection-a<attempt>` (kept 30 days) holds the same as JSON, to count the misses: test classes that failed and were not selected.
+
+Try it on your last commit, with the map from above:
+
+```bash
+python3 tools/ci/select_tests.py report --map coverage-map.json --base HEAD^1
+```
 
 ## How the agent works
 

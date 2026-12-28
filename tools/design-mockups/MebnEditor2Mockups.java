@@ -36,6 +36,7 @@ public class MebnEditor2Mockups extends JComponent {
 		Theme.installAtStartup();
 		SwingUtilities.invokeAndWait(() -> {
 			DesignKit.start();
+			MebnLearningMockups.p = DesignKit.p; // its table is used here too
 			if ("contrast".equals(only)) {
 				DesignKit.contrast();
 				return;
@@ -62,6 +63,11 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("16-condition", () -> editor(star(), 0, modelTab("not"), canvas(dangerToSelf("not")), conditionInspector(), kbLoaded()));
 			s.put("12-prowl2", MebnEditor2Mockups::prowl2);
 			s.put("13-medg", MebnEditor2Mockups::medg);
+			s.put("18-arranged", MebnEditor2Mockups::arranged);
+			s.put("19-colour", MebnEditor2Mockups::coloured);
+			s.put("20-load-clash", MebnEditor2Mockups::clash);
+			s.put("21-new-language", () -> editor(star(), 0, modelTab(), withNewTable(), residentInspector(), t("DangerToSelf(s, t): translated. Apply puts it in the model.", "DangerToSelf(s, t): traduzido. Aplicar põe no modelo.")));
+			s.put("22-number", MebnEditor2Mockups::number);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -268,6 +274,10 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent residentInspector() {
+		return residentInspector(appearance());
+	}
+
+	static JComponent residentInspector(JComponent appearance) {
 		return inspector(R, t("Resident node", "Nó residente"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field("DangerToSelf", ""), DesignKit.gap(16),
 				head(t("Arguments", "Argumentos"), t("Edit…", "Editar…")), DesignKit.gap(6), pair("s", "Starship"), DesignKit.gap(3), pair("t", "TimeStep"), DesignKit.gap(16),
 				head(t("States", "Estados"), t("Edit…", "Editar…")), DesignKit.gap(6),
@@ -275,7 +285,46 @@ public class MebnEditor2Mockups extends JComponent {
 				head(t("Depends on", "Depende de"), null), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(I), "HarmPotential(st, t)", null, false),
 				DesignKit.item(-8, DesignKit.glyph(I), "OperatorSpecies(st)", null, false), DesignKit.gap(12), head(t("Probability table", "Tabela de probabilidades"), null), DesignKit.gap(4),
 				DesignKit.text(t("A script with 8 cases", "Um script com 8 casos"), Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()), DesignKit.gap(8), DesignKit.row(8, DesignKit.button(t("Edit table", "Editar tabela")), DesignKit.push()), DesignKit.gap(16),
+				appearance, DesignKit.gap(16),
 				head(t("Description", "Descrição"), null), DesignKit.gap(6), DesignKit.field("", t("What does this node mean?", "O que este nó significa?")));
+	}
+
+	static JComponent appearance() {
+		return head(t("Appearance", "Aparência"), t("Colour…", "Cor…"));
+	}
+
+	/** The colours to choose from, as in Core. The first one is the colour of the node's kind. */
+	static JComponent swatches(int on) {
+		Color[] c = { R.fill(), new Color(0xDCEBFF), new Color(0xDDF5E3), new Color(0xFDE2E1), new Color(0xEDE4FF), new Color(0xE5E9EF) };
+		return new JLabel(DesignKit.icon(200, 30, g -> {
+			for (int i = 0; i < c.length; i++) {
+				Shape s = new RoundRectangle2D.Double(3 + i * 33, 3, 24, 24, 8, 8);
+				g.setColor(c[i]);
+				g.fill(s);
+				g.setColor(i == on ? DesignKit.p.accent() : i == 0 ? R.line() : DesignKit.outline());
+				g.setStroke(new BasicStroke(i == on ? 2.4f : 1.2f));
+				g.draw(s);
+			}
+		}));
+	}
+
+	/** Three nodes with a colour of their own, and the part of the inspector where it's chosen. */
+	static JComponent coloured() {
+		JComponent open = DesignKit.column(head(t("Appearance", "Aparência"), t("Done", "Pronto")), DesignKit.gap(8), DesignKit.row(0, swatches(1), DesignKit.push()), DesignKit.gap(4),
+				DesignKit.row(0, DesignKit.caption(t("The first is the colour of its kind", "A primeira é a cor do tipo")), DesignKit.push()), DesignKit.gap(6),
+				DesignKit.row(0, DesignKit.link(t("Another colour…", "Outra cor…")), DesignKit.push()));
+		JComponent canvas = canvas(dangerToSelf("DangerToSelf"));
+		Map<String, Color> mine = Map.of("DangerToSelf", new Color(0xDCEBFF), "os", new Color(0x1E3A8A), "own", new Color(0xFDE2E1));
+		JPanel x = new JPanel(new BorderLayout()) {
+			@Override
+			protected void paintChildren(Graphics g) {
+				own = mine;
+				super.paintChildren(g);
+				own = Map.of();
+			}
+		};
+		x.add(canvas);
+		return editor(star(), 0, modelTab(), x, residentInspector(open), kbLoaded());
 	}
 
 	/** The states of a resident node: what kind of values it takes, and each state's options. */
@@ -316,7 +365,7 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.text(t("✓ No problems", "✓ Sem problemas"), Font.PLAIN, 12.5f, DesignKit.Kind.CONTEXT.line()), DesignKit.gap(14), DesignKit.caption(t("Insert an operator", "Inserir um operador")), DesignKit.gap(4), ops,
 				DesignKit.gap(14), DesignKit.caption(t("Insert a variable", "Inserir uma variável")), DesignKit.gap(4), DesignKit.row(4, DesignKit.chip("s"), DesignKit.chip("st"), DesignKit.chip("t"), DesignKit.push()), DesignKit.gap(14),
 				DesignKit.caption(t("Insert a node or an entity", "Inserir um nó ou uma entidade")), DesignKit.gap(4), DesignKit.search(t("Filter", "Filtrar")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(R), "CloakMode(st)", null, false),
-				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false));
+				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false), DesignKit.gap(16), appearance());
 	}
 
 	static JComponent entityInspector() {
@@ -328,7 +377,11 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent findingInspector() {
-		return inspector(R, "StarshipClass(st)", head(t("Evidence", "Evidências"), null), DesignKit.gap(6), known("ST1", "Freighter"), DesignKit.gap(4), known("ST2", "WarBird"), DesignKit.gap(20),
+		return findingInspector("Freighter", "WarBird");
+	}
+
+	static JComponent findingInspector(String st1, String st2) {
+		return inspector(R, "StarshipClass(st)", head(t("Evidence", "Evidências"), null), DesignKit.gap(6), known("ST1", st1), DesignKit.gap(4), known("ST2", st2), DesignKit.gap(20),
 				head(t("Add an observation", "Adicionar observação"), null), DesignKit.gap(8), DesignKit.caption("st · Starship"), DesignKit.gap(3), DesignKit.combo("ST3"), DesignKit.gap(10), DesignKit.caption(t("Value", "Valor")),
 				DesignKit.gap(3), DesignKit.combo("Freighter"), DesignKit.gap(12), DesignKit.row(8, DesignKit.primary(t("Add", "Adicionar")), DesignKit.push()));
 	}
@@ -392,9 +445,14 @@ public class MebnEditor2Mockups extends JComponent {
 
 	/** One element of an MFrag; x and y are its centre. */
 	record N(String id, DesignKit.Kind kind, String name, String sub, int x, int y) {
+		/** A resident whose values are a number: its range has a unit. It gets Core's curve sign. */
+		boolean number() {
+			return kind == R && sub != null && sub.matches(".*\\d (kW|°C)");
+		}
+
 		Rectangle2D box() {
 			int w = Math.max(DesignKit.width(DesignKit.font(Font.BOLD, 13f), name), sub == null ? 0 : DesignKit.width(DesignKit.font(Font.PLAIN, 11.5f), sub));
-			w += kind == I ? 58 : kind == DesignKit.Kind.UTILITY ? 120 : 34;
+			w += number() ? 66 : kind == I ? 58 : kind == DesignKit.Kind.UTILITY ? 120 : 34;
 			int h = kind == DesignKit.Kind.UTILITY ? 78 : sub != null ? 50 : kind == V ? 28 : kind == C ? 40 : 38;
 			return new Rectangle2D.Double(x - w / 2.0, y - h / 2.0, w, h);
 		}
@@ -427,8 +485,10 @@ public class MebnEditor2Mockups extends JComponent {
 				g.setFont(DesignKit.font(Font.PLAIN, 12f));
 				g.setColor(DesignKit.p.mutedText());
 				g.drawString(f.summary, 20, 70);
+				arrange(g, getWidth() - 20, 30);
 				Map<String, N> by = new HashMap<>();
 				f.nodes.forEach(n -> by.put(n.id, n));
+				apart(f);
 				g.setStroke(new BasicStroke(1.6f));
 				for (String[] e : f.edges) {
 					Rectangle2D a = by.get(e[0]).box(), b = by.get(e[1]).box();
@@ -447,6 +507,9 @@ public class MebnEditor2Mockups extends JComponent {
 		};
 	}
 
+	/** Nodes with a colour of their own, by id. The text on it is the one that reads best: Core's {@code CanvasPalette.textOn}. */
+	static Map<String, Color> own = Map.of();
+
 	static void node(Graphics2D g, N n, boolean sel) {
 		Rectangle2D b = n.box();
 		Shape s = DesignKit.shape(n.kind, b.getX(), b.getY(), b.getWidth(), b.getHeight());
@@ -455,20 +518,45 @@ public class MebnEditor2Mockups extends JComponent {
 			g.setStroke(new BasicStroke(9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.draw(s);
 		}
-		g.setColor(n.kind.fill());
+		Color fill = own.getOrDefault(n.id, n.kind.fill());
+		g.setColor(fill);
 		g.fill(s);
 		g.setColor(sel ? DesignKit.p.accent() : n.kind.line());
 		g.setStroke(n.kind == I && !sel ? new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 5, 3 }, 0) : new BasicStroke(sel ? 2.2f : 1.5f));
 		g.draw(s);
 		double y = b.getCenterY() + (n.sub == null ? 4.5 : -2) + (n.kind == C ? 3 : 0);
-		g.setColor(DesignKit.p.text());
+		if (n.number()) {
+			bell(g, b.getX() + 10, b.getCenterY() + 8, 22, 15, sel ? DesignKit.p.accent() : R.line());
+			b.setFrame(b.getX() + 28, b.getY(), b.getWidth() - 28, b.getHeight()); // the words are centred beside it
+		}
+		g.setColor(DesignKit.p.textOn(fill));
 		g.setFont(DesignKit.font(n.kind == R || n.kind == DesignKit.Kind.DECISION || n.kind == DesignKit.Kind.UTILITY ? Font.BOLD : Font.PLAIN, 13f));
 		g.drawString(n.name, (float) (b.getCenterX() - g.getFontMetrics().stringWidth(n.name) / 2.0), (float) y);
 		if (n.sub != null) {
 			g.setFont(DesignKit.font(Font.PLAIN, 11.5f));
-			g.setColor(DesignKit.p.mutedText());
+			g.setColor(own.containsKey(n.id) ? DesignKit.p.textOn(fill) : DesignKit.p.mutedText());
 			g.drawString(n.sub, (float) (b.getCenterX() - g.getFontMetrics().stringWidth(n.sub) / 2.0), (float) y + 16);
 		}
+	}
+
+	/** Core's sign for a node whose values are a number. */
+	static void bell(Graphics2D g, double x, double y, double w, double h, Color c) {
+		Path2D b = new Path2D.Double();
+		for (int i = 0; i <= 24; i++) {
+			double z = (i - 12) / 4.2, yy = y - h * Math.exp(-z * z / 2);
+			if (i == 0) {
+				b.moveTo(x, yy);
+			} else {
+				b.lineTo(x + w * i / 24, yy);
+			}
+		}
+		g.setColor(c);
+		g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(b);
+	}
+
+	static Icon bellIcon() {
+		return DesignKit.icon(20, 16, g -> bell(g, 1, 13, 18, 11, R.line()));
 	}
 
 	static void legend(Graphics2D g, int x, int y) {
@@ -480,6 +568,35 @@ public class MebnEditor2Mockups extends JComponent {
 			g.setColor(DesignKit.p.mutedText());
 			g.drawString((String) e[1], x + 24, y);
 			x += 32 + g.getFontMetrics().stringWidth((String) e[1]);
+		}
+	}
+
+	/** The button that puts the nodes in rows. It's in the MFrag's title line, so it never covers a node. */
+	static void arrange(Graphics2D g, int right, int top) {
+		String name = t("Arrange", "Organizar");
+		Font font = DesignKit.font(Font.PLAIN, 13f);
+		int w = DesignKit.width(font, name) + 24;
+		RoundRectangle2D r = new RoundRectangle2D.Double(right - w, top, w, 28, 14, 14);
+		g.setColor(DesignKit.panel());
+		g.fill(r);
+		g.setColor(DesignKit.outline());
+		g.setStroke(new BasicStroke(1f));
+		g.draw(r);
+		g.setColor(DesignKit.p.text());
+		g.setFont(font);
+		g.drawString(name, right - w + 12, top + 19);
+	}
+
+	/** No picture may show a node over another: at least 16 px are free between any two. */
+	static void apart(Frag f) {
+		for (N a : f.nodes) {
+			Rectangle2D near = a.box();
+			near.setFrame(near.getX() - 16, near.getY() - 16, near.getWidth() + 32, near.getHeight() + 32);
+			for (N b : f.nodes) {
+				if (a != b && near.intersects(b.box())) {
+					System.err.println("error: " + f.name + ": " + a.name + " is too close to " + b.name);
+				}
+			}
 		}
 	}
 
@@ -521,8 +638,130 @@ public class MebnEditor2Mockups extends JComponent {
 		return x;
 	}
 
-	/** The start of the script StarTrek.ubf holds for DangerToSelf, coloured. */
+	/** The same script in the new table language, as the design note translates it. The column beside it says what the check found. */
+	static JComponent withNewTable() {
+		JPanel x = DesignKit.panel(new BorderLayout());
+		x.add(canvas(new Frag("Starship_MTheory", "DangerToSelf_MFrag", "", List.of(new N("os", I, "OperatorSpecies(st)", t("from Starship_MFrag", "de Starship_MFrag"), 235, 115),
+				new N("hp", I, "HarmPotential(st, t)", t("from Starship_MFrag", "de Starship_MFrag"), 485, 115), new N("DangerToSelf", R, "DangerToSelf(s, t)", "Hi · Low · Medium · Un", 360, 210)),
+				new String[][] { { "os", "DangerToSelf" }, { "hp", "DangerToSelf" } }, "DangerToSelf")));
+		JPanel d = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		DesignKit.edge(d, 1, 0, 0, 0);
+		d.add(DesignKit.pad(DesignKit.row(8, DesignKit.section(t("Table of DangerToSelf(s, t)", "Tabela de DangerToSelf(s, t)")), DesignKit.gap(1), DesignKit.text(t("New language · 1 thing to know", "Linguagem nova · 1 aviso"), Font.PLAIN, 12.5f, DesignKit.p.mutedText()), DesignKit.push(),
+				DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary(t("Apply", "Aplicar"))), 8, 14, 8, 14), BorderLayout.NORTH);
+		d.add(new Script(Script.NEW, 8, 21));
+		long four = 4 * 18L * 18 * 18 * 18; // four states; each of the four other ships has 6 species and 3 kinds of harm
+		JComponent check = DesignKit.column(DesignKit.tabs(1, t("Insert", "Inserir"), t("Check", "Verificação")), DesignKit.gap(10), DesignKit.strong(t("✓ The same table", "✓ A mesma tabela")), DesignKit.gap(2),
+				say(t("Old and new script give the same numbers for the evidence loaded now.", "O script antigo e o novo dão os mesmos números para as evidências carregadas agora.")), DesignKit.gap(12), DesignKit.strong(t("! Line 21 can differ later", "! A linha 21 pode mudar depois")), DesignKit.gap(2),
+				say(t("If a ship lacks one of the two parents, the new script leaves that ship out.", "Se uma nave não tiver um dos dois pais, o script novo deixa essa nave de fora.")), DesignKit.gap(3), DesignKit.link(t("Go to line 21", "Ir para a linha 21")), DesignKit.gap(12),
+				DesignKit.strong(t("How it is calculated", "Como é calculado")), DesignKit.gap(2),
+				say(t("It goes through the entities of type Starship one at a time. As one table, 4 of them would need %,d numbers.", "Passa pelas entidades do tipo Starship uma por vez. Em uma só tabela, 4 delas precisariam de %,d números.").formatted(four)), DesignKit.gap(12), DesignKit.link(t("Show the old script", "Mostrar o script antigo")));
+		d.add(DesignKit.pad(DesignKit.width(check, 232), 4, 12, 10, 12), BorderLayout.EAST);
+		x.add(DesignKit.pref(d, 1, 372), BorderLayout.SOUTH);
+		return x;
+	}
+
+	static JComponent say(String s) {
+		return DesignKit.wrapped(s, 160, DesignKit.CAPTION, DesignKit.p.mutedText());
+	}
+
+	/** Loading a file whose values contradict the ones in the model. Nothing has been loaded yet. */
+	static JComponent clash() {
+		JComponent base = editor(star(), 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector("Cruiser", "Frigate"), t("Loading KnowledgeBase_Situation1.plm…", "Carregando KnowledgeBase_Situation1.plm…"));
+		JPanel dlg = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		dlg.setBorder(BorderFactory.createLineBorder(DesignKit.outline()));
+		JComponent rows = MebnLearningMockups.table(new int[] { 190, 130, 130 }, 32, -1, new String[] { t("Observation", "Observação"), t("Here now", "Aqui agora"), t("In the file", "No arquivo") }, new Object[] { "StarshipClass(ST1)", "Cruiser", "Freighter" },
+				new Object[] { "StarshipClass(ST2)", "Frigate", "WarBird" });
+		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.section(t("2 observations have another value in the file", "2 observações têm outro valor no arquivo")), DesignKit.gap(6),
+				DesignKit.wrapped(t("Which values do you want? The other 34 observations in KnowledgeBase_Situation1.plm are loaded either way.", "Quais valores você quer? As outras 34 observações de KnowledgeBase_Situation1.plm são carregadas de qualquer forma."), 370, DesignKit.BODY, DesignKit.p.mutedText()),
+				DesignKit.gap(14), rows, DesignKit.gap(12), DesignKit.wrapped(t("Using the file's values replaces the ones here. This can't be undone.", "Usar os valores do arquivo substitui os daqui. Isto não pode ser desfeito."), 370, DesignKit.BODY, DesignKit.p.mutedText())), 16, 18, 10, 18));
+		dlg.add(DesignKit.pad(DesignKit.edge(DesignKit.row(8, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.push(), DesignKit.button(t("Use the file's values", "Usar os do arquivo")), DesignKit.primary(t("Keep the values here", "Manter os daqui"))), 1, 0, 0, 0), 12, 18, 14, 18), BorderLayout.SOUTH);
+		return over(base, dlg, (W - 530) / 2, (H - 284) / 2, 530, 284, true);
+	}
+
+	/** A number as a resident node: the machine of Core's numeric nodes page, for any machine m. */
+	static JComponent number() {
+		Doc d = new Doc("Machines — machines.ubf", t("Knowledge base: empty", "Base: vazia"), null, null);
+		JPanel x = DesignKit.panel(new BorderLayout());
+		x.add(canvas(new Frag("Machines", "Heat_MFrag", "", List.of(new N("m", V, "isA(m, Machine)", null, 610, 110), new N("f", R, "Faulty(m)", "true · false", 190, 115), new N("l", R, "Load(m)", t("0 to 100 kW", "0 a 100 kW"), 400, 115),
+				new N("t", R, "Temperature(m)", t("0 to 200 °C", "0 a 200 °C"), 295, 215), new N("a", R, "Alarm(m)", "on · off", 560, 215)), new String[][] { { "f", "t" }, { "l", "t" }, { "t", "a" } }, "t")));
+		JPanel c = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		DesignKit.edge(c, 1, 0, 0, 0);
+		c.add(DesignKit.pad(DesignKit.row(8, DesignKit.section(t("Distribution of Temperature(m)", "Distribuição de Temperature(m)")), DesignKit.gap(1), DesignKit.text(t("✓ Kept between 0 and 200 °C", "✓ Fica entre 0 e 200 °C"), Font.PLAIN, 12.5f, DesignKit.p.mutedText()), DesignKit.push(),
+				DesignKit.link(t("As text", "Como texto")), DesignKit.gap(1), DesignKit.text("✕", Font.PLAIN, 13f, DesignKit.p.mutedText())), 12, 14, 8, 14), BorderLayout.NORTH);
+		JComponent lines = DesignKit.column(line(DesignKit.caption(t("When", "Quando")), DesignKit.caption(t("Shape", "Forma")), DesignKit.caption(t("Average", "Média")), DesignKit.caption(t("Std. dev.", "Desvio"))), DesignKit.gap(4),
+				line(DesignKit.combo("Faulty(m) = true"), DesignKit.combo("Normal"), DesignKit.field("95", ""), DesignKit.field("10", "")), DesignKit.gap(8),
+				line(DesignKit.body(t("Otherwise", "Senão")), DesignKit.combo("Normal"), DesignKit.field("40 + 0.5 * Load(m)", ""), DesignKit.field("5", "")), DesignKit.gap(10), DesignKit.link(t("Add a case", "Adicionar um caso")), DesignKit.gap(12),
+				DesignKit.wrapped(t("The first line that matches is used. Nodes are written with their arguments, so it is clear which machine is meant.", "Vale a primeira linha que combina. Os nós são escritos com seus argumentos, para ficar claro de qual máquina se fala."), 330, DesignKit.CAPTION, DesignKit.p.mutedText()));
+		c.add(DesignKit.pad(lines, 4, 14, 10, 14));
+		JComponent plot = MebnLearningMockups.draw(200, 150, g -> {
+			hill(g, 95, 10, R.line(), t("faulty", "com defeito"));
+			hill(g, 70, 5, DesignKit.p.accent(), t("otherwise", "senão"));
+			g.setColor(DesignKit.outline());
+			g.fill(new Rectangle2D.Double(0, 110, 200, 1.2));
+			g.setFont(DesignKit.font(Font.PLAIN, 11f));
+			g.setColor(DesignKit.p.mutedText());
+			for (int v : new int[] { 40, 70, 95, 130 }) {
+				String n = "" + v;
+				int w = g.getFontMetrics().stringWidth(n);
+				g.drawString(n, (float) Math.max(0, Math.min(200 - w, (v - 40) * 200 / 90. - w / 2.)), 125);
+			}
+			g.drawString(t("when Load(m) is 60 kW", "quando Load(m) é 60 kW"), 34, 143);
+		});
+		c.add(DesignKit.pad(DesignKit.width(DesignKit.column(plot), 218), 4, 0, 10, 14), BorderLayout.EAST);
+		x.add(DesignKit.pref(c, 1, 260), BorderLayout.SOUTH);
+		JComponent side = side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Machines", "1 MFrag", false), fold("Heat_MFrag", true, false), DesignKit.item(24, DesignKit.glyph(R), "Faulty(m)", null, false),
+				DesignKit.item(24, bellIcon(), "Load(m)", null, false), DesignKit.item(24, bellIcon(), "Temperature(m)", null, true), DesignKit.item(24, DesignKit.glyph(R), "Alarm(m)", null, false)));
+		JComponent ins = inspector(R, t("Resident node", "Nó residente"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field("Temperature", ""), DesignKit.gap(16), head(t("Arguments", "Argumentos"), t("Edit…", "Editar…")), DesignKit.gap(6), pair("m", "Machine"), DesignKit.gap(16),
+				head(t("Values", "Valores"), t("Edit…", "Editar…")), DesignKit.gap(4), DesignKit.body(t("A number, 0 to 200 °C", "Um número, 0 a 200 °C")), DesignKit.gap(16), head(t("Depends on", "Depende de"), null), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(R), "Faulty(m)", null, false),
+				DesignKit.item(-8, bellIcon(), "Load(m)", null, false), DesignKit.gap(12), head(t("Distribution", "Distribuição"), null), DesignKit.gap(4), DesignKit.text(t("Normal, in 2 cases", "Normal, em 2 casos"), Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()), DesignKit.gap(8),
+				DesignKit.row(8, DesignKit.button(t("Edit distribution", "Editar distribuição")), DesignKit.push()), DesignKit.gap(16), head(t("Accuracy", "Precisão"), t("Change…", "Mudar…")), DesignKit.gap(4), DesignKit.text(t("32 calculation steps", "32 passos de cálculo"), Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()), DesignKit.gap(16), appearance());
+		return editor(d, 0, side, x, ins, t("Ready.", "Pronto."));
+	}
+
+	static JComponent line(JComponent when, JComponent shape, JComponent average, JComponent sd) {
+		return DesignKit.row(8, DesignKit.fixed(when, 152), DesignKit.fixed(shape, 90), DesignKit.fixed(average, 130), DesignKit.fixed(sd, 46), DesignKit.push());
+	}
+
+	/** One normal curve on a scale from 40 to 130; both have the same area. */
+	static void hill(Graphics2D g, double mean, double sd, Color line, String name) {
+		Path2D c = new Path2D.Double();
+		c.moveTo(0, 110);
+		for (int i = 0; i <= 200; i++) {
+			double z = (40 + i * 90 / 200. - mean) / sd;
+			c.lineTo(i, 110 - 85 * 5 / sd * Math.exp(-z * z / 2));
+		}
+		c.lineTo(200, 110);
+		g.setColor(DesignKit.alpha(line, 45));
+		g.fill(c);
+		g.setColor(line);
+		g.setStroke(new BasicStroke(1.7f));
+		g.draw(c);
+		g.setFont(DesignKit.font(Font.PLAIN, 11.5f));
+		g.setColor(DesignKit.p.text());
+		g.drawString(name, (float) ((mean - 40) * 200 / 90 - (sd < 6 ? 24 : 10)), (float) (110 - 85 * 5 / sd - 6));
+	}
+
+	/** The start of the script StarTrek.ubf holds for DangerToSelf, coloured; and the same in the new language. */
 	static class Script extends JComponent {
+		/** From its line 8 on; lines 1 to 7 are the marker, three counts and three numbers made from them. */
+		static final String[] NEW = { "case {", "  c >= 1 -> { Un: unC, Hi: (1 - unC) * 0.80,", "    Medium: (1 - unC) * 0.20, Low: 0 };", "  r >= 1 -> { Un: unR, Hi: (1 - unR) * 0.60,", "    Medium: (1 - unR) * 0.30, Low: (1 - unR) * 0.10 };",
+				"  u >= 1 -> { Hi: hiU, Un: 0.50 - hiU,", "    Medium: hiU, Low: 0.50 - hiU };", "  any { st : OperatorSpecies(st) = Klingon", "      and HarmPotential(st, t) } -> {", "    Un: 0.10, Hi: 0.15, Medium: 0.15, Low: 0.60 };",
+				"  any { st : OperatorSpecies(st) = Friend", "      and HarmPotential(st, t) } -> {", "    Medium: 0.01, Low: 0.99 };", "  any { st : HarmPotential(st, t) = false } -> {", "    Medium: 0.01, Low: 0.99 };", "  any { st : OperatorSpecies(st) = Absurd",
+				"      or HarmPotential(st, t) = absurd } -> {", "    Medium: 0.01, Low: 0.99 };" };
+		final String[] lines;
+		final int first, marked;
+
+		Script() {
+			this(LINES, 1, -1);
+		}
+
+		/** @param marked the line the check speaks of, or -1 */
+		Script(String[] lines, int first, int marked) {
+			this.lines = lines;
+			this.first = first;
+			this.marked = marked;
+		}
+
 		static final String[] LINES = { "if any st have ( OperatorSpecies = Cardassian", "      & HarmPotential = true ) [", "  Un = .90 + MIN( .10 ; .025 * CARDINALITY (st) ) ,", "  Hi = ( 1 - Un ) * .80 ,",
 				"  Medium = ( 1 - Un ) * .20 ,", "  Low = 0", "] else if any st have ( OperatorSpecies = Romulan", "      & HarmPotential = true ) [", "  Un = .70 + MIN( .30 ; .03 * CARDINALITY (st) ) ,", "  Hi = ( 1 - Un ) * .60 ,",
 				"  Medium = ( 1 - Un ) * .30 ,", "  Low = ( 1 - Un ) * .10", "] else if any st have ( OperatorSpecies = Unknown", "      & HarmPotential = true ) [", "  Hi = .50 - MIN (.20 ; .02 * CARDINALITY (st) ) ,", "  Un = ( .50 - Hi ) ,",
@@ -536,17 +775,21 @@ public class MebnEditor2Mockups extends JComponent {
 			Font f = DesignKit.mono(11f);
 			g.setFont(f);
 			FontMetrics m = g.getFontMetrics();
-			int number = 0;
-			for (int i = 0; i < LINES.length; i++) {
+			int number = first - 1;
+			for (int i = 0; i < lines.length; i++) {
 				int y = 20 + i * 18;
+				String n = lines[i].startsWith("      ") ? "" : "" + ++number; // a wrapped line has no number
+				if (number == marked) {
+					g.setColor(DesignKit.alpha(DesignKit.Kind.RESIDENT.line(), 50));
+					g.fillRect(0, y - 13, getWidth(), 18);
+				}
 				g.setColor(DesignKit.p.mutedText());
-				String n = LINES[i].startsWith("      ") ? "" : "" + ++number; // a wrapped line has no number
 				g.drawString(n, 28 - m.stringWidth(n), y);
 				int x = 40;
-				for (String w : LINES[i].split("(?<=\\W)|(?=\\W)")) {
-					g.setColor(w.matches("if|any|all|have|else") ? DesignKit.Kind.DECISION.line() : w.matches("CARDINALITY|MIN|MAX") ? DesignKit.p.accent()
+				for (String w : lines[i].split("(?<=\\W)|(?=\\W)")) {
+					g.setColor(w.matches("if|any|all|have|else|let|case|count|and|or|lpd2") ? DesignKit.Kind.DECISION.line() : w.matches("CARDINALITY|MIN|MAX|min|max") ? DesignKit.p.accent()
 							: w.matches("Un|Hi|Medium|Low") ? DesignKit.Kind.RESIDENT.line() : w.matches("OperatorSpecies|HarmPotential") ? DesignKit.Kind.VARIABLE.line() : DesignKit.p.text());
-					g.setFont(w.matches("if|any|all|have|else") ? f.deriveFont(Font.BOLD) : f);
+					g.setFont(w.matches("if|any|all|have|else|let|case|count|and|or|lpd2") ? f.deriveFont(Font.BOLD) : f);
 					g.drawString(w, x, y);
 					x += g.getFontMetrics().stringWidth(w);
 				}
@@ -800,13 +1043,36 @@ public class MebnEditor2Mockups extends JComponent {
 		dlg.add(DesignKit.column(DesignKit.pad(DesignKit.row(0, title, DesignKit.push()), 14, 18, 8, 18), DesignKit.pad(tabs, 0, 10, 0, 10)), BorderLayout.NORTH);
 		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.strong(t("How should questions be answered?", "Como as perguntas devem ser respondidas?")), DesignKit.gap(10),
 				radio(t("Default algorithm", "Algoritmo padrão"), t("Builds the network from the evidence, then calculates the answer exactly.", "Constrói a rede a partir das evidências e calcula a resposta exatamente."), false), DesignKit.gap(8),
-				radio(t("Bayes-Ball algorithm", "Algoritmo Bayes-Ball"), t("The same, but leaves out nodes that can't change the answer.", "O mesmo, mas deixa de fora nós que não mudam a resposta."), false), DesignKit.gap(8),
+				radio(t("Bayes-Ball algorithm", "Algoritmo Bayes-Ball"), t("Also exact. Finds the nodes that matter while it builds the network, not after. ", "Também exato. Encontra os nós que importam enquanto constrói a rede, não depois. "), false), DesignKit.gap(8),
 				radio(t("Grounded Gibbs sampling", "Amostragem de Gibbs"), t("An approximate answer, by sampling.", "Uma resposta aproximada, por amostragem."), false), DesignKit.gap(8),
 				radio("Noisy-MAX", t("Combines many parents with noisy-MAX. From the Noisy-MAX plug-in.", "Combina muitos pais com noisy-MAX. Do plug-in Noisy-MAX."), true), DesignKit.gap(18),
 				DesignKit.strong(t("Settings for Noisy-MAX", "Configurações do Noisy-MAX")), DesignKit.gap(8), DesignKit.row(10, DesignKit.fixed(DesignKit.body(t("Tolerance (ε)", "Tolerância (ε)")), 120), DesignKit.fixed(DesignKit.field(t("0.00005", "0,00005"), ""), 120), DesignKit.push())),
 				16, 18, 10, 18));
 		dlg.add(DesignKit.pad(DesignKit.edge(DesignKit.row(8, DesignKit.push(), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary("OK")), 1, 0, 0, 0), 12, 18, 14, 18), BorderLayout.SOUTH);
-		return over(base, dlg, (W - 520) / 2, (H - 500) / 2, 520, 500, true);
+		return over(base, dlg, (W - 570) / 2, (H - 500) / 2, 570, 500, true);
+	}
+
+	/** An MFrag after Arrange nodes: a row for each kind, and the residents below their parents. The status line offers the way back. */
+	static JComponent arranged() {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false)));
+		for (String f : new String[] { "DangerToOthers_MFrag", "DangerToSelf_MFrag", "StarshipExistence_MFrag", "SRData_MFrag", "StarshipData_MFrag", "Zone_MFrag" }) {
+			c.add(fold(f, false, false));
+		}
+		c.add(fold("Starship_MFrag", true, true));
+		String[][] in = { { "r", "OperatorSpecies(st)" }, { "r", "HarmPotential(st, t)" }, { "r", "CloakMode(st)" }, { "r", "StarshipClass(st)" }, { "r", "DistFromOwn(st, t)" }, { "i", "ZoneFShips(z)" }, { "i", "DistFromOwn(st, tPrev)" }, { "i", "ZoneEShips(z)" }, { "c", "ItExists(st)" }, { "c", "¬ IsOwnStarship(st)" }, { "c", "StarshipZone(st) = z" } };
+		for (String[] n : in) {
+			c.add(DesignKit.item(28, DesignKit.glyph(n[0].equals("r") ? R : n[0].equals("i") ? I : C), n[1], null, false));
+		}
+		c.add(fold("SensorReport_MFrag", false, false));
+		String zone = t("from Zone_MFrag", "de Zone_MFrag");
+		int a = 130, b = 196, d = 274, e = 366, f = 458, h = 550;
+		List<N> n = List.of(new N("z", V, "isA(z, Zone)", null, 190, a), new N("st", V, "isA(st, Starship)", null, 350, a), new N("t", V, "isA(t, TimeStep)", null, 524, a), new N("tp", V, "isA(tPrev, TimeStep)", null, 714, a),
+				new N("ex", C, "ItExists(st)", null, 260, b), new N("own", C, "¬ IsOwnStarship(st)", null, 440, b), new N("sz", C, "StarshipZone(st) = z", null, 640, b),
+				new N("dp", I, "DistFromOwn(st, tPrev)", t("from Starship_MFrag", "de Starship_MFrag"), 250, d), new N("fs", I, "ZoneFShips(z)", zone, 496, d), new N("es", I, "ZoneEShips(z)", zone, 672, d),
+				new N("do", R, "DistFromOwn(st, t)", t("Absurd · OutOfRange + 4 more", "Absurd · OutOfRange e mais 4"), 250, e), new N("os", R, "OperatorSpecies(st)", t("Absurd · Cardassian · Friend + 3 more", "Absurd · Cardassian · Friend e mais 3"), 584, e), new N("sc", R, "StarshipClass(st)", t("Absurd · Cruiser · Explorer + 3 more", "Absurd · Cruiser · Explorer e mais 3"), 450, f),
+				new N("hp", R, "HarmPotential(st, t)", "true · false · absurd", 300, h), new N("cm", R, "CloakMode(st)", "true · false · absurd", 584, h));
+		return editor(star(), 0, side(0, DesignKit.all(c)), canvas(new Frag("Starship_MTheory", "Starship_MFrag", t("5 residents · 3 inputs · 3 context nodes · 4 variables", "5 residentes · 3 entradas · 3 nós de contexto · 4 variáveis"), n,
+				new String[][] { { "dp", "do" }, { "fs", "os" }, { "es", "os" }, { "os", "sc" }, { "os", "cm" }, { "sc", "hp" }, { "sc", "cm" }, { "do", "hp" } }, null)), null, t("Nodes arranged.  Undo", "Nós organizados.  Desfazer"));
 	}
 
 	/** The knowledge base menu, open: what is loaded, and everything that loads, saves or clears it. */
@@ -866,8 +1132,8 @@ public class MebnEditor2Mockups extends JComponent {
 	// ---- first use ----
 
 	static JComponent fresh() {
-		Doc d = new Doc(t("New MTheory", "Nova MTheory"), t("Knowledge base: empty", "Base: vazia"), null, null);
-		JComponent side = side(0, DesignKit.column(DesignKit.item(0, null, t("New MTheory", "Nova MTheory"), t("no MFrags", "sem MFrags"), true)));
+		Doc d = new Doc(t("New_MTheory", "Nova_MTheory"), t("Knowledge base: empty", "Base: vazia"), null, null);
+		JComponent side = side(0, DesignKit.column(DesignKit.item(0, null, t("New_MTheory", "Nova_MTheory"), t("no MFrags", "sem MFrags"), true)));
 		JPanel c = new JPanel(new GridBagLayout()) {
 			@Override
 			protected void paintComponent(Graphics g0) {
@@ -907,7 +1173,7 @@ public class MebnEditor2Mockups extends JComponent {
 	static JComponent medg() {
 		Doc d = new Doc("MEBN — fisher.ubf", t("Knowledge base: empty", "Base: vazia"), null, new DesignKit.Kind[] { DesignKit.Kind.DECISION, DesignKit.Kind.UTILITY });
 		Frag f = new Frag("MEBN", "FisherMFrag", t("2 residents · 1 decision · 1 utility · 2 inputs · 2 context nodes · 3 variables", "2 residentes · 1 decisão · 1 utilidade · 2 entradas · 2 nós de contexto · 3 variáveis"),
-				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 130), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
+				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 112), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
 						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 500, 262),
 						new N("h", R, "ActualFishVolume(sea, t)", null, 180, 358), new N("i", R, "ObservedFishVolume(sea, t)", null, 500, 358), new N("j", DesignKit.Kind.DECISION, "AllowableCatchVolume(sea, t)", null, 180, 470),
 						new N("k", DesignKit.Kind.UTILITY, "UtilitySea(sea, t)", null, 500, 470)),

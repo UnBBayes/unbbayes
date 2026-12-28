@@ -31,6 +31,9 @@ public class EvidenceEvaluation {
 	// Evidence set PCC used to compute the marginal improvement
 	private float evidenceSetPcc;
 
+	// How many target states can happen; 0 stands for all of them (#3803)
+	private int possibleTargetStates;
+
 	public EvidenceEvaluation(String name, float evidenceSetPcc) {
 		this.name = name;
 		this.evidenceSetPcc = evidenceSetPcc;
@@ -41,17 +44,22 @@ public class EvidenceEvaluation {
 		this.cost = cost;
 	}
 
+	/**
+	 * Sets how many target states can happen, so that both PCCs leave the others out, as the PCC of
+	 * the evidence set does (#3803). Call it before the first PCC is read.
+	 * @param possibleTargetStates the number of states; 0, the default, stands for all of them.
+	 */
+	void setPossibleTargetStates(int possibleTargetStates) {
+		this.possibleTargetStates = possibleTargetStates;
+	}
+
 	public float getIndividualPCC() throws EvaluationException {
 		if (individualPCC == MemoryEfficientApproximateEvaluation.UNSET_VALUE) {
 			if (LCM == null) {
 				throw new EvaluationException(
 						"Must calculate individual LCM before computing individual PCC.");
 			}
-			individualPCC = 0;
-			for (int i = 0; i < LCM.length; i++) {
-				individualPCC += LCM[i][i];
-			}
-			individualPCC /= LCM.length;
+			individualPCC = AEvaluation.pcc(LCM, possibleTargetStates);
 		}
 		return individualPCC;
 	}
@@ -62,11 +70,7 @@ public class EvidenceEvaluation {
 				throw new EvaluationException(
 						"Must calculate marginal LCM before computing marginal PCC.");
 			}
-			marginalPCC = 0;
-			for (int i = 0; i < marginalCM.length; i++) {
-				marginalPCC += marginalCM[i][i];
-			}
-			marginalPCC /= marginalCM.length;
+			marginalPCC = AEvaluation.pcc(marginalCM, possibleTargetStates);
 		}
 		return marginalPCC;
 	}

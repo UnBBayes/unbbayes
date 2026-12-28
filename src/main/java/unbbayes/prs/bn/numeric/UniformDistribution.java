@@ -55,6 +55,11 @@ final class UniformDistribution implements NumericDistribution {
 	}
 
 	@Override
+	public double peakDensity() {
+		return 1 / size();
+	}
+
+	@Override
 	public double quantile(double p) {
 		Families.checkProbability(p);
 		if (!whole) {

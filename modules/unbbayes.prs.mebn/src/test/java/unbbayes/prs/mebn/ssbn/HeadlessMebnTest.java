@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -14,7 +16,11 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
@@ -37,13 +43,12 @@ import unbbayes.util.Debug;
  * Weather is (0.75, 0.25). The enumeration agrees with the engine to about 1e-8. The two objects share no node, so a
  * question on one does not move the other.</p>
  *
- * <p><b>Known engine bug (#2419), pinned.</b> In the engine's SSBN, Speed(obj, T0) is conditioned on Speed(obj, T1), not the
- * other way round. The goldens below are derived on the engine's (reversed) chain. For Obj1 the MTI evidence is Slow at
- * both times, so the direction does not change its ObjectType posteriors; for Obj2 (Medium, then Fast) it does: OBJ2 and
- * OBJ2_TRACKED_IMAGE are #2419 values, and the values after the fix (the T0 to T1 chain) are written beside them. The
- * Speed(Obj1, T1) values change to (Fast 6.70e-4, Medium 0.01834, Slow 0.97933, Stationary 1.61e-3, VeryFast 5.79e-5).</p>
+ * <p><b>Time runs from T0 to T1 (#2419, #3311).</b> Speed(obj, T1) is conditioned on Speed(obj, T0). Loading the {@code .plm}
+ * used to turn the time steps around, and these tests pinned the values of the reversed chain until that was fixed. For
+ * Obj1 the MTI evidence is Slow at both times, so the direction does not change its ObjectType posteriors; for Obj2
+ * (Medium, then Fast) it does.</p>
  *
- * <p><b>StarTrek</b> builds one SSBN of 33 nodes with a largest clique of 140,625 cells for any question that the file's
+ * <p><b>StarTrek</b> builds one SSBN of 30 nodes with a largest clique of 140,625 cells for any question that the file's
  * facts do not answer, which is beyond a hand calculation. Its golden checks are the ones that follow from the files alone:
  * StarshipClass(ST1) = Freighter is a fact, so P(Freighter) = 1; ZoneNature(Z1) = DeepSpace likewise; and the StarshipClass
  * table gives Freighter probability 0 under OperatorSpecies = Absurd, so P(OperatorSpecies(ST1) = Absurd) = 0. The rest
@@ -92,12 +97,13 @@ public class HeadlessMebnTest {
 
 	// hand-derived posteriors (class comment), over (NonVehicle, Tracked, Wheeled); VehicleIdentificationByHandTest re-derives them
 	static final double[] OBJ1 = { 0.0328238254, 0.949104701, 0.0180714737 };
-	static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 }; // known bug #2419
-	static final double[] OBJ2_AFTER_2419 = { 0.119121565, 0.0118849092, 0.868993526 };
+	static final double[] OBJ2 = { 0.119121565, 0.0118849092, 0.868993526 };
 	static final double[] OBJ1_WHEELED_IMAGE = { 0.0126914207, 0.917434738, 0.0698738409 };
 	static final double[] OBJ1_TRACKED_IMAGE = { 0.00343561439, 0.993411868, 0.00315251773 };
-	static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 }; // known bug #2419
-	static final double[] OBJ2_TRACKED_IMAGE_AFTER_2419 = { 0.0706410754, 0.0704794943, 0.85887943 };
+	static final double[] OBJ2_TRACKED_IMAGE = { 0.0706410754, 0.0704794943, 0.85887943 };
+
+	// Speed(Obj1, T1) with a Wheeled image, over (Fast, Medium, Slow, Stationary, VeryFast)
+	static final double[] OBJ1_SPEED_T1_WHEELED_IMAGE = { 6.70276455e-04, 0.0183390198, 0.979326691, 1.60610396e-03, 5.79093262e-05 };
 
 	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	@Test
@@ -106,7 +112,7 @@ public class HeadlessMebnTest {
 		assertEquals(12, r.getSsbnNodes());
 		assertEquals(4, r.getLargestClique());
 		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
-		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2); // known bug #2419: OBJ2_AFTER_2419 once fixed
+		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2);
 	}
 
 	/** An image report of type Wheeled adds the report and the weather: eight nodes. */
@@ -129,18 +135,74 @@ public class HeadlessMebnTest {
 				q1, new Question("ObjectType", "Obj2"));
 		assertEquals(16, both.getSsbnNodes());
 		check(both.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
-		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE); // known bug #2419
+		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE);
 	}
 
-	/** Two questions of different nodes share one SSBN. The Speed values are those of the reversed time chain of #2419. */
+	/** VehicleIdentification with another text for its facts. */
+	private static Model vehiclesWith(String facts) throws Exception {
+		File file = File.createTempFile("vehicles", ".plm");
+		file.deleteOnExit();
+		Files.write(file.toPath(), facts.getBytes(StandardCharsets.UTF_8));
+		return HeadlessMebn.load(new File(VEHICLES, "VehicleIdentification.ubf"), file);
+	}
+
+	private static String vehicleFacts() throws Exception {
+		return new String(Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
+	}
+
+	/** @return the text without the lines that have one of the words */
+	private static String without(String facts, String... words) {
+		StringBuilder rest = new StringBuilder();
+		for (String line : facts.split("\\r?\\n")) {
+			if (Arrays.stream(words).noneMatch(line::contains)) {
+				rest.append(line).append('\n');
+			}
+		}
+		assertTrue("the file has " + Arrays.toString(words), rest.length() < facts.length() - words.length * 10);
+		return rest.toString();
+	}
+
+	/** Puts a finding on the model itself, as a script does. */
+	private static void onTheModel(Model model, String node, Entity value, String argument) {
+		MultiEntityBayesianNetwork mebn = model.getMebn();
+		mebn.getDomainResidentNode(node).addRandomVariableFinding(new RandomVariableFinding(mebn.getDomainResidentNode(node),
+				new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName(argument) }, value, mebn));
+	}
+
+	/**
+	 * A fact on the model itself counts like one of the file (#3388): the context nodes ask the knowledge base, so it has to be
+	 * there too. ReportedObject(Rpt1) = Obj1 is in a context node, and without it the reports don't reach Obj1.
+	 */
+	@Test
+	public void aFactOnTheModelReachesTheContextNodes() throws Exception {
+		Model model = vehiclesWith(without(vehicleFacts(), "(REPORTEDOBJECT RPT1)"));
+		onTheModel(model, "ReportedObject", model.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj1"), "Rpt1");
+		for (int call = 0; call < 2; call++) { // the second one finds the model as it was
+			Result r = ask(model, none(), new Question("ObjectType", "Obj1"), new Question("ObjectType", "Obj2"));
+			check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+			check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2);
+			assertEquals(1, model.getMebn().getDomainResidentNode("ReportedObject").getRandomVariableFindingList().size());
+		}
+	}
+
+	/** What a rule of the file concludes from a fact on the model is evidence too, as if both were in the file. */
+	@Test
+	public void aRuleOfTheFileUsesAFactOnTheModel() throws Exception {
+		Model model = vehiclesWith(without(vehicleFacts(), "(REPORTEDOBJECT RPT1)", "(MTI RPT1 T0)", "(MTI RPT1 T1)")
+				+ "(ASSERT (FORALL (?R) (=> (= (REPORTEDOBJECT ?R) OBJ1) (= (MTI ?R T0) SLOW))))\n"
+				+ "(ASSERT (FORALL (?R) (=> (= (REPORTEDOBJECT ?R) OBJ1) (= (MTI ?R T1) SLOW))))\n");
+		onTheModel(model, "ReportedObject", model.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj1"), "Rpt1");
+		check(ask(model, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
+	/** Two questions of different nodes share one SSBN. */
 	@Test
 	public void twoNodesOnOneSsbn() throws Exception {
 		Result r = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")),
 				new Question("ObjectType", "Obj1"), new Question("Speed", "Obj1", "T1"));
 		assertEquals(8, r.getSsbnNodes());
 		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
-		check(r.getAnswers().get(1), "Speed__Obj1_T1", Arrays.asList("Fast", "Medium", "Slow", "Stationary", "VeryFast"),
-				1.77567271e-4, 0.0189277112, 0.980679401, 2.0220273e-4, 1.31175822e-5); // known bug #2419
+		check(r.getAnswers().get(1), "Speed__Obj1_T1", Arrays.asList("Fast", "Medium", "Slow", "Stationary", "VeryFast"), OBJ1_SPEED_T1_WHEELED_IMAGE);
 	}
 
 	private static final List<String> SPECIES = Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown");
@@ -155,7 +217,7 @@ public class HeadlessMebnTest {
 	@Test
 	public void starTrekOperatorSpecies() throws Exception {
 		Result r = ask(starTrek, none(), new Question("OperatorSpecies", "ST1"));
-		assertEquals(33, r.getSsbnNodes());
+		assertEquals(32, r.getSsbnNodes());
 		Answer a = r.getAnswers().get(0);
 		assertEquals(0.0, a.getMarginal("Absurd"), 0.0); // derived golden: exactly 0
 		check(a, "OperatorSpecies__ST1", SPECIES, SPECIES_ST1); // regression
@@ -490,10 +552,10 @@ public class HeadlessMebnTest {
 		assertArrayEquals("float32 answer unchanged", plain.getMarginals(), a.getMarginals(), 0);
 		assertTrue(r.toJson(), r.toJson().contains("\"doublePosterior\":\"" + HeadlessMebn.DOUBLE_LABEL + "\""));
 		assertTrue(r.toJson(), r.toJson().contains("\"doubleMarginals\":["));
-		// StarTrek: a 33-node SSBN since the knowledge-base findings reach it (#2406); it used to be four nodes
+		// StarTrek: 32 nodes since ST0 counts wherever it may be (#4183), 30 since the findings reach it (#2406); it used to be four nodes
 		Result starTrekResult = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
 				new Options().doublePosterior(true));
-		assertEquals(33, starTrekResult.getSsbnNodes());
+		assertEquals(32, starTrekResult.getSsbnNodes());
 		Answer st = starTrekResult.getAnswers().get(0);
 		assertArrayEquals(st.getMarginals(), st.getDoubleMarginals(), TOL);
 	}
@@ -549,7 +611,7 @@ public class HeadlessMebnTest {
 	public void unknownContextNodeFailsWithAClearError() throws Exception {
 		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
 		try {
-			HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("IrregularidadeLicitacao", "Licitacao1")),
 					new Options().timeoutMillis(120000));
 			fail("an UNKNOWN context node must not be read as false (Uber TL ruling on #2536)");
 		} catch (HeadlessMebnException e) {

@@ -151,6 +151,48 @@ public class OpenExampleTest {
 		});
 	}
 
+	/** Save on a copy, an example's or a lesson's (#3354), shows the file window; cancelled, nothing is written. */
+	@Test
+	public void saveAsksWhereToPutACopy() throws Exception {
+		openFrame();
+		FileHistoryController history = FileHistoryController.getInstance();
+		File before = history.getCurrentDirectory();
+		File[] offered = new File[1];
+		try {
+			history.setCurrentDirectory(folder.getRoot());
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					NetworkWindow copy = (NetworkWindow) frame.loadCopy(core().get(0).getFile(),
+							new NetworkWindow(new unbbayes.prs.bn.ProbabilisticNetwork("copy")), "asia");
+					frame.addWindow(copy);
+					copy.setVisible(true);
+					copy.setSelected(true);
+				} catch (IOException | java.beans.PropertyVetoException e) {
+					throw new AssertionError(e);
+				}
+				javax.swing.Timer cancel = new javax.swing.Timer(200, e -> {
+					for (java.awt.Window window : java.awt.Window.getWindows()) {
+						for (javax.swing.JFileChooser chooser : all(window, javax.swing.JFileChooser.class)) {
+							if (chooser.isShowing()) {
+								offered[0] = chooser.getSelectedFile();
+								((javax.swing.Timer) e.getSource()).stop();
+								chooser.cancelSelection();
+								return;
+							}
+						}
+					}
+				});
+				cancel.start();
+				frame.saveSelectedWindow(false); // waits for the file window to close
+				cancel.stop();
+			});
+			assertEquals(new File(folder.getRoot(), "asia.net"), offered[0]);
+			assertEquals("nothing was written", 0, folder.getRoot().list().length);
+		} finally {
+			history.setCurrentDirectory(before);
+		}
+	}
+
 	/** Save never offers the name of an earlier copy. */
 	@Test
 	public void saveOffersAFreeName() throws Exception {

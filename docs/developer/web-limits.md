@@ -2,7 +2,7 @@
 
 Without sign-in (the default), run it on your own computer, or on a private network you trust; the jar and the
 compose file listen on `127.0.0.1` only. The exception is the public copy (**Try it online** in the
-[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off and
+[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off until it has sign-in and
 these limits. Anyone who can reach a server can read, change and delete every network, so the server also protects itself from
 one client using it up: every limit below is a property, with the default shown, and `0` or less is
 refused at start. Set them in `application.properties`, as `--unbbayes.web.limits.<name>=<value>`, or
@@ -12,14 +12,18 @@ when it starts.
 | Property (`unbbayes.web.limits.`) | Default | When it is exceeded |
 |---|---|---|
 | `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks. A deleted network still counts until the purge removes it, `unbbayes.web.delete.retention` later (7 days by default, #1283) |
-| `create-per-minute` | 10 | per client, for create and import (and, separately, for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
-| `edits-per-second` / `edit-burst` | 20 / 50 | per client, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs` |
-| `connections-per-client` | 10 | the connection is closed (1008) with the reason |
+| `create-per-minute` | 10 | per account, and per address for everybody there without one, for create and import (and, separately, per address for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
+| `address.create-burst` | 60 | how many networks people without an account behind one address can make or import in a row, so that a class gets in at once; then `create-per-minute` applies to them together (from Web 1.2.0) |
+| `edits-per-second` / `edit-burst` | 20 / 50 | per person, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs`. The editor sends the edit again by itself. With sign-in on, a call to the REST API that edits, renames, queries or runs an action with `POST` takes from the same rate, and gets `429` with `Retry-After` (from Web 1.2.0). A batch counts as one |
+| `address.edits-per-second` / `address.edit-burst` | 100 / 300 | the same answer, for all the people without an account behind one address together (from Web 1.2.0) |
+| `connections-per-client` | 10 | open editors per person: the connection is closed (4429) with the reason |
+| `connections-per-address` | 60 | open editors of all the people behind one address together, with or without an account: closed with 4430 (from Web 1.2.0) |
+| `connections` | 180 | open editors on the whole server: closed with 4431 (from Web 1.2.0). If its host limits how many requests come in at once, keep this below that number, because each open editor is one of them; pages then still load when there is no room for another editor |
 | `ops-per-network` | 20 000 | the edit is refused: `507`, code `op_limit`, hint to export and import as a new network |
 | `storage-bytes` | 1 073 741 824 | create and edits are refused: `507`, code `storage_limit` (the size is the text of every logged op) |
 | `body-bytes` | 1 048 576 | a REST body or WebSocket message over it: `413`, code `too_large`. An upload keeps its own limit, 5 MB |
 | `compile-cells` | 10 000 000 | compile is refused before it allocates anything, with the largest clique named (see below) |
-| `open-networks` / `idle-minutes` | 50 / 30 | transparent: the least recently used network is unloaded, and so is one idle for that long; the next use reloads it from its log |
+| `open-networks` / `idle-minutes` | 150 / 30 | transparent: the least recently used network is unloaded, and so is one idle for that long; the next use reloads it from its log |
 
 Errors keep the `{code, message, hint}` body.
 
@@ -38,12 +42,14 @@ as a guest, within smaller limits. Each one is a property too, checked by the se
 | `guest.edits-per-second` / `guest.edit-burst` | 5 / 20 | `busy` with `rate_limited` and `retryAfterMs`, as for everybody |
 | `guest.kept-for` | `P7D` (7 days) | a guest's network is deleted this long after its last edit or restore (checked once an hour). It can be restored until the purge, `unbbayes.web.delete.retention` later |
 | `user.networks` | 200 | an account that has this many: `507 network_limit` |
+| `sign-ins-per-minute` / `address.sign-in-burst` | 10 / 60 | sign-ins started per address: 60 in a row, so that a class gets in at once, then 10 a minute. Past it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
 
 `guestLimit` is in `details` over REST, and in `error` over the WebSocket. An account otherwise has the server's own limits:
 `unbbayes.web.max-nodes`, `compile-cells` and the upload size.
 
 **Rates.** An account has the create and edit rates of the first table for itself, wherever it signs in, so a classroom
-behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address.
+behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address: 60
+new networks in a row and then 10 a minute, and the higher edit rate for an address ([who is a person](#more-about-the-limits)).
 
 **Who is a guest.** A visitor becomes one with the first network they create or import in the editor, not by looking
 around. The server then sets the cookie `__Host-ubb_guest`, which the page's scripts can't read, and keeps only its
@@ -56,8 +62,17 @@ opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts 
 opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
 and needs a new link. A guest's limits don't apply on a network somebody shared with them.
 
+**Members.** A network can have 200 members, the accounts that opened a share link and joined; one more answers `400
+not_allowed`, and the link still opens the network for them.
+
 **API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
 counts towards the account's own rates and its 200 networks, together with its browsers.
+
+**Deleted accounts.** Deleting an account takes the name, the sign-in methods, tokens, links and memberships at once, and deletes its
+networks, which are removed for good `unbbayes.web.delete.retention` later. A row with a random id and times is left. What happens to it is
+`unbbayes.web.account.purge`: `off` (the default) keeps it, `list` writes to the log once an hour how many are due, and `delete` removes
+it `unbbayes.web.account.delete.retention` (`P7D`) after the account was deleted, once its networks are gone. Try `list` first.
+The server says at each start if it isn't `delete`.
 
 **How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
@@ -72,9 +87,10 @@ network, because it could not come back to it.
 Networks that exist when a server turns sign-in on belong to no account (#1349). Anyone with the link can still open and
 edit them for a grace period of 90 days, and nobody loses one during it.
 
-**If you made one:** sign in and claim it, with the browser that made it or with its owner token
-(`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours alone, and its link stops working for
-others. If you only have the link, export the network and import the file into your account before the end date.
+**If you made one:** open it in the browser that made it, sign in and choose `Claim it` in the banner above the canvas. Over
+the API, claim it with its owner token (`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours
+alone, and its link stops working for others. If you only have the link, sign in and choose `Save a copy to my account`
+before the end date. The copy has no evidence.
 
 **When it ends.** Over REST, every answer about such a network says so, except to the claim call itself: `Sunset` has the moment its link stops working,
 and `Deprecation` when the grace period began. After it:
@@ -86,7 +102,7 @@ and `Deprecation` when the grace period began. After it:
 | 7 days after that (`unbbayes.web.delete.retention`) | it is removed for good |
 
 **If you run the server:** set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on, to a date and time with its offset, for example
-`2030-01-31T00:00:00Z`. Check the year: with a date in the past the links stop at once, and the server warns in
+`2030-01-31T12:00:00Z`. Check the year: with a date in the past the links stop at once, and the server warns in
 its log at each start, with the date from which unclaimed networks are deleted. Moving the date later opens the links
 again, but not those of networks already deleted: [how to bring them back](web-hosting.md#turning-sign-in-on-check-the-end-date). Without a date the links work for ever, and the server's log says so at each start. With sign-in off the setting does nothing.
 
@@ -109,6 +125,20 @@ visitors' unedited example copies, so set `none` there, see the
 instance sets `gallery`: every other network is still reachable by its id, so anyone with a link can
 open it, but no one can find it. The start page then lists the networks this browser opened, from
 its local storage (#1332).
+
+**Who is a person (#3592).** For open editors and edits, a school's or a company's many people behind one address are
+counted one by one, and the address has higher limits of its own:
+
+| Who edits | Counted by |
+|---|---|
+| Somebody signed in | their account, on all their devices together. Their edits don't count for the address, their open editors do |
+| A guest | the browser's guest cookie, with the guest's edit rate |
+| Whoever opened a share link without signing in | the browser's own cookie, not the link: thirty people with one link are thirty people |
+| Anybody else, and everybody with sign-in off | nothing of their own, so only the address and its limits |
+
+An editor that finds no room says why, and connects by itself when there is some. The server asks every open editor
+each 20 seconds whether it is still there (`unbbayes.web.ws-ping-ms`), and gives back the place of one that hasn't
+answered for a minute, such as a laptop that was shut.
 
 **Who is a client.** The remote address of the connection. Behind a reverse proxy set
 `unbbayes.web.trust-proxy=true` and the **last** address of `X-Forwarded-For` is used instead: the

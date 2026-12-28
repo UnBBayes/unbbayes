@@ -1,19 +1,37 @@
 package unbbayes.controller;
 
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
+import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+
+import java.util.stream.Collectors;
 
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
+import javax.swing.undo.UndoableEdit;
 
+import unbbayes.io.FileEvidence;
+import unbbayes.actions.NumberOrStates;
 import unbbayes.gui.ExplanationProperties;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.continuous.ContinuousNormalDistributionPane;
@@ -29,11 +47,21 @@ import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.TableCheck;
+import unbbayes.prs.bn.TablesRefusedException;
+import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
+import unbbayes.prs.bn.numeric.NumericEdit;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.TableTooLargeException;
 import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.hybridbn.CNNormalDistribution;
@@ -45,6 +73,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.StatusNotice;
 
 public class SENController {
 
@@ -74,8 +103,114 @@ public class SENController {
 		return inferenceAlgorithm;
 	}
 
+	/**
+	 * If the network is compiled, it is compiled again with this algorithm, and its evidence is entered again (#4295). Uncertain
+	 * evidence is taken back if the new algorithm means something else by its numbers, and a message names the nodes (#4289).
+	 * It is propagated too, unless that would change the network: then it waits for the user to do it.
+	 * If it can't be compiled, a message says why, and the window goes back to edit mode. The options change the object that
+	 * is in use, so the same object counts as another algorithm.
+	 */
 	public void setInferenceAlgorithm(IInferenceAlgorithm inferenceAlgorithm) {
+		if (inferenceAlgorithm != null && tookNewProbabilities != null && screen != null && screen.isCompiled()) {
+			compileWith(inferenceAlgorithm);
+			return;
+		}
 		this.inferenceAlgorithm = inferenceAlgorithm;
+		if (inferenceAlgorithm != null && inferenceAlgorithm.getNetwork() == singleEntityNetwork && singleEntityNetwork != null) {
+			tookNewProbabilities = inferenceAlgorithm.takesNewProbabilities(); // a program compiled it, and shows it here
+		}
+	}
+
+	/**
+	 * What the numbers of uncertain evidence have meant since the network was compiled; null before that. The algorithm can't be
+	 * asked later: the options change the object that is in use, before they set it.
+	 */
+	private Boolean tookNewProbabilities;
+
+	private void compileWith(IInferenceAlgorithm wanted) {
+		long start = System.currentTimeMillis();
+		EnteredEvidence evidence = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+		List<Node> takenBack = tookNewProbabilities == wanted.takesNewProbabilities() ? Collections.<Node>emptyList() : evidence.getUncertain();
+		EnteredEvidence kept = takenBack.isEmpty() ? evidence : evidence.withoutUncertain();
+		String reason = wanted.takesNewProbabilities() ? "likelihoodsTakenBack" : "newProbabilitiesTakenBack";
+		if (wanted.propagationChangesNetwork() && !kept.getUncertainBesideStates().isEmpty()) {
+			takenBack = kept.getUncertainBesideStates(); // entering both would propagate, and that would change the tables
+			kept = kept.withoutUncertainBesideStates();
+			reason = "uncertainBesideStateTakenBack";
+		}
+		EnteredEvidence entered = kept;
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		clearEvidenceNodes(); // by the algorithm that added them
+		ComponentListener[] listeners = hideCompiled();
+		if (wanted != getInferenceAlgorithm()) {
+			forgetSteps(); // it may have no answer for them
+		}
+		this.inferenceAlgorithm = wanted;
+		try {
+			singleEntityNetwork.resetNodesCopy();
+			for (Node node : singleEntityNetwork.getNodes()) {
+				if (node instanceof TreeVariable) {
+					((TreeVariable) node).initMarginalList(); // an algorithm that doesn't write one leaves no old number
+				}
+			}
+			compile();
+		} catch (Exception e) {
+			screen.changeToPNEditionPane(); // the numbers of the algorithm before don't stay
+			compilationFailed(e);
+			return;
+		}
+		if (steps.isEmpty()) {
+			remember(); // Undo goes back to no evidence, as after Compile
+		}
+		compilationSucceeded(start);
+		for (ComponentListener listener : listeners) {
+			listener.componentShown(new ComponentEvent(screen.getNetWindowCompilation(), ComponentEvent.COMPONENT_SHOWN));
+		}
+		screen.getEvidenceTree().updateTree(true); // so that the old numbers aren't behind a message
+		if (entered.isEmpty()) {
+			showFindings(false);
+			remember();
+			screen.getEvidenceTree().updateTree(false);
+		} else if (wanted.propagationChangesNetwork()) {
+			remember(); // it waits for Propagate, like evidence that was just entered: Undo couldn't bring a deleted node back
+			entered.enterIntoNodes(wanted);
+			answer.observe(entered.getNumbers());
+			showFindings(false);
+			screen.getEvidenceTree().updateTree(false);
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		} else {
+			propagate(() -> {
+				entered.enterIntoNodes(wanted);
+				answer.observe(entered.getNumbers());
+			});
+		}
+		if (!takenBack.isEmpty()) {
+			String message = MessageFormat.format(resource.getString(reason), names(takenBack));
+			SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+		}
+	}
+
+	/**
+	 * The strengths of arcs turn arcs round and change tables in the network itself, and draw it in their own way. Their option
+	 * panels take that back when the compiled view is hidden, as on the way to edit mode, so they are told so here.
+	 * @return the listeners to tell when the network of the next algorithm shows
+	 */
+	private ComponentListener[] hideCompiled() {
+		Component view = screen.getNetWindowCompilation();
+		ComponentListener[] listeners = view == null ? new ComponentListener[0] : view.getComponentListeners();
+		for (ComponentListener listener : listeners) {
+			listener.componentHidden(new ComponentEvent(view, ComponentEvent.COMPONENT_HIDDEN));
+		}
+		List<ComponentListener> left = view == null ? Collections.<ComponentListener>emptyList() : Arrays.asList(view.getComponentListeners());
+		for (ComponentListener listener : listeners) {
+			if (!left.contains(listener)) {
+				view.addComponentListener(listener); // the one of the next algorithm left, because that isn't set yet
+			}
+		}
+		if (getInferenceAlgorithm() instanceof IEdgeStrengthAlgorithm) {
+			((IEdgeStrengthAlgorithm) getInferenceAlgorithm()).restoreNetBackup(true); // if no panel did it; else it does nothing
+		}
+		return listeners;
 	}
 
 	/** Shows an error message to the user. */
@@ -85,12 +220,26 @@ public class SENController {
 		 * @param message the message
 		 */
 		void showError(String title, String message);
+
+		/**
+		 * Tells the user something that isn't an error (#4289). A reporter that doesn't tell the two apart shows it as one.
+		 * @param title title of the message
+		 * @param message the message
+		 */
+		default void showInformation(String title, String message) {
+			showError(title, message);
+		}
 	}
 
 	/** Shows the error in a modal {@link JOptionPane}. */
 	public static final ErrorReporter DIALOG_ERROR_REPORTER = new ErrorReporter() {
 		public void showError(String title, String message) {
 			JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE);
+		}
+
+		@Override
+		public void showInformation(String title, String message) {
+			JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE);
 		}
 	};
 
@@ -127,6 +276,13 @@ public class SENController {
 		df.setMaximumFractionDigits(4);
 		
 		counterForNodeName = getMaxCounterForNodeName() + 1; 
+		answer.setListener(() -> {
+			if (screen != null && screen.getEvidenceTree() != null) {
+				screen.getEvidenceTree().updateNumbers();
+				screen.getGraphPane().repaint();
+				screen.refreshNumber();
+			}
+		});
 	
 	}
 
@@ -199,9 +355,14 @@ public class SENController {
 	 * Reset the beliefs for the prior probabilities.
 	 */
 	public void initialize() {
+		if (refusesToCalculate()) {
+			return;
+		}
 		try {
-			clearNoAnswerStatus();
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
 			this.getInferenceAlgorithm().reset();
+			showFindings(false);
+			remember();
 			//by young2 (true:update, false:complie)
 			screen.getEvidenceTree().updateTree(true);
 		} catch (Exception e) {
@@ -213,12 +374,18 @@ public class SENController {
 	 * Reset the belief of the selected node.
 	 */
 	public void removeEvidence(Node node) {
+		if (refusesToCalculate()) {
+			return;
+		}
 		try {
 			if (node != null) {
 				if (node instanceof TreeVariable) {
 					TreeVariable n = (TreeVariable)node;
 	        		n.resetLikelihood();
 	        		n.resetEvidence();
+	        		if (answer.getObserved(node) != null) {
+	        			answer.observe(numbersWith((ProbabilisticNode) node, null));
+	        		}
 	        		// likelihood evidence lives in a virtual node once propagated: remove it too (issue #142)
 	        		if (this.getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
 	        			((JunctionTreeAlgorithm) this.getInferenceAlgorithm()).removeVirtualNodes(node);
@@ -235,21 +402,656 @@ public class SENController {
 		}
 	}
 	
+	private final WindowAnswer answer = new WindowAnswer();
+
+	/** @return what the window shows of its numbers, and which answers are close and not exact (#4031) */
+	public WindowAnswer getAnswer() {
+		return answer;
+	}
+
+	/** The text that {@link #showFindings} put in the status line, or null */
+	private String impossibleOptionsStatus;
+
 	private static String bnText(String key) {
 		return ResourceController.newInstance().getBundle(BnResources.class.getName()).getString(key);
 	}
 
-	/** Takes back the status text that says that the numbers shown don't include the findings (#2923). */
-	private void clearNoAnswerStatus() {
-		if (bnText("statusWithoutFindings").equals(screen.getStatus().getText())) {
+	/**
+	 * Call it after a propagation or a reset, before the evidence tree is updated. The tree and the status line then say which
+	 * options have no expected utility, because the findings are impossible under them (#3490) or another decision comes first (#3528).
+	 *
+	 * @param shown true if the numbers of the network include its findings; false after a reset or if there is no answer
+	 */
+	public void showFindings(boolean shown) {
+		clearFindingsStatus();
+		if (enteredStatus != null && enteredStatus.equals(screen.getStatus().getText())) {
+			screen.setStatus(compiledStatus); // this evidence isn't only that of the file any more
+		}
+		String before = screen.getStatus().getText();
+		if (before != null && !signs.isEmpty() && before.endsWith(signs)) {
+			before = before.substring(0, before.length() - signs.length());
+			screen.setStatus(before);
+		}
+		answer.renew(singleEntityNetwork, shown);
+		screen.getEvidenceTree().setFindingsShown(shown);
+		impossibleOptionsStatus = screen.getEvidenceTree().getImpossibleOptionsText();
+		if (impossibleOptionsStatus != null) {
+			screen.setStatus(impossibleOptionsStatus);
+		} else {
+			// the notice of the calculation before this one goes
+			showResult(before != null && before.equals(noticeStatus) ? statusUnderNotice : before);
+		}
+		screen.refreshNumber();
+	}
+
+	/** the notice in the status line, as it was last written, and the text that would be there without it (#4259) */
+	private String noticeStatus, statusUnderNotice;
+
+	/**
+	 * Writes the status line after a calculation: if the algorithm has something to say about it, that comes in the place of the
+	 * text (#4259). What the signs mean comes after it.
+	 */
+	private void showResult(String text) {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		StatusNotice notice = algorithm == null ? null : algorithm.getStatusNotice();
+		noticeStatus = notice == null ? null : notice.text();
+		statusUnderNotice = text;
+		screen.setStatus((notice == null ? text : notice.text()) + signs(), notice == null ? null : notice.explanation());
+	}
+
+	/** the part of the status text that explains the signs ! and \u2248, as it was last written */
+	private String signs = "";
+
+	/** @return what the signs mean that stand before a number now, for the end of the status text; empty if there is none */
+	private String signs() {
+		signs = (answer.isAnyWide() ? " \u00b7 " + ResourceController.RS_GUI.getString("wideNotRight") : "")
+				+ (answer.isAnyClose() ? " \u00b7 " + ResourceController.RS_GUI.getString("closeNotExact") : "");
+		return signs;
+	}
+
+	/** Takes back the status texts about the findings: no answer (#2923), or impossible options (#3490). */
+	private void clearFindingsStatus() {
+		String status = screen.getStatus().getText();
+		if (bnText("statusWithoutFindings").equals(status) || impossibleOptionsStatus != null && impossibleOptionsStatus.equals(status)) {
 			screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
 		}
+	}
+
+	/**
+	 * Before anything of a compiled network is calculated again: tells the user if the algorithm can't do it (#3847).
+	 * @return true if so. Then nothing may change
+	 */
+	private boolean refusesToCalculate() {
+		return refuses(getInferenceAlgorithm(), "distributionRefusedPropagate");
+	}
+
+	/**
+	 * Before another algorithm is chosen: if the network is compiled and that one can't calculate it, tells the user (#3847).
+	 * @return true if so. Then the one that is chosen has to stay
+	 */
+	public boolean refusesChoice(IInferenceAlgorithm wanted) {
+		IInferenceAlgorithm now = getInferenceAlgorithm();
+		return screen.isCompiled() && refuses(wanted, now != null && now.getClass() == JunctionTreeAlgorithm.class
+				? "distributionRefusedChoose" : "distributionRefusedCompile");
+	}
+
+	private boolean refuses(IInferenceAlgorithm algorithm, String whatToDo) {
+		try {
+			DistributionRefusedException.check(singleEntityNetwork, algorithm);
+			return false;
+		} catch (DistributionRefusedException e) {
+			getErrorReporter().showError(resource.getString("statusError"), refusal(e, whatToDo));
+			return true;
+		}
+	}
+
+	/** @return the message and the line that fits the place, both broken for a message box, which doesn't do that */
+	private static String refusal(DistributionRefusedException e, String whatToDo) {
+		String junctionTree = new JunctionTreeAlgorithm().getName(); // as the options show it
+		return broken(e.getMessage()) + "\n\n" + broken(MessageFormat.format(resource.getString(whatToDo), junctionTree));
+	}
+
+	/** @return the text with a line break before the word that would pass 80 characters */
+	private static String broken(String text) {
+		StringBuilder ret = new StringBuilder();
+		int length = 0;
+		for (String word : text.split(" ")) {
+			if (length > 0 && length + 1 + word.length() > 80) {
+				ret.append('\n');
+				length = 0;
+			} else if (length > 0) {
+				ret.append(' ');
+				length++;
+			}
+			ret.append(word);
+			length += word.length();
+		}
+		return ret.toString();
+	}
+
+	/** The evidence behind each answer so far, for <i>Undo</i> (#4031), and which of them shows. Compiling starts it again. */
+	private final List<EnteredEvidence> steps = new ArrayList<EnteredEvidence>();
+	/** For each of {@link #steps}, what was changed in the network on the way to it from the one before; null for nothing. */
+	private final List<AddedSteps> changes = new ArrayList<AddedSteps>();
+	private int step;
+	/** true if the evidence has no answer, so that the window shows the beliefs without it */
+	private boolean failed;
+	private boolean refusedAsTooLarge;
+
+	/** So many steps can be taken back. */
+	private static final int MOST_STEPS = 100;
+	/** Steps are cut so many times at most; two or three were enough in all examples. */
+	private static final int MOST_ROUNDS = 6;
+
+	/** Propagates all evidence, also what was observed of numbers. The nodes then have the beliefs; nothing is shown yet. */
+	private void calculate() {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		answer.getObserved().keySet().forEach(NumberRefusals::checkDecided);
+		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes()) {
+			LongPropagation.run((JunctionTreeAlgorithm) algorithm, screen, this::calculate); // can take a while (#3494)
+		} else {
+			calculate(() -> false);
+		}
+		if (!answer.getObserved().isEmpty()) {
+			String probability = answer.writeProbability(Locale.getDefault()); // the status line has the one of the other evidence alone
+			screen.setStatus(probability == null ? JunctionTreeAlgorithm.getResource().getString("statusReady")
+					: JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic") + probability);
+		}
+	}
+
+	/** If it is canceled, the nodes have the beliefs from before it: the first step writes those without the observed numbers. */
+	private void calculate(BooleanSupplier canceled) {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		try {
+			algorithm.propagate();
+			JunctionTreeAlgorithm.checkEvidence(algorithm);
+			if (!answer.getObserved().isEmpty()) {
+				answer.calculate(singleEntityNetwork, (JunctionTreeAlgorithm) algorithm, canceled);
+			}
+		} catch (CancellationException e) {
+			beliefs.forEach(SENController::setBeliefs);
+			throw e;
+		}
+	}
+
+	/** Puts the beliefs from before any evidence into the nodes. The findings stay. */
+	private void showWithoutEvidence() {
+		for (Node node : singleEntityNetwork.getNodesCopy()) {
+			if (node instanceof TreeVariable) {
+				TreeVariable variable = (TreeVariable) node;
+				variable.restoreMarginal();
+				if (variable.hasEvidence() && !variable.hasLikelihood() && variable.getVectorFinding() == null) {
+					variable.addFinding(variable.getEvidence(), variable.isNegativeFinding());
+				}
+			}
+		}
+	}
+
+	/** @return why this can't be observed of the number, whatever else is known; null if only a calculation can tell */
+	public String whyNever(ProbabilisticNode number, NumericFinding finding) {
+		return NumberRefusals.check(number, finding, answer);
+	}
+
+	/** @return whether the last {@link #observe} was refused because the ends of the range would make a table too large */
+	public boolean isRefusedAsTooLarge() {
+		return refusedAsTooLarge;
+	}
+
+	private Map<ProbabilisticNode, NumericFinding> numbersWith(ProbabilisticNode number, NumericFinding finding) {
+		Map<ProbabilisticNode, NumericFinding> all = new LinkedHashMap<ProbabilisticNode, NumericFinding>(answer.getObserved());
+		all.remove(number); // a new one comes last
+		if (finding != null) {
+			all.put(number, finding);
+		}
+		return all;
+	}
+
+	/**
+	 * Observes a number in the compiled window, and shows the beliefs that follow from it and all other evidence (#4031).
+	 * @param finding its value or a range, in the place of what was observed of it before; null takes that back
+	 * @return null if that is what the window shows now. Else why the finding isn't used, in words for the user: then the evidence and
+	 *         the beliefs are as before
+	 */
+	public String observe(ProbabilisticNode number, NumericFinding finding) {
+		String refusal = finding == null ? null : NumberRefusals.check(number, finding, answer);
+		refusedAsTooLarge = false;
+		if (refusal != null) {
+			return refusal;
+		}
+		if (refusesToCalculate()) {
+			return resource.getString("statusError");
+		}
+		Map<ProbabilisticNode, NumericFinding> before = answer.getObserved();
+		ObservedNumbers calculation = answer.getCalculation();
+		String status = screen.getStatus().getText();
+		Map<TreeVariable, float[]> beliefs = beliefs();
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		try {
+			answer.observe(numbersWith(number, finding));
+			calculate();
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "This wasn't observed", e);
+			answer.goBack(before, calculation);
+			refusedAsTooLarge = e instanceof TableTooLargeException;
+			beliefs.forEach(SENController::setBeliefs);
+			screen.setStatus(status);
+			return e instanceof CancellationException ? resource.getString("fitCanceled") : NumberRefusals.textOf(e, number, finding);
+		} finally {
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		}
+		showFindings(true);
+		remember();
+		screen.getEvidenceTree().updateTree(false);
+		return null;
+	}
+
+	private Map<TreeVariable, float[]> beliefs() {
+		Map<TreeVariable, float[]> all = new LinkedHashMap<TreeVariable, float[]>();
+		for (Node node : singleEntityNetwork.getNodesCopy()) {
+			if (node instanceof TreeVariable) {
+				float[] each = new float[node.getStatesSize()];
+				for (int i = 0; i < each.length; i++) {
+					each[i] = ((TreeVariable) node).getMarginalAt(i);
+				}
+				all.put((TreeVariable) node, each);
+			}
+		}
+		return all;
+	}
+
+	private static void setBeliefs(TreeVariable node, float[] beliefs) {
+		for (int i = 0; i < beliefs.length; i++) {
+			node.setMarginalAt(i, beliefs[i]);
+		}
+	}
+
+	/**
+	 * Puts this evidence in the place of all other, and shows the beliefs that follow from it. If there is no answer, the
+	 * window has no evidence after it.
+	 * @param states the index of the observed state of each of these nodes
+	 * @param numbers what is observed of numbers
+	 * @throws RuntimeException if there is no answer; {@link NumericModelException} if a finding can't be used, and then the evidence of
+	 *             the last answer is there again
+	 */
+	public void showOnly(Map<? extends Node, Integer> states, Map<ProbabilisticNode, NumericFinding> numbers) {
+		getInferenceAlgorithm().reset();
+		states.forEach((node, state) -> ((TreeVariable) node).addFinding(state));
+		answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+		try {
+			numbers.forEach((number, finding) -> {
+				String refusal = NumberRefusals.check(number, finding, answer);
+				if (refusal != null) {
+					throw new NumericModelException(refusal);
+				}
+			});
+			answer.observe(numbers);
+			calculate();
+		} catch (RuntimeException e) {
+			answer.observe(Collections.<ProbabilisticNode, NumericFinding>emptyMap());
+			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
+			if (e instanceof NumericModelException && !steps.isEmpty()) {
+				go(step); // a finding that can't be used changes nothing
+				throw e;
+			}
+			showFindings(false);
+			remember();
+			screen.getEvidenceTree().updateTree(true);
+			throw e;
+		}
+		showFindings(true);
+		remember();
+		screen.getEvidenceTree().updateTree(false);
+	}
+
+	/** The evidence of the file that was opened, until the network is compiled for the first time (#4119). */
+	private FileEvidence fileEvidence = FileEvidence.none();
+
+	/** What the status line says after {@link #enterFileEvidence()}, and what it said before, which the next change of the evidence puts back. */
+	private String enteredStatus, compiledStatus;
+
+	/** @return the evidence that {@link #enterFileEvidence()} will enter; empty after it, and if the file had none */
+	public FileEvidence getFileEvidence() {
+		return fileEvidence;
+	}
+
+	/** @param evidence what {@link #enterFileEvidence()} enters after the first compilation */
+	public void setFileEvidence(FileEvidence evidence) {
+		this.fileEvidence = evidence;
+	}
+
+	/**
+	 * Enters the evidence that the file of this network has, once: the window calls it when it shows the compiled network, and only
+	 * the first time does something (#4119). From then on it is evidence like any other: <i>Undo</i> and <i>Reset</i> take it back.
+	 * If its findings are impossible together, none is entered. A message says what wasn't entered.
+	 */
+	public void enterFileEvidence() {
+		FileEvidence evidence = fileEvidence;
+		fileEvidence = FileEvidence.none();
+		if (evidence.isEmpty()) {
+			return;
+		}
+		List<String> problems = new ArrayList<String>();
+		List<Node> gone = new ArrayList<Node>();
+		List<Node> unclear = new ArrayList<Node>();
+		int entered = 0;
+		boolean takesLikelihoods = getInferenceAlgorithm() instanceof JunctionTreeAlgorithm
+				&& !getInferenceAlgorithm().takesNewProbabilities();
+		for (Node node : evidence.getNodes()) {
+			if (!evidence.fits(node, singleEntityNetwork)) {
+				gone.add(node);
+			} else if (evidence.getState(node) < 0 && !takesLikelihoods) {
+				unclear.add(node); // the numbers would mean something else, or nothing
+			} else {
+				evidence.enter(node);
+				entered++;
+			}
+		}
+		if (!gone.isEmpty()) {
+			problems.add(MessageFormat.format(resource.getString("fileEvidenceGone"), gone.size(), names(gone)));
+		}
+		if (!unclear.isEmpty()) {
+			problems.add(MessageFormat.format(resource.getString("fileEvidenceUnclear"), names(unclear), new JunctionTreeAlgorithm().getName()));
+		}
+		if (entered > 0) {
+			String problem = calculateFileEvidence(entered);
+			if (problem != null) {
+				problems.add(problem);
+			}
+		}
+		if (!problems.isEmpty()) {
+			problems.replaceAll(SENController::broken);
+			SwingUtilities.invokeLater(() -> getErrorReporter().showError(resource.getString("fileEvidenceTitle"),
+					String.join("\n\n", problems))); // later, so that the compiled network shows behind it
+		}
+	}
+
+	/** @return why there is no answer, and then the window has no evidence; null if all went well */
+	private String calculateFileEvidence(int entered) {
+		String problem = null;
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		try {
+			calculate();
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Error when propagating the evidence of the file", e);
+			getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
+			problem = e instanceof ImpossibleEvidenceException ? resource.getString("fileEvidenceImpossible")
+					: MessageFormat.format(resource.getString("fileEvidenceFailed"), e.getMessage() == null ? e.toString() : e.getMessage());
+		} finally {
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		}
+		showFindings(problem == null);
+		if (problem == null && impossibleOptionsStatus == null) {
+			compiledStatus = screen.getStatus().getText();
+			enteredStatus = MessageFormat.format(resource.getString("fileEvidenceEntered"), entered) + " " + compiledStatus;
+			screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
+		}
+		remember();
+		screen.getEvidenceTree().updateTree(problem != null);
+		return problem;
+	}
+
+	private static String names(List<Node> nodes) {
+		return nodes.stream().map(Node::getName).collect(Collectors.joining(", "));
+	}
+
+	/** Remembers the evidence of the answer that shows now, unless it is the same as before. */
+	private void remember() {
+		failed = false;
+		if (!(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm)) {
+			forgetSteps();
+			return;
+		}
+		EnteredEvidence now = EnteredEvidence.of(singleEntityNetwork, (JunctionTreeAlgorithm) getInferenceAlgorithm(), answer.getObserved());
+		if (steps.isEmpty()) {
+			step = 0;
+		} else if (steps.get(step).equals(now)) {
+			return;
+		} else {
+			step++;
+		}
+		addStep(now, null);
+	}
+
+	/** Puts it at {@link #step}, in the place of all that was undone. */
+	private void addStep(EnteredEvidence evidence, AddedSteps change) {
+		steps.subList(step, steps.size()).clear();
+		changes.subList(step, changes.size()).clear();
+		steps.add(evidence);
+		changes.add(change);
+		if (steps.size() > MOST_STEPS + 1) {
+			steps.remove(0);
+			changes.remove(0);
+			step--;
+		}
+	}
+
+	private void forgetSteps() {
+		steps.clear();
+		changes.clear();
+	}
+
+	// ---- more steps for a number
+
+	/** @return whether {@link #addStepsThere} can do something: nearly all of the answer is in one step, and the steps can change */
+	public boolean canAddStepsThere(ProbabilisticNode number) {
+		double[] wide = answer.getWideStep(number);
+		if (wide == null || !screen.isCompiled() || !(getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) || steps.isEmpty()
+				|| steps.get(step).isAboutSteps() || !NumberOrStates.canChangeSteps(number)) {
+			return false;
+		}
+		int more = AddedSteps.newEnds(number.getNumericPart().getEdges(), wide).size();
+		return more > 0 && number.getStatesSize() + more <= NumberOrStates.getMostStepsThatFit(number);
+	}
+
+	/**
+	 * Cuts the step that holds nearly all of the answer about a number, and the two beside it, until none does (#4031). The
+	 * network changes and is compiled again; the evidence stays. It is one step for {@link #undoEvidence()}.
+	 * @param name of the edit
+	 * @param refresh run after the network's own <i>Undo</i> and <i>Redo</i>
+	 * @return the same step for the network's own <i>Undo</i>; null if nothing changed
+	 * @throws RuntimeException if it can't be calculated, or was canceled, with a message for the user; then nothing has changed
+	 */
+	public AddedSteps addStepsThere(ProbabilisticNode number, String name, Runnable refresh) {
+		if (refusesToCalculate()) {
+			return null;
+		}
+		if (isAfterStep()) {
+			propagate(); // what was entered counts too
+		}
+		if (isAfterStep() || !canAddStepsThere(number)) {
+			return null;
+		}
+		EnteredEvidence there = steps.get(step);
+		List<Node> selected = screen.getGraphPane().getSelectedGroup();
+		List<NumericEdit> rounds = new ArrayList<NumericEdit>();
+		RuntimeException failure = null;
+		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		try {
+			while (failure == null && rounds.size() < MOST_ROUNDS && canAddStepsThere(number)) {
+				failure = addSteps(number, there, name, rounds);
+			}
+			if (failure != null) {
+				calculateAgain(there);
+			}
+			if (rounds.isEmpty()) {
+				throw failure instanceof CancellationException ? new CancellationException(resource.getString("fitCanceled")) : failure;
+			}
+			AddedSteps added = new AddedSteps(rounds, name, refresh, failure instanceof CancellationException);
+			step++;
+			addStep(there, added);
+			return added;
+		} finally {
+			showFindings(!failed);
+			screen.getEvidenceTree().updateTree(failed); // draws the canvas anew
+			screen.getGraphPane().selectAgain(selected);
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		}
+	}
+
+	/** One round. @return null, or why it was taken back; then the network has to be compiled again */
+	private RuntimeException addSteps(ProbabilisticNode number, EnteredEvidence there, String name, List<NumericEdit> rounds) {
+		NumericPart part = number.getNumericPart();
+		List<Double> ends = AddedSteps.newEnds(part.getEdges(), answer.getWideStep(number));
+		int wanted = part.getWantedBins() + ends.size(); // else they would take the place of steps that other answers need
+		ends.addAll(part.getUserEdges());
+		NumericEdit round = null;
+		try {
+			clearEvidenceNodes();
+			round = NumericEdit.change(singleEntityNetwork, Collections.singletonMap(number,
+					NumericPart.numeric(part.getType(), part.getDistribution(), ends, wanted)), name, null);
+			compileAgain();
+			enter(there);
+			answer.renew(singleEntityNetwork, true);
+			rounds.add(round);
+			return null;
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "These steps weren't added", e);
+			if (round != null) {
+				round.undo();
+			}
+			return e;
+		}
+	}
+
+	/** After something failed. If this fails too, or is canceled, the window shows the beliefs without evidence. */
+	private void calculateAgain(EnteredEvidence there) {
+		compileAgain();
+		try {
+			enter(there);
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "The evidence has to be propagated again", e);
+			enterOnly(there);
+		}
+	}
+
+	private void enter(EnteredEvidence there) {
+		there.enter((JunctionTreeAlgorithm) getInferenceAlgorithm());
+		answer.observe(there.getNumbers());
+		calculate();
+	}
+
+	/** Without calculating it: propagating does that. */
+	private void enterOnly(EnteredEvidence there) {
+		JunctionTreeAlgorithm algorithm = (JunctionTreeAlgorithm) getInferenceAlgorithm();
+		algorithm.setFitCanceled(null);
+		there.enter(algorithm);
+		answer.observe(there.getNumbers());
+		failed = true;
+	}
+
+	/** Gives numbers the steps that they had at another step of the history. If that changes anything, the network is compiled again. */
+	private void changeNetwork(int from, int to) {
+		List<AddedSteps> crossed = new ArrayList<AddedSteps>(changes.subList(Math.min(from, to) + 1, Math.max(from, to) + 1));
+		crossed.removeIf(Objects::isNull);
+		if (crossed.isEmpty()) {
+			return;
+		}
+		clearEvidenceNodes();
+		if (to < from) {
+			Collections.reverse(crossed);
+			crossed.forEach(AddedSteps::takeBack);
+		} else {
+			crossed.forEach(AddedSteps::putBack);
+		}
+		compileAgain();
+	}
+
+	/** Compiles a network that this window has compiled before, with other steps of a number. The history stays. */
+	private void compileAgain() {
+		screen.stepsChanged();
+		singleEntityNetwork.resetNodesCopy();
+		try {
+			compile();
+		} catch (RuntimeException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** @return whether {@link #undoEvidence()} would do something */
+	public boolean canUndoEvidence() {
+		return screen.isCompiled() && getInferenceAlgorithm() instanceof JunctionTreeAlgorithm && isStep(isAfterStep() ? step : step - 1);
+	}
+
+	/** @return whether {@link #redoEvidence()} would do something */
+	public boolean canRedoEvidence() {
+		return screen.isCompiled() && getInferenceAlgorithm() instanceof JunctionTreeAlgorithm && !isAfterStep() && isStep(step + 1);
+	}
+
+	/** @return whether the evidence isn't the one of the last answer: something was entered after it, or there is no answer for it */
+	private boolean isAfterStep() {
+		return failed || !steps.isEmpty() && (singleEntityNetwork.getNodes().stream()
+				.anyMatch(node -> node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood()
+						&& ((TreeVariable) node).getVectorFinding() == null)
+				|| !steps.get(step).equals(EnteredEvidence.of(singleEntityNetwork, (JunctionTreeAlgorithm) getInferenceAlgorithm(),
+						answer.getObserved())));
+	}
+
+	private boolean isStep(int index) {
+		return index >= 0 && index < steps.size() && getInferenceAlgorithm() instanceof JunctionTreeAlgorithm
+				&& steps.get(index).fits((JunctionTreeAlgorithm) getInferenceAlgorithm());
+	}
+
+	/**
+	 * Goes back to the evidence of the answer before this one, of all nodes and not only numbers (#4031). If something was
+	 * entered since the last answer, or there is no answer for it, it goes back to that last answer. Does nothing if there is none.
+	 */
+	public void undoEvidence() {
+		if (canUndoEvidence()) {
+			go(isAfterStep() ? step : step - 1);
+		}
+	}
+
+	/** Takes back the last {@link #undoEvidence()}. */
+	public void redoEvidence() {
+		if (canRedoEvidence()) {
+			go(step + 1);
+		}
+	}
+
+	private void go(int index) {
+		if (refusesToCalculate()) {
+			return;
+		}
+		EnteredEvidence there = steps.get(index);
+		List<Node> selected = screen.getGraphPane().getSelectedGroup();
+		try {
+			changeNetwork(step, index);
+			enter(there);
+		} catch (RuntimeException e) {
+			// back to where it was, without calculating it again: propagating it does that
+			changeNetwork(index, step);
+			enterOnly(steps.get(step));
+			showFindings(false);
+			screen.getEvidenceTree().updateTree(true);
+			screen.getGraphPane().selectAgain(selected);
+			if (!(e instanceof CancellationException)) {
+				throw e;
+			}
+			screen.setStatus(resource.getString("fitCanceled"));
+			return;
+		}
+		step = index;
+		failed = false;
+		showFindings(!there.isEmpty());
+		screen.getEvidenceTree().updateTree(false); // draws the canvas anew
+		screen.getGraphPane().selectAgain(selected);
 	}
 
 	/**
 	 * Propagates the network's evidences.
 	 */
 	public void propagate() {
+		propagate(() -> { });
+	}
+
+	/** @param enter enters evidence before; what it throws is reported like an error of the calculation */
+	private void propagate(Runnable enter) {
+		if (refusesToCalculate()) {
+			return;
+		}
 		//by young4
 		boolean bReset = false;
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
@@ -291,20 +1093,35 @@ public class SENController {
 //				((TreeVariable)singleEntityNetwork.getNode(name)).addLikeliHood(likelihood);
 //			}
 //			// Finally propage evidence
-			clearNoAnswerStatus();
-			this.getInferenceAlgorithm().propagate();
-			JunctionTreeAlgorithm.checkEvidence(this.getInferenceAlgorithm());
+			clearFindingsStatus();
+			enter.run();
+			calculate();
+			showFindings(true);
+			remember();
+		} catch (CancellationException e) {
+			// the evidence and the bars are as they were
+			screen.setStatus(resource.getString("fitCanceled"));
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			return;
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error when propagating", e);
-			String message = e.getMessage();
-			if (e instanceof ImpossibleEvidenceException) {
+			failed = true;
+			if (!answer.getObserved().isEmpty()) {
+				showWithoutEvidence(); // the calculation on the copy may have failed, with other evidence in the nodes
+			}
+			showFindings(false);
+			String message = answer.getObserved().isEmpty() ? e.getMessage() : NumberRefusals.textOf(e);
+			if (e instanceof ImpossibleEvidenceException || e instanceof NumericModelException) {
 				// the bars show numbers, but not the ones for these findings (#2923)
 				message += "\n" + bnText("numbersWithoutFindings");
 				// stays after the message is closed, until the next propagation or reset
 				screen.setStatus(bnText("statusWithoutFindings"));
 			}
-			JOptionPane.showMessageDialog(screen, message, resource
-					.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {
+				JOptionPane.showMessageDialog(screen, message, resource.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+			} else {
+				getErrorReporter().showError(resource.getString("statusError"), message);
+			}
 			bReset = true;
 		}
 		
@@ -323,8 +1140,8 @@ public class SENController {
 	 */
 	public boolean compileNetwork() {
 		long ini = System.currentTimeMillis();
-		prepareCompilation();
 		try {
+			prepareCompilation();
 			runCompilation();
 		} catch (Exception e) {
 			compilationFailed(e);
@@ -338,8 +1155,11 @@ public class SENController {
 	 * First step of {@link #compileNetwork()}: shows the wait cursor and resets the node
 	 * copies and the evidence tree to the current network. Touches Swing, so it must run
 	 * on the event dispatch thread (issue #117).
+	 * @throws DistributionRefusedException if the algorithm can't calculate the network (#3847). Then nothing has changed,
+	 * and {@link #compilationFailed(Exception)} is next
 	 */
 	public void prepareCompilation() {
+		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		
 		// Make sure the copy of the nodes is updated due to changes in the network. (only possible in the edition mode).
@@ -355,15 +1175,44 @@ public class SENController {
 	 * {@link #prepareCompilation()} has returned (issue #117). The GUI listener of the
 	 * junction tree algorithm (#40) runs its Swing step (making sure the compilation pane is in
 	 * the window) on the event dispatch thread (issue #135).
+	 * <p>
+	 * The compiled network has no evidence: the findings are taken back, and the nodes that a junction tree algorithm added
+	 * for likelihood evidence are removed, also if another algorithm was chosen since then (#3938).
 	 * @throws Exception whatever the inference algorithm throws
 	 */
 	public void runCompilation() throws Exception {
+		compile();
+		forgetSteps();
+		remember();
+	}
+
+	private void compile() throws Exception {
+		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
+		TableCheck.check(singleEntityNetwork); // before anything changes, and whatever the algorithm is (#4250)
 		singleEntityNetwork.resetEvidences();
+		clearEvidenceNodes();
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
 		// (compilation pane, status label) are performed (issue #40). Idempotent.
 		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 		this.getInferenceAlgorithm().run();
+		tookNewProbabilities = getInferenceAlgorithm().takesNewProbabilities();
+		answer.compiled(singleEntityNetwork);
+	}
+
+	/**
+	 * Removes the nodes that a junction tree algorithm added to the network for likelihood evidence (#3938). The junction tree
+	 * algorithms do it themselves when they compile (#3967), but another algorithm may be next, and it would take them for nodes
+	 * of the user. The network knows them, so it doesn't matter which algorithm object added them. The window also calls it on
+	 * the way back to edit mode, so that they are neither drawn nor saved there (#3972).
+	 */
+	public void clearEvidenceNodes() {
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).getNet() == singleEntityNetwork) {
+			((JunctionTreeAlgorithm) algorithm).clearVirtualNodes(); // a plug-in's may have more to tidy up
+		} else if (singleEntityNetwork instanceof ProbabilisticNetwork) {
+			new JunctionTreeAlgorithm((ProbabilisticNetwork) singleEntityNetwork).clearVirtualNodes();
+		}
 	}
 
 	/**
@@ -372,8 +1221,19 @@ public class SENController {
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
-		getErrorReporter().showError(resource.getString("statusError"),
-				compilationErrorMessage(e, singleEntityNetwork, getInferenceAlgorithm()));
+		if (e instanceof TablesRefusedException) {
+			TablesRefusedException refused = (TablesRefusedException) e;
+			if (getErrorReporter() == DIALOG_ERROR_REPORTER) {
+				screen.tablesRefused(refused); // it can also repair them
+			} else {
+				getErrorReporter().showError(refused.getTitle(), refused.getSentence("", ""));
+			}
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			return;
+		}
+		getErrorReporter().showError(resource.getString("statusError"), e instanceof DistributionRefusedException
+				? refusal((DistributionRefusedException) e, "distributionRefusedCompile")
+				: compilationErrorMessage(e, singleEntityNetwork, getInferenceAlgorithm()));
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 
@@ -431,7 +1291,7 @@ public class SENController {
 
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 
-		screen.setStatus(resource.getString("statusTotalTime")
+		showResult(resource.getString("statusTotalTime")
 				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
 				+ resource.getString("statusSeconds"));
 	}

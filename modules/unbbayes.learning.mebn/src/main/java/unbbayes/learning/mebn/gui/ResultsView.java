@@ -42,10 +42,27 @@ public class ResultsView {
 	 * @return false if a file could not be opened (the user was told which)
 	 */
 	public boolean show(RunFolder folder) {
-		original = openUbf(folder.original(), "originalTitle");
-		learned = openUbf(folder.learned(), "learnedTitle");
+		boolean both = showModels(folder);
 		report = openReport(folder.reportMarkdown());
 		tile();
+		selectLearned();
+		return both && report != null;
+	}
+
+	/**
+	 * Opens the original and the learned MTheory side by side. What differs is on the page <i>Compare</i> (#3024).
+	 *
+	 * @return false if one could not be opened (the user was told which)
+	 */
+	public boolean showModels(RunFolder folder) {
+		original = openUbf(folder.original(), "originalTitle", true);
+		learned = openUbf(folder.learned(), "learnedTitle", true);
+		tile();
+		selectLearned();
+		return original != null && learned != null;
+	}
+
+	private void selectLearned() {
 		if (learned != null) {
 			try {
 				learned.setSelected(true);
@@ -53,7 +70,16 @@ public class ResultsView {
 				// another window keeps the focus; nothing to do
 			}
 		}
-		return original != null && learned != null && report != null;
+	}
+
+	/**
+	 * Opens the model of a run as a new one, without its file: <i>Save</i> then asks where, and the run keeps what it learned.
+	 *
+	 * @return false if it could not be opened (the user was told)
+	 */
+	public boolean openLearned(File ubf) {
+		learned = openUbf(ubf, "learnedTitle", false);
+		return learned != null;
 	}
 
 	public UnBBayesModule getOriginal() {
@@ -68,12 +94,13 @@ public class ResultsView {
 		return report;
 	}
 
-	private UnBBayesModule openUbf(File ubf, String titleKey) {
+	/** @param own whether the window saves to this file; otherwise it asks where */
+	private UnBBayesModule openUbf(File ubf, String titleKey, boolean own) {
 		try {
 			// built as the plug-in framework builds the MEBN module, so the window has its controller and UBF I/O
 			// (a window from MEBNNetworkWindow's no-argument constructor has neither)
 			UnBBayesModule module = new MEBNWindowBuilder().buildUnBBayesModule().openFile(ubf);
-			module.setFile(ubf);
+			module.setFile(own ? ubf : null);
 			frame.addWindow(module);
 			module.setTitle(MessageFormat.format(resource.getString(titleKey), ubf.getName()));
 			module.setVisible(true);

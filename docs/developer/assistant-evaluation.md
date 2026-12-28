@@ -488,7 +488,8 @@ What is left:
 - gemma4:12b timed out (no answer in two minutes) in 6 of 18 tasks.
 
 The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
-then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
+then qwen3.5:9b, which is also the model it suggests installing because it is the best of the small
+ones (about 7 GB to download). All these runs were on a Mac with 128 GB; none was on a smaller computer.
 
 ### Fix tasks (issue #720)
 

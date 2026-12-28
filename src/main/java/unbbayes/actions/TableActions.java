@@ -41,6 +41,7 @@ public final class TableActions {
 		ret.add(new SetCptNoisyOr());
 		ret.add(new SuggestCpt());
 		ret.add(new SetCptFromCounts());
+		ret.add(new SetDistribution());
 		return ret;
 	}
 
@@ -86,6 +87,7 @@ public final class TableActions {
 		}
 		ret.put("rows", rows);
 		ret.put("defaultTable", session.hasDefaultTable(node));
+		NumericNodes.describe(node, ret);
 		if (layout.isUtility()) {
 			ret.put("utility", true); // one number per row, the utility
 		}
@@ -120,6 +122,7 @@ public final class TableActions {
 	static boolean write(NetworkSession session, CptLayout layout, double[][] values, Provenance provenance)
 			throws ActionException {
 		Node node = layout.getNode();
+		NumericNodes.requireTableByHand(node);
 		NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
 		for (int r = 0; r < values.length; r++) {
 			for (int s = 0; s < values[r].length; s++) {
@@ -145,7 +148,7 @@ public final class TableActions {
 	 * @return true if an undo step was recorded
 	 */
 	static boolean record(NetworkSession session, Node node, UndoableEdit tableEdit, Provenance before,
-			Provenance after) {
+			Provenance after) throws ActionException {
 		if (before == after) {
 			session.record(tableEdit);
 			return tableEdit != null;
@@ -251,7 +254,8 @@ public final class TableActions {
 							+ "probability per state of the node. For a utility node, the utility table: the "
 							+ "same rows, each with one number, the utility ('utility': true). Says whether it is still a default table, and "
 							+ "where the numbers came from ('provenance': source, reference, range, and the counts "
-							+ "behind each row), for the table and for rows that differ from it.",
+							+ "behind each row), for the table and for rows that differ from it. A table that is calculated has "
+							+ "'distribution', and a node that is a number has 'number'; its states are intervals of values.",
 					Schema.object().required("node", Schema.string("The chance or utility node")), true);
 		}
 
@@ -370,6 +374,7 @@ public final class TableActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ContinuousNodes.requireEditable(session.node(args.string("node")), "set_cpt");
 			Node node = StructureActions.nodeOf(session, args.string("node"), "set_cpt", "chance", "utility");
+			NumericNodes.requireTableByHand(node);
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			if (layout.isUtility() && normalize) {
@@ -687,7 +692,7 @@ public final class TableActions {
 					for (int s = 0; s < values[r].length; s++) {
 						values[r][s] /= sum;
 					}
-				} else if (Math.abs(sum - 1) > CptLayout.SUM_TOLERANCE) {
+				} else if (!layout.addsUpTo1(sum)) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							layout.describeRow(r) + " sums to " + NetworkSession.round(sum) + ", not 1",
 							"Fix the numbers, or pass normalize: true to divide each row by its sum.");
@@ -746,6 +751,7 @@ public final class TableActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNode node = StructureActions.editableChanceNode(session, args.string("node"), "suggest_cpt");
+			NumericNodes.requireTableByHand(node);
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			JSONArray probabilities = args.optArray("probabilities");

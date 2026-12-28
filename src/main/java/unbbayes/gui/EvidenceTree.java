@@ -6,34 +6,48 @@ import java.awt.Rectangle;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.text.NumberFormat;
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 
+import unbbayes.actions.NumericNodes;
+import unbbayes.controller.NetworkController;
+import unbbayes.controller.WindowAnswer;
 import unbbayes.controller.IconController;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.ArrayMap;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * @author Mário Henrique Paes Vieira
@@ -76,6 +90,20 @@ public class EvidenceTree extends JTree {
     
 	private ResourceBundle resource = ResourceController.RS_GUI; 
 
+	/** What an option of a decision shows instead of a number when another option was chosen (#3490). */
+	static final String NOT_CHOSEN = "\u2013";
+
+	/** The options that the findings behind the numbers rule out (#3490); see {@link #setFindingsShown}. */
+	private transient Map<DecisionNode, Set<Integer>> impossibleOptions = Collections.emptyMap();
+
+	/** What a row shows when the decision has no expected utilities yet (#3528), or a chance node has no answer (#4153). */
+	static final String NOT_KNOWN = "?";
+
+	/** The decisions without expected utilities, each with the reason, in the order in which they are made */
+	private transient Map<DecisionNode, MissingUtilities> missingUtilities = Collections.emptyMap();
+	/** The choice of each decision that was made when the numbers were calculated; see {@link #setFindingsShown}. */
+	private transient Map<Node, Integer> choices = Collections.emptyMap();
+
 	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}: the model it was measured on. */
 	private transient Object nameColumnModel;
 	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}: the font it was measured with. */
@@ -107,6 +135,8 @@ public class EvidenceTree extends JTree {
 
 //	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder(); 
 	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new ConditionalLikelihoodEvidenceDialogBuilder(); 
+	/** The dialog for an algorithm that takes new probabilities, see {@link #getLikelihoodEvidenceDialogBuilder()} */
+	private ILikelihoodEvidenceDialogBuilder newProbabilitiesDialogBuilder = new SoftEvidenceDialogBuilder();
 	
 		
 	public EvidenceTree(SingleEntityNetwork sen, final NetworkWindow netWindow) {
@@ -189,6 +219,37 @@ public class EvidenceTree extends JTree {
 		});
 		super.treeDidChange();
 
+	}
+
+	/** A double-click on a number, or on one of its rows, opens its small window (#4031), and doesn't close the row. */
+	@Override
+	protected void processMouseEvent(MouseEvent e) {
+		if (e.getID() == MouseEvent.MOUSE_PRESSED && e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)
+				&& openNumber(getPathForLocation(e.getX(), e.getY()))) {
+			e.consume();
+			return;
+		}
+		super.processMouseEvent(e);
+	}
+
+	/** @return whether the row belongs to a number, whose small window is open now */
+	private boolean openNumber(TreePath path) {
+		DefaultMutableTreeNode row = path == null ? null : (DefaultMutableTreeNode) path.getLastPathComponent();
+		Node node = row == null ? null : getNodeMap(row);
+		if (node == null && row != null && row.getParent() != null) {
+			node = getNodeMap((DefaultMutableTreeNode) row.getParent());
+		}
+		return node != null && netWindow.openNumber(node);
+	}
+
+	/** <i>Enter</i> does the same as a double-click. On other nodes it does what the look and feel does. */
+	@Override
+	protected boolean processKeyBinding(KeyStroke stroke, KeyEvent e, int condition, boolean pressed) {
+		if (pressed && condition == WHEN_FOCUSED && e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ENTER
+				&& e.getModifiersEx() == 0 && openNumber(getSelectionPath())) {
+			return true;
+		}
+		return super.processKeyBinding(stroke, e, condition, pressed);
 	}
 
 	/**
@@ -316,6 +377,7 @@ public class EvidenceTree extends JTree {
 	 */
 	public void resetTree() {
 		collapsedNodes.clear();
+		setFindingsShown(false); // a network that is compiled has no findings
 	}
 
 	/**
@@ -368,7 +430,7 @@ public class EvidenceTree extends JTree {
 		}
 		// rows without a network node (none in practice) stay at the end, as they are
 		List<DefaultMutableTreeNode> sorted = new ArrayList<DefaultMutableTreeNode>();
-		for (Node node : getOrder().sort(nodes)) {
+		for (Node node : getOrder().sort(nodes, this::hasEvidence)) {
 			sorted.add(rows.get(nodes.indexOf(node)));
 		}
 		for (int i = 0; i < root.getChildCount(); i++) {
@@ -480,7 +542,7 @@ public class EvidenceTree extends JTree {
 		root.removeAllChildren();
 		
 		// node rows in the order chosen by the user (issue #57); file order before that
-		List<Node> nodes = getOrder().sort(net.getNodesCopy());
+		List<Node> nodes = getOrder().sort(net.getNodesCopy(), this::hasEvidence);
 		int size = nodes.size();
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
@@ -519,9 +581,18 @@ public class EvidenceTree extends JTree {
 
 			Debug.println("new tree node " + treeNode.toString());
 
+			if (NumericNodes.isNumber(node)) { // not its calculation steps (#4031)
+				for (String row : rowsOf((ProbabilisticNode) node)) {
+					treeNode.add(new DefaultMutableTreeNode(row));
+				}
+				continue;
+			}
+
 			for (int j = 0; j < statesSize; j++) {
 				String stateLabel;
-				if (treeVariable.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+				if (withoutNumber(node, j) != null) {
+					stateLabel = node.getStateAt(j) + ": " + withoutNumber(node, j);
+				} else if (treeVariable.getType() == Node.PROBABILISTIC_NODE_TYPE) {
 					stateLabel = node.getStateAt(j) + ": "
 							+ nf.format(treeVariable.getMarginalAt(j) * 100.0);
 				} else {
@@ -560,7 +631,129 @@ public class EvidenceTree extends JTree {
 		fireUpdateListeners();
 	}
 
-	/** Tells whoever shows something that depends on the findings (the bounds display, #2589). */
+	/** @return the window's present answer; an empty one in a window of a plug-in that has no such controller */
+	private WindowAnswer answer() {
+		NetworkController controller = netWindow == null ? null : netWindow.getController();
+		return controller == null || controller.getSENController() == null ? new WindowAnswer() : controller.getSENController().getAnswer();
+	}
+
+	private String[] rowsOf(ProbabilisticNode number) {
+		NumericFinding observed = answer().getObserved(number);
+		return observed == null ? NumberTexts.rows(answer().getNumber(number))
+				: NumberTexts.observedRows(observed, number.getNumericPart().getType(), answer().getNumber(number));
+	}
+
+	/** @return whether a node has evidence of any kind, also on the value of a number, which the node itself doesn't know (#4031) */
+	boolean hasEvidence(Node node) {
+		return EvidenceTreeCellRenderer.hasEvidence(node) || answer().getObserved(node) != null;
+	}
+
+	/** Shows the numbers that took longer to calculate; the rest of the tree stays as it is (#4031). */
+	public void updateNumbers() {
+		DefaultTreeModel model = (DefaultTreeModel) getModel();
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) model.getRoot();
+		for (int i = 0; i < root.getChildCount(); i++) {
+			DefaultMutableTreeNode row = (DefaultMutableTreeNode) root.getChildAt(i);
+			Node node = getNodeMap(row);
+			if (node != null && NumericNodes.isNumber(node)) {
+				String[] rows = rowsOf((ProbabilisticNode) node);
+				for (int j = 0; j < rows.length && j < row.getChildCount(); j++) {
+					((DefaultMutableTreeNode) row.getChildAt(j)).setUserObject(rows[j]);
+					model.nodeChanged(row.getChildAt(j));
+				}
+			}
+		}
+	}
+
+	boolean isAnyApproximate() {
+		return answer().isAnyApproximate();
+	}
+
+	/** @return whether what a row says about its node is close and not exact */
+	boolean isApproximate(Node node) {
+		return answer().isApproximate(node);
+	}
+
+	/**
+	 * Says whether the numbers of the network include its findings. Call it after a propagation or a reset, before
+	 * {@link #updateTree}: only then is it known which options of the decisions have no expected utility (#3490). A finding
+	 * that is entered but not propagated yet changes nothing here.
+	 *
+	 * @param shown true after a propagation that gave an answer; false if the numbers are the ones without findings
+	 */
+	public void setFindingsShown(boolean shown) {
+		impossibleOptions = shown ? answer().getImpossibleOptions(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
+		missingUtilities = shown ? MissingUtilities.of(net) : Collections.<DecisionNode, MissingUtilities>emptyMap();
+		choices = new HashMap<Node, Integer>();
+		if (shown) {
+			for (Node node : net.getNodes()) {
+				if (node instanceof DecisionNode && ((DecisionNode) node).isMade()) {
+					choices.put(node, ((DecisionNode) node).getChoice());
+				}
+			}
+		}
+	}
+
+	/**
+	 * @return a sentence for the status line about what has no number: that there is no answer for the evidence (#4153); what to do if
+	 *         a decision has no expected utilities yet (#3528); or which options the findings rule out (#3490). Null if there is none
+	 */
+	public String getImpossibleOptionsText() {
+		if (net.getNodes().stream().anyMatch(EvidenceTree::isWithoutAnswer)) {
+			return resource.getString("noAnswerStatus");
+		}
+		if (!missingUtilities.isEmpty()) {
+			return missingText(missingUtilities.keySet().iterator().next());
+		}
+		int count = 0;
+		String text = null;
+		for (Map.Entry<DecisionNode, Set<Integer>> entry : impossibleOptions.entrySet()) {
+			for (int option : entry.getValue()) {
+				count++;
+				text = noNumberTooltip(entry.getKey(), option);
+			}
+		}
+		return count > 1 ? MessageFormat.format(resource.getString("optionsImpossibleStatus"), count) : text;
+	}
+
+	/** @return true if some option shows the word for "impossible", so that the value column must have room for it */
+	boolean hasImpossibleOptions() {
+		return !impossibleOptions.isEmpty();
+	}
+
+	/** @return what a row shows instead of a number; null if it shows its number */
+	String withoutNumber(Node node, int state) {
+		if (impossibleOptions.containsKey(node) && impossibleOptions.get(node).contains(state)) {
+			return resource.getString("optionImpossible");
+		}
+		if (choices.containsKey(node) && choices.get(node) != state) {
+			return NOT_CHOSEN;
+		}
+		return missingUtilities.containsKey(node) || isWithoutAnswer(node) ? NOT_KNOWN : null;
+	}
+
+	private static boolean isWithoutAnswer(Node node) {
+		return node instanceof TreeVariable && ((TreeVariable) node).isWithoutAnswer();
+	}
+
+	private String missingText(DecisionNode decision) {
+		return missingUtilities.get(decision).getText(decision, Node::getLabel, ResourceController.newInstance().getDefaultLocale());
+	}
+
+	/** @return why a row shows {@link #withoutNumber} */
+	String noNumberTooltip(Node node, int state) {
+		if (isWithoutAnswer(node)) {
+			return MessageFormat.format(resource.getString("noAnswerTooltip"), node.getLabel());
+		}
+		if (NOT_KNOWN.equals(withoutNumber(node, state))) {
+			return missingText((DecisionNode) node);
+		}
+		return choices.containsKey(node)
+				? MessageFormat.format(resource.getString("optionNotChosenTooltip"), node.getLabel(), node.getStateAt(choices.get(node)))
+				: MessageFormat.format(resource.getString("optionImpossibleTooltip"), node.getLabel(), node.getStateAt(state));
+	}
+
+	/** Tells whoever shows something that depends on the findings that the beliefs include (the bounds display, #2589). */
 	private void fireUpdateListeners() {
 		for (Runnable listener : new ArrayList<Runnable>(updateListeners)) {
 			listener.run();
@@ -568,10 +761,10 @@ public class EvidenceTree extends JTree {
 	}
 
 	/**
-	 * Runs {@code listener} on the Swing thread after every {@link #updateTree} (after propagation, after a
-	 * finding is removed and after the beliefs are reset) and when a double-click sets a finding (issue #2589). The tree is the one place every
-	 * change of the findings passes through, so a display that depends on them listens here instead of on each
-	 * button.
+	 * Runs {@code listener} on the Swing thread after every {@link #updateTree}: after a propagation, after a finding is
+	 * removed and after the beliefs are reset (issue #2589). The tree is the one place every change of the beliefs passes
+	 * through, so a display that goes with them listens here instead of on each button. Since 4.53.0, not when a
+	 * double-click sets a finding: the beliefs don't include it until it is propagated (#2867).
 	 *
 	 * @param listener what to run; added once per call
 	 */
@@ -613,6 +806,9 @@ public class EvidenceTree extends JTree {
 			throw new IllegalArgumentException(
 					"Unable to find an entry in this tree associated with the node "
 							+ node);
+		}
+		if (NumericNodes.isNumber(node)) {
+			return; // its rows aren't its states (#4031)
 		}
 		for (int i = 0; i < parent.getChildCount(); i++) {
 			DefaultMutableTreeNode auxNode = (DefaultMutableTreeNode) parent
@@ -700,7 +896,7 @@ public class EvidenceTree extends JTree {
 		DefaultMutableTreeNode parent =
 			(DefaultMutableTreeNode) ((treeNode).getParent());
 		Object obj = objectsMap.get((DefaultMutableTreeNode) parent);
-		if (obj != null) {
+		if (obj != null && !NumericNodes.isNumber((Node) obj)) { // the rows of a number aren't states
 			TreeVariable node = (TreeVariable) obj;
 
 			if ((node.getInformationType() == Node.DESCRIPTION_TYPE) || (node.getInformationType() == Node.EXPLANATION_TYPE)) {
@@ -724,8 +920,7 @@ public class EvidenceTree extends JTree {
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
-				// the finding is set before it is propagated: a display of the findings follows it now (#2589)
-				fireUpdateListeners();
+				// the update listeners wait for the propagation, like the beliefs (#2867)
 			}
 		}
 	}
@@ -736,10 +931,10 @@ public class EvidenceTree extends JTree {
 	 * utility node of an influence diagram.
 	 *
 	 * @param mapped the node a tree row stands for, or null when the row has none
-	 * @return true when {@code mapped} is a chance node
+	 * @return true when {@code mapped} is a chance node and not a number, for which the engine has no uncertain evidence
 	 */
 	static boolean takesLikelihood(Object mapped) {
-		return mapped instanceof ProbabilisticNode;
+		return mapped instanceof ProbabilisticNode && !NumericNodes.isNumber((Node) mapped);
 	}
 
 	/**
@@ -904,20 +1099,29 @@ public class EvidenceTree extends JTree {
 
 	/**
 	 * This object is used by {@link #showLikelihood(DefaultMutableTreeNode)} in order to display a dialogue
-	 * to a user in order to insert likelihood evidence.
+	 * to a user in order to insert likelihood evidence. It is used while the algorithm takes the numbers that this dialog asks for:
+	 * new probabilities for a {@link SoftEvidenceDialogBuilder}, and likelihoods for any other. So it can't choose what the numbers
+	 * mean (#4289).
 	 * @param likelihoodEvidenceDialogBuilder the likelihoodEvidenceDialogBuilder to set
 	 */
 	public void setLikelihoodEvidenceDialogBuilder(
 			ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder) {
-		this.likelihoodEvidenceDialogBuilder = likelihoodEvidenceDialogBuilder;
+		if (likelihoodEvidenceDialogBuilder instanceof SoftEvidenceDialogBuilder) {
+			this.newProbabilitiesDialogBuilder = likelihoodEvidenceDialogBuilder;
+		} else {
+			this.likelihoodEvidenceDialogBuilder = likelihoodEvidenceDialogBuilder;
+		}
 	}
 
 	/**
 	 * This object is used by {@link #showLikelihood(DefaultMutableTreeNode)} in order to display a dialogue
-	 * to a user in order to insert likelihood evidence.
-	 * @return the likelihoodEvidenceDialogBuilder
+	 * to a user in order to insert likelihood evidence. The algorithm that is chosen now decides which one it is, so that both mean
+	 * the same by the numbers (#4289).
+	 * @return the dialog for new probabilities if the algorithm takes those, else the one for likelihoods
 	 */
 	public ILikelihoodEvidenceDialogBuilder getLikelihoodEvidenceDialogBuilder() {
-		return likelihoodEvidenceDialogBuilder;
+		NetworkController controller = netWindow == null ? null : netWindow.getController();
+		IInferenceAlgorithm algorithm = controller == null ? null : controller.getInferenceAlgorithm();
+		return algorithm != null && algorithm.takesNewProbabilities() ? newProbabilitiesDialogBuilder : likelihoodEvidenceDialogBuilder;
 	}
 }

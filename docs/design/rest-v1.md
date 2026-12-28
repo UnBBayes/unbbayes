@@ -106,6 +106,9 @@ logic of its own: it is routing, validation and the contract.
   For example, `query` takes `targets` and `evidence`, and `clear_evidence` takes `nodes`.
 - **Read-only actions** also accept `?version=N`, the same time travel as `/query`. Edits always
   apply to the current version.
+- **Earlier versions are for the owner and for people who may edit** (#3885), since something that was removed is still in
+  them. Whoever may only view gets `403 forbidden_role` for a `?version=` below the current one, before any `304` or remembered
+  result. The current version's number stays allowed, and a token needs only the scope `read`. With sign-in off nothing changes.
 - **Batch has one spelling:** `POST /actions/batch` with the action layer's own body,
   `{"actions": [{"action", "args"}…]}`. There is no second `{"ops": …}` endpoint.
   - It is atomic: it validates every call first, rolls back on the first failure and restores
@@ -181,7 +184,7 @@ logic of its own: it is routing, validation and the contract.
 | 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `unknown_data`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
 | 401 | **added by the login ADR (§7):** `unauthenticated` (with `WWW-Authenticate: Bearer`); `login_required` (a guest limit that signing in lifts; **no** `WWW-Authenticate`) |
 | 403 | `deletes_disabled`, `not_owner`, `example_copy`; added by the login ADR: `forbidden_role` |
-| 404 | `unknown_network`; added by the login ADR: `unknown_link` (a share link that is revoked, over, or never was) |
+| 404 | `unknown_network`; added by the login ADR: `unknown_link` (a share link that is revoked, over, or never was) and `unknown_member` |
 | 409 | `not_deleted`, `no_network` |
 | 410 | `deleted_network` |
 | 412 | **new in v1:** `stale_version` |
@@ -393,6 +396,8 @@ them.
   `unbbayes.web.list-networks` (#1342).
 - A signed-in caller can add `?scope=mine|shared`. Their default is `gallery,mine,shared`; `mine` and
   `shared` aren't affected by `list-networks`.
+- `?deleted=true` adds the caller's own deleted networks, each with `deletedAt` and `restorableUntil`, after the others and
+  up to `limit` more. They are left out by default, because opening one answers `410` (#3434).
 - The cursor is opaque and stable over the union.
 - **Caching:** the gallery-only response stays `public` with its own `ETag`. Any response with `mine`
   or `shared` is `Cache-Control: private` with `Vary: Cookie, Authorization`, and its `ETag` is never

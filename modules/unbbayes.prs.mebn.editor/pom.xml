@@ -45,20 +45,27 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.24.0-SNAPSHOT</version>
+			<version>1.27.0-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- the reactor's core: the shared controls (EditorColumns, TextTabs, ...) are newer than the released core MEBN is built on -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.53.0-SNAPSHOT</version>
+			<version>4.55.0-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.12</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- PR-OWL 2's tabs in this editor (#2217). The test is here and not there: PR-OWL 2 is released before this module is -->
+		<dependency>
+			<groupId>org.unbbayes</groupId>
+			<artifactId>unbbayes.prs.mebn.ontology.prowl2.textmode</artifactId>
+			<version>1.1.2-SNAPSHOT</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

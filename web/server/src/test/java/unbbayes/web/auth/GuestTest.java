@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -109,6 +110,55 @@ class GuestTest {
 		assertEquals(200, guest.script("POST", at + "/restore", "{}").statusCode());
 	}
 
+	/** The whole way of "Sign in to keep them": the guest's editor stays open, and the network moves to the account. */
+	@Test
+	void afterSigningInAGuestKeepsTheirNetworks() throws Exception {
+		TestBrowser browser = visitor();
+		String kept = made(create(browser));
+		String left = made(create(browser));
+		String legacy = networks.create();
+		String token = networks.issueOwnerToken(legacy);
+		String others = networks.create();
+		networks.issueOwnerToken(others);
+		String owned = new JSONObject().put("owned", new JSONObject().put(legacy, token).put(others, "wrong")).toString();
+		assertEquals("401 login_required", code(browser.script("POST", "/api/account/claimable", owned)));
+
+		SERVER.provider.deny = false;
+		SERVER.provider.person = new Person("guest-" + UUID.randomUUID(), "Ana", null, null);
+		browser.signIn("mock", "/");
+		HttpResponse<String> claimable = browser.script("POST", "/api/account/claimable", owned);
+		assertEquals(200, claimable.statusCode(), claimable.body());
+		assertEquals("no-store", claimable.headers().firstValue("cache-control").orElse(""));
+		JSONObject offer = new JSONObject(claimable.body());
+		JSONArray guests = offer.getJSONArray("guest");
+		assertEquals(Set.of(kept, left), Set.of(guests.getJSONObject(0).getString("id"), guests.getJSONObject(1).getString("id")));
+		assertEquals("Mine", guests.getJSONObject(0).getString("name"));
+		assertEquals("[\"" + legacy + "\"]", offer.getJSONArray("owned").toString());
+
+		String claim = "/api/networks/" + kept + "/claim";
+		assertEquals("404 unknown_network", code(browser.send("GET", "/api/networks/" + kept, null)), "not before it is claimed");
+		assertEquals(403, browser.send("POST", claim, null).statusCode(), "not without the CSRF token");
+		assertEquals("404 unknown_network", code(browser.script("POST", "/api/v1/networks/" + kept + "/claim", "{}")), "no guests in the public API");
+		assertEquals(200, browser.script("POST", claim, "{}").statusCode());
+		assertEquals(200, browser.script("POST", claim, "{}").statusCode(), "again does nothing");
+		assertEquals(200, browser.send("GET", "/api/networks/" + kept, null).statusCode());
+		assertTrue(networks.ownership(kept).orElseThrow().ownerUser() != null);
+		assertTrue(networks.ownership(left).orElseThrow().ownerGuest() != null, "each one on its own");
+		assertEquals(1, new JSONObject(browser.script("POST", "/api/account/claimable", "{}").body()).getJSONArray("guest").length());
+
+		// somebody else, signed in without this browser's cookie
+		SERVER.provider.deny = false;
+		SERVER.provider.person = new Person("other-" + UUID.randomUUID(), "Bia", null, null);
+		TestBrowser stranger = visitor();
+		stranger.signIn("mock", "/");
+		assertEquals("404 unknown_network", code(stranger.script("POST", "/api/networks/" + left + "/claim", "{}")));
+		JSONObject many = new JSONObject();
+		for (int i = 0; i <= 100; i++) {
+			many.put("n" + i, "t");
+		}
+		assertEquals("400 too_many_networks", code(stranger.script("POST", "/api/account/claimable", new JSONObject().put("owned", many).toString())));
+	}
+
 	@Test
 	void twoFirstNetworksAtOnceBelongToOneGuest() throws Exception {
 		TestBrowser guest = visitor();
@@ -146,14 +196,15 @@ class GuestTest {
 			assertEquals("rejected", answer.getString("type"), "the other account's edits don't count: " + answer);
 		}
 
-		// five guests with 20 each are under their own rate, and over the 50 of their address
+		// guests with 20 each are under their own rate, and 25 of them over the 300 of their address (#3592)
 		TestBrowser first = visitor();
 		LinkedBlockingQueue<JSONObject> all = new LinkedBlockingQueue<>();
 		List<WebSocket> guests = new ArrayList<>();
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < 25; i++) {
 			TestBrowser guest = visitor();
+			String id = made(create(guest)); // from an address of its own: creating has a limit per address too
 			guest.headers.putAll(first.headers);
-			guests.add(open(guest, made(create(guest)), all));
+			guests.add(open(guest, id, all));
 			next(all, "ready");
 		}
 		guests.forEach(socket -> move(socket, 20));

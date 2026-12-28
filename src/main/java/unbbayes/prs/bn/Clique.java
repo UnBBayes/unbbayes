@@ -19,6 +19,9 @@ import unbbayes.util.Debug;
  */
 public class Clique implements IRandomVariable, java.io.Serializable, Cloneable {
 
+	/** See {@link #getProbabilitiesOfOptions()}. */
+	private transient PotentialTable probabilitiesOfOptions;
+
 	/**
 	 * No cell of this clique's table is below this, except those that are 0; or 0 if that isn't known. The junction tree
 	 * keeps it during a propagation, so that it needn't read the table to know that no cell can lose digits (#2923).
@@ -159,6 +162,50 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 		return acc[1] == 0 ? 0 : acc[0] / acc[1];
 	}
 
+	/**
+	 * Divides all cells by the same number, so that the mean over the combinations of the open decisions becomes 1. What is left over
+	 * in a combination says how probable the findings are under it; {@link #normalize()} forgets that (#3488).
+	 * @return that number; 0 if the findings are impossible, and then the table doesn't change
+	 */
+	public float normalizeTogether() throws Exception {
+		if (nodes.stream().noneMatch(DecisionNode.class::isInstance)) {
+			return potentialTable.normalize();
+		}
+		PotentialTable sum = (PotentialTable) potentialTable.clone();
+		for (Node node : nodes.subList(1, nodes.size())) {
+			sum.removeVariable(node); // an open decision by its mean, and a decision that is made by the option that was chosen
+		}
+		float mean = 0;
+		if (!(nodes.get(0) instanceof DecisionNode)) {
+			for (int i = 0; i < sum.tableSize(); i++) {
+				mean += sum.getValue(i);
+			}
+		} else {
+			DecisionNode decision = (DecisionNode) nodes.get(0);
+			for (int i = 0; i < sum.tableSize(); i++) {
+				mean += sum.getValue(i) / Math.max(1, decision.countOpenOptions());
+			}
+		}
+		for (int i = potentialTable.tableSize() - 1; mean != 0 && i >= 0; i--) {
+			potentialTable.setValue(i, potentialTable.getValue(i) / mean);
+		}
+		return mean;
+	}
+
+	/**
+	 * @return the table to calculate expected utilities with: each combination of options has its own scale there, so an option keeps
+	 *         its digits however improbable the findings are under it. It is {@link #getProbabilityFunction()} unless the findings
+	 *         depend on an open decision (#3488)
+	 */
+	public PotentialTable getProbabilitiesOfOptions() {
+		return probabilitiesOfOptions == null ? getProbabilityFunction() : probabilitiesOfOptions;
+	}
+
+	/** @param table see {@link #getProbabilitiesOfOptions()}; null if it is the same as {@link #getProbabilityFunction()} */
+	public void setProbabilitiesOfOptions(PotentialTable table) {
+		probabilitiesOfOptions = table;
+	}
+
 	private void normalizeID(int control, ArrayList<Node> decisoes,
 			boolean[] fixo, int[] index, int[] coord, float[] acc) throws Exception {
 
@@ -182,15 +229,11 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 
 		DecisionNode node = (DecisionNode) decisoes.get(control);
 
-		if (node.hasEvidence()) {
-			coord[index[control]] = node.getEvidence();
-			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
-			return;
-		}
-
 		for (int i = 0; i < node.getStatesSize(); i++) {
-			coord[index[control]] = i;
-			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
+			if (node.isOpen(i)) {
+				coord[index[control]] = i;
+				normalizeID(control + 1, decisoes, fixo, index, coord, acc);
+			}
 		}
 	}
 

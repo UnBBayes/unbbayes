@@ -1,13 +1,7 @@
 package unbbayes.prs.id;
 
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.List;
 
-import unbbayes.prs.Node;
-import unbbayes.prs.bn.Clique;
-import unbbayes.prs.bn.IRandomVariable;
-import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.SetToolkit;
 
@@ -61,67 +55,52 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
 
     /**
      * Adds an option and resizes the tables of the children that have one (utility and chance
-     * nodes), as ProbabilisticNode.updateState does for a chance node (#908). Without this a
-     * child's table keeps the old size, so its rows no longer match this node's options.
-     * The resized cells hold copies of old ones: callers set them (the action layer resets them,
-     * undo puts the saved values back).
+     * nodes), as a chance node does (#908): the columns of the new option get the average of the
+     * other options, and all others keep their numbers (#4015).
      */
     public void appendState(String state) {
-        List<Object[]> detached = detachFromChildTables();
-        super.appendState(state);
-        reattach(detached);
+        changeStates(getStatesSize() + 1, () -> super.appendState(state));
     }
 
-    /** Removes the last option and resizes the children's tables, as {@link #appendState(String)}. */
+    /** Removes the last option, never the only one. The columns that are left in the children's tables keep their numbers (#4015). */
     public void removeLastState() {
-        if (getStatesSize() <= 1) {
-            return;
+        if (getStatesSize() > 1) {
+            changeStates(getStatesSize() - 1, super::removeLastState);
         }
-        List<Object[]> detached = detachFromChildTables();
-        super.removeLastState();
-        reattach(detached);
     }
 
-    /**
-     * Takes this node and the variables after it out of each child's table, to be put back in
-     * the same order by {@link #reattach(List)} once the states have changed.
-     *
-     * @return for each child table, the table and the variables taken out
-     */
-    private List<Object[]> detachFromChildTables() {
-        List<Object[]> ret = new ArrayList<Object[]>();
-        for (Node child : getChildren()) {
-            if (!(child instanceof IRandomVariable)
-                    || !(((IRandomVariable) child).getProbabilityFunction() instanceof PotentialTable)) {
-                continue;
-            }
-            PotentialTable table = (PotentialTable) ((IRandomVariable) child).getProbabilityFunction();
-            int index = table.indexOfVariable(this);
-            if (index < 0) {
-                continue;
-            }
-            List<Node> removed = new ArrayList<Node>();
-            for (int i = index; i < table.getVariablesSize(); i++) {
-                removed.add((Node) table.getVariableAt(i));
-            }
-            for (int i = removed.size() - 1; i >= 0; i--) {
-                table.removeVariable(removed.get(i), true);
-            }
-            ret.add(new Object[] { table, removed });
-        }
-        return ret;
-    }
+	/**
+	 * Evidence on a decision either chooses an option or rules one out, "not this option" (#3675). Everything that calculates asks here
+	 * which options are left, never {@link #getEvidence()}, which names the option in both cases.
+	 * @return false for an option that the evidence on this decision rules out, or that isn't the chosen one
+	 */
+	public boolean isOpen(int option) {
+		return !hasEvidence() || hasLikelihood() || (option == getEvidence()) != isNegativeFinding();
+	}
 
-    /** Puts back what {@link #detachFromChildTables()} took out. */
-    @SuppressWarnings("unchecked")
-    private static void reattach(List<Object[]> detached) {
-        for (Object[] entry : detached) {
-            PotentialTable table = (PotentialTable) entry[0];
-            for (Node variable : (List<Node>) entry[1]) {
-                table.addVariable(variable);
-            }
-        }
-    }
+	/** @return how many options the evidence on this decision leaves: all of them without evidence, and 1 for a decision that is made */
+	public int countOpenOptions() {
+		int count = 0;
+		for (int option = 0; option < getStatesSize(); option++) {
+			count += isOpen(option) ? 1 : 0;
+		}
+		return count;
+	}
+
+	/** @return true if the evidence on this decision leaves one option, chosen or because the others are ruled out */
+	public boolean isMade() {
+		return hasEvidence() && !hasLikelihood() && countOpenOptions() == 1;
+	}
+
+	/** @return the option of a decision that {@link #isMade()}; -1 for any other */
+	public int getChoice() {
+		for (int option = 0; isMade() && option < getStatesSize(); option++) {
+			if (isOpen(option)) {
+				return option;
+			}
+		}
+		return -1;
+	}
 
 	/** The decision or utility colour of the desktop (issue #964). */
 	@Override
@@ -149,25 +128,9 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
    		 color = new Color(rgb);
     }
    	 
+    /** The expected utility of each option. See {@link OptionValues} for what the number of a later decision means. */
     protected void marginal() {
-        marginalList = new float[getStatesSize()];
-        PotentialTable auxTab = (PotentialTable)((Clique)cliqueAssociado).getUtilityTable().clone();
-        auxTab.directOpTab((PotentialTable)cliqueAssociado.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-        int index = auxTab.indexOfVariable(this);
-        for (int i = 0; i < cliqueAssociado.getProbabilityFunction().variableCount(); i++) {
-            if (i != index) {
-                auxTab.removeVariable(((PotentialTable)cliqueAssociado.getProbabilityFunction()).getVariableAt(i));
-            }
-        }
-
-        if (hasEvidence()) {
-            marginalList[getEvidence()] = auxTab.getValue(getEvidence());
-        } else {
-            int tableSize = auxTab.tableSize();
-            for (int i = 0; i < tableSize; i++) {
-                marginalList[i] = auxTab.getValue(i);
-            }
-        }
+        marginalList = OptionValues.of(this);
     }
 
 	@Override

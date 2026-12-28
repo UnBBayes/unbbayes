@@ -67,7 +67,7 @@ class EditingRacesTest {
 	private final SignedInSockets signedIn = new SignedInSockets((String session) -> true);
 	private final EditingHandler handler = new EditingHandler(networks,
 			new Authorizer(new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", "on")), networks),
-			signedIn, 1, 10_000, 524_288, Limits.DEFAULTS, AccountLimits.DEFAULTS);
+			signedIn, 1, 10_000, 524_288, Limits.DEFAULTS, new EditRates(Limits.DEFAULTS, AccountLimits.DEFAULTS));
 	private final String network = networks.create();
 	/** The types of the messages the socket was sent. */
 	private final List<String> sent = new CopyOnWriteArrayList<>();
@@ -77,7 +77,6 @@ class EditingRacesTest {
 	@AfterEach
 	void shutDown() {
 		handler.shutdown();
-		signedIn.shutdown();
 	}
 
 	/** @param onClose what closing it does, on the closing thread */

@@ -1361,4 +1361,24 @@ and R15 and R16 in
       - a declaration review of rel-stack's relations, under #2425's rules and before any new data is used;
       - a look at how A0 handles a time-ordered attribute such as `races.year`;
       - and any change to the learner as a new hypothesis.
-
+56. **Deviation: StarTrek has 24 arcs in the coverage of L-back, not 25.** Found by the Org research lead while ruling on
+    #2584, and recorded on 24 December 2026 (#3040), after the demonstration's run record. No confirmatory data are
+    concerned: L-back is a demonstration. Nothing had been learned from StarTrek data yet, and the coverage of the two
+    models that had been run, Vehicle Identification and Fraud in Public Procurement, doesn't change. So no result changes.
+    - **Why.** `StarTrek.owl` lists `ZoneMD` as its own direct parent, beside the real one, `ZoneMD` at the step before.
+      UnBBayes skips such an entry (`createParents` in `BuilderStructureImpl`), so it is no arc of the model. The
+      coverage tool counted it as an arc on the variable's own instances (A2).
+    - **What changes.** StarTrek: 24 arcs counted, not 25, and 4 not stated, not 5. The five models together: 48 arcs not
+      stated, not 49, and 3 of them on own instances, not 4.
+    - **What doesn't.** No stated arc, no gate and no variable changes, so the reference inside the language is the same
+      (20 slots and 7 gates for StarTrek). The model file isn't changed.
+57. **Exploratory analysis, made after the results: plain guessing beside H5's losses.** Recorded on 24 December 2026
+    (#2861, part C), after H5 had run and was read (entry 55). It isn't registered and isn't an amendment. Rommel
+    approved it on these terms ([decision](https://github.com/UnBBayes/unbbayes/issues/2861#issuecomment-8007270678)).
+    - **What it adds.** For each database and column, the held-out loss of the column's own frequencies in the training
+      rows, on H5's splits, beside the published losses of the arms. Evidence:
+      `python/mebn-learning/docs/evidence/h5-plain-guessing-exploratory/`.
+    - **What doesn't change.** No arm ran again. H5's verdict, its evidence folder and every published number stay as they
+      are, and no claim rests on this comparison.
+    - **Why.** H5 compares A0 with `ONE`, which also learns, so H5 alone doesn't say whether either predicts better than
+      guessing.

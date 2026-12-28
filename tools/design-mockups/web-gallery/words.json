@@ -1,0 +1,216 @@
+{
+ "en": {
+  "open": "Open a copy",
+  "openThat": "Open that copy",
+  "makeNew": "Make a new copy",
+  "openYours": "Open your copy",
+  "another": "Make another copy",
+  "openOld": "Open your copy of version 1",
+  "only": "Only look",
+  "signIn": "Sign in",
+  "signInToCopy": "Sign in to copy",
+  "keepIt": "Sign in to keep it",
+  "copyLink": "Copy link…",
+  "status": "Gallery model, version 1",
+  "permitted": "redistribution permitted",
+  "nodes": "{n} nodes",
+  "browserHas": "This browser has a copy",
+  "youHave": "You have a copy",
+  "search": "Search models…",
+  "fromUrl": "From the gallery or a URL…",
+  "more": "Four more models open from their source, and you can open a file from any address.",
+  "stateNote": "You can look at this model, not change it. To try evidence, open a copy.",
+  "copied": "This is your copy, with the model's starting evidence. The model hasn't changed.",
+  "strip": {
+   "none": "You can look at this model, not change it. To try evidence, open a copy.",
+   "guest": "As a guest, you keep it for 7 days after your last edit, in this browser only.",
+   "browser": "This browser has a copy, last changed 14 January 2027, 10:05. If it isn't yours, make a new one.",
+   "browserNew": "This browser has a copy that nobody has changed yet.",
+   "large": "This model has 56 nodes, and a guest's network can have up to 50. To open a copy, sign in.",
+   "yours": "You have a copy of this model, last changed 14 January 2027, 10:05.",
+   "yoursNew": "You have a copy of this model, with no changes yet.",
+   "older": "You have a copy of version 1. This is version 2.",
+   "newer": "Version 2 is out; this link stays on version 1. <a href='#'>See version 2</a>",
+   "guestCopy": "Guest: this network is deleted 7 days after your last edit."
+  },
+  "who": {
+   "guest": "A guest without a copy",
+   "browser": "A guest; this browser has a changed copy",
+   "browserNew": "A guest; this browser has an untouched copy",
+   "large": "A guest; the model is too large for one",
+   "yours": "Signed in, with a changed copy",
+   "yoursNew": "Signed in, with an untouched copy",
+   "older": "Signed in, with a copy of an older version only",
+   "newer": "A guest without a copy; the model has a newer version"
+  },
+  "ask": {
+   "title": "Open a copy of \"{m}\"?",
+   "own": "Everybody works in their own copy. The model stays as it is.",
+   "evidence": "It starts with this evidence: Test = positive.",
+   "guest": "As a guest, you keep a copy for 7 days after your last edit, in this browser only. To keep it longer, <a href='#'>sign in</a>."
+  },
+  "link": {
+   "title": "Copy a link to this model",
+   "look": "To look at it",
+   "klass": "For a class: it asks everybody to open their own copy",
+   "copy": "Copy",
+   "stay": "Both links stay on version 1, even when a newer version is out.",
+   "course": "Without an account, a copy is kept for 7 days after its last edit. For a longer course, ask people to sign in first."
+  },
+  "gone": {
+   "title": "\"Asia (chest clinic)\" is no longer in the gallery",
+   "text": "Its link doesn't open it any more. Copies that people made still work.",
+   "yours": "You have a copy of version 1, last changed 14 January 2027, 10:05.",
+   "browse": "Browse the gallery"
+  },
+  "about": {
+   "title": "About this model",
+   "see": "See the model",
+   "version": "Version",
+   "by": "Model by",
+   "source": "Source",
+   "licence": "Licence",
+   "start": "Starting evidence",
+   "none": "None",
+   "cite": "Citation",
+   "copyCite": "Copy the citation",
+   "please": "Cite the model if you use it in your work.",
+   "asia": {
+    "version": "1, published 11 January 2027",
+    "by": "S. L. Lauritzen and D. J. Spiegelhalter (1988)",
+    "source": "<a href='#'>UnBBayes's own example ↗</a>",
+    "licence": "UnBBayes's own file, LGPL",
+    "cite": "S. L. Lauritzen, D. J. Spiegelhalter. Local computations with probabilities on graphical structures and their application to expert systems. JRSS B 50(2), 1988. <a href='#'>doi:10.1111/j.2517-6161.1988.tb01721.x ↗</a>"
+   },
+   "test": {
+    "copyOf": "This network is a copy of Medical test (base rate), version 1. It may have been changed since.",
+    "version": "1, published 11 January 2027",
+    "by": "UnBBayes",
+    "source": "<a href='#'>UnBBayes's own example ↗</a>",
+    "licence": "UnBBayes's own file, LGPL"
+   },
+   "chip": "About"
+  },
+  "models": {
+   "test": [
+    "Medical test (base rate)",
+    "base rates"
+   ],
+   "sprinkler": [
+    "Sprinkler",
+    "first steps"
+   ],
+   "oil": [
+    "Oil wildcatter",
+    "influence diagram"
+   ],
+   "asia": [
+    "Asia (chest clinic)",
+    "diagnosis"
+   ],
+   "sachs": [
+    "Sachs protein signalling",
+    "biology"
+   ],
+   "child": [
+    "CHILD",
+    "diagnosis in newborns"
+   ],
+   "insurance": [
+    "Insurance",
+    "car insurance risk"
+   ],
+   "alarm": [
+    "ALARM",
+    "patient monitoring"
+   ],
+   "hailfinder": [
+    "Hailfinder",
+    "severe weather"
+   ],
+   "win95pts": [
+    "Win95pts",
+    "printer troubleshooting"
+   ]
+  },
+  "lgpl": "LGPL licence"
+ },
+ "pt": {
+  "open": "Abrir uma cópia",
+  "only": "Só ver",
+  "status": "Modelo da galeria, versão 1",
+  "copyLink": "Copiar link…",
+  "permitted": "redistribuição permitida",
+  "nodes": "{n} nós",
+  "browserHas": "Este navegador tem uma cópia",
+  "signInToCopy": "Entrar para copiar",
+  "search": "Buscar modelos…",
+  "fromUrl": "Da galeria ou de uma URL…",
+  "more": "Outros quatro modelos abrem direto da fonte, e você pode abrir um arquivo de qualquer endereço.",
+  "strip": {
+   "none": "Você pode ver este modelo, mas não mudá-lo. Para testar evidências, abra uma cópia.",
+   "guest": "Como visitante, você fica com ela por 7 dias depois da sua última edição, só neste navegador."
+  },
+  "ask": {
+   "title": "Abrir uma cópia de \"{m}\"?",
+   "own": "Cada pessoa trabalha na própria cópia. O modelo continua como está.",
+   "evidence": "Ela começa com esta evidência: Test = positive.",
+   "guest": "Como visitante, você fica com uma cópia por 7 dias depois da sua última edição, só neste navegador. Para ficar com ela por mais tempo, <a href='#'>entre na sua conta</a>."
+  },
+  "about": {
+   "title": "Sobre este modelo",
+   "version": "Versão",
+   "by": "Modelo de",
+   "source": "Fonte",
+   "licence": "Licença",
+   "start": "Evidências iniciais",
+   "none": "Nenhuma",
+   "asia": {},
+   "test": {},
+   "chip": "Sobre"
+  },
+  "models": {
+   "test": [
+    "Teste médico (taxa de base)",
+    "taxas de base"
+   ],
+   "sprinkler": [
+    "Irrigador",
+    "primeiros passos"
+   ],
+   "oil": [
+    "Prospecção de petróleo",
+    "diagrama de influência"
+   ],
+   "asia": [
+    "Asia (clínica de tórax)",
+    "diagnóstico"
+   ],
+   "sachs": [
+    "Sachs, sinalização de proteínas",
+    "biologia"
+   ],
+   "child": [
+    "CHILD",
+    "diagnóstico em recém-nascidos"
+   ],
+   "insurance": [
+    "Insurance",
+    "risco no seguro de carros"
+   ],
+   "alarm": [
+    "ALARM",
+    "monitoramento de pacientes"
+   ],
+   "hailfinder": [
+    "Hailfinder",
+    "tempo severo"
+   ],
+   "win95pts": [
+    "Win95pts",
+    "problemas de impressora"
+   ]
+  },
+  "lgpl": "licença LGPL"
+ }
+}

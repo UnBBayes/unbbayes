@@ -409,3 +409,33 @@ after amendment 4 in this file because it was merged later. Rommel allowed sciki
    - It would be numpy only: gradient boosting on log-loss with leaf-limited trees over histogram bins (255, as the
      library uses), with the same target, features, candidates, validation fold, tie rule and seed.
    - It would be reported under that name, never as scikit-learn's, and fixed by its own amendment before it runs.
+
+## 15. Amendment 6 (2026-12-24): the baseline's `uv.lock`
+
+This changes one thing in amendment 3, item 2, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `42fbf7dfd9d39968223bbff38cb19694397ed0739e54671bd0bbcce6c2cba86e`.
+- **Before:** `e468c2d60dd0edd6070bbb426c79201bbdf60a24c915bde2cfa6e737b94984c9`.
+- **The only difference** is the version of this package, 0.2.0 to 0.3.0.dev0 (#3639). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.
+
+## 16. Amendment 7 (2026-12-25): the baseline's `uv.lock`, after 0.3.0
+
+This changes one thing in amendment 6, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `4728cd654d7538f82f16f0a4d32cecadf10ed327e3b5ad6a4c04f175efb39b40`.
+- **Before:** `42fbf7dfd9d39968223bbff38cb19694397ed0739e54671bd0bbcce6c2cba86e`.
+- **The only difference** is the version of this package, 0.3.0.dev0 to 0.4.0.dev0 (#3998). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.
+
+## 17. Amendment 8 (2026-12-26): the baseline's `uv.lock`, after the cut of 0.4.0
+
+This changes one thing in amendment 7, before the baseline runs: the `uv.lock` that it runs with.
+
+- **Now:** sha256 `ad8cb911a10588e533f5e1183232af2950fd65b122567014558f15bf43cbb3d5`.
+- **Before:** `4728cd654d7538f82f16f0a4d32cecadf10ed327e3b5ad6a4c04f175efb39b40`.
+- **The only difference** is the version of this package, 0.4.0.dev0 to 0.5.0.dev0 (#3994). Every other package has the same version and the same hashes.
+
+The boosting run still records the hash it used, and a different one is reported, not hidden.

@@ -16,7 +16,7 @@ that the evaluation found, and was measured before and after.
 
 ## Three rules
 
-**1. Every number comes from UnBBayes.** The model never computes a probability. It calls
+**1. Every probability comes from UnBBayes.** The model never computes a probability. It calls
 UnBBayes operations (query, d-separation, evidence impact, expected utilities) and quotes what
 they return. The panel checks each reply: a number that no tool produced is flagged in red.
 The checker allows for rounding and percentages.
@@ -53,9 +53,9 @@ answer is computed by UnBBayes when the evaluation runs, never written in the ta
 
 The hands-on kinds (show, build, fix, explain, elicit) grade what ends up in the window, not
 only the text. Each task runs three times per model, because a small model's results vary from
-run to run. The models are the ones a learner can run on a laptop: qwen3.5:9b fits a 16 GB Mac
-and takes about 10 seconds a task; nemotron-3.5-lightning:30b needs more memory and is two to
-four times slower.
+run to run. The models are ones a learner can run on their own computer: qwen3.5:9b is about 7 GB to
+download and takes about 10 seconds a task; nemotron-3.5-lightning:30b needs more memory and is two to
+four times slower. All runs were on a Mac with 128 GB of memory; we haven't tried a smaller one.
 
 On the first run of all 39 tasks (7 December 2026), qwen3.5:9b passed 33-36 per run and
 nemotron 34-37. Every probability and docs task passed in every run. The failures were all in

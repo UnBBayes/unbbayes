@@ -20,6 +20,7 @@ import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.numeric.NumericPartText;
 import unbbayes.prs.hybridbn.CNNormalDistribution;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.util.ArrayMap;
@@ -40,6 +41,9 @@ final class NetworkContent {
 
 	/** Largest difference that rounding makes when a reader scales a column. */
 	private static final double ROUNDING = 1e-4;
+
+	/** The end of the name of the part with a numeric node's distribution. */
+	static final String DISTRIBUTION = "distribution";
 
 	private NetworkContent() {
 	}
@@ -102,6 +106,10 @@ final class NetworkContent {
 			parents.add(parent.getName());
 		}
 		parts.put(key + "parents", parents);
+		Map<String, String> distribution = NumericPartText.of(node);
+		if (!distribution.isEmpty()) { // the same table can come from another one, and the unit is in no table
+			parts.put(key + DISTRIBUTION, distribution);
+		}
 		if (node instanceof ContinuousNode) {
 			parts.put(key + "table", normal(((ContinuousNode) node).getCnNormalDistribution()));
 		} else if (node instanceof IRandomVariable

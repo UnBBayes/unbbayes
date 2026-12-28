@@ -3,6 +3,7 @@ package unbbayes.web.editing;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,31 +11,32 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.access.LinkGrants;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.ReservedAuthors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import java.util.concurrent.atomic.AtomicInteger;
 
-import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.Limits;
-import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -55,10 +57,17 @@ import unbbayes.web.network.OpResult;
  * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
  * this client may rename the network only with its owner token (#2972). With {@code guest: true} the network is a guest's,
- * with a guest's limits (#1348). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
+ * with a guest's limits (#1348). With {@code legacy: true} it was made before accounts and opens for everyone with its
+ * link; it is missing with sign-in off (#1349). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
  * before accounts stops opening by its link (#1349); it is missing for any other network, and while no end is set.
- * {@code shared: {role, by}} says that a share link opened the network: {@code role} is {@code viewer}, who may not edit,
- * or {@code editor}, and {@code by} is its owner's display name.</li>
+ * {@code shared: {role, member, by, byProviders}} says that the network is somebody else's, opened by a share link or,
+ * with {@code member: true}, joined: {@code role} is {@code viewer}, who may not edit, or {@code editor}. {@code by} is its
+ * owner's display name and {@code byProviders} the ids of the providers they sign in with; both are missing for somebody
+ * without an account (#3434). With {@code onlyOwnerEdits: true} the owner has switched editing off for everybody else
+ * (#3888): the owner is told, and whoever could edit without that, whose {@code role} is {@code viewer} now. Somebody who may
+ * only view anyway isn't.</li>
+ * <li>{@code editing}: {@code {onlyOwnerEdits, role}}, the same while the network is open, each time the owner switches it. It
+ * says how it is now, between the ops before the switch and those after it. {@code role} is missing for the owner.</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -69,6 +78,12 @@ import unbbayes.web.network.OpResult;
  * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}. An op that renames a network made before
  * accounts also carries {@code ownerToken}: in the message, never in the URL, where it would be logged (#2972). It is
  * checked and dropped: it is not part of the op, so the log and the other clients never see it.
+ * <p>
+ * An op is made once, whoever its author is by now: it is known by its id, its action and its arguments (#3809).
+ * <p>
+ * Also {@code {type: "logged", clientOpId, ids}}: which of the edits with these ids the network has. The answer is an
+ * {@code accepted} with {@code result.data.logged}, in order with the network's edits. {@code ready} has
+ * {@code logged: true} if the server answers it.
  * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
@@ -90,16 +105,34 @@ public class EditingHandler extends TextWebSocketHandler {
 	public static final int TRY_AGAIN_LATER = 1013;
 	/** Close code for a malformed connection URI. */
 	public static final int BAD_REQUEST = 4400;
+	/** Close code when this person has as many editors open as one may (#3592): there is room again when they close one. */
+	public static final int TOO_MANY_OF_YOURS = 4429;
+	/** Close code when all the people behind this address together have as many editors open as they may (#3592). */
+	public static final int TOO_MANY_HERE = 4430;
+	/** Close code when the whole server has as many editors open as it may (#3592). */
+	public static final int SERVER_FULL = 4431;
 	/** Close code when the network was deleted while open (#1261): do not reconnect. */
 	public static final int DELETED = 4410;
 
+	/** The type of the question which edits are logged, and the field of {@code ready} that says it is answered (#3809). */
+	private static final String LOGGED = "logged";
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
 	private static final String PENDING = "pending";
 	private static final String CLIENT = "client";
+	/** What this person is counted by, see {@link OpenEditors#personOf}; missing for a visitor with nothing of their own. */
+	private static final String PERSON = "person";
+	/** The {@link OpenEditors.Place} this socket takes. */
+	private static final String PLACE = "place";
+	/** When the client last showed that it is there, from {@link System#nanoTime}. */
+	private static final String HEARD = "heard";
+	/** The pieces so far of a long message, while more are to come. */
+	private static final String PIECES = "pieces";
 	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
 	private static final String LINK_ENDS = "linkEnds";
+	/** Session attribute: the role that the owner gave an editor of a shared network, as it was told; see {@link LinkGrants.Grant#given}. */
+	private static final String GIVEN_ROLE = "givenRole";
 
 	private final NetworkService service;
 	private final Authorizer authorizer;
@@ -108,13 +141,12 @@ public class EditingHandler extends TextWebSocketHandler {
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
 	private final Limits limits;
-	/** Edits per client (#1263): a token bucket per address. */
-	private final RateLimiter edits;
-	/** Edits per guest (#1348), besides those of their address: a new cookie is a new guest. */
-	private final RateLimiter guestEdits;
-	private final AccountLimits accounts;
-	/** Open connections per client (#1263). */
-	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
+	/** How fast each person and each address may edit, together with their calls over REST. */
+	private final EditRates rates;
+	/** How many editors each person and each address has open (#1263, #3592). */
+	private final OpenEditors openEditors;
+	/** Every open socket that has a place, to ask whether its client is still there. */
+	private final Set<WebSocketSession> sockets = ConcurrentHashMap.newKeySet();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
 	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; only the scheduler's thread uses it. */
 	private boolean graceHandled;
@@ -138,11 +170,10 @@ public class EditingHandler extends TextWebSocketHandler {
 			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
 			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
 			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits,
-			AccountLimits accounts) {
-		this.accounts = accounts;
-		this.guestEdits = new RateLimiter(accounts.guest().editsPerSecond(), accounts.guest().editBurst());
+			EditRates rates) {
+		this.rates = rates;
 		this.limits = limits;
-		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
+		this.openEditors = new OpenEditors(limits.connectionsPerClient(), limits.connectionsPerAddress(), limits.connections());
 		this.service = service;
 		this.authorizer = authorizer;
 		this.signedIn = signedIn;
@@ -152,6 +183,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		service.addListener(this::accepted);
 		service.addDeleteListener(this::deleted);
 		service.addAccessListener(this::accessChanged);
+		service.addEditingListener(this::editingSwitched);
 	}
 
 	/**
@@ -179,6 +211,25 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
+	/**
+	 * The owner switched editing off or on for everybody else (#3888). Whoever it concerns is told and stays connected: a class
+	 * behind one address would otherwise come back all at once. It runs on the network's executor, so a socket that is just
+	 * joining gets either this message or a {@code ready} that says the same. It asks no database: the role is the one the
+	 * socket was told, and {@link #accessChanged} disconnects a socket whose given role changes.
+	 */
+	private void editingSwitched(String networkId, boolean onlyOwner) {
+		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
+			Object given = out.session().getAttributes().get(GIVEN_ROLE);
+			if (given != LinkGrants.Role.VIEWER) {
+				JSONObject message = new JSONObject().put("type", "editing").put("networkId", networkId).put("onlyOwnerEdits", onlyOwner);
+				if (given != null) { // else the owner
+					message.put("role", (onlyOwner ? LinkGrants.Role.VIEWER : LinkGrants.Role.EDITOR).wire());
+				}
+				send(out, message);
+			}
+		}
+	}
+
 	/** How often to look whether the grace period is over; a test makes it shorter. */
 	@Value("${unbbayes.web.grace-check-ms:60000}")
 	private long graceCheckMillis = 60_000;
@@ -188,6 +239,46 @@ public class EditingHandler extends TextWebSocketHandler {
 	void watchEnds() {
 		scheduler.scheduleWithFixedDelay(this::closeAfterGrace, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
 		scheduler.scheduleWithFixedDelay(this::closeAfterLinks, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
+		scheduler.scheduleWithFixedDelay(this::closeSilent, pingMillis, pingMillis, TimeUnit.MILLISECONDS);
+	}
+
+	/** How often to ask each client whether it is still there; a test makes it shorter. */
+	@Value("${unbbayes.web.ws-ping-ms:20000}")
+	private long pingMillis = 20_000;
+
+	/**
+	 * Asks every client whether it is there, and closes those that have said nothing for three rounds (#3592). A laptop
+	 * that is shut or loses its Wi-Fi sends no goodbye, and its place would stay taken until the computer's network code
+	 * gives up, which can take many minutes. A browser answers a ping by itself, in a background tab too.
+	 */
+	private void closeSilent() {
+		long now = System.nanoTime();
+		for (WebSocketSession session : sockets) {
+			if (now - (Long) session.getAttributes().get(HEARD) > 3 * pingMillis * 1_000_000L) {
+				// the place first: closing waits for a client that isn't there
+				free(session);
+				Thread.ofVirtual().name("close-silent").start(() -> close(session, CloseStatus.SESSION_NOT_RELIABLE));
+			} else if (session.getAttributes().get(OUT) instanceof Outbox out) {
+				out.ping();
+			}
+		}
+	}
+
+	@Override
+	protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+		heard(session);
+	}
+
+	private static void heard(WebSocketSession session) {
+		session.getAttributes().put(HEARD, System.nanoTime());
+	}
+
+	/** Gives back the socket's place, if it still has one. */
+	private void free(WebSocketSession session) {
+		sockets.remove(session);
+		if (session.getAttributes().get(PLACE) instanceof OpenEditors.Place place) {
+			place.free();
+		}
 	}
 
 	/**
@@ -211,10 +302,28 @@ public class EditingHandler extends TextWebSocketHandler {
 	private void renewLinkEnd(String networkId, Outbox out) {
 		try {
 			authorizer.sharedWith(callerOf(out.session()), networkId)
-					.ifPresent(grant -> out.session().getAttributes().put(LINK_ENDS, grant.ends()));
+					.ifPresent(grant -> keepEnd(out.session(), grant));
 		} catch (RuntimeException e) {
 			// the old time stays, so the next round looks again
 		}
+	}
+
+	/** Keeps when this way in ends; a membership has no end. */
+	private static void keepEnd(WebSocketSession session, LinkGrants.Grant grant) {
+		if (grant.ends() == null) {
+			session.getAttributes().remove(LINK_ENDS);
+		} else {
+			session.getAttributes().put(LINK_ENDS, grant.ends());
+		}
+	}
+
+	/**
+	 * Whether the owner gave this socket's caller another role than it was told. Switching editing off for everybody else
+	 * (#3888) is no such change: the roles stay, and {@link #editingSwitched} tells the sockets.
+	 */
+	private boolean hasAnotherRole(String networkId, Outbox out) {
+		Object told = out.session().getAttributes().get(GIVEN_ROLE);
+		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.given() != told).isPresent();
 	}
 
 	/**
@@ -229,15 +338,23 @@ public class EditingHandler extends TextWebSocketHandler {
 		rooms.keySet().forEach(this::accessChanged);
 	}
 
-	/** @return true if the client was disconnected */
+	/**
+	 * Also disconnects an editor whose role changed: it connects again, and is told the new one.
+	 *
+	 * @return true if the client was disconnected
+	 */
 	private boolean disconnectWithoutAccess(String networkId, Outbox out) {
 		Caller caller = callerOf(out.session());
 		CloseStatus why;
 		try {
 			if (authorizer.may(caller, networkId, Need.READ, null)) {
-				return false;
+				if (!hasAnotherRole(networkId, out)) {
+					return false;
+				}
+				why = new CloseStatus(TRY_AGAIN_LATER, "your role on this network changed");
+			} else {
+				why = noAccess(caller);
 			}
-			why = noAccess(caller);
 		} catch (RuntimeException e) {
 			// not known: nobody looks again, so it may not stay. The client reconnects, and is checked then. The others
 			// in the room must be checked all the same
@@ -260,15 +377,26 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-		// at most so many open connections per client (#1263); counted until the connection closes
+		// at most so many open editors per person and per address (#1263, #3592); counted until the connection closes
 		String client = clientOf(session);
 		session.getAttributes().put(CLIENT, client);
-		int open = connections.computeIfAbsent(client, c -> new AtomicInteger()).incrementAndGet();
-		if (open > limits.connectionsPerClient()) {
-			session.close(CloseStatus.POLICY_VIOLATION.withReason("too many connections from this address (the limit is "
-					+ limits.connectionsPerClient() + ")"));
+		String person = OpenEditors.personOf(callerOf(session));
+		if (person != null) {
+			session.getAttributes().put(PERSON, person);
+		}
+		OpenEditors.Answer answer = openEditors.open(person, client);
+		if (answer.place() == null) {
+			session.close(switch (answer.refusal()) {
+			case PERSON -> new CloseStatus(TOO_MANY_OF_YOURS, "you have too many editors open (the limit is " + limits.connectionsPerClient() + ")");
+			case ADDRESS -> new CloseStatus(TOO_MANY_HERE, "too many editors are open from this address (the limit is "
+					+ limits.connectionsPerAddress() + ")");
+			case SERVER -> new CloseStatus(SERVER_FULL, "too many editors are open on this server (the limit is " + limits.connections() + ")");
+			});
 			return;
 		}
+		session.getAttributes().put(PLACE, answer.place());
+		heard(session);
+		sockets.add(session);
 		URI uri = session.getUri();
 		String networkId = uri == null ? null : lastSegment(uri.getPath());
 		// from here on, someone whom a share link let in is that link's holder
@@ -286,14 +414,15 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
-		long since;
+		long asked;
 		try {
 			String given = query.getFirst("since");
-			since = given == null ? 0 : Long.parseLong(given);
+			asked = given == null ? 0 : Long.parseLong(given);
 		} catch (NumberFormatException e) {
 			session.close(new CloseStatus(BAD_REQUEST, "since must be a version number"));
 			return;
 		}
+		long since = asked;
 		String author = query.getFirst(AUTHOR);
 		// with sign-in on the author is the server's to say, and what the client sent is ignored
 		if (!authorizer.enabled() && ReservedAuthors.isReserved(author)) {
@@ -325,8 +454,10 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		// replay and join on the network's executor, between two ops: no op is missed or sent twice
-		long from = since;
 		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
+			// past edits are for people who may edit (#3885): anyone else who comes back gets the network as it is now, or
+			// nothing if they missed nothing
+			long from = since > 0 && (since == version || authorizer.may(caller, networkId, Need.HISTORY, null)) ? since : 0;
 			if (from == 0) {
 				// a client starting from scratch gets the state, not every op since the start
 				// it may be bigger than the outbound limit on its own, so it is not counted
@@ -350,17 +481,30 @@ public class EditingHandler extends TextWebSocketHandler {
 				leave(networkId, out);
 				return;
 			}
-			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version);
+			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version)
+					.put("maxMessage", maxMessageSize) // so that the page never sends a larger one (#3670)
+					.put(LOGGED, true); // so that the page doesn't wait for an answer from an older server (#3809)
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
+			}
+			if (service.isOnlyOwnerEdits(networkId) && authorizer.sharedWith(caller, networkId).map(LinkGrants.Grant::isHeldBack).orElse(true)) {
+				ready.put("onlyOwnerEdits", true);
 			}
 			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
 				ready.put("guest", true);
 			}
 			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
-				session.getAttributes().put(LINK_ENDS, grant.ends());
-				ready.put("shared", new JSONObject().put("role", grant.role().wire()).put("by", grant.by()));
+				keepEnd(session, grant);
+				session.getAttributes().put(GIVEN_ROLE, grant.given());
+				JSONObject shared = new JSONObject().put("role", grant.role().wire()).put("member", grant.member());
+				if (caller.kind() == Caller.Kind.USER) { // a link may be passed on to anyone, the owner's name may not (#3434)
+					shared.put("by", grant.by().displayName()).put("byProviders", grant.by().providers());
+				}
+				ready.put("shared", shared);
 			});
+			if (authorizer.opensAsLegacy(networkId)) {
+				ready.put("legacy", true);
+			}
 			authorizer.linkEnds(networkId).ifPresent(end -> ready.put("linkEnds", end.toString()));
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
@@ -377,10 +521,7 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-		Object client = session.getAttributes().get(CLIENT);
-		if (client != null) {
-			connections.computeIfPresent((String) client, (c, n) -> n.decrementAndGet() <= 0 ? null : n);
-		}
+		free(session);
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		Object networkId = session.getAttributes().get(NETWORK);
 		signedIn.remove(session);
@@ -399,46 +540,91 @@ public class EditingHandler extends TextWebSocketHandler {
 		});
 	}
 
+	/**
+	 * The largest message a client may send, in characters: room for a batch or a node with a long description. A larger
+	 * one closes the connection with code 1009.
+	 */
+	@Value("${unbbayes.web.ws-max-message-size:1048576}")
+	private int maxMessageSize = 1 << 20;
+
+	/** Long messages come in pieces, so that no connection has to keep room for the longest (#3592). */
+	@Override
+	public boolean supportsPartialMessages() {
+		return true;
+	}
+
+	/**
+	 * Puts the pieces of a message together. A session's messages come one at a time, so its pieces need no lock.
+	 *
+	 * @return the whole message, or null while more is to come or once it is too long
+	 */
+	private String whole(WebSocketSession session, TextMessage piece) {
+		StringBuilder before = (StringBuilder) session.getAttributes().get(PIECES);
+		if ((before == null ? 0 : before.length()) + piece.getPayload().length() > maxMessageSize) {
+			session.getAttributes().remove(PIECES);
+			close(session, CloseStatus.TOO_BIG_TO_PROCESS.withReason("a message may have " + maxMessageSize + " characters"));
+			return null;
+		}
+		if (before == null && piece.isLast()) {
+			return piece.getPayload();
+		}
+		if (before == null) {
+			before = new StringBuilder();
+			session.getAttributes().put(PIECES, before);
+		}
+		before.append(piece.getPayload());
+		if (!piece.isLast()) {
+			return null;
+		}
+		session.getAttributes().remove(PIECES);
+		return before.toString();
+	}
+
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		heard(session);
+		String text = whole(session, message);
+		if (text == null) {
+			return;
+		}
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		if (out == null || SignedInSockets.ended(session)) {
 			return;
 		}
 		JSONObject json;
 		try {
-			json = new JSONObject(message.getPayload());
+			json = new JSONObject(text);
 		} catch (JSONException e) {
 			send(out, error("invalid_message", "the message is not a JSON object"));
 			return;
 		}
-		if (!"op".equals(json.optString("type"))) {
+		boolean question = LOGGED.equals(json.optString("type"));
+		if (!question && !"op".equals(json.optString("type"))) {
 			send(out, error("invalid_message", "unknown message type: " + json.optString("type", null)));
 			return;
 		}
 		String networkId = (String) session.getAttributes().get(NETWORK);
 		String author = (String) session.getAttributes().get(AUTHOR);
-		// at most so many edits per second (#1263): answer busy, with when to retry. An account has a rate of its own,
-		// wherever it is; a guest has one, and shares their address's (#1348)
-		Caller caller = callerOf(session);
-		boolean user = caller.kind() == Caller.Kind.USER;
-		long guestWait = caller.kind() == Caller.Kind.GUEST ? guestEdits.tryAcquire(caller.principalId()) : 0;
-		long wait = guestWait > 0 ? guestWait
-				: edits.tryAcquire(user ? "user:" + caller.principalId() : (String) session.getAttributes().get(CLIENT));
-		if (wait > 0) {
-			String from = user ? "this account" : guestWait > 0 ? "this browser" : "this address";
-			int perSecond = guestWait > 0 ? accounts.guest().editsPerSecond() : limits.editsPerSecond();
+		// at most so many edits per second (#1263): answer busy, with when to retry
+		EditRates.TooFast tooFast = rates.take(callerOf(session).kind(), (String) session.getAttributes().get(PERSON),
+				(String) session.getAttributes().get(CLIENT));
+		if (tooFast != null) {
+			long wait = tooFast.waitMillis();
 			String id = json.optString("clientOpId", null);
 			send(out, new JSONObject().put("type", "busy").put("status", "busy").put("clientOpId",
 					id == null ? JSONObject.NULL : id).put("retryAfterMs", wait).put("error", new JSONObject()
 							.put("code", NetworkService.RATE_LIMITED)
-							.put("message", "too many edits from " + from + " (the limit is " + perSecond + " a second)")
+							.put("message", "too many edits from " + tooFast.from() + " (the limit is " + tooFast.perSecond() + " a second)")
 							.put("hint", "Send the op again in " + wait + " ms.")));
 			return;
 		}
 		@SuppressWarnings("unchecked")
 		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
 		String clientOpId = json.optString("clientOpId", null);
+		if (question) {
+			tellWhichAreLogged(session, networkId, clientOpId, json.optJSONArray("ids"), out);
+			return;
+		}
 		if (json.has("args") && !json.isNull("args") && json.optJSONObject("args") == null) {
 			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
 					clientOpId == null ? JSONObject.NULL : clientOpId).put("error", new JSONObject()
@@ -448,22 +634,42 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
-		if (!authorized(session, networkId, op, json.optString("ownerToken", null), out)) {
+		if (!authorized(session, networkId, op, service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()),
+				json.optString("ownerToken", null), out)) {
 			return;
 		}
 		if (clientOpId != null) {
 			pending.add(clientOpId);
 		}
-		service.submit(networkId, op).whenComplete((result, failure) -> {
+		service.submitFromEditor(networkId, op).whenComplete((result, failure) -> {
 			if (clientOpId != null) {
 				pending.remove(clientOpId);
 			}
-			if (result != null) {
-				JSONObject reply = result.toJSON();
-				reply.put("type", result.status().name().toLowerCase());
-				send(out, reply);
-			}
+			answer(out, result);
 		});
+	}
+
+	private static void answer(Outbox out, OpResult result) {
+		if (result != null) {
+			send(out, result.toJSON().put("type", result.status().name().toLowerCase()));
+		}
+	}
+
+	/**
+	 * Answers which of these edits the network has (#3809). The browser kept them when its page was left before their answer
+	 * came. Whoever may look at the network may ask: the answer says nothing about an edit but that its id is known.
+	 */
+	private void tellWhichAreLogged(WebSocketSession session, String networkId, String clientOpId, JSONArray ids, Outbox out) {
+		if (clientOpId == null || ids == null) {
+			send(out, error("invalid_message", "a question needs its clientOpId and the ids it asks for"));
+			return;
+		}
+		if (!authorized(session, networkId, new Op(null, clientOpId, 0, LOGGED, null), Need.READ, null, out)) {
+			return;
+		}
+		List<String> asked = IntStream.range(0, ids.length()).mapToObj(ids::opt).filter(String.class::isInstance)
+				.map(String.class::cast).toList();
+		service.whichAreLogged(networkId, clientOpId, asked).thenAccept(result -> answer(out, result));
 	}
 
 	/**
@@ -471,11 +677,10 @@ public class EditingHandler extends TextWebSocketHandler {
 	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection. With sign-in on,
 	 * nobody may replace a network with a new one, its owner included.
 	 */
-	private boolean authorized(WebSocketSession session, String networkId, Op op, String token, Outbox out) {
+	private boolean authorized(WebSocketSession session, String networkId, Op op, Need need, String token, Outbox out) {
 		Caller caller = callerOf(session);
 		try {
-			authorizer.require(caller, networkId,
-					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), token);
+			authorizer.require(caller, networkId, need, token);
 			String making = authorizer.enabled() ? NetworkService.actionIn(NetworkService.NOT_ON_A_NETWORK, op) : null;
 			if (making != null) {
 				throw new LimitExceededException(NetworkService.NOT_ALLOWED, making + " is not an action on a network",

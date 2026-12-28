@@ -36,6 +36,20 @@ public interface IEvaluation extends ILongTaskProgressObservable {
 		return Collections.emptyList();
 	}
 
+	/**
+	 * Returns the target states that can't happen: their probability is 0, given the conditions if
+	 * there are any. Their rows and columns of the confusion matrices are zeros, and every PCC is the
+	 * mean over the other states (#3803). Only valid after an evaluation.
+	 * @return the names of those states; empty if every state can happen (the default).
+	 */
+	public default List<String> getImpossibleTargetStates() {
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Returns the probability of correct classification (PCC) of the whole evidence set: the mean of
+	 * the confusion matrix's diagonal over the target states that can happen, each with the same weight.
+	 */
 	public float getEvidenceSetPCC() throws EvaluationException;
 	
 	public List<EvidenceEvaluation> getEvidenceEvaluationList();

@@ -25,7 +25,7 @@ final class NormalDistribution implements NumericDistribution {
 		}
 		if (!(sd > 0) || Double.isInfinite(sd)) {
 			throw new NumericModelException("The standard deviation of a normal distribution must be above 0, not "
-					+ Numbers.text(sd) + ".");
+					+ Numbers.text(sd) + ".", -1, sd <= 0 ? NumericModelException.Reason.DEVIATION : null, sd);
 		}
 		this.mean = mean;
 		this.sd = sd;
@@ -37,7 +37,7 @@ final class NormalDistribution implements NumericDistribution {
 		if (mass < LEAST_MASS) {
 			throw new NumericModelException("normal(mean: " + Numbers.text(mean) + ", sd: " + Numbers.text(sd)
 					+ ") has almost no probability from " + Numbers.text(low) + " to " + Numbers.text(high)
-					+ ", so it can't be truncated to that.");
+					+ ", so it can't be truncated to that.", -1, NumericModelException.Reason.FAR_AWAY, low, high);
 		}
 	}
 
@@ -62,9 +62,21 @@ final class NormalDistribution implements NumericDistribution {
 	}
 
 	@Override
+	public double logProbability(double from, double to) {
+		double probability = probability(from, to);
+		return probability > LEAST_MASS ? Math.log(probability)
+				: StandardNormal.logBetween(Math.max(zLow, (from - mean) / sd), Math.min(zHigh, (to - mean) / sd)) - Math.log(mass);
+	}
+
+	@Override
 	public double logDensity(double x) {
 		return x < low || x > high ? Double.NEGATIVE_INFINITY
 				: StandardNormal.logDensity((x - mean) / sd) - Math.log(sd) - Math.log(mass);
+	}
+
+	@Override
+	public double peakDensity() {
+		return density(Math.min(high, Math.max(low, mean)));
 	}
 
 	@Override
@@ -83,6 +95,14 @@ final class NormalDistribution implements NumericDistribution {
 	@Override
 	public double mean() {
 		return Double.isInfinite(low) && Double.isInfinite(high) ? mean : mean + sd * StandardNormal.meanBetween(zLow, zHigh);
+	}
+
+	@Override
+	public double meanBetween(double from, double to) {
+		Families.checkLimits(this, from, to);
+		double a = Math.max(zLow, (from - mean) / sd);
+		double b = Math.min(zHigh, (to - mean) / sd);
+		return Math.min(high, Math.max(low, mean + sd * StandardNormal.meanBetween(a, b)));
 	}
 
 	@Override

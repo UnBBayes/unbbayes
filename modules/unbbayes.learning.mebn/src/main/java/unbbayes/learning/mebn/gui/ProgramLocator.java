@@ -75,7 +75,8 @@ public class ProgramLocator {
 
 	/**
 	 * How a program is written in a line for the terminal (#3252): its name alone when that finds it on the PATH, else its full path. This is the
-	 * PATH of UnBBayes, which can be shorter than the terminal's: then the line is longer than it needs to be, and works too.
+	 * PATH of UnBBayes, which can be shorter than the terminal's: then the line is longer than it needs to be, and works too. On Windows a path in
+	 * quotes gets the {@code &} that PowerShell, its usual terminal, needs to run it.
 	 */
 	String inTerminal(File program, File home) {
 		String name = program.getName(), plain = windows && name.toLowerCase(Locale.ROOT).endsWith(".exe") ? name.substring(0, name.length() - 4) : name;
@@ -89,7 +90,7 @@ public class ProgramLocator {
 			}
 		}
 		String full = program.getAbsolutePath(), inHome = home.getAbsolutePath() + File.separator;
-		return !windows && full.startsWith(inHome) ? "~/" + quoted(full.substring(inHome.length())) : quoted(full); // in quotes, ~ isn't the home folder
+		return !windows && full.startsWith(inHome) ? "~/" + quoted(full.substring(inHome.length())) : (windows && !quoted(full).equals(full) ? "& " : "") + quoted(full); // in quotes, ~ isn't the home folder
 	}
 
 	private String quoted(String path) {

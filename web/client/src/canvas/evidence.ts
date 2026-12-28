@@ -3,7 +3,9 @@
 
 import { createContext } from 'react';
 
+import type { Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
+import { utilityText, type Bar } from './graph';
 
 export interface EvidenceHandler {
   /**
@@ -13,9 +15,30 @@ export interface EvidenceHandler {
   onState: (node: string, state: string, ruleOut?: boolean) => void;
   /** Opens the soft evidence dialog for a node (#906). */
   onSoft?: (node: string) => void;
+  /** Set for somebody who may only view the network: a click on a state says so, beside it (#1349). */
+  explain?: Explain;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
-  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption'>;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption' | 'notChosenOption' | 'impossibleOption' | 'impossibleOptionOf' | 'missingUtilities' | 'missingUtilityOf' | 'noBestOption'>;
 }
 
 export const EvidenceContext = createContext<EvidenceHandler | null>(null);
+
+/** What an option without an expected utility shows instead, why, and what a screen reader says if that is more; null for one that has it (#3490, #3521). */
+export function noUtility(bar: Bar, node: string, messages: EvidenceHandler['messages']): { text: string; why: string; label?: string } | null {
+  if (bar.chosen !== undefined) {
+    return { text: '–', why: messages.notChosenOption(node, bar.chosen) };
+  }
+  if (bar.missing) {
+    const why = messages.missingUtilities(node, bar.missing);
+    return { text: '?', why, label: `${messages.missingUtilityOf(node, bar.state)} ${why}` };
+  }
+  return bar.impossible ? { text: messages.impossibleOption, why: messages.impossibleOptionOf(node, bar.state) } : null;
+}
+
+/** The expected utility in words, and why no option is the best; null unless the evidence depends on the decision (#3528). */
+export function whatIfText(bar: Bar, node: string, messages: EvidenceHandler['messages']): string | null {
+  return bar.whatIf && bar.utility !== undefined
+    ? `${messages.expectedUtilityOf(node, bar.state, utilityText(bar.utility))}. ${messages.noBestOption(node, bar.whatIf)}`
+    : null;
+}

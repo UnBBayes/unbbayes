@@ -333,10 +333,7 @@ public class EntityEditionPane extends JPanel{
 
 							}
 							catch (TypeException typeException){
-								JOptionPane.showMessageDialog(null, 
-										resource.getString("nameDuplicated"), 
-										resource.getString("nameError"), 
-										JOptionPane.ERROR_MESSAGE);
+								NameRule.showTaken(null, resource);
 								txtName.selectAll();
 							}
 						}  else {

@@ -30,6 +30,8 @@ export interface GuestAllowance {
 /** GET /api/account. A visitor who is not signed in gets `signedIn: false`, the providers and a guest's limits. */
 export interface Account {
   signedIn: boolean;
+  /** Tells one account from another, and nothing else (#3075). */
+  id?: string;
   displayName?: string;
   /** The provider this browser signed in with. */
   provider?: string;
@@ -52,10 +54,16 @@ export class AccountError extends Error {
 }
 
 /** One call of the editor's own account API; a refusal is an {@link AccountError}. */
-export async function call(fetcher: typeof fetch, method: string, path: string, body?: unknown): Promise<Response> {
+export async function call(
+  fetcher: typeof fetch,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   const response = await fetcher(path, {
     method,
-    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: { ...headers, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
@@ -83,6 +91,22 @@ export async function signOut(fetcher: typeof fetch): Promise<void> {
 
 export async function signOutEverywhere(fetcher: typeof fetch): Promise<void> {
   await call(fetcher, 'POST', '/api/account/sign-out-everywhere');
+}
+
+/** What goes with the account (#3824): its networks, the names of the shared ones (null if it has none), and whether some are deleted already. */
+export interface Deletion {
+  networks: number;
+  shared: (string | null)[];
+  deletedBefore: boolean;
+}
+
+export async function fetchDeletion(fetcher: typeof fetch): Promise<Deletion> {
+  return (await (await call(fetcher, 'GET', '/api/account/deletion')).json()) as Deletion;
+}
+
+/** Deletes the account for good and signs it out everywhere. The server asks for a recent sign-in. */
+export async function deleteAccount(fetcher: typeof fetch): Promise<void> {
+  await call(fetcher, 'DELETE', '/api/account');
 }
 
 /** The linked providers that still open the account: one the server no longer has does not (the server's own rule). */
@@ -115,8 +139,11 @@ export function readOutcome(url: string): { outcome: Outcome | null; url: string
   return { outcome: kind && { kind, provider }, url: at.toString() };
 }
 
-/** This page as the server's return path: the path and the open network, the only parameter the server takes back. */
+/**
+ * This page as the server's return path: the path and the open network, the only parameter the server takes back. From a share
+ * link that did not open it is the start page, since the way back would not have the link's token.
+ */
 export function returnTo(at: { pathname: string; search: string } = location): string {
   const network = new URLSearchParams(at.search).get('network');
-  return at.pathname + (network ? `?network=${encodeURIComponent(network)}` : '');
+  return (at.pathname.startsWith('/n/') ? START_PAGE : at.pathname) + (network ? `?network=${encodeURIComponent(network)}` : '');
 }

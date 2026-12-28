@@ -380,6 +380,9 @@ public class ObjectEntityContainer {
 	
 	// Using Tree Implementation
 	public DefaultTreeModel getEntityTreeModel() {
+		if (entityTreeModel == null && getRootObjectEntity() != null) {
+			refreshTreeModel(); // PR-OWL 2's container takes the entities over from another one, and that made no tree
+		}
 		return this.entityTreeModel;
 	}
 	

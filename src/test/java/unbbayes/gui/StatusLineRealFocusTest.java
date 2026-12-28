@@ -155,4 +155,35 @@ public class StatusLineRealFocusTest {
 		assertFalse("and doesn't open it again", on(this::isOpen));
 		assertTrue("the number has the focus", on(() -> line.getWarningCount().isFocusOwner()));
 	}
+
+	@Test
+	public void theKeyboardReachesTheActionAndTheFocusComesBack() throws Exception {
+		for (int key : new int[] {KeyEvent.VK_ENTER, KeyEvent.VK_SPACE}) {
+			boolean[] undone = new boolean[1];
+			on(() -> {
+				line.setText("Nodes arranged.", "Undo", () -> undone[0] = true);
+				return null;
+			});
+			type(KeyEvent.VK_TAB);
+			waitFor("Tab reaches the action", () -> line.getAction().isFocusOwner());
+			type(key);
+			waitFor("the key runs it", () -> undone[0]);
+			waitFor("the focus is back", () -> before.isFocusOwner());
+		}
+	}
+
+	@Test
+	public void aNewTextGivesTheFocusOfTheActionBack() throws Exception {
+		on(() -> {
+			line.setText("Nodes arranged.", "Undo", () -> { });
+			return null;
+		});
+		type(KeyEvent.VK_TAB);
+		waitFor("Tab reaches the action", () -> line.getAction().isFocusOwner());
+		on(() -> {
+			line.setText("Saved.");
+			return null;
+		});
+		waitFor("the focus is back", () -> before.isFocusOwner());
+	}
 }
