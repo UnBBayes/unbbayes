@@ -312,7 +312,7 @@ O MEBN 1.24.0 e os seguintes podem dar a um nó acima desse limite uma **cadeia*
 a mesma resposta:
 
 - **Condições sobre uma variável**, como em `if any y have (...) [...] else if any y have (...) [...]`.
-- **Condições sobre variáveis diferentes, a partir do MEBN 1.26.0**, como em
+- **Condições sobre variáveis diferentes, a partir do MEBN 1.27.0**, como em
   `if any y have (...) [...] else if any z have (...) [...]`, também uma dentro da outra.
 - **Ainda não é possível:** uma condição que compara pais sobre variáveis diferentes, como `A(y)` e `B(z)` em
   `if any y.z have ( A = Yes & B = Yes )`. A cadeia teria de ler pares de entidades.

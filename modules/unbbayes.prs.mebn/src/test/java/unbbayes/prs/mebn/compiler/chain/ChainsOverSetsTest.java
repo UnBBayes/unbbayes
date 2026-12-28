@@ -66,7 +66,6 @@ public class ChainsOverSetsTest {
 			input.setInputInstanceOf(of);
 			input.getResidentNodePointer().addOrdinaryVariable(variables.get(own), 0);
 			input.getResidentNodePointer().addOrdinaryVariable(variables.get("pln"), 1);
-			input.updateResidentNodePointer();
 			twice.addParent(input);
 		}
 	}

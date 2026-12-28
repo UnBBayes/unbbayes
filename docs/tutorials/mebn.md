@@ -299,7 +299,7 @@ MEBN 1.24.0 and later can give a node over that budget a **chain** of small tabl
 answer:
 
 - **Conditions over one variable**, as in `if any y have (...) [...] else if any y have (...) [...]`.
-- **Conditions over different variables, from MEBN 1.26.0 on**, as in `if any y have (...) [...] else if any z have (...) [...]`,
+- **Conditions over different variables, from MEBN 1.27.0 on**, as in `if any y have (...) [...] else if any z have (...) [...]`,
   also one inside the other.
 - **Not possible yet:** one condition that compares parents over different variables, such as `A(y)` and `B(z)` in
   `if any y.z have ( A = Yes & B = Yes )`. A chain would have to read pairs of entities.
