@@ -102,7 +102,7 @@ public class SessionWorkspace implements Workspace {
 		for (String name : evidence == null ? Collections.<String>emptySet() : evidence.keySet()) {
 			Node node = network.getNode(name);
 			NumericPart part = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
-			if (part != null) {
+			if (part != null && part.getType() != null) { // a node with states can have a formula too, and no type
 				ret.putOpt(name, part.getType().getUnit());
 			}
 		}
