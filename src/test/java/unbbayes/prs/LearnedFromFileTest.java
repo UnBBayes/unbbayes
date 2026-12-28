@@ -171,7 +171,9 @@ public class LearnedFromFileTest {
 	/** The junction tree as a network: its tables are made of the same numbers. */
 	@Test
 	public void theJunctionTreeAsANetworkKeepsTheNote() throws Exception {
-		net.addNode(node("A"));
+		ProbabilisticNode a = node("A");
+		a.getProbabilityFunction().setValues(new float[] { 0.5f, 0.5f });
+		net.addNode(a);
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
 		algorithm.run();
 		assertNull("no note, none in the copy", LearnedFromFile.textOf(algorithm.getTranslatedFormat()));

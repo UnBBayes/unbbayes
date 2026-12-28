@@ -232,6 +232,24 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     //by young end
     }
 
+    /**
+     * Some algorithms leave only zeros when they have no answer for the evidence, as likelihood weighting does when no sample
+     * agrees with it (#4153). Zeros aren't probabilities, so nobody should show them as numbers.
+     * @return true if this is a chance node with states whose probabilities are all 0; false for any other node, and before
+     *         there are probabilities
+     */
+    public boolean isWithoutAnswer() {
+    	if (marginalList == null || marginalList.length == 0 || getType() != Node.PROBABILISTIC_NODE_TYPE) {
+    		return false;
+    	}
+    	for (float value : marginalList) {
+    		if (value != 0f) {
+    			return false;
+    		}
+    	}
+    	return true;
+    }
+
     public void setMarginalAt(int index, float value) {
     	if (marginalList == null) {
     		initMarginalList();

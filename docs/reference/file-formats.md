@@ -100,10 +100,17 @@ explanation fields), and `potential` blocks (`data`, `normal`).
 
 The note *learned from a file* is the attribute `UnBBayes_LearnedFromFile` of the `net` block, with a JSON text in ASCII.
 
+**Tables of counts** (Dirichlet parameters) are the ones that the network attribute `UnBBayes_Count_Tables` names, for example
+in [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net). From UnBBayes 5.0, `NetIO` divides
+each column by its sum when it opens the file, and a column of zeros becomes an even split. So the editor shows probabilities.
+
+- **Saving writes the counts again**, with the attribute, also after the network was compiled.
+- **A table that you changed is saved with its probabilities.** Its node leaves the attribute.
+
+Before UnBBayes 5.0, the editor shows the counts themselves until the network is compiled, and saving leaves the attribute out.
+
 **Text mode** reads `.net` with [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java),
-a `NetIO` that also reads tables of counts (Dirichlet parameters) listed in the network attribute
-`UnBBayes_Count_Tables`, for example in
-[`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net).
+a `NetIO` that keeps every table as counts if the file has no such attribute.
 
 ## NET compressed with GZIP
 
@@ -175,8 +182,6 @@ and node sets.
   enter it.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.
-- **Tables are normalized when saving.** A column that doesn't add up to 1 is written divided by its sum: the
-  entries `4.0` of `TouchdownExtra` in `examples/bn/net/Football.net` become 1.
 - **Continuous nodes cannot be saved.**
 
 ## libDAI factor graph

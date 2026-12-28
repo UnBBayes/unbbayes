@@ -102,9 +102,18 @@ blocos `potential` (`data`, `normal`).
 
 A anotação *aprendida de um arquivo* é o atributo `UnBBayes_LearnedFromFile` do bloco `net`, com um texto JSON em ASCII.
 
+**As tabelas de contagens** (parâmetros de Dirichlet) são as que o atributo `UnBBayes_Count_Tables` da rede cita, por exemplo
+em [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net). Desde o UnBBayes 5.0, o `NetIO` divide
+cada coluna pela sua soma ao abrir o arquivo, e uma coluna de zeros passa a ter probabilidades iguais. Assim, o editor mostra
+probabilidades.
+
+- **Ao salvar, as contagens são gravadas de novo**, com o atributo, mesmo depois de compilar a rede.
+- **Uma tabela que você mudou é salva com as suas probabilidades.** O nó dela sai do atributo.
+
+Antes do UnBBayes 5.0, o editor mostra as próprias contagens até a rede ser compilada, e o arquivo salvo fica sem o atributo.
+
 **O modo texto** lê `.net` com [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java), um
-`NetIO` que também lê tabelas de contagens (parâmetros de Dirichlet) listadas no atributo `UnBBayes_Count_Tables` da
-rede, por exemplo em [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net).
+`NetIO` que guarda todas as tabelas como contagens se o arquivo não tem esse atributo.
 
 ## NET compactado com GZIP
 
@@ -171,8 +180,6 @@ As linhas de um nó podem estar em qualquer ordem. Um nó feito a partir de um m
   inserem.
 - **Ao salvar, os nomes têm de ser identificadores do Netica**: letras, dígitos e `_`. Os outros caracteres são
   trocados, e `Chest-clinic` vira `Chest_clinic`.
-- **As tabelas são normalizadas ao salvar.** Uma coluna que não soma 1 é dividida pela sua soma: os valores `4.0` de
-  `TouchdownExtra`, em `examples/bn/net/Football.net`, viram 1.
 - **Os nós contínuos não podem ser salvos.**
 
 ## Grafo de fatores do libDAI

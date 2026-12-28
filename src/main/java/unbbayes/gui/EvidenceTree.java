@@ -47,6 +47,7 @@ import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.ArrayMap;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * @author Mário Henrique Paes Vieira
@@ -95,7 +96,7 @@ public class EvidenceTree extends JTree {
 	/** The options that the findings behind the numbers rule out (#3490); see {@link #setFindingsShown}. */
 	private transient Map<DecisionNode, Set<Integer>> impossibleOptions = Collections.emptyMap();
 
-	/** What a row shows when the decision has no expected utilities yet (#3528). */
+	/** What a row shows when the decision has no expected utilities yet (#3528), or a chance node has no answer (#4153). */
 	static final String NOT_KNOWN = "?";
 
 	/** The decisions without expected utilities, each with the reason, in the order in which they are made */
@@ -134,6 +135,8 @@ public class EvidenceTree extends JTree {
 
 //	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder(); 
 	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new ConditionalLikelihoodEvidenceDialogBuilder(); 
+	/** The dialog for an algorithm that takes new probabilities, see {@link #getLikelihoodEvidenceDialogBuilder()} */
+	private ILikelihoodEvidenceDialogBuilder newProbabilitiesDialogBuilder = new SoftEvidenceDialogBuilder();
 	
 		
 	public EvidenceTree(SingleEntityNetwork sen, final NetworkWindow netWindow) {
@@ -692,10 +695,13 @@ public class EvidenceTree extends JTree {
 	}
 
 	/**
-	 * @return a sentence for the status line about options without an expected utility: what to do if a decision has none yet (#3528),
-	 *         otherwise which options the findings rule out (#3490); null if there are no such options
+	 * @return a sentence for the status line about what has no number: that there is no answer for the evidence (#4153); what to do if
+	 *         a decision has no expected utilities yet (#3528); or which options the findings rule out (#3490). Null if there is none
 	 */
 	public String getImpossibleOptionsText() {
+		if (net.getNodes().stream().anyMatch(EvidenceTree::isWithoutAnswer)) {
+			return resource.getString("noAnswerStatus");
+		}
 		if (!missingUtilities.isEmpty()) {
 			return missingText(missingUtilities.keySet().iterator().next());
 		}
@@ -723,7 +729,11 @@ public class EvidenceTree extends JTree {
 		if (choices.containsKey(node) && choices.get(node) != state) {
 			return NOT_CHOSEN;
 		}
-		return missingUtilities.containsKey(node) ? NOT_KNOWN : null;
+		return missingUtilities.containsKey(node) || isWithoutAnswer(node) ? NOT_KNOWN : null;
+	}
+
+	private static boolean isWithoutAnswer(Node node) {
+		return node instanceof TreeVariable && ((TreeVariable) node).isWithoutAnswer();
 	}
 
 	private String missingText(DecisionNode decision) {
@@ -732,6 +742,9 @@ public class EvidenceTree extends JTree {
 
 	/** @return why a row shows {@link #withoutNumber} */
 	String noNumberTooltip(Node node, int state) {
+		if (isWithoutAnswer(node)) {
+			return MessageFormat.format(resource.getString("noAnswerTooltip"), node.getLabel());
+		}
 		if (NOT_KNOWN.equals(withoutNumber(node, state))) {
 			return missingText((DecisionNode) node);
 		}
@@ -1086,20 +1099,29 @@ public class EvidenceTree extends JTree {
 
 	/**
 	 * This object is used by {@link #showLikelihood(DefaultMutableTreeNode)} in order to display a dialogue
-	 * to a user in order to insert likelihood evidence.
+	 * to a user in order to insert likelihood evidence. It is used while the algorithm takes the numbers that this dialog asks for:
+	 * new probabilities for a {@link SoftEvidenceDialogBuilder}, and likelihoods for any other. So it can't choose what the numbers
+	 * mean (#4289).
 	 * @param likelihoodEvidenceDialogBuilder the likelihoodEvidenceDialogBuilder to set
 	 */
 	public void setLikelihoodEvidenceDialogBuilder(
 			ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder) {
-		this.likelihoodEvidenceDialogBuilder = likelihoodEvidenceDialogBuilder;
+		if (likelihoodEvidenceDialogBuilder instanceof SoftEvidenceDialogBuilder) {
+			this.newProbabilitiesDialogBuilder = likelihoodEvidenceDialogBuilder;
+		} else {
+			this.likelihoodEvidenceDialogBuilder = likelihoodEvidenceDialogBuilder;
+		}
 	}
 
 	/**
 	 * This object is used by {@link #showLikelihood(DefaultMutableTreeNode)} in order to display a dialogue
-	 * to a user in order to insert likelihood evidence.
-	 * @return the likelihoodEvidenceDialogBuilder
+	 * to a user in order to insert likelihood evidence. The algorithm that is chosen now decides which one it is, so that both mean
+	 * the same by the numbers (#4289).
+	 * @return the dialog for new probabilities if the algorithm takes those, else the one for likelihoods
 	 */
 	public ILikelihoodEvidenceDialogBuilder getLikelihoodEvidenceDialogBuilder() {
-		return likelihoodEvidenceDialogBuilder;
+		NetworkController controller = netWindow == null ? null : netWindow.getController();
+		IInferenceAlgorithm algorithm = controller == null ? null : controller.getInferenceAlgorithm();
+		return algorithm != null && algorithm.takesNewProbabilities() ? newProbabilitiesDialogBuilder : likelihoodEvidenceDialogBuilder;
 	}
 }

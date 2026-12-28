@@ -38,7 +38,6 @@ import org.semanticweb.owlapi.model.OWLOntologyChangeListener;
 import org.semanticweb.owlapi.model.OWLOntologyStorageException;
 import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.PrefixManager;
-import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.controller.mebn.IMEBNMediator;
@@ -1880,7 +1879,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						ObjectEntityInstance argument = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
 						
 						// for each individual, extract the associated value and create resident node's finding
-						for (OWLNamedIndividual object : reasoner.getObjectPropertyValues(subject.asOWLNamedIndividual(), property).getFlattened()) {
+						for (OWLNamedIndividual object : CheapInstanceRetrieval.values(subject.asOWLNamedIndividual(), property, reasoner)) {
 							try {
 								// generate finding
 								RandomVariableFinding finding = new RandomVariableFinding(
@@ -1985,7 +1984,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					ObjectEntityInstance argument1 = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
 					
 					// for each individual, extract the associated value and create resident node's finding
-					for (OWLNamedIndividual object : reasoner.getObjectPropertyValues(subject.asOWLNamedIndividual(), property).getFlattened()) {
+					for (OWLNamedIndividual object : CheapInstanceRetrieval.values(subject.asOWLNamedIndividual(), property, reasoner)) {
 						try {
 							// generate the set of arguments to be added
 							List<ObjectEntityInstance> arguments = new ArrayList<ObjectEntityInstance>();
@@ -2142,10 +2141,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						
 						// If property is tagged as "subject", then entity is pointing to tuple (so use inverse property to get entity). 
 						// If property is tagged as "object", then tuple is pointing to entity (so use property to get entity directly) 
-						NodeSet<OWLNamedIndividual> entityOWLIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), isSubjectIn?property.asOWLObjectProperty().getInverseProperty():property.asOWLObjectProperty());
+						Set<OWLNamedIndividual> entityOWLIndividuals = CheapInstanceRetrieval.values(tuple.asOWLNamedIndividual(), isSubjectIn?property.asOWLObjectProperty().getInverseProperty():property.asOWLObjectProperty(), reasoner);
 						if (entityOWLIndividuals != null && !entityOWLIndividuals.isEmpty()) {
 							// as previously stated, we assume each tuple represents only 1 finding, so use only the 1st entity
-							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(entityOWLIndividuals.getFlattened().iterator().next()));
+							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(entityOWLIndividuals.iterator().next()));
 							argumentInstancesList.add(entityInstance);
 						} else {
 							// check if this tuple is declaring a negative finding.
@@ -2384,10 +2383,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						
 						// If property is tagged as "subject", then entity is pointing to tuple (so use inverse property to get entity). 
 						// If property is tagged as "object", then tuple is pointing to entity (so use property to get entity directly) 
-						NodeSet<OWLNamedIndividual> entityOWLIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), isSubjectIn?property.asOWLObjectProperty().getInverseProperty():property.asOWLObjectProperty());
+						Set<OWLNamedIndividual> entityOWLIndividuals = CheapInstanceRetrieval.values(tuple.asOWLNamedIndividual(), isSubjectIn?property.asOWLObjectProperty().getInverseProperty():property.asOWLObjectProperty(), reasoner);
 						if (entityOWLIndividuals != null && !entityOWLIndividuals.isEmpty()) {
 							// as previously stated, we assume each tuple represents only 1 finding, so use only the 1st entity
-							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(entityOWLIndividuals.getFlattened().iterator().next()));
+							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(entityOWLIndividuals.iterator().next()));
 							argumentInstancesList.add(entityInstance);
 						}
 						
@@ -2398,7 +2397,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					if (argumentInstancesList.size() == resident.getArgumentList().size()) {
 						
 						// extract the "possible state" related to the tuple, by using mainProperty
-						Set<OWLNamedIndividual> possibleStates = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), mainProperty).getFlattened();
+						Set<OWLNamedIndividual> possibleStates = CheapInstanceRetrieval.values(tuple.asOWLNamedIndividual(), mainProperty, reasoner);
 						
 						String nameOfStateInOntology = null;			// name of the state specified by the tuple OWL individual
 						StateLink possibleStateLink = null;				// corresponding entity in MEBN model
@@ -3658,9 +3657,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								result[i] = dataPropertyValues.iterator().next().getLiteral();
 							}
 						} else {
-							NodeSet<OWLNamedIndividual> owlIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), property.asOWLObjectProperty());
+							Set<OWLNamedIndividual> owlIndividuals = CheapInstanceRetrieval.values(tuple.asOWLNamedIndividual(), property.asOWLObjectProperty(), reasoner);
 							if (owlIndividuals != null && !owlIndividuals.isEmpty()) {
-								result[i] = this.extractName(owlIndividuals.getFlattened().iterator().next());
+								result[i] = this.extractName(owlIndividuals.iterator().next());
 							}
 						}
 					}

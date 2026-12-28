@@ -143,6 +143,19 @@ The list at the left of the table applies a function to the whole table when you
   and 0.1667).
 - **Replace zeros with uniform distribution**.
 
+**Compiling needs columns that add up to 1.** From UnBBayes 5.0, **Compile Bayesian Network** refuses a network with a column
+that doesn't. The message names the column, and offers two ways on:
+
+- **Show the table** selects the node and scrolls to the column, so that you can correct the number.
+- **Make them add up to 1 and compile** divides each marked column by its total. A column of zeros gets the same probability
+  for every state. One **Undo** brings all your numbers back.
+
+When a cell has a negative number, only you can correct it, so the message has no second button.
+
+Rounded numbers are fine: 0.333 three times compiles, and 0.33 three times doesn't. The limit is 0.0005 for each state of the
+node, and never more than 0.01. Before UnBBayes 5.0, any column was divided by its total without a message, and a file saved
+after that had the changed numbers.
+
 ### Copy and paste
 
 On the canvas, Ctrl+A selects all nodes, Ctrl+C copies the selected nodes, Ctrl+X cuts them and Ctrl+V
@@ -244,6 +257,8 @@ In the evidence tree:
   **Confirm** applies
   it. The **Use soft evidence instead of likelihood evidence** option in [Global options](#global-options)
   turns these values into soft evidence: the probabilities that the node should end up with (Jeffrey's rule).
+  It is an option of the junction tree. From UnBBayes 5.0, the dialog always asks for what the chosen algorithm counts, so with
+  a sampler it asks for likelihoods again. Before, it could go on asking for new probabilities, which then counted as likelihoods.
   With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
   Other evidence is used first. Probabilities that depend on another node work only when no second node has new
   probabilities. From UnBBayes 4.53.0, your numbers also hold when you add, change or remove other evidence later.

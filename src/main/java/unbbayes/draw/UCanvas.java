@@ -655,7 +655,40 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * @param g where to paint
 	 */
 	public void paintAtActualSize(Graphics g) {
-		paintScaled(g, 1.0);
+		boolean before = paintingAtActualSize;
+		paintingAtActualSize = true;
+		try {
+			paintScaled(g, 1.0);
+		} finally {
+			paintingAtActualSize = before;
+		}
+	}
+
+	/** True inside {@link #paintAtActualSize(Graphics)}: the network goes to a printer or a file, not to the screen. */
+	private boolean paintingAtActualSize = false;
+
+	/** Whether the arcs of the selected nodes are blue on the screen, see {@link #setSelectedArcsShown(boolean)}. */
+	private boolean selectedArcsShown = false;
+
+	/**
+	 * Shows the arcs of the selected nodes in the accent colour (#2985). Only the screen has them: a printed page and a saved
+	 * picture keep the arcs' own colours, and nothing in the network changes. Off unless a window switches it on.
+	 *
+	 * @param shown whether to show them
+	 */
+	public void setSelectedArcsShown(boolean shown) {
+		this.selectedArcsShown = shown;
+		repaint();
+	}
+
+	/** @return whether the arcs of the selected nodes are shown, see {@link #setSelectedArcsShown(boolean)} */
+	public boolean isSelectedArcsShown() {
+		return selectedArcsShown;
+	}
+
+	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
+	boolean isPaintingSelectedArcs() {
+		return selectedArcsShown && !paintingAtActualSize && !isGridSuppressed() && !isPaintingForPrint();
 	}
 
 	/** The scale the canvas is being painted at, see {@link #paintGrid(Graphics)}. */
@@ -1956,14 +1989,23 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * {@link CanvasZoom#MAX_FIT_ZOOM}. Does nothing on an empty canvas but return to 100%.
 	 */
 	public void zoomToFit() {
+		zoomToFit(CanvasZoom.MAX_FIT_ZOOM);
+	}
+
+	/**
+	 * As {@link #zoomToFit()}, but never above a zoom of the caller's, such as 1 for a file that opens.
+	 *
+	 * @param largest the largest zoom to use; 1 is 100%
+	 */
+	public void zoomToFit(final double largest) {
 		navigate(new Runnable() {
 			public void run() {
-				applyZoomToFit();
+				applyZoomToFit(largest);
 			}
 		});
 	}
 
-	private void applyZoomToFit() {
+	private void applyZoomToFit(double largest) {
 		Rectangle content = getContentBounds();
 		JViewport viewport = getScrollViewport();
 		if (content == null) {
@@ -1971,7 +2013,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
-		applyZoom(CanvasZoom.fitZoom(content, extent), null);
+		applyZoom(Math.min(largest, CanvasZoom.fitZoom(content, extent)), null);
 		if (viewport != null) {
 			Point origin = canvasOriginInView(viewport);
 			Point wanted = new Point((int) Math.round(content.getCenterX() * zoom) - extent.width / 2 + origin.x,

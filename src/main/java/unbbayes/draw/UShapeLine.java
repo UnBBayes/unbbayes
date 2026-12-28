@@ -188,6 +188,10 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		Graphics2D g2 = (Graphics2D) g;
 
+		if (isOfSelectedNode() && getCanvas().isPaintingSelectedArcs() && !isHovered()) {
+			g2.setColor(CanvasPalette.current().accent());
+		}
+
 		boolean arrow = getUseSelection() == false || this.getDirection() != 0;
 		BasicStroke stroke = getStroke() == stroke1 ? NodeStyle.ARC_STROKE : getStroke();
 
@@ -229,6 +233,10 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			}
 		}
 		
+	}
+
+	private boolean isOfSelectedNode() {
+		return shapeSource != null && shapeSource.isSelectedState() || shapeTarget != null && shapeTarget.isSelectedState();
 	}
 
 	/**

@@ -494,7 +494,8 @@ public class EditorWorkspace implements Workspace {
 			JSONArray p = new JSONArray();
 			Set<Integer> without = impossible.getOrDefault(node, Collections.<Integer>emptySet());
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				boolean noNumber = without.contains(i) || missing.containsKey(node); // #3490, #3528
+				boolean noNumber = without.contains(i) || missing.containsKey(node) // #3490, #3528
+						|| ((TreeVariable) node).isWithoutAnswer(); // #4153
 				p.put(noNumber ? JSONObject.NULL : (Object) ((TreeVariable) node).getMarginalAt(i));
 			}
 			posteriors.put(new JSONObject().put("node", node.getName())

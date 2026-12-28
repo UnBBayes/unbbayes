@@ -93,6 +93,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"likelihoodParameterLearningName","Aprendizagem de parâmetros por verossimilhança"},
 		{"openNetworkToTrain","Abrir rede para treinar"},
 		{"openTrainingData","Abrir dados de treinamento"},
+		{"classStatesWithoutRecords","Nenhum registro tem estes estados da classe: {0}.\nNeles, todos os estados de uma pista têm a mesma probabilidade."},
+		{"clueIsNoChildOfClass","A rede precisa de um arco da classe {1} para {0}; sem ele, não há tabela a aprender para {0}. Nada foi alterado."},
 		{"skippedCellsMessage","{0} célula(s) dos dados de treinamento foram ignoradas:\n"},
 		{"skippedCellsAndMore","... e mais {0}."},
 		{"skippedCellsTitle","Dados de treinamento"},

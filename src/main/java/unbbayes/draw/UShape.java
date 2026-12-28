@@ -430,6 +430,9 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void setState(String s, Object o) {
+		if (STATE_SELECTED.equals(s) != isSelectedState() && getCanvas() != null && getCanvas().isSelectedArcsShown()) {
+			getCanvas().repaint(); // the node's arcs change with it
+		}
 		m_state = s;
 
 		if (getUseSelection() == true) {

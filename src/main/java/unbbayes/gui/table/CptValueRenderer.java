@@ -60,7 +60,7 @@ public class CptValueRenderer extends DefaultTableCellRenderer {
 		setFont(table.getFont());
 		// the focus ring is painted below; the look and feel's focus border is not used
 		setBorder(CptTableStyle.cellPadding());
-		setToolTipText(warned ? CptTableStyle.warningText(CptTableStyle.sum(values)) : null);
+		setToolTipText(warned ? CptTableStyle.warningText(values) : null);
 
 		char separator = CptTableStyle.decimalSeparator();
 		String text = getText() == null ? "" : getText();

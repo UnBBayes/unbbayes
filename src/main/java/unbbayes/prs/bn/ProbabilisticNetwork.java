@@ -159,7 +159,7 @@ public class ProbabilisticNetwork
 			logManager.reset();
 		}
 		if (hasDecision()) {
-			verifyConsistency(false); // run() accepts tables that this refuses, such as one that doesn't sum to 1
+			verifyConsistency(false); // finds every problem of the network, and names all of them in one message
 			new JunctionTreeAlgorithm(this).run();
 			return;
 		}

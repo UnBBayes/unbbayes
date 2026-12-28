@@ -448,9 +448,10 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 	/**
 	 * After a propagation: true if the total is 0. The findings can't all be true then, or a product of small numbers
-	 * became 0; {@link EvidenceSupport} tells which (#2923).
+	 * became 0; {@link EvidenceSupport} tells which (#2923). A tree of a plug-in that keeps something else than sums can
+	 * answer for its own tables (#4239).
 	 */
-	boolean isEvidenceImpossible() {
+	protected boolean isEvidenceImpossible() {
 		return holdsProbabilities() && totalMantissa == 0 && !totalUnknown;
 	}
 

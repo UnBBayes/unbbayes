@@ -1,10 +1,13 @@
 package unbbayes.prs.msbn;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
+import unbbayes.gui.msbn.resources.Resources;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.util.ResourceController;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -81,6 +84,7 @@ public abstract class AbstractMSBN extends Network {
 	 * @throws Exception	if a compilation error occurs.
 	 */
 	public void compile(SubNetwork activeNet) throws Exception {		
+		refuseDecisions();
 		links.clear();
 	
 		for (int i = nets.size()-1; i>=0; i--) {
@@ -110,6 +114,18 @@ public abstract class AbstractMSBN extends Network {
 		}
 		
 		initBeliefs();
+	}
+	
+	/** Sections pass on probabilities, not utilities, so a plan would be wrong (#201). */
+	private void refuseDecisions() throws Exception {
+		for (SubNetwork net : nets) {
+			for (Node node : net.getNodes()) {
+				if (node.getType() == Node.DECISION_NODE_TYPE || node.getType() == Node.UTILITY_NODE_TYPE) {
+					throw new Exception(MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+							.getString("decisionInSection"), node.getName(), net.getName()));
+				}
+			}
+		}
 	}
 	
 	protected abstract void initBeliefs() throws Exception;
@@ -277,23 +293,22 @@ public abstract class AbstractMSBN extends Network {
 	 * Must be called after the distributedMoralization method. 
 	 */
 	protected void cooperativeTriangulation() {
-		initTriangulation();			
-		coTriag();
-		
-		boolean inseriu = false;
-		for (int i = nets.size()-1; i>=0; i--) {
-			SubNetwork net = nets.get(i);
-			for (int j = net.getAdjacentsSize()-1; j>=0; j--) {
-				SubNetwork net2 = (SubNetwork) net.adjacents.get(j);
-				if (net.elimine(net2)) {
-					inseriu = true;					
-				}
-			}
+		initTriangulation();
+		int before;
+		do {
+			// When a pass adds no arc, each section is triangulated together with the arcs of its neighbors. Only then does each
+			// part of a linkage fit into a clique on both sides (#201).
+			before = getAddedArcsSize();
+			coTriag();
+		} while (getAddedArcsSize() > before);
+	}
+
+	private int getAddedArcsSize() {
+		int size = 0;
+		for (SubNetwork net : nets) {
+			size += net.getAddedArcsSize();
 		}
-		
-		if (inseriu) {
-			coTriag();				
-		}
+		return size;
 	}
 	
 	private void coTriag() {
