@@ -1,0 +1,180 @@
+net
+{
+     UnBBayes_gallery_title = "Popperian Language Patterns";
+     UnBBayes_gallery_model_by = "Bayesian Intelligence";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/111";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "patterns";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node A
+{
+     label = "";
+     position = (40 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node B
+{
+     label = "";
+     position = (40 194);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node C
+{
+     label = "";
+     position = (40 348);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node A1
+{
+     label = "";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node B1
+{
+     label = "";
+     position = (330 194);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node C1
+{
+     label = "";
+     position = (330 348);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node A2
+{
+     label = "";
+     position = (620 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node B2
+{
+     label = "";
+     position = (620 194);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node C2
+{
+     label = "";
+     position = (620 348);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node A3
+{
+     label = "";
+     position = (910 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node B3
+{
+     label = "";
+     position = (910 194);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+node C3
+{
+     label = "";
+     position = (910 348);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("True" "False");
+}
+
+potential (A)
+{
+ data = ( 0.944446 0.05555411 );
+}
+
+potential (B | A)
+{
+ data = (( 0.2853669 0.7146331 )
+( 0.5067734 0.4932266 ));
+}
+
+potential (C | B)
+{
+ data = (( 0.9303219 0.06967809 )
+( 0.5960141 0.4039859 ));
+}
+
+potential (A1)
+{
+ data = ( 0.944446 0.05555411 );
+}
+
+potential (B1 | A1)
+{
+ data = (( 0.2853669 0.7146331 )
+( 0.5067734 0.4932266 ));
+}
+
+potential (C1 | B1)
+{
+ data = (( 0.9303219 0.06967809 )
+( 0.5960141 0.4039859 ));
+}
+
+potential (A2)
+{
+ data = ( 0.944446 0.05555411 );
+}
+
+potential (B2 | A2)
+{
+ data = (( 0.2853669 0.7146331 )
+( 0.5067734 0.4932266 ));
+}
+
+potential (C2 | B2)
+{
+ data = (( 0.9303219 0.06967809 )
+( 0.5960141 0.4039859 ));
+}
+
+potential (A3)
+{
+ data = ( 0.944446 0.05555411 );
+}
+
+potential (B3 | A3)
+{
+ data = (( 0.2853669 0.7146331 )
+( 0.5067734 0.4932266 ));
+}
+
+potential (C3 | B3)
+{
+ data = (( 0.9303219 0.06967809 )
+( 0.5960141 0.4039859 ));
+}
+

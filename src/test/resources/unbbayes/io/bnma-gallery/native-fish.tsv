@@ -1,0 +1,105 @@
+# https://bnma.co/bn/107, calculated by tools/gallery/netica_answers.py from the file with SHA-256 32751018d9d3d7f0f5f6872ce20b423ac254b9c90670928aa8ce9fcaa6143e39
+Q
+P	Rainfall	0.1	0.7	0.2
+P	Drought	0.25	0.75
+P	TreeCond	0.67125	0.27675	0.052
+P	PesticideUse	0.9	0.1
+P	PesticideInRiver	0.57	0.43
+P	RiverFlow	0.561	0.439
+P	FishAbundance	0.256864	0.2238675	0.5192685
+Q	Rainfall=0
+P	Rainfall	1	0	0
+P	Drought	0.25	0.75
+P	TreeCond	0.575	0.3375	0.0875
+P	PesticideUse	0.9	0.1
+P	PesticideInRiver	0.28	0.72
+P	RiverFlow	0.3125	0.6875
+P	FishAbundance	0.224175	0.16225	0.613575
+Q	FishAbundance=2	RiverFlow=1
+P	Rainfall	0.152592964	0.820573994	0.0268330421
+P	Drought	0.416285011	0.583714989
+P	TreeCond	0.559936295	0.36151624	0.0785474653
+P	PesticideUse	0.903551201	0.0964487994
+P	PesticideInRiver	0.547647562	0.452352438
+P	RiverFlow	0	1
+P	FishAbundance	0	0	1
+Q	PesticideUse=0	Rainfall=2	RiverFlow=0
+P	Rainfall	0	0	1
+P	Drought	0.212201592	0.787798408
+P	TreeCond	0.772679045	0.198222812	0.0290981432
+P	PesticideUse	1	0
+P	PesticideInRiver	0.8	0.2
+P	RiverFlow	1	0
+P	FishAbundance	0.32	0.35	0.33
+Q	FishAbundance=1
+P	Rainfall	0.0724759065	0.637564631	0.289959463
+P	Drought	0.196053469	0.803946531
+P	TreeCond	0.711435336	0.246103052	0.0424616123
+P	PesticideUse	0.920543402	0.0794565982
+P	PesticideInRiver	0.711883145	0.288116855
+P	RiverFlow	0.756948865	0.243051135
+P	FishAbundance	0	1	0
+Q	RiverFlow=1	PesticideInRiver=1
+P	Rainfall	0.235462005	0.750862171	0.0136758235
+P	Drought	0.404566536	0.595433464
+P	TreeCond	0.558782257	0.360545844	0.0806718992
+P	PesticideUse	0.830217624	0.169782376
+P	PesticideInRiver	0	1
+P	RiverFlow	0	1
+P	FishAbundance	0.05	0.15	0.8
+Q	PesticideInRiver=1	FishAbundance=0	RiverFlow=1
+P	Rainfall	0.235462005	0.750862171	0.0136758235
+P	Drought	0.404566536	0.595433464
+P	TreeCond	0.558782257	0.360545844	0.0806718992
+P	PesticideUse	0.830217624	0.169782376
+P	PesticideInRiver	0	1
+P	RiverFlow	0	1
+P	FishAbundance	1	0	0
+Q	PesticideUse=0
+P	Rainfall	0.1	0.7	0.2
+P	Drought	0.25	0.75
+P	TreeCond	0.67125	0.27675	0.052
+P	PesticideUse	1	0
+P	PesticideInRiver	0.61	0.39
+P	RiverFlow	0.561	0.439
+P	FishAbundance	0.241992	0.2289775	0.5290305
+Q	Rainfall=1	RiverFlow=1
+P	Rainfall	0	1	0
+P	Drought	0.414634146	0.585365854
+P	TreeCond	0.57195122	0.354146341	0.073902439
+P	PesticideUse	0.9	0.1
+P	PesticideInRiver	0.56	0.44
+P	RiverFlow	0	1
+P	FishAbundance	0.0276	0.122	0.8504
+Q	TreeCond=1	Rainfall=2	Drought=0
+P	Rainfall	0	0	1
+P	Drought	1	0
+P	TreeCond	0	1	0
+P	PesticideUse	0.9	0.1
+P	PesticideInRiver	0.75	0.25
+P	RiverFlow	0.8	0.2
+P	FishAbundance	0.284	0.2925	0.4235
+Q	RiverFlow=0
+P	Rainfall	0.0557040998	0.60828877	0.33600713
+P	Drought	0.120320856	0.879679144
+P	TreeCond	0.758400178	0.210454545	0.0311452763
+P	PesticideUse	0.9	0.1
+P	PesticideInRiver	0.608244207	0.391755793
+P	RiverFlow	1	0
+P	FishAbundance	0.435053476	0.302061052	0.262885472
+Q	Rainfall=1	FishAbundance=2
+P	Rainfall	0	1	0
+P	Drought	0.341760308	0.658239692
+P	TreeCond	0.612031831	0.323539329	0.06442884
+P	PesticideUse	0.91404036	0.0859596405
+P	PesticideInRiver	0.656098461	0.343901539
+P	RiverFlow	0.215787532	0.784212468
+P	FishAbundance	0	0	1
+Q	Rainfall=1	PesticideInRiver=0	PesticideUse=1
+P	Rainfall	0	1	0
+P	Drought	0.25	0.75
+P	TreeCond	0.6625	0.285	0.0525
+P	PesticideUse	0	1
+P	PesticideInRiver	1	0
+P	RiverFlow	0.4875	0.5125
+P	FishAbundance	0.102625	0.24625	0.651125
