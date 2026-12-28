@@ -9,7 +9,7 @@ import java.util.TreeMap;
 /**
  * Compares a way to calculate in UnBBayes with the sum over all combinations, on small random networks (#4275). See README.md.
  * <p>
- * Usage: {@code WrongAnswers [--methods a,b] [--situations STATE,NOT] [--networks 300] [--first-seed 1] [--samples 50000]}
+ * Usage: {@code WrongAnswers [--methods a,b] [--situations STATE,NOT] [--networks 300] [--first-seed 1] [--samples 50000] [--nodes 12]}
  */
 public final class WrongAnswers {
 
@@ -23,6 +23,8 @@ public final class WrongAnswers {
 	private static final double[] AVERAGE = { 0.72, 1.34 };
 	private static final double[] AVERAGE_OF_RUNS = { 0.79, 1.57 };
 	private static final int EXAMPLES = 3;
+	/** More nodes take too long to add up. */
+	private static final int MOST_NODES = 12;
 	/** A method may say of so many networks that its numbers aren't reliable. */
 	private static final double MOST_UNSURE = 0.1;
 
@@ -66,17 +68,19 @@ public final class WrongAnswers {
 		private final Random random;
 		private final Result result;
 		private final long samples;
+		private final int nodes;
 		private final StringBuilder steps = new StringBuilder();
 		private RandomCase now;
 		private RandomCase.Evidence[] evidence;
 		/** The squared distance of one number of the last answer; NaN if no number has enough samples. */
 		private double square = Double.NaN;
 
-		private Walk(Method method, Random random, Result result, long samples) {
+		private Walk(Method method, Random random, Result result, long samples, int nodes) {
 			this.method = method;
 			this.random = random;
 			this.result = result;
 			this.samples = samples;
+			this.nodes = nodes;
 		}
 
 		private void open(RandomCase of) throws Exception {
@@ -236,7 +240,7 @@ public final class WrongAnswers {
 
 		/** @return false if this network doesn't have the situation, so that another one is needed */
 		private boolean go(Situation situation) throws Exception {
-			open(RandomCase.random(random));
+			open(RandomCase.random(random, nodes));
 			switch (situation) {
 			case NOTHING:
 				check();
@@ -392,12 +396,12 @@ public final class WrongAnswers {
 		}
 	}
 
-	private static Result search(Method method, Situation situation, int networks, long firstSeed, long samples) {
+	private static Result search(Method method, Situation situation, int networks, long firstSeed, long samples, int nodes) {
 		Result ret = new Result();
 		int done = 0;
 		for (long seed = firstSeed; done < networks && seed < firstSeed + 100L * networks; seed++) {
 			Random random = new Random((seed * 31 + situation.ordinal()) * 0x9E3779B97F4A7C15L);
-			Walk walk = new Walk(method, random, ret, samples);
+			Walk walk = new Walk(method, random, ret, samples, nodes);
 			String problem = null;
 			try {
 				if (!walk.go(situation)) {
@@ -434,7 +438,7 @@ public final class WrongAnswers {
 		return ret;
 	}
 
-	private static final List<String> OPTIONS = List.of("--methods", "--situations", "--networks", "--first-seed", "--samples");
+	private static final List<String> OPTIONS = List.of("--methods", "--situations", "--networks", "--first-seed", "--samples", "--nodes");
 
 	/** @throws IllegalArgumentException for anything unknown: a typing mistake must not look like a round without faults */
 	private static Map<String, String> options(String[] args) {
@@ -481,12 +485,16 @@ public final class WrongAnswers {
 		if (networks < 1 || samples < 1000) {
 			throw new IllegalArgumentException("at least 1 network and 1000 samples");
 		}
+		int nodes = Integer.parseInt(options.getOrDefault("--nodes", "0"));
+		if (options.containsKey("--nodes") && (nodes < 5 || nodes > MOST_NODES)) {
+			throw new IllegalArgumentException("--nodes from 5 to " + MOST_NODES);
+		}
 		SamplerMethods.gibbsSamples = (int) (samples * 2 / 5);
 		List<String> only = names("--methods", options.get("--methods"), Methods.all().stream().map(Method::name).toList());
 		List<String> situations = names("--situations", options.get("--situations"), Arrays.stream(Situation.values()).map(Enum::name).toList());
 		PrintStream out = System.out;
 		System.setOut(new PrintStream(java.io.OutputStream.nullOutputStream())); // some methods print their time
-		out.println("first seed " + firstSeed + ", " + networks + " networks for each situation, " + samples + " samples or more");
+		out.println("first seed " + firstSeed + ", " + networks + " networks for each situation, " + samples + " samples or more" + (nodes == 0 ? "" : ", " + (nodes - 2) + " to " + nodes + " nodes"));
 		boolean isAnyWrong = false;
 		int rounds = 0;
 		for (Method method : Methods.all()) {
@@ -503,7 +511,7 @@ public final class WrongAnswers {
 					continue;
 				}
 				long start = System.currentTimeMillis();
-				Result result = search(method, situation, networks, firstSeed, samples);
+				Result result = search(method, situation, networks, firstSeed, samples, nodes);
 				double average = result.squares / result.squared;
 				double[] range = result.isOfRuns ? AVERAGE_OF_RUNS : AVERAGE;
 				boolean isOff = result.squared >= 200 && (average < range[0] || average > range[1]);

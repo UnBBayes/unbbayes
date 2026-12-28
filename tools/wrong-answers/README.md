@@ -16,6 +16,7 @@ The script builds the checkout that it is in. It installs nothing and opens no w
 | `--networks 300` | Networks for each situation | 300 |
 | `--first-seed 1` | The first seed. Another one gives other networks | 1 |
 | `--samples 50000` | Samples of one run, for the methods that draw samples. Rare findings get more | 50,000 |
+| `--nodes 12` | Larger networks, here 10 to 12 nodes with 2 or 3 states; 12 is the most. For the exact methods, with fewer networks | 3 to 7 nodes with 2 to 4 states |
 
 The exit code is 0 if all is right, 1 if something needs a look, and 2 for a mistake in the options.
 
