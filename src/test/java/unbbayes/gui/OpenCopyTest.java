@@ -332,6 +332,20 @@ public class OpenCopyTest {
 		});
 	}
 
+	/** The menu has to open all the same. */
+	@Test
+	public void offWithAPluginsNodeThatCannotBeRead() throws Throwable {
+		ProbabilisticNetwork network = four();
+		NodeOfAPlugin node = node(network, new NodeOfAPlugin(), "Strange", 2);
+		node.getProbabilityFunction().setValues(new float[] { 1 }); // too few
+		EdtTestSupport.runOnEdt(() -> {
+			OpenCopyAction action = new OpenCopyAction(new NetworkWindow(network));
+			assertFalse(action.isEnabled());
+			String reason = (String) action.getValue(Action.SHORT_DESCRIPTION);
+			assertTrue(reason, reason.endsWith(": Strange"));
+		});
+	}
+
 	@Test
 	public void offWhileItCalculates() throws Throwable {
 		NetworkWindow window = open(four());

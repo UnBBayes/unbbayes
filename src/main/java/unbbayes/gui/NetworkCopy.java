@@ -77,7 +77,13 @@ final class NetworkCopy {
 	static SingleEntityNetwork of(NetworkWindow window) throws PartsLostException {
 		SingleEntityNetwork original = window.getSingleEntityNetwork();
 		Collection<? extends INode> helpers = NetworkWindow.helpers(window.getController().getInferenceAlgorithm());
-		NetworkContent content = NetworkContent.of(original, helpers);
+		NetworkContent content;
+		try {
+			content = NetworkContent.of(original, helpers);
+		} catch (RuntimeException e) { // a plug-in's node that can't be read: then nobody can tell what a copy would lose
+			Debug.println(NetworkCopy.class, "Could not read the network to copy it", e);
+			throw new PartsLostException(names(null, original));
+		}
 		Set<String> lost = null;
 		for (BaseIO format : formats(window.getIO())) {
 			try {
