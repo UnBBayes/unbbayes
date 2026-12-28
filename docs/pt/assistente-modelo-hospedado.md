@@ -132,14 +132,14 @@ Quando algo dá errado, o assistente diz que o modelo não conseguiu responder e
 ## Como ele se sai
 
 Rodamos as nossas 98 tarefas cinco vezes com o `gemini-3.5-flash-lite` no nível gratuito, de 22 a 26 de dezembro de 2026.
-Ele passou em 378 das 444 tarefas que puderam ser avaliadas (85%), em cerca de 5 segundos cada. Outras 46 se perderam,
+Ele passou em 378 das 444 tarefas que puderam ser avaliadas (85%), em geral em cerca de 5 segundos. Outras 46 se perderam,
 quase todas pelo limite diário.
 
 - **Perguntas sobre uma rede:** acertou todas as 50 sobre probabilidades e 33 de 36 sobre quais nós influenciam quais.
-- **Montar uma rede passo a passo:** passou em só 8 de 52. O erro mais comum foi preencher as tabelas antes de perguntar os
-  seus números.
-- **Confira cada tabela que ele preenche, também quando os números são seus.** Em duas das nossas tarefas, ele gravou os números
-  trocados em 6 de 9 vezes e mesmo assim disse que estavam certos ([#4387](https://github.com/UnBBayes/unbbayes/issues/4387)).
+- **Montar uma rede: peça a rede inteira de uma vez.** Assim ele passou em 8 de 10 vezes. Montando junto com você, passo a
+  passo, passou em 0 de 42: o erro mais comum foi preencher as tabelas antes de perguntar os seus números.
+- **Confira cada tabela que ele preenche, também quando os números são seus.** Em três das nossas tarefas, ele gravou os números
+  trocados em 7 de 14 vezes, e mesmo assim a resposta os mostrava na ordem certa ([#4387](https://github.com/UnBBayes/unbbayes/issues/4387)).
 
 As ferramentas fazem a diferença: em 22 perguntas avaliadas dos dois jeitos, ele acertou 21 com as ferramentas do UnBBayes e
 14 sem elas. Ainda não medimos a versão mais nova do assistente com o Gemini.

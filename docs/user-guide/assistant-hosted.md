@@ -129,12 +129,13 @@ When something goes wrong, the assistant says the model couldn't answer and give
 ## How well it does
 
 We ran our 98 tasks five times with `gemini-3.5-flash-lite` on the free tier, from 22 to 26 December 2026. It passed 378 of
-the 444 tasks that could be graded (85%), in about 5 seconds each. Another 46 were lost, nearly all to the daily limit.
+the 444 tasks that could be graded (85%), usually in about 5 seconds. Another 46 were lost, nearly all to the daily limit.
 
 - **Questions about a network:** all 50 about probabilities passed, and 33 of 36 about which nodes affect each other.
-- **Building a network step by step:** only 8 of 52 passed. Most often it filled in the tables before asking for your numbers.
-- **Check every table it fills in, also with your own numbers.** In two of our tasks it wrote the numbers the wrong way round
-  6 times out of 9, and still said that they were right ([#4387](https://github.com/UnBBayes/unbbayes/issues/4387)).
+- **Building a network: ask for the whole network at once.** That passed 8 of 10 times. Building it together, step by step,
+  passed 0 of 42 times: most often it filled in the tables before asking for your numbers.
+- **Check every table it fills in, also with your own numbers.** In three of our tasks it wrote the numbers the wrong way round
+  7 times out of 14, and its answer still gave them the right way round ([#4387](https://github.com/UnBBayes/unbbayes/issues/4387)).
 
 The tools make the difference: on 22 questions graded both ways, it got 21 right with the UnBBayes tools and 14 without them.
 We haven't measured the newest version of the assistant with Gemini yet.
