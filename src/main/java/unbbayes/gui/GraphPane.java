@@ -662,6 +662,14 @@ public class GraphPane extends UCanvas {
 				maiorY = noAux.getPosition().getY() + noAux.getHeight();
 			}
 		}
+		if (isNamesPreferred()) { // a box can be larger than its node (#2985)
+			for (Component each : getComponents()) {
+				if (each instanceof UShape && ((UShape) each).getNode() != null) {
+					maiorX = Math.max(maiorX, each.getX() + each.getWidth());
+					maiorY = Math.max(maiorY, each.getY() + each.getHeight());
+				}
+			}
+		}
 		if (maiorX < visibleDimension.getWidth()) {
 			maiorX = graphViewport.getViewSize().getWidth();
 		}
@@ -841,7 +849,8 @@ public class GraphPane extends UCanvas {
 		if (SwingUtilities.isRightMouseButton(e)) {
 			// Debug.println(this.getClass(), "Right button released.");
 
-			if (getPaneMode() == PANEMODE_COMPILE) {
+			// View > Names on nodes replaces this menu where the names follow it (#2985)
+			if (getPaneMode() == PANEMODE_COMPILE && !isNamesPreferred()) {
 				resetPopup();
 				popup.setEnabled(true);
 				showPopup(popup, e.getComponent(), e.getX(), e.getY()); // under the pointer at any zoom (#59)
@@ -1118,6 +1127,11 @@ public class GraphPane extends UCanvas {
 	}
 
 	public void resizeAllToFitText() {
+		if (isNamesPreferred()) { // there the boxes fit their names without a new size for the nodes (#2985)
+			fitBoxesToNames();
+			setShapeStateAll(UShape.STATE_NONE, null);
+			return;
+		}
 
 		for (int i = 0; i < this.getComponentCount(); i++) {
 			UShape shape = (UShape) this.getComponent(i);
@@ -1150,6 +1164,7 @@ public class GraphPane extends UCanvas {
 			}
 		
 		}
+		fitBoxesToNames(); // the others, now that the cards have their size
 	}
 
 	public void compiled(boolean reset, Node selectedNode) {
@@ -1209,6 +1224,7 @@ public class GraphPane extends UCanvas {
 		// by young4
 		setAction(GraphAction.NONE);
 		setShapeStateAll(UShape.STATE_NONE, null);
+		fitBoxesToNames();
 		fitCanvasSizeToAllUShapes();
 
 		if (selectedNode != null) {
@@ -1388,6 +1404,7 @@ public class GraphPane extends UCanvas {
 		// by young4
 		setAction(GraphAction.NONE);
 		setShapeStateAll(UShape.STATE_NONE, null);
+		fitBoxesToNames();
 		fitCanvasSizeToAllUShapes();
 
 		if (controller != null) {
@@ -2420,6 +2437,7 @@ public class GraphPane extends UCanvas {
 				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
 		if (edit != null) {
 			undoManager.addEdit(edit);
+			fitBoxesToNames(); // what was in the way may have moved
 		}
 	}
 
