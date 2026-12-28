@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "theme": "tools",
+  "status": "experimental",
+  "name": {
+    "en": "UMP-ST",
+    "pt": "UMP-ST"
+  },
+  "sentence": {
+    "en": "Writes down what a MEBN model is for, before you build it.",
+    "pt": "Registra para que serve um modelo MEBN, antes de construí-lo."
+  },
+  "goodFor": {
+    "en": [
+      "Before you draw a model, you write down the question it must answer, what would have to be true for each answer, and the things it talks about.",
+      "It helps when several people build a model together, and when somebody asks later why a part is there."
+    ],
+    "pt": [
+      "Antes de desenhar um modelo, você escreve a pergunta que ele deve responder, o que teria de ser verdade para cada resposta e as coisas de que ele trata.",
+      "Ajuda quando várias pessoas constroem um modelo juntas e quando alguém pergunta depois por que uma parte está ali."
+    ]
+  },
+  "experimental": {
+    "en": "You can write goals, hypotheses and entities, save them and open them again. The later steps, up to a MEBN model, haven't been checked.",
+    "pt": "Você pode escrever objetivos, hipóteses e entidades, salvar e abrir de novo. Os passos seguintes, até um modelo MEBN, não foram verificados."
+  },
+  "where": {
+    "item": {
+      "en": "UMPST",
+      "pt": "UMPST"
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "reads": [".ump"],
+  "tutorial": {
+    "en": "docs/tutorials/umpst.md",
+    "pt": "docs/pt/umpst.md"
+  }
+}

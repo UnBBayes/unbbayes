@@ -82,8 +82,16 @@ final class Folder {
 	 */
 	static byte[] zip(String name, String version, String... needs) throws IOException {
 		String part = "part." + name + "-" + version;
-		return Zips.zip(name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt", name + " " + version,
-				part + "/plugin.xml", manifest("part." + name, version, "5.0.0", name + " " + version), part + "/lib/code.txt", version);
+		return Zips.zip(withExamples(name, version, name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt", name + " " + version,
+				part + "/plugin.xml", manifest("part." + name, version, "5.0.0", name + " " + version), part + "/lib/code.txt", version));
+	}
+
+	/** <i>models</i> has examples: one that is a single file, one with a folder for each of its two parts, and two in a group. */
+	private static String[] withExamples(String name, String version, String... files) {
+		return !name.equals("models") ? files : Stream.concat(Stream.of(files), Stream.of("models/examples/single.net", "single " + version,
+				"models/examples/many/Main.oobn", "main " + version, "models/examples/many/parts/Part.oobn", "part " + version,
+				"models/examples/other/Other.oobn", "other " + version, "models/examples/group/One/One.net", "one " + version,
+				"models/examples/group/Two/Two.net", "two " + version)).toArray(String[]::new);
 	}
 
 	private static String inList(String name, String version, String... needs) throws IOException {
@@ -98,7 +106,8 @@ final class Folder {
 	private static String oneInList(String name, String version, String... needs) throws IOException {
 		String need = Stream.of(needs).map(each -> "'" + each.split(" ")[0] + "': " + Zips.from(each.split(" ")[1])).collect(Collectors.joining(", "));
 		String path = "v1/one-" + name + "-" + version + ".zip";
-		byte[] zip = Zips.zip(name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt", name + " " + version);
+		byte[] zip = Zips.zip(withExamples(name, version, name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt",
+				name + " " + version));
 		SERVED.put("/" + path, zip);
 		return Zips.version(version, "5.0.0", "'" + name + "': '" + version + "'", need, ADDRESS + path, zip);
 	}

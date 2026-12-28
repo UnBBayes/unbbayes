@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "theme": "learn",
+  "status": "supported",
+  "name": {
+    "en": "Incremental learning",
+    "pt": "Aprendizagem incremental"
+  },
+  "sentence": {
+    "en": "Improves a network's tables with new data.",
+    "pt": "Melhora as tabelas de uma rede com novos dados."
+  },
+  "goodFor": {
+    "en": [
+      "You learned a network from last year's patients, and now this year's arrive. Incremental learning compares the new data with what it stored about the old, changes the arrows where the data changed, and fills in the tables again.",
+      "Run it once with the old data, and it stores the counts. After that, you don't need the old table any more."
+    ],
+    "pt": [
+      "Você aprendeu uma rede com os pacientes do ano passado, e agora chegam os deste ano. A aprendizagem incremental compara os dados novos com o que guardou dos antigos, muda as setas onde os dados mudaram e preenche as tabelas de novo.",
+      "Use-a uma vez com os dados antigos, e ela guarda as contagens. Depois disso, você não precisa mais da tabela antiga."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "After an update, the probabilities come from the new data only, not from all the data so far.",
+      "pt": "Depois de uma atualização, as probabilidades vêm só dos dados novos, e não de todos os dados até agora."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Incremental Learning",
+      "pt": "Incremental Learning"
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/incremental-learning.md",
+    "pt": "docs/pt/aprendizagem-incremental.md"
+  }
+}

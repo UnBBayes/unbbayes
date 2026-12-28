@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "supported",
+  "name": {
+    "en": "Multiply sectioned networks",
+    "pt": "Redes multisseccionadas"
+  },
+  "sentence": {
+    "en": "Cuts a very large network into parts that share nodes.",
+    "pt": "Corta uma rede muito grande em partes que compartilham nós."
+  },
+  "goodFor": {
+    "en": [
+      "Your network is too large for one drawing, or several people build it, each their own part. Each part is a smaller network, and the parts are joined by the nodes they share.",
+      "What you learn in one part reaches the others through those nodes."
+    ],
+    "pt": [
+      "Sua rede é grande demais para um só desenho, ou várias pessoas a constroem, cada uma a sua parte. Cada parte é uma rede menor, e os nós em comum ligam as partes.",
+      "O que você descobre em uma parte chega às outras por esses nós."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "The parts can't have decisions or utilities.",
+      "pt": "As partes não podem ter decisões nem utilidades."
+    },
+    {
+      "en": "To open such a network, choose the folder with its parts, not one of the files.",
+      "pt": "Para abrir uma rede dessas, escolha a pasta com as partes, e não um dos arquivos."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "MSBN",
+      "pt": "MSBN"
+    },
+    "place": {
+      "en": "in the File menu, under New from a plug-in",
+      "pt": "no menu Arquivo, em Novo de um plug-in"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/msbn.md",
+    "pt": "docs/pt/redes-multisseccionadas.md"
+  }
+}
