@@ -98,6 +98,9 @@ Se `Team(f)` é desconhecida, estes recebem a mensagem de que entidades ficaram 
 | usa o valor de um número: `mean { f, c : Hours(c) }` | Informe as tripulações como evidência |
 | pergunta sobre dois voos com a mesma tripulação | Informe as tripulações como evidência |
 
+Em alguns modelos, um script assim para a pergunta: uma condição então verifica algo sobre um voo que outra condição já encontrou, e ninguém observou isso.
+A mensagem (em inglês) diz qual evidência falta e o que ajuda no script.
+
 Um conjunto só de tripulações pode compará-las: `any { c : c = C1 and Senior(c) }` funciona. E se a tabela tem um pai com os dois, como `Trained(c, f)`, todos
 esses scripts funcionam, menos os das duas últimas linhas.
 

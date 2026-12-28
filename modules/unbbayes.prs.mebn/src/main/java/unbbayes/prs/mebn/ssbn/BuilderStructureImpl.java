@@ -253,13 +253,26 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		node.setMFragInstance(mFragInstance); 
 		
 		//Evaluate the mFragInstances and create its nodes.
+		isSetRefused = false;
 		if (evaluateNodeWithSearch(node)) { // #4183
 			node.setFinished(true);
 			return;
 		}
 		List<LinkCases.Case> cases = linkCases(node, new LinkedHashMap<LinkCases.Link, Entity>(), getArguments(node)); // #4173
 		if (cases.size() == 1 && cases.get(0).links.isEmpty()) {
-			evaluateMFragInstance(mFragInstance, node);
+			try {
+				evaluateMFragInstance(mFragInstance, node);
+			} catch (UnknownContextNodeException e) {
+				if (!isSetRefused) {
+					throw e;
+				}
+				// the search would have answered without the finding (#4192)
+				UnknownContextNodeException more = new UnknownContextNodeException(e.getMessage() + ". Or change the script of "
+						+ node.getResidentNode().getName() + ": a set in it asks about several variables. Without the finding, MEBN can only answer such a set"
+						+ " if one parent has all its variables, or if it starts with the variable that MEBN searches for");
+				more.initCause(e);
+				throw more;
+			}
 			// a variable that a search found can be the argument of an unknown link
 			cases = splitFurther(node, cases.get(0), mFragInstance);
 		}
@@ -450,6 +463,8 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	/** for tests of what happens without the search */
 	static boolean searchByDefault = true;
 	private boolean searching = searchByDefault;
+	/** whether the script of the node that is evaluated now has a set that the helper nodes can't answer (#4192) */
+	private boolean isSetRefused;
 	private boolean searched;
 
 	/** @return whether the last network has parents that a search through unknown links found (#4183) */
@@ -554,6 +569,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		}
 		SearchedSets sets = SearchedSets.of(resident, getArguments(node), wanted, before == null ? null : before.getOrdinaryVariableList(), found);
 		if (sets == null) {
+			isSetRefused = true;
 			return false; // the script asks for something that the helper nodes can't say (#4192)
 		}
 		searched = true;

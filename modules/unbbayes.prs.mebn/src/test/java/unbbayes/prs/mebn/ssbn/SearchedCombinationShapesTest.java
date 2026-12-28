@@ -306,6 +306,106 @@ public class SearchedCombinationShapesTest extends NumberTestModel {
 			}
 			return out == 1;
 		}, true);
+		check(this::trained, "count { c : any { f : Loaded(f) } } = 1", () -> { // no set reads the parent with both
+			int out = 0;
+			for (int c = 0; c < 2; c++) {
+				int crew = c;
+				out += pairs(true, (f, other) -> other == crew && is("Loaded", f(f))) > 0 ? 1 : 0;
+			}
+			return out == 1;
+		}, true);
+	}
+
+	private void couples(String script) throws Exception {
+		type("Airport", "A1", "A2");
+		type("Flight", "F1", "F2");
+		type("Crew", "C1", "C2");
+		node("Goal_MFrag", "Flight", "Goal", "A", "Airport", "lpd2 { A1: 0.6, rest }", new double[] { .6, .4 }, "F1", "F2");
+		node("Team_MFrag", "Flight", "Team", "C", "Crew", "lpd2 { C1: 0.7, rest }", new double[] { .7, .3 }, "F1", "F2");
+		node("Next_MFrag", "Flight", "Next", "C", "Crew", "lpd2 { C1: 0.2, rest }", new double[] { .2, .8 }, "F1", "F2");
+		mfrag("Knows_MFrag", "v:Crew", "w:Crew").bool("Knows", "v", "w").setTableFunction("lpd2 { true: 0.4, rest }");
+		for (int i = 0; i < 4; i++) {
+			unknown("Knows", "", new double[] { .6, .4 }, c(i / 2), c(i % 2));
+		}
+		MFragOf busy = mfrag("Busy_MFrag", "a:Airport", "f:Flight", "x:Crew", "y:Crew");
+		busy.bool("Busy", "a").setTableFunction(script);
+		busy.input("Knows", "x", "y");
+		busy.input("Knows", "y", "x");
+		busy.link("a", "Goal", "f");
+		busy.link("x", "Team", "f");
+		busy.link("y", "Next", "f");
+	}
+
+	/** Knows(C1, C2) can count because of a flight with C1 and then C2, because of one with C2 and then C1, or because of both. */
+	@Test
+	public void theSameParentUnderTwoNames() throws Exception {
+		String[] conditions = { "any { x, y : Knows(x, y) and not Knows(y, x) }", "any { x, y : Knows(x, y) and x = C1 }", "count { x, y : Knows(x, y) or Knows(y, x) } = 1",
+				"any { y, x : Knows(y, x) and x = C1 and y = C2 }" };
+		for (int i = 0; i < conditions.length; i++) {
+			int script = i;
+			check(this::couples, conditions[i], () -> {
+				java.util.Set<Integer> pairs = new java.util.HashSet<Integer>();
+				for (int f = 0; f < 2; f++) {
+					int x = at("Team", f(f)), y = at("Next", f(f));
+					boolean one = is("Knows", c(x), c(y)), other = is("Knows", c(y), c(x));
+					if (at("Goal", f(f)) == 0 && (script == 0 ? one && !other : script == 1 ? one && x == 0 : script == 2 ? one || other : other && x == 0 && y == 1)) {
+						pairs.add(2 * x + y);
+					}
+				}
+				return script == 2 ? pairs.size() == 1 : !pairs.isEmpty();
+			}, true);
+		}
+	}
+
+	private void gates(String script) throws Exception {
+		flights(true);
+		type("Gate", "G1", "G2");
+		node("GateOf_MFrag", "Flight", "GateOf", "G", "Gate", "lpd2 { G1: 0.2, rest }", new double[] { .2, .8 }, "F1", "F2");
+		mfrag("Fits_MFrag", "v:Flight", "w:Crew", "z:Gate").bool("Fits", "v", "w", "z").setTableFunction("lpd2 { true: 0.4, rest }");
+		for (int i = 0; i < 8; i++) {
+			unknown("Fits", "", new double[] { .6, .4 }, f(i / 4), c(i / 2 % 2), "G" + (i % 2 + 1));
+		}
+		MFragOf busy = mfrag("Busy_MFrag", "a:Airport", "f:Flight", "c:Crew", "g:Gate");
+		busy.bool("Busy", "a").setTableFunction(script);
+		busy.input("Loaded", "f");
+		busy.input("Fits", "f", "c", "g");
+		busy.link("a", "Goal", "f");
+		busy.link("c", "Team", "f");
+		busy.link("g", "GateOf", "f");
+	}
+
+	/** A parent with a third variable that isn't in the set doesn't count as one with all variables of the set. */
+	@Test
+	public void aParentWithAVariableOutsideTheSet() throws Exception {
+		check(this::gates, "any { f, c : Loaded(f) and c = C1 }", () -> pairs(true, (f, c) -> is("Loaded", f(f)) && c == 0) > 0, false);
+		check(this::gates, "any { f, c, g : Fits(f, c, g) and c = C1 }",
+				() -> pairs(true, (f, c) -> is("Fits", f(f), c(c), "G" + (at("GateOf", f(f)) + 1)) && c == 0) > 0, true);
+	}
+
+	/** A condition that only tests what others found has to be observed. The message says so, and what helps in the script. */
+	@Test
+	public void aRefusedSetCanStopTheQuestion() throws Exception {
+		for (boolean isAnswered : new boolean[] { false, true }) {
+			start();
+			flights(true);
+			mfrag("Seen_MFrag", "v:Flight").entity("Seen", "Airport", "v");
+			MFragOf busy = mfrag("Busy_MFrag", "a:Airport", "f:Flight", "c:Crew");
+			busy.bool("Busy", "a").setTableFunction(lpd2(isAnswered ? "any { f, c : Loaded(f) and Senior(c) }" : "any { c : Senior(c) and any { f : Loaded(f) } }"));
+			busy.input("Loaded", "f");
+			busy.input("Senior", "c");
+			busy.link("a", "Seen", "f");
+			busy.link("a", "Goal", "f");
+			busy.link("c", "Team", "f");
+			for (int f = 0; f < 2; f++) {
+				find("Seen", "A1", f(f));
+			}
+			try {
+				run("Busy", "A1");
+				assertTrue(isAnswered);
+			} catch (HeadlessMebn.HeadlessMebnException e) {
+				assertTrue(e.getMessage(), !isAnswered && e.getMessage().contains("Add that finding") && e.getMessage().contains("change the script of Busy"));
+			}
+		}
 	}
 
 	private void routes(String script) throws Exception {

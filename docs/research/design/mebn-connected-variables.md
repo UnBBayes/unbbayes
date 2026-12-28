@@ -1,6 +1,6 @@
 # Conditions over two variables in a MEBN table
 
-**Status:** Agreed with the Research lead and the Uber TL, both parts are built and in review; one addition to the rule waits for the Uber TL (section 1) — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
+**Status:** Agreed with the Research lead and the Uber TL, both parts are built and in review — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** A table can ask about two things at once: *is there a flight and a crew where the flight is loaded and the crew is senior?* MEBN tries
@@ -74,10 +74,18 @@ message. The rule is asked of **each set, together with the sets inside it,** an
     4. **The set doesn't use the value of a number,** as `mean` over the crew's hours does. This is today's limit too
        ([design for unknown links](mebn-unknown-links.md)).
 
-**Added in the build: a parent with all variables of the set.** If none of the above applies, but one parent has all variables of the set, such as
-`Trained(c, f)`, the set uses today's helpers. That parent counts for a crew and a flight exactly if they belong together, so nothing is missing, not even for
-scripts that compare names. The shipped example `CGU/Licitacao.ubf` has such a set, without the searched variable, and a question about it stopped with an error
-without this case.
+**Added in the build: a parent with all variables of the set.** If none of the above applies, but one parent has all variables of the set and of the sets inside
+it, such as `Trained(c, f)`, the set uses today's helpers. A crew and a flight count exactly if that parent counts for them, so nothing is missing, not even for
+scripts that compare names or count a shared crew. The Uber TL agreed on 28 December 2026.
+
+- **The helper of that parent decides,** also if the script never uses the parent. A parent with a variable outside the set doesn't decide.
+- **The value of a number still gets today's warning.**
+- **The same parent under two names,** such as `Knows(x, y)` and `Knows(y, x)`: its helper says under which names it counts, so each pair is told apart.
+
+The shipped example `CGU/Licitacao.ubf` has such a set. A question about it needs this case.
+
+**A refused set can also stop the question.** Without the search, a condition that only tests what others found must be observed, as in
+[the design for unknown links](mebn-unknown-links.md). The message then names the missing finding, and says what helps in the script.
 
 A script with both kinds of set gets both kinds of helper. So does a script with a set of the new kind and `parent_count`: that is the number of
 parents, and only today's helpers say whether two flights have the same crew.
@@ -107,7 +115,8 @@ the helpers always give the same answer? They do wherever the table says *the ne
 a shared crew. A condition on a variable outside the set needs care: with `p = Plan(f)` and `p = Shift(c)`, both known, and an unknown condition on
 `p` alone, today's helpers aren't enough. That is why the variable has to be in the set.
 
-*Today's warning* means that the entities behind the unknown link are left out, and the user is told. The names of the crews could be put into the
+*Today's warning* means that the entities behind the unknown link are left out, and the user is told, or that the question stops as above. The refused rows hold
+for a table without a parent that has all variables of the set. The names of the crews could be put into the
 helper later ([#4339](https://github.com/UnBBayes/unbbayes/issues/4339)). That would also help the sets over a shared crew. Some models that get an answer today, by the old rule, will get this warning.
 
 ## 2. What it costs with known links

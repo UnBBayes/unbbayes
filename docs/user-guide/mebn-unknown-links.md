@@ -98,6 +98,9 @@ If `Team(f)` is unknown, these get the message that entities were left out:
 | uses the value of a number: `mean { f, c : Hours(c) }` | Enter the crews as findings |
 | asks about two flights with the same crew | Enter the crews as findings |
 
+In some models such a script stops the question instead: a condition then checks something about a flight that another condition already found, and nobody
+observed it. The message names the missing finding and what helps in the script.
+
 A set about the crews alone may compare them: `any { c : c = C1 and Senior(c) }` works. And if the table has a parent with both, such as `Trained(c, f)`, all of
 these scripts work, except those of the last two rows.
 
