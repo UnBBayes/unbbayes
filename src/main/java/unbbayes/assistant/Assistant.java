@@ -419,6 +419,12 @@ public class Assistant {
 			return ret == null ? new JSONObject() : ret;
 		}
 
+		/** @return the unit of a number with evidence, as it was in this step; null if it had none (#3775) */
+		public String getUnit(String node) {
+			JSONObject units = data.optJSONObject("units");
+			return units == null ? null : units.optString(node, null);
+		}
+
 		/** The nodes whose evidence this step removed. */
 		public List<String> getCleared() {
 			List<String> ret = new ArrayList<String>();

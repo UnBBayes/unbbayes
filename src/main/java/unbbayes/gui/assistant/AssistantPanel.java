@@ -58,7 +58,9 @@ import org.json.JSONObject;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
+import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.Finding;
 import unbbayes.assistant.Assistant;
 import unbbayes.assistant.AssistantSettings;
 import unbbayes.assistant.ChatClient;
@@ -69,6 +71,9 @@ import unbbayes.assistant.Provider;
 import unbbayes.assistant.ServerAddress;
 import unbbayes.assistant.Transport;
 import unbbayes.assistant.Workspace;
+import unbbayes.gui.NumberTexts;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.util.DocsLinks;
 
 /**
@@ -1821,7 +1826,7 @@ public class AssistantPanel extends JPanel {
 		StringBuilder lines = new StringBuilder();
 		JSONObject evidence = shown.getEvidence();
 		for (String node : new java.util.TreeSet<String>(evidence.keySet())) {
-			lines.append("&#9679; ").append(escape(evidenceLine(node, evidence.get(node)))).append("<br>");
+			lines.append("&#9679; ").append(escape(evidenceLine(shown, node))).append("<br>");
 		}
 		for (String node : shown.getCleared()) {
 			lines.append("&#9675; ").append(escape(text("clearedLine", node))).append("<br>");
@@ -1845,29 +1850,27 @@ public class AssistantPanel extends JPanel {
 		return ret.toString();
 	}
 
-	/** @return one finding of a card: "Rain = yes", "Rain is not yes" (#3775), or what was observed of a number */
-	private String evidenceLine(String node, Object finding) {
-		if (finding instanceof JSONObject && ((JSONObject) finding).has("not")) {
-			return text("evidenceNotLine", node, ((JSONObject) finding).getString("not"));
+	/**
+	 * @return one finding of a card: <i>Rain = yes</i>, <i>Rain is not "yes"</i> (#3775), or what was observed of a number in the
+	 *         window's words: <i>Heat = 85 °C</i>, <i>Heat: 80 °C or more</i>
+	 */
+	private String evidenceLine(Assistant.Shown shown, String node) {
+		Object given = shown.getEvidence().get(node);
+		Finding finding;
+		try {
+			finding = Finding.parse(node, given);
+		} catch (ActionException e) {
+			return text("evidenceLine", node, String.valueOf(given));
 		}
-		return text("evidenceLine", node, observed(finding));
-	}
-
-	/** @return a state's name, or what was observed of a number: "85", "80 – 92", "≥ 80" */
-	private String observed(Object finding) {
-		JSONObject number = finding instanceof JSONObject ? (JSONObject) finding : new JSONObject();
-		java.text.NumberFormat format = java.text.NumberFormat.getInstance(locale);
-		format.setMaximumFractionDigits(6);
-		if (number.has("value")) {
-			return format.format(number.getDouble("value"));
+		if (finding.getKind() == Finding.Kind.NOT_STATE) {
+			return text("evidenceNotLine", node, finding.getState());
 		}
-		JSONArray range = number.optJSONArray("range");
-		if (range == null) {
-			return String.valueOf(finding);
+		NumericFinding number = finding.getNumeric();
+		if (number == null) {
+			return text("evidenceLine", node, finding.getKind() == Finding.Kind.STATE ? finding.getState() : String.valueOf(given));
 		}
-		return range.isNull(0) ? "\u2264 " + format.format(range.getDouble(1))
-				: range.isNull(1) ? "\u2265 " + format.format(range.getDouble(0))
-				: format.format(range.getDouble(0)) + " \u2013 " + format.format(range.getDouble(1));
+		String words = NumberTexts.observed(number, NumericType.REAL.withUnit(shown.getUnit(node)));
+		return text(number.isValue() ? "evidenceLine" : "evidenceRangeLine", node, words);
 	}
 
 	/** Most targets drawn as bars in a shown card; more would crowd it (a show with no targets lists every node). */

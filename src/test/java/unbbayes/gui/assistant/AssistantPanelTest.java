@@ -1737,18 +1737,22 @@ public class AssistantPanelTest {
 	public void shownCardSaysNotAndNumbers() throws Exception {
 		AssistantPanel panel = fluPanel(false);
 		run("add_node", "{'name': 'Heat', 'states': ['low', 'high']}");
-		run("set_distribution", "{'node': 'Heat', 'distribution': 'uniform(0, 100)', 'type': 'Real[0..100]'}");
+		run("set_distribution", "{'node': 'Heat', 'distribution': 'uniform(0, 100)', 'type': 'Real[0..100]', 'unit': '°C'}");
 		model.calls(null, "show_in_window", "{'evidence': {'Flu': {'not': 'yes'}, 'Heat': {'value': 85}}}").text("There.")
-				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [80, null]}}}").text("There.");
+				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [80, null]}}}").text("There.")
+				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [80, 92]}}}").text("There.")
+				.calls(null, "show_in_window", "{'evidence': {'Heat': {'range': [null, null]}}}").text("There.");
 		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me no flu."));
 		settle(panel);
 		String html = panel.getConversationHtml();
-		assertTrue(html, html.contains("Flu is not yes"));
-		assertTrue(html, html.contains("Heat = 85"));
-		SwingUtilities.invokeAndWait(() -> panel.sendForTest("And above 80?"));
-		settle(panel);
-		html = panel.getConversationHtml();
-		assertTrue(html, html.contains("Heat = \u2265 80") || html.contains("Heat = &#8805; 80"));
+		assertTrue(html, html.contains("Flu is not &quot;yes&quot;") || html.contains("Flu is not \"yes\""));
+		assertTrue(html, html.contains("Heat = 85 °C"));
+		for (String words : new String[] { "Heat: 80 °C or more", "Heat: 80 to 92 °C", "Heat: any value" }) {
+			SwingUtilities.invokeAndWait(() -> panel.sendForTest("And now?"));
+			settle(panel);
+			html = panel.getConversationHtml();
+			assertTrue(html, html.contains(words));
+		}
 	}
 
 	/**

@@ -250,6 +250,36 @@ public class EditorWorkspaceTest {
 		assertEquals(0, first(shown, "Smoker"), 0);
 	}
 
+	/** The card in the chat needs the unit of an observed number, also when the node is gone later (#3775). */
+	@Test
+	public void showGivesTheUnitOfANumber() throws Exception {
+		assertTrue(workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Heat', 'states': ['low', 'high']}}"))
+				.put(json("{'action': 'set_distribution', 'args': {'node': 'Heat', 'distribution': 'uniform(0, 100)', "
+						+ "'type': 'Real[0..100]', 'unit': 'F'}}")), null).isOk());
+		ActionResult shown = workspace.show(json("{'evidence': {'Heat': {'range': [80, null]}}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		assertEquals("F", shown.getData().getJSONObject("units").getString("Heat"));
+		assertFalse(workspace.show(json("{'clear_all': true}")).getData().has("units"));
+	}
+
+	/** A step of a number can be ruled out too, and the assistant can send back what it was told (#3775). */
+	@Test
+	public void ruledOutStepOfANumberCanBeSentBack() throws Exception {
+		assertTrue(workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Heat', 'states': ['low', 'high']}}"))
+				.put(json("{'action': 'set_distribution', 'args': {'node': 'Heat', 'distribution': 'uniform(0, 100)', 'type': 'Real[0..100]'}}")),
+				null).isOk());
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		ruleOutFirstState("Heat");
+		JSONObject told = workspace.windowState().getJSONObject("evidence");
+		assertEquals(net.getNode("Heat").getStateAt(0), told.getJSONObject("Heat").getString("not"));
+		ActionResult again = workspace.show(new JSONObject().put("clear_all", true).put("evidence", told));
+		assertTrue(again.toString(), again.isOk());
+		assertTrue(((TreeVariable) net.getNode("Heat")).isNegativeFinding());
+		assertEquals(0, first(again, "Heat"), 0);
+	}
+
 	/** Ruling out one option of a decision leaves the others open, also after the assistant enters a finding (#3775). */
 	@Test
 	public void ruledOutOptionOfADecisionStaysRuledOut() throws Exception {

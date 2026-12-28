@@ -31,6 +31,7 @@ import unbbayes.actions.NetworkSession;
 import unbbayes.actions.NumericNodes;
 import unbbayes.actions.StepUndo;
 import unbbayes.prs.Node;
+import unbbayes.assistant.SessionWorkspace;
 import unbbayes.assistant.Workspace;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
@@ -517,11 +518,12 @@ public class EditorWorkspace implements Workspace {
 		return ActionResult.ok(SHOW,
 				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated." + notes,
 				new JSONObject().put("evidence", shown).put("cleared", new JSONArray(cleared))
+						.putOpt("units", SessionWorkspace.units(net, shown))
 						.put("posteriors", posteriors).put("compiledNow", compiledNow),
 				false);
 	}
 
-	/** @return what was observed of a number: 88, or one of the forms in {@link Finding}; null if it is the name of one of its steps */
+	/** @return what was observed of a number: 88, or one of the forms in {@link Finding}; null if it is about one of its steps: its name, or {@code {"not": name}} */
 	private static NumericFinding number(Node node, Object given) throws ActionException {
 		if (given instanceof Number) {
 			given = new JSONObject().put("value", given);
@@ -530,6 +532,9 @@ public class EditorWorkspace implements Workspace {
 			return null;
 		}
 		Finding finding = Finding.parse(node.getName(), given);
+		if (finding.getKind() == Finding.Kind.NOT_STATE) { // one of its steps is ruled out (#3775)
+			return null;
+		}
 		if (finding.getNumeric() == null) {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS, node.getName() + " is a number and can't have this evidence",
 					"Give {\"value\": 85} or {\"range\": [80, 92]}.");

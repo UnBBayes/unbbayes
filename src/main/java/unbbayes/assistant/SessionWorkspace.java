@@ -1,5 +1,7 @@
 package unbbayes.assistant;
 
+import java.util.Collections;
+
 import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONArray;
@@ -8,6 +10,10 @@ import org.json.JSONObject;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericPart;
 
 /**
  * A {@link Workspace} on a {@link NetworkSession} (issue #488): reads and edits run on the
@@ -85,8 +91,22 @@ public class SessionWorkspace implements Workspace {
 		}
 		JSONObject data = r.getData();
 		return ActionResult.ok(Workspace.SHOW, "Shown: " + r.getSummary(), new JSONObject()
+				.putOpt("units", units(session.getNetwork(), data.optJSONObject("evidence")))
 				.put("evidence", data.optJSONObject("evidence")).put("posteriors", data.optJSONArray("posteriors"))
 				.put("compiledNow", data.optBoolean("compiledNow")), false);
+	}
+
+	/** @return the units of the numbers with evidence: {@code {"Heat": "°C"}}; null if there are none (#3775) */
+	public static JSONObject units(Network network, JSONObject evidence) {
+		JSONObject ret = new JSONObject();
+		for (String name : evidence == null ? Collections.<String>emptySet() : evidence.keySet()) {
+			Node node = network.getNode(name);
+			NumericPart part = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
+			if (part != null) {
+				ret.putOpt(name, part.getType().getUnit());
+			}
+		}
+		return ret.length() == 0 ? null : ret;
 	}
 
 	/**
