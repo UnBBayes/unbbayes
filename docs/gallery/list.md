@@ -177,6 +177,15 @@ bnlearn converted most of its networks from the HUJI repository. `tools/gallery/
 - **Insurance:** the same, except one row of `OtherCarCost`, which differs by at most 3.4e-5: HUJI's row sums to 1.000035, and bnlearn's copy is renormalised to 1.
 - **Win95pts:** the same structure, but **269 of its 574 table rows differ**, in 22 variables. 238 rows are uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack the original's leak factor (for example 0.1 where HUJI has 0.099). The gallery ships bnlearn's copy, the one structure-learning papers and the Learning benchmark use. HUJI's original can't be shipped instead: neither the [repository's index](https://www.cs.huji.ac.il/w~galel/Repository/), nor the [Win95pts page](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nor the file itself states a licence, and Prof. Scutari's permission covers bnlearn's files only (checked 2026-12-15, #1976). The difference is noted in every Win95pts table's provenance and in its `gallery.yaml` entry.
 
+## Models from the BNMA repository
+
+The [repository of the Bayesian Network Modelling Association](https://bnma.co/bnrepo/) has models that their authors share, each with a licence that the site shows. Besides the twenty models above, the gallery has (#4141):
+
+- **16 converted copies,** in [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). Their licence is CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28. The [folder's page](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) names each model's authors and what we changed.
+- **5 links,** without a copy.
+
+Their answers were checked against a calculation from the original files without UnBBayes. **If you are an author** and want your name or your model taken out, open an [issue](https://github.com/UnBBayes/unbbayes/issues), and we do it.
+
 ## Totals
 
 - **Shipped:** 5. Sachs, CHILD, Insurance, Hailfinder and Win95pts, in `examples/gallery/bnlearn/` (#1894).

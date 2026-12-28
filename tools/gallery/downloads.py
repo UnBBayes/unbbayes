@@ -36,15 +36,20 @@ import html
 import json
 import os
 import pathlib
+import re
 import sys
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import catalogue  # noqa: E402
+import catalogue_bnma as bnma  # noqa: E402  (the models from the BNMA repository, #4141)
 
 #: The gallery page on the docs site; a file's header points back to its entry (``#<id>``).
 GALLERY_URL = "https://unbbayes.org/unbbayes/gallery/"
+
+#: Where readers find what the conversion of each BNMA model changed.
+BNMA_CHANGES = "https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md"
 
 #: A fixed time for every archive member, so two builds of the same files give the same bytes.
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
@@ -67,6 +72,16 @@ COPY = {
         "size": "{nodes} nodes · {arcs} arcs",
         "file_own": "File: UnBBayes's own, LGPL",
         "file_bnlearn": "File: bnlearn's copy (M. Scutari), shared with his permission",
+        "classic": "Classic networks",
+        "bnma": "Models from the BNMA repository",
+        "bnma_lead": "The Bayesian Network Modelling Association (BNMA) keeps a [repository]({url}) of models that their "
+        "authors share. The files to download are converted copies, with the same answers as the original files. Their "
+        "licence is CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28. The authors give no "
+        "warranty, have not checked the copies and do not endorse UnBBayes.",
+        "one_decision": "1 decision",
+        "decisions": "{n} decisions",
+        "title": "Original title: {title}",
+        "file_bnma": "File: converted by UnBBayes, [CC BY 3.0]({licence}). [What we changed]({changes})",
     },
     "pt": {
         "download": "Baixar .net",
@@ -82,6 +97,16 @@ COPY = {
         "size": "{nodes} nós · {arcs} arcos",
         "file_own": "Arquivo: do próprio UnBBayes, LGPL",
         "file_bnlearn": "Arquivo: cópia do bnlearn (M. Scutari), distribuída com a permissão dele",
+        "classic": "Redes clássicas",
+        "bnma": "Modelos do repositório da BNMA",
+        "bnma_lead": "A Bayesian Network Modelling Association (BNMA) mantém um [repositório]({url}) de modelos que os "
+        "autores compartilham. Os arquivos para baixar são cópias convertidas, com as mesmas respostas dos arquivos "
+        "originais. A licença é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28/12/2026. Os autores não "
+        "dão garantia, não conferiram as cópias e não endossam o UnBBayes.",
+        "one_decision": "1 decisão",
+        "decisions": "{n} decisões",
+        "title": "Título original: {title}",
+        "file_bnma": "Arquivo: convertido pelo UnBBayes, [CC BY 3.0]({licence}). [O que mudamos]({changes})",
     },
 }
 
@@ -158,6 +183,39 @@ def credited_net(model_id, root):
     return data[:cut] + newline + lines + data[cut:].lstrip(b"\r\n")
 
 
+def bnma_net(entry, root):
+    """The bytes of a BNMA model's file. Its notice is in its header since the import, so nothing is added."""
+    path = pathlib.Path(root) / "examples" / "gallery" / "bnma" / entry["file"]
+    if not path.is_file():
+        raise MissingFile("%s: %s is not in the repository" % (entry["id"], path.name))
+    return path.read_bytes()
+
+
+def bnma_credits(entry):
+    """CREDITS.txt of a BNMA model: its whole notice, as CC BY 3.0 asks for with every copy."""
+    n = entry["notice"]
+    lines = [entry["title"], "=" * len(entry["title"]), "", "Model by %s." % n["authors"], ""]
+    if entry["citation"]:
+        lines.append("Cite: " + entry["citation"] + (" doi:" + entry["doi"] if entry["doi"] else ""))
+    lines += ["Source: " + n["page"], "Licence: " + n["licence"], "Copyright: " + n["copyright"],
+              "What we changed: " + n["changes"], n["warranty"] + " " + n["endorsement"],
+              "Original file: SHA-256 %s, downloaded %s" % (entry["source"]["sha256"], entry["source"]["retrieved"]),
+              "Gallery entry: %s#%s" % (GALLERY_URL, bnma_anchor(entry["id"]))]
+    if entry["id"] in bnma.NOTES:
+        lines.append("Note: " + bnma.NOTES[entry["id"]][0])
+    return "\n".join(lines) + "\n"
+
+
+def bnma_anchor(model_id):
+    """The model's anchor on the gallery page. It can't meet an id of the classic networks."""
+    return "bnma-" + model_id
+
+
+def by_name(ids):
+    """BNMA model ids in the order of the names that the page shows."""
+    return sorted(ids, key=lambda i: bnma.SHOWN[i][0].lower())
+
+
 def credits_txt(model_id):
     """CREDITS.txt for the model's folder in the archive: citation, source, licence evidence, date checked."""
     m = catalogue.MODELS[model_id]
@@ -199,25 +257,33 @@ def build(root, out_dir, date=None, models=None):
     """Write every ``yes`` model's credited ``.net`` file and the archive into ``out_dir``; return the manifest.
 
     ``date`` (``YYYY-MM-DD``, default today in UTC) names the archive. The manifest is
-    ``{"models": {id: {"file", "size"}}, "zip": {"file", "size", "count"}, "linked": [ids]}``.
+    ``{"models": {id: {"file", "size"}}, "zip": {"file", "size", "count"}, "linked": [ids], "bnma": {id: entry}}``:
+    ``models`` has every file, and ``bnma`` the gallery.yaml entries of those from the BNMA repository (#4141).
     """
     date = date or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ids = downloadable(models)
-    manifest = {"models": {}, "linked": [m for m in (models or catalogue.MODELS) if m not in ids]}
+    manifest = {"models": {}, "linked": [m for m in (models or catalogue.MODELS) if m not in ids], "bnma": {}}
+    members = [(m, credited_net(m, root), credits_txt(m)) for m in ids]
+    if models is None:
+        entries = bnma.entries(root)
+        for m in by_name(bnma.MODELS):
+            members.append((m, bnma_net(entries[m], root), bnma_credits(entries[m])))
+            manifest["bnma"][m] = entries[m]
     archive = out / ("unbbayes-gallery-%s.zip" % date)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-        for model_id in ids:
-            data = credited_net(model_id, root)
+        for model_id, data, credits in members:
+            if model_id in manifest["models"]:
+                raise ValueError("two models have the id %s" % model_id)
             (out / (model_id + ".net")).write_bytes(data)
             manifest["models"][model_id] = {"file": model_id + ".net", "size": len(data)}
-            for name, content in (("%s.net" % model_id, data), ("CREDITS.txt", credits_txt(model_id).encode("utf-8"))):
+            for name, content in (("%s.net" % model_id, data), ("CREDITS.txt", credits.encode("utf-8"))):
                 info = zipfile.ZipInfo("%s/%s" % (model_id, name), ZIP_TIME)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
                 z.writestr(info, content)
-    manifest["zip"] = {"file": archive.name, "size": archive.stat().st_size, "count": len(ids)}
+    manifest["zip"] = {"file": archive.name, "size": archive.stat().st_size, "count": len(members)}
     return manifest
 
 
@@ -230,7 +296,7 @@ def render_download_all(manifest, prefix, lang="en"):
     c = COPY[lang]
     z = manifest["zip"]
     label = _button_label(c["all"].format(n=z["count"]), human_size(z["size"]))
-    linked = len(manifest["linked"])
+    linked = len(manifest["linked"]) + (len(bnma.LINKED) if manifest["bnma"] else 0)
     more = "" if not linked else " " + (c["one_more"] if linked == 1 else c["more"].format(n=linked))
     return (
         '<p class="gallery-all">%s <a class="md-button md-button--primary" href="%s%s" download="%s">'
@@ -281,15 +347,64 @@ def render_entry(model_id, manifest, prefix, lang="en"):
     )
 
 
+def _markdown_links(text):
+    """Escaped HTML for ``text``, with its [label](address) links."""
+    return re.sub(r"\[([^]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', html.escape(text))
+
+
+def render_bnma_entry(model_id, manifest, prefix, lang="en"):
+    """One model from the BNMA repository, with a download or as a link (the Product designer's rules on #4141)."""
+    c, i = COPY[lang], ("en", "pt").index(lang)
+    entry = manifest["bnma"].get(model_id)
+    m = bnma.MODELS.get(model_id) or bnma.LINKED[model_id]
+    name, about = bnma.SHOWN[model_id][0], bnma.SHOWN[model_id][1 + i]
+    source = html.escape(bnma.page(model_id))
+    parts = ["### %s" % name, "<p>%s</p>" % html.escape(about)]
+    if entry:
+        size = c["size"].format(nodes=entry["nodes"], arcs=entry["arcs"])
+        if entry["decisions"]:
+            size += " · " + (c["one_decision"] if entry["decisions"] == 1 else c["decisions"].format(n=entry["decisions"]))
+        item = manifest["models"][model_id]
+        parts += ['<p class="gallery-size">%s</p>' % html.escape(size),
+                  '<p class="gallery-actions"><a class="md-button md-button--primary gallery-download" href="%s%s" '
+                  'download="%s"><span aria-hidden="true">⬇</span> %s</a> <a href="%s">%s ↗</a></p>'
+                  % (prefix, item["file"], item["file"], html.escape(_button_label(c["download"], human_size(item["size"]))),
+                     source, c["source"])]
+    else:
+        parts.append('<p class="gallery-actions"><a class="md-button md-button--primary gallery-source" href="%s">%s ↗</a> '
+                     '%s</p>' % (source, c["source"], html.escape(c["linked_only"])))
+    authors = m["authors"].replace(" and ", " e ") if lang == "pt" else m["authors"]
+    credit = html.escape(c["model_by"].format(authors=authors))
+    if name != m["title"]:
+        credit += " · " + html.escape(c["title"].format(title=m["title"]))
+    if entry:
+        credit += "<br>" + _markdown_links(c["file_bnma"].format(licence=bnma.LICENCE["url"], changes=BNMA_CHANGES))
+    parts.append('<p class="gallery-credit">%s</p>' % credit)
+    if model_id in bnma.NOTES:
+        parts.append('<p class="gallery-note">%s</p>' % html.escape(bnma.NOTES[model_id][i]))
+    if entry:
+        cite = entry["citation"] or "%s. %s. BNMA, %s" % (m["authors"], m["title"], bnma.page(model_id))
+        parts.append('??? quote "%s"\n\n    ```text\n    %s\n    ```'
+                     % (c["cite"], cite + (" doi:" + entry["doi"] if entry["doi"] else "")))
+    return '<div class="gallery-entry" id="%s" markdown>\n\n%s\n\n</div>\n' % (bnma_anchor(model_id), "\n\n".join(parts))
+
+
 def render(manifest, prefix, lang="en"):
     """The gallery page's generated part: the download-all strip, then every catalogue model's entry.
 
     ``prefix`` is the URL of the downloads folder relative to the page (``downloads/`` from the gallery
-    page). Downloadable models come first, then the linked-only ones, each group in catalogue order.
+    page). The classic networks come first, in catalogue order, then the models from the BNMA repository, by name. In
+    both groups the downloadable models come before the linked-only ones.
     """
-    order = list(manifest["models"]) + list(manifest["linked"])
+    c = COPY[lang]
+    order = [m for m in manifest["models"] if m not in manifest["bnma"]] + list(manifest["linked"])
     parts = [render_download_all(manifest, prefix, lang)]
+    if manifest["bnma"]:
+        parts.append("## %s\n" % c["classic"])
     parts += [render_entry(m, manifest, prefix, lang) for m in order]
+    if manifest["bnma"]:
+        parts.append("## %s\n\n%s\n" % (c["bnma"], c["bnma_lead"].format(url=bnma.REPOSITORY_URL)))
+        parts += [render_bnma_entry(m, manifest, prefix, lang) for m in list(manifest["bnma"]) + by_name(bnma.LINKED)]
     return "\n".join(parts)
 
 

@@ -177,6 +177,15 @@ O bnlearn converteu a maioria das suas redes a partir do repositório HUJI. O `t
 - **Insurance:** igual, exceto uma linha de `OtherCarCost`, com diferença de no máximo 3,4e-5: a linha do HUJI soma 1,000035, e a cópia do bnlearn está renormalizada para 1.
 - **Win95pts:** a mesma estrutura, mas **269 das suas 574 linhas de tabela diferem**, em 22 variáveis. 238 linhas são uniformes (0,5, 0,5) na cópia do bnlearn onde o original do HUJI tem valores, e 31 linhas não têm o fator de vazamento do original (por exemplo, 0,1 onde o HUJI tem 0,099). A galeria distribui a cópia do bnlearn, a que os artigos de aprendizagem de estrutura e o benchmark de aprendizagem usam. O original do HUJI não pode ser distribuído no lugar dela: nem o [índice do repositório](https://www.cs.huji.ac.il/w~galel/Repository/), nem a [página da Win95pts](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nem o próprio arquivo declaram uma licença, e a permissão do Prof. Scutari cobre só os arquivos do bnlearn (verificado em 15/12/2026, #1976). A diferença fica registrada na procedência de cada tabela da Win95pts e na sua entrada do `gallery.yaml`.
 
+## Modelos do repositório da BNMA
+
+O [repositório da Bayesian Network Modelling Association](https://bnma.co/bnrepo/) tem modelos que os autores compartilham, cada um com uma licença que o site mostra. Além dos vinte modelos acima, a galeria tem (#4141):
+
+- **16 cópias convertidas,** em [`examples/gallery/bnma/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnma). A licença delas é CC BY, versão 3.0 segundo o formulário de envio do site, lido em 28/12/2026. A [página da pasta](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md) (em inglês) diz quem são os autores de cada modelo e o que mudamos.
+- **5 links,** sem cópia.
+
+As respostas foram conferidas com um cálculo feito a partir dos arquivos originais, sem o UnBBayes. **Se você é autor** e quer tirar o seu nome ou o seu modelo, abra uma [issue](https://github.com/UnBBayes/unbbayes/issues), e nós tiramos.
+
 ## Totais
 
 - **Distribuídos:** 5. Sachs, CHILD, Insurance, Hailfinder e Win95pts, em `examples/gallery/bnlearn/` (#1894).
