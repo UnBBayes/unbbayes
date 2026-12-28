@@ -40,20 +40,21 @@ final class GroundNode {
 	 *        instance i all have the i-th entity
 	 */
 	GroundNode(ResidentNode resident, int n) throws Exception {
-		this(resident, n, null);
+		this(resident, n, null, false);
 	}
 
 	/**
 	 * @param resident the node whose script is compiled
 	 * @param entities for each variable that the node does not have, how many entities it has: a parent gets a ground node for every
 	 *        combination of the entities of its variables, so the instances over agt and those over agt and pln have entities in common.
-	 *        If a node is a parent through several input nodes, each one after the first gets entities of its own
+	 * @param sameEntities if a node is a parent through several input nodes: true if all of them read the same entities, false if each one
+	 *        after the first gets entities of its own
 	 */
-	GroundNode(ResidentNode resident, Map<String, Integer> entities) throws Exception {
-		this(resident, 0, entities);
+	GroundNode(ResidentNode resident, Map<String, Integer> entities, boolean sameEntities) throws Exception {
+		this(resident, 0, entities, sameEntities);
 	}
 
-	private GroundNode(ResidentNode resident, int n, Map<String, Integer> entities) throws Exception {
+	private GroundNode(ResidentNode resident, int n, Map<String, Integer> entities, boolean sameEntities) throws Exception {
 		this.resident = resident;
 		ProbabilisticNetwork net = new ProbabilisticNetwork("chain test");
 		child = node(net, resident);
@@ -98,7 +99,7 @@ final class GroundNode {
 						entity = "own_" + variable.getName();
 						shared.add(variable.getName());
 					} else if (entities != null) {
-						entity = variable.getName() + (naming == 1 ? "" : "_" + naming + "_") + rest % entities.get(variable.getName());
+						entity = variable.getName() + (naming == 1 || sameEntities ? "" : "_" + naming + "_") + rest % entities.get(variable.getName());
 						rest /= entities.get(variable.getName());
 					}
 					arguments.add(value(variable, entity));

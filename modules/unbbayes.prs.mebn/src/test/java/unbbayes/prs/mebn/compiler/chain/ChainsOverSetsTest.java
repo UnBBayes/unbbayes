@@ -37,6 +37,8 @@ public class ChainsOverSetsTest {
 
 	private static ResidentNode child;
 	private static ResidentNode twice;
+	/** has {@code Twice} and {@code Link(st, tt, pln)} as parents */
+	private static ResidentNode linked;
 	private static Map<String, OrdinaryVariable> variables;
 
 	@BeforeClass
@@ -60,6 +62,8 @@ public class ChainsOverSetsTest {
 		ResidentNode of = node(mebn, home, TWICE, new String[] { "st", "pln" }, "a", "b");
 		twice = node(mebn, frag, "D", new String[] { "st", "tt" }, "yes", "no", "maybe");
 		twice.addParent(child.getParents().get(2));
+		linked = node(mebn, frag, "E", new String[] { "st", "tt" }, "yes", "no", "maybe");
+		linked.addParent(node(mebn, frag, "Link", new String[] { "st", "tt", "pln" }, "a", "b"));
 		for (String own : new String[] { "st", "tt" }) {
 			InputNode input = new InputNode(TWICE + "_" + own, frag);
 			frag.addInputNode(input);
@@ -67,6 +71,7 @@ public class ChainsOverSetsTest {
 			input.getResidentNodePointer().addOrdinaryVariable(variables.get(own), 0);
 			input.getResidentNodePointer().addOrdinaryVariable(variables.get("pln"), 1);
 			twice.addParent(input);
+			linked.addParent(input);
 		}
 	}
 
@@ -83,16 +88,16 @@ public class ChainsOverSetsTest {
 	}
 
 	private static GroundNode ground(String script, int agents, int plans) throws Exception {
-		return ground(child, script, agents, plans);
+		return ground(child, script, agents, plans, false);
 	}
 
-	private static GroundNode ground(ResidentNode node, String script, int agents, int plans) throws Exception {
+	private static GroundNode ground(ResidentNode node, String script, int agents, int plans, boolean sameEntities) throws Exception {
 		assertNotNull(script, LpdParser.parse(script).getScript());
 		node.setTableFunction(script);
 		Map<String, Integer> entities = new HashMap<String, Integer>();
 		entities.put("agt", agents);
 		entities.put("pln", plans);
-		return new GroundNode(node, entities);
+		return new GroundNode(node, entities, sameEntities);
 	}
 
 	private static ChainBuilder.Result build(String script, GroundNode ground, Random order) {
@@ -170,30 +175,88 @@ public class ChainsOverSetsTest {
 		}
 	}
 
-	/** As IsAgentOf in the Lahore models: the arm over st reads only the plans of st, that over tt only those of tt, and that over pln all. */
+	/**
+	 * As IsAgentOf in the Lahore models: the arm over st reads only the plans of st, that over tt only those of tt, and those over pln, or
+	 * over st and pln, all. In those models both have the same plans. An arm that reads both then takes them for two instances, as the
+	 * compiler does, but only if its condition is a single comparison.
+	 */
 	@Test
 	public void aParentThroughTwoInputNodesIsReadByTheArmsOverEach() throws Exception {
 		String row = " have ( Twice = a ) [ yes = .1 + .1 * CARDINALITY(%s) ] else ";
 		int chains = 0;
-		for (String first : new String[] { "any st", "all st", "any tt", "all pln", "any agt", "all st.tt" }) {
+		for (String first : new String[] { "any st", "all st", "any tt", "all pln", "any agt", "all st.tt", "any st.pln" }) {
 			for (String second : new String[] { "any tt", "all tt", "any pln", "all agt" }) {
 				String script = "if " + first + String.format(row, first.substring(4)) + "if " + second + " have ( Twice = b & OfPlan = a ) [ no = 1 ] else "
 						+ "if " + second + " have ( ~ Twice = b ) [ no = .5 ] else [ maybe = 1 ]";
 				for (int plans = 0; plans <= 2; plans++) {
 					for (String one : new String[] { script, script.replace(" & OfPlan = a", "") }) {
-						GroundNode ground = ground(twice, one, 1, plans);
-						ChainBuilder.Result result = build(one, ground, null);
-						if (result.getChain() == null) { // the plans of tt are others than those of OfPlan
-							assertTrue(result.getReason(), one == script && plans > 0 && result.getReason().contains("has no parent"));
-							continue;
+						for (boolean samePlans : new boolean[] { false, true }) {
+							GroundNode ground = ground(twice, one, 1, plans, samePlans);
+							ChainBuilder.Result result = build(one, ground, null);
+							String what = one + ", " + plans + (samePlans ? " shared" : "") + " plans: " + result.getReason();
+							if (samePlans) {
+								assertEquals(what, plans > 0 && one == script && second.equals("any pln"), result.getChain() == null);
+							}
+							if (result.getChain() == null) { // if the plans are not shared, those of tt are others than those of OfPlan
+								assertTrue(what, plans > 0 && result.getReason().contains(samePlans ? "has two parents Twice" : "has no parent"));
+								assertTrue(what, samePlans || one == script);
+								continue;
+							}
+							same(one, ground, result.getChain());
+							chains++;
 						}
-						same(one, ground, result.getChain());
-						chains++;
 					}
 				}
 			}
 		}
-		assertTrue(chains + " chains", chains > 90);
+		assertTrue(chains + " chains", chains > 200);
+	}
+
+	/** The script of SNRelated in the Lahore models, with counts: an arm over st.pln with one over tt.pln inside, both reading all of Twice. */
+	@Test
+	public void nestedArmsThatReadBothParentsOfTheSameName() throws Exception {
+		for (String kind : new String[] { "any", "all" }) {
+			for (String condition : new String[] { "Twice = a", "~ Twice = a" }) {
+				String script = "if any st.tt have ( OfPlan = a ) [ maybe = 1 ] else if " + kind + " st.pln have ( " + condition + " ) [ if " + kind
+						+ " tt.pln have ( Twice = b ) [ yes = .1 * CARDINALITY(tt.pln), no = .1 * CARDINALITY(st.pln) ] else [ no = 1 ] ] else [ maybe = 1 ]";
+				for (int plans = 0; plans <= 3; plans++) {
+					GroundNode ground = ground(twice, script, 0, plans, true);
+					ChainBuilder.Result result = build(script, ground, null);
+					assertNotNull(script + ": " + result.getReason(), result.getChain());
+					same(script, ground, result.getChain());
+				}
+			}
+		}
+	}
+
+	/** A longer condition would compare the two parents of the same name with each other: refused, also when another arm ties them together. */
+	@Test
+	public void aLongerConditionOverBothParentsOfTheSameNameIsRefused() throws Exception {
+		String rest = " [ yes = 1 ] else [ no = 1 ]";
+		for (String script : new String[] { "if any st.pln have ( Twice = a & Twice = b )" + rest, "if all pln have ( Twice = a | Twice = a )" + rest,
+				"if any pln have ( Twice = a & Link = a )" + rest,
+				"if any st have ( Twice = a & Link = a ) [ maybe = 1 ] else if any tt have ( Twice = a & Link = a ) [ no = 1 ] else if any pln have ( Twice = b )" + rest }) {
+			ChainBuilder.Result result = build(script, ground(linked, script, 0, 2, true), null);
+			assertNull(script, result.getChain());
+			assertTrue(result.getReason(), result.getReason().contains("two parents Twice"));
+		}
+	}
+
+	/** Each of two arms compares its own Twice with the Link that both read: one instance then has two parents called Twice. */
+	@Test
+	public void twoArmsReadAParentOfTheSameNameWithOneThatTheyShare() throws Exception {
+		for (String kind : new String[] { "any", "all" }) {
+			for (String last : new String[] { "any pln have ( Link = a )", "all st.tt have ( ~ Link = a )", "any st have ( Twice = b )" }) {
+				String script = "if " + kind + " st have ( Twice = a & Link = a ) [ yes = .1 * CARDINALITY(st) ] else if " + kind
+						+ " tt have ( Twice = b | Link = b ) [ no = .1 * CARDINALITY(tt) ] else if " + last + " [ yes = .5 ] else [ maybe = 1 ]";
+				for (int plans = 0; plans <= 2; plans++) {
+					GroundNode ground = ground(linked, script, 0, plans, true);
+					ChainBuilder.Result result = build(script, ground, null);
+					assertNotNull(script + ": " + result.getReason(), result.getChain());
+					same(script, ground, result.getChain());
+				}
+			}
+		}
 	}
 
 	/** One condition over parents of different sets would need pairs of instances: refused, with the parents' names. */

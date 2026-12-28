@@ -5,6 +5,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -51,6 +52,11 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
  * {@code cleanUpByVarSetName}, which work on its own objects. A comparison with a parent that the arm does not read, or that has no
  * ground node, is never true. If one condition reads parents over different variables, a link would have to read pairs of instances, so
  * there is no chain.</p>
+ *
+ * <p><b>The same parent twice.</b> A node can have T(s, x) and T(t, x) for the same x, through two input nodes. An arm over s reads the
+ * first and one over t the second. An arm over x reads both, and so does one over s and x. If its condition is one comparison, the
+ * compiler takes each of the two for an instance of its own, and so does the chain. A longer condition would compare one with the other:
+ * no chain.</p>
  *
  * <p><b>Counts.</b> If a row counts the matches of an arm, the state also holds that count, up to the number from which on no row changes
  * any more: 4 for {@code MIN(.10; .025 * CARDINALITY(st))}. The cap is found by working the rows out, not by looking for a
@@ -151,10 +157,14 @@ public final class ChainBuilder {
 		}
 	}
 
-	/** One instance: its parents that some arm reads, by their names, in the order of the table. */
+	/**
+	 * One instance: its parents that some arm reads, in the order of the table. If the node has a parent through two input nodes, as
+	 * T(s, x) and T(t, x), two can have the same name. Then no arm reads both, and they are in one instance only because each is read
+	 * together with a third one.
+	 */
 	private static final class Instance {
 		final Map<String, String> entities;
-		final Map<String, Parent> parents = new LinkedHashMap<String, Parent>();
+		final List<Parent> parents = new ArrayList<Parent>();
 		/** the guards that read it, one bit each */
 		long readBy;
 		/**
@@ -622,32 +632,35 @@ public final class ChainBuilder {
 			variables.addAll(parent.instance.keySet());
 			variables.addAll(parent.own);
 		}
-		Set<String> read = new HashSet<String>();
 		for (Quantified guard : guards) {
-			Reads one = reads(guard, byName);
-			reads.add(one);
-			read.addAll(one.names);
+			reads.add(reads(guard, byName));
 		}
 		Set<String> inLowerCase = new HashSet<String>();
-		Map<Map<String, String>, Instance> byInstance = new LinkedHashMap<Map<String, String>, Instance>();
+		Map<Map<String, String>, List<Parent>> byEntities = new LinkedHashMap<Map<String, String>, List<Parent>>();
 		for (Parent parent : input.parents) {
-			if (!read.contains(parent.name)) {
-				continue; // no arm reads it, so no column depends on it
+			if (!isRead(parent)) {
+				continue; // no column depends on it
 			}
-			Map<String, String> instance = new TreeMap<String, String>(parent.instance);
-			if (!byInstance.containsKey(instance)) {
-				if (!inLowerCase.add(lower(instance.toString()))) {
-					throw new NoChain("OnlyCase", instance);
+			Map<String, String> entities = new TreeMap<String, String>(parent.instance);
+			if (!byEntities.containsKey(entities)) {
+				if (!inLowerCase.add(lower(entities.toString()))) {
+					throw new NoChain("OnlyCase", entities);
 				}
-				byInstance.put(instance, new Instance(instance));
+				byEntities.put(entities, new ArrayList<Parent>());
 			}
-			if (byInstance.get(instance).parents.put(parent.name, parent) != null) {
-				throw new NoChain("TwoParents", parent.name, instance);
+			byEntities.get(entities).add(parent);
+		}
+		List<Instance> found = new ArrayList<Instance>();
+		for (Map.Entry<Map<String, String>, List<Parent>> one : byEntities.entrySet()) {
+			for (List<Parent> parents : apart(one.getValue())) {
+				Instance instance = new Instance(one.getKey());
+				instance.parents.addAll(parents);
+				found.add(instance);
 			}
 		}
 		// the instances of one set of variables together: the others do not change what is known of them, so more links are alike
 		Map<Set<String>, List<Instance>> bySet = new LinkedHashMap<Set<String>, List<Instance>>();
-		for (Instance instance : byInstance.values()) {
+		for (Instance instance : found) {
 			Set<String> set = instance.entities.keySet();
 			if (!bySet.containsKey(set)) {
 				bySet.put(set, new ArrayList<Instance>());
@@ -664,15 +677,16 @@ public final class ChainBuilder {
 						one.size++;
 					}
 				}
-				if (one.size == 0) { // each parent is read somewhere, but never all that the condition needs: false, as over nothing
-					one.variables = null;
-					one.constant = false;
-					one.size = 1;
-				}
 			}
 		}
 		List<Instance> instances = new ArrayList<Instance>();
 		for (List<Instance> set : bySet.values()) {
+			Collections.sort(set, new Comparator<Instance>() { // stable: those that the same arms read together, for the same reason
+				@Override
+				public int compare(Instance a, Instance b) {
+					return Long.compare(a.readBy, b.readBy);
+				}
+			});
 			for (Instance instance : set) {
 				letters(instance);
 				instances.add(instance);
@@ -684,24 +698,89 @@ public final class ChainBuilder {
 		return instances;
 	}
 
-	/** @return whether a guard reads an instance; false if it has none of the parents or one that the guard doesn't read, a refusal if it has only some */
-	private static boolean reads(Reads guard, Instance instance) throws NoChain {
-		String missing = null;
-		int found = 0;
-		for (String name : guard.names) {
-			Parent parent = instance.parents.get(name);
-			if (parent == null) {
-				missing = name;
-			} else if (!guard.parents.contains(parent)) {
-				return false;
-			} else {
-				found++;
+	/** @return whether a condition is one comparison or its negation */
+	private static boolean isOneComparison(LpdTree.Condition condition) {
+		return (condition instanceof LpdTree.Not ? ((LpdTree.Not) condition).operand : condition) instanceof LpdTree.Compare;
+	}
+
+	private boolean isRead(Parent parent) {
+		for (Reads guard : reads) {
+			if (guard.parents.contains(parent)) {
+				return true;
 			}
 		}
-		if (found > 0 && missing != null) {
-			throw new NoChain("MissingParent", instance.entities, missing);
+		return false;
+	}
+
+	/**
+	 * The parents of the same entities are one instance, unless two of them have the same name. Then only those that one condition compares
+	 * together stay together, and the others become instances of their own. A condition with a single comparison keeps none together: also
+	 * the compiler takes each parent that it reads for an instance.
+	 *
+	 * @param parents the parents with the same entities
+	 * @return the parents of each instance, in the same order
+	 */
+	private List<List<Parent>> apart(List<Parent> parents) {
+		Set<String> names = new HashSet<String>();
+		for (Parent parent : parents) {
+			names.add(parent.name);
 		}
-		return found > 0;
+		if (names.size() == parents.size()) {
+			return Collections.singletonList(parents);
+		}
+		int[] group = new int[parents.size()];
+		for (int i = 0; i < group.length; i++) {
+			group[i] = i;
+		}
+		for (int g = 0; g < reads.size(); g++) {
+			if (isOneComparison(guards.get(g).head)) {
+				continue;
+			}
+			Reads guard = reads.get(g);
+			int first = -1;
+			for (int i = 0; i < group.length; i++) {
+				if (!guard.parents.contains(parents.get(i))) {
+					continue;
+				}
+				if (first < 0) {
+					first = i;
+					continue;
+				}
+				int from = group[i];
+				for (int k = 0; k < group.length; k++) {
+					if (group[k] == from) {
+						group[k] = group[first];
+					}
+				}
+			}
+		}
+		Map<Integer, List<Parent>> groups = new LinkedHashMap<Integer, List<Parent>>();
+		for (int i = 0; i < group.length; i++) {
+			if (!groups.containsKey(group[i])) {
+				groups.put(group[i], new ArrayList<Parent>());
+			}
+			groups.get(group[i]).add(parents.get(i));
+		}
+		return new ArrayList<List<Parent>>(groups.values());
+	}
+
+	/** @return whether a guard reads an instance; a refusal if it reads only some of the parents that it needs, or two with the same name */
+	private static boolean reads(Reads guard, Instance instance) throws NoChain {
+		Set<String> found = new HashSet<String>();
+		for (Parent parent : instance.parents) {
+			if (guard.parents.contains(parent) && !found.add(parent.name)) {
+				throw new NoChain("TwoParents", parent.name, instance.entities);
+			}
+		}
+		if (found.isEmpty()) {
+			return false;
+		}
+		for (String name : guard.names) {
+			if (!found.contains(name)) {
+				throw new NoChain("MissingParent", instance.entities, name);
+			}
+		}
+		return true;
 	}
 
 	/** Finds out which of the parents that a condition names its arm reads; see the class comment. */
@@ -824,23 +903,31 @@ public final class ChainBuilder {
 
 	private void letters(Instance instance) throws NoChain {
 		BigInteger columns = BigInteger.ONE;
-		for (Parent parent : instance.parents.values()) {
+		for (Parent parent : instance.parents) {
 			columns = columns.multiply(BigInteger.valueOf(parent.states.size()));
 		}
 		if (columns.compareTo(BigInteger.valueOf(MAX_INSTANCE_COLUMNS)) > 0) {
 			throw new NoChain("ManyStates", columns);
 		}
 		instance.letters = new long[columns.intValue()];
-		Map<String, String> states = new HashMap<String, String>();
+		// for each guard the states of the parents that it reads: two guards can read different parents under one name
+		List<Map<String, String>> states = new ArrayList<Map<String, String>>();
+		for (int i = 0; i < guards.size(); i++) {
+			states.add(new HashMap<String, String>());
+		}
 		for (int column = 0; column < instance.letters.length; column++) {
 			int rest = column;
-			for (Map.Entry<String, Parent> parent : instance.parents.entrySet()) {
-				List<String> values = parent.getValue().states;
-				states.put(parent.getKey(), values.get(rest % values.size()));
-				rest /= values.size();
+			for (Parent parent : instance.parents) {
+				String state = parent.states.get(rest % parent.states.size());
+				rest /= parent.states.size();
+				for (int i = 0; i < guards.size(); i++) {
+					if (reads.get(i).parents.contains(parent)) {
+						states.get(i).put(parent.name, state);
+					}
+				}
 			}
 			for (int i = 0; i < guards.size(); i++) {
-				boolean bit = (instance.readBy >> i & 1) == 1 ? holds(guards.get(i).head, reads.get(i).names, states) : guards.get(i).kind == Kind.ALL;
+				boolean bit = (instance.readBy >> i & 1) == 1 ? holds(guards.get(i).head, reads.get(i).names, states.get(i)) : guards.get(i).kind == Kind.ALL;
 				if (bit) {
 					instance.letters[column] |= 1L << i;
 				}
@@ -1206,7 +1293,7 @@ public final class ChainBuilder {
 				List<Integer> before = possible.get(i);
 				List<Integer> after = possible.get(i + 1);
 				List<String> parents = new ArrayList<String>();
-				for (Parent parent : instance.parents.values()) {
+				for (Parent parent : instance.parents) {
 					parents.add(parent.id);
 				}
 				List<Long> read = asList(instance.letters);
