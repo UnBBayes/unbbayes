@@ -76,7 +76,7 @@ contract (§1):
 - **The Java API: removed only in a major, with no notice period.** This is the plug-in-facing API
   of §1: extension points and the classes plug-ins import. No earlier release has to deprecate it first.
   Instead:
-  - every removed or changed API has a row in the migration guide (#1050): what it was, what replaces
+  - every removed or changed API has a row in the [migration guide](../developer/migrate-plug-in-to-5.md) (#1050): what it was, what replaces
     it, and the last 4.x (or N.x) release that has it. The major doesn't ship without the guide;
   - earlier versions stay available for download.
 

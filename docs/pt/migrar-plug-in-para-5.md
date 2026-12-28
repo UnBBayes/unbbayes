@@ -1,0 +1,148 @@
+# Leve seu plug-in do UnBBayes 4 para o 5
+
+*In English: [Move your plug-in from UnBBayes 4 to 5](../developer/migrate-plug-in-to-5.md).*
+
+**O UnBBayes 5 não carrega um plug-in feito para o UnBBayes 4, então todo plug-in precisa de uma versão nova.** Para a
+maioria, são três mudanças pequenas e uma nova compilação. Esta página é para quem escreve plug-ins; se você só os usa, veja
+[Instalar e executar](instalar.md).
+
+!!! note "O UnBBayes 5.0 ainda não saiu"
+    Esta página descreve o que já está decidido e pronto. Ela ganha uma linha nova para cada classe ou método que mudar
+    antes da publicação do 5.0.
+
+## Em resumo
+
+1. Compile com o **JDK 21**, para o Java 21.
+2. No `pom.xml`, dependa do núcleo **5.0.0**.
+3. No `plugin.xml`, importe o núcleo com **`plugin-version="5.0.0" match="compatible"`**.
+4. Procure o que você usa em [O que mudou no núcleo](#o-que-mudou-no-núcleo).
+5. Dê uma **versão nova** ao plug-in, gere o ZIP e experimente no UnBBayes 5.
+
+Sua versão para o UnBBayes 4 fica como está. Quem continua no 4.x continua a usá-la.
+
+## 1. Java 21
+
+O núcleo é compilado para o Java 21. A última versão que roda no Java 8 é a 4.54.
+
+- **Para compilar, você precisa do JDK 21 ou mais novo.** Um compilador mais antigo não lê as classes do núcleo e para com
+  *class file has wrong version 65.0*.
+- **Compile para o 21 também.** Quem roda o UnBBayes 5 tem o Java 21, porque os pacotes de desktop já o trazem. Um nível
+  mais antigo ainda compila enquanto os métodos do núcleo que você chama não usarem um tipo mais novo, como um record.
+  Versões futuras podem usar.
+
+No `pom.xml`, esta única linha substitui `maven.compiler.source` e `maven.compiler.target`:
+
+```xml
+<maven.compiler.release>21</maven.compiler.release>
+```
+
+Se você só testou o plug-in no Java 8, experimente-o antes no 21, ainda com o UnBBayes 4. O próprio Java retirou alguns
+pacotes desde então. [What Java 21 and 25 break](../design/java-21-inventory.md) (em inglês) lista o que achamos nos nossos
+plug-ins.
+
+## 2. O núcleo no `pom.xml`
+
+```xml
+<dependency>
+    <groupId>org.unbbayes</groupId>
+    <artifactId>unbbayes</artifactId>
+    <version>5.0.0</version>
+    <scope>provided</scope>
+</dependency>
+```
+
+Antes da publicação da 5.0.0, compile o núcleo a partir da `main` e use a versão que está no `pom.xml` dele
+([como fazer, em inglês](../wiki/building-a-plug-in-with-eclipse.md#installing-the-unbbayes-core-in-your-local-maven-repository)).
+
+Se o seu plug-in usa outro plug-in, como o MEBN, use a versão dele para o UnBBayes 5.
+
+## 3. O núcleo no `plugin.xml`
+
+Esta é a linha que decide se o UnBBayes 5 carrega o seu plug-in:
+
+```xml
+<import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
+```
+
+Ela significa 5.0.0 ou qualquer 5.x posterior. O que o UnBBayes 5 faz com outras linhas:
+
+| Seu `plugin.xml` | UnBBayes 5 |
+|---|---|
+| importa o núcleo com uma versão 5.x, até a que está rodando | carrega |
+| importa o núcleo com uma versão 4.x, com qualquer `match`, também `greater-or-equal` | recusa |
+| importa o núcleo sem versão | recusa: sem versão conta como 4 |
+| não importa o núcleo, só outro plug-in | recusa: isso também conta como 4 |
+| precisa de um plug-in recusado | recusa, e diz de qual ele precisa |
+
+Por isso, importe o núcleo mesmo que você importe um plug-in que já o importa.
+
+**O que as pessoas veem** se ainda têm a sua versão antiga: o UnBBayes e os outros plug-ins iniciam como sempre, e uma única
+mensagem cita todos os recusados.
+
+```text
+Estes plug-ins não funcionam com esta versão do UnBBayes:
+
+Instale uma versão mais nova deles, feita para este UnBBayes. Todo o resto funciona como sempre.
+
+- unbbayes.plugin.module.stub 1.0.0: feito para o UnBBayes 4.
+```
+
+## 4. Uma versão nova
+
+Aumente a versão do plug-in no `pom.xml` e no `plugin.xml`, e o nome do jar no `plugin.xml`. Sugerimos mudar o primeiro
+número, por exemplo de 1.0.0 para 2.0.0, porque a versão nova não roda no UnBBayes 4.
+
+**Um ZIP não serve para os dois.** A importação cita uma única versão principal. Deixe o ZIP antigo na sua página de
+download e diga para qual UnBBayes é cada um. Quem tem as duas versões instaladas recebe a certa: o UnBBayes 5 carrega a
+nova, e o 4.53.0 ou mais novo carrega a antiga.
+
+## 5. Experimente
+
+```sh
+mvn package
+```
+
+Se o seu `pom.xml` não gera o ZIP sozinho, use `mvn package assembly:single`. Descompacte-o na pasta `plugins/` do UnBBayes 5
+e inicie o UnBBayes por um terminal.
+
+- **Funciona** se o seu item de menu, formato de arquivo ou algoritmo aparece, e o terminal não cita o seu plug-in.
+- **A mensagem acima o cita?** Veja de novo a importação, no `plugin.xml` *dentro da pasta descompactada*.
+- **Um teste seu pode conferir a importação antiga.** Nosso exemplo hello-world tem um assim.
+
+## O que mudou no núcleo
+
+**Até agora, nenhuma classe e nenhum método público da 4.54.0 sumiu ou mudou de assinatura.** Comparamos todos os públicos e
+protegidos com o núcleo da `main` em 28 de dezembro de 2026. Estes funcionam de outro modo, e um plug-in que os usa talvez
+precise mudar:
+
+| O quê | Até a 4.54 | Na 5.0 | O que fazer |
+|---|---|---|---|
+| `JunctionTreeAlgorithm.run()`, `ProbabilisticNetwork.compile()` | aceitavam tabelas com colunas que não somam 1 | lançam `TablesRefusedException`, que diz qual é a coluna. Um arredondamento pequeno ainda é aceito ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | Se o seu plug-in cria tabelas, chame `new NormalizeTableFunction().applyFunction(table)` antes de compilar |
+| `NetIO`, para um arquivo `.net` com contagens | carregava as contagens como a tabela | carrega probabilidades. As contagens são uma propriedade da rede, com o nome `CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX` mais o nome do nó ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | Se você precisa das contagens, leia essa propriedade |
+| `NetworkController.setNodeName(Node, String)` | mudava só o nome | muda também uma descrição que era o nome antigo ([#2985](https://github.com/UnBBayes/unbbayes/issues/2985)) | Nada, a não ser que você contasse com a descrição antiga |
+| `SENController.setInferenceAlgorithm` | mantinha os números do algoritmo anterior numa rede compilada | compila de novo e informa as evidências de novo ([#4295](https://github.com/UnBBayes/unbbayes/issues/4295)) | Retire a sua segunda compilação, se tinha uma |
+
+**Se o seu plug-in é um algoritmo de inferência,** `IInferenceAlgorithm` tem métodos novos. Cada um tem um valor padrão, e por
+isso a sua classe ainda compila. Confira se o padrão vale para o seu:
+
+| Método novo | Padrão | Sobrescreva se |
+|---|---|---|
+| `takesNewProbabilities()` | `false`: os números da evidência incerta são verossimilhanças | seu algoritmo os toma como novas probabilidades, ou passa a evidência a um que faz isso |
+| `getNewProbabilities(INode)` | `null` | você sobrescreve `takesNewProbabilities()` |
+| `propagationChangesNetwork()` | `false` | propagar apaga nós ou muda a rede de vez |
+| `getStatusNotice()` | `null` | as pessoas devem saber algo sobre o último cálculo, por exemplo que ele parou antes do fim |
+
+**Se a sua classe estende `LikelihoodWeightingSampling`** e tem o seu próprio `simulate(int)`: chame `sampleWithEvidence` para
+um nó com evidência incerta ou com o achado *não é este estado*, e `weighDependentEvidence` no fim de cada tentativa
+([#4260](https://github.com/UnBBayes/unbbayes/issues/4260)). Depois de uma parada antecipada, `getSampledStatesMatrix()` tem
+menos linhas do que você pediu ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). A versão 4.54.1 também tem essas
+duas mudanças.
+
+**Vem de uma versão anterior à 4.54?** As mudanças menores de cada versão 4.x estão em *API CHANGES*, no
+[`RELEASE.txt`](../../RELEASE.txt) (em inglês), e as da 4.50.0 para plug-ins estão em
+[Seu primeiro plug-in](primeiro-plugin.md#mudança-de-api-no-4500).
+
+## Falta alguma coisa?
+
+Se o seu plug-in precisa de uma mudança que não está nesta página,
+[abra uma issue](https://github.com/UnBBayes/unbbayes/issues/new), por favor. Outras pessoas vão precisar dela também.

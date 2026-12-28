@@ -117,6 +117,9 @@ anexados a cada [versão](https://github.com/UnBBayes/unbbayes/releases). O
    pasta do código (`UnBBayesMainDelegator`) e depurá-lo.
 4. Escolha o ponto de extensão na tabela acima e leia o comentário dele no `plugin.xml` do núcleo.
 
+Se você já tem um plug-in, veja [Leve seu plug-in do UnBBayes 4 para o 5](migrar-plug-in-para-5.md): o UnBBayes 5 não carrega
+plug-ins feitos para o 4.
+
 Os problemas conhecidos do JPF estão em [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 
 ## Onde isto está no código
