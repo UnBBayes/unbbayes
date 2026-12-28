@@ -288,6 +288,37 @@ As suas próprias tabelas raramente vêm com uma regra conhecida. Então compare
     - **Você pode acrescentar casas a uma cidade, até um limite.** Com 3 cores, o aprendiz usa o valor mais comum para até 11 casas numa cidade. Com algumas a mais, o UnBBayes talvez ainda responda, e certo. Com muitas
       a mais, ele diz logo que a tabela teria células demais (*would have … cells*), e não dá resposta.
 
+## 8. Quando você tem poucos dados: o prior
+
+*Novidade da versão 0.5.0.*
+
+Com poucas linhas, uma tabela tem células com quase nenhum caso. O **prior** decide como o aprendizado as preenche e, por isso, também quais ligações ele aceita. Você o escolhe em **Colunas**, em **Configurações do aprendizado…** ([imagem](#7-quando-importa-a-maioria-das-linhas)):
+
+- **BDeu1 (usual):** mais cauteloso com poucas linhas. Pode deixar de encontrar uma ligação que existe de verdade.
+- **CELL1:** muitas vezes aceita uma ligação com menos linhas. Assim pode encontrar mais das ligações reais quando há poucos dados, mas também pode aceitar uma ligação que não existe.
+
+**Várias linhas para cada pessoa, cliente ou paciente? Fique com BDeu1.** O aprendizado conta cada linha como uma evidência separada, embora as linhas de uma mesma pessoa sejam parecidas. `CELL1` pode então
+tomar por influência real algo que só distingue as pessoas da sua tabela, como a cor favorita. Para pessoas novas, o modelo pode então errar.
+`BDeu1` comete esse erro com menos frequência, mas também pode cometê-lo, principalmente quando as linhas de uma mesma pessoa são muito parecidas. Por isso, confira uma ligação que vem de uma coluna sobre a pessoa antes de confiar nela.
+
+**Com muitos dados, e linhas que não são agrupadas por pessoa,** os dois muitas vezes dão quase o mesmo modelo. Se você não tiver certeza, aprenda com os dois e compare em **Qualidade** como cada um prevê as linhas que não viu.
+Se os ganhos das duas execuções forem próximos, fique com `BDeu1`. Cada ganho tem um intervalo, mas não há um para a diferença entre duas execuções.
+Use um dos dois e diga no seu relatório que testou ambos. A segunda execução conta como mais um uso das linhas de teste.
+
+**Com várias linhas para cada pessoa, essa comparação só ajuda se pessoas inteiras ficam fora do aprendizado.** Senão, há linhas da mesma pessoa dos dois lados, e um modelo que só conhece
+as pessoas parece bom. Olhe em **Qualidade**, em *Testado em*, a linha da coluna que tem várias linhas para cada pessoa, como a nota de uma avaliação. Uma coluna da própria pessoa pode ter outros grupos:
+
+| *Testado em* diz | Pessoas inteiras ficam de fora? |
+|---|---|
+| grupos **por Person** (a pessoa), ou por uma tabela para a qual só Person aponta, como City (a cidade) | Sim |
+| grupos por outra tabela, como Restaurant | Não, uma pessoa avalia vários restaurantes. O teste usa o menor número de grupos que chega a 30, e aqui esses são os restaurantes |
+| só as linhas dessa tabela, como *300 linhas de Rating* (a avaliação), porque as pessoas não têm uma tabela própria, ou são menos de 10 | Não. Se elas não têm tabela, crie uma com uma chave, ligue as linhas a ela e olhe aqui de novo |
+| dias | Não. O teste usa linhas posteriores, também de pessoas que o modelo conhece. *Nenhuma: testar em linhas sorteadas* em **Datas a usar** testa em grupos |
+
+Onde a resposta é *Não*, a comparação não diz qual dos dois é melhor para pessoas novas. Fique com `BDeu1`.
+
+A página inicial e **Qualidade** mostram `CELL1` quando uma execução o usou. Se você remover um arco de uma execução assim e aprender de novo, a nova execução também usa `CELL1`. Um modelo que você aprendeu antes fica como está.
+
 ## O que levar daqui
 
 1. **Deixe de fora o que você não saberia a tempo.** Com o atraso da partida, o modelo pareceria bom em achar voos atrasados, e seria inútil.
