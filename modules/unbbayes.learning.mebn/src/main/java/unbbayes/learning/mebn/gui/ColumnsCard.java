@@ -160,7 +160,7 @@ abstract class ColumnsCard extends JPanel {
 			bdeu1.setText(say.format("priorUsual", LearnSettings.BDEU1));
 			cell1.setName("priorCell1");
 			cell1.setText(LearnSettings.CELL1);
-			cell1.getAccessibleContext().setAccessibleDescription(say.get("priorPerson"));
+			cell1.getAccessibleContext().setAccessibleDescription(say.get("priorFewer") + " " + say.get("priorPerson"));
 			for (JRadioButton b : new JRadioButton[] { bdeu1, cell1 }) {
 				b.getAccessibleContext().setAccessibleName(say.get("prior") + ": " + b.getText());
 			}
@@ -202,7 +202,7 @@ abstract class ColumnsCard extends JPanel {
 			parts.add(bdeu1);
 			parts.add(Ui.gap(4));
 			parts.add(cell1);
-			parts.add(Ui.pad(Ui.column(Ui.caption(say.get("priorPerson"))), 1, 24, 0, 0));
+			parts.add(Ui.pad(Ui.column(Ui.caption(say.get("priorFewer")), Ui.gap(2), Ui.caption(say.get("priorPerson"))), 1, 24, 0, 0));
 			parts.add(Ui.gap(14));
 			parts.add(Ui.row(18, labelled("fewestCases", cases), labelled("seed", seed), Ui.push()));
 			JComponent periods = periods();

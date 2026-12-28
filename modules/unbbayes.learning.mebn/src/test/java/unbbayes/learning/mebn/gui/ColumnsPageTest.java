@@ -356,7 +356,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 		columns("columns", "tables");
 		assertFalse(page().contains("CELL1"));
 		click("learningSettings");
-		assertHas("Prior", "BDeu1 (usual)", "CELL1", "Several rows for each person? BDeu1 is safer.");
+		assertHas("Prior", "BDeu1 (usual)", "CELL1", "Often accepts a link with fewer rows.", "Several rows for each person? BDeu1 is safer.");
 		assertTrue(picked("priorBDeu1") && !picked("priorCell1"));
 		click("priorCell1");
 		assertTrue("one of the two, and the other choice stays", picked("priorCell1") && !picked("priorBDeu1") && picked("parents2"));
@@ -388,7 +388,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 		click("learningSettings");
 		assertEquals("Prior: BDeu1 (usual)", on(() -> Ui.named(w, "priorBDeu1").getAccessibleContext().getAccessibleName()));
 		assertEquals("Prior: CELL1", on(() -> Ui.named(w, "priorCell1").getAccessibleContext().getAccessibleName()));
-		assertEquals("Several rows for each person? BDeu1 is safer.", on(() -> Ui.named(w, "priorCell1").getAccessibleContext().getAccessibleDescription()));
+		assertEquals("Often accepts a link with fewer rows. Several rows for each person? BDeu1 is safer.", on(() -> Ui.named(w, "priorCell1").getAccessibleContext().getAccessibleDescription()));
 		assertTrue(on(() -> Ui.named(w, "priorCell1").isFocusable()));
 	}
 
