@@ -501,7 +501,57 @@ public class OptionsDialogTest {
 		});
 	}
 
+	/** The choice belongs to all windows, not to the one whose options are open. */
+	@Test
+	public void fullNamesAreForEveryWindow() throws Throwable {
+		open(new FlatLightLaf());
+		NetworkWindow[] other = new NetworkWindow[1];
+		try {
+			EdtTestSupport.runOnEdt(() -> other[0] = new NetworkWindow((ProbabilisticNetwork) new NetIO()
+					.load(new File(getClass().getResource("/testCases/asia.net").toURI()))));
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				JMenu menu = NamesMenu.create(words);
+				String full = window.getSingleEntityNetwork().getNode("X").getDescription();
+
+				OptionsDialog canceled = dialog();
+				button(canceled, "fullNames").doClick(0);
+				button(canceled, "cancel").doClick(0);
+				assertEquals(full, shown("X"));
+				assertEquals(full, shown(other[0], "X"));
+
+				OptionsDialog accepted = dialog();
+				button(accepted, "fullNames").doClick(0);
+				button(accepted, "ok").doClick(0);
+				assertEquals("X", shown("X"));
+				assertEquals("X", shown(other[0], "X"));
+
+				menu.getItem(0).doClick(0);
+				options = new NetworkOptions(controller);
+				menu.getItem(1).doClick(0); // short names, from the menu, also when these options open first
+				OptionsDialog unchanged = dialog();
+				assertFalse("what the menu says", button(unchanged, "fullNames").isSelected());
+				button(unchanged, "ok").doClick(0);
+				assertFalse("OK without a change leaves the names", NamesPreference.isFull());
+
+				OptionsDialog restored = dialog();
+				button(restored, "restore").doClick(0);
+				assertTrue("the default, not what it was at the first opening", button(restored, "fullNames").isSelected());
+				assertFalse("nothing changes before OK", NamesPreference.isFull());
+				button(restored, "ok").doClick(0);
+				assertEquals(full, shown("X"));
+				assertEquals(full, shown(other[0], "X"));
+			});
+		} finally {
+			EdtTestSupport.disposeAndSettle(other[0]);
+		}
+	}
+
 	private String shown(String name) {
+		return shown(window, name);
+	}
+
+	private static String shown(NetworkWindow window, String name) {
 		return NamesPreferenceTestSupport.shownName(window.getGraphPane().getNodeUShape(window.getSingleEntityNetwork().getNode(name)));
 	}
 
