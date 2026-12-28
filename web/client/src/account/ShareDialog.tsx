@@ -61,8 +61,8 @@ export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits
   /** What the person asked the switch for, until the server has answered. */
   const [wanted, setWanted] = useState<boolean | null>(null);
   const onlyWatch = wanted ?? onlyOwnerEdits;
-  /** What the switch did, or why not, until the next action. */
-  const [switched, setSwitched] = useState<{ text: string; problem?: boolean } | null>(null);
+  /** What the switch did, or why not, until the next action. `spoken` is only for a screen reader: the text above it says the same. */
+  const [switched, setSwitched] = useState<{ text: string; problem?: boolean; spoken?: boolean } | null>(null);
   /** Who may only view since this dialog changed it: an edit link that still works would let them edit again. */
   const [lowered, setLowered] = useState<ReadonlySet<string>>(new Set());
   const { frame, onKeyDown } = useDialogKeys('.share-new', () => !busy && onClose());
@@ -127,7 +127,8 @@ export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits
       try {
         await onSwitch(on);
         // while the lists aren't read, nothing is claimed about them
-        setSwitched({ text: on ? words.nowOnlyWatch : links === null || someoneEdits(links, members) ? words.nowEditAgain : words.nowNobodyEdits });
+        const nobody = !on && links !== null && !someoneEdits(links, members);
+        setSwitched({ text: on ? words.nowOnlyWatch : nobody ? words.nowNobodyEdits : words.nowEditAgain, spoken: !nobody });
       } catch (error) {
         if (error instanceof AccountError && error.status === 401) {
           throw error;
@@ -220,7 +221,7 @@ export function ShareDialog({ messages, networkId, name, account, onlyOwnerEdits
             {onlyWatch ? words.onlyWatchOn : words.onlyWatchOff}
           </p>
           {/* there before their text, so that a screen reader reads the text when it comes */}
-          <div role="status">{switched && !switched.problem && <p className="share-switched">{switched.text}</p>}</div>
+          <div role="status">{switched && !switched.problem && <p className={switched.spoken ? 'ub-visually-hidden' : 'share-switched'}>{switched.text}</p>}</div>
           <div role="alert">{switched?.problem && <p className="sign-in-problem">{switched.text}</p>}</div>
           <hr className="share-rule" />
           <p id="share-about">{words.shareAbout}</p>

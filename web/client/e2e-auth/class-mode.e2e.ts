@@ -72,7 +72,7 @@ test('the owner lets the class only watch, and later work in the same network', 
   await ana.page.getByRole('button', { name: 'Share' }).click();
   const dialog = ana.page.getByRole('dialog', { name: 'Share "Class"' });
   await dialog.getByRole('switch', { name: 'Everybody else only watches' }).click();
-  await expect(dialog.getByText('Everybody else only watches now.')).toBeVisible();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Everybody else only watches now.' })).toHaveCount(1);
   await expect(dialog.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   await ana.page.keyboard.press('Escape');
   await expect(chip(ana.page)).toBeVisible();
@@ -224,12 +224,26 @@ test("the owner's chip leaves the network's name its room, in Portuguese too", a
   // on both sides of every width where the bar changes
   for (const width of [1761, 1760, 1400, 1399, 1101, 375]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(eye).toBeVisible();
-    const name = (await page.locator('.ub-title').boundingBox())!;
-    const brand = await page.locator('.ub-brand').evaluate((e) => Math.max(...[e, ...e.children].map((c) => c.getBoundingClientRect().right)));
-    expect(name.width, `the name at ${width} px`).toBeGreaterThan(80);
-    expect(brand, `UnBBayes ends before the name at ${width} px`).toBeLessThanOrEqual(name.x);
-    expect((await eye.boundingBox())!.x, `the chip is after the name at ${width} px`).toBeGreaterThanOrEqual(name.x + name.width);
+    // the bar takes its new form a moment after the window
+    await expect(async () => {
+      const name = (await page.locator('.ub-title').boundingBox())!;
+      const brand = await page.locator('.ub-brand').evaluate((e) => Math.max(...[e, ...e.children].map((c) => c.getBoundingClientRect().right)));
+      expect(name.width, `the name at ${width} px`).toBeGreaterThan(80);
+      expect(brand, `UnBBayes ends before the name at ${width} px`).toBeLessThanOrEqual(name.x);
+      expect((await eye.boundingBox())!.x, `the chip is after the name at ${width} px`).toBeGreaterThanOrEqual(name.x + name.width);
+    }).toPass({ timeout: 5000 });
   }
+  // only the eye now: its words are its tooltip, up to the chip's border
+  expect(await eye.evaluate((e) => {
+    const { left, top, height } = e.getBoundingClientRect();
+    return document.elementFromPoint(left + 3, top + height / 2)?.closest('[title]')?.getAttribute('title');
+  })).toBe('Os outros só assistem');
+  // a message may use the whole width of a phone
+  await page.evaluate(() => document.fonts.ready);
+  await eye.click();
+  await page.getByRole('button', { name: 'Desligar' }).click();
+  const message = page.locator('.ub-toast');
+  await expect(message).toContainText('Desligado. Ninguém mais pode editar ainda');
+  expect((await message.boundingBox())!.width).toBeGreaterThan(300);
   await page.context().close();
 });

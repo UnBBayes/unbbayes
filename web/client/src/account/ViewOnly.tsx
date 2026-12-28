@@ -44,12 +44,17 @@ export function ViewOnlyChip({ messages, watching = false, explain }: { messages
   );
 }
 
-/** The owner's chip while nobody else may edit (#3888): on a phone only the eye, with its words for a screen reader. */
+/**
+ * The owner's chip while nobody else may edit (#3888): in a small window only the eye. Its tooltip is on the eye, which a screen
+ * reader skips: on the button it would be a description, and the same words would be read twice.
+ */
 export function OnlyWatchChip({ messages, onOpen }: { messages: Messages; onOpen: (chip: HTMLElement) => void }) {
   return (
     <button type="button" className="view-only-chip only-watch-chip" aria-haspopup="dialog" onClick={(event) => onOpen(event.currentTarget)}>
-      <Icon name="bn-watch" size={14} />
-      <span>{messages.account.onlyWatchChip}</span>
+      <span className="only-watch-eye" title={messages.account.onlyWatchChip} aria-hidden="true">
+        <Icon name="bn-watch" size={14} />
+      </span>
+      <span className="only-watch-words">{messages.account.onlyWatchChip}</span>
     </button>
   );
 }

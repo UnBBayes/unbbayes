@@ -118,7 +118,9 @@ describe("the owner's switch", () => {
     fireEvent.click(button);
     expect(button.getAttribute('aria-checked'), 'at once').toBe('true');
     fireEvent.click(button); // one change at a time
-    expect((await inside.findByText('Everybody else only watches now.')).closest('[role=status]')).toBeTruthy();
+    const said = await inside.findByText('Everybody else only watches now.');
+    expect(said.closest('[role=status]')).toBeTruthy();
+    expect(said.className, 'the text above it already says so').toBe('ub-visually-hidden');
     expect(switched).toEqual([true]);
     expect(says(button)).toMatch(/^Nobody but you can change this network now, not even with a link/);
     expect(chip()).toBeTruthy();
@@ -134,7 +136,8 @@ describe("the owner's switch", () => {
   ])('says after switching off whether somebody can edit (%#)', async (lists, text) => {
     const { button, inside } = await dialog({ ...lists, ready: { onlyOwnerEdits: true } });
     fireEvent.click(button);
-    expect(await inside.findByText(text)).toBeTruthy();
+    // shown only if the text below the switch doesn't say the same
+    expect((await inside.findByText(text)).className).toBe(text.startsWith('Switched off') ? 'share-switched' : 'ub-visually-hidden');
   });
 
   it('goes back, and says why, when the server does not do it', async () => {
@@ -189,6 +192,9 @@ describe("the owner's chip and commands", () => {
     fireEvent.click(chip()!);
     const note = within(screen.getByRole('dialog', { name: 'Others only watch' }));
     expect(note.getByText('Nobody else can change this network now.')).toBeTruthy();
+    // the tooltip is on the eye, which a screen reader skips, or it would read the words twice
+    expect(chip()!.title).toBe('');
+    expect(within(chip()!).getByTitle('Others only watch').getAttribute('aria-hidden')).toBe('true');
     fireEvent.click(note.getByRole('button', { name: 'Switch off' }));
     expect(await screen.findByText('People can edit again, as their link or role says.')).toBeTruthy();
     expect(switched).toEqual([false]);

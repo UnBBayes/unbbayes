@@ -158,6 +158,9 @@
   bottom: calc(40px + var(--ub-cookie-bar, 0px));
   left: 50%;
   z-index: 60;
+  /* from the middle of the window there would be only half of it: a message on a phone may use the whole width */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   transform: translateX(-50%);
 }
 
@@ -448,7 +451,12 @@
 }
 
 /* the owner's, while nobody else may edit (#3888) */
+.only-watch-eye {
+  display: flex;
+}
+
 .only-watch-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -478,7 +486,14 @@
     padding: 4px 8px;
   }
 
-  .only-watch-chip span {
+  /* the tooltip opens anywhere on the chip */
+  .only-watch-eye::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .only-watch-words {
     position: absolute;
     width: 1px;
     height: 1px;
