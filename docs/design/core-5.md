@@ -175,7 +175,7 @@ pictures keep the arcs' own colours, and nothing in the network changes.
 - *Over that node* means its whole rectangle, because the corner handles of an ellipse or a diamond stand outside the shape.
 - With several nodes selected, only the one under the mouse shows its handles. Dragging one changes the size of all, as today.
 - On a touch screen, the tap that selects a node also shows its handles.
-- **A selected arc has no handles.** Today it has two, one of them on its arrow head, and by the code they do nothing when they are dragged. The arc is blue and 2 px thicker instead, so it looks different from the arcs of a selected node.
+- **A selected arc has no handles.** Today it has two, one of them on its arrow head, and by the code they do nothing when they are dragged. The arc is blue and 2 px thicker instead, so it looks different from the arcs of a selected node. With the mouse over it, it is 3 px thicker.
 
 **Arcs avoid nodes (5.1, or 5.0 if there is time).** Until then arcs stay straight. An arc that passes behind a node looks as if it started there. The positions in the files make this
 common, and more so in *Beliefs*, where the cards are larger:
@@ -221,9 +221,17 @@ network can be saved like this. **See beliefs** then stays on *Model*, opens thi
 isn't a number isn't accepted: the cell goes back to what it was, and the title line says why.
 
 **When it doesn't compile because of this,** the line above the canvas says so and has a way out ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)): *Not compiled: 5 columns in 3 tables don't add up to 1*, with **Make them add up to 1 and compile**. With one table it is *5 columns don't add up to 1*. The table that opens is the first with a column
-that only the user can correct, or else the first with a marked column. So the line needs no *Show the table*, which today's window has. The button changes numbers that the user typed, so it is never the default button, and the line's tooltip says what it does: it divides each of these columns by its total, a column of zeros gets the same probability for every
+that only the user can correct, or else the first with a marked column. A table that is open already and is wrong itself stays open, as in the picture. So the line needs no *Show the table*, which today's window has. The button changes numbers that the user typed, so it is never the default button, and the line's tooltip says what it does: it divides each of these columns by its total, a column of zeros gets the same probability for every
 state, and Undo brings the numbers back. It is one step. A table with a negative number, or one that isn't a number, has no such button: *Not compiled: a table needs correcting*.
 The line goes away with the next change to a table, when the network compiles, or with Esc.
+
+![After: the network didn't compile, because of three columns in two tables](../assets/design/core-5/light/29-not-compiled.png#only-light)
+![After: the network didn't compile, because of three columns in two tables](../assets/design/core-5/dark/29-not-compiled.png#only-dark)
+
+- **The two buttons do different things, and their words say so.** The one above the canvas corrects every table *and compiles*, and *Beliefs* opens. **Make it add up to 1** on the title line corrects only the table that is open, and *Model* stays.
+- **When only the open table is wrong,** the title line has the reason without its button while the line is there. Otherwise two buttons would offer the same.
+- **The list marks each table that has to be corrected** with **!** in the place of the short name, as long as it is wrong, not only while the line is there. The tooltip has the reason, and a screen reader reads it with the node's name.
+- **See beliefs isn't blue while the line is there,** because it would only end the same way. It still works.
 
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/light/12-wide-table.png#only-light)
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/dark/12-wide-table.png#only-dark)
@@ -248,7 +256,7 @@ paged tables.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
-- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
+- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed *and counted*. In the list *Evidence*, an observation that waits for **Update** has an empty grey circle instead, and *not counted*. When all of them wait, the list's title says it once: *not counted yet*. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
 - **A long name gives way.** *uncertain* and the check mark keep their room in the title line. The card gets wider for a long name, up to its limit, and then the name is cut in the middle: *Tem cân…pulmão*. The tooltip has the whole name.
 - **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
@@ -263,7 +271,7 @@ paged tables.
 | The algorithm has no answer for this evidence | **?** in place of each probability, without a bar, and *No answer for this evidence.* in the status line. The tooltip names the node. Decisions have [their own reasons](#impossible-evidence) for a **?** |
 | Sampling stopped before all samples were drawn | The beliefs show, and the status line says *Sampling stopped after 60 seconds, with 1,234,567 of 3,000,000 samples* in the place of the calculation's time ([#4259](https://github.com/UnBBayes/unbbayes/issues/4259)). Its tooltip: *The numbers come from these samples, so they are less exact than you asked for.* |
 | An observation is possible, but too improbable to calculate | The same, with its own words: *too unlikely*, never *can't be true* |
-| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet says so in the list |
+| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet has an empty circle in the list, and says so. [With absorption](#options) the line says more |
 | The network was edited since | Compiles again on the way back to *Beliefs* |
 
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
@@ -497,7 +505,21 @@ off while a setting is not valid, and the field says why.
 **The evidence that stays counts at once,** as today: if it counted before, it counts again after the network was compiled with the new algorithm, also with *Update while I work* off. It waits in two cases: with *absorption*, whose update removes the observed nodes from the network, and if it was
 waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *These beliefs don't count your evidence yet.* and **Update**, also when nothing was taken back.
 
-**Still to draw, before [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) builds them:** the line for a network that doesn't compile, together with *Make it add up to 1* on the table's title line, because only one of the two buttons compiles; and what **Update** says first with absorption, because it removes nodes.
+**An update that changes the network for good.** Absorption takes the observed nodes out of the network and writes their effect into the tables. Where two nodes now depend on each other, it adds an arc between them ([#4306](https://github.com/UnBBayes/unbbayes/issues/4306) has the arcs that are still missing today). *Not this state* and uncertain evidence are written in as well, and those nodes stay. *Undo* can't bring any of it back. So the line says it before, and the safe way is the blue button:
+
+![After: what an update does with absorption, with the choice to do it in a copy](../assets/design/core-5/light/30-absorption.png#only-light)
+![After: what an update does with absorption, with the choice to do it in a copy](../assets/design/core-5/dark/30-absorption.png#only-dark)
+
+- **Update a copy** is *Open a copy* and the update there, in one step. ⌘↩ does it too. The copy opens in its own tab, with the new beliefs, and isn't linked to the file. The first network stays as it was: its evidence still waits, and its line stays.
+- **Update here** is what the button does today. It has no key and asks nothing more, because the line has said what happens. The file keeps the old network until the user saves.
+- **After either,** the status line names what went: *Removed: Visit to Asia?, Positive X-ray?. Their effect is in the tables and arcs.* The list *Evidence* is empty. After *Update here*, **Undo** is off until the next step, and its tooltip says why: *The update with absorption can't be undone.*
+- **Without a node to remove,** when all evidence is uncertain or *not this state*, the line says *an update writes your evidence into the network*.
+- **Evidence that can't all be true** is found before anything changes, with the [check for observations that wait](#impossible-evidence): *These observations can't all be true together.* No node is removed, and *Update a copy* opens no copy. Today absorption removes the nodes and leaves every probability at 0 ([#4352](https://github.com/UnBBayes/unbbayes/issues/4352)).
+- **When the network can't be copied,** *Update a copy* is off with the tooltip of [*Open a copy*](#two-networks-side-by-side), and no button is blue.
+- **What comes when:** [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) builds the line with **Update here**, not blue. [#3001](https://github.com/UnBBayes/unbbayes/issues/3001), which builds the out-of-date state, adds **Update a copy**, after *Open a copy* ([#2991](https://github.com/UnBBayes/unbbayes/issues/2991)).
+- **Update while I work** is off with such an algorithm and can't be switched on: *Not with absorption: each update removes nodes.* Observing and taking back only change the list until the update, and both can be undone.
+- **For which algorithms:** all that say so themselves (`propagationChangesNetwork()`, [#4295](https://github.com/UnBBayes/unbbayes/issues/4295)). That method answers only yes or no, and absorption is in a plug-in. So until an algorithm can also say which nodes will go, the line has the general words: *An update with this algorithm changes the network. Undo can't take that back.* Afterwards the status line says *The update changed the network.* The words with *absorption* and the number need one more method, which returns those nodes. For absorption they are the nodes with an observed state.
+- **Later,** *Remove and keep its effect* ([#275](https://github.com/UnBBayes/unbbayes/issues/275)) does this for one node in *Model*, as one step of *Undo*.
 
 ## Where every function goes
 
@@ -764,6 +786,17 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | These observations can't all be true together. | Estas observações não podem ser todas verdadeiras ao mesmo tempo. |
 | These beliefs are from before your last change. | Estas crenças são de antes da sua última mudança. |
 | These beliefs don't count your evidence yet. | Estas crenças ainda não contam com as suas evidências. |
+| With absorption, an update removes the 2 observed nodes and changes tables and arcs. Undo can't bring them back. | Com absorção, a atualização remove os 2 nós observados e muda tabelas e arcos. Não dá para desfazer. |
+| With absorption, an update removes the observed node and changes tables and arcs. Undo can't bring it back. | Com absorção, a atualização remove o nó observado e muda tabelas e arcos. Não dá para desfazer. |
+| With absorption, an update writes your evidence into the network. Undo can't take that back. | Com absorção, a atualização grava suas evidências na rede. Não dá para desfazer. |
+| An update with this algorithm changes the network. Undo can't take that back. | A atualização com este algoritmo muda a rede. Não dá para desfazer. |
+| Update a copy · Update here | Atualizar uma cópia · Atualizar aqui |
+| Removed: {0}. Their effect is in the tables and arcs. · Removed: {0}. Its effect is in the tables and arcs. | Removidos: {0}. O efeito deles está nas tabelas e nos arcos. · Removido: {0}. O efeito dele está nas tabelas e nos arcos. |
+| The update changed the network. | A atualização mudou a rede. |
+| not counted · not counted yet | não contada · ainda não contadas |
+| The update with absorption can't be undone. | A atualização com absorção não pode ser desfeita. |
+| Not with absorption: each update removes nodes. | Com absorção não é possível: cada atualização remove nós. |
+| The network wasn't compiled | A rede não foi compilada |
 | Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
 | Tile top to bottom · Invert arc | De cima para baixo · Inverter arco |
 | Open two files to see them side by side. | Abra dois arquivos para vê-los lado a lado. |
