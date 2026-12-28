@@ -347,4 +347,36 @@ public class SearchedCombinationsTest extends NumberTestModel {
 		}
 		assertTrue(refused + " refused, " + answered + " answered", refused > 40 && answered > 40);
 	}
+
+	/** A script that needs the helpers of the flights and those of the crews gets too large with four flights, unless some links are known. */
+	@Test
+	public void whatIsTooLargeIsLeftOutWithAWarning() throws Exception {
+		String script = lpd2(PAIR + " and parent_count >= 1");
+		String before = System.getProperty(SSBNTableBudget.MAX_JUNCTION_TREE_CELLS_PROPERTY);
+		System.setProperty(SSBNTableBudget.MAX_JUNCTION_TREE_CELLS_PROPERTY, "2000000"); // the test may not depend on the computer's memory
+		try {
+			for (int flights = 3; flights <= 4; flights++) {
+				model(script, flights, 3);
+				Result result = ask();
+				String warnings = result.getWarnings().toString();
+				assertEquals(flights + ": " + warnings, flights == 4, isLeavingOut(result));
+				if (flights == 4) {
+					assertTrue(warnings, warnings.contains("MEBN left 4 entities out (F1, F2, F3, F4), because nobody knows Goal for them."));
+					assertTrue(warnings, warnings.contains("MEBN left 4 entities out (F1, F2, F3, F4), because nobody knows Team for them."));
+					assertTrue(warnings, warnings.contains("The answer can be wrong."));
+				}
+			}
+			model(script, 4, 3);
+			for (int f = 1; f <= 3; f++) {
+				find("Team", "C" + f, "F" + f);
+			}
+			assertTrue("if some crews are known, it fits", !isLeavingOut(ask()));
+		} finally {
+			if (before == null) {
+				System.clearProperty(SSBNTableBudget.MAX_JUNCTION_TREE_CELLS_PROPERTY);
+			} else {
+				System.setProperty(SSBNTableBudget.MAX_JUNCTION_TREE_CELLS_PROPERTY, before);
+			}
+		}
+	}
 }

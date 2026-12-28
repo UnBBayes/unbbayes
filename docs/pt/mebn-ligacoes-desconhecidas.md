@@ -105,6 +105,9 @@ esses scripts funcionam, menos os das duas últimas linhas.
 `parent_count`, cabem menos voos. No nosso teste, sem ninguém saber nenhum aeroporto nem tripulação, 3 voos funcionaram com 2 GB de memória e 4 com 3 GB. Sem a
 segunda pergunta, 7 voos funcionaram com 2 GB. O teste tinha dois aeroportos e tantas tripulações quanto voos.
 
+Se você receber a mensagem com um script assim, dê mais memória ao Java, ou informe como evidência o que você sabe. No teste com 4 voos e 2 GB, bastou saber o
+aeroporto de um voo, ou as tripulações de dois.
+
 ## Outras condições que ninguém observou
 
 Uma condição também pode perguntar algo que é verdadeiro ou falso, como `¬ isClosed(a)`. Se ninguém observou isso, há dois casos:

@@ -105,6 +105,9 @@ these scripts work, except those of the last two rows.
 fewer flights fit. In our test, with nobody knowing any airport or crew, 3 flights worked with 2 GB of memory and 4 with 3 GB. Without the second question,
 7 flights worked with 2 GB. The test had two airports and as many crews as flights.
 
+If you get the message for such a script, give Java more memory, or enter what you know as findings. In the test with 4 flights and 2 GB, it was enough to know the
+airport of one flight, or the crews of two.
+
 ## Other conditions that nobody observed
 
 A condition can also ask for something that is true or false, such as `¬ isClosed(a)`. If nobody observed it, there are two cases:
