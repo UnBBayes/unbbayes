@@ -72,7 +72,7 @@ export function FullStrip({ messages, full, signedIn, edits }: { messages: Messa
 
 /**
  * Says how many edits could not be made, and lists them on request, until it is closed. With the network `closed` to this
- * browser some were made just now, so it does not say that they are from while the person was signed out. It stands with the
+ * browser some were made just now, so it does not say that they were kept. It stands with the
  * notices over the canvas, so that neither covers the other (#3670).
  */
 export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: DroppedEdit[]; closed: boolean; onClose: () => void }) {

@@ -9,6 +9,9 @@ This tool converts bnlearn networks into gallery files with provenance. The mode
 | `crosscheck_huji.py` | compares a bnlearn copy with the HUJI repository's original file, table row by table row (#1894); results in docs/gallery/list.md |
 | `downloads.py` | the gallery's downloads (#1799): each downloadable model's `.net` file with the credit in its header, `CREDITS.txt`, the "download all" archive, and the entries of the gallery page; the MkDocs hook `tools/mkdocs/gallery_downloads.py` runs it on every docs build |
 | `make_reference_marginals.py` | writes the reference marginals computed with pgmpy (on bnlearn's BIF copies; each fixture records the pgmpy version and the BIF file's SHA-256), which the tests check against; run it with `uv run` (`--own` writes the references for UnBBayes's own Asia and ALARM, whose numbers aren't bnlearn's) |
+| `catalogue_bnma.py` | the published models from the BNMA repository (#4141): the 16 that we copy, with authors, pinned SHA-256 and licence, and the 5 that we only link, with the reason |
+| `import_bnma.py` | their importer: Netica file in, `.net` file with the licence notice out, `examples/gallery/bnma/` |
+| `netica_answers.py` | calculates their answers from the original files without UnBBayes; the core's `BnmaGalleryTest` compares |
 | `tests/` | unit tests and hand calculations (no network, no Java), and end-to-end tests (opt-in) |
 
 ## Use
@@ -46,6 +49,24 @@ The importer refuses:
 - any file whose hash differs from the one pinned in the catalogue.
 
 Files are parsed by the core. Nothing in them is executed.
+
+## Models from the BNMA repository
+
+```bash
+python3 -I tools/gallery/import_bnma.py                              # downloads the 16 files, or:
+python3 -I tools/gallery/import_bnma.py --originals <folder>         # with <number>.dne in it
+uv run tools/gallery/netica_answers.py --originals <folder>          # the expected answers
+```
+
+These models are other people's work under CC BY 3.0. The licence ends with the first mistake in its notice, so the import stops, and leaves no copy behind, if:
+
+- the title, authors, page, licence with its version and link, our changes, or the words on warranty and endorsement are missing, in the file or in `gallery.yaml`;
+- the original isn't the file whose checksum is in the catalogue;
+- the copy has an e-mail address or a phone number;
+- the conversion lost something that the notice has no words for;
+- the saved file doesn't give back the same tables.
+
+**To add a model:** it needs an entry in `catalogue_bnma.py`, and Rommel's yes. The rules for copying or linking are the Uber TL's rulings on #4141. **If an author asks,** take the model or the name out.
 
 ## Tests
 

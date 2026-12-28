@@ -2,9 +2,11 @@
 """The desktop app's icon files, and the check that a packaged app carries them (issue #2904). Standard library only.
 
     python3 tools/release/desktop/icons.py make
-        writes icons/UnBBayes.icns (macOS), icons/UnBBayes.ico (Windows) and icons/UnBBayes.png (Linux) from the brand
-        pictures in src/main/resources/icons/brand, the ones the program's own window uses. Run it and commit the
-        result when the logo changes; test_icons.py fails while the files do not match the brand pictures.
+        writes icons/UnBBayes.ico (Windows) and icons/UnBBayes.png (Linux) from the brand pictures in
+        src/main/resources/icons/brand, the ones the program's own window uses. The Mac has pictures of its own (#3903):
+        icons/UnBBayes.icns, the app, from icons/mac-app, and icons/mac-window/UnBBayes-volume.icns, the open disk image,
+        from icons/mac-disk; mac_pictures.py draws those. Run it and commit the result when the logo changes;
+        test_icons.py fails while the files do not match the pictures.
 
     python3 tools/release/desktop/icons.py check <app folder>
         <app folder> is the folder unbbayes-<version>-<platform>.zip unpacks to. Fails unless the app has UnBBayes'
@@ -28,6 +30,9 @@ ICNS_TYPES = ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic13", 256), (b"i
               (b"ic09", 512), (b"ic10", 1024))
 ICO_SIZES = (16, 32, 48, 64, 128, 256)
 PNG_SIZE = 512
+MAC_APP, MAC_DISK = os.path.join(ICONS, "mac-app"), os.path.join(ICONS, "mac-disk")
+# the folder that jpackage gets as --resource-dir for the disk image: it finds the files by the app's name
+VOLUME_ICON = "mac-window/UnBBayes-volume.icns"
 
 
 def read(path):
@@ -35,12 +40,13 @@ def read(path):
         return f.read()
 
 
-def brand(size):
-    return read(os.path.join(BRAND, "unbbayes-%d.png" % size))
+def brand(size, folder=BRAND):
+    return read(os.path.join(folder, "unbbayes-%d.png" % size))
 
 
-def icns():
-    body = b"".join(kind + struct.pack(">I", len(brand(size)) + 8) + brand(size) for kind, size in ICNS_TYPES)
+def icns(folder=MAC_APP):
+    pictures = [(kind, brand(size, folder)) for kind, size in ICNS_TYPES]
+    body = b"".join(kind + struct.pack(">I", len(png) + 8) + png for kind, png in pictures)
     return b"icns" + struct.pack(">I", len(body) + 8) + body
 
 
@@ -56,8 +62,8 @@ def ico():
 
 
 def files():
-    """Name and content of each icon file, made from the brand pictures."""
-    return {"UnBBayes.icns": icns(), "UnBBayes.ico": ico(), "UnBBayes.png": brand(PNG_SIZE)}
+    """Name and content of each icon file, made from the pictures."""
+    return {"UnBBayes.icns": icns(), VOLUME_ICON: icns(MAC_DISK), "UnBBayes.ico": ico(), "UnBBayes.png": brand(PNG_SIZE)}
 
 
 def ico_pictures(data):

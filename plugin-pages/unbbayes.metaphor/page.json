@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "theme": "tools",
+  "status": "experimental",
+  "name": {
+    "en": "Metaphor",
+    "pt": "Metáfora"
+  },
+  "sentence": {
+    "en": "A simple front for a diagnosis network.",
+    "pt": "Uma tela simples para uma rede de diagnóstico."
+  },
+  "goodFor": {
+    "en": [
+      "Somebody has to use your network without seeing nodes and tables. They tick what they found, click one button and read the likely and unlikely diagnoses, with the reasons.",
+      "It was made for heart diseases of children. It works with any network whose nodes are marked as findings and diagnoses."
+    ],
+    "pt": [
+      "Alguém precisa usar sua rede sem ver nós e tabelas. A pessoa marca o que encontrou, clica em um botão e lê os diagnósticos prováveis e os não prováveis, com os motivos.",
+      "Foi feita para doenças do coração em crianças. Funciona com qualquer rede cujos nós estejam marcados como achados e diagnósticos."
+    ]
+  },
+  "experimental": {
+    "en": "You can open a network, tick findings and read the report. The save button does nothing yet.",
+    "pt": "Você pode abrir uma rede, marcar achados e ler o laudo. O botão de salvar ainda não faz nada."
+  },
+  "goodToKnow": [
+    {
+      "en": "It shows how such a tool can look, and isn't for diagnosing real patients.",
+      "pt": "Ela mostra como uma ferramenta assim pode ser e não serve para diagnosticar pacientes reais."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Medical Metaphor",
+      "pt": "Medical Metaphor"
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "reads": [".net", ".xml"],
+  "tutorial": {
+    "en": "docs/tutorials/metaphor.md",
+    "pt": "docs/pt/metafora.md"
+  }
+}

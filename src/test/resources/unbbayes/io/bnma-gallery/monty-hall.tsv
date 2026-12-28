@@ -1,0 +1,79 @@
+# https://bnma.co/bn/124, calculated by tools/gallery/netica_answers.py from the file with SHA-256 6bbb5ce1e86e0428f8d7f1971e439c1406b3e84794b2145983ab7412d7aeb7d8
+Q
+P	Prize	0.333333333	0.333333333	0.333333333
+P	Try1	0.333333333	0.333333333	0.333333333
+P	Monty	0.333333333	0.333333333	0.333333333
+P	Try2	0.333333333	0.333333333	0.333333333
+U	Swap	66.6666667	33.3333333
+Q	Try1=0
+P	Prize	0.333333333	0.333333333	0.333333333
+P	Try1	1	0	0
+P	Monty	0	0.5	0.5
+P	Try2	0.5	0.25	0.25
+U	Swap	66.6666667	33.3333333
+Q	Try2=1	Monty=0
+P	Prize	0	0.5	0.5
+P	Try1	0	0.5	0.5
+P	Monty	1	0	0
+P	Try2	0	1	0
+U	Swap	66.6666667	33.3333333
+Q	Try2=1	Try1=1	Prize=0
+P	Prize	1	0	0
+P	Try1	0	1	0
+P	Monty	0	0	1
+P	Try2	0	1	0
+U	Swap	-	0
+Q	Prize=0
+P	Prize	1	0	0
+P	Try1	0.333333333	0.333333333	0.333333333
+P	Monty	0	0.5	0.5
+P	Try2	0.5	0.25	0.25
+U	Swap	66.6666667	33.3333333
+Q	Try2=1	Monty=2
+P	Prize	0.5	0.5	0
+P	Try1	0.5	0.5	0
+P	Monty	0	0	1
+P	Try2	0	1	0
+U	Swap	66.6666667	33.3333333
+Q	Monty=0	Try2=2	Prize=2
+P	Prize	0	0	1
+P	Try1	0	0.666666667	0.333333333
+P	Monty	1	0	0
+P	Try2	0	0	1
+U	Swap	100	100
+Q	Try1=1
+P	Prize	0.333333333	0.333333333	0.333333333
+P	Try1	0	1	0
+P	Monty	0.5	0	0.5
+P	Try2	0.25	0.5	0.25
+U	Swap	66.6666667	33.3333333
+Q	Try2=0	Monty=2
+P	Prize	0.5	0.5	0
+P	Try1	0.5	0.5	0
+P	Monty	0	0	1
+P	Try2	1	0	0
+U	Swap	66.6666667	33.3333333
+Q	Monty=0	Try1=1	Try2=2
+P	Prize	0	0.333333333	0.666666667
+P	Try1	0	1	0
+P	Monty	1	0	0
+P	Try2	0	0	1
+U	Swap	66.6666667	-
+Q	Try2=2
+P	Prize	0.25	0.25	0.5
+P	Try1	0.25	0.25	0.5
+P	Monty	0.5	0.5	0
+P	Try2	0	0	1
+U	Swap	66.6666667	33.3333333
+Q	Prize=2	Try1=1
+P	Prize	0	0	1
+P	Try1	0	1	0
+P	Monty	1	0	0
+P	Try2	0	0.5	0.5
+U	Swap	100	0
+Q	Try1=2	Monty=0	Try2=1
+P	Prize	0	0.666666667	0.333333333
+P	Try1	0	0	1
+P	Monty	1	0	0
+P	Try2	0	1	0
+U	Swap	66.6666667	-

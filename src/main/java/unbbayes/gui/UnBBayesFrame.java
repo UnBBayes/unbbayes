@@ -2065,6 +2065,9 @@ public class UnBBayesFrame extends JFrame {
 		}
 		// dot grid of the network canvases, remembered between sessions (issue #32)
 		viewMenu.add(new ShowGridMenuItem(resource));
+		if (windowTabs != null) {
+			viewMenu.add(NamesMenu.create(resource));
+		}
 		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
 		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
 		viewMenu.addSeparator();
