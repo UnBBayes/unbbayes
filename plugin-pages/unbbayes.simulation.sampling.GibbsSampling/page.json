@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Gibbs sampling",
+    "pt": "Amostragem de Gibbs"
+  },
+  "sentence": {
+    "en": "Approximate beliefs, for networks too large for exact answers.",
+    "pt": "Crenças aproximadas, para redes grandes demais para respostas exatas."
+  },
+  "goodFor": {
+    "en": [
+      "Your network is too large for exact answers, or what you observed is very unusual. Gibbs sampling starts from cases that fit it and changes them step by step.",
+      "It checks its own answer, and warns you when the numbers may still be wrong."
+    ],
+    "pt": [
+      "Sua rede é grande demais para respostas exatas, ou o que você observou é muito incomum. A amostragem de Gibbs parte de casos que combinam com isso e os muda passo a passo.",
+      "Ela confere a própria resposta e avisa quando os números ainda podem estar errados."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "The numbers come from random samples, so they change a little each time.",
+      "pt": "Os números vêm de amostras aleatórias e por isso mudam um pouco a cada vez."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Gibbs Sampling",
+      "pt": "Amostragem de Gibbs"
+    },
+    "place": {
+      "en": "in the Sampling menu",
+      "pt": "no menu Amostragem"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/approximate-inference.md#3-gibbs-sampling",
+    "pt": "docs/pt/inferencia-aproximada.md#3-amostragem-de-gibbs"
+  }
+}

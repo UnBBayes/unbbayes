@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "supported",
+  "name": {
+    "en": "Object-oriented networks",
+    "pt": "Redes orientadas a objetos"
+  },
+  "sentence": {
+    "en": "Draw a small network once and use it many times.",
+    "pt": "Desenhe uma rede pequena uma vez e use-a muitas vezes."
+  },
+  "goodFor": {
+    "en": [
+      "The same few nodes come back for every machine, every room or every hour. Draw them once as a class, and place it as often as you need.",
+      "When you change the class, every copy changes with it."
+    ],
+    "pt": [
+      "Os mesmos poucos nós se repetem para cada máquina, cada sala ou cada hora. Desenhe-os uma vez como classe e coloque-a quantas vezes precisar.",
+      "Quando você muda a classe, todas as cópias mudam com ela."
+    ]
+  },
+  "where": {
+    "item": {
+      "en": "OOBN",
+      "pt": "OOBN"
+    },
+    "place": {
+      "en": "in the File menu, under New from a plug-in",
+      "pt": "no menu Arquivo, em Novo de um plug-in"
+    }
+  },
+  "reads": [".oobn"],
+  "tutorial": {
+    "en": "docs/tutorials/oobn.md",
+    "pt": "docs/pt/redes-orientadas-a-objetos.md"
+  }
+}

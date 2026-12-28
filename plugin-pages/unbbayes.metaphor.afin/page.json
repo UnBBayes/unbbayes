@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "theme": "tools",
+  "status": "experimental",
+  "name": {
+    "en": "Metaphor AFIN",
+    "pt": "Metáfora AFIN"
+  },
+  "sentence": {
+    "en": "Tick what you know in a list and see the chances, for any network.",
+    "pt": "Marque o que você sabe em uma lista e veja as chances, em qualquer rede."
+  },
+  "goodFor": {
+    "en": [
+      "You want to show a network to somebody who doesn't know networks. All its variables stand in one list, with a box for each state.",
+      "Tick what is known and click one button: for each variable you see the most likely state and its chance."
+    ],
+    "pt": [
+      "Você quer mostrar uma rede a alguém que não conhece redes. Todas as variáveis ficam em uma lista, com uma caixa para cada estado.",
+      "Marque o que se sabe e clique em um botão: para cada variável, aparece o estado mais provável e sua chance."
+    ]
+  },
+  "experimental": {
+    "en": "Ordinary networks work. In a network with a hierarchy of its own, some variables can be without boxes, so you can't tick them.",
+    "pt": "Redes comuns funcionam. Em uma rede com hierarquia própria, algumas variáveis podem ficar sem caixas, e então não dá para marcá-las."
+  },
+  "where": {
+    "item": {
+      "en": "AFIN Metaphor",
+      "pt": "AFIN Metaphor"
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "reads": [".net", ".xml"],
+  "tutorial": {
+    "en": "docs/tutorials/metaphor.md#6-the-afin-metaphor",
+    "pt": "docs/pt/metafora.md#6-a-metáfora-afin"
+  }
+}

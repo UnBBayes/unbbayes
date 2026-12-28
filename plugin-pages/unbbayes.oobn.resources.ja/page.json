@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "supported",
+  "name": {
+    "en": "Japanese for object-oriented networks",
+    "pt": "Japonês para redes orientadas a objetos"
+  },
+  "sentence": {
+    "en": "The words of that plug-in in Japanese.",
+    "pt": "Os textos desse plug-in em japonês."
+  },
+  "goodFor": {
+    "en": [
+      "You use UnBBayes in Japanese and work with object-oriented networks. The menus and messages of that plug-in are then in Japanese too.",
+      "In other languages it changes nothing."
+    ],
+    "pt": [
+      "Você usa o UnBBayes em japonês e trabalha com redes orientadas a objetos. Os menus e as mensagens desse plug-in também ficam em japonês.",
+      "Em outros idiomas, ele não muda nada."
+    ]
+  },
+  "where": {
+    "place": {
+      "en": "in the windows of object-oriented networks, when UnBBayes is in Japanese",
+      "pt": "nas janelas das redes orientadas a objetos, quando o UnBBayes está em japonês"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/oobn.md#in-japanese",
+    "pt": "docs/pt/redes-orientadas-a-objetos.md#em-japonês"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "theme": "models",
+  "status": "experimental",
+  "name": {
+    "en": "PRM - RU",
+    "pt": "PRM - RU"
+  },
+  "sentence": {
+    "en": "PRM for a database server, where the links can be uncertain too.",
+    "pt": "PRM para um servidor de banco de dados, em que as ligações também podem ser incertas."
+  },
+  "goodFor": {
+    "en": [
+      "Your tables are already in a database. You connect to it, draw which column depends on which, and click an empty cell to see how likely each value is.",
+      "It is for people who know the address of their database and how its tables are linked."
+    ],
+    "pt": [
+      "Suas tabelas já estão em um banco de dados. Você se conecta a ele, desenha qual coluna depende de qual e clica em uma célula vazia para ver a chance de cada valor.",
+      "É para quem sabe o endereço do seu banco de dados e como as tabelas se ligam."
+    ]
+  },
+  "experimental": {
+    "en": "Small examples work, with a link that is known. Larger databases and uncertain links haven't been checked.",
+    "pt": "Exemplos pequenos funcionam, com uma ligação conhecida. Bancos de dados maiores e ligações incertas não foram verificados."
+  },
+  "where": {
+    "item": {
+      "en": "PRM - RU",
+      "pt": "PRM - RU"
+    },
+    "place": {
+      "en": "in the File menu, under New from a plug-in",
+      "pt": "no menu Arquivo, em Novo de um plug-in"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/prm.md#the-other-prm-plug-in-prm---ru",
+    "pt": "docs/pt/prm.md#o-outro-plug-in-de-prm-prm---ru"
+  }
+}

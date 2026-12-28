@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "theme": "learn",
+  "status": "experimental",
+  "name": {
+    "en": "MEBN Learning",
+    "pt": "Aprendizado MEBN"
+  },
+  "sentence": {
+    "en": "Learns a MEBN model from tables of data.",
+    "pt": "Aprende um modelo MEBN a partir de tabelas de dados."
+  },
+  "goodFor": {
+    "en": [
+      "You have tables that point at each other, such as flights, planes and the weather. MEBN Learning finds what depends on what across all of them, and you can ask the model about a new flight.",
+      "You don't need to know MEBN to start. You can also check how much it finds again of a model that you know."
+    ],
+    "pt": [
+      "Você tem tabelas que apontam umas para as outras, como voos, aviões e o tempo. O Aprendizado MEBN descobre o que depende do que em todas elas, e você pode perguntar ao modelo sobre um voo novo.",
+      "Você não precisa conhecer MEBN para começar. Também pode testar quanto ele reencontra de um modelo que você conhece."
+    ]
+  },
+  "experimental": {
+    "en": "You can learn a model, compare it and ask it questions. It can't express every kind of dependency, and its windows and results can still change.",
+    "pt": "Você pode aprender um modelo, compará-lo e fazer perguntas a ele. Ele não consegue expressar todo tipo de dependência, e suas janelas e resultados ainda podem mudar."
+  },
+  "where": {
+    "item": {
+      "en": "MEBN Learning...",
+      "pt": "Aprendizado MEBN..."
+    },
+    "place": {
+      "en": "in the Tools menu",
+      "pt": "no menu Ferramentas"
+    }
+  },
+  "alsoNeeds": {
+    "what": {
+      "en": "uv, a free installer for Python programs",
+      "pt": "uv, um instalador gratuito de programas em Python"
+    },
+    "beforeInstall": {
+      "en": "Learning also needs a program, uv",
+      "pt": "Para aprender, é preciso também um programa, o uv"
+    },
+    "howTo": {
+      "en": "docs/tutorials/mebn-learning-own-data-window.md#what-you-need",
+      "pt": "docs/pt/mebn-learning-seus-dados-na-janela.md#o-que-você-precisa"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/mebn-learning-own-data-window.md",
+    "pt": "docs/pt/mebn-learning-seus-dados-na-janela.md"
+  }
+}
