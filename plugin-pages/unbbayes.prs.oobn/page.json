@@ -13,11 +13,11 @@
   "goodFor": {
     "en": [
       "The same few nodes come back for every machine, every room or every hour. Draw them once as a class, and place it as often as you need.",
-      "When you change the class, every copy changes with it."
+      "When you change the probabilities in the class, every copy changes with it."
     ],
     "pt": [
       "Os mesmos poucos nós se repetem para cada máquina, cada sala ou cada hora. Desenhe-os uma vez como classe e coloque-a quantas vezes precisar.",
-      "Quando você muda a classe, todas as cópias mudam com ela."
+      "Quando você muda as probabilidades na classe, todas as cópias mudam com ela."
     ]
   },
   "where": {

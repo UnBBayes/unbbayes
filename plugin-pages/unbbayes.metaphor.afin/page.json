@@ -13,11 +13,11 @@
   "goodFor": {
     "en": [
       "You want to show a network to somebody who doesn't know networks. All its variables stand in one list, with a box for each state.",
-      "Tick what is known and click one button: for each variable you see the most likely state and its chance."
+      "Tick what is known and click one button: for each variable with a state of 50% or more, you see that state and its chance."
     ],
     "pt": [
       "Você quer mostrar uma rede a alguém que não conhece redes. Todas as variáveis ficam em uma lista, com uma caixa para cada estado.",
-      "Marque o que se sabe e clique em um botão: para cada variável, aparece o estado mais provável e sua chance."
+      "Marque o que se sabe e clique em um botão: para cada variável com um estado de 50% ou mais, aparecem esse estado e sua chance."
     ]
   },
   "experimental": {

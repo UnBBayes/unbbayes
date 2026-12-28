@@ -28,12 +28,12 @@
   ],
   "where": {
     "item": {
-      "en": "Likelihood Weighting Sampling",
+      "en": "Likelihood weighting",
       "pt": "Ponderação pela verossimilhança"
     },
     "place": {
-      "en": "in the Sampling menu",
-      "pt": "no menu Amostragem"
+      "en": "in a network's window, under More, then Options and Calculation",
+      "pt": "na janela de uma rede, em Mais, depois Opções e Cálculo"
     }
   },
   "tutorial": {

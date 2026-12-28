@@ -13,11 +13,11 @@
   "goodFor": {
     "en": [
       "You usually ask about one node at a time. This plug-in gives the whole story instead: which diseases, habits and symptoms together explain an X-ray best.",
-      "The least likely combination that is still possible helps to find odd cases."
+      "The least likely combination that is still possible helps to find odd cases: choose Junction Tree Least PE for it, in the same place."
     ],
     "pt": [
       "Normalmente, você pergunta sobre um nó de cada vez. Este plug-in dá a história inteira: quais doenças, hábitos e sintomas, juntos, explicam melhor uma radiografia.",
-      "A combinação menos provável que ainda é possível ajuda a encontrar casos estranhos."
+      "A combinação menos provável que ainda é possível ajuda a encontrar casos estranhos: para ela, escolha Árvore de Junção - LPE, no mesmo lugar."
     ]
   },
   "goodToKnow": [
@@ -36,6 +36,7 @@
       "pt": "na janela de uma rede, em Mais, depois Opções e Cálculo"
     }
   },
+  "reads": [".net"],
   "tutorial": {
     "en": "docs/tutorials/most-probable-explanation.md",
     "pt": "docs/pt/explicacao-mais-provavel.md"
