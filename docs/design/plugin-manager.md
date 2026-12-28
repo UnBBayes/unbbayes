@@ -1,7 +1,7 @@
 # The plug-in manager
 
-**Status:** In review · **Issue:** [#1788](https://github.com/UnBBayes/unbbayes/issues/1788) ·
-**Ships with:** Core 5.0 · **Updated:** 2026-12-24
+**Status:** Approved by Rommel, 2026-12-25 ([decision](https://github.com/UnBBayes/unbbayes/issues/1788#issuecomment-8084801547)) · **Issue:** [#1788](https://github.com/UnBBayes/unbbayes/issues/1788) ·
+**Ships with:** Core 5.0 · **Updated:** 2026-12-28
 
 ## Problem
 
@@ -11,7 +11,7 @@ folder. Nothing says that a newer version exists. With Core 5.0 it gets worse: e
 
 ## Goals and non-goals
 
-- **Goals:** see what is installed and what it does. Install, update and remove a plug-in without knowing what a ZIP or a folder is.
+- **Goals:** see what is installed, what it does and what it looks like. Install, update and remove a plug-in without knowing what a ZIP or a folder is.
   After the move to 5.0, update everything with one click. Never run a file that isn't the one we published.
 - **Non-goals:** installers and app stores, an update of UnBBayes itself, plug-ins published by other people, signatures.
 
@@ -22,24 +22,41 @@ A student, a teacher or a researcher who wants one more kind of model, or who ju
 
 ## The window
 
-*Plugins › Manage plug-ins…* opens it. *Reload Plugins* stays in the menu. The versions and sizes in the pictures are examples.
+*Plugins › Manage plug-ins…* opens it. *Reload Plugins* stays in the menu. The versions, the sizes and what is new in the pictures are examples.
 
-![The plug-in manager over the Core 5.0 window: three updates on top, then the supported plug-ins](../assets/design/plugin-manager/light/01-installed.png#only-light)
-![The plug-in manager over the Core 5.0 window: three updates on top, then the supported plug-ins](../assets/design/plugin-manager/dark/01-installed.png#only-dark)
+![The view Installed: a blue box says that four plug-ins can be updated, two cards need attention, and below them the plug-ins stand by theme](../assets/design/plugin-manager/light/01-installed.png#only-light)
+![The view Installed: a blue box says that four plug-ins can be updated, two cards need attention, and below them the plug-ins stand by theme](../assets/design/plugin-manager/dark/01-installed.png#only-dark)
 
-- **Installed** has what this computer has. The groups come in this order, and an empty group isn't shown: *Need your attention*, *Not updated* (or
-  *Not changed*), *Updating*, *After the restart*, *Changed at this start*, *Updates*, *Supported*, *Experimental*, *Added by hand*. A plug-in is in one group only, the first that fits.
-- **More plug-ins** has what can be added, under *Supported* and *Experimental*.
-- A row has the name, the version, a label, one sentence on what it does, a link to its page, and its buttons. The label is *Comes with UnBBayes*, *Newer than the one
-  that came with UnBBayes*, *Experimental* or *Added by hand*. Under the title *Experimental* the label isn't repeated.
-- *Comes with UnBBayes* means that the plug-in is in the download. It can be updated, not removed.
+- **Installed** has what this computer has. **More plug-ins** has what can be added.
+- **Every plug-in stands in its theme,** also when there is an update for it. The themes are *Learn from data*, *Kinds of models*, *Ways to calculate* and *Other tools*, always in this order.
+  An empty theme isn't shown. *Added by hand* comes last, for plug-ins that aren't ours and work.
+- **A row** has the small picture, the name, the version, one sentence on what it does, and at most one button: the thing to do now. A click anywhere else on the row opens [the plug-in's page](#the-page-of-a-plug-in).
+  The row under the pointer gets a background, and the pointer becomes a hand.
+- **Labels:** *Experimental* stands in a row of *Installed* only. In *More plug-ins* one sentence on top says it for all. That a plug-in comes with UnBBayes is said on its page.
 - UnBBayes' own parts, such as `unbbayes.core` and `unbbayes.io.NetIO`, are plug-ins inside, but they aren't listed.
 
-**Search** looks in the names, the sentences and the technical names of both views. The matches of the open view come first, and those of the other view follow under its name, with
-their buttons. So nobody reads that a plug-in doesn't exist when it is one click away.
+![Installed, scrolled down: Other tools, and Added by hand with one plug-in without a description](../assets/design/plugin-manager/light/02-installed-down.png#only-light)
+![Installed, scrolled down: Other tools, and Added by hand with one plug-in without a description](../assets/design/plugin-manager/dark/02-installed-down.png#only-dark)
 
-![Markov typed under Installed: nothing installed matches, and Markov logic networks is shown below with Install](../assets/design/plugin-manager/light/09-search.png#only-light)
-![Markov typed under Installed: nothing installed matches, and Markov logic networks is shown below with Install](../assets/design/plugin-manager/dark/09-search.png#only-dark)
+**The box on top** says the most important thing for the whole list. There is one at a time, the first that fits:
+
+| When | The box | Its buttons |
+|---|---|---|
+| Plug-ins [can't be changed now](#when-nothing-can-be-changed) | Orange, with the reason | See there |
+| A download is running | Blue: *Updating 4 plug-ins* | **Cancel** |
+| Something wasn't updated, installed or removed | Orange: which plug-ins, and why | **Try again**, or **Don't update** after a restart |
+| No internet, or the list can't be read | Grey: see [No internet](#no-internet) | **Try again** |
+| There are updates | Blue: how many, their names, and *You restart UnBBayes when you are ready.* | **Update all (4)** |
+| None of these | No box. The foot says *Everything is up to date* | |
+
+**Need your attention** comes below the box, with a card for each plug-in that is installed and not in use. The heading has no number. A card says what the plug-in does, why it isn't in use and what can be done.
+**Details** opens its page.
+
+**Search** looks in the names, the sentences and the technical names of both views. The matches of the open view come first, and those of the other view follow under its name, with
+their buttons. So nobody reads that a plug-in doesn't exist when it is one click away. During a search there is no box and there are no themes. A plug-in that needs attention is a row like the others, with the reason in place of its sentence.
+
+![“learn” typed under Installed: two installed plug-ins, and below them MEBN Learning from More plug-ins, with Install](../assets/design/plugin-manager/light/09-search.png#only-light)
+![“learn” typed under Installed: two installed plug-ins, and below them MEBN Learning from More plug-ins, with Install](../assets/design/plugin-manager/dark/09-search.png#only-dark)
 
 **The other way in.** On the start page, *Other kinds of model…* ends with a line *More plug-ins…*, which opens this window at that view. So *Other kinds of model…* no longer hides when no
 plug-in is there.
@@ -47,51 +64,100 @@ plug-in is there.
 ### Supported and experimental
 
 Of the 27 published plug-ins, 16 are supported and come with UnBBayes. The other 11 are experimental: the 10 of the release list, and MEBN Learning, which has releases of its own and is called a preview
-in its tutorial. The window says what each word means, once,
-under the title of the group:
+in its tutorial.
 
-- **Supported:** *Tested with every release of UnBBayes. Each has a tutorial.*
-- **Experimental:** *They start with this UnBBayes and have a short page to try them. They can still change, and some parts may not work.*
+- **Supported** is the usual case, so nothing says it. Such a plug-in is tested with every release and has a tutorial.
+- **Experimental** is said on top of *More plug-ins*, in the row under *Installed*, and on the plug-in's page. The page says what it means for this one, from its own texts.
 
-![The experimental plug-ins, each with its sentence, a link to try it and Install](../assets/design/plugin-manager/light/02-more.png#only-light)
-![The experimental plug-ins, each with its sentence, a link to try it and Install](../assets/design/plugin-manager/dark/02-more.png#only-dark)
+![More plug-ins: a sentence says that all of these are experimental, and below it they stand by theme, each with Install](../assets/design/plugin-manager/light/03-more.png#only-light)
+![More plug-ins: a sentence says that all of these are experimental, and below it they stand by theme, each with Install](../assets/design/plugin-manager/dark/03-more.png#only-dark)
 
-An edition with fewer plug-ins ([#1787](https://github.com/UnBBayes/unbbayes/issues/1787)) needs nothing new: what isn't in its download
-is under *More plug-ins*, still under *Supported*.
+- **What a plug-in needs besides others** is said in the row before the click, for example *Calculating also needs a server.*
+- An edition with fewer plug-ins ([#1787](https://github.com/UnBBayes/unbbayes/issues/1787)) needs nothing new. What isn't in its download
+  is in *More plug-ins*. The sentence on top is then *Those marked Experimental can still change, and some parts may not work.*, and each of them has the label in its row.
 
-**MEBN Learning has an *Install* of its own.** *Install* in this window adds the plug-in. The one inside MEBN Learning comes later and installs the separate program that does the learning. Its sentence here says so.
+## The page of a plug-in
+
+It opens in the same window, in the place of the list. *‹ Installed* or *‹ More plug-ins* leads back to the same place in the list.
+
+![The page of Learning: its picture, name and sentence, the button Update to 2.1.0, five facts, three screenshots, what it is good for and what is new](../assets/design/plugin-manager/light/04-page.png#only-light)
+![The page of Learning: its picture, name and sentence, the button Update to 2.1.0, five facts, three screenshots, what it is good for and what is new](../assets/design/plugin-manager/dark/04-page.png#only-dark)
+
+| Part | What is there |
+|---|---|
+| Head | The picture, the name, the sentence, the theme, and *Comes with UnBBayes*, *Experimental* or *Added by hand* |
+| Main button | One: **Install**, **Update to 2.1.0**, **Try again**, **Undo** or **Remove**. When nothing is to be done, *Up to date* stands there. **Remove** and *Go back to 2.0.0* are links beside it |
+| Facts | *Version*, *Size*, *Where it is* (*Where it will be* before the installation), *Needs*, *Needed by*, and *Reads* if it opens files of its own |
+| Screenshots | Up to three, each with one line. None if it has none |
+| What it is good for | Two to four sentences, and **Open the tutorial** or **Open the page to try it** |
+| Good to know | Only if there is something that one has to know before using it. Up to three sentences |
+| New in … | Up to three sentences, and **All changes**, which opens the release in the browser |
+
+- ***Version*** also says what came with UnBBayes when a newer one is in use: *2.0.0 came with UnBBayes*.
+- ***Size*** is what will be downloaded, or what is on this computer.
+- ***Needed by*** has the installed ones by name and the others as a number: *and 2 not installed*. In *More plug-ins* it has all by name. Plug-ins in the same ZIP aren't named in *Needs* or *Needed by*.
+- ***Good to know* can hold for some versions only.** The sentence goes away when a newer version is installed. Example: a warning about Markov logic networks up to 1.0.8.
+- The texts are plain text and the screenshots are only shown. Nothing that comes from the internet is run here.
+
+**A page without a screenshot is complete.** It has no empty frame and no *coming soon*.
+
+![The page of Gibbs sampling: up to date, without a screenshot](../assets/design/plugin-manager/light/12-page-plain.png#only-light)
+![The page of Gibbs sampling: up to date, without a screenshot](../assets/design/plugin-manager/dark/12-page-plain.png#only-dark)
+
+**A plug-in that needs something more,** such as a server, says so under **Install** and has a link to how it is set up.
+
+![The page of Markov logic networks: Install, with the line that calculating also needs a server, and Good to know](../assets/design/plugin-manager/light/13-page-server.png#only-light)
+![The page of Markov logic networks: Install, with the line that calculating also needs a server, and Good to know](../assets/design/plugin-manager/dark/13-page-server.png#only-dark)
+
+**One added by hand** has the plain picture, its name and version, what it needs, what needs it, and its folder. If it names its author, the sentence says who that is.
+
+![The page of River flow, added by hand and not in use, with Remove and a link that shows its folder](../assets/design/plugin-manager/light/14-page-by-hand.png#only-light)
+![The page of River flow, added by hand and not in use, with Remove and a link that shows its folder](../assets/design/plugin-manager/dark/14-page-by-hand.png#only-dark)
+
+**Screenshots** of a plug-in come from the internet when somebody opens its page, and not before. They are kept on the computer. The first one of each plug-in that comes with UnBBayes is in the download.
+While they load, their places have the final size and say *Loading the picture…*, so nothing moves. In Portuguese the Portuguese screenshot is shown, or the English one if there is none. The line below is always in Portuguese.
+
+**MEBN Learning has an *Install* of its own.** *Install* in this window adds the plug-in. The one inside MEBN Learning comes later and installs the separate program that does the learning. Its *Needs* names MEBN,
+and *Good to know* says that **uv** has to be there first.
 
 ## What each action does
+
+**Nothing changes its place while the window is open.** After a click, the row says what happens to the plug-in, and the box on top changes. A plug-in from *Need your attention* that was updated keeps its place too, without the orange.
 
 **Install.** The row changes to *Downloading, 3 of 8 MB* with a bar. The file is checked, and then the plug-in waits for the restart. When it needs a
 plug-in that isn't there, that one is installed too, and the row says so before the click: *Also installs Learning.*
 
-**Update, Update all.** *Update all* takes every plug-in that has a newer version for this UnBBayes. The number on the button says how
+**Update, Update all.** *Update all* takes every plug-in that has a newer version for this UnBBayes, except one that [would stop another](#an-update-that-would-stop-another-plug-in). The number on the button says how
 many. When a new version needs a newer version of another plug-in, the row says *Also updates Learning.* One that fails doesn't stop the others, except those that need it. The new version goes to UnBBayes 5's folder in the user's home, also for a plug-in that came with
 UnBBayes, because the program's folder can't be written to. A copy for UnBBayes 4 stays where it is, see [UnBBayes 4 beside 5](#unbbayes-4-beside-5).
 
-![Three plug-ins being updated: one ready, one downloading, one waiting](../assets/design/plugin-manager/light/03-updating.png#only-light)
-![Three plug-ins being updated: one ready, one downloading, one waiting](../assets/design/plugin-manager/dark/03-updating.png#only-dark)
+![While four plug-ins are updated: two are ready, MEBN is downloading, UMP-ST waits](../assets/design/plugin-manager/light/05-updating.png#only-light)
+![While four plug-ins are updated: two are ready, MEBN is downloading, UMP-ST waits](../assets/design/plugin-manager/dark/05-updating.png#only-dark)
 
-**Remove.** No question, because *Undo* is there until the restart. There is one exception: when other plug-ins need it, see below.
+**Remove.** No question, because *Undo* is there until the restart. There is one exception: when other plug-ins need it, see below. The row, or the card, then says *Goes away at the restart. Your files stay.*
+For a plug-in added by hand it says *Goes away at the restart. Its folder is kept, so no file is lost.*
 
 **Go back to 2.0.0.** For a plug-in that came with UnBBayes and was updated. It removes the newer copy, so the one that came with
-UnBBayes is used again.
+UnBBayes is used again. It is off while another plug-in needs the newer version, and the reason stands beside it.
 
 **Restart.** Nothing changes in the running program. The strip at the bottom says what is waiting, and each row has **Undo**.
 **Restart UnBBayes** asks about unsaved work with the question of *Quit*, and then starts UnBBayes again. **Later** closes the
 window, and the changes are made at the next start. *Reload Plugins* doesn't load what waits here. Where UnBBayes can't start itself again, the button is **Quit UnBBayes** and the
 strip says *Start it again to use the changes.*
 
-![After the changes: two updated, one new, one removed, and the button to restart](../assets/design/plugin-manager/light/04-restart.png#only-light)
-![After the changes: two updated, one new, one removed, and the button to restart](../assets/design/plugin-manager/dark/04-restart.png#only-dark)
+![The page of Learning after the click: Undo, and 2.1.0 after the restart](../assets/design/plugin-manager/light/07-page-waits.png#only-light)
+![The page of Learning after the click: Undo, and 2.1.0 after the restart](../assets/design/plugin-manager/dark/07-page-waits.png#only-dark)
 
-**After the restart,** the window opens again at *Installed* and says what changed, where to find a new plug-in, and what couldn't be done. After **Later**, the next start doesn't open it.
-The status bar then says *3 plug-ins were changed.* with a link **Show**. The rows go back to their usual groups when the window is closed.
+**After the restart,** the window opens again at *Installed*. The box says what couldn't be done, or else *6 plug-ins were changed*. Each changed plug-in says it in its row, in its theme: *Updated from 2.0.0.*, *Installed. Find it in the Tools menu.* or *Removed.*
+A removed one is still there for this once, with **Show the files** if files of the user were kept. After **Later**, the next start doesn't open the window. The status bar then says *6 plug-ins were changed.* with a link **Show**. When the window is closed, the rows go back to normal.
 
-![After the restart: one plug-in not changed because a file was in use, one installed, one updated, one removed with two files kept](../assets/design/plugin-manager/light/10-done.png#only-light)
-![After the restart: one plug-in not changed because a file was in use, one installed, one updated, one removed with two files kept](../assets/design/plugin-manager/dark/10-done.png#only-dark)
+![After the restart: MEBN was not updated because a file was in use, Learning was updated, Data mining installed](../assets/design/plugin-manager/light/10-after-restart.png#only-light)
+![After the restart: MEBN was not updated because a file was in use, Learning was updated, Data mining installed](../assets/design/plugin-manager/dark/10-after-restart.png#only-dark)
 
+The page of an updated plug-in has the way back:
+
+![The page of Learning at 2.1.0: up to date, Go back to 2.0.0, and an older copy for UnBBayes 4 with Remove 1.15.0](../assets/design/plugin-manager/light/11-page-back.png#only-light)
+![The page of Learning at 2.1.0: up to date, Go back to 2.0.0, and an older copy for UnBBayes 4 with Remove 1.15.0](../assets/design/plugin-manager/dark/11-page-back.png#only-dark)
 ### Plug-ins that need each other
 
 | Case | What happens |
@@ -102,8 +168,18 @@ The status bar then says *3 plug-ins were changed.* with a link **Show**. The ro
 | *Undo* on one that brought others | The others are undone too, unless another waiting plug-in needs them |
 | *Undo* on one that another waiting plug-in needs | Both are undone. The row says so before the click: *Undo also takes back Data mining.* |
 | A download fails, and another plug-in in the same *Update all* needs it | That one isn't changed either: *Not updated, because it needs Learning 2.1.0.* The versions in use stay as they are |
+| Removing one that a plug-in in the program's folder needs | That one can't be removed. The question names it: *Gibbs sampling comes with UnBBayes, so it stays, but it stops working.* with **Remove** and **Cancel** |
 
 What waits is always a set that works together. UnBBayes checks the whole set before the restart, not one plug-in at a time.
+
+### An update that would stop another plug-in
+
+UnBBayes looks for a set of versions in which every installed plug-in works, and offers the updates together. If there is none, the user decides ([the Uber TL's rule](https://github.com/UnBBayes/unbbayes/issues/4066)):
+
+- **Before the click,** the row says *2.1.0 would stop MEDG.* **Update all** leaves this one out, and its number doesn't count it.
+- **After a click on *Update*,** one question: *Update Learning and stop MEDG?* with *MEDG 2.0.0 doesn't work with Learning 2.1.0. It stops working until there is a new version of it. Your models don't change.*
+  The buttons are **Update Learning** and **Cancel**, and the focus is on *Cancel*.
+- **When UnBBayes couldn't try every combination,** it doesn't say more than it knows: *2.1.0 may stop MEDG.* and *Update Learning? MEDG may stop working.* If it found no way at all: *UnBBayes found no versions that work together. It couldn't try all of them.*
 
 ### UnBBayes 4 beside 5
 
@@ -112,7 +188,7 @@ So **UnBBayes 5 doesn't change what UnBBayes 4 uses:**
 
 - **UnBBayes 5 has a folder of its own,** `~/.unbbayes/5/plugins`. *Install* and *Update* write only there, and **Open my plug-ins folder** opens it. A later major version gets its own too.
 - **It still looks into today's folder,** `~/.unbbayes/plugins`. A plug-in there that it can use is loaded. One made for UnBBayes 4 is named at the first start and offered as an update.
-- **After the update, the copy for UnBBayes 4 stays.** It isn't named and isn't counted. A quiet line says *1.24.0 is for UnBBayes 4. This UnBBayes doesn't use it.*, with **Remove 1.24.0** for those who don't have UnBBayes 4 any more.
+- **After the update, the copy for UnBBayes 4 stays.** It isn't named and isn't counted. A quiet line on the plug-in's page says *1.24.0 is for UnBBayes 4. This UnBBayes doesn't use it. If you remove it, UnBBayes 4 can't use it any more.*, with **Remove 1.24.0** for those who don't have UnBBayes 4 any more. The list doesn't say it, because nothing is wrong.
 - **Only a click on *Remove* takes something out of today's folder,** and then it goes to `kept`. *Update*, *Go back* and the clean-up never touch that folder.
 - ***Remove* on a plug-in that has a copy for UnBBayes 4 too** takes only the one that UnBBayes 5 uses. The plug-in goes back to *More plug-ins*, and the copy that stays isn't named at later starts, because the user has decided.
 - **With `-Dunbbayes.user.plugins=FOLDER`** UnBBayes uses that folder only, as today. There too, *Update* and the clean-up leave a copy for UnBBayes 4 in place.
@@ -132,7 +208,7 @@ People do have files there. The tutorials open models in a plug-in's `examples` 
 ### The first start of UnBBayes 5
 
 One message names every plug-in that was refused and that no newer copy replaces. **Update all** opens the manager and starts there. **Later** closes it. *Manage plug-ins…*
-opens the manager at *Need your attention*. A plug-in for which UnBBayes knows no version for UnBBayes 5 is named too, with *ask its author*, and *Update all* doesn't count it.
+opens the manager at *Need your attention*. A plug-in for which UnBBayes knows no version for UnBBayes 5 is named too, with *no newer version is known*, and *Update all* doesn't count it.
 
 ![The message at the start: five plug-ins need a newer version, four have one](../assets/design/plugin-manager/light/08-refused.png#only-light)
 ![The message at the start: five plug-ins need a newer version, four have one](../assets/design/plugin-manager/dark/08-refused.png#only-dark)
@@ -141,7 +217,7 @@ opens the manager at *Need your attention*. A plug-in for which UnBBayes knows n
 
 | What UnBBayes finds | Message at the start | Row in the window |
 |---|---|---|
-| The newest copy is in use, and an older one is left out, also one made for UnBBayes 4. Example: MEBN 1.24.0 in today's folder, and 5.0 brings 2.0.0 | Not named, not counted | In its usual group: the older copy isn't used, or is for UnBBayes 4, with **Remove 1.24.0** |
+| The newest copy is in use, and an older one is left out, also one made for UnBBayes 4. Example: MEBN 1.24.0 in today's folder, and 5.0 brings 2.0.0 | Not named, not counted | In its theme. Its page says that the older copy isn't used, or is for UnBBayes 4, with **Remove 1.24.0** |
 | The newest copy can't be used, and an older one is in use in its place | Named: which one can't be used, why, and which one is in use | The same, under *Need your attention* |
 | No copy can be used | Named once, with its newest version | The same, under *Need your attention* |
 
@@ -157,162 +233,278 @@ A plug-in that needs a refused one is in the last row only if no usable copy of 
 
 ### Too old, too new, and two versions
 
-![Three plug-ins that need attention, each with one sentence, and below them an older copy that isn't used](../assets/design/plugin-manager/light/05-problems.png#only-light)
-![Three plug-ins that need attention, each with one sentence, and below them an older copy that isn't used](../assets/design/plugin-manager/dark/05-problems.png#only-dark)
-
-- **Made for UnBBayes 4:** not in use. The button updates it, if there is a version. If not, the row says so.
-- **Two versions of one plug-in** ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)): the newest is in use, wherever it is. That isn't a problem, so the plug-in stays in its usual group. A line says which copy isn't used, and the button removes that one. The manager removes
+- **Made for UnBBayes 4:** not in use, so it is under *Need your attention*. The button updates it, if there is a version. If not, the card says that it can stay or be removed.
+- **Two versions of one plug-in** ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)): the newest is in use, wherever it is. That isn't a problem, so the plug-in stays in its theme. A line on its page says which copy isn't used, and the button removes that one. The manager removes
   older copies that it installed itself, so this line is for copies added by hand and for those in today's folder.
 - **The same version twice:** the one in UnBBayes' own folder is in use. The line says *It is installed twice. One is enough.*
-- **The newest needs a newer UnBBayes:** the row and the message at the start say which version it needs and which one is in use instead.
-- A newer version that needs a newer UnBBayes is never offered as an update. The row of the plug-in says *2.2.0 needs UnBBayes 5.1*, with a
+- **The newest needs a newer UnBBayes:** the card and the message at the start say which version it needs and which one is in use instead.
+- A newer version that needs a newer UnBBayes is never offered as an update. *2.2.0 needs UnBBayes 5.1.* stands in the row and on the page, in the place of *Update*, with a
   link to the download page.
-- **A plug-in unzipped by hand into UnBBayes' own folder** is *Added by hand* too, because UnBBayes knows what was in its download. When that folder can't be written to, **Remove** is off, and the row says *It is in the program's folder:* with
+- **A plug-in unzipped by hand into UnBBayes' own folder** is *Added by hand* too, because UnBBayes knows what was in its download. When that folder can't be written to, **Remove** is off, and the page says *It is in the program's folder:* with
   the path as a link.
 - **A plug-in that became part of another** (such as PRM - RU, [#2212](https://github.com/UnBBayes/unbbayes/issues/2212)): the row says *PRM - RU is now part of PRM.* and its button is **Replace**. *Update all* does it too.
+
+### Something wasn't updated
+
+The box on top names it, and its row says *Not updated.* in bold and which version is still there.
+
+![Three plug-ins wait for the restart. The box says that MEBN was not updated and why, with Tell us and Try again](../assets/design/plugin-manager/light/06-not-updated.png#only-light)
+![Three plug-ins wait for the restart. The box says that MEBN was not updated and why, with Tell us and Try again](../assets/design/plugin-manager/dark/06-not-updated.png#only-dark)
+
+- **One plug-in:** the box says *MEBN was not updated* and the whole reason.
+- **Several, for the same reason:** *3 plug-ins were not updated*, their names, and the reason once.
+- **Several, for different reasons:** their names, and *Open a plug-in to see why.* The reason is on each one's page.
+- **Try again** in the box takes all of them. The one in a row takes that one, with those that it needs.
+- The same words exist for *installed* and *removed*. When both kinds failed, the title is *3 changes couldn't be made*.
+
+**A file that isn't the published one.** The file is compared with the fingerprint (SHA-256) that was published with it. If they differ, the file is deleted and the old version stays.
+**Tell us** opens a new issue on GitHub in the browser, with the plug-ins and their two versions filled in. The person reads it and sends it.
 
 ### A change that fails at the restart
 
 The files are exchanged when UnBBayes starts, before any plug-in is loaded. When a file is in use or can't be written, that plug-in and those that need it stay as they were, and work. There is one window at the start, not two:
 
-- After **Restart UnBBayes**, this window opens anyway and says it under *Not changed*. The start message doesn't come.
+- After **Restart UnBBayes**, this window opens anyway. The box and the row say what wasn't changed. The start message doesn't come.
 - After **Later**, the start message says it, together with other problems: *1 change couldn't be made*, with the reason under the name.
 
 The change isn't lost: UnBBayes tries it again at each start, until it works or the user clicks **Don't update** (or **Don't install**,
-**Don't remove**). It is under *Not changed* until then.
+**Don't remove**), in the box for all or in a row for one. After that click the row has its usual button again.
 
-**With a second UnBBayes open,** the changes can't be made safely. **Restart UnBBayes** is then off, and the strip says *Close the other UnBBayes first.* When the last one is closed and UnBBayes is started again, the changes are made.
+### When nothing can be changed
 
-### A check that fails
+The box on top says why, the buttons that change plug-ins are off, and everything else can be read as always.
 
-The file is compared with the fingerprint (SHA-256) that was published with it. If they differ, the file is deleted and the old version stays.
-**Tell us** opens a new issue on GitHub in the browser, with the plug-in and the two versions filled in. The person reads it and sends it.
+| When | The box says | Buttons |
+|---|---|---|
+| Another UnBBayes was open before this one | *Another UnBBayes is open. Close it to change plug-ins here.* | None. The box goes away by itself when the other one is closed |
+| The last start couldn't finish or take back its changes, so a plug-in can be missing | *Restart UnBBayes first. The last start couldn't finish its changes. MEBN may be missing until then.* It doesn't say *Try again*, because downloading again doesn't help | **Restart UnBBayes** |
+| What the last start wrote down can't be read | *The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted.* | **Put them aside and restart** |
+| The folder is on a disk where UnBBayes can't tell whether another one is open, such as some network folders | *UnBBayes can't change plug-ins in this folder, because it can't tell whether another UnBBayes uses it:* and the path as a link | None |
 
-![One plug-in was not updated because its file is not the published one; the other two were](../assets/design/plugin-manager/light/06-check-failed.png#only-light)
-![One plug-in was not updated because its file is not the published one; the other two were](../assets/design/plugin-manager/dark/06-check-failed.png#only-dark)
+**The UnBBayes that was open first** can change plug-ins as always, but the restart has to wait: **Restart UnBBayes** is off, and the strip says *Close the other UnBBayes first.*
+The changes are made when the last one is closed and UnBBayes is started again.
+
+**Put them aside and restart** moves what waited to `~/.unbbayes/kept/not-changed`, brings back the old copy of a plug-in whose exchange had begun, and asks about unsaved work before it restarts.
 
 ### No internet
 
-The names and sentences come with UnBBayes, so *Installed* works as always and *More plug-ins* can still be read. The versions and *Install* need the internet.
+The names, the texts, the small pictures and the first screenshot of each plug-in that comes with UnBBayes are in the download. So both lists and every page can be read.
+
+![The page of MEBN Learning without the internet: Install is off, and the texts can be read](../assets/design/plugin-manager/light/15-offline.png#only-light)
+![The page of MEBN Learning without the internet: Install is off, and the texts can be read](../assets/design/plugin-manager/dark/15-offline.png#only-dark)
+
+- **On top of both lists,** the box says *UnBBayes can't reach the internet. The plug-ins you have keep working.* with **Try again**.
+- **On a page,** one line stands where the screenshots would be: *The pictures need the internet.*, or *The other pictures need the internet.* A plug-in without screenshots says nothing about them.
+- **Try again checks the whole connection, wherever it stands.** When the internet is back, the versions, the sizes, *Install*, *Update* and the screenshots come back together.
+- **Off, with *Needs the internet* below or as a tooltip:** *Install*, *Update*, and the links that open the browser, such as **Open the tutorial**, **Open the page to try it** and **All changes**. The links are grey then.
+- The version, the size and what a plug-in needs come from the published list. For one that isn't installed they are left out until the list can be read.
+
+![The page of Learning without the internet: its first screenshot is there, the others need the internet](../assets/design/plugin-manager/light/16-offline-one.png#only-light)
+![The page of Learning without the internet: its first screenshot is there, the others need the internet](../assets/design/plugin-manager/dark/16-offline-one.png#only-dark)
 
 Not every failure is the internet:
 
-- GitHub answers with an error, or the list can't be read: *The list of plug-ins can't be read right now. Try again later.*
+- GitHub answers with an error, or the list can't be read: *The list of plug-ins can't be read right now. Try again later.* No plug-in is called up to date, or not published, because of it.
 - The list has a newer format than this UnBBayes knows: *This UnBBayes is too old for the list of plug-ins. Update UnBBayes.* with a link to the download page. *Installed* works as always.
-
-![Without internet: one line, Try again, and Install is off](../assets/design/plugin-manager/light/07-offline.png#only-light)
-![Without internet: one line, Try again, and Install is off](../assets/design/plugin-manager/dark/07-offline.png#only-dark)
 
 ### Other states
 
 | State | What is seen |
 |---|---|
-| Loading | *Installed* is there at once. The foot says *Checking for updates…* and nothing moves under the pointer: *Updates* appears when the check ends |
-| Everything is up to date | No *Updates* group. The foot says *Everything is up to date* |
+| Loading | *Installed* is there at once. The foot says *Checking for updates…* The box and the *Update* buttons appear when the check ends. If the pointer or the focus is in the list then, the list keeps its place under it |
+| Everything is up to date | No box. The foot says *Everything is up to date* |
+| Looking for versions that work together takes longer than half a second | The row says *Checking which versions work together…* The window doesn't stop meanwhile |
 | Nothing left to add | *More plug-ins* says *You have every plug-in.* |
 | Search finds nothing in either view | *No plug-in matches “{0}”.* and **Clear search** |
-| The connection breaks during a download | The row says *The download stopped.* and has **Try again** |
+| The connection breaks during a download | *The download stopped.* is the reason in the box, with **Try again** |
 | The folder can't be written, or the disk is full | *UnBBayes couldn't save the plug-in in {0}.* and the reason in one sentence. The old version stays |
+| A change that waited no longer can: its download isn't ready, or a later change stops it | It counts as *not updated*, in the box and in the row: *The download isn't ready.* with **Try again**, or *Learning 2.1.0 would stop it.* Nothing is left out in silence |
 | Closing during a download | The same as **Cancel**: what is ready stays, the rest isn't installed |
-| Two UnBBayes are open | The second one says that changes are waiting, and has no buttons that change plug-ins. No restart until one is closed |
+
+## Text at 200%
+
+The list has one column, and the buttons go under the sentence. On a page, the main button goes under the name, and the facts take two or three columns. The window scrolls only up and down.
+The pictures show a window of 1280 by 800.
+
+![Installed with text at 200%: the blue box with its button below the text](../assets/design/plugin-manager/light/17-large.png#only-light)
+![Installed with text at 200%: the blue box with its button below the text](../assets/design/plugin-manager/dark/17-large.png#only-dark)
+
+![Two themes with text at 200%: one column, with Update under the sentence](../assets/design/plugin-manager/light/18-large-rows.png#only-light)
+![Two themes with text at 200%: one column, with Update under the sentence](../assets/design/plugin-manager/dark/18-large-rows.png#only-dark)
+
+![The page of Learning with text at 200%: the button is under the name](../assets/design/plugin-manager/light/19-large-page.png#only-light)
+![The page of Learning with text at 200%: the button is under the name](../assets/design/plugin-manager/dark/19-large-page.png#only-dark)
 
 ## Portuguese
 
-![O gerenciador de plug-ins em português: três atualizações](../assets/design/plugin-manager/light/01-installed-pt.png#only-light)
-![O gerenciador de plug-ins em português: três atualizações](../assets/design/plugin-manager/dark/01-installed-pt.png#only-dark)
-![Os plug-ins experimentais em português](../assets/design/plugin-manager/light/02-more-pt.png#only-light)
-![Os plug-ins experimentais em português](../assets/design/plugin-manager/dark/02-more-pt.png#only-dark)
-![Os plug-ins que precisam de atenção, em português](../assets/design/plugin-manager/light/05-problems-pt.png#only-light)
-![Os plug-ins que precisam de atenção, em português](../assets/design/plugin-manager/dark/05-problems-pt.png#only-dark)
+![Os plug-ins instalados, em português](../assets/design/plugin-manager/light/01-installed-pt.png#only-light)
+![Os plug-ins instalados, em português](../assets/design/plugin-manager/dark/01-installed-pt.png#only-dark)
+![Mais plug-ins, em português](../assets/design/plugin-manager/light/03-more-pt.png#only-light)
+![Mais plug-ins, em português](../assets/design/plugin-manager/dark/03-more-pt.png#only-dark)
+![A página de Aprendizagem](../assets/design/plugin-manager/light/04-page-pt.png#only-light)
+![A página de Aprendizagem](../assets/design/plugin-manager/dark/04-page-pt.png#only-dark)
+![Depois de reiniciar, em português](../assets/design/plugin-manager/light/10-after-restart-pt.png#only-light)
+![Depois de reiniciar, em português](../assets/design/plugin-manager/dark/10-after-restart-pt.png#only-dark)
 ![O aviso ao abrir, em português](../assets/design/plugin-manager/light/08-refused-pt.png#only-light)
 ![O aviso ao abrir, em português](../assets/design/plugin-manager/dark/08-refused-pt.png#only-dark)
+
+## The small pictures
+
+Each plug-in has one, in the colour of its theme, for light and dark. The four themes have the colours that nodes have in UnBBayes. One that has no picture yet, or that was added by hand, gets the plain one.
+
+![The 27 small pictures by theme](../assets/design/plugin-manager/light/20-pictures.png#only-light)
+![The 27 small pictures by theme](../assets/design/plugin-manager/dark/20-pictures.png#only-dark)
 
 ## Every function has a place
 
 | Function | From | Where it is |
 |---|---|---|
 | List the published plug-ins, with version and description | [#1788](https://github.com/UnBBayes/unbbayes/issues/1788) | Both views, one row each |
-| Show which come with UnBBayes and which were installed | #1788 | *Comes with UnBBayes*, *Experimental*, *Added by hand* on the row |
-| Install into the user's folder, now one for each major version, after the SHA-256 check, and refuse on a mismatch | #1788 | **Install**; [A check that fails](#a-check-that-fails) |
+| Show which come with UnBBayes and which were installed | #1788 | *Comes with UnBBayes*, *Experimental* or *Added by hand* on the page. The row has the last two |
+| Install into the user's folder, now one for each major version, after the SHA-256 check, and refuse on a mismatch | #1788 | **Install**; [Something wasn't updated](#something-wasnt-updated) |
 | Remove a plug-in that the user installed | #1788 | **Remove**, with **Undo** until the restart |
 | Update all, and name those with no version for this UnBBayes | #1788, [#3358](https://github.com/UnBBayes/unbbayes/issues/3358) | **Update all**; the start message; *Need your attention* |
-| A newer version replaces the one that came with UnBBayes, and this can be seen | #1788 | *Newer than the one that came with UnBBayes*, and **Go back to {0}** |
-| An older or equal copy is skipped | #1788, [#3421](https://github.com/UnBBayes/unbbayes/issues/3421) | A quiet line in its usual group. No message at the start |
+| A newer version replaces the one that came with UnBBayes, and this can be seen | #1788 | *2.0.0 came with UnBBayes* under the version on the page, and **Go back to {0}** |
+| An older or equal copy is skipped | #1788, [#3421](https://github.com/UnBBayes/unbbayes/issues/3421) | A quiet line on its page. No message at the start |
 | The newest version can't be used | #3421 | The row and the start message name it and say which one is in use |
 | Refused plug-ins at the start of 5.0, all in one message, with versions | [#2395](https://github.com/UnBBayes/unbbayes/issues/2395) | [The first start of UnBBayes 5](#the-first-start-of-unbbayes-5) |
-| A plug-in that needs a refused or missing one | #2395 | The row says which one is missing. **Install {0}** or **Update {0}** is its button |
+| A plug-in that needs a refused or missing one | #2395 | The card says which one is missing. **Install {0}** or **Update {0}** is its button |
 | The problem sentences in two languages | [#2922](https://github.com/UnBBayes/unbbayes/issues/2922) | [Words](#words) |
 | A restart, when one is needed | #1788 | The strip at the bottom |
 | Plug-ins that depend on each other in a circle | #2395 | One general sentence, because only authors will see it |
 | Which loader is used, a setting | #2395 | Not in this window: it is for developers |
 | UnBBayes 4 on the same computer keeps its plug-ins | review of this page | [UnBBayes 4 beside 5](#unbbayes-4-beside-5) |
 | Another folder for the user's plug-ins (`-Dunbbayes.user.plugins`) | today | **Open my plug-ins folder** opens that one, and *Install* uses it |
-| MEBN Learning, with releases of its own | today | *More plug-ins*, under *Experimental* |
+| MEBN Learning, with releases of its own | today | *More plug-ins*, under *Learn from data* |
 | A plug-in merged into another | [#2212](https://github.com/UnBBayes/unbbayes/issues/2212) | **Replace** |
 | Several plug-ins in one ZIP | today | One row for each ZIP, with the name of the main plug-in |
 | Add a plug-in by hand, as today | today | **Open my plug-ins folder** |
 | Reload Plugins | today | Stays in the menu. It doesn't load what waits for the restart |
 | Today's window for plug-in problems | today | Replaced by the start message and *Need your attention* |
-| Editions with fewer plug-ins | [#1787](https://github.com/UnBBayes/unbbayes/issues/1787) | *More plug-ins*, under *Supported* |
+| Editions with fewer plug-ins | [#1787](https://github.com/UnBBayes/unbbayes/issues/1787) | *More plug-ins*, in its theme |
+| A page for each plug-in, as in a store | Rommel, 2026-12-25 | [The page of a plug-in](#the-page-of-a-plug-in) |
+| An update must not stop another plug-in without a word | [#4066](https://github.com/UnBBayes/unbbayes/issues/4066) | [An update that would stop another plug-in](#an-update-that-would-stop-another-plug-in) |
+| What the exchange at the restart couldn't do | [#4067](https://github.com/UnBBayes/unbbayes/issues/4067), [#4070](https://github.com/UnBBayes/unbbayes/issues/4070) | [When nothing can be changed](#when-nothing-can-be-changed) and *Other states* |
 
 ## Words
 
-These names are used everywhere: in this window, in the release notes, in the docs, and as the captions of [#3260](https://github.com/UnBBayes/unbbayes/issues/3260). The Protégé plug-in is *PR-OWL 2 in Protégé*, and *PR-OWL 2* alone is the text mode.
+**The plug-ins' own texts** are in [`plugin-pages`](https://github.com/UnBBayes/unbbayes/blob/main/plugin-pages/README.md), one folder for each plug-in. The table has the first version of the names and sentences and the theme of each.
+Once a plug-in has its folder, that one counts ([#4060](https://github.com/UnBBayes/unbbayes/issues/4060)). The names are used everywhere: in this window, in the release notes, in the docs, and as the captions of [#3260](https://github.com/UnBBayes/unbbayes/issues/3260).
+The Protégé plug-in is *PR-OWL 2 in Protégé*, and *PR-OWL 2* alone is the text mode.
+
+**Learn from data** · Aprender com dados
+
+| Plug-in | English | Português |
+|---|---|---|
+| `unbbayes.learning` | **Learning** · Learns a network from a table of data. | **Aprendizagem** · Aprende uma rede a partir de uma tabela de dados. |
+| `unbbayes.learning.incrementalLearning` | **Incremental learning** · Improves a network's tables with new data. | **Aprendizagem incremental** · Melhora as tabelas de uma rede com novos dados. |
+| `unbbayes.datamining` | **Data mining** · Predicts one column of a table from the others, with trees, rules and neural networks. | **Mineração de dados** · Prevê uma coluna de uma tabela a partir das outras, com árvores, regras e redes neurais. |
+| `unbbayes.learning.mebn` | **MEBN Learning** · Learns a MEBN model from tables of data. Needs a program that it helps you install. | **Aprendizado MEBN** · Aprende um modelo MEBN a partir de tabelas de dados. Precisa de um programa que ele ajuda a instalar. |
+
+**Kinds of models** · Tipos de modelos
 
 | Plug-in | English | Português |
 |---|---|---|
 | `unbbayes.prs.mebn` | **MEBN** · Models of many things and how they relate, in PR-OWL files. | **MEBN** · Modelos de muitas coisas e das relações entre elas, em arquivos PR-OWL. |
 | `unbbayes.prs.mebn.ontology.prowl2.textmode` | **PR-OWL 2** · Keeps a MEBN model and its facts in one ontology. | **PR-OWL 2** · Guarda um modelo MEBN e seus fatos em uma só ontologia. |
-| `unbbayes.gui.mebn.ontology.protege` | **PR-OWL 2 in Protégé** · Edits the ontology of a MEBN model with Protégé. | **PR-OWL 2 no Protégé** · Edita a ontologia de um modelo MEBN com o Protégé. |
-| `unbbayes.prs.mebn.simulation.sampling.GibbsSampling` | **Gibbs sampling for MEBN** · Approximate answers for large MEBN questions. | **Amostragem de Gibbs para MEBN** · Respostas aproximadas para perguntas MEBN grandes. |
-| `unbbayes.prs.mebn.ssbn.noisymax` | **Noisy-MAX for MEBN** · Faster answers when a node has many independent causes. | **Noisy-MAX para MEBN** · Respostas mais rápidas quando um nó tem muitas causas independentes. |
-| `unbbayes.learning` | **Learning** · Learns a network from a table of data. | **Aprendizagem** · Aprende uma rede a partir de uma tabela de dados. |
-| `unbbayes.learning.incrementalLearning` | **Incremental learning** · Improves a network's tables with new data. | **Aprendizagem incremental** · Melhora as tabelas de uma rede com novos dados. |
-| `unbbayes.simulation.montecarlo.sampling` | **Logic sampling** · Draws example cases from a network. | **Amostragem lógica** · Sorteia casos de exemplo de uma rede. |
-| `unbbayes.simulation.likelihoodweighting.inference` | **Likelihood weighting** · Approximate beliefs, best when the evidence is not rare. | **Ponderação pela verossimilhança** · Crenças aproximadas, melhor quando a evidência não é rara. |
-| `unbbayes.simulation.sampling.GibbsSampling` | **Gibbs sampling** · Approximate beliefs, for networks too large for exact answers. | **Amostragem de Gibbs** · Crenças aproximadas, para redes grandes demais para respostas exatas. |
 | `unbbayes.prs.msbn` | **Multiply sectioned networks** · Cuts a very large network into parts that share nodes. | **Redes multisseccionadas** · Corta uma rede muito grande em partes que compartilham nós. |
 | `unbbayes.prs.oobn` | **Object-oriented networks** · Draw a small network once and use it many times. | **Redes orientadas a objetos** · Desenhe uma rede pequena uma vez e use-a muitas vezes. |
 | `unbbayes.oobn.resources.ja` | **Japanese for object-oriented networks** · The words of that plug-in in Japanese. | **Japonês para redes orientadas a objetos** · Os textos desse plug-in em japonês. |
-| `unbbayes.prs.bn.incrementalJT` | **Incremental junction tree** · Recalculates only what changed when you edit a network. | **Árvore de junção incremental** · Recalcula só o que mudou quando você edita uma rede. |
-| `…JunctionTreeLPEAlgorithm` | **Most likely combination** · Finds the most and the least likely combination of states. | **Combinação mais provável** · Encontra a combinação de estados mais provável e a menos provável. |
-| `…NoisyMax` | **Noisy-MAX tables** · Fills in a large table from a few numbers for each cause. | **Tabelas Noisy-MAX** · Preenche uma tabela grande com poucos números para cada causa. |
-| `unbbayes.datamining` | **Data mining** · Predicts one column of a table from the others, with trees, rules and neural networks. | **Mineração de dados** · Prevê uma coluna de uma tabela a partir das outras, com árvores, regras e redes neurais. |
-| `unbbayes.learning.mebn` | **MEBN Learning** · Learns a MEBN model from tables of data. Needs a program that it helps you install. | **Aprendizagem MEBN** · Aprende um modelo MEBN a partir de tabelas de dados. Precisa de um programa que ele ajuda a instalar. |
-| `unbbayes.prs.mln` | **Markov logic networks** · Rules with weights, such as “friends of smokers smoke”. Needs a PostgreSQL server. | **Redes lógicas de Markov** · Regras com pesos, como “amigos de fumantes fumam”. Precisa de um servidor PostgreSQL. |
+| `unbbayes.prs.mln` | **Markov logic networks** · Rules with weights, such as “friends of smokers smoke”. | **Redes lógicas de Markov** · Regras com pesos, como “amigos de fumantes fumam”. |
 | `unbbayes.prs.medg` | **MEDG** · Adds decisions to a MEBN model. | **MEDG** · Acrescenta decisões a um modelo MEBN. |
-| `unbbayes.metaphor` | **Metaphor** · A simple front for a diagnosis network. | **Metáfora** · Uma tela simples para uma rede de diagnóstico. |
-| `unbbayes.metaphor.afin` | **Metaphor AFIN** · A second version of the simple front, for any network. | **Metáfora AFIN** · Uma segunda versão da tela simples, para qualquer rede. |
-| `unbbayes.gui.mebn.prowl2rl` | **PR-OWL 2 RL** · PR-OWL 2 for very many facts. Needs a GraphDB server. | **PR-OWL 2 RL** · PR-OWL 2 para muitos fatos. Precisa de um servidor GraphDB. |
+| `unbbayes.gui.mebn.prowl2rl` | **PR-OWL 2 RL** · PR-OWL 2 for very many facts. | **PR-OWL 2 RL** · PR-OWL 2 para muitos fatos. |
 | `unbbayes.prs.prm` | **PRM** · Puts probabilities on the tables of a database. | **PRM** · Põe probabilidades nas tabelas de um banco de dados. |
 | `unbbayes.prs.prm2` | **PRM - RU** · PRM for a database server, where the links can be uncertain too. | **PRM - RU** · PRM para um servidor de banco de dados, em que as ligações também podem ser incertas. |
 | `unbbayes.prs.sbn.plugin` | **Subjective networks** · Beliefs that also say how much data is behind them. | **Redes subjetivas** · Crenças que também dizem quantos dados há por trás delas. |
+
+**Ways to calculate** · Formas de calcular
+
+| Plug-in | English | Português |
+|---|---|---|
+| `unbbayes.prs.mebn.simulation.sampling.GibbsSampling` | **Gibbs sampling for MEBN** · Approximate answers for large MEBN questions. | **Amostragem de Gibbs para MEBN** · Respostas aproximadas para perguntas MEBN grandes. |
+| `unbbayes.prs.mebn.ssbn.noisymax` | **Noisy-MAX for MEBN** · Faster answers when a node has many independent causes. | **Noisy-MAX para MEBN** · Respostas mais rápidas quando um nó tem muitas causas independentes. |
+| `unbbayes.simulation.montecarlo.sampling` | **Logic sampling** · Draws example cases from a network. | **Amostragem lógica** · Sorteia casos de exemplo de uma rede. |
+| `unbbayes.simulation.likelihoodweighting.inference` | **Likelihood weighting** · Approximate beliefs, best when the evidence is not rare. | **Ponderação pela verossimilhança** · Crenças aproximadas, melhor quando a evidência não é rara. |
+| `unbbayes.simulation.sampling.GibbsSampling` | **Gibbs sampling** · Approximate beliefs, for networks too large for exact answers. | **Amostragem de Gibbs** · Crenças aproximadas, para redes grandes demais para respostas exatas. |
+| `unbbayes.prs.bn.incrementalJT` | **Incremental junction tree** · Recalculates only what changed when you edit a network. | **Árvore de junção incremental** · Recalcula só o que mudou quando você edita uma rede. |
+| `…JunctionTreeLPEAlgorithm` | **Most likely combination** · Finds the most and the least likely combination of states. | **Combinação mais provável** · Encontra a combinação de estados mais provável e a menos provável. |
+| `…NoisyMax` | **Noisy-MAX tables** · Fills in a large table from a few numbers for each cause. | **Tabelas Noisy-MAX** · Preenche uma tabela grande com poucos números para cada causa. |
+
+**Other tools** · Outras ferramentas
+
+| Plug-in | English | Português |
+|---|---|---|
+| `unbbayes.gui.mebn.ontology.protege` | **PR-OWL 2 in Protégé** · Edits the ontology of a MEBN model with Protégé. | **PR-OWL 2 no Protégé** · Edita a ontologia de um modelo MEBN com o Protégé. |
+| `unbbayes.metaphor` | **Metaphor** · A simple front for a diagnosis network. | **Metáfora** · Uma tela simples para uma rede de diagnóstico. |
+| `unbbayes.metaphor.afin` | **Metaphor AFIN** · Tick what you know in a list and see the chances, for any network. | **Metáfora AFIN** · Marque o que você sabe em uma lista e veja as chances, em qualquer rede. |
 | `unbbayes.model.umpst` | **UMP-ST** · Writes down what a MEBN model is for, before you build it. | **UMP-ST** · Registra para que serve um modelo MEBN, antes de construí-lo. |
+
+*Aprendizado MEBN* is what the menu and the title of that window say. What a plug-in needs besides others is a text of its own, *Calculating also needs a server*, and no longer part of the sentence.
 
 The window. What the Portuguese pictures show isn't repeated here.
 
 | Where | English | Português |
 |---|---|---|
 | Menu | Manage plug-ins… | Gerenciar plug-ins… |
-| Group | Not updated | Não atualizado |
-| Group | Not changed | Não alterado |
-| Group | Updating {0} plug-ins | Atualizando {0} plug-ins |
-| Group | After the restart | Depois de reiniciar |
-| Group | Changed at this start | Alterados ao abrir |
+| Themes | Learn from data · Kinds of models · Ways to calculate · Other tools · Added by hand | Aprender com dados · Tipos de modelos · Formas de calcular · Outras ferramentas · Adicionados à mão |
+| Box | {0} plug-ins can be updated | {0} plug-ins podem ser atualizados |
+| Box | {0}. Your models don't change. You restart UnBBayes when you are ready. | {0}. Seus modelos não mudam. Você reinicia o UnBBayes quando quiser. |
+| Box | Updating {0} plug-ins · {0} are ready. What is already updated is kept if you cancel. | Atualizando {0} plug-ins · {0} estão prontos. O que já foi atualizado fica, se você cancelar. |
+| Box | {0} was not updated · {0} was not installed · {0} was not removed | {0} não foi atualizado · {0} não foi instalado · {0} não foi removido |
+| Box | {0} plug-ins were not updated · Open a plug-in to see why. | {0} plug-ins não foram atualizados · Abra um plug-in para ver o motivo. |
+| Reason | The file that arrived isn't the one we published, so it was deleted. You still have {0}. Try again. If it happens again, tell us. | O arquivo recebido não é o que publicamos, por isso foi apagado. Você continua com a {0}. Tente de novo. Se acontecer outra vez, avise-nos. |
+| Reason, a new plug-in | The file that arrived isn't the one we published, so it was deleted. Try again. If it happens again, tell us. | O arquivo recebido não é o que publicamos, por isso foi apagado. Tente de novo. Se acontecer outra vez, avise-nos. |
+| Reason | The download stopped. | O download parou. |
+| Reason | The download isn't ready. | O download não está pronto. |
+| Reason | UnBBayes couldn't save the plug-in in {0}. | O UnBBayes não conseguiu salvar o plug-in em {0}. |
+| Reason | {0} would stop it. ({0} with its version) | {0} faria com que ele parasse de funcionar. |
+| Box, after the restart | A file was in use, so you still have {0}. UnBBayes tries again at the next start. | Um arquivo estava em uso, por isso você continua com a {0}. O UnBBayes tenta de novo quando for aberto. |
+| Box, after the restart | The other {0} changes are made. | As outras {0} mudanças foram feitas. |
+| Box | Another UnBBayes is open. Close it to change plug-ins here. | Há outro UnBBayes aberto. Feche-o para alterar plug-ins aqui. |
+| Box | Restart UnBBayes first. The last start couldn't finish its changes. {0} may be missing until then. | Reinicie o UnBBayes antes. A última abertura não conseguiu terminar as mudanças. {0} pode faltar até lá. |
+| Box | The changes that waited can't be read. UnBBayes can put them aside and start again without them. Nothing is deleted. · Put them aside and restart | Não é possível ler as mudanças que esperavam. O UnBBayes pode deixá-las de lado e abrir de novo sem elas. Nada é apagado. · Deixar de lado e reiniciar |
+| Box | UnBBayes can't change plug-ins in this folder, because it can't tell whether another UnBBayes uses it: {0} | O UnBBayes não pode alterar plug-ins nesta pasta, porque não consegue saber se outro UnBBayes a usa: {0} |
+| Card | Not in use, because it was made for UnBBayes 4. A version for UnBBayes 5 is ready. | Não está em uso, porque foi feito para o UnBBayes 4. Há uma versão para o UnBBayes 5. |
+| Card | Not in use, because it was made for UnBBayes 4. You can leave it here or remove it. | Não está em uso, porque foi feito para o UnBBayes 4. Você pode deixá-lo aqui ou removê-lo. |
+| Card | Updated. It works after the restart. | Atualizado. Funciona depois de reiniciar. |
+| Row | Not updated. You still have {0}. | Não atualizado. Você continua com a {0}. |
+| Row | Goes away at the restart. Your files stay. | Sai ao reiniciar. Seus arquivos ficam. |
+| Row, added by hand | Goes away at the restart. Its folder is kept, so no file is lost. | Sai ao reiniciar. A pasta dele é guardada, e nenhum arquivo se perde. |
+| Row | {0} would stop {1}. · {0} may stop {1}. | A {0} faria {1} parar de funcionar. · A {0} pode fazer {1} parar de funcionar. |
+| Row | Checking which versions work together… | Verificando quais versões funcionam juntas… |
+| Stopping another | Update {0} and stop {1}? · {1} {2} doesn't work with {0} {3}. It stops working until there is a new version of it. Your models don't change. · Update {0} | Atualizar {0} e parar {1}? · {1} {2} não funciona com {0} {3}. Ele para de funcionar até haver uma versão nova. Seus modelos não mudam. · Atualizar {0} |
+| Stopping another | Update {0}? · {1} may stop working. | Atualizar {0}? · {1} pode parar de funcionar. |
+| Stopping another | UnBBayes found no versions that work together. It couldn't try all of them. | O UnBBayes não encontrou versões que funcionem juntas. Não foi possível testar todas. |
+| Remove | {0} comes with UnBBayes, so it stays, but it stops working. | {0} vem com o UnBBayes, por isso fica, mas para de funcionar. |
+| After the restart, row | Updated from {0}. · Installed. · Find it in the {0} menu. · Removed. | Atualizado a partir da {0}. · Instalado. · Está no menu {0}. · Removido. |
+| After the restart, row | Its folder was kept, with your files in it. · {0} of your files were kept. · Show the files | A pasta foi guardada, com os seus arquivos. · {0} arquivos seus foram guardados. · Mostrar os arquivos |
+| Page | Version · Size · Where it is · Where it will be · Needs · Needed by · Reads · Folder | Versão · Tamanho · Onde fica · Onde vai ficar · Precisa de · Usado por · Lê · Pasta |
+| Page | {0} is ready · {0} after the restart · {0} came with UnBBayes | A {0} está pronta · {0} depois de reiniciar · A {0} veio com o UnBBayes |
+| Page | to download · for the update · on this computer | para baixar · para atualizar · neste computador |
+| Page | Nothing else · No other plug-in · and {0} not installed | Nada mais · Nenhum outro plug-in · e {0} não instalados |
+| Page | What it is good for · Good to know · New in {0} · All changes | Para que serve · Bom saber · Novo na {0} · Todas as mudanças |
+| Page | Open the tutorial · Open the page to try it · How to set it up · Show the folder | Abrir o tutorial · Abrir a página para experimentar · Como configurar · Mostrar a pasta |
+| Page | Up to date · Go back to {0} | Atualizado · Voltar para a {0} |
+| Page | {0} is for UnBBayes 4. This UnBBayes doesn't use it. If you remove it, UnBBayes 4 can't use it any more. · Remove {0} | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. Se você a remover, o UnBBayes 4 não poderá mais usá-la. · Remover a {0} |
+| Page | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
+| Page | It is installed twice. One is enough. | Está instalado duas vezes. Uma basta. |
+| Page | It is in the program's folder: {0} | Está na pasta do programa: {0} |
+| Page, added by hand | Not in use, because it was made for UnBBayes 4. It doesn't name its author. If you know who made it, ask for a version for UnBBayes 5. Until then, leave it here or remove it. | Fora de uso, porque foi feito para o UnBBayes 4. Ele não diz quem é o autor. Se você souber, peça uma versão para o UnBBayes 5. Até lá, deixe-o aqui ou remova-o. |
+| Page, added by hand, with an author | Not in use, because it was made for UnBBayes 4. Ask {0} for a version for UnBBayes 5. Until then, leave it here or remove it. | Fora de uso, porque foi feito para o UnBBayes 4. Peça a {0} uma versão para o UnBBayes 5. Até lá, deixe-o aqui ou remova-o. |
+| Page, added by hand | This plug-in isn't one of ours, so there is no description. Remove keeps its folder in another place, so no file is lost. | Este plug-in não é um dos nossos, por isso não há descrição. Remover guarda a pasta em outro lugar, e nenhum arquivo se perde. |
+| Pictures | Loading the picture… · The pictures need the internet. · The other pictures need the internet. | Carregando a imagem… · As imagens precisam da internet. · As outras imagens precisam da internet. |
+| No internet | Needs the internet | Precisa da internet |
+| More plug-ins | Those marked Experimental can still change, and some parts may not work. | Os marcados como Experimental ainda podem mudar, e algumas partes podem não funcionar. |
+| Message | no newer version is known | nenhuma versão nova conhecida |
 | Buttons | Undo · Restart UnBBayes · Quit UnBBayes · Later | Desfazer · Reiniciar o UnBBayes · Sair do UnBBayes · Depois |
 | Buttons | Cancel · Try again · Tell us · Clear search | Cancelar · Tentar de novo · Avisar · Limpar busca |
-| Foot | What is already updated is kept if you cancel. | O que já foi atualizado fica, se você cancelar. |
 | Foot | Restart to use the changes: {0} updated, {1} new, {2} removed. (a count of zero is left out) | Reinicie para usar as mudanças: {0} atualizados, {1} novos, {2} removidos. |
 | Foot | Checking for updates… | Verificando atualizações… |
 | Foot | Everything is up to date | Tudo está atualizado |
 | Row | Downloading, {0} of {1} MB | Baixando, {0} de {1} MB |
 | Row | Waiting | Na fila |
-| Row | Checked and ready | Verificado e pronto |
 | Row | Updated. Until the restart, {0} is in use. | Atualizado. Até reiniciar, a versão {0} continua em uso. |
 | Row | Installed. It appears after the restart. | Instalado. Aparece depois de reiniciar. |
-| Row | Goes away at the restart. Your files stay. | Sai ao reiniciar. Seus arquivos ficam. |
-| Row | The file that arrived isn't the one we published, so it was deleted. You still have {0}. Try again. If it happens again, tell us. | O arquivo recebido não é o que publicamos, por isso foi apagado. Você continua com a {0}. Tente de novo. Se acontecer outra vez, avise-nos. |
-| Row, a new plug-in | The file that arrived isn't the one we published, so it was deleted. Try again. If it happens again, tell us. | O arquivo recebido não é o que publicamos, por isso foi apagado. Tente de novo. Se acontecer outra vez, avise-nos. |
 | Row | Also installs {0}. | Instala também: {0}. |
 | Row | {0} needs UnBBayes {1}. | A versão {0} precisa do UnBBayes {1}. |
 | Row | Version {0} needs UnBBayes {1}, so {2} is in use. | A versão {0} precisa do UnBBayes {1}, por isso a {2} está em uso. |
@@ -320,13 +512,7 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Row | {0} needs {1}. (*Go back* is off) | {0} precisa da {1}. |
 | Row | Undo also takes back {0}. | Desfazer também cancela: {0}. |
 | Row | Not updated, because it needs {0} {1}. | Não atualizado, porque precisa de {0} {1}. |
-| Row | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
-| Row | {0} is for UnBBayes 4. This UnBBayes doesn't use it. | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. |
-| Row | It is installed twice. One is enough. | Está instalado duas vezes. Uma basta. |
-| Row | It is in the program's folder: {0} | Está na pasta do programa: {0} |
 | Row | {0} is now part of {1}. · Replace | {0} agora faz parte de {1}. · Substituir |
-| Row | The download stopped. | O download parou. |
-| Row | UnBBayes couldn't save the plug-in in {0}. | O UnBBayes não conseguiu salvar o plug-in em {0}. |
 | Remove, two in all | Remove {0} too? | Remover também: {0}? |
 | Remove, three or more | Remove {0} and {1} others? | Remover {0} e mais {1}? |
 | Remove, three or more | {0} need it and can't work without it. Your files stay. | {0} precisam dele e não funcionam sem ele. Seus arquivos ficam. |
@@ -335,15 +521,9 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Remove, two in all | Remove both | Remover os dois |
 | Restart | Start it again to use the changes. | Abra-o de novo para usar as mudanças. |
 | Restart | Close the other UnBBayes first. | Feche antes o outro UnBBayes. |
-| After the restart | Installed. Find it under {0}. | Instalado. Está no menu {0}. |
-| After the restart | Updated from {0}. | Atualizado a partir da {0}. |
-| After the restart | Removed. | Removido. |
-| After the restart | Still {0}, because a file was in use. UnBBayes tries again at the next start. | Continua na {0}, porque um arquivo estava em uso. O UnBBayes tenta de novo quando for aberto. |
-| After the restart | {0} files of yours in its folder were kept. · Show the files | {0} arquivos seus que estavam na pasta dele foram guardados. · Mostrar os arquivos |
 | After the restart | Don't update · Don't install · Don't remove | Não atualizar · Não instalar · Não remover |
 | Status bar | {0} plug-ins were changed. Show | {0} plug-ins foram alterados. Mostrar |
 | Start page | More plug-ins… | Mais plug-ins… |
-| Search | No installed plug-in matches “{0}”. · In More plug-ins · In Installed | Nenhum plug-in instalado corresponde a “{0}”. · Em Mais plug-ins · Em Instalados |
 | No internet | UnBBayes can't reach the internet. The plug-ins you have keep working. | O UnBBayes não consegue acessar a internet. Os plug-ins que você tem continuam funcionando. |
 | List | The list of plug-ins can't be read right now. Try again later. | Não é possível ler a lista de plug-ins agora. Tente mais tarde. |
 | List | This UnBBayes is too old for the list of plug-ins. Update UnBBayes. | Este UnBBayes é antigo demais para a lista de plug-ins. Atualize o UnBBayes. |
@@ -358,24 +538,15 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Problem | It and {0} need each other, so neither can start. Tell its author. | Ele e {0} precisam um do outro, por isso nenhum inicia. Avise o autor. |
 | Message | {0} plug-ins need your attention | {0} plug-ins precisam de atenção |
 | Message | {0} changes couldn't be made | {0} mudanças não puderam ser feitas |
-| Message | ask its author | peça ao autor |
 
 Counts of one have words of their own, for example *1 plug-in was changed.* / *1 plug-in foi alterado.*
 
 ## For whoever builds it
 
-**The published list** (the Uber TL's points on PR [#3915](https://github.com/UnBBayes/unbbayes/pull/3915)):
+**The texts, the pictures and the published list** are described in [`plugin-pages/README.md`](https://github.com/UnBBayes/unbbayes/blob/main/plugin-pages/README.md): what is in a plug-in's folder, who writes it, what the list has and where it is.
+What holds Core 5.0 is in [the Uber TL's ruling](https://github.com/UnBBayes/unbbayes/issues/1788#issuecomment-8084601834): the list and a page for all 27, and screenshots for MEBN, Learning, Object-oriented networks and MEBN Learning.
 
-- **Nobody types it.** The release tools take the version, the UnBBayes it asks for and the plug-ins it needs from the `plugin.xml` inside the published ZIP, and the SHA-256 from the ZIP itself. A check compares the list with the
-  published files.
-- **It has every version that can still be wanted,** not only the newest. Otherwise UnBBayes 5.0 finds nothing any more on the day a plug-in asks for 5.1.
-- **It has a format number.** UnBBayes 5.0 will read lists written years later. It ignores fields that it doesn't know.
-- **It can say *replaced by*,** for a plug-in that became part of another.
-- **It is a plain file at a fixed address,** not a question to GitHub's API. The API allows few requests per hour from one address, so a class of students behind one address would read that the list can't be read.
-- It includes plug-ins with releases of their own, such as MEBN and MEBN Learning.
-
-**Names and sentences** come from one file. The release tools make from it the copy inside Core, which is there without internet, and the one in the list. When the list has a newer text, the list wins. The same file says where a plug-in is
-found after the installation (*Tools*, *Sampling*), and gives the release notes their names.
+**Screenshots:** a PNG with a size limit, from the fixed address, with its SHA-256 in the list. Those inside UnBBayes have at most 5 MB together, and a check fails above that.
 
 **The files:**
 
@@ -384,12 +555,22 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 
 ## Keyboard and accessibility
 
-- The focus starts in the search field. *Tab* goes to the view, the rows' links and buttons in reading order, and the foot. *Esc* closes the window.
-- A screen reader hears the plug-in's name with each button: *Update MEBN to 2.0.1*, not *Update*.
-- Changes of a row are announced once each: downloading, ready, not updated. The percentages aren't read out.
+| Where | Key | What happens |
+|---|---|---|
+| List | when it opens | The focus is in the search field |
+| List | Tab | Views, search, the box on top, the cards, **the list as one stop**, the foot |
+| List | ↑ ↓ | Between rows: down the left column, then down the right one. Home and End go to the first and the last |
+| List | Tab in a row | To the button of that row, and then to the foot |
+| List | Enter | Opens the page |
+| Page | when it opens | The focus is on the title, so a screen reader reads it first |
+| Page | Esc, or *‹* | Back to the same row. If the row has gone, to the next one in its theme, or else to the theme's title. From a search, back to the search with its words |
+| Search | Esc | The first one clears the text |
+| List | Esc | Closes the window. **While something is being downloaded it does nothing;** *Cancel* or *Close* stops it |
+
+- A screen reader hears the plug-in's name with each button: *Update MEBN to 2.0.1*, not *Update*. A screenshot's line is its text.
+- Changes of a row are announced once each: downloading, ready, not updated. The percentages aren't read out. A new box on top is announced with its title.
 - After a click, the focus stays on the row, on the button that replaced the old one.
 - No state is told by colour alone: each has its sentence, and the icon only helps. Text has a contrast of at least 4.5:1, in light and dark.
-- At 200% text the buttons go under the sentence, and the list scrolls only up and down.
 
 ## Key decisions
 
@@ -397,29 +578,39 @@ found after the installation (*Tools*, *Sampling*), and gives the release notes 
 - **D2. Changes wait for the restart.** Windows doesn't let a program replace a file that is in use, and models that are open may need the old
   version. Waiting also makes *Undo* free. Should loading without a restart come later, only the strip goes away.
 - **D3. Remove doesn't ask.** *Undo* is better than a question that everybody answers with yes.
-- **D4. No list of the plug-ins a row needs.** They are installed with it. The row names them only when the click would add one.
+- **D4. The row names what a plug-in needs only when the click would add or update one.** The whole list is on its page.
 - **D5. Files come only from UnBBayes's own releases on GitHub,** over HTTPS, each with its published SHA-256. The window has no field for an address.
 - **D6. UnBBayes looks for updates only when this window opens,** or when the start message has refused plug-ins to name. Nothing about the user or
-  the installed plug-ins is sent. *Open question 1.*
-- **D7. A plug-in that comes with UnBBayes can't be removed or switched off.** *Open question 2.*
+  the installed plug-ins is sent. GitHub sees that a screenshot is loaded, as with a download.
+- **D7. A plug-in that comes with UnBBayes can't be removed or switched off.**
 - **D8. The user's own files are kept, without a question.** People don't know that a model they saved is inside a plug-in's folder, so a question about it would not help them.
 - **D9. After *Restart UnBBayes* the window opens again.** It is the only moment when *where is it now?* and *what couldn't be done?* have a reader.
-- **D10. An old copy that a newer one replaces isn't a problem.** It gets a quiet line, no message and no number.
+- **D10. An old copy that a newer one replaces isn't a problem.** It gets a quiet line on its page, no message and no number.
 - **D11. Each major version has its own plug-ins folder.** Nobody expects a click in one program to take a plug-in away from another. The cost is a second copy on the disk, which **Remove 1.24.0** takes away.
+- **D12. A plug-in stays in its theme, whatever happens to it.** Groups such as *Updates* or *After the restart* would move a row away from under the pointer. The box on top has the summary instead.
+- **D13. The page opens in the place of the list,** not beside it. So it has room for screenshots, and it works at 200% text.
+- **D14. An update that stops another plug-in is the user's choice,** never part of *Update all*.
 
-## Risks and open questions
+## Risks
 
 - **Risk:** the fingerprint and the file come from the same place, so somebody who takes over the releases can change both. The check catches broken and mixed-up
   files, and a file changed on its way. Signatures are a non-goal here.
 - **Risk:** an update breaks something. **Go back** and **Remove** work also when the plug-in doesn't start, because the manager doesn't need it.
-- **Question 1 (Rommel):** should UnBBayes look for updates by itself, say once a week? Recommended: no, only when the window opens.
-- **Question 2 (Rommel):** may a person switch off a plug-in that comes with UnBBayes? Recommended: not in 5.0.
 
 ## Plan
 
-| Phase | Builds | Done when |
-|---|---|---|
-| 1 | The published list and the file of names; the start message in two languages | A 5.0 with five 4.x plug-ins shows one message that names all five, in English and Portuguese. With an old MEBN in the user's folder as well, the message still names five. The check fails when the list and a published ZIP differ |
-| 2 | The window: both views, search, install, update, Update all, remove, undo, restart | From that same 5.0, *Update all* and one restart leave every plug-in that has a 5.0 version in use. The test uses a local server, not GitHub. After it, a 4.x started with the same user folder still has every plug-in that it had |
-| 3 | The things that go wrong: no internet, a wrong file, a full disk, two versions, too new, plug-ins that need each other, a change that fails at the restart, the user's own files | One test for each row of *Other states* and of *Plug-ins that need each other*, and for each problem sentence. A changed file is never unpacked. A ZIP with a name that points outside is refused. A model saved in a plug-in's `examples` is in `kept` after *Remove*, *Update*, *Go back* and the clean-up of an older copy, with a test for each, and an OOBN example kept there opens. One test for each row of the table of what the message names |
-| 4 | Pictures and pages in English and Portuguese: *Install a plug-in*, the tutorials that say to unzip, *What's new*, the migration guide ([#1050](https://github.com/UnBBayes/unbbayes/issues/1050)) | The product designer has seen real pictures, light and dark, in both languages, also at 200% text |
+Seven parts, each an issue of its own ([the split](https://github.com/UnBBayes/unbbayes/issues/1788#issuecomment-8084825163)). What each one is done with is in its issue.
+
+| Part | Builds |
+|---|---|
+| 1 · [#4065](https://github.com/UnBBayes/unbbayes/issues/4065) | A folder for each plug-in, its check, and the published list |
+| 2 · [#4066](https://github.com/UnBBayes/unbbayes/issues/4066) | Get a file, check it and unpack it |
+| 3a · [#4067](https://github.com/UnBBayes/unbbayes/issues/4067) | What waits for the restart, *Undo*, and the exchange of the files |
+| 3b · [#4068](https://github.com/UnBBayes/unbbayes/issues/4068) | The user's own files are kept |
+| 4a · [#4069](https://github.com/UnBBayes/unbbayes/issues/4069) | The window with both lists |
+| 4b · [#4070](https://github.com/UnBBayes/unbbayes/issues/4070) | What the window shows when something goes wrong |
+| 5 · [#4071](https://github.com/UnBBayes/unbbayes/issues/4071) | The page of a plug-in |
+| 6 · [#4072](https://github.com/UnBBayes/unbbayes/issues/4072) | UnBBayes 5's own folder, and the message at the first start |
+| 7 · [#4073](https://github.com/UnBBayes/unbbayes/issues/4073) | Guide pages and tutorials |
+
+The texts are [#4060](https://github.com/UnBBayes/unbbayes/issues/4060) and the screenshots [#4062](https://github.com/UnBBayes/unbbayes/issues/4062). The product designer looks at real pictures of 4a, 4b and 5: light and dark, in both languages, also at 200% text.
