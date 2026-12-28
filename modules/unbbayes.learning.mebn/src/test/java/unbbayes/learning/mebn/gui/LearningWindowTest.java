@@ -1197,6 +1197,26 @@ public class LearningWindowTest {
 		}
 	}
 
+	/** With CELL1, 0.4.0 would stop at an option it doesn't know, so it isn't started and the page can say why (#3399). */
+	@Test
+	public void aProgramWithoutThePriorsIsNotStartedWithCell1() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		for (final String version : new String[] { "0.4.0", "0.5.0" }) {
+			olderProgram(version);
+			ProgramInstaller installer = new ProgramInstaller(new ProgramFile("0.5.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS);
+			final RunModel m = new RunModel(LearningPaths.OWN_DATA, "tables");
+			startAndWait(new LearnRun(m, new OwnDataRequest(tmp.newFolder(), tmp.newFile(), LearnSettings.USUAL.withPrior(LearnSettings.CELL1), true, new File(tmp.getRoot(), "cell1-" + version)),
+					new RunFolders(new File(tmp.getRoot(), "none.jsonl")), locator(false), installer));
+			onSwing(new Callable<Void>() {
+				public Void call() {
+					assertEquals(version, version.equals("0.4.0"), RunModel.TOO_OLD_FOR_PRIOR.equals(m.getReason()));
+					assertEquals(version + m.getLines(), version.equals("0.4.0"), m.getLines().isEmpty());
+					return null;
+				}
+			});
+		}
+	}
+
 	/** The start page's list names CELL1, and says nothing for the usual prior (#3399). */
 	@Test
 	public void recentNamesCell1() throws Exception {
