@@ -325,27 +325,50 @@ public class NamesOnNodesTest {
 	}
 
 	private BufferedImage paint(int scale) {
-		BufferedImage image = new BufferedImage(500 * scale, 400 * scale, BufferedImage.TYPE_INT_RGB);
+		java.awt.Rectangle network = window.getGraphPane().getContentBounds();
+		int width = network.x + network.width + 10;
+		int height = network.y + network.height + 10;
+		BufferedImage image = new BufferedImage(width * scale, height * scale, BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
 		g.scale(scale, scale);
-		g.setClip(0, 0, 500, 400);
+		g.setClip(0, 0, width, height);
 		window.getGraphPane().paint(g);
 		g.dispose();
 		return image;
 	}
 
-	/** Not a check: pictures of both choices, for the pull request. */
+	/** Not a check: pictures for the pull request: both choices, light and dark, and a network with decisions. */
 	@Test
 	public void pictures() throws Throwable {
-		open("new");
-		EdtTestSupport.runOnEdt(() -> {
-			File pictures = new File("target/screenshots");
-			pictures.mkdirs();
-			for (int i = 0; i < 2; i++) {
-				namesMenu().getItem(i).doClick(0);
-				ImageIO.write(paint(2), "png", new File(pictures,
-						"names-" + (i == 0 ? "full-" : "short-") + Locale.getDefault().getLanguage() + ".png"));
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		try {
+			for (com.formdev.flatlaf.FlatLaf look : new com.formdev.flatlaf.FlatLaf[] {new com.formdev.flatlaf.FlatLightLaf(),
+					new com.formdev.flatlaf.FlatDarkLaf()}) {
+				EdtTestSupport.runOnEdt(() -> javax.swing.UIManager.setLookAndFeel(look));
+				String light = look.isDark() ? "-dark" : "-light";
+				open("new");
+				EdtTestSupport.runOnEdt(() -> {
+					picture("names-full" + light);
+					namesMenu().getItem(1).doClick(0);
+					picture("names-short" + light);
+					namesMenu().getItem(0).doClick(0);
+					NetworkWindow decisions = new NetworkWindow((ProbabilisticNetwork) new NetIO().load(new File(getClass().getResource("/testCases/id/oil-wildcatter.net").toURI())));
+					frame.addWindow(decisions);
+					decisions.setVisible(true);
+					frame.validate();
+					window = decisions;
+					picture("names-decisions" + light);
+				});
+				close();
 			}
-		});
+		} finally {
+			EdtTestSupport.runOnEdt(() -> javax.swing.UIManager.setLookAndFeel(before));
+		}
+	}
+
+	private void picture(String name) throws Exception {
+		File pictures = new File("target/screenshots");
+		pictures.mkdirs();
+		ImageIO.write(paint(2), "png", new File(pictures, name + "-" + Locale.getDefault().getLanguage() + ".png"));
 	}
 }
