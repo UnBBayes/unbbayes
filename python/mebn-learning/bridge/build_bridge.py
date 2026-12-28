@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Java bridge jar of mebn-learning: one shaded jar with the export and query entry points (#2100).
 
-    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.50.0] [--out DIR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
+    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.53.0] [--out DIR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
 
 What goes in, and why nothing unreleased does (Uber TL ruling on #2100):
   * the module's own classes (modules/unbbayes.learning.mebn/src/main/java, compiled here with javac --release 8);
@@ -28,8 +28,9 @@ from pathlib import Path
 REPO = "UnBBayes/unbbayes"
 # The MEBN plug-in bundled in the bridge jar, from its own release mebn-v<version>. 1.23.0 refuses impossible findings and says which finding is
 # missing (#2712); 1.23.1 checks answers in logarithms (#2926), and `compare` gives no answer without that check (#3015);
-# 1.25.0 has the table language that the most common value is written in (#3684). The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
-MEBN_PLUGIN_VERSION = "1.25.0"
+# 1.25.0 has the table language that the most common value is written in (#3684);
+# 1.26.0 answers right when nobody knows a link (#4173) and reads numbers in a model (#2595); it needs core 4.53.0. The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
+MEBN_PLUGIN_VERSION = "1.26.0"
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
 SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")
@@ -239,7 +240,7 @@ def main() -> int:
         required=True,
         help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
     )
-    ap.add_argument("--core-release", default="4.50.0", help="the released core that provides the core jar")
+    ap.add_argument("--core-release", default="4.53.0", help="the released core that provides the core jar")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument(
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"

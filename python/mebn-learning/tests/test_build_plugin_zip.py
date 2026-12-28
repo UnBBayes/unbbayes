@@ -188,7 +188,7 @@ def test_the_module_jar_is_reproducible_and_carries_its_version(tmp_path):
 def test_a_version_other_than_plugin_xml_s_stops_the_build_before_anything_is_fetched(tmp_path):
     args = argparse.Namespace(
         version="9.9.9",
-        core_release="4.50.0",
+        core_release="4.53.0",
         out=str(tmp_path),
         core_zip=None,
         mebn_zip=None,
@@ -229,7 +229,7 @@ def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():
         PLUGIN_XML.read_text(encoding="utf-8"),
     )
     assert minimum is not None and minimum.group(1) == build_plugin_zip.MEBN_MINIMUM_VERSION
-    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.25.0"
+    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.26.0"
 
 
 def test_a_release_is_not_built_from_a_snapshot_pom(tmp_path, monkeypatch):
@@ -245,4 +245,4 @@ def test_a_release_is_not_built_from_a_snapshot_pom(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(build_plugin_zip, "HERE", tmp_path / "python" / "mebn-learning" / "bridge")
     with pytest.raises(SystemExit, match="set_versions.py"):
-        build_plugin_zip.build(argparse.Namespace(version=version, core_release="4.50.0", out=str(tmp_path / "out")))
+        build_plugin_zip.build(argparse.Namespace(version=version, core_release="4.53.0", out=str(tmp_path / "out")))
