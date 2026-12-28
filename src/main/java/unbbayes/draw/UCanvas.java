@@ -760,6 +760,85 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return namesPreferred;
 	}
 
+	/** Whether only the node under the mouse shows its handles, see {@link #setHandlesUnderMouseOnly(boolean)}. */
+	private boolean handlesUnderMouseOnly = false;
+
+	/** The node that the mouse is over, where only that one shows its handles. */
+	private Node nodeUnderMouse;
+
+	/** Whether a handle is being dragged: its node keeps its handles wherever the mouse goes. */
+	private boolean draggingHandle = false;
+
+	/**
+	 * Shows the handles of a selected node only while the mouse is over the node or one of them, and while its size is dragged, so
+	 * that they don't cover the heads of its arrows; and none on a selected arc, where they do nothing (#2985). Off unless a window
+	 * switches it on.
+	 *
+	 * @param only whether to do so
+	 */
+	public void setHandlesUnderMouseOnly(boolean only) {
+		this.handlesUnderMouseOnly = only;
+	}
+
+	/** @return whether only the node under the mouse shows its handles, see {@link #setHandlesUnderMouseOnly(boolean)} */
+	public boolean isHandlesUnderMouseOnly() {
+		return handlesUnderMouseOnly;
+	}
+
+	/** @return whether this shape shows its handles when it is selected */
+	boolean isShowingHandles(UShape shape) {
+		return !handlesUnderMouseOnly || shape.getNode() != null && shape.getNode() == nodeUnderMouse;
+	}
+
+	/**
+	 * Notes which node the mouse is over. A press counts too: a tap on a touch screen has no movement before it.
+	 *
+	 * @param shape the shape that got the event, a node's or one inside it; null for the canvas itself
+	 * @param e     the event, relative to the shape
+	 */
+	void mouseSeen(UShape shape, MouseEvent e) {
+		if (!handlesUnderMouseOnly) {
+			return;
+		}
+		if (shape instanceof UShapeSizeBtn && e.getID() == MouseEvent.MOUSE_PRESSED) {
+			draggingHandle = true;
+		} else if (e.getID() == MouseEvent.MOUSE_RELEASED && draggingHandle) {
+			draggingHandle = false;
+			return; // the handle has moved, so the event doesn't say where the mouse is; the next one does
+		}
+		if (draggingHandle) {
+			return;
+		}
+		Node over = null;
+		if (shape != null) {
+			// its whole rectangle, where the handles are too: going from the node to a handle isn't leaving it
+			UShape whole = shape;
+			int x = e.getX();
+			int y = e.getY();
+			while (whole.getParent() instanceof UShape) {
+				x += whole.getX();
+				y += whole.getY();
+				whole = (UShape) whole.getParent();
+			}
+			if (x >= 0 && y >= 0 && x < whole.getWidth() && y < whole.getHeight()) {
+				over = whole.getNode();
+			}
+		}
+		if (over != nodeUnderMouse) {
+			nodeUnderMouse = over;
+			for (Component each : getComponents()) {
+				if (each instanceof UShape && ((UShape) each).getNode() != null && ((UShape) each).isSelectedState()) {
+					((UShape) each).moveResizeBtn();
+				}
+			}
+		}
+	}
+
+	/** @return how large a pixel of the screen is on the canvas as it is painted now */
+	double getScreenPixel() {
+		return 1 / paintScale;
+	}
+
 	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
 	boolean isPaintingSelectedArcs() {
 		return selectedArcsShown && !paintingAtActualSize && !isGridSuppressed() && !isPaintingForPrint();
@@ -2332,6 +2411,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 		MouseEvent model = toModelEvent(this, e);
 		super.processMouseEvent(model);
+		mouseSeen(null, model);
 		if (model != e && model.isConsumed()) {
 			e.consume();
 		}
@@ -2346,6 +2426,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 		MouseEvent model = toModelEvent(this, e);
 		super.processMouseMotionEvent(model);
+		mouseSeen(null, model);
 		if (model != e && model.isConsumed()) {
 			e.consume();
 		}
