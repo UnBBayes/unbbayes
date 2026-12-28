@@ -42,10 +42,18 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 	protected List<Node> positionNodeList;
 
 	/**
-	 * The findings the network had when it was sampled (node to state), which the sample, and
+	 * The evidence the network had when it was sampled, which the sample, and
 	 * hence every estimated matrix, is conditioned on. Read before sampling, since computing a
 	 * matrix compiles the network and so removes them.
 	 */
+	private Map<TreeVariable, SampledConfusionMatrix.Condition> sampledWith;
+
+	/**
+	 * The observed state of each node that had one when the network was sampled. It leaves out "not this state" and uncertain
+	 * evidence, which have no observed state (#4260).
+	 * @deprecated nothing here reads it any more; it stays for programs that extend this class
+	 */
+	@Deprecated
 	protected Map<TreeVariable, Integer> conditions;
 
 	protected int[] positionTargetNodeList;
@@ -104,7 +112,8 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		// ...
 		// i x y z
 		// The findings the network has now are the conditions the sample is drawn with.
-		conditions = SampledConfusionMatrix.getConditions(net);
+		sampledWith = SampledConfusionMatrix.getConditions(net);
+		conditions = SampledConfusionMatrix.getObservedStates(sampledWith);
 		LikelihoodWeightingSampling sampling = new LikelihoodWeightingSampling();
 		// Stop sampling once this evaluation is cancelled (issue #121)
 		sampling.addSampleGenerationListener(stopSamplingWhenCancelled());
@@ -171,7 +180,7 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		// resubstitution bias of #56), and used the prior P(T) instead of P(T|c) and float sums of
 		// the weights, which biased it when there were conditions (#61). See SampledConfusionMatrix.
 		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
-				evidenceNodeList, conditions, positionTargetNodeList[0], positionEvidenceNodeList);
+				evidenceNodeList, sampledWith, positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int i = 0; i < sampleMatrix.length; i++) {
 			checkCancelled(); // stop once this evaluation is cancelled (#121)
 			updateProgress(currentProgress + 1);
