@@ -186,7 +186,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
               }}
             />
           </div>
-          <p className="evidence-hint">{blocked ? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
+          <p className="evidence-hint">{blocked ? evidence?.why ?? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>
             <Tree level={tree} render={(n) => <EvidenceNode key={n.id} node={n} evidence={evidence} />} />
           </ul>
