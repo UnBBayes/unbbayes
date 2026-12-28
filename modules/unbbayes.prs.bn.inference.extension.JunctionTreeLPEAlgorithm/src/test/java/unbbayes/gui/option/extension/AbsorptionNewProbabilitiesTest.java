@@ -2,6 +2,7 @@ package unbbayes.gui.option.extension;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -21,6 +22,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.NewProbabilitiesException;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -343,6 +345,88 @@ public class AbsorptionNewProbabilitiesTest {
 		} catch (ImpossibleEvidenceException e) {
 			assertUnchanged(before);
 		}
+	}
+
+	/** B is a copy of A, and its numbers say that it is always the other state. No node may end with 0% everywhere. */
+	@Test
+	public void nothingChangesIfNumbersThatDependOnANodeDoNotFit() throws Exception {
+		copyOfA();
+		ProbabilisticNode a = (ProbabilisticNode) network.getNode("A"), b = (ProbabilisticNode) network.getNode("B");
+		List<float[]> before = tables();
+		b.addLikeliHood(new float[] { 0, 1, 1, 0 }, Collections.<INode>singletonList(a));
+		try {
+			algorithm.propagate();
+			fail("B can't be different from A");
+		} catch (ImpossibleEvidenceException e) {
+			assertUnchanged(before);
+		}
+		assertEquals("shown as before", .5, a.getMarginalAt(0), 1e-6);
+		assertEquals("shown as before", .5, b.getMarginalAt(0), 1e-6);
+	}
+
+	/** Numbers for each state of A can't be combined with those of another node. The user gets the junction tree's message. */
+	@Test
+	public void numbersThatDependOnANodeAreRefusedTogetherWithOthers() throws Exception {
+		String[] messages = new String[2];
+		for (int i = 0; i < 2; i++) {
+			copyOfA();
+			if (i == 1) {
+				JunctionTreeAlgorithm plain = new JunctionTreeAlgorithm(network);
+				plain.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+				plain.run();
+				algorithm = plain;
+			}
+			List<float[]> before = tables();
+			((ProbabilisticNode) network.getNode("C")).addLikeliHood(new float[] { .2f, .8f, .6f, .4f },
+					Collections.<INode>singletonList(network.getNode("A")));
+			((ProbabilisticNode) network.getNode("B")).addLikeliHood(new float[] { .9f, .1f });
+			try {
+				algorithm.propagate();
+				fail("they can't be combined");
+			} catch (NewProbabilitiesException e) {
+				messages[i] = e.getMessage();
+			}
+			if (i == 0) {
+				assertUnchanged(before);
+			}
+		}
+		assertTrue(messages[0], messages[0].contains("C") && messages[0].contains("A"));
+		assertEquals(messages[1], messages[0]);
+	}
+
+	/** Two findings that can't both be true, while a third node has numbers. A very improbable finding is another matter. */
+	@Test
+	public void onlyFindingsThatContradictEachOtherAreRefused() throws Exception {
+		copyOfA();
+		ProbabilisticNode a = (ProbabilisticNode) network.getNode("A"), b = (ProbabilisticNode) network.getNode("B");
+		ProbabilisticNode c = (ProbabilisticNode) network.getNode("C");
+		List<float[]> before = tables();
+		a.addFinding(0);
+		b.addFinding(1);
+		c.addLikeliHood(new float[] { .5f, .5f });
+		try {
+			algorithm.propagate();
+			fail("A and B can't be different");
+		} catch (ImpossibleEvidenceException e) {
+			assertFalse(e.getMessage(), e instanceof NewProbabilitiesException);
+			assertUnchanged(before);
+		}
+
+		network = new ProbabilisticNetwork("improbable");
+		a = add("A", 2);
+		b = add("B", 2);
+		c = add("C", 2);
+		network.addEdge(new Edge(a, b));
+		network.addEdge(new Edge(a, c));
+		fill(a, 1e-30f, 1);
+		fill(b, 1, 0, 1e-25f, 1);
+		fill(c, .7f, .3f, .4f, .6f);
+		compile();
+		b.addFinding(0); // 1e-25: A is in its second state all the same
+		c.addLikeliHood(new float[] { .5f, .5f });
+		algorithm.propagate();
+		assertEquals(.5, c.getMarginalAt(0), 1e-4);
+		assertEquals(1, a.getMarginalAt(1), 1e-4);
 	}
 
 	/** The numbers are fitted for this node alone only while they wait, so the choice of the panel stays. */

@@ -43,6 +43,19 @@ public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgo
 			}
 			setInitialized(true);
 		}
+
+		// JunctionTree answers these two only for its own class, because the trees of some plug-ins keep other numbers than
+		// probabilities. Not getN(): it is a float, so it is 0 for evidence that is only very improbable too.
+
+		@Override
+		protected boolean isEvidenceImpossible() {
+			return getLogN() == Double.NEGATIVE_INFINITY;
+		}
+
+		@Override
+		protected boolean isEvidenceTooImprobable() {
+			return Double.isNaN(getLogN());
+		}
 	}
 
 	/** The likelihood vector of each node with new probabilities that still wait for the propagation. */
@@ -97,6 +110,7 @@ public class AbsorptionJunctionTreeAlgorithm extends IncrementalJunctionTreeAlgo
 	/** @return the junction tree algorithm on a copy of the network as it is now, with the same evidence, not propagated yet */
 	private JunctionTreeAlgorithm copyWithEvidence(ProbabilisticNetwork network, List<TreeVariable> waiting) {
 		ProbabilisticNetwork copy = cloneProbabilisticNetwork(network);
+		copy.getNodesCopy(); // makes the list, which the network needs to go back to the probabilities without evidence
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(copy);
 		algorithm.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
 		// The copy starts from the tables of the cliques. Compiled again from the nodes' tables, it could be another network:
