@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "theme": "calculate",
+  "status": "supported",
+  "name": {
+    "en": "Gibbs sampling for MEBN",
+    "pt": "Amostragem de Gibbs para MEBN"
+  },
+  "sentence": {
+    "en": "Approximate answers for large MEBN questions.",
+    "pt": "Respostas aproximadas para perguntas MEBN grandes."
+  },
+  "goodFor": {
+    "en": [
+      "A question to a MEBN model can need a network that is too large for an exact answer. This way of calculating draws many random cases instead and counts.",
+      "It checks its own answer, and warns you when the numbers may still be wrong."
+    ],
+    "pt": [
+      "Uma pergunta a um modelo MEBN pode precisar de uma rede grande demais para uma resposta exata. Esta forma de calcular sorteia muitos casos e conta.",
+      "Ela confere a própria resposta e avisa quando os números ainda podem estar errados."
+    ]
+  },
+  "goodToKnow": [
+    {
+      "en": "The numbers come from random samples, so they change a little each time.",
+      "pt": "Os números vêm de amostras aleatórias e por isso mudam um pouco a cada vez."
+    }
+  ],
+  "where": {
+    "item": {
+      "en": "Grounded Gibbs Sampling",
+      "pt": "Grounded Gibbs Sampling"
+    },
+    "place": {
+      "en": "in MEBN Options (the gear in a MEBN model's window), under SSBN Algorithm",
+      "pt": "em Opções para MEBN (a engrenagem na janela de um modelo MEBN), na aba Algoritmos de SSBN"
+    }
+  },
+  "tutorial": {
+    "en": "docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling",
+    "pt": "docs/pt/mebn.md#6-outro-algoritmo-de-ssbn-amostragem-de-gibbs"
+  }
+}

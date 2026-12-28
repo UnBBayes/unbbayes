@@ -53,6 +53,10 @@ import unbbayes.web.network.Ownership;
  * <p><b>Members</b> ({@link NetworkMembers}) are accounts that opened a link and chose Join. They have the network without
  * the link from then on, their scripts too. Whoever has both a membership and a link may do the most of the two.
  *
+ * <p><b>Class mode</b> ({@link NetworkService#setOnlyOwnerEdits}, #3888) only takes away: while it is on, whoever isn't the
+ * owner may do at most what a viewer may, whatever their link or membership says. Those stay as they are, so there is
+ * nothing to give back.
+ *
  * <p><b>Access tokens</b> (ADR §6, #1352) take away: a script with one is its account, and may do what both the table and the
  * token's scopes allow. Sharing and claiming are in no scope, so they need the person's own browser.
  */
@@ -202,6 +206,9 @@ public class Authorizer {
 					"Do it from the browser that made it.");
 		}
 		LinkGrants.Grant grant = grant(caller, networkId, ownership).orElse(null);
+		if (grant != null && need == Need.EDIT && grant.isHeldBack()) {
+			throw NetworkService.onlyOwnerEdits();
+		}
 		if (grant != null) {
 			// not "sign in": an account would not change what the link allows
 			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, (grant.member() ? "its owner lets you "
@@ -305,9 +312,15 @@ public class Authorizer {
 
 	/**
 	 * What a membership or a share link lets this caller do with somebody else's network, the most of the two; only a
-	 * private one has any. A membership comes first when they allow the same: it does not end by itself.
+	 * private one has any. While only the owner may edit (#3888), it is at most to view.
 	 */
 	private Optional<LinkGrants.Grant> grant(Caller caller, String networkId, Ownership ownership) {
+		return given(caller, networkId, ownership).map(grant -> grant.role() == LinkGrants.Role.EDITOR
+				&& networks.isOnlyOwnerEdits(networkId) ? grant.heldBack() : grant);
+	}
+
+	/** What the owner gave this caller. A membership comes first when both allow the same: it does not end by itself. */
+	private Optional<LinkGrants.Grant> given(Caller caller, String networkId, Ownership ownership) {
 		if (!enabled || ownership.state() != Ownership.State.PRIVATE || owns(caller, ownership)) {
 			return Optional.empty();
 		}
@@ -509,10 +522,10 @@ public class Authorizer {
 		}
 		String id = caller.principalId();
 		return switch (caller.kind()) {
-			case USER -> "user:" + id;
+			case USER -> Ownership.authorOf(UUID.fromString(id));
 			case GUEST -> "guest:" + id.substring(0, Math.min(16, id.length()));
 			case LINK -> "link:" + id;
-			case ADMIN -> "admin";
+			case ADMIN -> Ownership.OPERATOR;
 			case ANONYMOUS -> anonymous;
 		};
 	}

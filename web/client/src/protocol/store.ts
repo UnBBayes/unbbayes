@@ -8,13 +8,15 @@
 // It reconnects by itself with the last confirmed version and resends its pending ops with the
 // same clientOpId, which the server answers with their first result instead of applying them
 // twice.
+// An edit without an answer when the page goes away is kept in this browser (unsent.ts, leaving.ts). When the network is
+// opened here again, the store asks the server which of the kept edits it has and makes the others first (#3809).
 
 import type { Shared } from '../account/sharing';
 import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
-import { forgetAccount, forgetUnsent, keepUnsent, unsentEdits, type UnsentEdit } from './unsent';
+import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -34,6 +36,8 @@ export interface StoreOptions {
   socketFactory?: (url: string) => SocketLike;
   /** A new client op id. */
   newId?: () => string;
+  /** The browser's lock manager; null for none. */
+  locks?: Locks | null;
   /** Milliseconds before reconnect attempt n (0, 1, ...). */
   reconnectDelay?: (attempt: number) => number;
   /** Milliseconds before an op answered `busy` is sent again. */
@@ -94,6 +98,10 @@ export const TOO_LARGE_TO_SEND = 'too_large_to_send';
 const MESSAGE_TOO_BIG = 1009;
 /** The largest message, in characters, for a server that doesn't say its own limit in `ready`: 1 MiB is the default there. */
 const DEFAULT_MAX_MESSAGE = 1_000_000;
+/** An edit without an answer for longer than this shows in the status line, and the browser asks before the page goes (#3809). */
+export const LATE_MS = 2000;
+/** Edits kept for less than this are from a reload, and nothing is said once they are made. */
+const JUST_NOW_MS = 60_000;
 /** Room for what a message has besides the action and its arguments: the type, the id, the version and the owner token. */
 const ENVELOPE = 300;
 
@@ -194,14 +202,43 @@ export class NetworkStore {
   dropped: DroppedEdit[] = [];
   /** The network as it was shown when each waiting edit was made; it goes away with the edit. */
   private madeOn = new WeakMap<PendingOp, NetworkDoc>();
+  /** The waiting edits with what they touch, once it was worked out. */
+  private readonly touched = new WeakMap<PendingOp, UnsentEdit>();
+  /** When each waiting edit was made on this page, or taken up from what was kept. */
+  private since = new WeakMap<PendingOp, number>();
+  /** True from {@link LATE_MS} after an edit was made until none waits any more (#3809). */
+  late = false;
+  private lateTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Goes up when edits kept for longer than a reload takes were all made (#3809). */
+  keptMade = 0;
   /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
   keptCount = 0;
   /** How many edits were not sent when the account was deleted (#3824): there is nobody left to make them. */
   lostCount = 0;
-  /** The account that signed in here, whose edits are kept if the sign-in ends. */
+  /** The account that signed in here, whose edits are kept if the sign-in ends; null if nobody did. */
   private account: string | null = null;
-  /** The ids of the kept edits sent again and not answered yet. */
-  private readonly kept = new Set<string>();
+  /** False until the page knows whether somebody is signed in: until then it can't say for whom to keep an edit. */
+  private identified = false;
+  /** Edits made after the network opened again without the account: they are nobody's (#3809). */
+  private readonly withoutAccount = new WeakSet<PendingOp>();
+  /** What this page keeps in the browser, and what it took over from pages that are gone. */
+  private readonly unsent: KeptEdits;
+  /** Kept edits that are not made yet: the server has not said which of them it has, or this browser may not make them now. */
+  private held: Found[] = [];
+  /** The kept edits among the pending ones, by id. */
+  private readonly fromBefore = new Map<string, Found>();
+  /** The kept edits that are being made, to say so once all of them are. */
+  private making: { ids: string[]; old: boolean; lost: boolean } | null = null;
+  /** While the store looks for kept edits and asks about them, new edits wait here: the kept ones were made before. */
+  private sorting = false;
+  /** Goes up whenever a search for kept edits is out of date. */
+  private search = 0;
+  /** The id of the question which kept edits the server has; null if none is open. */
+  private question: string | null = null;
+  /** True if the server answers that question. */
+  private answersLogged = false;
+  /** True from when the page goes away until it is back (Back can bring it back as it was). */
+  private away = false;
   /** True after a 4401, until the next `ready`: the second in a row is final. */
   private refusedOnce = false;
   /** True if that 4401 said that the account was deleted. */
@@ -261,7 +298,7 @@ export class NetworkStore {
   /** The last op the server rejected, for the UI to show with its hint. */
   lastRejection: Rejection | null = null;
 
-  private readonly options: Required<Omit<StoreOptions, 'url' | 'socketFactory'>> & Pick<StoreOptions, 'url' | 'socketFactory'>;
+  private readonly options: Required<Omit<StoreOptions, 'url' | 'socketFactory' | 'locks'>> & Pick<StoreOptions, 'url' | 'socketFactory'>;
   private socket: SocketLike | null = null;
   private attempts = 0;
   private resyncing = false;
@@ -285,6 +322,7 @@ export class NetworkStore {
       ownerToken: () => null,
       ...options,
     };
+    this.unsent = new KeptEdits(options.networkId, defaultId(), options.locks);
   }
 
   // ----------------------------------------------------------------------------------------
@@ -292,6 +330,7 @@ export class NetworkStore {
 
   /** Opens the connection. */
   connect(): void {
+    this.unsent.enter();
     this.open(this.confirmed && !this.resyncing ? this.confirmed.version : 0);
   }
 
@@ -300,6 +339,8 @@ export class NetworkStore {
     this.status = 'closed';
     this.full = null; // it won't connect by itself any more
     this.detach()?.close(1000, 'closed by the client');
+    this.stopSorting();
+    this.unsent.release();
     this.tableReads.clear();
     this.reads.clear();
     // nothing will answer now: settle every edit and read still waiting
@@ -309,20 +350,17 @@ export class NetworkStore {
   }
 
   /**
-   * Says whose sign-in this page has, by the account's id. Edits this account made here and could not send are made now
-   * (#3075). The first one counts: signing in or changing account loads the page again.
+   * Says whose sign-in this page has, by the account's id, or null if nobody is signed in. Edits this account made here and
+   * could not send are made now (#3075). The first answer counts: signing in or changing account loads the page again.
    */
-  signedInAs(account: string): void {
-    if (this.account !== null) {
+  signedInAs(account: string | null): void {
+    if (this.identified) {
       return;
     }
+    this.identified = true;
     this.account = account;
-    if (this.status === 'ready' && this.viewOnly) {
-      this.dropKept();
-    } else if (this.status === 'ready') {
-      const again = this.takeUpKept();
-      this.refuseTooLarge();
-      again.filter((op) => this.isPending(op.clientOpId)).forEach((op) => this.sendOp(op));
+    if (account !== null && this.status === 'ready') {
+      this.takeUpKept();
     } else if (this.ended === 'no-access' || this.deleted) {
       this.dropKept();
     }
@@ -341,61 +379,182 @@ export class NetworkStore {
     this.notify();
   }
 
+  // ----------------------------------------------------------------------------------------
+  // edits kept in this browser (#3075, #3376, #3809)
+
   /**
-   * Puts the kept edits that may still be made before this page's own, and returns them. One that would replace what
-   * somebody changed since is listed instead (#3376), and one the network already has is forgotten. None while the network is open without the account:
-   * another tab may have kept them for it, and what is left here may refuse them (review of #3338).
+   * Looks for the edits that pages that are gone kept for whoever is here, and asks the server which of them it has. None of
+   * the account's while the network is open without it: another tab may have kept them for it, and what is left here may refuse
+   * them (review of #3338).
    */
-  private takeUpKept(): PendingOp[] {
-    if (this.account === null || this.signInEnded || !this.confirmed) {
-      return [];
+  private takeUpKept(): void {
+    const search = ++this.search;
+    this.sorting = true;
+    this.unsent.take(this.account !== null && !this.signInEnded ? [this.account, BROWSER] : [BROWSER], (found) => {
+      this.held = [...this.held, ...found];
+      if (search === this.search) {
+        this.askWhichAreThere();
+      }
+    });
+  }
+
+  /** The connection ended, so the answer won't come: the next one asks again. */
+  private stopSorting(): void {
+    this.search++;
+    this.sorting = false;
+    this.question = null;
+  }
+
+  /** What the server has can't be told from how the network looks once the same thing was changed again, so the page asks. */
+  private askWhichAreThere(): void {
+    const ids = [...(this.viewOnly ? this.pending : []), ...this.held.map((k) => k.op)].map((op) => op.clientOpId);
+    if (ids.length === 0 || !this.answersLogged) {
+      this.cannotTell();
+      return;
     }
-    const edits = unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
-    const verdicts = judge(this.confirmed, edits);
+    const question = `logged-${defaultId()}`;
+    this.question = question;
+    this.socket?.send(JSON.stringify({ type: 'logged', clientOpId: question, ids }));
+  }
+
+  /** There is nothing to ask, or no answer: the page doesn't guess, and the kept edits wait until the next connection. */
+  private cannotTell(): void {
+    this.stopSorting();
+    if (this.viewOnly) {
+      this.refuseOwn(this.pending);
+    } else {
+      this.sendEdits();
+    }
+    this.notify();
+  }
+
+  private toldWhichAreThere(answer: OpAnswer): void {
+    if (answer.type === 'busy') {
+      const { question, socket } = this;
+      setTimeout(() => {
+        if (question === this.question && socket === this.socket) {
+          this.askWhichAreThere();
+        }
+      }, this.options.busyRetryMs);
+      return;
+    }
+    const logged = (answer.result?.data as { logged?: string[] } | undefined)?.logged;
+    if (answer.type !== 'accepted' || !Array.isArray(logged) || !this.confirmed) {
+      this.cannotTell();
+      return;
+    }
+    this.stopSorting();
+    const there = new Set(logged);
+    this.held = this.held.filter((k) => !there.has(k.op.clientOpId));
+    if (this.viewOnly) {
+      const mine = this.pending.filter((op) => !there.has(op.clientOpId));
+      this.dropHeld();
+      this.refuseOwn(mine);
+    } else {
+      this.makeKept(this.confirmed);
+      this.refuseTooLarge();
+      this.sendEdits();
+    }
+  }
+
+  /**
+   * Puts the kept edits that may still be made before this page's own. One that would replace what somebody changed since is
+   * listed instead (#3376), and one that somebody else made too is forgotten.
+   */
+  private makeKept(now: NetworkDoc): void {
+    // as they were made, also when some were kept for the account and some for this browser
+    const kept = [...this.held].sort((a, b) => a.at - b.at);
+    this.held = [];
+    const verdicts = judge(now, kept.map((k) => k.op));
     const again: PendingOp[] = [];
-    edits.forEach(({ touched: _touched, ...op }, i) => {
+    const lost: DroppedEdit[] = [];
+    kept.forEach((found, i) => {
+      const { touched: _touched, ...op } = found.op;
       const verdict = verdicts[i];
       if (verdict === 'make') {
         again.push(op);
-        return;
-      }
-      this.forgetKept(op.clientOpId);
-      if (verdict !== 'there') {
-        this.dropped = [...this.dropped, { ...op, why: verdict }];
+        this.since.set(op, Date.now());
+        this.fromBefore.set(op.clientOpId, found);
+      } else if (verdict !== 'there') {
+        lost.push({ ...op, why: verdict });
       }
     });
-    again.forEach((op) => this.kept.add(op.clientOpId));
-    this.pending = again.length > 0 ? [...again, ...this.pending] : this.pending;
-    return again;
+    if (again.length > 0) {
+      this.pending = [...again, ...this.pending];
+      this.making = {
+        ids: [...(this.making?.ids ?? []), ...again.map((op) => op.clientOpId)],
+        old: !!this.making?.old || Date.now() - kept[0].at >= JUST_NOW_MS,
+        lost: !!this.making?.lost,
+      };
+    }
+    this.drop(lost);
   }
 
-  /**
-   * None of the kept edits can be made any more: the network is gone, or closed to this account. If only a page without
-   * the account was refused, they stay: the account may still have access.
-   */
-  private dropKept(): void {
-    if (this.account !== null && (!this.signInEnded || this.deleted)) {
-      const lost = unsentEdits(this.account, this.options.networkId);
-      this.dropped = [...this.dropped, ...lost];
-      lost.forEach((op) => this.forgetKept(op.clientOpId));
+  /** Lists edits that can't be made. */
+  private drop(edits: DroppedEdit[]): void {
+    if (edits.length > 0) {
+      this.dropped = [...this.dropped, ...edits];
+      if (this.making) {
+        this.making.lost = true;
+      }
     }
   }
 
-  /** No edit can be made any more, neither a kept one nor this page's own: lists them, and stops showing them as made. */
+  /**
+   * Lists the account's kept edits, which can't be made here any more. Those made without an account wait and are not listed:
+   * the person here now may not be the one who made them.
+   */
+  private dropHeld(): void {
+    const mine = this.held.filter((k) => k.owner !== BROWSER);
+    this.held = this.held.filter((k) => k.owner === BROWSER);
+    this.drop(mine.map(({ op: { touched: _touched, ...op } }) => op));
+  }
+
+  /**
+   * None of the account's kept edits can be made any more: the network is gone, or closed to this account. If only a page
+   * without the account was refused, they stay: the account may still have access.
+   */
+  private dropKept(): void {
+    if (this.account !== null && (!this.signInEnded || this.deleted)) {
+      this.dropHeld();
+      this.unsent.take([this.account], (found) => {
+        this.held = [...this.held, ...found];
+        this.dropHeld();
+        this.notify();
+      });
+    }
+  }
+
+  /** The waiting edits that somebody made here without an account, before this page, go back to waiting in the browser. */
+  private putBack(): void {
+    const back = this.pending.filter((op) => this.fromBefore.get(op.clientOpId)?.owner === BROWSER);
+    if (back.length > 0) {
+      this.held = [...this.held, ...back.map((op) => this.fromBefore.get(op.clientOpId)!)];
+      this.pending = this.pending.filter((op) => !back.includes(op));
+    }
+    this.making = null;
+  }
+
+  /** Lists these edits, and stops showing any that waits as made. */
+  private refuseOwn(edits: PendingOp[]): void {
+    this.putBack();
+    this.drop(edits.filter((op) => this.pending.includes(op)));
+    this.discard(this.pending);
+  }
+
+  /** No edit can be made any more, neither a kept one nor this page's own. */
   private dropAll(): void {
-    const own = this.pending.filter((op) => !this.kept.has(op.clientOpId));
     this.dropKept();
-    this.dropped = [...this.dropped, ...own];
-    this.discard(own);
+    this.refuseOwn(this.pending);
   }
 
   /** The account is gone, so nobody can make its edits here any more: they are counted, and not kept for a sign-in. */
   private loseAll(): void {
+    this.putBack();
     this.lostCount = this.pending.length;
     if (this.account !== null) {
       forgetAccount(this.account);
     }
-    this.kept.clear();
     this.discard(this.pending);
   }
 
@@ -410,21 +569,120 @@ export class NetworkStore {
   }
 
   /**
-   * The edits without an answer, each with what it touches, to tell later whether somebody changed that (#3376). It is
-   * compared with the network the person saw when making the edit: the one here now may have somebody's change already.
+   * The edit with what it touches, to tell later whether somebody changed that (#3376). It is compared with the network the
+   * person saw when making the edit: the one here now may have somebody's change already.
    */
-  private withTouched(): UnsentEdit[] {
-    return this.pending.map((op) => {
-      const doc = this.madeOn.get(op);
-      const step = doc && touchedBy(doc, op);
-      return step ? { ...op, touched: step.touched } : op;
+  private withTouched(op: PendingOp): UnsentEdit {
+    const known = this.touched.get(op);
+    if (known) {
+      return known;
+    }
+    const doc = this.madeOn.get(op);
+    const step = doc && touchedBy(doc, op);
+    const ret = step ? { ...op, touched: step.touched } : op;
+    this.touched.set(op, ret);
+    return ret;
+  }
+
+  /** Keeps this page's waiting edits in the browser. False if it can't: storage is off or full, or nobody knows yet for whom. */
+  private keep(): boolean {
+    const own = this.pending.filter((op) => !this.fromBefore.has(op.clientOpId));
+    if (own.length === 0) {
+      return true;
+    }
+    if (!this.identified) {
+      return false;
+    }
+    const { account } = this;
+    const nobodys = (op: PendingOp) => account === null || this.withoutAccount.has(op);
+    const put = (owner: string, ops: PendingOp[]) => this.unsent.put(owner, ops.map((op) => this.withTouched(op)));
+    const forBrowser = put(BROWSER, own.filter(nobodys));
+    return (account === null || put(account, own.filter((op) => !nobodys(op)))) && forBrowser;
+  }
+
+  /**
+   * The page may be about to go away: keeps the waiting edits, and says whether the browser should ask first (#3809). It asks
+   * if one has waited for long, since nobody else sees the edit until this browser opens the network again, or if they can't
+   * be kept.
+   */
+  keepToLeave(): boolean {
+    if (this.pending.length === 0) {
+      return false;
+    }
+    if (this.status === 'closed') {
+      return this.keptCount === 0; // the sign-in ended, and the strip has said what is kept
+    }
+    return !this.keep() || Date.now() - this.oldest() >= LATE_MS;
+  }
+
+  /** The person stayed. If another page can't tell that this one is open, it must not find its edits. */
+  stayed(): void {
+    if (!this.unsent.tells && !this.away) {
+      this.unsent.unkeepOwn();
+    }
+  }
+
+  /** The page went into the background, where a phone may end it without a word. */
+  hidden(): void {
+    if (this.status !== 'closed' && this.unsent.tells) {
+      this.keep();
+    }
+  }
+
+  /** The page goes away. From now on another one may make its edits. */
+  left(): void {
+    if (this.status !== 'closed') {
+      this.away = true;
+      this.keep();
+      this.unsent.release();
+    }
+  }
+
+  /** Back brought the page back as it was: it goes on with its edits, but for those that another page has taken. */
+  cameBack(): void {
+    if (!this.away) {
+      return;
+    }
+    this.unsent.comeBack((lost) => {
+      this.away = false;
+      const gone = this.pending.filter((op) => lost.has(op.clientOpId));
+      this.held = this.held.filter((k) => !lost.has(k.op.clientOpId));
+      this.pending = this.pending.filter((op) => !gone.includes(op));
+      this.undoSteps = this.undoSteps.filter((step) => !lost.has(step.clientOpId));
+      this.redoSteps = this.redoSteps.filter((step) => !lost.has(step.clientOpId));
+      gone.forEach((op) => this.settle(this.closedAnswer(op.clientOpId)));
+      this.stayed();
+      this.sendEdits();
+      this.notify();
     });
   }
 
-  private forgetKept(clientOpId: string): void {
-    this.kept.delete(clientOpId);
-    if (this.account !== null) {
-      forgetUnsent(this.account, this.options.networkId, clientOpId);
+  /** When the oldest waiting edit was made. */
+  private oldest(): number {
+    return Math.min(...this.pending.map((op) => this.since.get(op) ?? Date.now()));
+  }
+
+  /** After every change: forgets the kept edits that don't wait any more, and works out {@link late} and {@link keptMade}. */
+  private followWaiting(): void {
+    const waiting = new Set(this.pending.map((op) => op.clientOpId));
+    this.held.forEach((k) => waiting.add(k.op.clientOpId));
+    this.unsent.retain(waiting);
+    [...this.fromBefore.keys()].filter((id) => !this.isPending(id)).forEach((id) => this.fromBefore.delete(id));
+    if (this.making && !this.making.ids.some((id) => this.isPending(id))) {
+      this.keptMade += this.making.old && !this.making.lost ? 1 : 0;
+      this.making = null;
+    }
+    if (this.pending.length === 0 || this.status === 'closed') {
+      this.late = false;
+      clearTimeout(this.lateTimer ?? undefined);
+      this.lateTimer = null;
+    } else if (!this.late && this.lateTimer === null) {
+      const left = LATE_MS - (Date.now() - this.oldest());
+      this.late = left <= 0;
+      this.lateTimer = this.late ? null : setTimeout(() => {
+        this.lateTimer = null;
+        this.notify();
+      }, left);
     }
   }
 
@@ -432,7 +690,8 @@ export class NetworkStore {
   private end(why: AccessEnd): void {
     this.ended = why;
     if (why === 'signed-out' && this.account !== null) {
-      this.keptCount = keepUnsent(this.account, this.options.networkId, this.withTouched()) ? this.pending.length : 0;
+      this.keptCount = this.keep() ? this.pending.length : 0;
+      this.unsent.handOver(); // this page never makes them, and another one may open with the account first
     } else if (why === 'account-deleted') {
       this.loseAll();
     } else {
@@ -607,6 +866,10 @@ export class NetworkStore {
 
   private enqueue(action: string, args: Record<string, unknown> | null): { clientOpId: string; answer: Promise<OpAnswer> } {
     const op: PendingOp = { clientOpId: this.options.newId(), action, args, baseVersion: this.confirmed?.version ?? 0 };
+    this.since.set(op, Date.now());
+    if (this.signInEnded) {
+      this.withoutAccount.add(op);
+    }
     const seen = this.view();
     if (seen) {
       this.madeOn.set(op, seen);
@@ -692,18 +955,13 @@ export class NetworkStore {
     this.undoSteps = gone.some(isUndo) ? [] : this.undoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId));
     this.redoSteps = undo ? this.redoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId)) : [];
     this.pending = this.pending.filter((p) => !gone.includes(p));
-    if (this.kept.has(op.clientOpId)) {
+    if (this.fromBefore.has(op.clientOpId)) {
       // the list of the kept edits says it, and there is no notice for the ones that needed it
-      this.dropped = [...this.dropped, { ...op, why: 'too-large' }, ...needed.map((p) => ({ ...p, why: 'needed' as const }))];
+      this.drop([{ ...op, why: 'too-large' }, ...needed.map((p) => ({ ...p, why: 'needed' as const }))]);
     } else {
       this.addNotMade(undo ? 'undo' : 'change', last ? null : op, needed.length);
     }
-    gone.forEach((p) => {
-      if (this.kept.has(p.clientOpId)) {
-        this.forgetKept(p.clientOpId);
-      }
-      this.settle(this.tooLargeAnswer(p.clientOpId));
-    });
+    gone.forEach((p) => this.settle(this.tooLargeAnswer(p.clientOpId)));
   }
 
   /** Refuses what waits and is larger than the server takes, now that the page knows its limit, and what undo could not send. */
@@ -738,16 +996,26 @@ export class NetworkStore {
 
   /** Sends what the server has not answered; it answers a resend with its first result. */
   private sendWaiting(): void {
+    this.takeUpKept(); // sends the edits, after the kept ones
+    if (!this.oneByOne) {
+      this.reads.forEach((op) => this.sendOp(op));
+      this.readStaleTables();
+    }
+  }
+
+  /** Sends the waiting edits, unless they have to wait for the kept ones; while messages go one by one, the next of any kind. */
+  private sendEdits(): void {
     if (this.oneByOne) {
       this.sendNext();
-      return;
+    } else {
+      this.pending.forEach((op) => this.sendOp(op));
     }
-    this.pending.forEach((op) => this.sendOp(op));
-    this.reads.forEach((op) => this.sendOp(op));
-    this.readStaleTables();
   }
 
   private sendNext(): void {
+    if (this.sorting || this.away) {
+      return; // it goes on after that
+    }
     const next = this.pending[0] ?? [...this.reads.values()][0];
     this.alone = next?.clientOpId ?? null;
     if (next) {
@@ -772,6 +1040,7 @@ export class NetworkStore {
 
   private open(since: number): void {
     this.detach()?.close(1000, 'reconnecting');
+    this.stopSorting();
     this.tableReads.clear();
     this.alone = null;
     this.status = 'connecting';
@@ -798,8 +1067,7 @@ export class NetworkStore {
           // the sign-in ended; a network anyone with the link may edit opens again without it, so try once
           this.refusedOnce = true;
           this.accountDeleted = event.reason === ACCOUNT_DELETED;
-          // From the version it has, never from 0: without the account the server logs edits under another author, so it
-          // would not know a resend, and only the replay tells which edits it already has
+          // from the version it has, so that the replay tells which edits the server already has
           this.open(this.confirmed.version);
           this.notify();
           return;
@@ -809,6 +1077,7 @@ export class NetworkStore {
         return;
       }
       this.socket = null;
+      this.stopSorting();
       this.tableReads.clear();
       this.status = 'connecting';
       if (event?.code === MESSAGE_TOO_BIG) {
@@ -854,7 +1123,8 @@ export class NetworkStore {
   }
 
   private sendOp(op: PendingOp): void {
-    if (this.status === 'ready' && this.socket && (!this.oneByOne || op.clientOpId === this.alone)) {
+    const waits = (this.sorting || this.away) && this.isPending(op.clientOpId);
+    if (this.status === 'ready' && this.socket && !waits && (!this.oneByOne || op.clientOpId === this.alone)) {
       const token = this.renameNeedsToken && flatten({ action: op.action, args: op.args ?? {} }).some((o) => o.action === RENAME)
         ? this.options.ownerToken() : null;
       this.socket.send(JSON.stringify({ type: 'op', ...op, ...(token ? { ownerToken: token } : {}) }));
@@ -912,6 +1182,7 @@ export class NetworkStore {
         this.linkEnds = message.linkEnds ?? null;
         this.shared = message.shared ?? null;
         this.maxMessage = message.maxMessage ?? DEFAULT_MAX_MESSAGE;
+        this.answersLogged = message.logged === true;
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;
@@ -923,12 +1194,9 @@ export class NetworkStore {
         }
         this.refusedOnce = false;
         this.accountDeleted = false;
-        if (this.viewOnly) {
-          this.dropAll();
-        } else {
-          this.takeUpKept();
+        if (!this.viewOnly) {
+          this.refuseTooLarge();
         }
-        this.refuseTooLarge();
         this.sendWaiting();
         break;
       case 'op':
@@ -971,9 +1239,6 @@ export class NetworkStore {
    * sign-in on the server logs it under an author of its own choosing (#2973).
    */
   private dropPending(op: OpMessage): void {
-    if (op.clientOpId && this.kept.has(op.clientOpId)) {
-      this.forgetKept(op.clientOpId);
-    }
     this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
   }
 
@@ -993,6 +1258,10 @@ export class NetworkStore {
 
   private answer(answer: OpAnswer): void {
     const id = answer.clientOpId;
+    if (id && id === this.question) {
+      this.toldWhichAreThere(answer);
+      return;
+    }
     if (id && this.tableReads.has(id)) {
       this.tableRead(id, answer);
       return;
@@ -1012,10 +1281,7 @@ export class NetworkStore {
     }
     if (op) {
       this.pending = this.pending.filter((p) => p !== op);
-      const wasKept = this.kept.has(op.clientOpId);
-      if (wasKept) {
-        this.forgetKept(op.clientOpId);
-      }
+      const wasKept = this.fromBefore.has(op.clientOpId);
       if (answer.type === 'accepted' && answer.logged && this.confirmed) {
         if (answer.version === this.confirmed.version + 1) {
           this.confirm(op.action, op.args, answer.version);
@@ -1024,7 +1290,7 @@ export class NetworkStore {
         }
         // version <= confirmed: already in, from the state or a replay
       } else if (answer.type === 'rejected' && wasKept) {
-        this.dropped = [...this.dropped, op];
+        this.drop([op]);
       } else if (answer.type === 'rejected' && answer.error) {
         this.lastRejection = { clientOpId: op.clientOpId, action: op.action, error: answer.error };
         // a refused edit (or undo, or redo) never happened, so there is nothing to take back
@@ -1108,6 +1374,7 @@ export class NetworkStore {
   private notify(): void {
     // a step becomes ready once its edit is answered
     this.countSteps();
+    this.followWaiting();
     this.listeners.forEach((listener) => listener());
   }
 }

@@ -196,6 +196,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 		graphPane = new GraphPane(controller, graphViewport);
 		graphPane.setSelectedArcsShown(WindowStyle.current() == WindowStyle.NEW);
+		graphPane.setNamesPreferred(WindowStyle.current() == WindowStyle.NEW);
 
 		jspGraph = WindowStyle.current() == WindowStyle.NEW ? new CanvasScrollPane(graphViewport, new ZoomBox(graphPane))
 				: new JScrollPane(graphViewport);
@@ -227,8 +228,12 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		// setar defaults para jspGraph
 		jspGraph.setHorizontalScrollBar(jspGraph.createHorizontalScrollBar());
 		jspGraph.setVerticalScrollBar(jspGraph.createVerticalScrollBar());
-		jspGraph.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
-		jspGraph.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
+		graphPane.setFitWithoutScrollBars(WindowStyle.current() == WindowStyle.NEW);
+		boolean always = WindowStyle.current() != WindowStyle.NEW; // a scroll bar says that there is more to see (#2985)
+		jspGraph.setHorizontalScrollBarPolicy(
+				always ? JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS : JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+		jspGraph.setVerticalScrollBarPolicy(
+				always ? JScrollPane.VERTICAL_SCROLLBAR_ALWAYS : JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
 		// the wheel and two-finger scrolling move the network by 16 pixels a step, not 1 (#59)
 		jspGraph.getHorizontalScrollBar().setUnitIncrement(16);
 		jspGraph.getVerticalScrollBar().setUnitIncrement(16);
