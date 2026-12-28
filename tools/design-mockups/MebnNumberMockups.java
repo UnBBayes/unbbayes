@@ -394,7 +394,7 @@ final class MebnNumberMockups {
 				DesignKit.note(t("<b>The table of Alarm(R1) would have " + cells + " numbers, and the limit is " + limit + ".</b> Its formula uses 5 numbers that nobody observed: Reading(S1), Reading(S2), Reading(S3), Reading(S4), Reading(S5).",
 						"<b>A tabela de Alarm(R1) teria " + cells + " números, e o limite é " + limit + ".</b> Sua fórmula usa 5 números que ninguém observou: Reading(S1), Reading(S2), Reading(S3), Reading(S4), Reading(S5)."), 178, true),
 				DesignKit.gap(10), DesignKit.wrapped(t("What helps: observe one of them, or give Reading 16 steps. With fewer steps, the answer is less close.", "O que ajuda: observar um deles, ou dar 16 passos a Reading. Com menos passos, a resposta fica menos próxima."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(10),
-				DesignKit.row(8, DesignKit.primary(t("Use 16 steps", "Usar 16 passos")), DesignKit.button(t("Ask", "Perguntar")), DesignKit.push()), DesignKit.gap(8), DesignKit.row(0, DesignKit.link(t("Show details", "Mostrar detalhes")), DesignKit.push())));
+				DesignKit.row(8, DesignKit.primary(t("Use 16 steps", "Usar 16 passos")), DesignKit.button(t("Ask", "Perguntar")), DesignKit.push()), DesignKit.gap(10), DesignKit.row(0, DesignKit.link(t("Add an observation…", "Adicionar observação…")), DesignKit.push()), DesignKit.gap(8), DesignKit.row(0, DesignKit.link(t("Show details", "Mostrar detalhes")), DesignKit.push())));
 		return MebnEditor2Mockups.editor(doc(5), 0, model("Alarm(r)", true), alarm(false), MebnEditor2Mockups.inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0])), loaded(5));
 	}
 

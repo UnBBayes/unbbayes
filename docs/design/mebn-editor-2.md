@@ -469,6 +469,8 @@ distribution, and an observation that was added or removed.
 - **For a parent that occurs many times,** two lists say which value counts: *the highest*, *the lowest*, *the average* or *the sum*, and of which node. Otherwise there is only the node.
 - **The line *when there is no Sensor*** is there for the highest, the lowest and the average. Its chances start as those of the first line, so *Alarm* is off in a room without sensors.
 - **A limit is compared exactly** for the highest and the lowest. The average and the sum use the value of each number that nobody observed, so they are close, not exact, and need larger tables.
+- **`> 30` stays a text.** The lines say *from 30 °C up*, and a reading of exactly 30.0 °C would then give another answer. *The lines are off* says so. For whole numbers, `> 30` is *from 31 up* and opens as lines. The script of *Alarm* in the example has `> 30`; the picture
+  shows it with `>= 30`.
 - *By a curve* comes with Core's ([#4074](https://github.com/UnBBayes/unbbayes/issues/4074)). Until then it is written as text.
 
 #### How closely it is calculated
@@ -489,6 +491,8 @@ distribution, and an observation that was added or removed.
 - **A value that can't be is refused beside the field,** and what was typed stays: *Type a number.* · *Type a whole number.* · *Reading has no value above 150 °C.*
 - **There is no *Uncertain evidence…* for a number.** When that option is on, a line says what to do instead: *For a reading that can be wrong, make a node for it, as Reading is for Temperature.* The example in it is the model's own
   only if there is one; otherwise the line ends after *make a node for it*.
+- **For a node with states, the form warns** before *Add*, when the model has a number: *With this, a question whose network has a number can't be answered.* **Add** stays on, because whether a number is in the network depends on the question. The question
+  says it again [if it stops](#when-it-doesnt-fit).
 - **A file with a number outside the limits** loads without that line, which is in [the list](#when-a-file-doesnt-fit) with its reason. A clash shows both values with their unit.
 - **A range,** such as *from 28 to 30 °C*, comes with [#4150](https://github.com/UnBBayes/unbbayes/issues/4150). Its place is here: Core's *It is* and *From … to* in the place of the one field.
 
@@ -506,6 +510,9 @@ distribution, and an observation that was added or removed.
   **Ask again**. Nodes with states are observed with a click, as before.
 - **When most of the answer is in one step,** the panel says so above the average, in Core's words: *! This can be far off. Most of the answer is in one step, 29.5 to 31 °C. With more steps it gets closer.* **Use 128 steps** doubles
   the steps of that number in the model and asks again with what was added here. It is a step of Undo. With 1,000 steps there is only the sentence.
+  When Core adds steps by itself, on the copy that it calculates with ([#3439](https://github.com/UnBBayes/unbbayes/issues/3439)), the line and the button are there only where that wasn't enough. The steps it adds belong to one answer and never go into the model.
+- **No small window for a number.** The panel has *Chance of … or more* and nothing to observe with, which is what [#4201](https://github.com/UnBBayes/unbbayes/issues/4201) asks for. So part 3 closes that issue for the new editor. What it needs from Core is the panel itself, public and without its fields to observe, in the
+  place of a public way to open the window.
 - **Save network…** warns, as 1.26.0 does, that the file is right only with all its observed numbers entered ([#4212](https://github.com/UnBBayes/unbbayes/issues/4212)).
 
 ![After: the same answer in Portuguese](../assets/design/mebn-editor-2/light-pt/27-number-answer.png#only-light)
@@ -519,8 +526,11 @@ distribution, and an observation that was added or removed.
 The question stops before it calculates, as for [any table that is too large](#asking-a-question). For numbers, the panel also names those that nobody observed, and what helps.
 
 - **Use 16 steps** is there only if the engine says that this many are enough. It changes *Steps* of that number, as one step of Undo, and asks again.
-- Otherwise the panel has only what the engine suggests: observe one of them, or some.
+- **Add an observation…** is always there, because an observation makes the table smaller and the answer no less close. It opens the form with the first of these numbers filled in.
+- **When the numbers belong to several nodes,** such as *Temperature* and *Reading*, the engine suggests no number of steps, so there is no button. The panel says to observe some of them. Core plans a button for all nodes involved ([#4051](https://github.com/UnBBayes/unbbayes/issues/4051)); the same for a question is [#4356](https://github.com/UnBBayes/unbbayes/issues/4356).
 - **An algorithm that doesn't know numbers** says so here, with a link to *Options*.
+- **Uncertain evidence on any node stops the question** when its network has a number, also for a node with states. The panel says *The evidence of Cooling(R1) is uncertain, and that isn't possible in a network with a number.* and *What helps: a node for the reading, with a
+  table that says how often it is wrong.* **Show the evidence** opens it in the *Evidence* tab, where it can be removed.
 
 #### What was in the classic window
 
@@ -538,6 +548,7 @@ The question stops before it calculates, as for [any table that is too large](#a
 | *any other value* under an observed number | Dropped: the value alone says it |
 | The message after a double-click on a number, *add a finding to the model and ask again* | **Add an observation…** |
 | The warnings about one wide step and about a table that is too large | The same, with a button that helps |
+| Uncertain evidence on any node of a network with a number: the question stops | The same, with **Show the evidence**, and a line in the form before that |
 | A number without a type: the question stops | It is marked before that, with a page to give it one |
 | *Save generated SSBN* with its warning | **Save network…**, with the same one |
 | PR-OWL 2 refuses to save, and names the nodes | The same |
@@ -550,7 +561,7 @@ Each part is a pull request with its own design review. **1 to 3 are what #4151 
 
 1. The step of Undo; *Values* and *Accuracy*; the questions; the number without a type.
 2. The observation, and what a file does.
-3. The answer: panel, cards, list, arcs, *Add an observation…*, *Use 16 steps* and *Use 128 steps*.
+3. The answer: panel, cards, list, arcs, *Add an observation…*, *Use 16 steps* and *Use 128 steps*. It needs Core's panel in public, without its fields to observe.
 4. Core's lines for the distribution.
 5. *By limits*, also over several numbers.
 
@@ -688,7 +699,7 @@ part of the pieces under [Delivery](#delivery). A later release gets its own rev
 | In 2.0 | Deleting a node or changing its arguments keeps what uses it right ([#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)) | The question before a deletion lists the input nodes, formulas and tables that use the node, in every MFrag, and the observations that go with it. After a change of arguments, a formula that no longer fits is marked in the tree and in *Check* |
 | **1.25.0** | The new table language, its report and the translation | [Above](#the-new-table-language) |
 | In 2.0 | A number as a resident node ([#4151](https://github.com/UnBBayes/unbbayes/issues/4151)); the engine has it since 1.26.0 | [Above](#a-number-as-a-resident-node) |
-| Later | A range as an observation ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)); larger tables of numbers ([#4158](https://github.com/UnBBayes/unbbayes/issues/4158)) | [What was measured](#what-was-measured); no control for the second |
+| Later | A range as an observation ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)); larger tables of numbers ([#4158](https://github.com/UnBBayes/unbbayes/issues/4158)); fewer steps for several nodes at once ([#4356](https://github.com/UnBBayes/unbbayes/issues/4356)) | [What was measured](#what-was-measured); no control for the second; the button in [When it doesn't fit](#when-it-doesnt-fit) for the third |
 | **1.27.0**, or 2.1 | The model as text ([#1213](https://github.com/UnBBayes/unbbayes/issues/1213)) | **More › Model as text**, in the place of the canvas, with the same *Check* and *Apply*. Import and export are in *Open…* and *Save as…*. It has its own pictures and review before it is built |
 | **1.27.0**, or 2.1 | A new reader for PR-OWL files ([#345](https://github.com/UnBBayes/unbbayes/issues/345)), and a check of them ([#1328](https://github.com/UnBBayes/unbbayes/issues/1328)) | No control for the reader. What it can't read is listed when a file opens, as [above](#when-a-file-doesnt-fit). **More › Check the model** lists what breaks PR-OWL's rules; a click selects the node |
 | Later, not in the queue yet | Many entities at once | *Entities*: **Add…** takes a pasted list or a CSV column, or makes *n* names from a start, such as *ST0 to ST99*. It shows the names, and those already there, before it adds them |
@@ -1022,6 +1033,9 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | For a reading that can be wrong, make a node for it, as {0} is for {1}. | Para uma leitura que pode estar errada, crie um nó para ela, como {0} é para {1}. |
 | observed · Add an observation… | observado · Adicionar observação… |
 | Most of the answer is in one step, {0}. With more steps it gets closer. · Use {0} steps | A maior parte da resposta está em um só passo, de {0}. Com mais passos, ela fica mais próxima. · Usar {0} passos |
+| The evidence of {0} is uncertain, and that isn't possible in a network with a number. · Show the evidence | A evidência de {0} é incerta, e isso não é possível em uma rede com um número. · Mostrar a evidência |
+| What helps: a node for the reading, with a table that says how often it is wrong. | O que ajuda: um nó para a leitura, com uma tabela que diga com que frequência ela erra. |
+| With this, a question whose network has a number can't be answered. | Com isto, uma pergunta cuja rede tem um número não pode ser respondida. |
 | Its formula uses {0} numbers that nobody observed: {1}. | Sua fórmula usa {0} números que ninguém observou: {1}. |
 | What helps: observe one of them, or give {0} {1} steps. With fewer steps, the answer is less close. | O que ajuda: observar um deles, ou dar {1} passos a {0}. Com menos passos, a resposta fica menos próxima. |
 | When there is none · Say what {0} is when there is no {1} | Quando não há nenhuma · Diga quanto vale {0} quando não há {1} |
@@ -1065,6 +1079,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - **Numbers:** a user can make *Temperature* a number, change its limits, unit, steps and ends of steps, and give it states again, with the keyboard alone. After each of these, one Undo gives back the same file, byte for byte, and the same observations, and Redo gives
   the change again.
 - `ServerRoom` with *Reading(S3) = 29.3* gives what the pictures show: 28.0 °C, 26 to 30 °C, and *broken* ≈ 72.7%. The network drawn has the arcs of the model and no helper node, also with an observed number between two others.
+- With uncertain evidence on *Cooling(R1)*, a question about *Temperature(R1)* stops with the sentence above, and *Show the evidence* leads to it.
 - Each number is written as the language writes it, and *29,3* and *29.3* are the same observation in both languages.
 - Each interface pull request has the designer's `Design: ok`.
 
@@ -1087,7 +1102,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D13 | A translated script needs *Apply*, and only the same table can be applied. One that couldn't be compared can't | Translating a model when it opens, or letting a script through after a question |
 | D14 | A number has Core's lines and words, with arguments | A second editor for the same thing |
 | D15 | A number is observed in the model, and the question is asked again | A field in Beliefs, which would count the whole step and give another answer than the same value in the evidence |
-| D16 | One wide step: twice as many steps | Core's *Add steps there*, which sets ends at fixed values. In a model they would hold for every room, and be right for one |
+| D16 | One wide step: twice as many steps | Core's *Add steps there*, which sets ends at fixed values. In a model they would hold for every room, and be right for one. Steps that Core adds by itself (#3439) stay on its copy |
 | D17 | Undo brings back the observations too | Undo for the node alone, which would leave the evidence poorer than before |
 
 ## About the pictures
