@@ -35,6 +35,7 @@ import unbbayes.assistant.Workspace;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
+import unbbayes.controller.Observation;
 import unbbayes.controller.SENController;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -175,8 +176,8 @@ public class EditorWorkspace implements Workspace {
 
 	/**
 	 * The findings in the window; empty in edit mode. Must run on the Swing thread. A hard
-	 * finding is {@code "Node": "state"}, and the value or range of a number is as in {@link Finding}; soft evidence, and a "not" finding (which the window
-	 * keeps as a likelihood with a 0), is {@code "Node": {"likelihood": [...]}}, so
+	 * finding is {@code "Node": "state"}; "not this state" (#3775) and the value or range of a number are as in {@link Finding};
+	 * soft evidence is {@code "Node": {"likelihood": [...]}}, so
 	 * evidence_impact's numbers match the window's (review of #784). A likelihood that depends on
 	 * other nodes' states can't be given that way: it is left out, and its node named in
 	 * {@link #skippedEvidence}.
@@ -205,7 +206,8 @@ public class EditorWorkspace implements Workspace {
 				}
 				ret.put(node.getName(), new JSONObject().put("likelihood", likelihood));
 			} else if (variable.hasEvidence()) {
-				ret.put(node.getName(), node.getStateAt(variable.getEvidence()));
+				String state = node.getStateAt(variable.getEvidence());
+				ret.put(node.getName(), (variable.isNegativeFinding() ? Finding.notState(state) : Finding.state(state)).toJSON());
 			}
 		}
 		// the value or range of a number, which its node doesn't know (#4031)
@@ -402,11 +404,13 @@ public class EditorWorkspace implements Workspace {
 	private ActionResult evidence(SENController sen, JSONObject args, boolean compiledNow) throws ActionException {
 		ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
 		NetworkSession names = new NetworkSession(net, new UndoManager(), null); // label and case resolution
-		Map<Node, Integer> findings = new LinkedHashMap<Node, Integer>();
+		Map<Node, Observation> findings = new LinkedHashMap<Node, Observation>(); // a node is in a state, or not in it (#3775)
 		for (Node node : net.getNodes()) {
 			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()
 					&& !((TreeVariable) node).hasLikelihood()) {
-				findings.put(node, ((TreeVariable) node).getEvidence());
+				TreeVariable variable = (TreeVariable) node;
+				findings.put(node, variable.isNegativeFinding() ? Observation.isNot(variable.getEvidence())
+						: Observation.is(variable.getEvidence()));
 			}
 		}
 		Map<ProbabilisticNode, NumericFinding> numbers = new LinkedHashMap<ProbabilisticNode, NumericFinding>(sen.getAnswer().getObserved());
@@ -440,13 +444,13 @@ public class EditorWorkspace implements Workspace {
 				if (number != null) {
 					numbers.put((ProbabilisticNode) node, number);
 				} else {
-					findings.put(node, state(node, String.valueOf(evidence.get(key))));
+					findings.put(node, observation(node, evidence.get(key)));
 				}
 			}
 		}
 		// rebuild: back to the priors, then every finding, then one propagation
 		try {
-			sen.showOnly(findings, numbers);
+			sen.showObserved(findings, numbers);
 		} catch (Exception e) {
 			if (e instanceof NumericModelException) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS, "this evidence can't be used: " + e.getMessage(),
@@ -465,10 +469,11 @@ public class EditorWorkspace implements Workspace {
 
 		JSONObject shown = new JSONObject();
 		StringBuilder summary = new StringBuilder();
-		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
-			String state = finding.getKey().getStateAt(finding.getValue());
-			shown.put(finding.getKey().getName(), state);
-			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(" = ").append(state);
+		for (Map.Entry<Node, Observation> finding : findings.entrySet()) {
+			String state = finding.getKey().getStateAt(finding.getValue().getState());
+			boolean not = finding.getValue().isNot();
+			shown.put(finding.getKey().getName(), (not ? Finding.notState(state) : Finding.state(state)).toJSON());
+			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(not ? " is not " : " = ").append(state);
 		}
 		numbers.forEach((number, finding) -> {
 			shown.put(number.getName(), Finding.numeric(finding).toJSON());
@@ -530,6 +535,14 @@ public class EditorWorkspace implements Workspace {
 					"Give {\"value\": 85} or {\"range\": [80, 92]}.");
 		}
 		return finding.getNumeric();
+	}
+
+	/** @return what was observed of a node with states: a state's name, or {@code {"not": name}} (#3775) */
+	private static Observation observation(Node node, Object given) throws ActionException {
+		if (given instanceof JSONObject && ((JSONObject) given).length() == 1 && ((JSONObject) given).opt("not") instanceof String) {
+			return Observation.isNot(state(node, ((JSONObject) given).getString("not")));
+		}
+		return Observation.is(state(node, String.valueOf(given)));
 	}
 
 	/** The index of a state by name, ignoring case if no state matches exactly. */

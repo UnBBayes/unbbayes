@@ -1821,7 +1821,7 @@ public class AssistantPanel extends JPanel {
 		StringBuilder lines = new StringBuilder();
 		JSONObject evidence = shown.getEvidence();
 		for (String node : new java.util.TreeSet<String>(evidence.keySet())) {
-			lines.append("&#9679; ").append(escape(text("evidenceLine", node, evidence.getString(node)))).append("<br>");
+			lines.append("&#9679; ").append(escape(evidenceLine(node, evidence.get(node)))).append("<br>");
 		}
 		for (String node : shown.getCleared()) {
 			lines.append("&#9675; ").append(escape(text("clearedLine", node))).append("<br>");
@@ -1843,6 +1843,31 @@ public class AssistantPanel extends JPanel {
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
 				.append(bars(shown, colours)).append(old).append("</td></tr></table>");
 		return ret.toString();
+	}
+
+	/** @return one finding of a card: "Rain = yes", "Rain is not yes" (#3775), or what was observed of a number */
+	private String evidenceLine(String node, Object finding) {
+		if (finding instanceof JSONObject && ((JSONObject) finding).has("not")) {
+			return text("evidenceNotLine", node, ((JSONObject) finding).getString("not"));
+		}
+		return text("evidenceLine", node, observed(finding));
+	}
+
+	/** @return a state's name, or what was observed of a number: "85", "80 – 92", "≥ 80" */
+	private String observed(Object finding) {
+		JSONObject number = finding instanceof JSONObject ? (JSONObject) finding : new JSONObject();
+		java.text.NumberFormat format = java.text.NumberFormat.getInstance(locale);
+		format.setMaximumFractionDigits(6);
+		if (number.has("value")) {
+			return format.format(number.getDouble("value"));
+		}
+		JSONArray range = number.optJSONArray("range");
+		if (range == null) {
+			return String.valueOf(finding);
+		}
+		return range.isNull(0) ? "\u2264 " + format.format(range.getDouble(1))
+				: range.isNull(1) ? "\u2265 " + format.format(range.getDouble(0))
+				: format.format(range.getDouble(0)) + " \u2013 " + format.format(range.getDouble(1));
 	}
 
 	/** Most targets drawn as bars in a shown card; more would crowd it (a show with no targets lists every node). */

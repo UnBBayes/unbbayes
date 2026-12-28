@@ -118,6 +118,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "close", "Close the assistant" },
 			{ "shown", "Shown in your window" },
 			{ "evidenceLine", "{0} = {1}" },
+			{ "evidenceNotLine", "{0} is not {1}" },
 			{ "clearedLine", "Cleared {0}" },
 			{ "noEvidence", "No evidence: the bars show the priors" },
 			{ "clearEvidence", "Clear" },

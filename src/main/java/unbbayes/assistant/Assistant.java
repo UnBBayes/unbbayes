@@ -413,7 +413,7 @@ public class Assistant {
 			return id;
 		}
 
-		/** The evidence in the window after this step: node name to state. */
+		/** The evidence in the window after this step: node name to state, or to an object as in {@link unbbayes.actions.Finding}. */
 		public JSONObject getEvidence() {
 			JSONObject ret = data.optJSONObject("evidence");
 			return ret == null ? new JSONObject() : ret;
@@ -953,7 +953,8 @@ public class Assistant {
 		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
 				.put("properties", new JSONObject()
 						.put("evidence", new JSONObject().put("type", "object").put("description",
-								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}. For a number, "
+								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}, or to {\"not\": \"yes\"} for a state "
+										+ "that is ruled out. For a number, "
 										+ "{\"value\": 85} or {\"range\": [80, 92]}, with null for an end that is open"))
 						.put("clear", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
 								.put("description", "Nodes whose evidence to remove first"))

@@ -99,10 +99,12 @@ public class SessionWorkspace implements Workspace {
 		for (String name : evidence.keySet()) {
 			Object value = evidence.get(name);
 			unbbayes.prs.Node node = session.getNetwork() == null ? null : session.getNetwork().getNode(name);
-			if (node != null && value instanceof String) {
+			boolean not = value instanceof JSONObject && ((JSONObject) value).length() == 1 && ((JSONObject) value).opt("not") instanceof String;
+			Object state = not ? ((JSONObject) value).get("not") : value; // "not this state" (#3775)
+			if (node != null && state instanceof String) {
 				for (int i = 0; i < node.getStatesSize(); i++) {
-					if (node.getStateAt(i).equalsIgnoreCase((String) value)) {
-						value = node.getStateAt(i);
+					if (node.getStateAt(i).equalsIgnoreCase((String) state)) {
+						value = not ? new JSONObject().put("not", node.getStateAt(i)) : node.getStateAt(i);
 						break;
 					}
 				}

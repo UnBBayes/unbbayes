@@ -22,6 +22,7 @@ import org.junit.Test;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -192,6 +193,79 @@ public class EditorWorkspaceTest {
 		assertEquals("[\"" + b + "\"]", cleared.getData().getJSONArray("cleared").toString());
 		ActionResult prior = workspace.read("query", new JSONObject().put("targets", new JSONArray().put(a)));
 		assertEquals(first(prior, a), first(cleared, a), 1e-4);
+	}
+
+	/** Enters "not the first state" as the window's Ctrl or Command + double-click does, and propagates. */
+	private void ruleOutFirstState(String node) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			((TreeVariable) net.getNode(node)).addFinding(0, true);
+			window.getController().propagate();
+		});
+	}
+
+	/** "Not this state" in the window is told as "not", and stays one when the assistant enters or clears something else (#3775). */
+	@Test
+	public void notThisStateStaysNot() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		String ruledOut = net.getNode("Smoker").getStateAt(0);
+		String seen = net.getNode("Dyspnoea").getStateAt(0);
+		ruleOutFirstState("Smoker");
+		assertEquals(ruledOut, workspace.windowState().getJSONObject("evidence").getJSONObject("Smoker").getString("not"));
+
+		ActionResult shown = workspace.show(new JSONObject().put("evidence", new JSONObject().put("Dyspnoea", seen)));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue(((TreeVariable) net.getNode("Smoker")).isNegativeFinding());
+		assertEquals(0, first(shown, "Smoker"), 0);
+		assertEquals(ruledOut, shown.getData().getJSONObject("evidence").getJSONObject("Smoker").getString("not"));
+		assertTrue(shown.getSummary(), shown.getSummary().contains("Smoker is not " + ruledOut));
+		JSONObject both = new JSONObject().put("Dyspnoea", seen).put("Smoker", new JSONObject().put("not", ruledOut));
+		ActionResult expected = workspace.read("query", new JSONObject().put("targets", new JSONArray().put("LungCancer")).put("evidence", both));
+		assertEquals(first(expected, "LungCancer"), first(shown, "LungCancer"), 1e-4);
+
+		ActionResult cleared = workspace.show(json("{'clear': ['Dyspnoea']}"));
+		assertTrue(((TreeVariable) net.getNode("Smoker")).isNegativeFinding());
+		assertEquals(0, first(cleared, "Smoker"), 0);
+	}
+
+	/** The explanation is about "not this state" too, with the numbers of the window (#3775). */
+	@Test
+	public void evidenceImpactGetsNotThisState() throws Exception {
+		assertTrue(workspace.show(new JSONObject()).isOk());
+		ruleOutFirstState("Smoker");
+		ActionResult impact = workspace.read("evidence_impact", json("{'target': 'LungCancer'}"));
+		assertTrue(impact.toString(), impact.isOk());
+		TreeVariable target = (TreeVariable) net.getNode("LungCancer");
+		int state = NetworkSession.states(target).indexOf(impact.getData().getString("state"));
+		assertEquals(impact.toString(), target.getMarginalAt(state), impact.getData().getDouble("with"), 1e-4);
+	}
+
+	/** The assistant can enter "not this state" itself, in any case, as it is told about it (#3775). */
+	@Test
+	public void showEntersNotThisState() throws Exception {
+		String state = net.getNode("Smoker").getStateAt(0);
+		ActionResult shown = workspace.show(new JSONObject().put("evidence",
+				new JSONObject().put("Smoker", new JSONObject().put("not", state.toUpperCase()))));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue(((TreeVariable) net.getNode("Smoker")).isNegativeFinding());
+		assertEquals(0, first(shown, "Smoker"), 0);
+	}
+
+	/** Ruling out one option of a decision leaves the others open, also after the assistant enters a finding (#3775). */
+	@Test
+	public void ruledOutOptionOfADecisionStaysRuledOut() throws Exception {
+		assertTrue(workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'D', 'type': 'decision', 'states': ['a', 'b', 'c']}}"))
+				.put(json("{'action': 'add_node', 'args': {'name': 'U', 'type': 'utility'}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': 'D', 'to': 'U'}}")), null).isOk());
+		ActionResult compiled = workspace.show(new JSONObject());
+		assertTrue(compiled.toString(), compiled.isOk());
+		ruleOutFirstState("D");
+		assertEquals("a", workspace.windowState().getJSONObject("evidence").getJSONObject("D").getString("not"));
+		ActionResult shown = workspace.show(new JSONObject().put("evidence",
+				new JSONObject().put("Smoker", net.getNode("Smoker").getStateAt(0))));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue(((TreeVariable) net.getNode("D")).isNegativeFinding());
+		assertEquals("a", shown.getData().getJSONObject("evidence").getJSONObject("D").getString("not"));
 	}
 
 	/** An unknown state is refused with the node's states; the window keeps its evidence. */
