@@ -454,8 +454,26 @@
   gap: 5px;
 }
 
-/* on a phone only the eye; the words stay for a screen reader */
-@media (max-width: 700px) {
+/* beside the chip, the network's name needs the room that UnBBayes, the account's name and Find's shortcut have in the
+   editor's whole bar */
+@media (max-width: 1760px) {
+  .ub-topbar:has(.only-watch-chip):has(.palette-open) .ub-brand-name,
+  .ub-topbar:has(.only-watch-chip) .palette-open > kbd,
+  .ub-topbar:has(.only-watch-chip):has(.palette-open) .account-name {
+    display: none;
+  }
+
+  .ub-topbar:has(.only-watch-chip):has(.palette-open) .ub-brand {
+    flex: none;
+  }
+
+  .ub-topbar:has(.only-watch-chip) > .ub-title {
+    min-width: 0;
+  }
+}
+
+/* in a small window only the eye; the words stay for a screen reader */
+@media (max-width: 1399px) {
   .only-watch-chip {
     padding: 4px 8px;
   }

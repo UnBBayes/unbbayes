@@ -209,3 +209,27 @@ test("a member's edits from before wait: one is made afterwards, and the one tha
   await ana.page.context().close();
   await bruno.context().close();
 });
+
+test("the owner's chip leaves the network's name its room, in Portuguese too", async ({ browser }) => {
+  const page = await (await browser.newContext({ locale: 'pt-BR' })).newPage();
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: /Test University/ }).click();
+  await page.getByRole('link', { name: 'Continue as Ana Souza' }).click();
+  await expect(page.getByRole('button', { name: /Ana Souza/ })).toBeVisible();
+  const { id } = await call<{ id: string }>(page, 'POST', '/api/networks', { name: 'Clínica do tórax, turma da manhã de 2027' });
+  await call(page, 'PUT', `/api/networks/${id}/editing`, { onlyOwner: true });
+  await page.goto(`/?network=${id}`);
+  const eye = page.getByRole('button', { name: 'Os outros só assistem' });
+  // on both sides of every width where the bar changes
+  for (const width of [1761, 1760, 1400, 1399, 1101, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(eye).toBeVisible();
+    const name = (await page.locator('.ub-title').boundingBox())!;
+    const brand = await page.locator('.ub-brand').evaluate((e) => Math.max(...[e, ...e.children].map((c) => c.getBoundingClientRect().right)));
+    expect(name.width, `the name at ${width} px`).toBeGreaterThan(80);
+    expect(brand, `UnBBayes ends before the name at ${width} px`).toBeLessThanOrEqual(name.x);
+    expect((await eye.boundingBox())!.x, `the chip is after the name at ${width} px`).toBeGreaterThanOrEqual(name.x + name.width);
+  }
+  await page.context().close();
+});

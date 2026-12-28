@@ -471,7 +471,7 @@ The paragraph shows on every server with sharing, also without terms of use (§1
 **Class mode** ([#3888](https://github.com/UnBBayes/unbbayes/issues/3888), web 1.3.0; the words are in the issue). A switch at the top of this dialog, `Everybody else only watches`, lets nobody but the owner edit. It only
 takes away, and stays on until the owner switches it off.
 
-- **The owner** has a chip `Others only watch` beside the network's name while it is on, with `[Switch off]`. *Find* has both commands. What the switch did stands below it in the dialog.
+- **The owner** has a chip `Others only watch` beside the network's name while it is on, with `[Switch off]`. *Find* has both commands. What the switch did stands below it in the dialog. Up to 1760 px wide, the bar leaves out *UnBBayes*, the account's name and Find's shortcut while the chip is there, so that the network's name keeps its room. Below 1400 px the chip is only an eye.
 - **Whoever could edit** gets the chip `View only` with a text of its own, a strip that says `You can only watch for now.`, and a toast each time it changes. Whoever may only view notices nothing.
 - **Edits:** one that the server refused is listed (`1 change wasn't saved.`). Kept ones (§12) wait until editing is back.
 - **With a window open,** the message that editing is off shows at once in the window, above its buttons, and `You can edit this network again.` waits until the window is closed. A window for soft evidence stays open with what was typed. *Apply* is off meanwhile.
