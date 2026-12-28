@@ -38,6 +38,27 @@ public final class SampleWeights {
 	}
 
 	/**
+	 * Adds up the weights of the samples by the state of one node. The sums are <code>double</code>: a <code>float</code> has about
+	 * 7 digits, so with millions of samples each small weight was rounded when it was added (#4317).
+	 * @param samples the states of the nodes in each sample
+	 * @param node the place of the node in a sample
+	 * @param weights the weight of each sample
+	 * @param states how many states the node has
+	 * @return the sum for each state, not normalized
+	 */
+	public static float[] addUp(byte[][] samples, int node, float[] weights, int states) {
+		double[] sums = new double[states];
+		for (int i = 0; i < samples.length; i++) {
+			sums[samples[i][node]] += weights[i];
+		}
+		float[] ret = new float[states];
+		for (int state = 0; state < states; state++) {
+			ret[state] = (float) sums[state];
+		}
+		return ret;
+	}
+
+	/**
 	 * Divides the numbers by their sum.
 	 * @throws IllegalStateException {@link #refusal()} if their sum is 0. The numbers are unchanged then.
 	 */
