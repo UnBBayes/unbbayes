@@ -1,7 +1,7 @@
 /**
  * Gets a published plug-in: reads the list of plug-ins, says what else an update would change, downloads the file, checks it and
- * unpacks it (#4066), and exchanges the files at the next start (#4067). These are parts 2 and 3a of the plug-in manager of UnBBayes 5
- * (#1788). There is no window here: that comes with the next parts.
+ * unpacks it (#4066), exchanges the files at the next start (#4067), and keeps what the user saved in a plug-in's folder (#4068). These are
+ * parts 2 and 3 of the plug-in manager of UnBBayes 5 (#1788). There is no window here: that comes with the next parts.
  * <p>
  * <b>Not yet public API:</b> nothing in UnBBayes uses this package yet, and it changes with the next parts.
  * <p>
@@ -17,6 +17,8 @@
  * <li>At the next start, before any plug-in is loaded, {@link unbbayes.util.extension.install.PluginFolderLock} says whether another
  * UnBBayes is open. If not, {@link unbbayes.util.extension.install.PluginExchange#run} moves the folders. When it is stopped in the
  * middle, the start after that puts everything in order.</li>
+ * <li>Right after that, {@link unbbayes.util.extension.install.KeptFiles#keep} moves the user's own files out of the old folders, to
+ * <code>~/.unbbayes/kept</code>, and deletes the rest.</li>
  * </ol>
  * In the folder for plug-ins, everything of this package has a name that starts with a dot, and none is taken for a plug-in:
  *
@@ -28,7 +30,7 @@
  *     .arriving/changes.json            what waits for the restart
  *     .arriving/ready/                  the downloads for it
  *     .arriving/exchange.json           only while folders are moved
- *     .replaced/                        the folders that were taken out, with the files that the user saved in them
+ *     .replaced/                        the folders that were taken out, until the user's files in them are kept
  * </pre>
  */
 package unbbayes.util.extension.install;
