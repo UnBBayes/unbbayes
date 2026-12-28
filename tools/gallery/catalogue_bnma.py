@@ -9,9 +9,11 @@ rulings on #4141.
 **The licence** is written as we know it: the pages say "CC-BY" and name no version. The site's upload form links the
 text of version 3.0. So every entry says "version 3.0 according to the upload form", never 4.0.
 
-**A copy** is taken only if the page names everybody whom the file or its paper names as a maker of the model, and
-nothing suggests that somebody else uploaded it. If an author asks us to take their name off, or the model out, we do
-it. We don't repair an author's numbers.
+**A copy** is taken only if we know who made the *model*, and the file's own statement comes first. If the file names
+the makers, the page has to name all of them; the paper may have more authors, who measured, planned or wrote. If the
+file names nobody, the page has to name all authors of the model's paper. Otherwise the model is only linked, also if
+something suggests that somebody else uploaded it. If an author, or whoever holds the rights, asks us to take a name
+off, or the model out, we do it at once. We don't repair an author's numbers.
 
 ``sha256`` pins the file as it was downloaded on ``RETRIEVED``. If the repository changes a file, the import stops.
 ``authors`` are written as on the page.
@@ -41,6 +43,8 @@ NO_ENDORSEMENT = "The authors have not checked this copy and do not endorse UnBB
 #: The models of which the gallery has a converted copy. ``bnma`` is the number in the model's address;
 #: ``copyright`` would be the author's copyright line, and no page or file has one.
 MODELS = {
+    # Why a copy: the file names its three modelers, the same as the page. The paper has nine authors.
+    # (The names stand in the original's title box, "Modelers", which the import leaves out.)
     "brown-trout": {
         "bnma": 2892,
         "title": "BrownTroutBDN_v250804",
@@ -207,25 +211,25 @@ LINKED = {
         "bnma": 108,
         "title": "Amniocentesis Test",
         "authors": "Dan Rogers",
-        "why": "We don't know who chose the licence.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
     "marten-age": {
         "bnma": 230,
         "title": "Predicting Age of Martens From Capture Data",
         "authors": "Bruce G. Marcot",
-        "why": "The page names fewer authors than the paper of the model.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
     "film-risk": {
         "bnma": 2889,
         "title": "35mm B&W Film risk rating 240319 EM",
         "authors": "Bruce G. Marcot",
-        "why": "The page names fewer authors than the paper of the model.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
     "ruth-3d": {
         "bnma": 2891,
         "title": "Ruth_3D",
         "authors": "John Xie",
-        "why": "The page names fewer authors than the paper of the model.",
+        "why": "We aren't sure that we may copy it, so we link it.",
     },
 }
 
