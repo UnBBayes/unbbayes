@@ -19,6 +19,9 @@ It has the name of the plug-in's ZIP without the version, as in the first column
 | `icon-light.svg`, `icon-dark.svg` | The small picture. Until both are there, the plain one is shown | The designer |
 | `whats-new/<version>.json` | Up to three sentences about that version: `{"en": ["…"], "pt": ["…"]}`. From the first version for UnBBayes 5 | Whoever makes the release |
 
+**The small pictures** are 40 by 32 units, in the colour of the plug-in's theme. The tile, with its background and outline, is in the file,
+so the window paints only the file. Letters are drawn as lines, so no picture needs a font.
+
 **Not here, because nobody types it:** version, size, which plug-ins it needs and which need it. The release tools read them
 from the published ZIP.
 
@@ -26,11 +29,10 @@ from the published ZIP.
 
 **Take them from the design; don't write new ones:**
 
-- **`name` and `sentence`:** the table *Words* in the [design page](https://github.com/UnBBayes/unbbayes/pull/3915) has them for all 27
+- **`name` and `sentence`:** the table *Words* in the [design page](../docs/design/plugin-manager.md#words) has them for all 27
   plug-ins, in both languages. `names.tsv` has the short names of the release notes, such as *MLN*, which aren't meant here. When a sentence there ends
   with *Needs a … server*, leave that part out: `alsoNeeds` says it.
-- **`theme`:** the [approved pictures](https://github.com/UnBBayes/unbbayes/pull/3915#issuecomment-8084737721) show each plug-in under its theme.
-  They are newer than the table and count where the two differ.
+- **`theme`:** the [small pictures](../docs/design/plugin-manager.md#the-small-pictures) of the design page show each plug-in under its theme.
 
 ## `page.json`
 

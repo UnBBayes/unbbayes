@@ -38,7 +38,7 @@ descompacte cada um na pasta `plugins/` da sua pasta do UnBBayes:
 Abra o UnBBayes de novo. Aparece um menu **Amostragem** (*Sampling*) com **Amostragem lógica** (*Logic
 Sampling*), **Ponderação pela verossimilhança** (*Likelihood Weighting Sampling*) e **Amostragem de Gibbs**
 (*Gibbs Sampling*), e a janela **Opções Globais** (*Global Option*) do editor de redes passa a listar
-**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de Junção**
+**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de junção**
 (*Junction tree*).
 
 ## Números aleatórios e esta página
