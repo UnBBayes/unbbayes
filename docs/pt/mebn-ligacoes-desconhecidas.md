@@ -99,7 +99,7 @@ Se `Team(f)` é desconhecida, estes recebem a mensagem de que entidades ficaram 
 | pergunta sobre dois voos com a mesma tripulação | Informe as tripulações como evidência |
 
 Um conjunto só de tripulações pode compará-las: `any { c : c = C1 and Senior(c) }` funciona. E se a tabela tem um pai com os dois, como `Trained(c, f)`, todos
-esses scripts funcionam, menos os que usam o valor de um número.
+esses scripts funcionam, menos os das duas últimas linhas.
 
 **Perguntar as duas coisas em um script precisa de mais memória.** Se um script pergunta sobre voo e tripulação juntos e também só sobre as tripulações, ou usa
 `parent_count`, cabem menos voos. No nosso teste, sem ninguém saber nenhum aeroporto nem tripulação, 3 voos funcionaram com 2 GB de memória e 4 com 3 GB. Sem a
