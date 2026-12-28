@@ -22,8 +22,8 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 		SwingUtilities.invokeAndWait(() -> {
 			DesignKit.start();
 			p = DesignKit.p;
-			SUB.put("Load", t("5 to 100 in your data", "5 a 100 nos seus dados"));
-			SUB.put("Temperature", t("32 to 99.7 in your data", "32 a 99,7 nos seus dados"));
+			SUB.put("Load", t("learned from 5 to 100", "aprendido de 5 a 100"));
+			SUB.put("Temperature", t("learned from 32 to 99.7", "aprendido de 32 a 99,7"));
 			Map<String, Supplier<JComponent>> s = new LinkedHashMap<>();
 			s.put("27-number-columns", () -> shop(1, columns(), t("5 columns to learn, from 3 tables. Takes less than a minute.", "5 colunas a aprender, de 3 tabelas. Leva menos de um minuto."), DesignKit.button(t("Back to Data", "Voltar para Dados")), DesignKit.primary(t("Learn", "Aprender"))));
 			s.put("28-number-review", () -> over(reviewed()));
@@ -71,8 +71,8 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 		left.add(DesignKit.column(rule, g(12), tbl), BorderLayout.NORTH);
 		JComponent side = card(DesignKit.section("Temperature"), g(2), DesignKit.caption(t("Reading · 2,210 rows · 32 to 99.7", "Reading · 2.210 linhas · 32 a 99,7  ")), g(12),
 				draw(230, 74, g -> bars(g, 230, new Object[][] { { low(), 737 / 2210.0 }, { mid(), 743 / 2210.0 }, { high(), 730 / 2210.0 } }, 88)), g(10),
-				DesignKit.strong(t("In the model, it is a number", "No modelo, é um número")), g(3),
-				small(t("The learner works with the 3 groups. The first and the last have no end, so any number fits.", "O aprendiz trabalha com os 3 grupos. O primeiro e o último não têm fim, por isso qualquer número cabe."), 192), g(12),
+				DesignKit.strong(t("You can give the model any number", "O modelo aceita qualquer número")), g(3),
+				small(t("It finds the number's group and answers for that group. The first and the last group have no end.", "Ele acha o grupo do número e responde por esse grupo. O primeiro e o último grupo não têm fim."), 192), g(12),
 				DesignKit.strong(t("Treat as", "Tratar como")), g(4), DesignKit.combo(number), g(12), DesignKit.strong(t("It can depend on", "Pode depender de")), g(3), small("Type, Load", 192), g(12),
 				DesignKit.note(t("<b>Leave a column out</b> if it gives the answer away, such as a value filled in after the outcome, or if it is about something sensitive.",
 						"<b>Deixe uma coluna de fora</b> se ela entrega a resposta, como um valor preenchido depois do resultado, ou se trata de algo sensível."), 178, false), g(12),
@@ -117,7 +117,7 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 				DesignKit.section(t("What is known", "O que se sabe")), g(2), small(t("Taken from your tables. Untick a value to leave it out, or change it to try “what if”. For a number, the model knows only its group.", "Vem das suas tabelas. Desmarque um valor para ignorá-lo, ou mude-o para testar um “e se”. De um número, o modelo só conhece o grupo."), 290), g(8),
 				table(new int[] { 144, 212 }, 29, 0, new String[] { t("Column", "Coluna"), t("Value", "Valor"), t("Use", "Usar") }, new Object[] { "Load (m3, d3)", DesignKit.text(load, Font.PLAIN, 12f, p.text()), tick("", true) }, known("Type (m3)", "Press", true), known("Stopped (m3)", "yes", true), known("Kind (a4)", "Heat", true),
 						known("Temperature (m3, d1)", c("66.7") + " · " + mid(), true), known("Temperature (m3, d2)", c("54.2") + " · " + low(), true), known("Temperature (m3, d4)", c("69.5") + " · " + mid(), true)), g(8),
-				info(t("120 is more than any Load in your data (5 to 100). It counts as over 65.97.", "120 é mais do que qualquer Load nos seus dados (5 a 100). Conta como acima de 65,97.")), g(8),
+				info(t("120 is more than any Load the model learned from (5 to 100). It counts as over 65.97.", "120 é mais do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como acima de 65,97.")), g(8),
 				DesignKit.link(t("Use my tables again", "Usar minhas tabelas de novo")), g(8),
 				small(t("Temperature of m3, d3 is 80.4 in your tables. It isn't used, or the answer would be given away.", "Temperature de m3, d3 é 80,4 nas suas tabelas. Não é usado, senão entregaria a resposta."), 290));
 		Object[][] now = { { high(), .9953 }, { mid(), .0047 }, { low(), .0000043 } }, before = { { high(), .3237 }, { mid(), .3367 }, { low(), .3397 } };
@@ -189,17 +189,17 @@ public class MebnLearningNumbers extends MebnLearningMockups {
 	/** {@code first} = the first rows of a table; else rows chosen one by one, with links that the part cuts. */
 	static JComponent part(boolean first) {
 		JComponent rows = DesignKit.pad(DesignKit.column(
-				DesignKit.row(8, DesignKit.body(t("Start with", "Começar com")), DesignKit.fixed(DesignKit.combo("Reading"), 130), DesignKit.push()), g(8),
+				DesignKit.row(8, DesignKit.body(t("Choose rows of", "Escolher linhas de")), DesignKit.fixed(DesignKit.combo("Reading"), 130), DesignKit.push()), g(8),
 				DesignKit.row(8, radio(t("the first", "as primeiras"), false), DesignKit.fixed(DesignKit.field(t("6,500", "6.500"), ""), 70), DesignKit.body(t("rows", "linhas")), DesignKit.push()), g(6),
 				DesignKit.row(8, radio(t("only these rows:", "só estas linhas:"), true), DesignKit.body("m3, d3"), DesignKit.link("✕"), DesignKit.body("  m7, d2"), DesignKit.link("✕"), DesignKit.push()), g(6),
 				DesignKit.pad(DesignKit.row(8, DesignKit.body("Machine"), DesignKit.fixed(DesignKit.field("", ""), 76), DesignKit.body("Day"), DesignKit.fixed(DesignKit.field("", ""), 60), DesignKit.button(t("Add", "Acrescentar")), DesignKit.push()), 0, 26, 0, 0), g(12),
-				wrap(t("<b>6 rows:</b> 2 of Reading, the 2 of Machine that they point to, and the 2 of Alarm that belong to them.", "<b>6 linhas:</b> 2 de Reading, as 2 de Machine para as quais elas apontam, e as 2 de Alarm que pertencem a elas."), 360), g(6),
+				wrap(t("<b>factory-tables.plm gets 6 rows:</b> 2 of Reading, the 2 of Machine that they point to, and the 2 of Alarm that belong to them.", "<b>factory-tables.plm recebe 6 linhas:</b> 2 de Reading, as 2 de Machine para as quais elas apontam, e as 2 de Alarm que pertencem a elas."), 360), g(6),
 				warn(t("<b>10 linked rows of Reading aren't in this part.</b> Answers about Type and Stopped can differ, and through them others too.", "<b>10 linhas ligadas de Reading não estão nesta parte.</b> As respostas sobre Type e Stopped podem mudar e, por meio delas, outras também."))), 0, 26, 0, 0);
 		JComponent chosen = !first ? rows : DesignKit.pad(DesignKit.column(
-				DesignKit.row(8, DesignKit.body(t("Start with", "Começar com")), DesignKit.fixed(DesignKit.combo("Machine"), 130), DesignKit.push()), g(8),
+				DesignKit.row(8, DesignKit.body(t("Choose rows of", "Escolher linhas de")), DesignKit.fixed(DesignKit.combo("Machine"), 130), DesignKit.push()), g(8),
 				DesignKit.row(8, radio(t("the first", "as primeiras"), true), DesignKit.fixed(DesignKit.field(t("1,100", "1.100"), ""), 70), DesignKit.body(t("rows", "linhas")), DesignKit.push()), g(6),
 				DesignKit.row(8, radio(t("only these rows…", "só estas linhas…"), false), DesignKit.push()), g(10),
-				wrap(t("<b>9,308 rows:</b> 1,100 of Machine, and the 6,085 of Reading and 2,123 of Alarm that belong to them.", "<b>9.308 linhas:</b> 1.100 de Machine, e as 6.085 de Reading e 2.123 de Alarm que pertencem a elas."), 360), g(4),
+				wrap(t("<b>factory-tables.plm gets 9,308 rows:</b> 1,100 of Machine, and the 6,085 of Reading and 2,123 of Alarm that belong to them.", "<b>factory-tables.plm recebe 9.308 linhas:</b> 1.100 de Machine, e as 6.085 de Reading e 2.123 de Alarm que pertencem a elas."), 360), g(4),
 				DesignKit.body(t("✓  Answers about these rows stay the same.", "✓  As respostas sobre estas linhas continuam iguais."))), 0, 26, 0, 0);
 		return dialog(t("That is a lot of data for the MEBN editor", "São muitos dados para o editor MEBN"), 560, DesignKit.column(
 				wrap(t("Your tables have 33,568 rows. With more than 10,000, the MEBN editor can take many minutes to open them, or run out of memory.", "Suas tabelas têm 33.568 linhas. Com mais de 10.000, o editor MEBN pode levar muitos minutos para abri-las, ou ficar sem memória."), 385), g(14),

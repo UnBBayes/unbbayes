@@ -433,8 +433,8 @@ its group, such as `Temperature_group`. Every other table reads the group. So th
 ![Columns: the panel says that Temperature is a number in the model, and shows its three groups](../assets/design/mebn-learning-0.3/light/27-number-columns.png#only-light)
 ![Columns: the panel says that Temperature is a number in the model, and shows its three groups](../assets/design/mebn-learning-0.3/dark/27-number-columns.png#only-dark)
 
-- **The panel on the right** adds *32 to 99.7*, the smallest and largest value in the learning rows, and under the bars: **In the model, it is a number.** *The learner works with the 3 groups.
-  The first and the last have no end, so any number fits.* There is nothing to set. **Treat as** already has *Category* for somebody who doesn't want it.
+- **The panel on the right** adds *32 to 99.7*, the smallest and largest value in the learning rows, and under the bars: **You can give the model any number.** *It finds the number's group and answers for that group.
+  The first and the last group have no end.* There is nothing to set. **Treat as** already has *Category* for somebody who doesn't want it.
 - **A value on a limit belongs to the lower group:** 62.33 is in *up to 62.33*.
 - **An empty value learned as *missing*** keeps the column a category. The panel says why: *It stays a category in the model, because “missing” is one of its values.*
 - **At most 6 different numbers:** a category, as before, with the sentence it has today.
@@ -444,7 +444,7 @@ its group, such as `Temperature_group`. Every other table reads the group. So th
 ![Review: the two numbers show their range, and the line at the bottom names the second node in the MEBN editor](../assets/design/mebn-learning-0.3/light/28-number-review.png#only-light)
 ![Review: the two numbers show their range, and the line at the bottom names the second node in the MEBN editor](../assets/design/mebn-learning-0.3/dark/28-number-review.png#only-dark)
 
-- **A number's card has a second line,** *32 to 99.7 in your data*. The picture has one card for a column, not two. The list for the keyboard reads it too.
+- **A number's card has a second line,** *learned from 32 to 99.7*. The picture has one card for a column, not two. The list for the keyboard reads it too.
 - **The tables stay as they are,** with the groups and their limits, short in the headers (*≤62.33*) and in full in the tooltip and in *All 9 rows…*. The names are those that the MEBN editor shows as the states of the group.
   There is no average and no percentile, because the outer groups have no end.
 - **The line above the buttons** says what looks different in the MEBN editor, and which version it takes: *In the MEBN editor, each number has a second node with its groups, such as Temperature_group. It needs the MEBN plug-in 1.26.0 or later.*
@@ -456,10 +456,10 @@ its group, such as `Temperature_group`. Every other table reads the group. So th
 ![Ask: a load of 120, which is more than any load in the data, and the answer to it](../assets/design/mebn-learning-0.3/dark/29-number-ask.png#only-dark)
 
 - **The user types a number or picks a group,** as today. A picked group is known as a group: the model isn't told any number.
-- **A number beyond the data** gets a line with an **i**, not a warning: *120 is more than any Load in your data (5 to 100). It counts as over 65.97.* Below the data it says *less than*. The answer comes all the same.
+- **A number beyond the data** gets a line with an **i**, not a warning: *120 is more than any Load the model learned from (5 to 100). It counts as over 65.97.* Below the data it says *less than*. The answer comes all the same.
   If the asked column depends on it directly, *Cases behind it* adds *None of them has a Load over 100.*
-- **The same line** comes for a value from the tables, when its row wasn't used for learning.
-- **A column of whole numbers takes only whole numbers.** 12.5 is refused under the field: *Hour has only whole numbers. Type one, or pick a group.*
+- **The same line** comes for a value from the tables, when its row wasn't used for learning. So it says *the model learned from*, and not *in your data*.
+- **A column of whole numbers takes 12.5 too,** as today. It has a group like any other number.
 - **The status line stays** *Calculated exactly from the learned model*. The answer names groups, never one number.
 
 **A run made with 0.4.0** opens as before, and its model keeps the groups. *Run again* makes the numbers.
@@ -475,10 +475,18 @@ Today only the model arrives there.
 - **One tick in the dialog of *Save as…*: Also save the data.** It is off each time, because the rows can be about people.
 - **When it is on,** three things stand below it: the name of the file with its rows and columns, the warning, and how to open it. *These are your rows. Look through the file before you share it.*
 - **The file is a knowledge base,** `.plm`, beside the model and with the same name. If the name of the model changes, this one follows. In the MEBN editor, **Load Knowledge Base** opens it after the model.
-- **What is in it:** each learned table's rows, their links, and every known value of the learned columns. A number is saved as the number. An empty value stays empty.
-- **What isn't:** columns that weren't learned, rows left out in *Data*, and values tried under *what if*. The keys are always in it, because they name the rows.
+- **What is in it:** each learned table's rows, their links, and every known value of the learned columns. The keys are always in it, because they name the rows. A key column that is also learned is saved as a value too.
+- **A number is saved as the number,** if it is a number in the model. In a column that stays a category because of *missing*, and in a run made with 0.4.0, the model has only the groups. Then the file has the name of the group.
+- **An empty cell is saved as *missing*** in each column that was learned with that state, under the name the state has in the model (it has another one if the data has a value called *missing*). The model learned it as a state of its own, so the other
+  answers stay the same as in *Ask*. The first lines of the file and the guide say: *An empty cell of your tables is there as "missing". To see what the value would have been, take that observation out first.* The answer can still give *missing* a probability.
+- **What isn't in it:** columns that weren't learned, rows left out in *Data*, values taken out or tried in *Ask*, and links that are missing: nobody knows where they lead. An empty cell in a column without the state *missing* stays unknown, and the first lines
+  of the file say how many there are.
 - **A merged value is saved as what the model knows,** *other*. The first lines of the file say which values that was.
-- **Names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The line above the buttons in *Review* names MEBN 1.26.0 then too.
+- **Names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
+  It has up to three examples. In *Review* the line above the buttons is only about the model.
+- **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them. The same holds in the window for a lot of data.
+- **If *Ask* had to leave out linked rows** in a question of this run, one more line says: *In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ.*
+- **PR-OWL 2 (0.7.0)** isn't decided here. The tick is only there for a format whose model the MEBN editor can open together with the data file.
 - **All files are written, or none.** If something fails, the old files are still there: *Couldn't save factory-tables.plm: the disk is full. Nothing was changed.*
 - **Files that exist already** are named in one question: *factory-tables.ubf, factory-tables.owl and factory-tables.plm exist already. Replace them?* Only those that exist are named. Without the tick, an old `.plm` isn't touched, and the
   question adds *factory-tables.plm stays, and may not fit the new model.*
@@ -495,21 +503,28 @@ is the usual case, and this window comes more often. It doesn't change otherwise
 ![A lot of data: save the first 1,100 machines with everything that belongs to them, or all rows](../assets/design/mebn-learning-0.3/dark/31-save-part.png#only-dark)
 
 - **It comes after Save,** only with the tick and above the limit. **Back** leads to the file dialog, with everything still filled in. Nothing is written before **Save** here.
-- **Start with** picks a table, and then *the first … rows* of it, in the order of the file, or *only these rows*. The window starts with a table where nothing gets cut off, and with as many first rows as fit.
-- **Rows that belong together come along:** the rows that the chosen ones point to, and the rows that point to the chosen ones. The numbers follow each change.
+- **Choose rows of** picks a table, and then *the first … rows* of it, in the order of the file, or *only these rows*.
+- **Rows that belong together come along,** in two steps. First the rows that point to the chosen ones, then those that point to these, and so on: a machine brings its readings, and they bring their alarms. Then, for every row collected so far, the rows it points to,
+  and so on: a reading brings its machine. A row that came in this second step doesn't bring others that point to it: the machine doesn't bring its other readings. The numbers follow each change.
+- **The window starts** with the table and as many of its first rows as fit where the fewest linked rows are missing. With the same number missing, it takes the one with more rows in the part, then the first in *Data*. If every table cuts something off, the
+  warning below is there from the start.
 - **Nothing cut off:** *✓ Answers about these rows stay the same.*
 - **Save all** stays possible.
 
 ![Two readings chosen by their keys. Ten other readings of the same machines are missing, so some answers can differ](../assets/design/mebn-learning-0.3/light/32-save-rows.png#only-light)
 ![Two readings chosen by their keys. Ten other readings of the same machines are missing, so some answers can differ](../assets/design/mebn-learning-0.3/dark/32-save-rows.png#only-dark)
 
-- **Only these rows** has one field for each column of the key, as in *Ask*, with the same list and the same messages. **Add** puts the row on the line above, ✕ takes it off.
+- **Only these rows** has one field for each column of the key, as in *Ask*, with the same list and the same messages. **Add** puts the row on the line above, ✕ takes it off. The line wraps. From the fourth line on it scrolls, and *20 rows chosen* stands above it.
 - **When linked rows are missing, the window says how many, and which answers can differ:** *10 linked rows of Reading aren't in this part. Answers about Type and Stopped can differ, and through them others too.*
 
-**Which columns it names.** Take each learned arc between two rows of which one is in the part and the other isn't. The column at the end that is in the part is named, whether the arc starts or ends there. In the picture:
+**Which columns it names.** Take each learned arc between two rows, with every row on its way: the two ends, and the rows that only link them. If one of these rows isn't in the part, the arc is cut. Each end that is in the part is named, whether the arc starts or
+ends there. In the picture:
 
 - *Stopped* looks at all readings of a machine, and some are missing.
 - *Type* is a parent of the temperatures of all readings. The missing ones would say something about it.
+
+**An arc can be cut in the middle.** *Hard* of a course depends on *Good* of its students, through *Enrolment*. If the student and the course are in the part and their enrolment isn't, both *Good* and *Hard* are named:
+*1 linked row of Enrolment isn't in this part. Answers about Good and Hard can differ, and through them others too.*
 
 An arc that was learned but touches no missing row changes nothing. More than four names: the first three and *and 2 more*, with all of them in the tooltip.
 
@@ -734,18 +749,22 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | up to 62.33 · 62.33 to 71.6 · over 71.6 | até 62,33 · 62,33 a 71,6 · acima de 71,6 | Bin, interval |
 | No row of Reading has Machine m3 and Day d9 · This row was left out in Data | Nenhuma linha de Reading tem Machine m3 e Day d9 · Esta linha foi deixada de fora em Dados | Key error, not found |
 | Support and cases stay with this run | O apoio e os casos ficam nesta execução | Metadata |
-| In the model, it is a number · The learner works with the 3 groups. The first and the last have no end, so any number fits. | No modelo, é um número · O aprendiz trabalha com os 3 grupos. O primeiro e o último não têm fim, por isso qualquer número cabe. | Continuous, discretized |
+| You can give the model any number · It finds the number's group and answers for that group. The first and the last group have no end. | O modelo aceita qualquer número · Ele acha o grupo do número e responde por esse grupo. O primeiro e o último grupo não têm fim. | Continuous, discretized |
 | It stays a category in the model, because “missing” is one of its values. | Ela continua uma categoria no modelo, porque “missing” é um dos seus valores. | Unsupported |
-| 32 to 99.7 in your data | 32 a 99,7 nos seus dados | Min, max, range |
+| learned from 32 to 99.7 | aprendido de 32 a 99,7 | Min, max, range |
 | In the MEBN editor, each number has a second node with its groups, such as Temperature_group. It needs the MEBN plug-in 1.26.0 or later. | No editor MEBN, cada número tem um segundo nó com os grupos, como Temperature_group. É preciso o plug-in MEBN 1.26.0 ou mais novo. | Discretization node |
-| 120 is more than any Load in your data (5 to 100). It counts as over 65.97. · 2 is less than any Load in your data (5 to 100). It counts as up to 50.7. · None of them has a Load over 100. | 120 é mais do que qualquer Load nos seus dados (5 a 100). Conta como acima de 65,97. · 2 é menos do que qualquer Load nos seus dados (5 a 100). Conta como até 50,7. · Nenhum deles tem Load acima de 100. | Out of range, extrapolation, invalid |
-| Hour has only whole numbers. Type one, or pick a group. | Hour só tem números inteiros. Digite um, ou escolha um grupo. | Invalid integer |
+| 120 is more than any Load the model learned from (5 to 100). It counts as over 65.97. · 2 is less than any Load the model learned from (5 to 100). It counts as up to 50.7. · None of them has a Load over 100. | 120 é mais do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como acima de 65,97. · 2 é menos do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como até 50,7. · Nenhum deles tem Load acima de 100. | Out of range, extrapolation, invalid |
 | Also save the data · factory-tables.plm gets 3,393 rows: 400 of Machine, 2,210 of Reading and 783 of Alarm, with their keys and the 5 columns you learned. | Salvar também os dados · factory-tables.plm recebe 3.393 linhas: 400 de Machine, 2.210 de Reading e 783 de Alarm, com as chaves e as 5 colunas que você aprendeu. | Export findings, evidence |
 | These are your rows. Look through the file before you share it. | São as suas linhas. Olhe o arquivo antes de compartilhá-lo. | Sensitive data, privacy risk |
+| 12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later. | 12 nomes, como ST 5 e São Paulo, precisam do plug-in MEBN 1.26.0 ou mais novo. | Identifiers, escaping |
+| and 1,204 of 5 other tables | e 1.204 de outras 5 tabelas | etc. |
+| In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ. | Em Perguntar, algumas linhas ligadas ficaram de fora. O editor MEBN usa todas, então a resposta dele pode ser outra. | Approximate, truncated |
+| An empty cell of your tables is there as "missing". To see what the value would have been, take that observation out first. | Uma célula vazia das suas tabelas está aqui como "missing". Para ver qual teria sido o valor, retire antes essa observação. | Null, NaN |
 | In the MEBN editor, open the model, then the data with Load Knowledge Base. | No editor MEBN, abra o modelo e depois os dados, com Carregar Base de Conhecimento. | Import |
 | That is a lot of data for the MEBN editor · With more than 10,000, the MEBN editor can take many minutes to open them, or run out of memory. | São muitos dados para o editor MEBN · Com mais de 10.000, o editor MEBN pode levar muitos minutos para abri-las, ou ficar sem memória. | Limit exceeded, too large |
-| Save a part of the rows · Start with · the first 1,100 rows · only these rows · Add · Save all 33,568 rows · Back | Salvar uma parte das linhas · Começar com · as primeiras 1.100 linhas · só estas linhas · Acrescentar · Salvar as 33.568 linhas · Voltar | Sample, subset, filter |
+| Save a part of the rows · Choose rows of · the first 1,100 rows · only these rows · 20 rows chosen · Add · Save all 33,568 rows · Back | Salvar uma parte das linhas · Escolher linhas de · as primeiras 1.100 linhas · só estas linhas · 20 linhas escolhidas · Acrescentar · Salvar as 33.568 linhas · Voltar | Sample, subset, filter |
 | Answers about these rows stay the same. | As respostas sobre estas linhas continuam iguais. | Lossless |
+| factory-tables.plm gets 6 rows: 2 of Reading, the 2 of Machine that they point to, and the 2 of Alarm that belong to them. | factory-tables.plm recebe 6 linhas: 2 de Reading, as 2 de Machine para as quais elas apontam, e as 2 de Alarm que pertencem a elas. | Closure, join |
 | 10 linked rows of Reading aren't in this part. Answers about Type and Stopped can differ, and through them others too. | 10 linhas ligadas de Reading não estão nesta parte. As respostas sobre Type e Stopped podem mudar e, por meio delas, outras também. | Approximate, truncated |
 | Counting the rows… · This part has 12,400 rows, so the MEBN editor may still be slow or run out of memory. · Type a number from 1 to 4,000. · Add at least one row. | Contando as linhas… · Esta parte tem 12.400 linhas, então o editor MEBN ainda pode ficar lento ou sem memória. · Digite um número de 1 a 4.000. · Acrescente pelo menos uma linha. | Invalid input |
 | Saved as factory-tables.ubf, with the data in factory-tables.plm. · Saved as factory-tables.ubf, with 9,308 of 33,568 rows in factory-tables.plm. | Salvo como factory-tables.ubf, com os dados em factory-tables.plm. · Salvo como factory-tables.ubf, com 9.308 de 33.568 linhas em factory-tables.plm. | Exported |
@@ -842,8 +861,8 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 | 8 | Review and Ask | `10`, `11`, `12`, `22`, `23`, `25`; an arc over many rows says so in the panel, the table and the list; a row is found by a key of two columns; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”*, and the answer names the values in *other* |
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
-| 11 | 0.5.0: numbers in Columns, Review and Ask (#3400) | `27`, `28`, `29`; a number beyond the data still gets an answer, the same as its group's; 12.5 is refused in a column of whole numbers; a run made with 0.4.0 opens as before |
-| 12 | 0.5.0: Also save the data (#4121) | `30`, `31`, `32`; a test cuts an arc at its start and one at its end, and both columns are named; a save that fails or is cancelled leaves the old files byte for byte; the limit is the measured one |
+| 11 | 0.5.0: numbers in Columns, Review and Ask (#3400) | `27`, `28`, `29`; a number beyond the data still gets an answer, the same as its group's, and so does 12.5 in a column of whole numbers; a run made with 0.4.0 opens as before |
+| 12 | 0.5.0: Also save the data (#4121) | `30`, `31`, `32`; tests cut an arc at its start, one at its end and one in the middle, and the columns named are those of the rule; the round trip of #4121, once with a known value and once with an empty cell; the start table when every table cuts something off; a save that fails or is cancelled leaves the old files byte for byte; the limit is the measured one |
 
 **The smallest 0.3.0** is rows 1 to 8 and 10. If row 9 is late, *Check the learner* opens 0.2.0's dialog for one release.
 
