@@ -131,8 +131,16 @@ Quando algo dá errado, o assistente diz que o modelo não conseguiu responder e
 
 ## Como ele se sai
 
-Na nossa primeira avaliação (22/12/2026), o `gemini-3.5-flash-lite` no nível gratuito passou em 72 das 78 tarefas que
-puderam ser avaliadas. Outras 20 se perderam por respostas de serviço ocupado e pelo limite diário. A maioria das
-falhas foi em redes que ele preencheu antes de perguntar os números. Nas 24 perguntas avaliadas dos dois jeitos, ele
-acertou 24 com as ferramentas do UnBBayes e 17 sem elas. Foi uma única rodada, então outras podem dar resultados
-diferentes. Os detalhes estão em [Assistant evaluation](../developer/assistant-evaluation.md) (em inglês).
+Rodamos as nossas 98 tarefas cinco vezes com o `gemini-3.5-flash-lite` no nível gratuito, de 22 a 26 de dezembro de 2026.
+Ele passou em 378 das 444 tarefas que puderam ser avaliadas (85%), em cerca de 5 segundos cada. Outras 46 se perderam,
+quase todas pelo limite diário.
+
+- **Perguntas sobre uma rede:** acertou todas as 50 sobre probabilidades e 33 de 36 sobre quais nós influenciam quais.
+- **Montar uma rede passo a passo:** passou em só 8 de 52. O erro mais comum foi preencher as tabelas antes de perguntar os
+  seus números.
+- **Confira cada tabela que ele preenche, também quando os números são seus.** Em duas das nossas tarefas, ele gravou os números
+  trocados em 6 de 9 vezes e mesmo assim disse que estavam certos ([#4387](https://github.com/UnBBayes/unbbayes/issues/4387)).
+
+As ferramentas fazem a diferença: em 22 perguntas avaliadas dos dois jeitos, ele acertou 21 com as ferramentas do UnBBayes e
+14 sem elas. Ainda não medimos a versão mais nova do assistente com o Gemini.
+Os detalhes estão em [Assistant evaluation](../developer/assistant-evaluation.md) (em inglês).
