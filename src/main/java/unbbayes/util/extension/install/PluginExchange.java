@@ -2,7 +2,6 @@ package unbbayes.util.extension.install;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
@@ -11,7 +10,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -48,8 +46,8 @@ import unbbayes.util.extension.install.WaitingChange.Failure;
  * If a move fails, those before it are taken back at once. If the program is stopped, the next start does that, or finishes when step 3 was
  * reached. The other plug-ins go on, except those that need the failed one.
  * <p>
- * <b>Nothing in {@value #REPLACED} is deleted here,</b> because the user can have saved files in an old folder. Part 3b of the plug-in manager
- * (#4068) keeps those, and then deletes the rest.
+ * <b>Nothing in {@value #REPLACED} is deleted here,</b> because the user can have saved files in an old folder. {@link KeptFiles} keeps those,
+ * and then deletes the rest.
  * <p>
  * <b>Not yet public API.</b>
  */
@@ -232,7 +230,7 @@ public final class PluginExchange {
 			Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
 				@Override
 				public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
-					found.put(relative(root, file), attributes.isRegularFile() ? sha256(file) : "a link");
+					found.put(relative(root, file), attributes.isRegularFile() ? KeptFiles.sha256(file) : "a link");
 					return FileVisitResult.CONTINUE;
 				}
 			});
@@ -243,17 +241,6 @@ public final class PluginExchange {
 			Debug.println(PluginExchange.class, "Not ready: " + ready, e);
 			return false;
 		}
-	}
-
-	private static String sha256(Path file) throws IOException {
-		MessageDigest digest = PluginDownload.sha256();
-		byte[] buffer = new byte[1 << 16];
-		try (InputStream in = Files.newInputStream(file)) {
-			for (int count = in.read(buffer); count >= 0; count = in.read(buffer)) {
-				digest.update(buffer, 0, count);
-			}
-		}
-		return PluginDownload.hex(digest);
 	}
 
 	/** Makes the changes of one group, all or none. */
@@ -273,8 +260,8 @@ public final class PluginExchange {
 			if (gone.isEmpty() && !hasNote) {
 				continue;
 			}
-			Path place = plugins.resolve(REPLACED).resolve(name + "-" + (old == null ? "gone" : old.getVersion()) + "-"
-					+ UUID.randomUUID().toString().substring(0, 8));
+			String version = old == null ? "gone" : old.getVersion().replaceAll("[^A-Za-z0-9._-]", "_"); // that can be anything too
+			Path place = plugins.resolve(REPLACED).resolve(name + "-" + version + "-" + UUID.randomUUID().toString().substring(0, 8));
 			Files.createDirectories(place.resolve(PluginInstaller.FILES));
 			for (Path folder : gone) {
 				moves.add(new Path[] { folder, place.resolve(PluginInstaller.FILES).resolve(folder.getFileName()) });
