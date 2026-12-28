@@ -14,8 +14,10 @@ MODULES="unbbayes.simulation.montecarlo.sampling unbbayes.simulation.likelihoodw
 
 JARS=""
 if [ "$1" = "--jars" ]; then
+  [ $# -ge 2 ] || { echo "--jars needs a value" >&2; exit 2; }
   JARS="$2"
   shift 2
+  (IFS=:; for each in $JARS; do [ -e "$each" ] || { echo "--jars: there is no $each" >&2; exit 2; }; done)
 fi
 
 mkdir -p "$OUT"

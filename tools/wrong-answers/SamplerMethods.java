@@ -30,6 +30,9 @@ final class SamplerMethods {
 	private abstract static class Sampler extends UnBBayesMethod {
 		/** 0 if nothing ends early */
 		protected long end;
+		/** Whether the listener has asked the running calculation to end, and whether another sample came after that */
+		private boolean isAskedToEnd;
+		private boolean isIgnored;
 
 		private Sampler(String name) {
 			super(name);
@@ -59,9 +62,31 @@ final class SamplerMethods {
 			end = samples;
 		}
 
+		@Override
+		public int rarest() {
+			return 2000;
+		}
+
 		/** Ends the sampling after {@link #end} samples. */
 		protected SampleGenerationListener stop() {
-			return (sampler, number) -> end == 0 || number + 1 < end;
+			return (sampler, number) -> {
+				isIgnored |= isAskedToEnd;
+				isAskedToEnd |= end > 0 && number + 1 >= end;
+				return !isAskedToEnd;
+			};
+		}
+
+		/** Before each run. */
+		protected void start() {
+			isAskedToEnd = false;
+			isIgnored = false;
+		}
+
+		/** After each run: did it end where it was asked to? The number of samples can't tell, if a method doesn't keep them. */
+		protected void checkEnd() {
+			if (isAskedToEnd != end > 0 || isIgnored) {
+				throw new IllegalArgumentException(isIgnored ? "went on after it was stopped" : "wasn't stopped after " + end + " samples");
+			}
 		}
 	}
 
@@ -261,17 +286,24 @@ final class SamplerMethods {
 			algorithm.reset();
 		}
 
+		/** Between a quarter and three quarters of a run. */
+		@Override
+		public long earlyEnd(double samplesForOne, Random newRandom) {
+			return gibbsSamples / 4 + newRandom.nextInt(gibbsSamples / 2);
+		}
+
 		@Override
 		protected double[][] once(long samples) throws Refused, Exception {
 			algorithm.setSampleSize(gibbsSamples);
+			start();
 			try {
 				algorithm.propagate();
 			} catch (IllegalStateException e) {
 				throw new Refused(e);
 			}
-			String warning = algorithm.getReliabilityWarning();
-			if (warning != null) {
-				throw new Refused(new IllegalStateException("not reliable, says Gibbs sampling"));
+			checkEnd();
+			if (algorithm.getReliabilityWarning() != null) {
+				throw new Unsure("not reliable, says Gibbs sampling");
 			}
 			return marginals();
 		}
@@ -448,7 +480,7 @@ final class SamplerMethods {
 		protected double[][] once(long samples) throws Exception {
 			SecondOrderMonteCarloSampling sampler = new SecondOrderMonteCarloSampling();
 			sampler.setRandom(new Random(random.nextLong()));
-			sampler.start(network, 5000, Long.MAX_VALUE);
+			sampler.start(network, (int) (samples / 10), Long.MAX_VALUE);
 			return count(sampler, sampler.getSampledStatesMatrix(), null);
 		}
 	}

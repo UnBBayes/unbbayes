@@ -17,6 +17,15 @@ interface Method {
 		}
 	}
 
+	/** The method gave numbers, and said itself that they aren't reliable. */
+	final class Unsure extends Exception {
+		private static final long serialVersionUID = 1L;
+
+		Unsure(String message) {
+			super(message);
+		}
+	}
+
 	/** What the method shows. */
 	final class Shown {
 		final double[][] probabilities;
@@ -68,15 +77,20 @@ interface Method {
 	}
 
 	/** @param samples how many samples the method should draw; an exact method ignores it */
-	Shown calculate(long samples) throws Refused, Exception;
+	Shown calculate(long samples) throws Refused, Unsure, Exception;
 
 	/** @return what is shown right after compiling or after <i>Clear evidence</i>, without another calculation; null if the program can't judge it */
 	default Shown shown() throws Exception {
 		return null;
 	}
 
-	/** @return the findings may be so rare that this many samples are worth one without weights */
+	/** @return the findings may be so rare that this many samples are worth one without weights. No limit for exact methods */
 	default int rarest() {
-		return 2000;
+		return Integer.MAX_VALUE;
+	}
+
+	/** @return after how many samples a run ends in {@link Situation#EARLY}; fewer than it would draw otherwise */
+	default long earlyEnd(double samplesForOne, Random random) {
+		return (long) (5000 * samplesForOne) + random.nextInt(20000);
 	}
 }

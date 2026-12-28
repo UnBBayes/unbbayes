@@ -23,6 +23,8 @@ public final class WrongAnswers {
 	private static final double[] AVERAGE = { 0.72, 1.34 };
 	private static final double[] AVERAGE_OF_RUNS = { 0.79, 1.57 };
 	private static final int EXAMPLES = 3;
+	/** A method may say of so many networks that its numbers aren't reliable. */
+	private static final double MOST_UNSURE = 0.1;
 
 	/** The result of one method in one situation. */
 	private static final class Result {
@@ -30,6 +32,10 @@ public final class WrongAnswers {
 		int wrong;
 		/** Networks with a message where there is an answer. */
 		int refused;
+		/** Networks where the method gave numbers and said itself that they aren't reliable. */
+		int unsure;
+		/** Networks that were asked for, but not found. */
+		int missing;
 		/** Networks where the message was right. */
 		int rightlyRefused;
 		int failed;
@@ -292,8 +298,7 @@ public final class WrongAnswers {
 				if (random.nextBoolean()) {
 					find(anyKind());
 				}
-				double forOne = method.expected(now).answer(evidence).samplesForOne;
-				long end = (long) (5000 * forOne) + random.nextInt(20000);
+				long end = method.earlyEnd(method.expected(now).answer(evidence).samplesForOne, random);
 				steps.append(" | ends after ").append(end);
 				method.stopAfter(end);
 				check(10 * end);
@@ -365,7 +370,7 @@ public final class WrongAnswers {
 			return false;
 		}
 
-		private void count(Method.Refused e) {
+		private void count(Exception e) {
 			String message = String.valueOf(e.getMessage()).replaceAll("\\s+", " ");
 			result.messages.merge(message.substring(0, Math.min(110, message.length())), 1, Integer::sum);
 		}
@@ -390,9 +395,13 @@ public final class WrongAnswers {
 			} catch (Wrong e) {
 				ret.wrong++;
 				problem = "WRONG " + e.getMessage();
+			} catch (Method.Unsure e) {
+				ret.unsure++;
+				walk.count(e);
 			} catch (Method.Refused e) {
 				ret.refused++;
 				walk.count(e);
+				problem = "REFUSED " + e.getMessage();
 			} catch (Exception | StackOverflowError | AssertionError e) {
 				ret.failed++;
 				problem = "FAILED " + e;
@@ -405,23 +414,64 @@ public final class WrongAnswers {
 				ret.examples.add("  seed " + seed + ": " + problem + "\n  steps:" + walk.steps + "\n" + walk.now);
 			}
 		}
+		ret.missing = networks - done;
+		return ret;
+	}
+
+	private static final List<String> OPTIONS = List.of("--methods", "--situations", "--networks", "--first-seed", "--samples");
+
+	/** @throws IllegalArgumentException for anything unknown: a typing mistake must not look like a round without faults */
+	private static Map<String, String> options(String[] args) {
+		Map<String, String> ret = new TreeMap<>();
+		for (int i = 0; i < args.length; i += 2) {
+			if (!OPTIONS.contains(args[i])) {
+				throw new IllegalArgumentException("unknown option " + args[i] + "; there are " + OPTIONS + ", and --jars, which has to come first");
+			}
+			if (i + 1 == args.length) {
+				throw new IllegalArgumentException(args[i] + " needs a value");
+			}
+			ret.put(args[i], args[i + 1]);
+		}
+		return ret;
+	}
+
+	/** @return the names in this option; null if it isn't there */
+	private static List<String> names(String option, String value, List<String> known) {
+		if (value == null) {
+			return null;
+		}
+		List<String> ret = Arrays.asList(value.split(","));
+		for (String each : ret) {
+			if (!known.contains(each)) {
+				throw new IllegalArgumentException(option + ": unknown " + each + "; there are " + known);
+			}
+		}
 		return ret;
 	}
 
 	public static void main(String[] args) throws Exception {
-		Map<String, String> options = new TreeMap<>();
-		for (int i = 0; i + 1 < args.length; i += 2) {
-			options.put(args[i], args[i + 1]);
+		try {
+			run(options(args));
+		} catch (IllegalArgumentException e) {
+			System.err.println(e.getMessage());
+			System.exit(2);
 		}
+	}
+
+	private static void run(Map<String, String> options) {
 		int networks = Integer.parseInt(options.getOrDefault("--networks", "300"));
 		long firstSeed = Long.parseLong(options.getOrDefault("--first-seed", "1"));
 		long samples = Long.parseLong(options.getOrDefault("--samples", "50000"));
+		if (networks < 1 || samples < 1000) {
+			throw new IllegalArgumentException("at least 1 network and 1000 samples");
+		}
 		SamplerMethods.gibbsSamples = (int) (samples * 2 / 5);
-		List<String> only = options.containsKey("--methods") ? Arrays.asList(options.get("--methods").split(",")) : null;
-		List<String> situations = options.containsKey("--situations") ? Arrays.asList(options.get("--situations").split(",")) : null;
+		List<String> only = names("--methods", options.get("--methods"), Methods.all().stream().map(Method::name).toList());
+		List<String> situations = names("--situations", options.get("--situations"), Arrays.stream(Situation.values()).map(Enum::name).toList());
 		PrintStream out = System.out;
 		out.println("first seed " + firstSeed + ", " + networks + " networks for each situation, " + samples + " samples or more");
 		boolean isAnyWrong = false;
+		int rounds = 0;
 		for (Method method : Methods.all()) {
 			if (only != null && !only.contains(method.name())) {
 				continue;
@@ -440,14 +490,20 @@ public final class WrongAnswers {
 				double average = result.squares / result.squared;
 				double[] range = result.isOfRuns ? AVERAGE_OF_RUNS : AVERAGE;
 				boolean isOff = result.squared >= 200 && (average < range[0] || average > range[1]);
-				isAnyWrong |= isOff || result.wrong + result.failed > 0;
-				out.printf("%-28s %s right %d, wrong %d, failed %d, message instead of an answer %d, rightly refused %d; largest %.3g%s; %.1f s%n", situation.text,
-						isOff || result.wrong + result.failed > 0 ? "LOOK " : "ok   ", result.right, result.wrong, result.failed, result.refused, result.rightlyRefused,
+				boolean isToLookAt = isOff || result.wrong + result.failed + result.refused + result.missing > 0 || result.unsure > networks * MOST_UNSURE;
+				isAnyWrong |= isToLookAt;
+				rounds++;
+				out.printf("%-28s %s right %d, wrong %d, failed %d, message instead of an answer %d, rightly refused %d, says itself it isn't sure %d%s; largest %.3g%s; %.1f s%n",
+						situation.text, isToLookAt ? "LOOK " : "ok   ", result.right, result.wrong, result.failed, result.refused, result.rightlyRefused, result.unsure,
+						result.missing == 0 ? "" : ", NOT FOUND " + result.missing,
 						result.largest, result.squared == 0 ? "" : String.format(" errors, average square %.3f of %d%s", average, result.squared, isOff ? " OUTSIDE" : ""),
 						(System.currentTimeMillis() - start) / 1000.);
 				result.messages.forEach((message, count) -> out.println("  " + count + " x " + message));
 				result.examples.forEach(out::println);
 			}
+		}
+		if (rounds == 0) {
+			throw new IllegalArgumentException("nothing was tested: none of these methods has one of these situations");
 		}
 		System.exit(isAnyWrong ? 1 : 0);
 	}
