@@ -394,13 +394,13 @@ final class PluginWords {
 		String own = name(entry);
 		String kind = entry.isInstalled() ? "ask" : "askInstall";
 		String yes = get(entry.isInstalled() ? "updateOne" : "installOne", own);
-		String all = join(stopping.stream().map(each -> name(each) + " " + each.getVersion()).collect(Collectors.toList()));
+		String all = join(stopping.stream().map(each -> name(each) + " " + each.getNextVersion()).collect(Collectors.toList()));
 		if (!entry.getOffer().isCertain()) {
 			return new Question(get(kind + "MayStop", own), get(stopping.size() == 1 ? "mayStopText" : "mayStopTextMore", names(stopping)), yes);
 		}
 		return stopping.size() == 1
-				? new Question(get(kind + "Stop", own, name(stopping.get(0))), get("stopsText", all, own, entry.getNewVersion()), yes)
-				: new Question(get(kind + "StopMore", own, stopping.size()), get("stopsTextMore", all, own, entry.getNewVersion()), yes);
+				? new Question(get(kind + "Stop", own, name(stopping.get(0))), get("stopsText", all, own, entry.getOffer().getVersion()), yes)
+				: new Question(get(kind + "StopMore", own, stopping.size()), get("stopsTextMore", all, own, entry.getOffer().getVersion()), yes);
 	}
 
 	/** @return what to ask before a removal; null if it goes alone */

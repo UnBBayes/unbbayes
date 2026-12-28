@@ -217,6 +217,17 @@ public class PluginManagerPanelTest {
 		layOut();
 	}
 
+	/** One that only waits for the restart has no version yet: the question names the one that would have come. */
+	@Test
+	public void theQuestionNamesTheVersionOfOneThatWaits() throws Exception {
+		shelf = Shelf.simple(root.getRoot(), new String[] { "base 2.0.0" }, new String[] { "base, 2.0.0" }, "base, 2.0.0", "base, 3.0.0", "strict, 1.0.0, base 2.0.0");
+		shelf.check();
+		shelf.run(() -> shelf.shelf.get(java.util.Collections.singletonList(shelf.get("strict"))));
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		String text = new PluginWords(Locale.ENGLISH).ask(shelf.get("base")).text;
+		assertTrue(text, text.startsWith("Name of strict 1.0.0 doesn't work with Name of base 3.0.0."));
+	}
+
 	/** An update that stops another plug-in is never part of Update all, and it asks. */
 	@Test
 	public void anUpdateThatStopsAnotherAsks() throws Exception {

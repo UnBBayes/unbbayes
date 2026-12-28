@@ -225,6 +225,94 @@ public class PluginShelfTest {
 		assertTrue(shelf.get("org.river").isRemovable());
 	}
 
+	/** The download of a closed window can still end when the next one has saved something. It changes nothing there. */
+	@Test
+	public void theDownloadOfAClosedWindowChangesNothing() throws Exception {
+		Shelf old = new Shelf(folder, "other, 1.0.0", "alone, 1.0.0");
+		try {
+			old.check();
+			old.hold("other");
+			old.run(() -> old.shelf.get(Collections.singletonList(old.get("other"))));
+			old.await(() -> old.get("other").getDone() > 0); // half of it is there
+			old.closeWindow();
+			open("other, 1.0.0", "alone, 1.0.0");
+			// the same one again, and one that the old window doesn't know about
+			shelf.run(() -> shelf.shelf.get(java.util.Arrays.asList(shelf.get("alone"), shelf.get("other"))));
+			shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+			old.letGo();
+			old.awaitDownloads();
+			assertState("alone", State.INSTALLED);
+			assertState("other", State.INSTALLED);
+			folder.restart();
+			assertEquals("alone 1.0.0, other 1.0.0", folder.installed());
+		} finally {
+			old.letGo();
+			old.close();
+		}
+	}
+
+	/** Another plug-in can bring a version that isn't the newest. The row names the one that comes. */
+	@Test
+	public void theRowNamesTheVersionThatComes() throws Exception {
+		folder.install(Folder.list("base, 2.0.0"), "base 2.0.0");
+		open("base, 2.0.0", "base, 2.1.0", "base, 3.0.0", "user, 1.0.0, base 2.1.0");
+		assertEquals("3.0.0", shelf.get("base").getNewVersion());
+		shelf.corrupt("base-2.1.0");
+		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("user"))));
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertState("base", State.FAILED);
+		assertEquals("Not installed, because it needs this one", "2.1.0", shelf.get("user").getFailedWith().getNewVersion());
+
+		shelf.repair();
+		shelf.run(() -> shelf.shelf.get(shelf.shelf.getFailed())); // the same versions again: 3.0.0 wouldn't fit
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertState("base", State.UPDATED);
+		assertEquals("2.1.0", shelf.get("base").getNewVersion());
+		shelf.run(() -> shelf.shelf.undo(shelf.get("base"))); // and user with it
+		assertState("base", State.CAN_UPDATE);
+		assertEquals("3.0.0", shelf.get("base").getNewVersion());
+		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("user"))));
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		folder.restart();
+		assertEquals("base 2.1.0, user 1.0.0", folder.installed());
+	}
+
+	/** One that waits for the restart, and that a later update stops, isn't there after the restart. So it doesn't wait any more. */
+	@Test
+	public void anUpdateTakesBackAWaitingOneThatItStops() throws Exception {
+		folder.install(Folder.list("base, 2.0.0"), "base 2.0.0");
+		open("base, 2.0.0", "base, 3.0.0", "strict, 1.0.0, base 2.0.0");
+		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("strict"))));
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertState("strict", State.INSTALLED);
+		assertEquals("strict", names(shelf.get("base").getOffer().getStopping()));
+		assertNull(shelf.get("strict").getVersion());
+		assertEquals("for the question", "1.0.0", shelf.get("strict").getNextVersion());
+
+		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("base"))));
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty());
+		assertState("base", State.UPDATED);
+		assertFalse("it says that it comes: " + shelf.get("strict").getState(), shelf.get("strict").getState() == State.INSTALLED);
+		folder.restart();
+		assertEquals("base 3.0.0", folder.installed());
+	}
+
+	/** The same while it is still downloaded: that download stops, and the update goes on. */
+	@Test
+	public void anUpdateStopsTheDownloadOfOneThatItStops() throws Exception {
+		folder.install(Folder.list("base, 2.0.0"), "base 2.0.0");
+		open("base, 2.0.0", "base, 3.0.0", "strict, 1.0.0, base 2.0.0");
+		shelf.hold("strict");
+		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("strict"))));
+		shelf.await(() -> shelf.get("strict").getDone() > 0);
+		shelf.run(() -> shelf.shelf.get(Collections.singletonList(shelf.get("base"))));
+		shelf.letGo();
+		shelf.await(() -> shelf.shelf.getBatch().isEmpty() && shelf.get("base").getState() == State.UPDATED);
+		assertNull(shelf.get("strict").getFailure());
+		folder.restart();
+		assertEquals("base 3.0.0", folder.installed());
+	}
+
 	/** One that fails doesn't stop the others, except those that need it. */
 	@Test
 	public void oneThatFailsStopsOnlyThoseThatNeedIt() throws Exception {

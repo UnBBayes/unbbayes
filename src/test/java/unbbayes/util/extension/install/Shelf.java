@@ -215,6 +215,17 @@ public final class Shelf {
 		gate.countDown();
 	}
 
+	/** After the window is closed: waits until its last download has ended, and until the interface thread has heard of it. */
+	void awaitDownloads() throws Exception {
+		shelf.awaitDownloads();
+		submit(() -> { });
+	}
+
+	/** Closes only the window: a download that is held stays so, and its server goes on. */
+	void closeWindow() throws Exception {
+		submit(shelf::close);
+	}
+
 	public void close() {
 		letGo();
 		try {

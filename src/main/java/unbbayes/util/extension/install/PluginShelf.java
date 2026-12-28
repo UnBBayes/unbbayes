@@ -422,6 +422,7 @@ public final class PluginShelf {
 		for (PluginEntry each : entries.values()) {
 			each.takenBackWith.clear();
 			each.removable = null;
+			each.coming = null;
 			Offer before = each.offer;
 			each.offer = null;
 			WaitingChange waits = waiting == null ? null : waiting.get(each.getId());
@@ -435,6 +436,7 @@ public final class PluginShelf {
 				}
 			}
 			if (waits != null) {
+				each.coming = waits.getRelease();
 				each.failure = null;
 				each.failedWith = null;
 				each.state = waits.getRelease() == null ? State.REMOVED
@@ -480,7 +482,7 @@ public final class PluginShelf {
 		PluginList published = list;
 		List<InstalledPlugin> installed = waiting.getInstalled();
 		Map<PluginEntry, PluginRelease> releases = new LinkedHashMap<PluginEntry, PluginRelease>();
-		offered.forEach(each -> releases.put(each, each.newest));
+		offered.forEach(each -> releases.put(each, each.getRelease()));
 		List<PluginEntry> updates = offered.stream().filter(PluginEntry::isInstalled).collect(Collectors.toList());
 		clock.schedule(() -> ui.execute(() -> {
 			if (now == change && offered.stream().anyMatch(each -> each.state == State.CHECKING)) {
@@ -521,7 +523,7 @@ public final class PluginShelf {
 		slow = false;
 		plans.forEach((entry, plan) -> {
 			if (plan.isPossible()) {
-				Offer offer = new Offer(entry.newest, plan.isCertain());
+				Offer offer = new Offer(plan.getWanted().get(0), plan.isCertain());
 				plan.getAlsoUpdated().forEach(each -> offer.alsoUpdated.add(entry(each.getName())));
 				plan.getAlsoInstalled().forEach(each -> offer.alsoInstalled.add(entry(each.getName())));
 				plan.getStopping().stream().map(each -> find(each.getId())).filter(each -> each != null && !offer.stopping.contains(each)).forEach(offer.stopping::add);
@@ -551,7 +553,7 @@ public final class PluginShelf {
 		if (blocked != null || waiting == null || list == null || wanted.isEmpty()) {
 			return;
 		}
-		UpdatePlan plan = UpdatePlan.of(wanted.stream().filter(each -> each.newest != null).map(each -> each.newest).collect(Collectors.toList()),
+		UpdatePlan plan = UpdatePlan.of(wanted.stream().map(PluginEntry::getRelease).filter(each -> each != null).collect(Collectors.toList()),
 				waiting.getInstalled(), list, core);
 		if (!plan.isPossible()) {
 			refresh(); // something changed since it was offered
@@ -560,7 +562,7 @@ public final class PluginShelf {
 		if (queue.isEmpty()) {
 			batch.clear();
 		}
-		waiting.add(plan);
+		List<WaitingChange> stopped = waiting.add(plan); // the user has said yes to that
 		List<PluginRelease> all = new ArrayList<PluginRelease>(plan.getWanted());
 		all.addAll(plan.getAlsoUpdated());
 		all.addAll(plan.getAlsoInstalled());
@@ -572,6 +574,7 @@ public final class PluginShelf {
 			drop(queue.put(each.getName(), new Job(each)));
 			batch.add(each.getName());
 		}
+		stopped.forEach(this::forget);
 		if (idle) {
 			downloadNext();
 		}
@@ -630,6 +633,9 @@ public final class PluginShelf {
 	}
 
 	private void arrived(Job job, PluginInstallException problem) {
+		if (closed) { // the next window may have saved more by now, which this one doesn't know
+			return;
+		}
 		if (queue.get(job.release.getName()) == job) { // otherwise it was taken back, or asked for again
 			queue.remove(job.release.getName());
 			if (problem != null) {
@@ -646,11 +652,15 @@ public final class PluginShelf {
 	/** One that failed isn't changed, and neither are those that need it. The others go on. */
 	private void fail(String name, Kind why) {
 		PluginEntry first = entry(name);
-		List<PluginEntry> with = waiting.getTakenBackWith(name).stream().filter(each -> each.getRelease() != null).map(this::getEntryOf).collect(Collectors.toList());
+		List<WaitingChange> with = waiting.getTakenBackWith(name);
 		takeBack(name);
-		for (PluginEntry each : with) {
-			each.failure = why;
-			each.failedWith = each == first ? null : first;
+		for (WaitingChange each : with) {
+			if (each.getRelease() != null) {
+				PluginEntry entry = getEntryOf(each);
+				entry.failure = why;
+				entry.failed = each.getRelease();
+				entry.failedWith = entry == first ? null : first;
+			}
 		}
 	}
 
@@ -658,13 +668,16 @@ public final class PluginShelf {
 		if (waiting.get(key) == null) {
 			return;
 		}
-		for (WaitingChange each : waiting.getTakenBackWith(key)) {
-			if (each.getRelease() != null) {
-				drop(queue.remove(each.getRelease().getName()));
-			}
-			batch.remove(each.getKey());
-		}
+		waiting.getTakenBackWith(key).forEach(this::forget);
 		waiting.takeBack(key);
+	}
+
+	/** Stops the download of a change that isn't made any more. */
+	private void forget(WaitingChange change) {
+		if (change.getRelease() != null) {
+			drop(queue.remove(change.getRelease().getName()));
+		}
+		batch.remove(change.getKey());
 	}
 
 	private void save() {
@@ -725,6 +738,11 @@ public final class PluginShelf {
 		entry.failure = null;
 		save();
 		refresh();
+	}
+
+	/** For tests: waits after {@link #close()} until the last download has ended. */
+	void awaitDownloads() throws InterruptedException {
+		downloads.awaitTermination(20, TimeUnit.SECONDS);
 	}
 
 	/** Call it when the window closes. A download that runs is canceled. */

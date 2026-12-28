@@ -260,6 +260,7 @@ final class PluginManagerPanel extends JPanel {
 		switch (action) {
 		case UPDATE:
 		case INSTALL:
+		case TRY_AGAIN: // something that it stops can have come since
 			Question question = words.ask(entry);
 			if (question == null || host.ask(question)) {
 				shelf.get(Collections.singletonList(entry));
@@ -282,9 +283,6 @@ final class PluginManagerPanel extends JPanel {
 			break;
 		case CHECK_AGAIN:
 			shelf.check();
-			break;
-		case TRY_AGAIN:
-			shelf.get(Collections.singletonList(entry));
 			break;
 		case TRY_ALL_AGAIN:
 			shelf.get(shelf.getFailed());

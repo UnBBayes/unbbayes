@@ -104,6 +104,10 @@ public final class PluginEntry {
 	State state = State.NOTHING;
 	PluginRelease newest;
 	PluginRelease forNewer;
+	/** what waits for the restart, or for its download; null if nothing comes. It can be older than the newest, which may not fit the others */
+	PluginRelease coming;
+	/** what {@link #failure} is about */
+	PluginRelease failed;
 	Offer offer;
 	long done;
 	PluginInstallException.Kind failure;
@@ -158,9 +162,19 @@ public final class PluginEntry {
 		return copy == null ? null : copy.getVersion();
 	}
 
-	/** @return the version that it can get, or gets; null if there is none */
+	/** @return the release that it gets, or didn't get, or can get; null if there is none */
+	PluginRelease getRelease() {
+		return coming != null ? coming : failure != null && failed != null ? failed : newest;
+	}
+
+	/** @return the version that it gets, or didn't get, or can get; null if there is none */
 	public String getNewVersion() {
-		return newest == null ? null : newest.getVersion();
+		return getRelease() == null ? null : getRelease().getVersion();
+	}
+
+	/** @return the version that is there after the restart; null if there is none */
+	public String getNextVersion() {
+		return coming == null ? getVersion() : coming.getVersion();
 	}
 
 	public State getState() {
@@ -204,7 +218,7 @@ public final class PluginEntry {
 
 	/** @return bytes of the whole download */
 	public long getSize() {
-		return newest == null ? 0 : newest.getSize();
+		return getRelease() == null ? 0 : getRelease().getSize();
 	}
 
 	/** @return why it failed; null if it didn't */
