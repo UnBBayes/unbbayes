@@ -118,7 +118,7 @@ const board = (t) => { const s = { ...V, date2: '28 Feb 2027' }, all = [
   [when.who, [strip(t('work.strip', V), [[t('work.done'), 1]]), strip(t('work.isdone', { ...V, date: '27 Jan' }), [[t('off.menu')], [t('work.change')]]), strip(t('own.asked', V), [[t('own.answer'), 1]]), strip(t('own.shown', V), [[t('own.stop')]]), strip(t('work.guestend', s), [[t('work.export')], [t('work.keep')]]), strip(t('work.untied', s), [[t('work.export')], [t('work.keep')]])]],
   [when.watch, [strip(t('class.offer', V), [[t('class.go'), 1]])]],
   [when.class, [strip(t('class.strip', V), [[t('class.look'), 1]]), strip(t('class.stripname', V), [[t('class.look'), 1]])]],
-  [when.teacher, [strip(t('look.may', V), [[t('look.show'), 1]]), strip(t('look.hasnt', V), [[t('look.ask', V)]]), strip(t('look.asked', V)), strip(t('look.no', V)), strip(t('look.nowname', V), [[t('look.stop'), 1]]), strip(t('look.other', V), [[t('look.stop')]])]]];
+  [when.teacher, [strip(t('look.may', V), [[t('look.show'), 1]]), strip(t('look.hasnt', V), [[t('look.ask', V)]]), strip(t('look.asked', V)), strip(t('look.no', V)), strip(t('look.nowname', V), [[t('look.stop'), 1]]), strip(t('look.other'), [[t('look.stop')]])]]];
   return `<main class="hw-board">${all.map(([a, b]) => `<p>${a}</p>${b.map((q) => `<div class="hw-box">${q}</div>`).join('<div style="height:6px"></div>')}`).join('')}</main>`; };
 const phone = { width: 375, height: 812 };
 
@@ -128,7 +128,7 @@ const scenes = {
   '03-copy': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en') }) }),
   '04-done': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en'), dialog: ask(t) }) }),
   '05-list': (h) => page(h, { account: lima, height: 860, main: list }),
-  '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: `<span class="hw-chip">${t('look.onlyyou', V)}</span>`, strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 9 })}</span>${btn('›', 0, 'aria-label="Next"')}`, hint: t('class.hint') }) }),
+  '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: `<span class="hw-chip">${t('look.hidden', { n: 3 })}</span>`, strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 9 })}</span>${btn('›', 0, 'aria-label="Next"')}`, hint: t('class.hint') }) }),
   '07-class': (h) => editor(h, { account: guest, net: 'student', view: 'viewer', parts: (t) => ({ strips: strip(`${t('class.strip', V)} ${t('class.view')}`, [[t('class.back'), 1]]), hint: t('class.hint') }) }),
   '08-phone-start': (h) => page(h, { account: guest, lang: 'pt', ...phone, height: 900, main: start }),
   '09-phone-copy': (h) => editor(h, { account: guest, lang: 'pt', net: 'student', ...phone, parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.what')], [t('work.done'), 1]]) }) }),

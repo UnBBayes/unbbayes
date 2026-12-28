@@ -121,7 +121,7 @@ flowchart LR
 - **In three groups, with those first who may need help:** *Not changed yet*, *Working* with the longest without a change first, and *Done*. Each heading has its number, the first one a mark at the edge. A change after *I'm done* is a chip of its own, *changed since*. From two days on, the last change also says how long ago it was.
   The program can't know who needs help. It shows who hasn't begun and who has stopped.
 - **A click on a heading of a column sorts by it,** then without groups; a second click turns the order round, a third brings the groups back. The list updates by itself while it is open, without moving rows under the pointer: a new row or order waits until the pointer has left the table.
-- **_Hide names on this screen_** shows *Student 1, Student 2…* here and above a copy, for when the teacher's screen is on the wall. It stays on in this browser until it is switched off. The numbers follow the order of starting, not of the names.
+- **_Hide names on this screen_** shows *Student 1, Student 2…* here and above a copy, for when the teacher's screen is on the wall. It stays on in this browser until it is switched off. The numbers follow the order of starting, not of the names. It switches itself on [while a copy is shown without its name](#7-show-a-copy-to-the-class).
 - **The list shows who started, not who is missing.** It says so below the table: UnBBayes doesn't have the class list, and a typed name proves nothing. It isn't a tool for marks.
 - **Menu ⋯:** *Change the text or the end…*, *End the homework…*, *Delete this list…*, which doesn't wait for the 30 days. Each row has its own **⋯** beside *See the copy*, also on a phone, with *Take off this list…*, for somebody who started twice or doesn't belong to the class.
 - **While the homework runs, a copy that was never changed is deleted at once** when it is taken off, and its place is free again. *Never changed* means no edit and no evidence; the server checks it in the moment of the click. Nothing is lost, so there is no *Restore*, and its student can start again from the link.
@@ -139,7 +139,7 @@ flowchart LR
   the student said *No*. The line in the panel *Evidence* is *You can look at this copy, not change it.*
 - **What can't be used isn't there:** no tools for drawing, no *Undo*, *Arrange*, *Clear evidence*, *Export* or *Share*. Today a network that is only for looking shows them in grey. The same holds for classmates in section 7.
 - **Nodes can't be copied and the copy can't be printed.** Today ⌘C and *Print* work for everybody who may look. Here ⌘C on nodes puts nothing on the clipboard and says *Nodes of this copy can't be copied.*, and *Print* isn't in the menu. This is a rule of the page, not of the server: what a browser shows can always be kept, see section 7.
-- **`‹ 3 of 9 ›`** goes through the list as it is filtered and sorted. *All copies* goes back to it. **It never changes what the class sees:** the strip says so on the copy that is shown, and on every other one it says *The class sees Carla's copy, not this one.* with *Stop showing*. While a copy is shown without the name, the chip with the name adds *only you see this name*.
+- **`‹ 3 of 9 ›`** goes through the list as it is filtered and sorted. *All copies* goes back to it. **It never changes what the class sees:** the strip says so on the copy that is shown, and on every other one it says *The class sees another copy, not this one.* with *Stop showing*.
 - **Why the teacher can't change it:** the work stays the student's, and nobody has to ask who changed what. To explain something, the teacher uses a network of their own with class mode.
 - **If the teacher should have the work,** the student sends the file from *Export…* or, with an account, shares the copy. Then the student has given it, and the rules of *Share* hold.
 - **Earlier versions** aren't shown to the teacher: only people who may edit can read them ([#3885](https://github.com/UnBBayes/unbbayes/issues/3885)).
@@ -159,10 +159,13 @@ The rules for it:
 - **Also after the end, as long as the list exists.** Talking about the work comes mostly then. *Ask Carla* and the student's answer work as before.
 - **One copy at a time** for each homework.
 - **Without the name** nobody else gets it, also not in what the server sends (section 10). The teacher sees it as always.
+- **Without the name on the teacher's screen too.** That screen is often on the wall, above all while a copy is shown. So from *Show to the class* until *Stop showing*, names are hidden there as with *Hide names on this screen*: the chip above the copy says *Student 3 · name hidden*, and the list and all other copies have numbers too.
+  A click on the chip shows the name in a note, until the note is closed. Above the list stands *Names are hidden on this screen while you show a copy without its name.*, and the tick can be taken off. Afterwards the names are back, unless they were hidden before.
+  When the student allows the name, nothing is hidden.
 - **It is live:** the strip says so, because the student may still be working in it.
 - **Classmates can't copy, export or print it,** as in section 6, because the student agreed to showing and not to giving it away. The server refuses it too. That is a promise about UnBBayes, not about every browser: to draw the network, the browser has to receive it, so somebody with technical knowledge can save what was sent.
   UnBBayes can't prevent that, and no photo of the screen either. The same is true for the teacher.
-- **A teacher who shows the own screen on the wall** shows whatever is on it. No program can ask the student then. The tutorial says: ask first, and use *Hide names*.
+- **A teacher who shows the own screen on the wall without *Show to the class*** shows whatever is on it. No program can ask the student then. The tutorial says: ask first, and use *Hide names*.
 
 All lines above the canvas, for each person:
 
@@ -179,7 +182,7 @@ All lines above the canvas, for each person:
 |---|
 | ![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/light/12-phone-look.png#only-light)![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/dark/12-phone-look.png#only-dark) |
 
-Dialogs are full sheets, as elsewhere, also *Give as homework…* In the list the number of nodes and the time of the last change are left out, and the last change has its label. Above a copy, the arrows stay in the bar with *3/9*, which a screen reader reads as *3 of 9*. The name of the student takes the place of the chip *View only*, and *All copies* goes into the menu ⋯. With a tap on the name, the note says both: *You can look at this copy, not change it.*, and while it is shown without the name, *only you see this name*.
+Dialogs are full sheets, as elsewhere, also *Give as homework…* In the list the number of nodes and the time of the last change are left out, and the last change has its label. Above a copy, the arrows stay in the bar with *3/9*, which a screen reader reads as *3 of 9*. The name of the student takes the place of the chip *View only*, and *All copies* goes into the menu ⋯. With a tap on the name, the note says both: *You can look at this copy, not change it.*, and while it is shown without the name, the chip has *Student 3* and the note the name.
 
 ## 9. How long things stay
 
@@ -310,7 +313,7 @@ Also not in the first version: comments on a copy, marks, a class list, giving t
 |---|---|---|
 | 0 | Measure copies on a local server, never on the public copy; the share for homework | The Uber TL has seen the results before part 1 starts. `docs/developer/web-limits.md` has the limits and how they were measured |
 | 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock, also a copy that was never changed before and after the end, and a tab with changes that the server doesn't know. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export, no copy, no nodes by ⌘C and no print. The test in a real browser goes through giving, starting, *I'm done* and looking at 375 px too. Class mode leads into the homework |
-| 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions; another one tries ⌘C and *Print*. 39 classmates open one copy at the same time. Showing, asking and changing the answer work after the end |
+| 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions; another one tries ⌘C and *Print*. 39 classmates open one copy at the same time. While a copy is shown without its name, the teacher's page has that name nowhere on the screen: not above the copy, in the list, in the title of the browser's tab or for a screen reader, until the note is opened. Showing, asking and changing the answer work after the end |
 | 3 | The tutorial in English and Portuguese ([#3611](https://github.com/UnBBayes/unbbayes/issues/3611) or its own), the privacy notice and the terms | The five steps work as written, by somebody who didn't build them. The sentence about the age is checked against the official rules, and Rommel has approved the words |
 
 Parts 1 and 2 have pictures of every screen here, light and dark, English and Portuguese, at 1280 and 375 px. Part 1 can be used without part 2: its question then doesn't have the part about showing.
@@ -467,8 +470,9 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Stop showing | Parar de mostrar |
 | The class sees this copy now, without the name. Going to another copy doesn't change that. | A turma vê esta cópia agora, sem o nome. Passar para outra cópia não muda isso. |
 | The class sees this copy now, with the name {student}. Going to another copy doesn't change that. | A turma vê esta cópia agora, com o nome {aluno}. Passar para outra cópia não muda isso. |
-| The class sees {student}'s copy, not this one. | A turma vê a cópia de {aluno}, não esta. |
-| {student} · only you see this name | {aluno} · só você vê este nome |
+| The class sees another copy, not this one. | A turma vê outra cópia, não esta. |
+| Student {n} · name hidden | Aluno {n} · nome oculto |
+| Names are hidden on this screen while you show a copy without its name. | Os nomes ficam ocultos nesta tela enquanto você mostra uma cópia sem o nome. |
 | {student} allows you to show this copy, without the name. | {aluno} permite que você mostre esta cópia, sem o nome. |
 | {student} allows you to show this copy, with the name. | {aluno} permite que você mostre esta cópia, com o nome. |
 | {student} hasn't said yet whether you may show it. | {aluno} ainda não disse se você pode mostrar. |
