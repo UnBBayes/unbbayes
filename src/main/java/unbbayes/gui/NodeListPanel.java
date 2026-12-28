@@ -51,6 +51,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NamesPreference;
 import unbbayes.prs.Node;
 
 /**
@@ -360,8 +361,7 @@ public class NodeListPanel extends JPanel {
 		if (names != null) {
 			return names.apply(node);
 		}
-		String name = node.getDescription();
-		return name == null || name.trim().isEmpty() ? String.valueOf(node.getName()) : name;
+		return String.valueOf(NamesPreference.fullNameOf(node));
 	}
 
 	@Override

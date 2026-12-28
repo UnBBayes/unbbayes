@@ -242,6 +242,21 @@ public class ModelColumnsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("S Dys E T L B A", rows()));
 	}
 
+	/** Football has the label C0 on the node Safety, which the canvas doesn't show either. */
+	@Test
+	public void aDefaultNameLeftBehindCountsAsNone() throws Throwable {
+		open("new", new FlatLightLaf(), (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/Football.net")));
+		EdtTestSupport.runOnEdt(() -> {
+			int leftBehind = 0;
+			for (Node node : window.getSingleEntityNetwork().getNodes()) {
+				leftBehind += node.getDescription().matches("[CDU][0-9]+") ? 1 : 0;
+				Component row = list().getList().getCellRenderer().getListCellRendererComponent(list().getList(), node, 0, false, false);
+				assertEquals("no second name either", node.getName(), row.getAccessibleContext().getAccessibleName());
+			}
+			assertTrue("the file has such labels", leftBehind > 0);
+		});
+	}
+
 	@Test
 	public void theFindKeyGoesToTheFilter() throws Throwable {
 		open("new", new FlatLightLaf(), asia());

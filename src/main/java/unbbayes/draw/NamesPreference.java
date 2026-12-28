@@ -44,14 +44,19 @@ public final class NamesPreference {
 		store().putBoolean(KEY, full);
 	}
 
+	/** @return the node's name as chosen: {@link #fullNameOf(Node)} or its short name */
+	static String nameOf(Node node) {
+		return isFull() ? fullNameOf(node) : node.getName();
+	}
+
 	/**
 	 * @param node a node
-	 * @return its name as chosen: the full one is what the file calls its label, which is read as the node's description;
+	 * @return its full name, whatever was chosen: what the file calls its label, which is read as the node's description;
 	 *         a node without one has only its short name. A default name that a rename left behind, such as <i>C0</i> on the node
 	 *         <i>Safety</i>, counts as none: many old files have them
 	 */
-	static String nameOf(Node node) {
-		String full = isFull() ? node.getDescription() : null;
+	public static String fullNameOf(Node node) {
+		String full = node.getDescription();
 		return full == null || full.trim().isEmpty() || DEFAULT_NAME.matcher(full.trim()).matches() ? node.getName() : full.trim();
 	}
 
