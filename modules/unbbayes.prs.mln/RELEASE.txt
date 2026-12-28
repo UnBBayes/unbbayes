@@ -7,7 +7,7 @@ BUG LIST
 Number	Request ID	Summary
 1	654		A mistake in an MLN file, or an error in the database, no longer closes UnBBayes when you click Infer, with every open network. Infer stops, and a message in English or Portuguese says what Tuffy found, for example `prog.mln: Line #16: unknown predicate name - Nothing`. The Inference tab no longer keeps the answer of an earlier run then. A program that calls `NewPartInfer` gets a `TuffyThrownError`.
 2	509		The MLN plug-in finds its parameters wherever you start UnBBayes from. Before, File > Open and Tools > MLN showed "MLN Plugin Directory not found! Can't find parameters.txt file." unless UnBBayes was started from its own folder, and the Parameters tab was empty.
-3	3096		Apply and Save in the Parameters tab of the MLN window keep your values for the next time. Before, they damaged the file with the parameters, and the window didn't open again.
+3	3096		Apply and Save in the Parameters tab of the MLN window keep your values for the next time. Before, they damaged the file with the parameters, and the window didn't open again. Infer also answers after Save when Closed-world predicates is empty, as it is at first; before, it stopped with an error.
 
 
 UNBBAYES PLUGIN - MLN TUFFY VERSION 1.0.8
