@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 import { NetworkStore, TOO_LARGE_TO_SEND, type SocketLike } from './store';
 import type { NetworkDoc } from './types';
-import { unsentEdits } from './unsent';
+import { keptIn } from '../test/unsent';
 
 type Message = Record<string, unknown> & { clientOpId: string; action: string };
 
@@ -59,7 +59,15 @@ describe('changes too large to send (#3670)', () => {
       now().push({ type: 'state', ...doc });
       version = doc.version;
     }
-    now().push({ type: 'ready', networkId: 'n1', version, ...(said ? { maxMessage: said } : {}) });
+    now().push({ type: 'ready', networkId: 'n1', version, ...(said ? { maxMessage: said } : {}), logged: true });
+    tell();
+  }
+  /** Answers the question which kept edits the server has (#3809): none. */
+  function tell() {
+    now().sent.filter((m) => m.type === 'logged').forEach((m) => {
+      now().sent.splice(now().sent.indexOf(m), 1);
+      now().push({ type: 'accepted', networkId: 'n1', clientOpId: m.clientOpId, version, logged: false, duplicate: false, result: { ok: true, data: { logged: [] } } });
+    });
   }
   /** Accepts the oldest message without an answer; a read is not logged. */
   const answered = new Set<string>();
@@ -317,7 +325,7 @@ describe('changes too large to send (#3670)', () => {
     now().onclose?.({ code: 4401 });
     now().onclose?.({ code: 4401 });
     expect(store.ended).toBe('signed-out');
-    expect(unsentEdits('ana', 'n1')).toHaveLength(2);
+    expect(keptIn('ana', 'n1')).toHaveLength(2);
 
     said = 5000;
     limit = 5000;
@@ -328,9 +336,10 @@ describe('changes too large to send (#3670)', () => {
     store.connect();
     ready(doc);
     store.signedInAs('ana');
+    tell();
     expect(store.dropped.map((d) => [d.action, d.why])).toEqual([['add_node', 'too-large'], ['move_node', 'needed']]);
     expect(store.notMade).toBeNull();
-    expect(unsentEdits('ana', 'n1')).toEqual([]);
+    expect(keptIn('ana', 'n1')).toEqual([]);
     expect(waiting()).toEqual([]);
   });
 });

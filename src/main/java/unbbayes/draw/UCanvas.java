@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -684,6 +685,79 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	/** @return whether the arcs of the selected nodes are shown, see {@link #setSelectedArcsShown(boolean)} */
 	public boolean isSelectedArcsShown() {
 		return selectedArcsShown;
+	}
+
+	/** Whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)}. */
+	private boolean namesPreferred = false;
+
+	/**
+	 * Shows the nodes' full or short names as the user chose in {@link NamesPreference} (#2985), instead of their labels.
+	 * Off unless a window switches it on.
+	 *
+	 * @param preferred whether to follow the choice
+	 */
+	public void setNamesPreferred(boolean preferred) {
+		this.namesPreferred = preferred;
+		fitBoxesToNames();
+		repaint();
+	}
+
+	/** The sizes that the user gave to nodes here, which their boxes keep; see {@link #fitBoxesToNames()}. */
+	private final Map<Node, Dimension> sizesOfUser = new java.util.IdentityHashMap<Node, Dimension>();
+
+	void keepSize(Node node, int width, int height) {
+		if (namesPreferred) {
+			sizesOfUser.put(node, new Dimension(width, height));
+		}
+	}
+
+	/**
+	 * Draws the box of each node large enough for its name, on the screen only: the nodes and the files keep their positions and
+	 * sizes (#2985). A node whose larger box would touch another keeps its old size, and so does one whose size the user chose here.
+	 * Does nothing where the names don't follow the user's choice ({@link #setNamesPreferred(boolean)}).
+	 */
+	public void fitBoxesToNames() {
+		if (!namesPreferred) {
+			return;
+		}
+		List<UShape> shapes = new ArrayList<UShape>();
+		List<Rectangle> places = new ArrayList<Rectangle>();
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() != null) {
+				shapes.add((UShape) each);
+				places.add(((UShape) each).getOwnBounds());
+			}
+		}
+		// first a narrow box for each, so that neighbours both get one; then one line for those that still have the room
+		for (boolean narrow : new boolean[] {true, false}) {
+			for (int i = 0; i < shapes.size(); i++) {
+				UShape shape = shapes.get(i);
+				Rectangle own = shape.getOwnBounds();
+				Rectangle wanted = shape.getBoundsForName(narrow);
+				if (!wanted.equals(own) && !own.getSize().equals(sizesOfUser.get(shape.getNode())) && isFree(wanted, places, i)) {
+					places.set(i, wanted);
+				}
+			}
+		}
+		for (int i = 0; i < shapes.size(); i++) {
+			shapes.get(i).drawAt(places.get(i));
+			shapes.get(i).updateNameTip();
+		}
+		repaint();
+	}
+
+	private static boolean isFree(Rectangle wanted, List<Rectangle> places, int except) {
+		for (int i = 0; i < places.size(); i++) {
+			if (i != except && wanted.intersects(places.get(i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)} */
+	public boolean isNamesPreferred() {
+		return namesPreferred;
 	}
 
 	/** @return whether to paint the arcs of the selected nodes in the accent colour now */
@@ -2013,13 +2087,53 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
+		JScrollPane pane = paneWithBarsAsNeeded();
+		if (pane != null) { // none will show, so their room counts too
+			Insets border = pane.getInsets();
+			extent = new Dimension(pane.getWidth() - border.left - border.right, pane.getHeight() - border.top - border.bottom);
+		}
 		applyZoom(Math.min(largest, CanvasZoom.fitZoom(content, extent)), null);
+		if (pane != null) {
+			coverOnly(content, pane);
+			extent = viewport.getExtentSize();
+		}
 		if (viewport != null) {
 			Point origin = canvasOriginInView(viewport);
 			Point wanted = new Point((int) Math.round(content.getCenterX() * zoom) - extent.width / 2 + origin.x,
 					(int) Math.round(content.getCenterY() * zoom) - extent.height / 2 + origin.y);
 			viewport.setViewPosition(CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), extent));
 		}
+	}
+
+	/** Whether fitting leaves no scroll bars, see {@link #setFitWithoutScrollBars(boolean)}. */
+	private boolean fitWithoutScrollBars = false;
+
+	/**
+	 * Lets {@link #zoomToFit()} make the canvas as small as the network, so that a scroll pane with bars only as needed shows
+	 * none (#2985). Off unless a window switches it on.
+	 *
+	 * @param without whether to do so
+	 */
+	public void setFitWithoutScrollBars(boolean without) {
+		this.fitWithoutScrollBars = without;
+	}
+
+	/** @return the scroll pane around this canvas if fitting has to leave it without scroll bars, else null */
+	private JScrollPane paneWithBarsAsNeeded() {
+		if (!fitWithoutScrollBars) {
+			return null;
+		}
+		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		return pane != null && pane.getViewport() == getScrollViewport() ? pane : null;
+	}
+
+	/** Forgets the room the canvas had for an earlier zoom or a larger window, so that it needs no scroll bars for it. */
+	private void coverOnly(Rectangle content, JScrollPane pane) {
+		Dimension network = new Dimension(content.x + content.width, content.y + content.height);
+		setModelPreferredSize(network, network);
+		setSize(toViewSize(network));
+		revalidate();
+		pane.validate();
 	}
 
 	/**

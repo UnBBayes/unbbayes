@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -57,6 +58,20 @@ class Disk {
 		file.force(true);
 	}
 
+	/** Copies one file to another disk, and it is there when this returns. A link is copied as a link. */
+	void copy(Path from, Path to) throws IOException {
+		if (Files.isSymbolicLink(from)) {
+			Files.createSymbolicLink(to, Files.readSymbolicLink(from));
+			return;
+		}
+		Files.copy(from, to);
+		try (FileChannel out = FileChannel.open(to, StandardOpenOption.WRITE)) {
+			flush(out);
+		}
+		Files.setLastModifiedTime(to, Files.getLastModifiedTime(from));
+	}
+
+	/** Deletes a file, a link or an empty folder. It is no error if it isn't there. */
 	void delete(Path file) throws IOException {
 		Files.deleteIfExists(file);
 	}
@@ -66,6 +81,8 @@ class Disk {
 			try {
 				Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
 				return;
+			} catch (AtomicMoveNotSupportedException e) { // another disk, and that doesn't change
+				throw e;
 			} catch (IOException e) {
 				if (i == TRIES) {
 					throw e;
