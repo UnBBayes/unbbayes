@@ -100,6 +100,16 @@ describe('while only the owner may edit (#3888)', () => {
     expect(ops(), 'not sent twice').toHaveLength(1);
   });
 
+  it('sends an edit once when editing is off and on again before its answer', () => {
+    ready();
+    move(110);
+    switched(true);
+    switched(false);
+    expect(ops()).toHaveLength(1);
+    accept();
+    expect([at(), store.pending.length, store.dropped.length]).toEqual([110, 0, 0]);
+  });
+
   it('sends a move with the keys that was still waiting, which the server refuses', () => {
     ready();
     store.nudge('move_node', { name: 'Rain', x: 105, y: 80 });
@@ -118,6 +128,23 @@ describe('while only the owner may edit (#3888)', () => {
     ready({ shared: WATCHES, onlyOwnerEdits: true });
     expect(ops()).toEqual([]);
     expect(refused()).toEqual([[110, true]]);
+    expect(at()).toBe(100);
+  });
+
+  it('keeps the older steps when an edit made without a connection is refused at the return', () => {
+    ready();
+    move(110);
+    accept();
+    socket.onclose?.({ code: 1006 });
+    move(120);
+    store.reconnect();
+    push({ type: 'state', ...garden, version, nodes: [node('Rain', 110), node('Sun', 200)] });
+    ready({ shared: WATCHES, onlyOwnerEdits: true });
+    expect(refused()).toEqual([[120, true]]);
+    switched(false);
+    expect(store.history).toMatchObject({ undo: 1, undoReady: true });
+    expect(store.undo()).toBeNull();
+    accept();
     expect(at()).toBe(100);
   });
 
@@ -165,6 +192,22 @@ describe('while only the owner may edit (#3888)', () => {
       ops().slice().forEach((op) => refuse(op));
       expect(store.dropped).toEqual([]);
       expect([at(), at('Sun')]).toEqual([100, 200]);
+      switched(false);
+      tell();
+      expect(ops().slice(2).map((o) => o.args.x)).toEqual([110, 210]);
+    });
+
+    it('go back to waiting when the connection drops while they are made, and only the owner may edit at the return', () => {
+      open({ shared: EDITOR });
+      expect(ops()).toHaveLength(2);
+      socket.onclose?.({ code: 1006 });
+      store.reconnect();
+      push({ type: 'state', ...garden });
+      ready({ shared: WATCHES, onlyOwnerEdits: true, logged: true });
+      tell();
+      expect(store.dropped).toEqual([]);
+      expect([at(), at('Sun')], 'not shown as made').toEqual([100, 200]);
+      expect(keptIn('bruno', 'n1')).toHaveLength(2);
       switched(false);
       tell();
       expect(ops().slice(2).map((o) => o.args.x)).toEqual([110, 210]);
