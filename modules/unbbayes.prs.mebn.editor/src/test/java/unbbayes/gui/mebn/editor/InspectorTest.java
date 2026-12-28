@@ -434,12 +434,14 @@ public class InspectorTest {
 	@Test
 	public void aNumberIsShownAndNotOfferedStates() throws Exception {
 		danger.removeAllPossibleValues();
+		danger.setTableFunction("");
 		danger.setNumber(new NodeNumber(NumericType.parse("Real[-50..150]").withUnit("\u00b0C")));
 		select(mfrag);
 		select(danger);
 		on(() -> {
 			assertEquals(Arrays.asList("Number: Real[-50..150], \u00b0C"), texts("statesNumber"));
 			assertTrue(all("statesNone").isEmpty());
+			assertEquals("a number has no states", Arrays.asList("No script yet."), texts("tableFacts"));
 			editor.getCanvas().resetGraph();
 			assertEquals("Number: Real[-50..150], \u00b0C", ((MFragNodeShape) editor.getCanvas().getNodeUShape(danger)).getDetail());
 		});

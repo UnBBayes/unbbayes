@@ -1,0 +1,125 @@
+net
+{
+     UnBBayes_gallery_title = "Native Fish V1";
+     UnBBayes_gallery_model_by = "Bayesian Intelligence";
+     UnBBayes_gallery_copyright = "no copyright line on the model's page or in the file";
+     UnBBayes_gallery_source = "https://bnma.co/bn/107";
+     UnBBayes_gallery_licence = "CC BY, version 3.0 according to the upload form of the site, read on 2026-12-28; the model's page names no version: https://creativecommons.org/licenses/by/3.0/";
+     UnBBayes_gallery_changes = "Converted from Netica's format to Hugin's .net format by UnBBayes. The nodes have new places, and Netica's colours, fonts and node sets are left out. The comments of 2 nodes are left out. The numbers of cases behind the tables are left out.";
+     UnBBayes_gallery_warranty = "The authors and UnBBayes give no warranty for this model.";
+     UnBBayes_gallery_endorsement = "The authors have not checked this copy and do not endorse UnBBayes.";
+     node_size = (0 0);
+     name = "NF_V1";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Rainfall
+{
+     label = "Annual Rainfall";
+     position = (330 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Below_average" "Average" "Above_average");
+}
+
+node Drought
+{
+     label = "Drought Conditions";
+     position = (40 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node TreeCond
+{
+     label = "Tree Condition";
+     position = (330 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Good" "Damaged" "Dead");
+}
+
+node PesticideUse
+{
+     label = "Pesticide Use";
+     position = (620 40);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("High" "Low");
+}
+
+node PesticideInRiver
+{
+     label = "Pesticide in river";
+     position = (620 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("High" "Low");
+}
+
+node RiverFlow
+{
+     label = "River Flow";
+     position = (40 214);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Good" "Poor");
+}
+
+node FishAbundance
+{
+     label = "Native Fish Abundance";
+     position = (330 388);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("High" "Medium" "Low");
+}
+
+potential (Rainfall)
+{
+ data = ( 0.1 0.7 0.2 );
+}
+
+potential (Drought)
+{
+ data = ( 0.25 0.75 );
+}
+
+potential (TreeCond | Drought Rainfall)
+{
+ data = ((( 0.2 0.6 0.2 )
+( 0.25 0.6 0.15 )
+( 0.3 0.6 0.1 ))
+(( 0.7 0.25 0.05 )
+( 0.8 0.18 0.02 )
+( 0.9 0.09 0.01 )));
+}
+
+potential (PesticideUse)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (PesticideInRiver | PesticideUse Rainfall)
+{
+ data = ((( 0.3 0.7 )
+( 0.6 0.4 )
+( 0.8 0.2 ))
+(( 0.1 0.9 )
+( 0.2 0.8 )
+( 0.3 0.7 )));
+}
+
+potential (RiverFlow | Drought Rainfall)
+{
+ data = ((( 0.05 0.95 )
+( 0.15 0.85 )
+( 0.8 0.2 ))
+(( 0.4 0.6 )
+( 0.6 0.4 )
+( 0.99 0.01 )));
+}
+
+potential (FishAbundance | PesticideInRiver RiverFlow)
+{
+ data = ((( 0.2 0.4 0.4 )
+( 0.01 0.1 0.89 ))
+(( 0.8 0.15 0.05 )
+( 0.05 0.15 0.8 )));
+}
+

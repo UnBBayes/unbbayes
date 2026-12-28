@@ -1,0 +1,109 @@
+# https://bnma.co/bn/113, calculated by tools/gallery/netica_answers.py from the file with SHA-256 d34404a1773c6993bc1fc0a8f22728c421211596b4a165a6f86af264dd1de61f
+Q
+P	Wind_Direction	0.5	0.5
+P	Swell_Size	0.139068986	0.69858233	0.162348684
+P	Wave_Quality	0.0811743419	0.430465507	0.488360151
+P	Wind_Forecast1	0.5	0.5
+P	Wind_Forecast2	0.5	0.5
+P	Swell_Forecast1	0.187419682	0.51700185	0.295578469
+P	Swell_Forecast2	0.135663009	0.364928363	0.499408628
+U	GoSurfiing	-59.9138865	-7.53848775
+Q	Wind_Forecast1=0
+P	Wind_Direction	0.8	0.2
+P	Swell_Size	0.139068986	0.69858233	0.162348684
+P	Wave_Quality	0.129878947	0.591335601	0.278785452
+P	Wind_Forecast1	1	0
+P	Wind_Forecast2	0.62	0.38
+P	Swell_Forecast1	0.187419682	0.51700185	0.295578469
+P	Swell_Forecast2	0.135663009	0.364928363	0.499408628
+U	GoSurfiing	-0.214520979	-16.1133962
+Q	Swell_Forecast2=1	Swell_Size=1
+P	Wind_Direction	0.5	0.5
+P	Swell_Size	0	1	0
+P	Wave_Quality	0	0.5	0.5
+P	Wind_Forecast1	0.5	0.5
+P	Wind_Forecast2	0.5	0.5
+P	Swell_Forecast1	0.1607922	0.6365594	0.2026484
+P	Swell_Forecast2	0	1	0
+U	GoSurfiing	-75	0
+Q	Wind_Forecast2=1	Swell_Size=1	Wind_Direction=0
+P	Wind_Direction	1	0
+P	Swell_Size	0	1	0
+P	Wave_Quality	0	1	0
+P	Wind_Forecast1	0.8	0.2
+P	Wind_Forecast2	0	1
+P	Swell_Forecast1	0.1607922	0.6365594	0.2026484
+P	Swell_Forecast2	0.1367667	0.4060658	0.4571675
+U	GoSurfiing	50	-10
+Q	Wind_Direction=1
+P	Wind_Direction	0	1
+P	Swell_Size	0.139068986	0.69858233	0.162348684
+P	Wave_Quality	0	0.162348684	0.837651316
+P	Wind_Forecast1	0.2	0.8
+P	Wind_Forecast2	0.3	0.7
+P	Swell_Forecast1	0.187419682	0.51700185	0.295578469
+P	Swell_Forecast2	0.135663009	0.364928363	0.499408628
+U	GoSurfiing	-159.412829	6.75302632
+Q	Wind_Direction=0	Swell_Forecast2=0
+P	Wind_Direction	1	0
+P	Swell_Size	0.281821672	0.704265668	0.0139126599
+P	Wave_Quality	0.0139126599	0.704265668	0.281821672
+P	Wind_Forecast1	0.8	0.2
+P	Wind_Forecast2	0.7	0.3
+P	Swell_Forecast1	0.265020262	0.575856841	0.159122898
+P	Swell_Forecast2	1	0	0
+U	GoSurfiing	-18.368519	-5.61570595
+Q	Swell_Size=2	Wave_Quality=1	Wind_Forecast2=0
+P	Wind_Direction	0	1
+P	Swell_Size	0	0	1
+P	Wave_Quality	0	1	0
+P	Wind_Forecast1	0.2	0.8
+P	Wind_Forecast2	1	0
+P	Swell_Forecast1	0.00125501398	0.0602723992	0.938472587
+P	Swell_Forecast2	0.0116257999	0.0796402092	0.908733991
+U	GoSurfiing	50	-10
+Q	Wind_Forecast2=0
+P	Wind_Direction	0.7	0.3
+P	Swell_Size	0.139068986	0.69858233	0.162348684
+P	Wave_Quality	0.113644079	0.537712236	0.348643685
+P	Wind_Forecast1	0.62	0.38
+P	Wind_Forecast2	1	0
+P	Swell_Forecast1	0.187419682	0.51700185	0.295578469
+P	Swell_Forecast2	0.135663009	0.364928363	0.499408628
+U	GoSurfiing	-20.1143095	-13.2550934
+Q	Swell_Forecast2=2	Wind_Forecast1=1
+P	Wind_Direction	0.2	0.8
+P	Swell_Size	0.065092434	0.639494633	0.295412933
+P	Wave_Quality	0.0590825865	0.364229273	0.576688141
+P	Wind_Forecast1	0	1
+P	Wind_Forecast2	0.38	0.62
+P	Swell_Forecast1	0.138249096	0.454148126	0.407602777
+P	Swell_Forecast2	0	0	1
+U	GoSurfiing	-85.3096472	-3.78366997
+Q	Wind_Forecast1=1	Swell_Forecast2=0	Wave_Quality=0
+P	Wind_Direction	1	0
+P	Swell_Size	0	0	1
+P	Wave_Quality	1	0	0
+P	Wind_Forecast1	0	1
+P	Wind_Forecast2	0.7	0.3
+P	Swell_Forecast1	0.00125501398	0.0602723992	0.938472587
+P	Swell_Forecast2	1	0	0
+U	GoSurfiing	200	-100
+Q	Wave_Quality=2	Wind_Direction=0
+P	Wind_Direction	1	0
+P	Swell_Size	1	0	0
+P	Wave_Quality	0	0	1
+P	Wind_Forecast1	0.8	0.2
+P	Wind_Forecast2	0.7	0.3
+P	Swell_Forecast1	0.538504984	0.449615387	0.0118796296
+P	Swell_Forecast2	0.2749195	0.491328	0.2337525
+U	GoSurfiing	-200	10
+Q	Wind_Forecast1=0	Wind_Direction=1	Wind_Forecast2=0
+P	Wind_Direction	0	1
+P	Swell_Size	0.139068986	0.69858233	0.162348684
+P	Wave_Quality	0	0.162348684	0.837651316
+P	Wind_Forecast1	1	0
+P	Wind_Forecast2	1	0
+P	Swell_Forecast1	0.187419682	0.51700185	0.295578469
+P	Swell_Forecast2	0.135663009	0.364928363	0.499408628
+U	GoSurfiing	-159.412829	6.75302632
