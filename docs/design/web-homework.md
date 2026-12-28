@@ -44,12 +44,15 @@ flowchart LR
 
 - **What is given is the network as it is now,** without its evidence, like every copy. It is kept with the homework. Later changes to the network, or deleting it, change nothing for the students. So everybody starts from the same network, also somebody who starts a week later.
 - **The students' age** stands in the first paragraph: *Your students must be at least 16.* A teacher with younger students can't use homework, but can still share a network with a link.
-- **Title** starts as the network's name, up to 80 characters. **What to do** may stay empty, up to 1,000 characters, shown as plain text: an address in it isn't a link.
+- **Title** starts as the network's name, up to 80 characters. **What to do** may stay empty, up to 1,000 characters, shown as plain text: an address in it isn't a link. A copy has no field for a written answer. A teacher who wants one says where it goes, for example into the description of a node.
 - **The teacher's name** starts as the display name. It is what students read, also those without an account, so the teacher sees and can change it here. This is the one place where a name of an owner is shown to people without an account.
-- **Ends** starts at two weeks from today and can be at most 50 days after the day the homework was given, also when it is changed later. Later days can't be picked. A browser keeps its access for 90 days after its last use, and 50 days, 30 days for the list and 7 days for *Restore* are 87. So nobody who comes back after the end finds the copy gone. The homework ends at the end of that day in the teacher's time zone.
+- **Due** is the last day. The line below it says what happens then: nobody can start any more, and the teacher sees the copies for 30 more days. It starts at two weeks from today and can be at most 50 days after the day the homework was given, also when it is changed later. Later days can't be picked. A browser keeps its access for 90 days after its last use, and 50 days, 30 days for the list and 7 days for *Restore* are 87. So nobody who comes back after the end finds the copy gone. The homework ends at the end of that day in the teacher's time zone.
 - **After _Make the link_** the dialog shows the link with *Copy*, and *See the copies*. The link can be copied again from the list. A share link can't, because it opens a network; this one only lets somebody start. The code stands after the `#`, as in share links, so that it isn't in the server's logs.
 - **At most 40 nodes and 1,000,000 cells.** A copy without an account can have 50 nodes, so there is room for 10 more. The menu entry stays visible, and the dialog says why it can't go on.
 - **Who can give it:** the owner, signed in. A guest gets the sign-in dialog. For everybody else the entry is off, with the reason of *Share*. A gallery model is given by opening a copy first; the copy keeps its source and licence, and so do the students' copies.
+- **How it differs from a copy link** ([#1339](https://github.com/UnBBayes/unbbayes/issues/1339)): both give a copy to each person. After a copy link nobody else sees the copy; after homework the teacher does, and the student knows it. The trial of [#1303](https://github.com/UnBBayes/unbbayes/issues/1303) tries copies without a tie; what a class does there helps with the words here.
+- **From watching to the own copy.** Often the teacher first shows the network with class mode. If class mode is on, the dialog has one more tick after _Make the link_: *Offer it to everybody who looks at this network*. It is set beforehand, and can be changed from the list.
+  Whoever looks at the network then has the strip *Prof. Lima gives this network as homework, due 29 Jan 2027.* with **Start the homework**, which opens the page of section 3. The chip *View only* says *To try evidence, start the homework* in place of *open a copy*, and that the teacher doesn't see a copy they open themselves. When the homework ends, both are as before.
 - **In _Share_** a line under the paragraph at the top leads here: *Should everybody work in a copy of their own?* with *Give as homework…*
 
 ## 3. Start, and work in the copy
@@ -57,10 +60,12 @@ flowchart LR
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/light/02-start.png#only-light)
 ![The page of the link: from whom and until when, the task, what the teacher sees, the field for the name, and Start](../assets/design/web-homework/dark/02-start.png#only-dark)
 
-- **What the teacher sees stands above the name field,** in normal text and not as a hint: the name, the copy while it is worked on, and the time of the last change.
+- **_Before you start_ is a box between the task and the name field.** It has three lines, each with a picture and its main words in bold: what the teacher sees, what classmates see, and where the copy is. The date is bold under the title. In a first look at the earlier picture (by AI agents who knew nothing about it), *Start* came first, and what stood in grey below it was missed. Nothing stands below *Start* any more.
+- **Whoever still doesn't read it** finds both again in the copy: the strip says that the teacher can see the work at any time, and after *I'm done* the strip offers *Take this copy off this browser…* to somebody without an account.
 - **The name** has 1 to 40 characters and is needed. The page asks for a first name or a nickname, never for a full name or an e-mail address. Two students may type the same name; the list then adds the time each one started.
 - **Without an account** the copy is in this browser only. The page says so before the start, also that the next person at a shared computer can open it.
 - **With an account** the copy is under *My networks* on every computer. The teacher still sees only the typed name. Somebody who started without an account and signs in later keeps the copy by the step that exists today (*Keep*), and it stays in the teacher's list.
+  The window *Keep* says today that networks nobody keeps are deleted 7 days after their last edit. For a homework copy its row says *This copy is homework. If you don't keep it, it is deleted on 28 Feb 2027.*
   At a shared computer that window could take somebody else's copy. So for homework copies it shows the typed name beside the network's name, and only the copy that is open has its tick set.
 - **Homework is for people of 16 and older,** the same age as accounts (D7, section 14). The page says so in normal text above the name field, and the teacher's dialog says it before the link is made. There is no box to tick, and nobody is asked for a date of birth: the server couldn't check either.
 - **Opening the link makes nothing.** The copy is made by *Start*.
@@ -81,12 +86,16 @@ flowchart LR
 ![The copy of a student: the strip that names the teacher and the end, with I am done; the task in a panel at the right](../assets/design/web-homework/dark/03-copy.png#only-dark)
 
 - **A chip beside the network's name says *Prof. Lima sees this*,** as long as it is true: also after *I'm done*, after the end, and when another strip has the place below the bar. On a phone it is an eye, with the same words for a screen reader. A click opens a note beside it:
-  *Prof. Lima sees this copy while you work on it, and when you last changed it.* with **What to do** and **I'm done…** So both can always be reached.
+  *Prof. Lima sees this copy while you work on it, and when you last changed it.* with **What to do** and **I'm done…** So both can always be reached. After the end it has **Change my answer…** in place of *I'm done…*
 - **The strip has no ✕.** It comes after *the access has ended* in the order of [one strip at a time](web-sign-in-ux.md#3-guests-the-banner) and before the guest strip. On a homework copy the guest strip isn't needed until the end.
-- **What to do** is a panel at the right that is open at the start. On a phone it is a button in the strip and opens as a sheet.
+- **What to do** is a panel at the right that is open at the start. Below the task it says that changes are saved by themselves, and that *I'm done* only tells the teacher. On a phone it is a button in the strip and opens as a sheet.
+  **The place at the right** belongs to the analyses while they are open, then to the selected node, as today. *What to do* is there when neither needs it: so a click on the canvas brings the task back while a student fills in a table. While it is hidden or closed, the strip has the button **What to do** on a computer too.
 - **A homework copy doesn't count towards a guest's 3 networks,** and isn't deleted 7 days after the last edit while the homework runs. The browser's access to it lasts as long as the copy, also for somebody who comes back only after the end. For somebody with an account it counts towards the 200 networks an account can have.
 - **Everything else is the editor as it is:** evidence, analyses, export, undo. The student can share the copy like any network of their own, with an account.
 - **Offline or a lost connection:** as in every network today. The teacher sees what has reached the server.
+- **A file can't be handed in.** Somebody who works in the desktop program opens the file on the web, but that is a network of their own, without the tie. The homework copy is the place to work.
+- **⌘K** has the same commands as the menus: *What to do* and *I'm done…* for the student, *Give as homework…* and *All copies* for the teacher.
+- **The Assistant** isn't in the web editor. When it comes, its own design says whether it helps in a homework copy.
 
 **Taking the copy off a shared computer.** For somebody without an account, `File` has *Take this copy off this browser…* It asks first. After it nobody can open the copy in this browser, the student included; the teacher sees it until the list is deleted.
 
@@ -97,21 +106,24 @@ flowchart LR
 
 - **It doesn't lock the copy.** A mistake that is found one minute later can be corrected without asking anybody. The teacher sees *Done 27 Jan, 14:20, changed since*.
 - **It can be taken back:** *Change…* in the strip opens the same question, and *Not done yet* takes it back.
-- **A name inside the network isn't hidden.** A student may have typed it into the name of a node or a state. Descriptions aren't sent to classmates. The question says so: *Without your name, the class can still read what you typed into the network.*
+- **A name inside the network isn't hidden.** A student may have typed it into the name of a node or a state. Descriptions aren't sent to classmates. The choice *Yes, without my name* says so below it: *The class can still read a name that you typed into the network.*
 - **The question about showing has no choice made beforehand.** *I'm done* works without an answer; the teacher then reads that the student hasn't said yet.
+- **The answer can be changed as long as the list exists,** also after the end: *Change…* in the strip, and then *Change my answer…* in the note of the chip. After the end the window has only the question about showing.
 - **Before _I'm done_ the teacher sees the copy too.** The start page says so. A list that hides unfinished work would hide exactly the students who need help.
 - **After the end** the button is gone, and the copy can still be changed. The list says *changed since* also for a change after the end.
 
 ## 5. The list of copies
 
-![The list for the teacher: name, state, last change and nodes of each copy, with Look; above it Copy the link, filters, Hide names and a search field](../assets/design/web-homework/light/05-list.png#only-light)
-![The list for the teacher: name, state, last change and nodes of each copy, with Look; above it Copy the link, filters, Hide names and a search field](../assets/design/web-homework/dark/05-list.png#only-dark)
+![The list for the teacher: name, state, last change and nodes of each copy in three groups: not changed yet, working, done; above it the link for students, filters, Hide names and a search field](../assets/design/web-homework/light/05-list.png#only-light)
+![The list for the teacher: name, state, last change and nodes of each copy in three groups: not changed yet, working, done; above it the link for students, filters, Hide names and a search field](../assets/design/web-homework/dark/05-list.png#only-dark)
 
 - **Where:** the tab *Homework* on the start page, only for somebody who has given one. Each row there is one homework with its numbers, and opens this list.
-- **Sorted by name.** A click on a heading sorts by it. The list updates by itself while it is open, without moving rows under the pointer: a new row or order waits until the pointer has left the table.
-- **_Hide names_** shows *Student 1, Student 2…* here and above a copy, for when the teacher's screen is on the wall. It stays on in this browser until it is switched off. The numbers follow the order of starting, not of the names.
+- **In three groups, with those first who may need help:** *Not changed yet*, *Working* with the longest without a change first, and *Done*. Each heading has its number, the first one a mark at the edge. A change after *I'm done* is a chip of its own, *changed since*. From two days on, the last change also says how long ago it was.
+  The program can't know who needs help. It shows who hasn't begun and who has stopped.
+- **A click on a heading of a column sorts by it,** then without groups; a second click turns the order round, a third brings the groups back. The list updates by itself while it is open, without moving rows under the pointer: a new row or order waits until the pointer has left the table.
+- **_Hide names on this screen_** shows *Student 1, Student 2…* here and above a copy, for when the teacher's screen is on the wall. It stays on in this browser until it is switched off. The numbers follow the order of starting, not of the names.
 - **The list shows who started, not who is missing.** It says so below the table: UnBBayes doesn't have the class list, and a typed name proves nothing. It isn't a tool for marks.
-- **Menu ⋯:** *Change the text or the end…*, *End the homework…*, *Delete this list…*, which doesn't wait for the 30 days. In a row's menu: *Take off this list…*, for somebody who started twice or doesn't belong to the class.
+- **Menu ⋯:** *Change the text or the end…*, *End the homework…*, *Delete this list…*, which doesn't wait for the 30 days. Each row has its own **⋯** beside *See the copy*, also on a phone, with *Take off this list…*, for somebody who started twice or doesn't belong to the class.
 - **While the homework runs, a copy that was never changed is deleted at once** when it is taken off, and its place is free again. *Never changed* means no edit and no evidence; the server checks it in the moment of the click. Nothing is lost, so there is no *Restore*, and its student can start again from the link.
   With an account too, because it is still the network that was given. After the end nobody can start again, so then such a copy keeps its date like the others, and *Delete the copies nobody has changed…* isn't in the menu.
 - **When somebody fills the list on purpose:** *Delete the copies nobody has changed…* in the menu ⋯ frees all those places in one step. If changed copies fill it, the teacher ends the homework and gives the network again, with a new link. When all places are taken, a line above the table says so.
@@ -119,13 +131,15 @@ flowchart LR
 
 ## 6. Look at a copy
 
-![A copy as the teacher sees it: the name of the student, 3 of 38 with arrows, View only, and the strip while the class sees it](../assets/design/web-homework/light/06-look.png#only-light)
-![A copy as the teacher sees it: the name of the student, 3 of 38 with arrows, View only, and the strip while the class sees it](../assets/design/web-homework/dark/06-look.png#only-dark)
+![A copy as the teacher sees it: the name of the student, 3 of 9 with arrows, View only, and the strip while the class sees it](../assets/design/web-homework/light/06-look.png#only-light)
+![A copy as the teacher sees it: the name of the student, 3 of 9 with arrows, View only, and the strip while the class sees it](../assets/design/web-homework/dark/06-look.png#only-dark)
 
 - **The strip has _Show to the class_** when the student has said yes: *Carla allows you to show this copy, without the name.* The other lines are in [section 7](#7-show-a-copy-to-the-class).
 - **Only for looking,** live, with the student's evidence. It is the view that exists for people who may only look, so also the analyses that change nothing. **There is no *Open a copy* and no export,** and the server refuses both. A copy of the teacher's own would stay when the student deletes the work, and could be shown although
   the student said *No*. The line in the panel *Evidence* is *You can look at this copy, not change it.*
-- **`‹ 3 of 38 ›`** goes through the list as it is filtered and sorted. *All copies* goes back to it.
+- **What can't be used isn't there:** no tools for drawing, no *Undo*, *Arrange*, *Clear evidence*, *Export* or *Share*. Today a network that is only for looking shows them in grey. The same holds for classmates in section 7.
+- **Nodes can't be copied and the copy can't be printed.** Today ⌘C and *Print* work for everybody who may look. Here ⌘C on nodes puts nothing on the clipboard and says *Nodes of this copy can't be copied.*, and *Print* isn't in the menu. This is a rule of the page, not of the server: what a browser shows can always be kept, see section 7.
+- **`‹ 3 of 9 ›`** goes through the list as it is filtered and sorted. *All copies* goes back to it. **It never changes what the class sees:** the strip says so on the copy that is shown, and on every other one it says *The class sees Carla's copy, not this one.* with *Stop showing*. While a copy is shown without the name, the chip with the name adds *only you see this name*.
 - **Why the teacher can't change it:** the work stays the student's, and nobody has to ask who changed what. To explain something, the teacher uses a network of their own with class mode.
 - **If the teacher should have the work,** the student sends the file from *Export…* or, with an account, shares the copy. Then the student has given it, and the rules of *Share* hold.
 - **Earlier versions** aren't shown to the teacher: only people who may edit can read them ([#3885](https://github.com/UnBBayes/unbbayes/issues/3885)).
@@ -137,14 +151,16 @@ flowchart LR
 
 1. *Show to the class* is there when the student has said yes. Otherwise the strip says why not, and *Ask Carla* puts the question into Carla's copy. Asking works once a day for each copy, and not after a *No*.
 2. Everybody who has started this homework gets a strip in their own copy with *Look*. Nobody's screen changes by itself.
-3. They see the copy live, in the same tab, only for looking. A student who hasn't finished finds *I'm done…* in the note of the chip, because this strip takes the place of the other one. *Back to my copy*, *Stop showing* or the end of the homework ends it.
+3. They see the copy live, in the same tab, only for looking. A student who hasn't finished finds *I'm done…* in the note of the chip, because this strip takes the place of the other one. *Back to my copy* or *Stop showing* ends it, and so does deleting the list.
 4. The student whose copy it is reads all the time that it is shown, with *Stop it*, which counts at once. So does changing the answer to *No*.
 
 The rules for it:
 
+- **Also after the end, as long as the list exists.** Talking about the work comes mostly then. *Ask Carla* and the student's answer work as before.
 - **One copy at a time** for each homework.
 - **Without the name** nobody else gets it, also not in what the server sends (section 10). The teacher sees it as always.
-- **Classmates can't copy or export it,** because the student agreed to showing and not to giving it away. The server refuses it too. That is a promise about UnBBayes, not about every browser: to draw the network, the browser has to receive it, so somebody with technical knowledge can save what was sent.
+- **It is live:** the strip says so, because the student may still be working in it.
+- **Classmates can't copy, export or print it,** as in section 6, because the student agreed to showing and not to giving it away. The server refuses it too. That is a promise about UnBBayes, not about every browser: to draw the network, the browser has to receive it, so somebody with technical knowledge can save what was sent.
   UnBBayes can't prevent that, and no photo of the screen either. The same is true for the teacher.
 - **A teacher who shows the own screen on the wall** shows whatever is on it. No program can ask the student then. The tutorial says: ask first, and use *Hide names*.
 
@@ -159,7 +175,11 @@ All lines above the canvas, for each person:
 |---|---|---|
 | ![The start page on a phone](../assets/design/web-homework/light/08-phone-start.png#only-light)![The start page on a phone](../assets/design/web-homework/dark/08-phone-start.png#only-dark) | ![The copy on a phone, with What to do and I am done in the strip](../assets/design/web-homework/light/09-phone-copy.png#only-light)![The copy on a phone, with What to do and I am done in the strip](../assets/design/web-homework/dark/09-phone-copy.png#only-dark) | ![The list on a phone, one block for each copy](../assets/design/web-homework/light/10-phone-list.png#only-light)![The list on a phone, one block for each copy](../assets/design/web-homework/dark/10-phone-list.png#only-dark) |
 
-Dialogs are full sheets, as elsewhere. In the list the number of nodes is left out. Above a copy, the arrows stay in the bar and *All copies* goes into the menu ⋯.
+| The teacher looks at a copy |
+|---|
+| ![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/light/12-phone-look.png#only-light)![A copy on the teacher's phone: the name and the arrows in the bar, Show to the class in the strip](../assets/design/web-homework/dark/12-phone-look.png#only-dark) |
+
+Dialogs are full sheets, as elsewhere, also *Give as homework…* In the list the number of nodes and the time of the last change are left out, and the last change has its label. Above a copy, the arrows stay in the bar with *3/9*, which a screen reader reads as *3 of 9*. The name of the student takes the place of the chip *View only*, and *All copies* goes into the menu ⋯. With a tap on the name, the note says both: *You can look at this copy, not change it.*, and while it is shown without the name, *only you see this name*.
 
 ## 9. How long things stay
 
@@ -189,7 +209,7 @@ The server decides this in the one place that decides it today (`Authorizer`). T
 | | Own copy | Another student's copy | The list and the names |
 |---|---|---|---|
 | Student | Everything | Nothing, unless its student shares it. Look, while it is shown | Nothing |
-| Teacher | — | Look and use the analyses, until the list is deleted. No copy, no export, no earlier versions | Everything |
+| Teacher | — | Look and use the analyses, until the list is deleted. No copy, no export, no print, no earlier versions | Everything |
 | Somebody with the link who hasn't started | — | Nothing, also while one is shown | Nothing |
 | Anybody else | — | Nothing | Nothing |
 
@@ -248,6 +268,7 @@ The privacy notice has to say, in words that Rommel approves:
 
 **Homework is off until the operator turns it on:** `unbbayes.web.homework.enabled`, by default `false`, because part 1 is built before these words are approved. The public copy turns it on only together with the words that Rommel approved.
 
+- **A server without sign-in** has no homework either, because the teacher needs an account.
 - **While it is off,** nothing of it can be seen or answered: no *Give as homework…*, no line in *Share*, no tab, and `/h` shows *This link doesn't work*. The server answers as for something that doesn't exist.
 - **If it is turned off again** while homework runs, students can still open and export their copies, the teacher sees nothing any more, and everything is still deleted on its date.
 
@@ -279,17 +300,17 @@ Also not in the first version: comments on a copy, marks, a class list, giving t
 ## 15. Accessibility
 
 - The strips and dialogs follow the rules of the [sign-in screens](web-sign-in-ux.md#accessibility). A strip that appears while somebody works (*is showing your work*, *would like to show*) is `role="status"`.
-- *Done* is a word with a check mark, never only a colour. The table has real headings; on a phone each block is read as name, state, time and *Look at Carla's copy*.
+- *Done* is a word with a check mark, never only a colour. The table has real headings; on a phone each block is read as name, state, last change and *See Carla's copy*. The groups are headings of rows.
 - The arrows have names (*Previous copy*, *Next copy* · *Cópia anterior*, *Próxima cópia*) and work with the keyboard. After a step the focus stays on the arrow, and the new name is read out.
-- On the start page the focus begins at the heading, so that a screen reader reads what the teacher sees before the field. Enter in the field starts.
+- On the start page the focus begins at the heading, so that a screen reader reads *Before you start*, which is a heading too, before the field. Enter in the field starts.
 
 ## 16. Plan
 
 | Part | Builds | Done when |
 |---|---|---|
 | 0 | Measure copies on a local server, never on the public copy; the share for homework | The Uber TL has seen the results before part 1 starts. `docs/developer/web-limits.md` has the limits and how they were measured |
-| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock, also a copy that was never changed before and after the end, and a tab with changes that the server doesn't know. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export and no copy |
-| 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions |
+| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock, also a copy that was never changed before and after the end, and a tab with changes that the server doesn't know. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export, no copy, no nodes by ⌘C and no print. The test in a real browser goes through giving, starting, *I'm done* and looking at 375 px too. Class mode leads into the homework |
+| 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions; another one tries ⌘C and *Print*. 39 classmates open one copy at the same time. Showing, asking and changing the answer work after the end |
 | 3 | The tutorial in English and Portuguese ([#3611](https://github.com/UnBBayes/unbbayes/issues/3611) or its own), the privacy notice and the terms | The five steps work as written, by somebody who didn't build them. The sentence about the age is checked against the official rules, and Rommel has approved the words |
 
 Parts 1 and 2 have pictures of every screen here, light and dark, English and Portuguese, at 1280 and 375 px. Part 1 can be used without part 2: its question then doesn't have the part about showing.
@@ -303,15 +324,19 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Give as homework… | Dar como tarefa… |
 | Should everybody work in a copy of their own? | Cada pessoa deve trabalhar na própria cópia? |
 | Give "{network}" as homework | Dar "{rede}" como tarefa |
-| Everybody who starts from the link gets a copy of their own, and you see all copies. If you change your network later, theirs stay as they are. | Quem começar pelo link recebe uma cópia própria, e você vê todas as cópias. Se você mudar sua rede depois, as deles ficam como estão. |
+| Everybody who starts from the link gets a copy of their own. You see all copies on your start page, under Homework. If you change your network later, theirs stay as they are. | Quem começar pelo link recebe uma cópia própria. Você vê todas as cópias na sua página inicial, em Tarefas. Se você mudar sua rede depois, as deles ficam como estão. |
 | Your students must be at least 16. | Seus alunos precisam ter pelo menos 16 anos. |
 | Title | Título |
 | What to do | O que fazer |
+| Your changes are saved by themselves. "I'm done" only tells {teacher} that you've finished. | Suas alterações são salvas automaticamente. "Terminei" só avisa {professor} que você acabou. |
+| Change my answer… | Mudar minha resposta… |
 | Your name, as your students know you | Seu nome, como seus alunos conhecem você |
-| Ends | Termina em |
+| Due | Prazo |
+| Nobody can start after this day. You can see the copies for 30 more days. | Depois desse dia, ninguém mais pode começar. Você pode ver as cópias por mais 30 dias. |
 | Make the link | Criar o link |
 | Send this link to your students. You find it again in the list of copies. | Envie este link aos seus alunos. Você o encontra de novo na lista de cópias. |
 | See the copies | Ver as cópias |
+| Offer it to everybody who looks at this network | Oferecer a quem estiver vendo esta rede |
 | This network has {n} nodes. Homework can have 40 at most, so that everybody can add to it without an account. | Esta rede tem {n} nós. Uma tarefa pode ter no máximo 40, para que todos possam acrescentar nós sem conta. |
 | You have 10 lists of homework, the most you can have. Delete one first. | Você tem 10 listas de tarefas, o máximo possível. Exclua uma delas antes. |
 
@@ -319,12 +344,15 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 
 | English | Português |
 |---|---|
-| Homework from {teacher}, until {date} | Tarefa de {professor}, até {data} |
-| {teacher} sees the name you type here, your copy while you work on it, and when you last changed it. Your classmates see your work only if you allow it. | {professor} vê o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez. Seus colegas só veem seu trabalho se você permitir. |
+| Homework from {teacher} | Tarefa de {professor} |
+| Due {date} | Prazo: {data} |
+| Before you start | Antes de começar |
+| **{teacher} sees** the name you type here, your copy while you work on it, and when you last changed it. | **{professor} vê** o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez. |
+| **Your classmates** see your work only if you allow it. | **Seus colegas** só veem seu trabalho se você permitir. |
 | You must be at least 16 to do homework here. | É preciso ter pelo menos 16 anos para fazer tarefas aqui. |
 | Your first name or a nickname that {teacher} knows | Seu primeiro nome ou um apelido que {professor} conheça |
 | Start | Começar |
-| You don't need an account. Your copy is then only in this browser. On a shared computer, the next person can open it. To go on at another computer, sign in first. | Você não precisa de uma conta. Sua cópia fica então só neste navegador. Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. |
+| **Without an account, your copy is only in this browser.** On a shared computer, the next person can open it. To go on at another computer, sign in first. | **Sem conta, sua cópia fica só neste navegador.** Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. |
 | You're signed in, so you can go on at any computer. {teacher} sees only the name you type here, not your account. | Você entrou na sua conta, então pode continuar em qualquer computador. {professor} vê só o nome que você digitar aqui, não sua conta. |
 | This browser has {student}'s copy. | Este navegador tem a cópia de {aluno}. |
 | Go on as {student} | Continuar como {aluno} |
@@ -340,7 +368,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 
 | English | Português |
 |---|---|
-| Homework for {teacher}, until {date}. {teacher} sees this copy. | Tarefa para {professor}, até {data}. {professor} vê esta cópia. |
+| Homework for {teacher}, due {date}. {teacher} can see your work at any time. | Tarefa para {professor}, prazo: {data}. {professor} pode ver seu trabalho a qualquer momento. |
 | What to do | O que fazer |
 | I'm done… | Terminei… |
 | You said on {date}, {time} that you're done. You can still change your copy. | Você avisou em {data}, {hora} que terminou. Você ainda pode alterar sua cópia. |
@@ -351,6 +379,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | {teacher} sees this | {professor} vê isto |
 | {teacher} sees this copy while you work on it, and when you last changed it. | {professor} vê esta cópia enquanto você trabalha nela e quando você a alterou pela última vez. |
 | Sign in to keep it | Entrar para mantê-la |
+| This copy is homework. If you don't keep it, it is deleted on {date}. | Esta cópia é de uma tarefa. Se você não a mantiver, ela será excluída em {data}. |
 | Take this copy off this browser… | Tirar esta cópia deste navegador… |
 | Take this copy off this browser? | Tirar esta cópia deste navegador? |
 | Nobody can open it here any more, not even you. {teacher} still sees it, until {date}. To keep it, export it first. | Ninguém mais poderá abri-la aqui, nem você. {professor} continua a vê-la, até {data}. Para guardá-la, exporte-a antes. |
@@ -375,8 +404,8 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Yes, without my name | Sim, sem meu nome |
 | Yes, with my name | Sim, com meu nome |
 | No | Não |
-| Without your name, the class can still read what you typed into the network. | Mesmo sem seu nome, a turma pode ler o que você escreveu na rede. |
-| You can change this at any time. | Você pode mudar isto quando quiser. |
+| The class can still read a name that you typed into the network. | A turma ainda pode ler um nome que você digitou na rede. |
+| You can change your answer at any time. | Você pode mudar sua resposta quando quiser. |
 | I'm done | Terminei |
 | Not done yet | Ainda não terminei |
 
@@ -385,9 +414,9 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | English | Português |
 |---|---|
 | Homework ({n}) | Tarefas ({n}) |
-| until {date} · {n} started, {m} done | até {data} · {n} começaram, {m} terminaram |
-| Copy the link | Copiar o link |
-| Hide names | Ocultar nomes |
+| Due {date} · {n} started, {m} done | Prazo: {data} · {n} começaram, {m} terminaram |
+| Copy the link for students | Copiar o link para os alunos |
+| Hide names on this screen | Ocultar nomes nesta tela |
 | All | Todas |
 | Done | Terminadas |
 | Not done | Não terminadas |
@@ -397,11 +426,14 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Last change | Última alteração |
 | Nodes | Nós |
 | Working | Trabalhando |
+| longest without a change first | primeiro quem está há mais tempo sem alterar |
 | Done {date}, {time} | Terminou em {data}, {hora} |
 | Done {date}, {time}, changed since | Terminou em {data}, {hora}, e alterou depois |
+| changed since | alterou depois |
+| {n} days ago | há {n} dias |
 | Not changed yet | Ainda sem alterações |
-| Look | Ver |
-| The list shows who has started. Your students type their names themselves, and UnBBayes doesn't check them. | A lista mostra quem já começou. Os alunos digitam o próprio nome, e o UnBBayes não confere. |
+| See the copy | Ver a cópia |
+| The list shows who has started. Your students type their names themselves, and UnBBayes doesn't check them. You always see a copy as it is now. | A lista mostra quem já começou. Os alunos digitam o próprio nome, e o UnBBayes não confere. Você sempre vê a cópia como está agora. |
 | Nobody has started yet. Send the link to your students. | Ninguém começou ainda. Envie o link aos seus alunos. |
 | {n} copies were deleted by their students. | {n} cópias foram excluídas pelos alunos. |
 | Change the text or the end… | Mudar o texto ou o fim… |
@@ -433,20 +465,26 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | {i} of {n} | {i} de {n} |
 | Show to the class | Mostrar à turma |
 | Stop showing | Parar de mostrar |
-| The class can see this copy now, without a name. | A turma pode ver esta cópia agora, sem nome. |
-| The class can see this copy now, with the name {student}. | A turma pode ver esta cópia agora, com o nome {aluno}. |
+| The class sees this copy now, without the name. Going to another copy doesn't change that. | A turma vê esta cópia agora, sem o nome. Passar para outra cópia não muda isso. |
+| The class sees this copy now, with the name {student}. Going to another copy doesn't change that. | A turma vê esta cópia agora, com o nome {aluno}. Passar para outra cópia não muda isso. |
+| The class sees {student}'s copy, not this one. | A turma vê a cópia de {aluno}, não esta. |
+| {student} · only you see this name | {aluno} · só você vê este nome |
 | {student} allows you to show this copy, without the name. | {aluno} permite que você mostre esta cópia, sem o nome. |
 | {student} allows you to show this copy, with the name. | {aluno} permite que você mostre esta cópia, com o nome. |
 | {student} hasn't said yet whether you may show it. | {aluno} ainda não disse se você pode mostrar. |
 | Ask {student} | Perguntar a {aluno} |
 | Asked. {student} sees the question in the copy. | Pergunta enviada. {aluno} a vê na cópia. |
 | {student} doesn't want it shown. | {aluno} não quer que seja mostrada. |
-| {teacher} is showing the work of a classmate. | {professor} está mostrando o trabalho de um colega da turma. |
-| {teacher} is showing {student}'s work. | {professor} está mostrando o trabalho de {aluno}. |
+| {teacher} is showing the work of a classmate, live. | {professor} está mostrando ao vivo o trabalho de um colega da turma. |
+| {teacher} is showing {student}'s work, live. | {professor} está mostrando ao vivo o trabalho de {aluno}. |
 | Look | Ver |
 | You can look at it, but not change or copy it. | Você pode ver, mas não alterar nem copiar. |
 | Back to my copy | Voltar à minha cópia |
 | {teacher} has stopped showing it. | {professor} parou de mostrar. |
+| {teacher} gives this network as homework, due {date}. | {professor} deu esta rede como tarefa, prazo: {data}. |
+| Start the homework | Começar a tarefa |
+| You can view this network, not change it. To try evidence, start the homework. {teacher} doesn't see a copy that you open yourself. | Você pode ver esta rede, mas não mudá-la. Para testar evidências, comece a tarefa. {professor} não vê uma cópia que você mesmo abrir. |
+| Nodes of this copy can't be copied. | Os nós desta cópia não podem ser copiados. |
 | You can look at this copy, not change it. | Você pode ver esta cópia, não alterá-la. |
 
 The sentence for *People* in section 10: *{teacher} sees this copy until the homework's list is deleted.* · *{professor} vê esta cópia até a lista da tarefa ser excluída.* For *Hide names*: *Student {n}* · *Aluno {n}*.

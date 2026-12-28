@@ -14,7 +14,7 @@ const { chromium } = createRequire((process.env.CLIENT ?? `${W}web/client`) + '/
 const OUT = process.env.OUT ?? `${W}docs/assets/design/web-homework/`, site = process.env.SITE ?? 'http://127.0.0.1:18977', only = process.argv[2] ?? '';
 const words = JSON.parse(readFileSync(new URL('./words.json', import.meta.url))), CSS = readFileSync(new URL('./mock.css', import.meta.url), 'utf8');
 /** The words of a language; a place in braces gets its value, by the name it has in that language. */
-const say = (lang) => (key, v = {}) => words[key][lang === 'pt' ? 1 : 0].replace(/\{([^}]+)\}/g, (m, k) => v[k] ?? m);
+const say = (lang) => (key, v = {}) => words[key][lang === 'pt' ? 1 : 0].replace(/\{([^}]+)\}/g, (m, k) => v[k] ?? m).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 const limits = { networks: 3, nodes: 50, compileCells: 1e6, importBytes: 262144 }, providers = [{ id: 'google', name: 'Google' }, { id: 'github', name: 'GitHub' }];
 const guest = { signedIn: false, providers, guest: { networksUsed: 0, keptDays: 7, limits, signedInLimits: { networks: 200, nodes: 1000, compileCells: 1e7, importBytes: 5242880 } } };
@@ -34,7 +34,7 @@ async function network(name, student) {
   }
   return id;
 }
-const NET = { en: 'Wet grass', pt: 'Grama molhada' }, TASK = { en: 'Add the season as a cause of Cloudy and set its tables. Then observe that the grass is wet: how likely is rain now?', pt: 'Acrescente a estação do ano como causa de Cloudy e preencha as tabelas. Depois observe que a grama está molhada: qual é agora a probabilidade de chuva?' };
+const NET = { en: 'Wet grass', pt: 'Grama molhada' }, TASK = { en: 'Add the season as a cause of Cloudy and set its tables. Then observe that the grass is wet, and see how likely rain is.', pt: 'Acrescente a estação do ano como causa de Cloudy e preencha as tabelas. Depois observe que a grama está molhada e veja qual é a probabilidade de chuva.' };
 const ids = {}; for (const l of ['en', 'pt']) ids[l] = { teacher: await network(NET[l], false), student: await network(NET[l], true) };
 const V = { teacher: 'Prof. Lima', professor: 'Prof. Lima', network: NET.en, rede: NET.pt, date: '29 Jan 2027', data: '29 de jan. de 2027', time: '14:20', hora: '14:20', student: 'Carla', aluno: 'Carla', title: 'Wet grass and the season', 'título': 'A grama molhada e a estação' };
 const at = (en, pt) => ({ ...V, date: en, data: pt });
@@ -42,6 +42,8 @@ const at = (en, pt) => ({ ...V, date: en, data: pt });
 const icon = (d) => `<svg class="ub-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const info = icon('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>');
 const eye = icon('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+const group = icon('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>');
+const screen = icon('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>');
 const btn = (t, primary, extra = '') => `<button type="button" class="ub-button${primary ? ' primary' : ''}" ${extra}>${t}</button>`;
 const x = '<button type="button" class="ub-icon-button">✕</button>';
 const strip = (t, buttons = []) => `<aside class="guest-banner hw-strip">${info}<p>${t}</p>${buttons.map((b) => btn(...b)).join('')}</aside>`;
@@ -71,9 +73,10 @@ async function editor(theme, o) {
     const ed = document.querySelector('.editor'), top = ed.querySelector('.ub-topbar'), title = top.querySelector('.ub-title-button') ?? top.querySelector('.ub-title');
     document.querySelectorAll('.guest-banner:not(.hw-strip), .shared-strip').forEach((e) => e.remove());
     if (strips) top.after(...h(strips));
-    if (hint) { // only for looking: no copy, export or share
+    if (hint) { // only for looking: what can't be used isn't there
       ed.querySelector('.evidence-hint').textContent = hint;
-      [...ed.querySelectorAll('button')].filter((b) => /^(Export|Save evidence)/.test(b.textContent.trim()) || b.matches('.share-open')).forEach((b) => { b.disabled = true; b.style.opacity = 0.45; });
+      const off = (b) => b.disabled || (b.getAttribute('aria-disabled') === 'true' && !b.matches('.evidence-panel button:not(.ub-button), aside button:not(.ub-button)')) || /^(Export|Save evidence)/.test(b.textContent.trim()) || b.matches('.share-open');
+      [...ed.querySelectorAll('.ub-topbar button, .ub-rail button, .evidence-panel button, aside button')].filter(off).forEach((b) => { b.style.display = 'none'; });
     }
     if (chips) { let beside = top.querySelector('.view-only-chip') ?? title; while (beside.parentElement !== top) beside = beside.parentElement; beside.after(...h(chips)); }
     if (bar) { const share = top.querySelector('.share-open'); if (share) share.replaceWith(...h(bar)); else top.append(...h(bar)); }
@@ -96,33 +99,41 @@ async function page(theme, o) {
   await p.evaluate((h) => { document.querySelector('main').outerHTML = h; }, o.main(s.t, s.lang)); return s;
 }
 const task = (l) => `<p class="hw-task">${TASK[l]}</p>`;
-const start = (t, l) => `<main class="hw-page"><p class="hw-hint">${t('start.from', V)}</p><h1>${V[l === 'pt' ? 'título' : 'title']}</h1>${task(l)}<p>${t('start.sees', V)}</p><p>${t('start.age')}</p>${field(t('start.name', V), '<input type="text" value="Carla">')}${btn(t('start.start'), 1)}<p class="hw-hint">${t('start.browser')}</p></main>`;
-const work = (t, l) => `<aside class="node-panel hw-panel"><div class="panel-head"><span class="panel-title">${t('work.what')}</span><span class="ub-spacer"></span>${x}</div><p><b>${V[l === 'pt' ? 'título' : 'title']}</b></p><p>${TASK[l]}</p></aside>`;
-const ask = (t, cls) => dialog(t('done.title', V), `<p>${t('done.still', V)}</p><fieldset><legend>${t('done.show', V)}</legend>${['done.without', 'done.with', 'done.no'].map((k) => `<label><input type="radio" name="show">${t(k)}</label>`).join('')}</fieldset><p class="hw-hint">${t('done.typed')} ${t('done.any')}</p>`, [[t('done.back')], [t('done.go'), 1]], cls);
-const people = [['Ana', 'd', '28 Jan, 18:05', '28 de jan., 18:05', '28 Jan, 18:02', '28 de jan., 18:02', 5], ['Bruno', 'w', '', '', '28 Jan, 20:41', '28 de jan., 20:41', 5], ['Carla', 's', '27 Jan, 14:20', '27 de jan., 14:20', '28 Jan, 09:12', '28 de jan., 09:12', 5], ['Davi', 'n', '', '', '', '', 4], ['Elisa', 'd', '26 Jan, 16:33', '26 de jan., 16:33', '26 Jan, 16:30', '26 de jan., 16:30', 6], ['Fábio', 'w', '', '', '25 Jan, 11:08', '25 de jan., 11:08', 4], ['Gabi', 'd', '25 Jan, 10:57', '25 de jan., 10:57', '25 Jan, 10:51', '25 de jan., 10:51', 5]];
-const list = (t, l) => { const pt = l === 'pt', n = { ...V, n: 38, m: 21 };
-  const row = ([who, s, de, dp, ce, cp, k]) => `<tr><td>${who}</td><td>${s === 'n' ? t('list.untouched') : s === 'w' ? t('list.working') : `<span class="hw-done">${t(s === 'd' ? 'list.done' : 'list.since', { date: de.split(', ')[0], time: de.split(', ')[1], data: dp.split(', ')[0], hora: dp.split(', ')[1] })}</span>`}</td><td>${pt ? cp : ce}</td><td class="num">${k}</td><td>${btn(t('list.look'))}</td></tr>`;
-  return `<main class="hw-listpage"><div class="hw-top"><div><h1>${V[pt ? 'título' : 'title']}</h1><p class="hw-hint">${t('list.sum', n)}</p></div>${btn(t('list.copy'))}${btn('⋯')}</div><div class="hw-tools"><div role="group">${btn(t('list.all'), 1)}${btn(t('list.alldone'))}${btn(t('list.not'))}</div><label><input type="checkbox">${t('list.hide')}</label><input type="search" placeholder="${t('list.search')}"></div>
-  <table class="hw-table"><thead><tr><th>${t('list.name')}</th><th>${t('list.state')}</th><th>${t('list.last')}</th><th class="num">${t('list.nodes')}</th><th></th></tr></thead><tbody>${people.map(row).join('')}</tbody></table><p class="hw-hint">${t('list.note')}</p></main>`; };
-const when = { who: 'The student who works on the copy', class: 'The other students, while a copy is shown', teacher: 'The teacher, who looks at a copy' };
+const start = (t, l) => `<main class="hw-page"><p class="hw-hint">${t('start.from', V)}</p><h1>${V[l === 'pt' ? 'título' : 'title']}</h1><p class="hw-due">${t('start.due', V)}</p>${task(l)}
+  <section class="hw-before"><h2>${t('start.before')}</h2>${[[eye, 'start.sees'], [group, 'start.mates'], [screen, 'start.browser']].map(([i, k]) => `<p>${i}<span>${t(k, V)}</span></p>`).join('')}</section>
+  <p>${t('start.age')}</p>${field(t('start.name', V), '<input type="text" value="Carla">')}${btn(t('start.start'), 1)}</main>`;
+const work = (t, l) => `<aside class="node-panel hw-panel"><div class="panel-head"><span class="panel-title">${t('work.what')}</span><span class="ub-spacer"></span>${x}</div><p><b>${V[l === 'pt' ? 'título' : 'title']}</b></p><p>${TASK[l]}</p><p class="hw-hint">${t('work.saved', V)}</p></aside>`;
+const ask = (t, cls) => dialog(t('done.title', V), `<p>${t('done.still', V)}</p><fieldset><legend>${t('done.show', V)}</legend>${['done.without', 'done.with', 'done.no'].map((k) => `<label><input type="radio" name="show"><span>${t(k)}${k === 'done.without' ? `<small>${t('done.typed')}</small>` : ''}</span></label>`).join('')}</fieldset><p class="hw-hint">${t('done.any')}</p>`, [[t('done.back')], [t('done.go'), 1]], cls);
+// name, state (n: not changed yet, w: working, d: done, s: done and changed since), done on, last change, days ago, nodes; today is 28 January
+const people = [['Davi', 'n', '', '', 0, 4], ['Igor', 'n', '', '', 0, 4], ['Fábio', 'w', '', '25 Jan, 11:08', 3, 4], ['Helena', 'w', '', '26 Jan, 19:20', 2, 4], ['Bruno', 'w', '', '28 Jan, 10:41', 0, 5],
+  ['Ana', 'd', '28 Jan, 08:05', '28 Jan, 08:02', 0, 5], ['Carla', 's', '27 Jan, 14:20', '28 Jan, 09:12', 0, 5], ['Elisa', 'd', '26 Jan, 16:33', '26 Jan, 16:30', 2, 6], ['Gabi', 'd', '25 Jan, 10:57', '25 Jan, 10:51', 3, 5]];
+const list = (t, l) => { const pt = l === 'pt', n = { ...V, n: 9, m: 4 }, day = (q) => (pt ? q.replace(' Jan', ' de jan.') : q);
+  const row = ([who, s, done, last, ago, k]) => { const [date, time] = day(done).split(', ');
+    return `<tr><td>${who}</td><td>${s === 'n' ? t('list.untouched') : s === 'w' ? t('list.working') : `<span class="hw-done">${t('list.done', { date, time, data: date, hora: time })}</span>${s === 's' ? ` <span class="hw-chip hw-since">${t('list.sincechip')}</span>` : ''}`}</td><td>${last ? `<span class="hw-lab">${t('list.last')}: </span>` : ''}${day(last).split(', ')[0]}<span class="hw-time">${last ? `, ${day(last).split(', ')[1]}` : ''}</span>${ago > 1 ? ` <span class="hw-hint">· ${t('list.ago', { n: ago })}</span>` : ''}</td><td class="num">${k}</td><td>${btn(t('list.look'))} ${btn('⋯', 0, 'aria-label="⋯"')}</td></tr>`; };
+  const part = (name, states, hint) => { const q = people.filter((e) => states.includes(e[1])); return `<tr class="hw-group ${states}"><th colspan="5" scope="rowgroup">${name} (${q.length})${hint ? `<span class="hw-hint"> · ${hint}</span>` : ''}</th></tr>${q.map(row).join('')}`; };
+  return `<main class="hw-listpage"><div class="hw-top"><div><h1>${V[pt ? 'título' : 'title']}</h1><p class="hw-hint">${t('list.sum', n)}</p></div>${btn(t('list.copy'))}${btn('⋯')}</div><div class="hw-tools"><div role="group">${btn(t('list.all'), 1)}${btn(t('list.not'))}${btn(t('list.alldone'))}</div><label><input type="checkbox">${t('list.hide')}</label><input type="search" placeholder="${t('list.search')}"></div>
+  <table class="hw-table"><thead><tr><th>${t('list.name')}</th><th>${t('list.state')}</th><th>${t('list.last')}</th><th class="num">${t('list.nodes')}</th><th></th></tr></thead><tbody>${part(t('list.untouched'), 'n')}${part(t('list.working'), 'w', t('list.workinghint'))}${part(t('list.alldone'), 'ds')}</tbody></table><p class="hw-hint">${t('list.note')}</p></main>`; };
+const when = { watch: 'Somebody who looks at the teacher\'s network, when the teacher offers the homework there', who: 'The student who works on the copy', class: 'The other students, while a copy is shown', teacher: 'The teacher, who looks at a copy' };
 const board = (t) => { const s = { ...V, date2: '28 Feb 2027' }, all = [
-  [when.who, [strip(t('work.strip', V), [[t('work.done'), 1]]), strip(t('work.isdone', { ...V, date: '27 Jan' }), [[t('work.change')]]), strip(t('own.asked', V), [[t('own.answer'), 1]]), strip(t('own.shown', V), [[t('own.stop')]]), strip(t('work.guestend', s), [[t('work.export')], [t('work.keep')]]), strip(t('work.untied', s), [[t('work.export')], [t('work.keep')]])]],
+  [when.who, [strip(t('work.strip', V), [[t('work.done'), 1]]), strip(t('work.isdone', { ...V, date: '27 Jan' }), [[t('off.menu')], [t('work.change')]]), strip(t('own.asked', V), [[t('own.answer'), 1]]), strip(t('own.shown', V), [[t('own.stop')]]), strip(t('work.guestend', s), [[t('work.export')], [t('work.keep')]]), strip(t('work.untied', s), [[t('work.export')], [t('work.keep')]])]],
+  [when.watch, [strip(t('class.offer', V), [[t('class.go'), 1]])]],
   [when.class, [strip(t('class.strip', V), [[t('class.look'), 1]]), strip(t('class.stripname', V), [[t('class.look'), 1]])]],
-  [when.teacher, [strip(t('look.may', V), [[t('look.show'), 1]]), strip(t('look.hasnt', V), [[t('look.ask', V)]]), strip(t('look.asked', V)), strip(t('look.no', V)), strip(t('look.nowname', V), [[t('look.stop'), 1]])]]];
+  [when.teacher, [strip(t('look.may', V), [[t('look.show'), 1]]), strip(t('look.hasnt', V), [[t('look.ask', V)]]), strip(t('look.asked', V)), strip(t('look.no', V)), strip(t('look.nowname', V), [[t('look.stop'), 1]]), strip(t('look.other', V), [[t('look.stop')]])]]];
   return `<main class="hw-board">${all.map(([a, b]) => `<p>${a}</p>${b.map((q) => `<div class="hw-box">${q}</div>`).join('<div style="height:6px"></div>')}`).join('')}</main>`; };
 const phone = { width: 375, height: 812 };
 
 const scenes = {
-  '01-give': (h) => editor(h, { account: lima, net: 'teacher', parts: (t) => ({ dialog: dialog(t('give.title', V), `<p>${t('give.intro')} ${t('give.age')}</p><div class="hw-two">${field(t('give.name'), `<input type="text" value="${V.title}">`)}${field(t('give.ends'), '<input type="text" value="29 Jan 2027">')}</div>${field(t('give.text'), `<textarea>${TASK.en}</textarea>`)}${field(t('give.you'), '<input type="text" value="Prof. Lima">')}`, [['Cancel'], [t('give.make'), 1]]) }) }),
-  '02-start': (h) => page(h, { account: guest, height: 640, main: start }),
+  '01-give': (h) => editor(h, { account: lima, net: 'teacher', parts: (t) => ({ dialog: dialog(t('give.title', V), `<p>${t('give.intro')} ${t('give.age')}</p><div class="hw-two">${field(t('give.name'), `<input type="text" value="${V.title}">`)}${field(t('give.ends'), '<input type="text" value="29 Jan 2027">')}</div><p class="hw-hint">${t('give.endshint')}</p>${field(t('give.text'), `<textarea>${TASK.en}</textarea>`)}${field(t('give.you'), '<input type="text" value="Prof. Lima">')}`, [['Cancel'], [t('give.make'), 1]]) }) }),
+  '02-start': (h) => page(h, { account: guest, height: 760, main: start }),
   '03-copy': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en') }) }),
   '04-done': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en'), dialog: ask(t) }) }),
-  '05-list': (h) => page(h, { account: lima, height: 640, main: list }),
-  '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: '<span class="hw-chip">Carla</span>', strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 38 })}</span>${btn('›', 0, 'aria-label="Next"')}`, hint: t('class.hint') }) }),
+  '05-list': (h) => page(h, { account: lima, height: 860, main: list }),
+  '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: `<span class="hw-chip">${t('look.onlyyou', V)}</span>`, strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 9 })}</span>${btn('›', 0, 'aria-label="Next"')}`, hint: t('class.hint') }) }),
   '07-class': (h) => editor(h, { account: guest, net: 'student', view: 'viewer', parts: (t) => ({ strips: strip(`${t('class.strip', V)} ${t('class.view')}`, [[t('class.back'), 1]]), hint: t('class.hint') }) }),
-  '08-phone-start': (h) => page(h, { account: guest, lang: 'pt', ...phone, main: start }),
+  '08-phone-start': (h) => page(h, { account: guest, lang: 'pt', ...phone, height: 900, main: start }),
   '09-phone-copy': (h) => editor(h, { account: guest, lang: 'pt', net: 'student', ...phone, parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.what')], [t('work.done'), 1]]) }) }),
-  '11-strips': (h) => page(h, { account: guest, width: 1100, height: 800, main: board }),
+  '12-phone-look': (h) => editor(h, { account: lima, lang: 'pt', net: 'student', view: 'viewer', ...phone, parts: (t) => ({ chips: '<span class="hw-chip">Carla</span>', strips: strip(t('look.may', V), [[t('look.show'), 1]]), bar: `${btn('‹', 0, 'aria-label="Cópia anterior"')}<span>3/9</span>${btn('›', 0, 'aria-label="Próxima cópia"')}`, hint: t('class.hint') }) }),
+  '11-strips': (h) => page(h, { account: guest, width: 1100, height: 960, main: board }),
   '10-phone-list': (h) => page(h, { account: lima, lang: 'pt', ...phone, main: list }),
 };
 for (const t of ['light', 'dark']) mkdirSync(`${OUT}${t}`, { recursive: true });
