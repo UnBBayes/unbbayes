@@ -199,6 +199,8 @@ remove it. **Auto layout** (L) arranges the network.
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.
 
+A large network can take a few minutes to open over a slow connection. What others change meanwhile is there once it is open.
+
 In a very large network, an edit can be too large to undo in one step. Before you delete or cut that much, the
 editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
 starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use

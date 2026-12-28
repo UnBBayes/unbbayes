@@ -25,6 +25,7 @@ The next version is planned as Web 1.3.0, on Core 4.53.0. That core repairs the
 | 3675 | Influence diagrams: evidence that rules out one option of a decision leaves the others open. It was refused as too improbable. |
 | 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 3809 | Your last changes are no longer lost when you reload or leave the page before the server has them: they stay in the browser, for 30 days at most, and are made when you open the network there again. This also works without an account. After 2 seconds the status bar says that a change isn't saved yet, and the browser asks before you leave. |
+| 3809 | A large network also opens over a slow connection, at the first attempt, and the changes that others make while it loads are there afterwards. The page used to connect again and again without getting further. |
 
 ## 1.2.0 (2026-12-25)
 
