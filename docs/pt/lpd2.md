@@ -79,6 +79,28 @@ case {
 **`all` também é verdadeira quando não há nada para verificar.** Sem `any { st }`, a segunda linha também seria verdadeira sem
 nenhuma nave. Quando isso acontece, uma mensagem avisa junto com a resposta.
 
+### Duas coisas ao mesmo tempo: um voo e a sua tripulação
+
+Um conjunto pode ter duas variáveis. Digamos que um nó **Busy(a)**, sobre um aeroporto, tem os pais **Loaded(f)** (carregado) dos voos e
+**Senior(c)** (experiente) das tripulações, e que o MFrag dele tem as condições `a = Goal(f)` (destino) e `c = Team(f)` (equipe).
+
+**A partir do MEBN 2.0, só contam os voos e as tripulações que andam juntos.** As condições do MFrag dizem qual é a tripulação de cada voo:
+
+| Condição | É verdadeira se |
+|---|---|
+| `any { f, c : Loaded(f) and Senior(c) }` | um voo carregado tem uma tripulação experiente |
+| `any { f : Loaded(f) and any { c : Senior(c) } }` | o mesmo: um conjunto dentro de outro só usa o que combina com o de fora |
+| `any { f : Loaded(f) } and any { c : Senior(c) }` | algum voo está carregado e alguma tripulação é experiente, talvez a de outro voo |
+| `any { f, x in Crew : Loaded(f) and Senior(x) }` | o mesmo que a linha acima: `x` é uma variável nova, e nenhuma condição fala dela |
+
+- **Antes do MEBN 2.0,** as duas primeiras linhas combinavam cada voo com cada tripulação e, por isso, significavam o mesmo que as duas
+  últimas. A resposta de um modelo com um script assim pode mudar. Para manter o significado antigo, escreva como na terceira ou na quarta linha.
+- **A linguagem antiga muda do mesmo jeito:** `if any f.c have ( … )` e `CARDINALITY(f.c)`.
+- **Um `let` é calculado onde ele está.** `let n = count { c : Senior(c) };` conta todas as tripulações, mesmo quando um conjunto de voos
+  usa `n`. Para contar as tripulações de cada voo, escreva o `count` dentro do conjunto.
+- **Se nenhum pai tem uma variável do conjunto,** o conjunto está sempre vazio, e **Compilar** avisa. Só com Senior(c) como pai,
+  `any { f, c : Senior(c) }` nunca é verdadeira. Tire o `f`.
+
 ## Números
 
 Use `+`, `-`, `*`, `/`, parênteses e estas funções: `min`, `max`, `abs`, `exp`, `log`, `sqrt`, `logistic` e `probit`.

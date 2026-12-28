@@ -205,6 +205,7 @@ public class SSIDNodeTranslator implements ISimpleSSIDNodeTranslator, INodeTrans
 				SSBNNode parentSSBNNode = correspondencyMap.get(parent); 
 				ssbnNode.addParent(parentSSBNNode, false); 
 			}
+			ssbnNode.setCombinations(unbbayes.prs.mebn.ssbn.Combinations.of(simple));
 			
 		}
 		

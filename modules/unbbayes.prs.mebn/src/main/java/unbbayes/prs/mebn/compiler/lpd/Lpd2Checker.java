@@ -1039,6 +1039,8 @@ public final class Lpd2Checker {
 			} else if (!model.variables.containsKey(variable.name)) {
 				unknown(Code.UNKNOWN_VARIABLE, variable, variable.name, "UnknownSetVariable", model.variables.keySet(),
 						model.variables.isEmpty() ? "" : MessageFormat.format(LpdDiagnostic.text("VariablesAre"), listed(model.variables.keySet())));
+			} else if (!model.parents.isEmpty() && model.parents.stream().noneMatch(parent -> parent.arguments.contains(variable.name))) {
+				warn(Code.EMPTY_SET, variable, "NoParentHasVariable", variable.name);
 			}
 			if (inside.items.put(variable.name, new Item(type, null, null)) != null) {
 				error(Code.DUPLICATE_NAME, variable, "DuplicateVariable", variable.name);

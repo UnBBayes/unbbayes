@@ -289,6 +289,7 @@ public class SimpleSSBNNodeUtils {
 				}
 				ssbnNode.addParent(parentSSBNNode, false); 
 			}
+			ssbnNode.setCombinations(Combinations.of(simple));
 			if (simple.getLinkCases() != null && !simple.isWithoutInfluence()) { // else its table is uniform, and a link may have been pruned
 				List<LinkCase> cases = new ArrayList<LinkCase>();
 				for (LinkCases.Case each : simple.getLinkCases()) {
@@ -320,7 +321,7 @@ public class SimpleSSBNNodeUtils {
 			}
 			parents.put(correspondencyMap.get(parent.getKey()), names);
 		}
-		return new LinkCase(links, parents, simple.instance.isUsingDefaultDistribution());
+		return new LinkCase(links, parents, simple.instance.isUsingDefaultDistribution(), simple.combinations);
 	}
 	
 	/**

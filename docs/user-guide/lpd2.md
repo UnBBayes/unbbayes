@@ -78,6 +78,28 @@ case {
 **`all` is also true when there is nothing to check.** Without `any { st }`, the second line would also be true with no starship at
 all. When this happens, a message says so with the answer.
 
+### Two things at once: a flight and its crew
+
+A set can have two variables. Say a node **Busy(a)**, about an airport, has the parents **Loaded(f)** of the flights and **Senior(c)** of
+the crews, and its MFrag has the conditions `a = Goal(f)` and `c = Team(f)`.
+
+**From MEBN 2.0, only the flights and crews that belong together count.** The conditions of the MFrag say which crew each flight has:
+
+| Condition | It is true if |
+|---|---|
+| `any { f, c : Loaded(f) and Senior(c) }` | a loaded flight has a senior crew |
+| `any { f : Loaded(f) and any { c : Senior(c) } }` | the same: a set inside another takes only what fits the set around it |
+| `any { f : Loaded(f) } and any { c : Senior(c) }` | some flight is loaded, and some crew is senior, perhaps that of another flight |
+| `any { f, x in Crew : Loaded(f) and Senior(x) }` | the same as the line above: `x` is a new variable, so no condition is about it |
+
+- **Before MEBN 2.0,** the first two lines took every flight with every crew, so they meant the same as the last two. The answer of a model
+  with such a script can change. To keep the old meaning, write it as in the third or the fourth line.
+- **The old language changes in the same way:** `if any f.c have ( … )` and `CARDINALITY(f.c)`.
+- **A `let` is worked out where it stands.** `let n = count { c : Senior(c) };` counts all the crews, also when a set of flights uses `n`. To
+  count the crews of each flight, write the `count` inside the set.
+- **If no parent has a variable of the set,** the set is always empty, and **Compile** warns you. With only Senior(c) as a parent,
+  `any { f, c : Senior(c) }` is never true. Leave `f` out.
+
 ## Numbers
 
 Use `+`, `-`, `*`, `/`, parentheses and these functions: `min`, `max`, `abs`, `exp`, `log`, `sqrt`, `logistic` and `probit`.
