@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.java.plugin.registry.Version;
+import org.json.JSONObject;
 
 import com.sun.net.httpserver.HttpServer;
 
@@ -26,8 +27,8 @@ import com.sun.net.httpserver.HttpServer;
 final class Folder {
 
 	static final Version CORE = Version.parse("5.0.0");
-	private static final Map<String, byte[]> SERVED = new ConcurrentHashMap<String, byte[]>();
-	private static final String ADDRESS;
+	static final Map<String, byte[]> SERVED = new ConcurrentHashMap<String, byte[]>();
+	static final String ADDRESS;
 
 	static {
 		try {
@@ -108,15 +109,23 @@ final class Folder {
 	 *            after the name, the ZIP has only this one plug-in
 	 */
 	static PluginList list(String... releases) throws IOException {
+		return PluginList.read(listText(releases).toString());
+	}
+
+	/** The same as a text. <code>alone@5.1.0</code> needs UnBBayes 5.1.0 */
+	static JSONObject listText(String... releases) throws IOException {
 		Map<String, List<String>> all = new TreeMap<String, List<String>>();
 		for (String each : releases) {
 			String[] parts = each.split(", ");
+			String unbbayes = parts[0].contains("@") ? parts[0].substring(parts[0].indexOf('@') + 1) : null;
+			parts[0] = parts[0].replaceAll("@.*", "");
 			String name = parts[0].replace("!", "");
 			String[] needs = Arrays.copyOfRange(parts, 2, parts.length);
-			all.computeIfAbsent(name, one -> new ArrayList<String>())
-					.add(parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], needs));
+			String version = parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], needs);
+			all.computeIfAbsent(name, one -> new ArrayList<String>()).add(unbbayes == null ? version
+					: version.replace("'unbbayes': " + Zips.from("5.0.0"), "'unbbayes': " + Zips.from(unbbayes)));
 		}
-		return PluginList.read(Zips.list(all.entrySet().stream().map(each -> "'" + each.getKey() + "': {'versions': [" + String.join(", ", each.getValue()) + "]}")
+		return new JSONObject(Zips.list(all.entrySet().stream().map(each -> "'" + each.getKey() + "': {'versions': [" + String.join(", ", each.getValue()) + "]}")
 				.collect(Collectors.joining(", "))));
 	}
 
