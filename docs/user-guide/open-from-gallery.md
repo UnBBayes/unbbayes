@@ -3,7 +3,7 @@
 !!! note "Coming in 4.50.0"
     This page describes **File > Open from Gallery...** and **File > Get All Gallery Models...**, new in the next core release (issue #1801).
 
-The gallery lists classic Bayesian networks (Asia, ALARM, CHILD, Hailfinder and more) and, from the first core release after 4.55.0, 16 models from the [BNMA repository](https://bnma.co/bnrepo/). UnBBayes **downloads the model that you choose, on your computer**, checks that the file is the one it expects, and opens it.
+The gallery lists classic Bayesian networks (Asia, ALARM, CHILD, Hailfinder and more) and, from Core 4.55.0, 16 models from the [BNMA repository](https://bnma.co/bnrepo/). UnBBayes **downloads the model that you choose, on your computer**, checks that the file is the one it expects, and opens it.
 
 - **A classic network** comes from its own source, the bnlearn repository.
 - **A model from the BNMA repository** comes as a copy that we converted and checked, from UnBBayes's repository on GitHub. The panel names its authors, their page, the licence and what we changed.

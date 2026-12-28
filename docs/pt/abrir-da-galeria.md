@@ -3,7 +3,7 @@
 !!! note "Chega na 4.50.0"
     Esta página descreve **Arquivo > Abrir da galeria...** e **Arquivo > Baixar todos os modelos da galeria...**, novos na próxima versão do núcleo (issue #1801).
 
-A galeria lista redes bayesianas clássicas (Asia, ALARM, CHILD, Hailfinder e outras) e, a partir da primeira versão do núcleo depois da 4.55.0, 16 modelos do [repositório da BNMA](https://bnma.co/bnrepo/). O UnBBayes **baixa o modelo que você escolhe, no seu computador**, confere se o arquivo é o esperado e o abre.
+A galeria lista redes bayesianas clássicas (Asia, ALARM, CHILD, Hailfinder e outras) e, a partir do núcleo 4.55.0, 16 modelos do [repositório da BNMA](https://bnma.co/bnrepo/). O UnBBayes **baixa o modelo que você escolhe, no seu computador**, confere se o arquivo é o esperado e o abre.
 
 - **Uma rede clássica** vem da sua própria fonte, o repositório do bnlearn.
 - **Um modelo do repositório da BNMA** vem como uma cópia que nós convertemos e conferimos, do repositório do UnBBayes no GitHub. O painel mostra os autores, a página deles, a licença e o que mudamos.
