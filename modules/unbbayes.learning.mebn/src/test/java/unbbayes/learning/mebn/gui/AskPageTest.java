@@ -492,6 +492,17 @@ public class AskPageTest {
 		assertEquals("one is enough", "Leaves out 1 linked row, because the question got too large. The answer can differ.", words(answered(json("known"), answer), Locale.US).status());
 	}
 
+	/** #3684: the program says {@code most} and the value, or {@code empty} when no row is linked. */
+	@Test
+	public void casesOfAMostCommonValue() throws Exception {
+		JSONObject answer = json("answer");
+		answer.put("cases", new JSONArray("[{'node': 'Machine.Kind', 'when': [{'node': 'Reading.Part', 'is': 'most', 'state': 'b'}], 'cases': 90, 'low': false}, {'node': 'Machine.Kind', 'when': [{'node': 'Reading.Part', 'is': 'empty', 'state': null}], 'cases': 40, 'low': false}]"
+				.replace('\'', '"')));
+		String en = words(answered(json("known"), answer), Locale.US).copy("x"), pt = words(answered(json("known"), answer), PT).copy("x");
+		assertTrue(en, en.contains("- Kind, when the most common Part is b: 90\n- Kind, when there is no Reading: 40\n"));
+		assertTrue(pt, pt.contains("- Kind, quando o valor mais comum de Part é b: 90\n- Kind, quando não há linha de Reading: 40\n"));
+	}
+
 	@Test
 	public void numbersAreReadAsTheyAreWrittenInEachLanguage() throws Exception {
 		AskModel m = listed(json("known"));
@@ -734,7 +745,7 @@ public class AskPageTest {
 	private Reply run(RunFolder folder, String mode, final Question question) throws Exception {
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake(mode);
-		final AskCommand command = new AskCommand(folder, locator(), run);
+		final AskCommand command = new AskCommand(folder, locator(), run, new File(tmp.getRoot(), "questions"));
 		final Reply[] said = new Reply[1];
 		onSwing(new Callable<Void>() {
 			public Void call() {
@@ -768,7 +779,7 @@ public class AskPageTest {
 	public void aCancelledQuestionEndsItsProcess() throws Exception {
 		LearnRun run = new LearnRun(null, null, null, null, null);
 		run.fake = LearnMTheoryTest.fake("sleep");
-		final AskCommand command = new AskCommand(new RunFolder(dir), locator(), run);
+		final AskCommand command = new AskCommand(new RunFolder(dir), locator(), run, new File(tmp.getRoot(), "questions"));
 		final int[] said = new int[1];
 		Runnable cancel = onSwing(new Callable<Runnable>() {
 			public Runnable call() {
@@ -929,6 +940,86 @@ public class AskPageTest {
 				return null;
 			}
 		});
+	}
+
+	/** With a changed value and its sentence, all buttons stay inside a small window (#3994). */
+	@Test
+	public void theButtonsStayInsideASmallWindow() throws Exception {
+		for (final Locale spoken : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			language = spoken;
+			final LearningWindow w = withParts("Kind");
+			onSwing(new Callable<Void>() {
+				public Void call() throws Exception {
+					SmallWindow.check(w, spoken + ", Ask before a question");
+					JTable known = askedAbout(w);
+					edit(known, 1, "Saw");
+					SmallWindow.check(w, spoken + ", Ask at work");
+					program.says(json("known"));
+					assertTrue(Ui.named(w, "askOnlyValue").isVisible());
+					SmallWindow.check(w, spoken + ", Ask with a changed value");
+					return null;
+				}
+			});
+		}
+	}
+
+	/** Another value of a column that finds the rows of another table doesn't find other rows (#3315). */
+	@Test
+	public void aChangedPartOfAKeySaysThatTheLinksStay() throws Exception {
+		final LearningWindow w = withParts("Kind");
+		onSwing(new Callable<Void>() {
+			public Void call() throws Exception {
+				JTable known = askedAbout(w);
+				edit(known, 0, "yes".equals(known.getValueAt(0, 1)) ? "no" : "yes");
+				program.says(json("known"));
+				assertFalse("Stopped finds no row", Ui.named(w, "askOnlyValue").isVisible());
+				edit(known, 1, "Saw");
+				program.says(json("known"));
+				assertTrue(Ui.named(w, "askOnlyValue").isVisible());
+				assertEquals("Changing Kind doesn't change which rows are linked, so the other values stay the same.", said(w, "askOnlyValue"));
+				button(w, "resetKnown").doClick(0);
+				program.says(json("known"));
+				assertFalse(Ui.named(w, "askOnlyValue").isVisible());
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void severalChangedPartsOfKeysAreNamedInTheOrderOfTheList() throws Exception {
+		final LearningWindow w = withParts("Stopped", "Kind");
+		onSwing(new Callable<Void>() {
+			public Void call() throws Exception {
+				JTable known = askedAbout(w);
+				edit(known, 1, "Saw");
+				program.says(json("known"));
+				edit(known, 0, "yes".equals(known.getValueAt(0, 1)) ? "no" : "yes");
+				program.says(json("known"));
+				assertEquals("Changing Stopped and Kind doesn't change which rows are linked, so the other values stay the same.", said(w, "askOnlyValue"));
+				return null;
+			}
+		});
+	}
+
+	/** The window of a run in which these columns are parts of keys. */
+	private LearningWindow withParts(String... columns) throws Exception {
+		org.json.JSONArray parts = new org.json.JSONArray();
+		for (String c : columns) {
+			for (String table : new String[] { "Machine", "Reading" }) {
+				parts.put(new JSONObject().put("table", table).put("column", c).put("part", new JSONObject().put("of", "key")));
+			}
+		}
+		Files.write(new File(dir, "check/check.json").toPath(), new JSONObject().put("columns", parts).toString().getBytes(StandardCharsets.UTF_8));
+		return open();
+	}
+
+	/** Chooses a row to ask about. @return the list of its known values */
+	private JTable askedAbout(LearningWindow w) throws Exception {
+		((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(1);
+		type(w, "rqx7");
+		((JTextField) Ui.named(w, "askKey0")).postActionEvent(); // Enter
+		program.says(json("known"));
+		return (JTable) Ui.named(w, "askKnown");
 	}
 
 	private static void edit(JTable known, int row, String text) {
@@ -1116,6 +1207,7 @@ public class AskPageTest {
 	// ---- helpers
 
 	private String copied;
+	private Locale language = Locale.ENGLISH;
 
 	private ProgramLocator locator() {
 		return new ProgramLocator(prefs, tmp.getRoot().getPath(), false);
@@ -1130,7 +1222,7 @@ public class AskPageTest {
 	private LearningWindow window() throws Exception {
 		final LearningWindow w = onSwing(new Callable<LearningWindow>() {
 			public LearningWindow call() {
-				return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH), new QualityPageTest.NoHost(), locator(),
+				return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), language), new QualityPageTest.NoHost(), locator(),
 						new RunFolders(new File(tmp.getRoot(), "runs")));
 			}
 		});
@@ -1156,8 +1248,9 @@ public class AskPageTest {
 
 	/** The start page reads the runs in the background, and needs the settings, which go with the test. */
 	static void settle(final LearningWindow w) throws Exception {
-		final String reading = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("readingRuns");
-		for (int i = 0; reading.equals(onSwing(new Callable<String>() {
+		final List<String> reading = Arrays.asList(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("readingRuns"),
+				ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt", "BR")).getString("readingRuns"));
+		for (int i = 0; reading.contains(onSwing(new Callable<String>() {
 			public String call() {
 				return ((JLabel) Ui.named(w, "startStatus")).getText();
 			}

@@ -4,23 +4,21 @@
 
 ## Lista de e-mails / versão longa
 
-**Assunto:** Saiu o UnBBayes {{core}}: exemplos a um clique, e nada de perder mudanças
+**Assunto:** Saiu o UnBBayes {{core}}: arquivos do Netica dão as respostas certas
 
 Olá,
 
 Saiu o UnBBayes {{core}}. O UnBBayes é um editor e framework livre, de código aberto, para redes probabilísticas
 (redes bayesianas, diagramas de influência e, com plug-ins, MEBN/PR-OWL), criado na Universidade de Brasília.
-Vem depois da 4.51.1 (dezembro de 2026).
+Vem depois da 4.53.0 (dezembro de 2026).
 
 O que há de novo:
 
-- Arquivo > Abrir exemplo lista as redes que vêm com o UnBBayes e com cada plug-in. O exemplo abre como cópia.
-- O UnBBayes pergunta antes de perder mudanças não salvas, ao fechar uma rede e ao sair, e antes de substituir outro
-  arquivo ao salvar.
-- Nos diagramas de influência, a camada de ações dá o melhor plano: o que vem depois se a melhor escolha for feita.
-- Arquivos XMLBIF com uma imagem abrem de novo.
-
-Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
+- O UnBBayes insere as evidências com que um arquivo do Netica (.dne) foi salvo, quando você o compila pela primeira vez.
+- Um nó sem tabela não recebe mais como tabela um resultado que o Netica tinha salvado. Algumas respostas mudam, então abra de
+  novo esses arquivos, como o Netica os salvou.
+- Mais arquivos do Netica abrem. Quando um não pode ser lido, a mensagem diz qual é o nó e por quê.
+- Diagramas de influência não precisam mais de uma ordem entre decisões que não dependem uma da outra.
 
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
@@ -42,14 +40,14 @@ Rommel Carvalho
 
 ## Post curto (cerca de 280 caracteres)
 
-Saiu o UnBBayes {{core}}: os exemplos estão a um clique, e ele pergunta antes de perder mudanças não salvas ou substituir um arquivo. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+Saiu o UnBBayes {{core}}: arquivos do Netica abrem com as evidências com que foram salvos, e dão as respostas certas. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Post mais longo (LinkedIn e similares)
 
 O UnBBayes, o editor de redes bayesianas de código aberto criado na Universidade de Brasília, tem versão nova:
 {{core}}.
 
-[Linha pessoal opcional do Rommel.] Os exemplos agora estão a um clique, em
-Arquivo > Abrir exemplo, e o UnBBayes pergunta antes de descartar mudanças não salvas ou substituir um arquivo.
+[Linha pessoal opcional do Rommel.] Arquivos do Netica agora abrem com as evidências
+com que foram salvos, e dão as respostas certas.
 
 Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

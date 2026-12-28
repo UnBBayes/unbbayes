@@ -26,7 +26,7 @@ import unbbayes.util.dseparation.impl.MSeparationUtilityIncludingSeparators;
  * #2477: the MEBN pruner's d-separation utility removes exactly the nodes core's {@link MSeparationUtilityIncludingSeparators}
  * removes, and finishes where core 4.49.0's route search per node does not.
  *
- * <p>On core 4.49.0 (the core this plug-in builds on) the reference is the route search; on a core with #2069 it is core's own
+ * <p>On core 4.49.0 the reference is the route search; on a core with #2069, as the one this plug-in builds on, it is core's own
  * breadth-first search. Either way the two must agree.</p>
  */
 public class ReachabilityMSeparationUtilityTest {

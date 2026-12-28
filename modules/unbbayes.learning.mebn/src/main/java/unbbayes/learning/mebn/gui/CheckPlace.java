@@ -20,7 +20,8 @@ import java.util.UUID;
  * Where one {@link TablesCheck} lets the program write (#3019): a folder of its own beside the user's choices. {@code check-data} writes a copy there of
  * every row that would be used, which is removed as soon as it ends. What it found about the tables, with their first rows and the rows left out, stays
  * for the page. Only the user can read the folder, and it is removed with the page, or when UnBBayes ends. After a crash it stays until tables
- * are opened again: a lock says whether a folder is still in use, also by another UnBBayes.
+ * are opened again: a lock says whether a folder is still in use, also by another UnBBayes. The questions of {@link AskCommand} have such folders
+ * too, at a place of their own (#3994).
  */
 final class CheckPlace {
 
@@ -81,6 +82,10 @@ final class CheckPlace {
 		}
 	}
 
+	File getDir() {
+		return dir;
+	}
+
 	File file(String name) {
 		return new File(dir, name);
 	}
@@ -105,12 +110,16 @@ final class CheckPlace {
 		}
 	}
 
-	/** Removes what checks have left that didn't get to do it: their UnBBayes was killed. */
-	static void sweep(File places) throws IOException {
+	/** Removes what checks have left that didn't get to do it: their UnBBayes was killed. One that can't be removed doesn't keep the others. */
+	static void sweep(File places) {
 		for (File home : list(places)) {
 			for (File dir : list(home)) {
-				if (dir.getName().startsWith(PREFIX) && !MINE.contains(dir) && new File(dir, LOCK).exists() && emptied(dir)) {
-					remove(dir);
+				try {
+					if (dir.getName().startsWith(PREFIX) && !MINE.contains(dir) && new File(dir, LOCK).exists() && emptied(dir)) {
+						remove(dir);
+					}
+				} catch (IOException e) {
+					e.printStackTrace(); // the next sweep tries again
 				}
 			}
 		}

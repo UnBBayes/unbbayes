@@ -58,7 +58,8 @@ contagens.
 
 1. Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `intruder.net`.
 2. O UnBBayes pergunta qual leitor usar. Escolha **NET (Dirichlet dist.)**, o leitor que mantém as contagens, e
-   clique em **OK**. (**NET** leria as contagens como probabilidades comuns.)
+   clique em **OK**. (Antes do UnBBayes 5.0, **NET** lê as contagens como probabilidades comuns. Desde o
+   UnBBayes 5.0, ele também as mantém.)
 
 ![A pergunta Conflito de extensão de E/S, com NET (Dirichlet dist.) escolhido](../assets/tutorials/sbn-pt/light/01-reader.png#only-light)
 ![A pergunta Conflito de extensão de E/S, com NET (Dirichlet dist.) escolhido](../assets/tutorials/sbn-pt/dark/01-reader.png#only-dark)

@@ -313,5 +313,5 @@
  ],
  "model": "examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
  "id": "VehicleIdentification",
- "issues": ["#2419"]
+ "issues": []
 }

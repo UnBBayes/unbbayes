@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Random;
 
@@ -227,6 +228,17 @@ public class IterativeSecondOrderJunctionTreeSampler implements IMonteCarloSampl
 			probNodes.add((ProbabilisticNode) node);
 		}
 		
+		// every sample starts from these, not from what the sample before it left (#4260)
+		Map<ProbabilisticNode, double[]> startingMeans = new IdentityHashMap<ProbabilisticNode, double[]>();
+		// the states that findings exclude: sampling the node replaces such a finding for a while
+		Map<ProbabilisticNode, Integer> excludedStates = new IdentityHashMap<ProbabilisticNode, Integer>();
+		for (ProbabilisticNode node : probNodes) {
+			startingMeans.put(node, node.getMean().clone());
+			if (node.isNegativeFinding()) {
+				excludedStates.put(node, node.getEvidence());
+			}
+		}
+		
 		// initialize matrix that will store samples
 		sampledStatesMatrix = new byte[nTrials][probNodes.size()];
 		// initialize with invalid value, so that we can detect unhandled cells
@@ -248,11 +260,8 @@ public class IterativeSecondOrderJunctionTreeSampler implements IMonteCarloSampl
 				
 				// check if node already have hard evidence
 				int state = node.getEvidence();
-				if ( ( state >= 0 )
-						&& ( node.getMarginalAt(state) <= 0.00005 ) ) {
-					// this is a negative evidence.
-					getLogger().info("Negative evidence found for " + node + " at state " + state);
-					// mark as if evidence was not present, so that we can sample normally
+				if (node.isNegativeFinding()) {
+					// mark as if evidence was not present, so that we can sample normally: the mean of the excluded state is 0
 					state = -1;
 				}
 				if ( state < 0 ) {
@@ -289,8 +298,14 @@ public class IterativeSecondOrderJunctionTreeSampler implements IMonteCarloSampl
 			for (ProbabilisticNode node : auxiliaryEvidenceNodes) {
 				node.resetEvidence();
 				node.restoreMarginal();
+				if (excludedStates.containsKey(node)) {
+					node.addFinding(excludedStates.get(node), true);
+				}
 			}
 			getAlgorithm().run();
+			for (ProbabilisticNode node : probNodes) {
+				node.setMean(startingMeans.get(node).clone());
+			}
 			
 		}
 

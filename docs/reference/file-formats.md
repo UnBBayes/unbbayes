@@ -76,7 +76,7 @@ opens with this one:
 |---|---|
 | `.net` | Hugin's own declarations (`HR_...`) were left out; a table is empty; a hierarchy or a quote written by an older version was repaired or cut |
 | `.xml` | the file was read as another version than the one it declares |
-| `.dne` | a `user` block or a solved decision's policy was left out; a node has no `probs`; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know |
+| `.dne` | a `user` block or a solved decision's policy was left out; a node has no table, or only an `equation`, so UnBBayes makes its states equally likely; the state titles don't fit the states; a node has a `kind` that UnBBayes doesn't know; a node has names for its states and also number ranges (`levels`), and the ranges were left out; a node has `evidence`, or one that can't be used |
 
 A table reported as empty has to be filled in before you compile the network.
 
@@ -100,10 +100,17 @@ explanation fields), and `potential` blocks (`data`, `normal`).
 
 The note *learned from a file* is the attribute `UnBBayes_LearnedFromFile` of the `net` block, with a JSON text in ASCII.
 
+**Tables of counts** (Dirichlet parameters) are the ones that the network attribute `UnBBayes_Count_Tables` names, for example
+in [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net). From UnBBayes 5.0, `NetIO` divides
+each column by its sum when it opens the file, and a column of zeros becomes an even split. So the editor shows probabilities.
+
+- **Saving writes the counts again**, with the attribute, also after the network was compiled.
+- **A table that you changed is saved with its probabilities.** Its node leaves the attribute.
+
+Before UnBBayes 5.0, the editor shows the counts themselves until the network is compiled, and saving leaves the attribute out.
+
 **Text mode** reads `.net` with [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java),
-a `NetIO` that also reads tables of counts (Dirichlet parameters) listed in the network attribute
-`UnBBayes_Count_Tables`, for example in
-[`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net).
+a `NetIO` that keeps every table as counts if the file has no such attribute.
 
 ## NET compressed with GZIP
 
@@ -142,17 +149,39 @@ Java, `DneIO.save` writes it: see
 [Open and save other formats with the API](../tutorials/file-formats-tutorial-api.md).
 
 **What is read**: the name of the network, and for each `node` its `title` (as the description), `states`,
-`statetitles`, `parents`, `probs`, `functable`, the `center` of its `visual` block (as the position) and its `kind`,
-with decision and utility nodes. The rest is ignored, for example comments, fonts and node sets.
+`statetitles`, `levels`, `numstates`, `parents`, `probs`, `functable`, the `center` of its `visual` block (as the position) and its `kind`,
+with decision and utility nodes. The lines of a node can be in any order. A node made from a template (`define node T {...}` and
+`node A (T) {...}`) gets the lines of the template that it doesn't have itself, also the table. The rest is ignored, for example comments, fonts
+and node sets.
 
 **Limits**
 
 - **Netica title nodes** (`kind = CONSTANT`, for example `TITLE1` in `coma.dne`) are loaded as nodes with one state,
   `constant`, and are saved that way in every format.
+- **Number ranges** (`levels`) become the states of a node with `discrete = FALSE` that has no names for its states, for
+  example `0To2`. If the node has names, they are used and the ranges are left out, with a message.
+- **States without names**: with `discrete = TRUE`, each number of `levels` is the name of a state, for example `2020`. A number
+  that is there again gets another name, `2020_2`. With only `numstates`, the names are `state0`, `state1` and so on, because
+  Netica counts them from 0. `numstates` can be 10,000 at most.
+- **`@imposs`** in a table is a case that the author holds for impossible. If a file has one, every node with more than one state
+  gets the extra state `absurd` for these cases. **`@undef`** is a case without probabilities: all states are equally likely
+  there, and a message names the node.
+- **A table with too few or too many values** isn't read: the file doesn't open, and the message names the node and the line.
+  The same goes for a table of more than 10 million values.
+- **A node without `probs` and `functable`** gets the same probability for every state, as in Netica, and a message names it.
+  Its `belief` isn't used: it is the result that Netica last showed, with the evidence of that moment. If such a
+  node has an `equation`, Netica calculates its table from it. UnBBayes doesn't read equations, so fill in that table yourself.
+- **Evidence** is entered by the first *Compile* after the file is opened, and by `open_network` of the assistant and MCP. After
+  that it is evidence like any other: *Undo*, *Reset* or a later *Compile* takes it back. A message names the nodes, and saving
+  the network doesn't keep it. The forms are a state (`evidence = young`), the number of a state counted from 0 (`#0` or `0` is the
+  first one, also on a node with ranges), an option of a decision, and likelihoods (`(0.5, 0.1)`). A measured value (`value = 5`, or
+  a number with a decimal point in `evidence`) goes to its range, or to the state that has this value. On the border of two ranges it
+  goes to the upper one. If a node has both `evidence` and `value`, `evidence` counts.
+  Any other evidence is left out, and a message names it. A Java program enters it with
+  [`FileEvidence`](../../src/main/java/unbbayes/io/FileEvidence.java); the web version, the other plug-ins and text mode don't
+  enter it.
 - **Names must be Netica identifiers when saving**: letters, digits and `_`. Other characters are replaced, so
   `Chest-clinic` becomes `Chest_clinic`.
-- **Tables are normalized when saving.** A column that doesn't add up to 1 is written divided by its sum: the
-  entries `4.0` of `TouchdownExtra` in `examples/bn/net/Football.net` become 1.
 - **Continuous nodes cannot be saved.**
 
 ## libDAI factor graph

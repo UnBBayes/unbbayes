@@ -99,7 +99,10 @@ public final class CountingChains {
 		}
 		CountingChains found = new CountingChains();
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
-			if (node.getParents().isEmpty() || mode == Mode.OVER_BUDGET && SSBNTableBudget.cells(node) <= budget) {
+			if (NumberNetwork.usesNumbers(node)) {
+				continue; // a number has no states to count (#2595)
+			}
+			if (node.getSearch() != null || node.getParents().isEmpty() || mode == Mode.OVER_BUDGET && SSBNTableBudget.cells(node) <= budget) {
 				continue;
 			}
 			ssbn.stopIfCancelled();
@@ -159,7 +162,7 @@ public final class CountingChains {
 		if (((Compiler) compiler).isExactMatchStrongOV()) {
 			return reason("ExactMatch");
 		}
-		if (node.getContextParents() != null && !node.getContextParents().isEmpty()
+		if (node.getLinkCases() != null || node.getContextParents() != null && !node.getContextParents().isEmpty()
 				|| node.getPredicateContextNodeParents() != null && !node.getPredicateContextNodeParents().isEmpty()) {
 			return reason("ContextParent");
 		}

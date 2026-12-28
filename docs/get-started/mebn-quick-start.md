@@ -22,21 +22,21 @@ You need **Java 21**: `java -version` in a terminal says which Java you have
 
 ## 1. Download UnBBayes
 
-From the core release on GitHub, for example [v4.52.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.52.0),
-download `unbbayes-<version>.zip` (`unbbayes-4.52.0.zip`, 18 MB).
+From the core release on GitHub, for example [v4.54.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.54.0),
+download `unbbayes-<version>.zip` (`unbbayes-4.54.0.zip`, 20 MB).
 
 ## 2. Download the MEBN plug-in
 
 From the newest **MEBN** release, for example
-[mebn-v1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0), download
-`unbbayes.prs.mebn-<version>-dist.zip` (`unbbayes.prs.mebn-1.24.0-dist.zip`, 16 MB).
+[mebn-v1.26.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.26.0), download
+`unbbayes.prs.mebn-<version>-dist.zip` (`unbbayes.prs.mebn-1.26.0-dist.zip`, 17 MB).
 
 !!! tip "Take the newest one"
     The core release has a MEBN ZIP too, the one that was current when the core came out. Both work for this page, but an older
     one gives a slightly different answer, and the MEBN release has the newest.
 
 !!! note "Which core"
-    MEBN 1.24.0 needs UnBBayes 4.49.0 or later. For an older UnBBayes, stay with MEBN 1.23.3.
+    MEBN 1.26.0 needs UnBBayes 4.53.0 or later. For an older UnBBayes, stay with MEBN 1.25.0.
 
 ## 3. Unzip both
 
@@ -44,8 +44,8 @@ Unzip `unbbayes-<version>.zip` anywhere. Then unzip the MEBN ZIP into the `plugi
 got. In a terminal:
 
 ```sh
-unzip unbbayes-4.52.0.zip
-unzip unbbayes.prs.mebn-1.24.0-dist.zip -d unbbayes-4.52.0/plugins
+unzip unbbayes-4.54.0.zip
+unzip unbbayes.prs.mebn-1.26.0-dist.zip -d unbbayes-4.54.0/plugins
 ```
 
 ## 4. Start UnBBayes
@@ -103,7 +103,7 @@ explains why, and what changes when a new sensor report comes in.
     You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
     typing mistake in the script of `SRDistance`, so a sensor report says nothing about the distance of a ship
     ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). Versions before 1.23.3 also change the order of the time steps when they
-    load the situation ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.24.0 has neither fault.
+    load the situation ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.24.0 and later have neither fault.
 
 ## How long it takes
 
@@ -146,7 +146,7 @@ is rounded to the second; the total is not.
 | **Total** | **24** | **129** | **9** | **79** |
 
 So a practised user needs about 80 s with the terminal commands of step 3, or about 57 s when unzipping
-in a file manager (3 clicks instead of 93 characters), plus the downloads (32 MB: about 5 s at 50 Mbit/s, 26 s at
+in a file manager (3 clicks instead of 93 characters), plus the downloads (36 MB: about 6 s at 50 Mbit/s, 30 s at
 10 Mbit/s). A first-time user needs longer, and how much longer is what a person with a stopwatch has to measure.
 Reading this page from step 1 to the answer (270 words), at 200 words a minute, adds about 1.4 minutes.
 

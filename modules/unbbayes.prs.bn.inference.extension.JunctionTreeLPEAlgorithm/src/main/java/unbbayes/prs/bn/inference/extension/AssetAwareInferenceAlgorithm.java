@@ -1500,6 +1500,18 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		return isToUpdateAssets;
 	}
 
+	private boolean propagationChangesNetwork = false;
+
+	/** @param changes true if a listener changes the network for good at each propagation, as absorption does (#4295) */
+	public void setPropagationChangesNetwork(boolean changes) {
+		this.propagationChangesNetwork = changes;
+	}
+
+	@Override
+	public boolean propagationChangesNetwork() {
+		return propagationChangesNetwork;
+	}
+
 	/**
 	 * Delegates to {@link #getAssetPropagationDelegator()}
 	 */
@@ -1602,6 +1614,7 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		ret.setToNormalizeDisconnectedNets(this.isToNormalizeDisconnectedNets());
 		ret.setToPropagateForGlobalConsistency(this.isToPropagateForGlobalConsistency());
 		ret.setToUpdateAssets(this.isToUpdateAssets());
+		ret.setPropagationChangesNetwork(this.propagationChangesNetwork());
 		ret.setToUpdateOnlyEditClique(this.isToUpdateOnlyEditClique());
 		ret.setToUpdateSeparators(this.isToUpdateSeparators());
 		ret.setToUseQValues(this.isToUseQValues());

@@ -1,0 +1,4 @@
+==== release-notes/unbbayes.prs.bn.incrementalJT/3738.fix.md
+Likelihood evidence works in the approximate junction tree, for the programs that use it with virtual nodes. In networks with a loop, the first propagation with evidence failed. Evidence that depends on another node was counted several times when no clique holds both nodes, and could be lost when other evidence changed.
+==== release-notes/unbbayes.prs.bn.incrementalJT/3851.fix.md
+Likelihood evidence now changes the probabilities when *Junction tree (incremental)* is chosen in the window. Until now the window accepted it and then showed the old probabilities, without a message. Programs that make the algorithm themselves need `setToCreateVirtualNode(true)` for that. For the programs that already do so, answers in the approximate junction tree change in this release: evidence that depends on another node is counted once.

@@ -1,6 +1,13 @@
-UnBBayes {{core}} follows 4.51.1 (December 2026). It makes the first minutes easier and your work safer: **File > Open Example** puts the examples one click away, and UnBBayes asks before it discards unsaved changes or replaces a file. **It is not yet on Maven Central: the upload is held to 2027-01-01 (UTC).**
+**In UnBBayes {{core}}, Netica files (`.dne`) give the right answers.** It enters the evidence that such a file was saved with, and it no longer takes a saved result for a table, so **some answers change**. It follows 4.53.0 (December 2026).
 
 - **What's new, in full:** [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/{{core}}/) (English) and [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/{{core}}/) (Português).
+- **Start here:** what UnBBayes reads from a [Netica file](https://unbbayes.org/unbbayes/reference/file-formats/#netica-dne) ([em português](https://unbbayes.org/unbbayes/pt/referencia-formatos/#netica-dne)).
+
+## Check your own work
+
+- **Netica files (`.dne`) with a node that has no table:** open the original file again. Earlier versions took the result that Netica had saved beside the node (`belief`) as its table, without a message, and the answers could be wrong. A network that you saved from such a file with an earlier version keeps the wrong table, also as `.dne`. Start again from the file that Netica saved (#4140).
+- **Such a node with an equation:** UnBBayes doesn't read equations. A message names the node, and you fill in its table (#4140).
+- **Netica files saved with evidence:** the first **Compile** now enters it, so the numbers are not those of 4.53.0. For the numbers without evidence, use **Undo** or **Reset** (#4119).
 
 ## Install
 
@@ -17,22 +24,25 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## What's new
 
-- **File > Open Example** (#2905) lists the networks that come with UnBBayes and with each plug-in, with a search. While nothing is open, the main window offers a new network, Open and three examples. An example opens as a copy.
-- **A question before unsaved changes are lost** (#2908), when you close a network and, once for all of them, when you quit. When a file format can't keep a change, the question names what would be lost and offers Save as.
-- **The best plan of an influence diagram** (#627): the action `expected_utilities` says what follows if the best choice is made, in `bestPlan`. From Java: `BestPlan.of(net)`. The MCP server gets it in its next release.
+- **The evidence of a Netica file counts** (#4119). The first **Compile** after opening enters the states, the options of decisions, the likelihoods and the measured values that the file was saved with. The line below the network says how many. After that it is evidence like any other: **Undo** and **Reset** take it back. The guide lists the forms: [Netica DNE](https://unbbayes.org/unbbayes/reference/file-formats/#netica-dne).
+- **More Netica files open** (#4119): nodes made from templates, states that have only numbers, the lines of a node in any order, and `@imposs` and `@undef` in a table.
+- **Decisions that don't depend on each other** (#4120). An influence diagram no longer needs an arc between two decisions when their order makes no difference. When it can make one, the message names the two decisions and says which arc gives their order.
+- **Text mode shows the messages about the file** beside its output, on the error stream (#4119).
 
 ## Fixed
 
-- Save and Save as ask before they replace another file, and name every file they would replace (#2905, #3047). For the extra files of a MEBN model or an MSBN, this needs MEBN 1.24.0, which is not published yet, or MSBN 1.2.2, listed below. Cancelling Save as keeps the window's file.
-- An XMLBIF file with a picture in it opens again; it failed on Java 9 and later (#3119). The picture isn't shown, and isn't written when you save.
-- Influence diagrams with two or more decisions no longer lose a utility in many cases (#3531). The expected utilities could leave one out, also without evidence, and a wrong option could then have the highest one. What is left is under *Known limits*.
-- Evidence files with many columns are written faster (#2617).
-- For plug-ins: a network canvas (`GraphPane`) works in a window that isn't a `NetworkWindow` (#2959).
+- **A Netica node without a table** gets the same probability for every state, as in Netica, and a message names it (#4140).
+- **A Netica table with too few or too many values** is refused, and the message names the node and the line (#4119). Before, the file opened with zeros in the table, or ended in a Java error.
+- **The messages about Netica files** are in Portuguese too (#4119).
 
-## API changes
+## For developers
 
-- `BaseIO` gains `getFilesWritten(File, Graph)`, a default method (#3047); `UnBBayesModule` gains `hasUnsavedChanges()` (#2908); `FileHistoryController` gains `getDocumentsDirectory()` (#2905).
-- New public classes `unbbayes.prs.id.BestPlan` (#627) and `unbbayes.io.xmlbif.PictureConverter` (#3119). Everything is an addition.
+- `BaseIO.getEvidence()` gives the evidence that the last file has beside its network. A reader enters nothing itself: call `FileEvidence.enter(network)` after you have compiled the network, then `propagate()` (#4119).
+- `LoadWarning.DNE_PROBS_MISSING` is now one warning for all nodes without a table, with other arguments. `DNE_EQUATION_ONLY` and `DNE_PROBS_UNDEFINED` are new (#4140, #4119).
+- `unbbayes.prs.id.DecisionOrder` gives the order of the decisions, or the two whose order is missing (#4120).
+- **For influence diagrams, call `JunctionTreeAlgorithm.run()`.** The deprecated `ProbabilisticNetwork.compile()` can give wrong expected utilities, without a message (#4148).
+
+Every change, and all the API changes, are in [RELEASE.txt](https://github.com/UnBBayes/unbbayes/blob/v{{core}}/RELEASE.txt).
 
 ## Plug-ins in this release
 
@@ -42,24 +52,42 @@ The 26 plug-in ZIPs below were installed together in one copy of this download, 
 
 ## Known limits
 
-- **Not on Maven Central yet.** `org.unbbayes:unbbayes:{{core}}` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
-- **Likelihood evidence on several nodes.** If you change or remove the evidence of one node, the likelihood evidence of another node can stop counting. The same can happen after UnBBayes refused some evidence as impossible. New probabilities, from the option *Use soft evidence instead of likelihood evidence*, have the same problem. There is no message: the other node still shows its evidence, but the probabilities are wrong. To get the right ones, click *Reset beliefs*, enter all the evidence again, and click *Propagate evidence* (#3686).
-  - *Português:* **Evidência de verossimilhança em vários nós.** Se você muda ou remove a evidência de um nó, a evidência de verossimilhança de outro nó pode deixar de contar. O mesmo pode acontecer depois que o UnBBayes recusa uma evidência por ser impossível. As novas probabilidades, da opção *Use soft evidence instead of likelihood evidence*, têm o mesmo problema. Não aparece nenhuma mensagem: o outro nó ainda mostra a sua evidência, mas as probabilidades estão erradas. Para ter as certas, clique em *Reiniciar as crenças*, informe todas as evidências de novo e clique em *Propagar as evidências* (#3686).
-- After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables, more later findings are refused as too improbable than before. None of the answers given was wrong (#2923).
-- **New probabilities on several nodes.** With new probabilities on several nodes that depend on each other, a node can end far from the numbers you typed (#3494).
-- **Decisions that aren't made yet.** When evidence rules out an option of such a decision, the probabilities of the other nodes may not add up to 100% (#3488, #3490).
-- In an influence diagram, evidence that rules out an option of a decision can give wrong expected utilities and a wrong best option (#3490, #3520).
-- Influence diagrams with two or more decisions can still show wrong expected utilities, also without evidence (#3531, #3528). To choose an option, read `bestPlan` in the answer of `expected_utilities`. A utility that has no link to any decision is left out of the numbers, in the window and in `bestPlan`, also with only one decision. The best option stays the same. For very large diagrams, `bestPlan` gives no numbers.
-- **Very improbable evidence.** An influence diagram may give no answer for findings that are very improbable together. A message says so (#2923).
+- **Netica files that don't open,** each with a message: a network over time (`delays`, #1178), a number that has no ranges, a table of more than 10 million values, and more than 10,000 states without names (`numstates`) (#4119).
+- **Who enters the evidence of a Netica file:** the network window. MCP clients get it with the next MCP release, 1.4.0. Text mode doesn't count it and says so, and the web version doesn't count it yet (#4119).
+- **Likelihood Weighting** doesn't notice evidence that is impossible, also when it comes from a file. It then shows numbers, or `NaN`, without a message (#4153).
+- **MEBN, when it isn't known which object something is linked to,** such as a flight's destination: MEBN treats all candidates as equally likely, even if the model says otherwise, and it may not count what was observed behind the link. Such answers can be wrong, without a message. If you know the link, enter it as a finding (#4172).
+- **Files with numbers in an older version.** An UnBBayes before 4.53.0 opens such a file as a network with states, and loses the numbers if it saves it.
+- **The sampling windows** (*Logic Sampling*, *Gibbs Sampling* and *Likelihood Weighting Sampling*) accept a network with a number, while the other algorithms refuse it. They write a number as the calculation step it falls in, such as `65..67.05`, and not as a single value (#4061).
+- **Small hills in a curve.** Before any evidence, the curve of a number below another number can show a small hill at each end that isn't there. The average and the range of 9 of 10 cases are not read from the curve (#4077).
+- **Shapes of a number.** The lines under *Distribution* know two, *Normal* and *Uniform*. A probability for each interval has no fields yet: write it as a text, for example `bins { 0..30: 0.2, 30..100: 0.8 }`. The nodes below can then only compare the number with an end of an interval, such as 30. Otherwise the text is refused. A node with states below a number gets its chances by limits or from a table of its own, and not by a curve.
+- **Very improbable evidence.** An influence diagram may give no answer for many findings that are very improbable together. A message says so (#2923).
+- After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables, more later findings get that message than in 4.51.0. None of the answers given was wrong (#2923).
+- **Java programs with the incremental junction tree plug-in:** in a network of more than 100 nodes, the probabilities can be wrong, without a message, when the program enters evidence and compiles again later. Call `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` before the first `run()`; then it always compiles from scratch. The program's own window isn't affected (#3923).
 - The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
-- The MEBN window still shows 0 for every state, with no message, when the findings can't all be true (#3185).
-- The MEBN editor does not ask about unsaved changes yet (#3068). Save a MEBN model before you close it.
-- **A MEBN model saved after loading a knowledge base with MEBN 1.23.2 or earlier** can have its time steps in the wrong order, and then questions over them get a wrong answer with no message (#3311). MEBN 1.23.3 no longer changes the order, but it can't see it in a saved file. [Its release page](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.3) says how to put it right.
-- **Saving a MEBN model can lose parts of its conditions:** a state or an entity in a condition, and the variables of ∀ and ∃. A model with ∀ or ∃ can't be opened again. Keep a copy of the earlier file (#3545). In a call from a program, time steps given without an order can get a wrong answer (#3550). MEBN 1.24.0 will fix both.
-- **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).
-- **Open dialogs.** With the MEDG plug-in installed, opening a `.ubf` file asks for the file format. For a PR-OWL 2 model, pick **UnBBayes File with PR-OWL 2.0**: the preselected **PR-OWL Decision** can't read it ([#3117](https://github.com/UnBBayes/unbbayes/issues/3117)). For a MEDG decision model, pick **PR-OWL Decision** or **PR-OWL 2 Decision**. The PR-OWL 2 text mode plug-in also makes UnBBayes ask about PR-OWL 2 files; pick **UnBBayes File with PR-OWL 2.0** there too. Save your other work before you open a MEDG decision model: with the wrong format, UnBBayes freezes (#3333).
-- Nobody has tried 4.52.0 by hand on Windows or Linux yet, only on macOS.
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
+
+## Em português
+
+### Confira o seu trabalho
+
+- **Arquivos do Netica (`.dne`) com um nó sem tabela:** abra de novo o arquivo original. As versões anteriores usavam como tabela o resultado que o Netica tinha salvado junto do nó (`belief`), sem nenhuma mensagem, e as respostas podiam estar erradas. Uma rede que você salvou de um arquivo assim com uma versão anterior continua com a tabela errada, também como `.dne`. Comece de novo do arquivo que o Netica salvou (#4140).
+- **Um nó assim com uma equação:** o UnBBayes não lê equações. Uma mensagem diz qual é o nó, e você preenche a tabela dele (#4140).
+- **Arquivos do Netica salvos com evidências:** agora o primeiro **Compilar** as insere, e por isso os números não são os da 4.53.0. Para ver os números sem evidências, use **Desfazer** ou **Reiniciar** (#4119).
+
+### Limites conhecidos
+
+- **Arquivos do Netica que não abrem,** cada um com uma mensagem: uma rede ao longo do tempo (`delays`, #1178), um número sem faixas, uma tabela com mais de 10 milhões de valores, e mais de 10.000 estados sem nome (`numstates`) (#4119).
+- **Quem insere as evidências de um arquivo do Netica:** a janela da rede. Os clientes MCP as recebem com a próxima versão do servidor MCP, a 1.4.0. O modo texto não as conta e avisa, e a versão web ainda não as conta (#4119).
+- **A ponderação pela verossimilhança** não percebe evidências impossíveis, também quando elas vêm de um arquivo. Ela então mostra números, ou `NaN`, sem nenhuma mensagem (#4153).
+- **MEBN, quando não se sabe a qual objeto algo está ligado,** por exemplo o destino de um voo: o MEBN trata todos os candidatos como igualmente prováveis, mesmo que o modelo diga outra coisa, e pode não contar o que foi observado depois da ligação. Essas respostas podem estar erradas, sem nenhuma mensagem. Se você sabe qual é a ligação, insira-a como evidência (#4172).
+- **Arquivos com números em uma versão anterior.** Um UnBBayes anterior ao 4.53.0 abre um arquivo com números como uma rede com estados, e perde os números se o salvar.
+- **As janelas de amostragem** (*Amostragem lógica*, *Amostragem de Gibbs* e *Ponderação pela verossimilhança*) não recusam uma rede com um número, ao contrário dos outros algoritmos. Elas escrevem um número como o passo de cálculo em que ele cai, por exemplo `65..67.05`, e não como um valor único (#4061).
+- **Pequenos morros em uma curva.** Antes de qualquer evidência, a curva de um número abaixo de outro número pode mostrar em cada extremo um pequeno morro que não existe. A média e o intervalo de 9 de 10 casos não são lidos da curva (#4077).
+- **Formas de um número.** As linhas em *Distribuição* conhecem duas, *Normal* e *Uniforme*. Uma probabilidade para cada intervalo ainda não tem campos: escreva-a como texto, por exemplo `bins { 0..30: 0.2, 30..100: 0.8 }`. Os nós abaixo só podem então comparar o número com um extremo de um intervalo, por exemplo 30. Caso contrário, o texto é recusado. Um nó com estados abaixo de um número recebe as chances por limites ou de uma tabela própria, e não por uma curva.
+- **Evidências muito improváveis.** Muitas evidências que juntas são muito improváveis podem ficar sem resposta em um diagrama de influência. Uma mensagem avisa (#2923).
+- Depois que evidências se tornam permanentes (`JunctionTreeAlgorithm.setAsPermanentEvidence`) em uma rede com tabelas extremas, mais evidências posteriores recebem essa mensagem do que na versão 4.51.0. Nenhuma das respostas dadas estava errada (#2923).
+- **Programas Java com o plug-in da árvore de junção incremental:** em uma rede com mais de 100 nós, as probabilidades podem sair erradas, sem aviso, quando o programa insere evidência e compila de novo depois. Chame `setDynamicJunctionTreeNetSizeThreshold(Integer.MAX_VALUE)` antes do primeiro `run()`; assim, ele sempre compila do zero. A janela do programa não é afetada (#3923).
+- Os plug-ins LPE e MarkovEngine não mostram mensagem quando as evidências não podem ser todas verdadeiras (#2923).
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 

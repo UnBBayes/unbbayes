@@ -270,6 +270,29 @@ public class SafeSaveTest {
 	}
 
 	/** The .ubf can't be opened, or it breaks off in the middle or only when it is closed, which a PrintStream doesn't report. */
+	/** A knowledge base is one file. PowerLoom emptied the old one and said nothing (#3865). */
+	@Test
+	public void aFileThatCantBeWrittenCompletelyLeavesTheOldOne() throws Exception {
+		File file = new File(folder, "mine.plm");
+		SafeSave.write(file, "old".getBytes(StandardCharsets.UTF_8));
+		try {
+			SafeSave.write(file, "a new one".getBytes(StandardCharsets.UTF_8), target -> new FileOutputStream(target) {
+				@Override
+				public void write(byte[] bytes) throws IOException {
+					write(bytes, 0, 3);
+					throw new IOException("No space left on device");
+				}
+			});
+			fail("no error");
+		} catch (SafeSave.NotWrittenException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("mine.plm") && e.getMessage().contains("No space left on device"));
+		}
+		assertEquals("old", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+		assertEquals("nothing is left beside it", 1, folder.list().length);
+		SafeSave.write(file, "a new one".getBytes(StandardCharsets.UTF_8));
+		assertEquals("a new one", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+	}
+
 	@Test
 	public void aTextFileThatBreaksOffIsNoticed() throws Exception {
 		File file = new File(folder, "a.ubf");

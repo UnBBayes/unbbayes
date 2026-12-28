@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -260,14 +261,11 @@ public final class BestPlan {
 		}
 
 		void solve() {
-			List<DecisionNode> decisions = new ArrayList<DecisionNode>(); // in the order they are made
-			try {
-				for (INode node : new JunctionTreeAlgorithm().sortDecisionNodes(net)) {
-					decisions.add((DecisionNode) node);
-				}
-			} catch (Exception e) {
-				throw new IllegalStateException(e.getMessage(), e);
+			DecisionOrder order = DecisionOrder.of(net.getNodes()); // the same as in the calculation (#4120)
+			if (!order.isFound()) {
+				throw new IllegalStateException(order.getMissingText(Locale.getDefault()));
 			}
+			List<DecisionNode> decisions = order.getDecisions();
 			for (DecisionNode decision : decisions) {
 				if (!decision.isMade()) {
 					open.add(decision);
@@ -572,6 +570,11 @@ public final class BestPlan {
 				algorithm.propagate();
 			} catch (RuntimeException e) {
 				throw new IllegalStateException("The findings contradict each other", e);
+			}
+			if (findings.isEmpty()) {
+				// the user's findings alone, always the first ones: from zeros, every option would be a best one (#3188). The results
+				// that the plan tries out can happen, however rare they are, so they are no reason to refuse the plan
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
 			}
 		}
 

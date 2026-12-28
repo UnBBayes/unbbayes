@@ -52,12 +52,12 @@ The reason is a difference between core versions, not between answers
 from 1; core 4.50.0 does so from 1e-6 ([#2091](https://github.com/UnBBayes/unbbayes/issues/2091)). So an answer whose sum
 is 1.0000015 on 4.49.0 sums to 1 on 4.50.0, with the same proportions.
 
-The files were generated on core 4.49.0, the released core the plug-in is built on (`unbbayes.core.release` in its
-`pom.xml`). To run the tests on another core that is in your Maven repository, from the root of the repository:
+The files were generated on core 4.49.0. The plug-in is built on core 4.53.0 since MEBN 1.26.0 (`unbbayes.core.release` in its
+`pom.xml`), and the answers agree. To run the tests on another core that is in your Maven repository, from the root of the repository:
 
 ```sh
 mvn test -f modules/pom.xml -pl unbbayes.prs.mebn -am -Dtest='*Golden*' -Dsurefire.failIfNoSpecifiedTests=false \
-  -Dunbbayes.core.release=4.50.0
+  -Dunbbayes.core.release=4.52.2
 ```
 
 ## The files

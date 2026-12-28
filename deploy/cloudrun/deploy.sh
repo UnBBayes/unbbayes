@@ -36,7 +36,7 @@
 #   Turn it on: a preview like any other, whose promotion turns sign-in on for everybody. GRACE_END is when networks from
 #   before accounts stop opening by their link. PRIVACY_NOTICE=/privacy is the notice in the program (#3830); without
 #   it the site would set cookies and have no cookie bar. Later previews keep sign-in as it is on the live service:
-#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy \
+#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T12:00:00Z PRIVACY_NOTICE=/privacy \
 #       ACCOUNT_PURGE=delete deploy/cloudrun/deploy.sh
 #   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or to show /privacy before sign-in goes on.
 #   It can also be the whole https address of a notice somewhere else.
@@ -66,6 +66,8 @@ DRY_RUN="${DRY_RUN:-}"
 SIGN_IN_TAG=signin
 # The server's own page with the privacy notice (#3830), as the server's setting names it (AuthProperties.OWN_NOTICE).
 OWN_NOTICE=/privacy
+# Its terms of use (#3863, AuthProperties.OWN_TERMS). They come with its own notice: both are the public copy's.
+OWN_TERMS=/terms
 modes=0
 for mode in "$PREVIEW" "$PROMOTE" "$BUILD" "$GATE" "$GATE_DROP"; do
   [ -z "$mode" ] || modes=$((modes + 1))
@@ -97,11 +99,15 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
     exit 1
   fi
   if ! [[ "$GRACE_END" =~ ^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$ ]]; then
-    echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T00:00:00Z, not \"$GRACE_END\"." >&2
+    echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T12:00:00Z, not \"$GRACE_END\"." >&2
     exit 1
   fi
   if [ -z "$PRIVACY_NOTICE" ]; then
     echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE, the address of the published privacy notice. Without it there is no cookie bar." >&2
+    exit 1
+  fi
+  if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then
+    echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE=$OWN_NOTICE, which also brings the terms of use, $OWN_TERMS. A notice somewhere else brings none." >&2
     exit 1
   fi
   if [ "$ACCOUNT_PURGE" != delete ]; then
@@ -300,21 +306,23 @@ info() {
   { curl -fsS --max-time 90 "$1/api/info" || true; } | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
 }
 
-# read_notice <address>: stops unless a privacy notice opens there. An answer of 200 is not enough: the web server gives its
-# start page for any address it doesn't know. While the notice in the program is a placeholder, it answers 503.
-read_notice() {
+# read_page <address> <name> <pattern>: stops unless the page opens and its text, not only its address, has the pattern. An
+# answer of 200 is not enough: the web server gives its start page for any address it doesn't know. While a page of the
+# program is a placeholder, it answers 503.
+read_page() {
   local page
   if [ -n "$DRY_RUN" ]; then show curl "$1"; return; fi
   page="$(curl -fsSL --max-time 90 "$1")" || {
-    echo "refusing: the privacy notice at $1 doesn't open. Publish it first." >&2
+    echo "refusing: the $2 at $1 doesn't open. Publish it first." >&2
     exit 1
   }
-  # "privacy" and "privacidade", in the page itself and not only in its address
-  if ! grep -qi 'privac[yi]' <<< "${page//"$1"/}"; then
-    echo "refusing: the page at $1 says nothing about privacy, so it isn't the notice. Publish it first." >&2
+  if ! grep -qiE "$3" <<< "${page//"$1"/}"; then
+    echo "refusing: the page at $1 isn't the $2: its text doesn't have the words. Publish it first." >&2
     exit 1
   fi
 }
+read_notice() { read_page "$1" "privacy notice" 'privac[yi]'; } # "privacy" and "privacidade"
+read_terms() { read_page "$1" "page with the terms of use" 'terms of use|termos de uso'; }
 
 # Says which database a new version is about to start on, and asks for the switch when it is the live one.
 check_database() {
@@ -361,6 +369,7 @@ day_number() {
   if [ "$m" -le 2 ]; then y=$((y - 1)); m=$((m + 12)); fi
   echo $((365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1))
 }
+days_until() { echo $(($(day_number "$1") - $(day_number "$(date -u +%Y-%m-%d)"))); }
 
 if [ -n "$PROMOTE" ]; then
   read_service
@@ -392,9 +401,27 @@ if [ -n "$PROMOTE" ]; then
         echo "refusing: tag \"$PROMOTE\" would change the date that people were told for networks from before accounts. Make the preview again." >&2
         exit 1
       fi
+      # Sign-in goes on now, perhaps days after the preview was made (#3859). As there, a date from an earlier time with sign-in
+      # on stays, but not once it has come.
+      if signs_in "$promoted" && ! signs_in "$live"; then
+        end="$(setting "$promoted" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)"
+        if [ -z "$end" ]; then
+          echo "refusing: tag \"$PROMOTE\" has sign-in on and no GRACE_END. Make the preview again, with SIGN_IN=on and GRACE_END." >&2
+          exit 1
+        fi
+        days="$(days_until "$end")"
+        if [ "$days" -lt 1 ] || { [ "$days" -lt 90 ] && [ "$end" != "$(setting "$live" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" ]; }; then
+          echo "refusing: GRACE_END $end of tag \"$PROMOTE\" is $days days from now, and people get at least 90. Make the preview again, with a new GRACE_END." >&2
+          exit 1
+        fi
+      fi
     fi
     if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" ]; then
       echo "refusing: tag \"$PROMOTE\" has sign-in on and no privacy notice, so no cookie bar. Make the preview again, with PRIVACY_NOTICE." >&2
+      exit 1
+    fi
+    if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_TERMS_OF_USE)" ]; then
+      echo "refusing: tag \"$PROMOTE\" has sign-in on and no terms of use. Make the preview again, with PRIVACY_NOTICE=$OWN_NOTICE." >&2
       exit 1
     fi
     if signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_ACCOUNT_PURGE)" != delete ]; then
@@ -407,7 +434,14 @@ if [ -n "$PROMOTE" ]; then
       exit 1
     fi
   fi
-  if [ "$(setting "${promoted:-}" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then read_notice "$url$OWN_NOTICE"; fi
+  if [ "$(setting "${promoted:-}" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
+    if [ "$(setting "$promoted" UNBBAYES_WEB_AUTH_TERMS_OF_USE)" != "$OWN_TERMS" ]; then
+      echo "refusing: tag \"$PROMOTE\" has the program's own privacy notice and not its terms of use. Make the preview again, with PRIVACY_NOTICE=$OWN_NOTICE." >&2
+      exit 1
+    fi
+    read_notice "$url$OWN_NOTICE"
+    read_terms "$url$OWN_TERMS"
+  fi
   commit="$(info "$url" commit)"
   head="$(git rev-parse HEAD)"
   if [ -z "$DRY_RUN" ] && { [ "${#commit}" -lt 7 ] || [ "${head#"$commit"}" = "$head" ]; }; then
@@ -452,10 +486,11 @@ as_live() { # keeps the live revision's value of each setting, or its absence
 }
 # The privacy notice's address (#1353): the one given, once a notice opens there; otherwise the live revision's, or its absence.
 privacy_notice() {
-  if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE; return; fi
+  if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE UNBBAYES_WEB_AUTH_TERMS_OF_USE; return; fi
   # the program's own page opens only once the preview runs, so it is read then
   if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then read_notice "$PRIVACY_NOTICE"; fi
   set_to UNBBAYES_WEB_AUTH_PRIVACY_NOTICE "$PRIVACY_NOTICE"
+  if [ "$PRIVACY_NOTICE" = "$OWN_NOTICE" ]; then set_to UNBBAYES_WEB_AUTH_TERMS_OF_USE "$OWN_TERMS"; else as_live UNBBAYES_WEB_AUTH_TERMS_OF_USE; fi
 }
 # in_file <name>: a setting's value in service.yaml. Stops when it isn't there, so that a preview can't go without it.
 in_file() {
@@ -466,9 +501,10 @@ in_file() {
   echo "$value"
 }
 if [ -n "$PREVIEW" ]; then
-  # How many people fit belongs to the release, not to the revision that is live now (#3592): from service.yaml each time.
+  # How many people (#3592) and networks (#4056) fit belongs to the release, not to the revision that is live now: from
+  # service.yaml each time.
   concurrency="$(awk '$1 == "containerConcurrency:" { print $2; exit }' deploy/cloudrun/service.yaml)"
-  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT; do
+  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT UNBBAYES_WEB_LIMITS_NETWORKS; do
     value="$(in_file "$name")"
     set_to "$name" "$value"
   done
@@ -523,7 +559,7 @@ if [ -n "$PREVIEW" ]; then
       # A wrong year deletes networks (docs/developer/web-hosting.md). People get 90 days; a few more, since the go comes later.
       # A date from an earlier time with sign-in on stays, since people were told that one, but not once it has come: the preview
       # itself would delete networks a minute after it starts.
-      days=$(($(day_number "$GRACE_END") - $(day_number "$(date -u +%Y-%m-%d)")))
+      days="$(days_until "$GRACE_END")"
       if [ "$days" -lt 1 ]; then
         echo "refusing: GRACE_END $GRACE_END has come already, so old networks would be deleted at once. Give a new date." >&2
         exit 1
@@ -633,6 +669,8 @@ if [ -n "$GATE" ]; then
   password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
   IMAGE="$IMAGE" GATE_URL="$gate_url" GATE_ACCOUNT="$GATE_ACCOUNT" GATE_PASSWORD="$password" \
     envsubst '${IMAGE} ${GATE_URL} ${GATE_ACCOUNT} ${GATE_PASSWORD}' < deploy/cloudrun/service-gate.yaml > "$rendered"
+  # Cloud Run checks the setup first and changes nothing: only it knows all of its rules (#4035).
+  cloud run services replace "$rendered" --project "$PROJECT" --region "$REGION" --dry-run
   cloud run services replace "$rendered" --project "$PROJECT" --region "$REGION"
   cloud run services add-iam-policy-binding "$GATE_SERVICE" --project "$PROJECT" --region "$REGION" \
     --member=allUsers --role=roles/run.invoker >/dev/null
@@ -650,7 +688,7 @@ if [ -n "$PREVIEW" ]; then
     --no-traffic --tag "$PREVIEW" --max-instances 1 --concurrency "$concurrency" \
     --update-env-vars "^|^$updates" ${removes:+--remove-env-vars "$removes"} "${secrets[@]}"
   if [ "$(setting "$(tr '|' '\n' <<< "$updates")" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
-    (read_notice "$preview_url$OWN_NOTICE") || {
+    (read_notice "$preview_url$OWN_NOTICE" && read_terms "$preview_url$OWN_TERMS") || {
       echo "The preview \"$PREVIEW\" is there already, with 0% traffic. Don't promote it: PROMOTE refuses it too." >&2
       exit 1
     }

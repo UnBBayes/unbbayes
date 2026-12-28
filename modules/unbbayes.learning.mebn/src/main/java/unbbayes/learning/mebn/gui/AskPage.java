@@ -20,7 +20,9 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -63,9 +65,12 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	private static final int ROW = 32, KNOWN_ROWS = 8, MATCHES = 6;
 
 	/** What the page needs from the window. */
-	interface Actions {
+	interface Actions extends Copier {
 		void backToData();
+	}
 
+	/** Puts a text in the clipboard. */
+	interface Copier {
 		/** @return whether the text is in the clipboard now */
 		boolean copy(String text);
 	}
@@ -81,14 +86,15 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	private final JList<String> matches = new JList<String>(found);
 	private final JScrollPane matchesPane = new JScrollPane(matches);
 	private final Known known;
-	private final JLabel knownLine, knownNote, inTables;
+	private final JLabel knownLine, knownNote, onlyValue, inTables;
+	private final JComponent onlyValueGap = Ui.gap(5);
 	private final JButton reset;
 	private Table fieldsOf;
 	/** The fields get what the model has; that isn't the user typing or choosing. */
 	private boolean filling;
 
 	/** The parts of the window's bottom line. */
-	final JLabel status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
+	final JLabel status = Ui.status();
 	final JButton cancel, copy, ask;
 
 	AskPage(final AskWords say, final AskModel model, final Actions actions, final String source) {
@@ -150,10 +156,14 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		knownNote = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.warning());
 		knownNote.setName("askKnownNote");
 		knownNote.setVisible(false);
+		onlyValue = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
+		onlyValue.setName("askOnlyValue");
+		onlyValue.setVisible(false);
+		onlyValueGap.setVisible(false);
 		inTables = Ui.flowing(" ", Font.PLAIN, Ui.SMALL, p.mutedText());
 		inTables.setName("askInTables");
 		JLabel knownTitle = Ui.text(say.say("known"), Font.BOLD, Ui.SECTION, p.text());
-		knownArea.add(Ui.column(Ui.gap(14), knownTitle, Ui.gap(3), knownLine, Ui.gap(8), known.pane, knownNote, reset, Ui.gap(8), inTables));
+		knownArea.add(Ui.column(Ui.gap(14), knownTitle, Ui.gap(3), knownLine, Ui.gap(8), known.pane, knownNote, onlyValueGap, onlyValue, reset, Ui.gap(8), inTables));
 
 		JPanel question = Ui.card(false, Ui.text(say.say("what"), Font.BOLD, Ui.SECTION, p.text()), Ui.gap(8), Ui.row(8, column, ofThis, Ui.push()), Ui.gap(8), fields, Ui.gap(4), rows, data,
 				Ui.gap(4), matchesPane, knownArea);
@@ -181,7 +191,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 	}
 
 	/** The two halves share the width as their weights say, whatever is in them. */
-	private static JPanel narrow(JComponent part) {
+	static JPanel narrow(JComponent part) {
 		JPanel p = new JPanel(new BorderLayout()) {
 			private static final long serialVersionUID = 1L;
 
@@ -200,7 +210,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		return p;
 	}
 
-	private static JButton button(JButton b, String name, final Runnable what) {
+	static JButton button(JButton b, String name, final Runnable what) {
 		b.setName(name);
 		b.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
@@ -300,17 +310,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		matches.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		matches.setVisibleRowCount(MATCHES);
 		matches.setPrototypeCellValue("M"); // the height; the width is the card's
-		matches.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
-				putClientProperty("html.disable", Boolean.TRUE);
-				super.getListCellRendererComponent(list, value, index, selected, focus);
-				setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-				return this;
-			}
-		});
+		matches.setCellRenderer(new MatchCell());
 		matches.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
@@ -327,6 +327,19 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		});
 		matchesPane.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
 		matchesPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+	}
+
+	/** A name on the list of those that match what is typed. */
+	static final class MatchCell extends javax.swing.DefaultListCellRenderer {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+			putClientProperty("html.disable", Boolean.TRUE);
+			super.getListCellRendererComponent(list, value, index, selected, focus);
+			setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+			return this;
+		}
 	}
 
 	private void chooseMatch() {
@@ -391,7 +404,6 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		boolean busy = model.getDoing() != Doing.NOTHING, onAsk = ask.isFocusOwner() || copy.isFocusOwner(), onCancel = cancel.isFocusOwner();
 		status.setForeground(model.getAnswer() != null && model.getAnswer().leftOut > 0 ? Ui.palette().warning() : Ui.palette().mutedText());
 		status.setText(say.status());
-		status.setToolTipText(status.getText());
 		cancel.setVisible(busy);
 		if (busy && onAsk) {
 			cancel.requestFocusInWindow(); // a button that is off or gone would keep the keyboard from the window
@@ -467,11 +479,11 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		return Ui.text(say.say(key), Font.BOLD, Ui.SECTION, Ui.palette().text());
 	}
 
-	private static JLabel text(String text) {
+	static JLabel text(String text) {
 		return Ui.flowing(PageWords.html(text), Font.PLAIN, Ui.BODY, Ui.palette().text());
 	}
 
-	private static JPanel named(JPanel card, String name) {
+	static JPanel named(JPanel card, String name) {
 		card.setName(name);
 		return card;
 	}
@@ -509,7 +521,8 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		return all;
 	}
 
-	private static final class Bar extends JComponent {
+	/** A probability as a bar. */
+	static final class Bar extends JComponent {
 		private static final long serialVersionUID = 1L;
 
 		private final double part;
@@ -697,6 +710,17 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			fit(VALUE, 34);
 			pane.setVisible(!all.isEmpty());
 			knownNote.setVisible(false);
+			Set<String> parts = new LinkedHashSet<String>();
+			for (Value v : all) {
+				if (model.changeOf(v).state != null && model.tables.isPart(v.column)) {
+					parts.add(say.name(v.column));
+				}
+			}
+			if (!parts.isEmpty()) {
+				Ui.flow(onlyValue, PageWords.html(say.say("onlyValue", say.names(parts))));
+			}
+			onlyValue.setVisible(!parts.isEmpty());
+			onlyValueGap.setVisible(!parts.isEmpty());
 		}
 
 		/** The two texts share the width as they need it, so that two keys that only differ at the end can be told apart. */

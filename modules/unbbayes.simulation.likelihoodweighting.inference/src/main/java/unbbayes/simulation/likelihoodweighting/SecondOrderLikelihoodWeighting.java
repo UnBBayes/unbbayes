@@ -8,6 +8,7 @@ import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +35,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import unbbayes.util.extension.bn.inference.StatusNotice;
 
 /**
  * Implementation of {@link LikelihoodWeightingInference}
@@ -46,6 +48,9 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  */
 public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeightingSampling implements IInferenceAlgorithm, IAlgorithmChainEntry {
 
+	/** What each node showed before the last evidence that no sample agrees with (#4153) */
+	private final Map<Node, float[]> numbersBefore = new IdentityHashMap<Node, float[]>();
+
 	private Graph network;
 	
 	private INetworkMediator mediator;
@@ -57,6 +62,9 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 	private int nTrials;
 	
 	private long timeMillis = 60000;
+	
+	/** see {@link #getStatusNotice()} */
+	private StatusNotice statusNotice;
 	
 	private String dataSplitter = "\t";
 	
@@ -136,8 +144,15 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 	 * Performs the actual sampling.
 	 * This is a method in common between {@link #run()}
 	 * and {@link #propagate()}.
+	 * <p>
+	 * A round of sampled tables in which no sample agrees with the evidence is left out of the statistics (#4153).
+	 * @throws IllegalStateException if that is so in every round: the evidence is impossible, or too unlikely for this number of
+	 *         samples. The network has no numbers and no statistics then.
 	 */
 	public void runSampler() {
+		statusNotice = null;
+		long drawn = 0; // in all rounds together
+		boolean isTimeOver = false;
 		// reset/initialize statistics of marginal prob
 		getMapStatisticsByState().clear();
 		for (Node node : getNetwork().getNodes()) {
@@ -155,20 +170,33 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		}
 		ProbabilisticNetwork probNet = (ProbabilisticNetwork) graph;
 		
+		SampleWeights.restoreFindings(probNet, numbersBefore);
+		boolean isAnswered = false;
+		boolean isRefused = false;
+		
 		// get current time stamp so that we can stop on timeout.
 		long startTime = System.currentTimeMillis();
 		
 		for (int iteration = 0; iteration < getNumTrialsHyperParam(); iteration++) {
 			
 			// run sampler normally
+			long startOfRound = System.currentTimeMillis();
 			getLikelihoodWeightingSampler().start(probNet, getNTrials(), getTimeMillis());
-			for (int i = 0; i < probNet.getNodeCount(); i++) {
-				updateMarginal((TreeVariable) probNet.getNodeAt(i));
+			isTimeOver |= SampleWeights.isTimeLimitReached(getLikelihoodWeightingSampler(), getTimeMillis(), startOfRound);
+			drawn += getLikelihoodWeightingSampler().getSampledStatesMatrix().length;
+			if (SampleWeights.isAnyAboveZero(getLikelihoodWeightingSampler().getFullStatesSetWeight())) {
+				isAnswered = true;
+				for (int i = 0; i < probNet.getNodeCount(); i++) {
+					updateMarginal((TreeVariable) probNet.getNodeAt(i));
+				}
+			} else {
+				isRefused = true;
 			}
 			
 			// check timeout
 			if ( (System.currentTimeMillis() - startTime) > getTimeMillis()) {
 				Debug.println(getClass(), "Sampling of hyperparameter has timed out. Will use the results available so far.");
+				isTimeOver = true;
 				break;
 			}
 		}
@@ -185,6 +213,11 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 			}
 		}
 		
+
+		if (isRefused && !isAnswered) {
+			clearAnswer(probNet);
+			throw drawn == 0 && isTimeOver ? SampleWeights.noSampleInTime(getTimeMillis()) : SampleWeights.refusal();
+		}
 
 		// update the means and standard deviations of marginals of all nodes;
 		for (Node node : probNet.getNodes()) {
@@ -208,6 +241,27 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		
 		// push the statistics to network property
 		probNet.addProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME, getMapStatisticsByState());
+		statusNotice = SampleWeights.stoppedEarly(isTimeOver, getTimeMillis(), drawn, (long) getNumTrialsHyperParam() * getNTrials());
+	}
+
+	/**
+	 * @return that the last sampling ended early, at the time limit or by a listener, and with how many samples in all rounds
+	 *         together (#4259); null if it didn't
+	 */
+	@Override
+	public StatusNotice getStatusNotice() {
+		return statusNotice;
+	}
+
+	/** Takes away the probabilities and the statistics, which belong to an earlier answer. The findings stay entered. */
+	private void clearAnswer(ProbabilisticNetwork network) {
+		SampleWeights.clearNumbers(network, numbersBefore);
+		for (Node node : network.getNodes()) {
+			node.setMean(null);
+			node.setStandardDeviation(null);
+		}
+		getMapStatisticsByState().clear();
+		network.removeProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
 	}
 
 	/**
@@ -220,8 +274,8 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 	 */
 	protected void updateMarginal(TreeVariable node) {
 		
-		// calculate marginal from samples if not evidence
-		if (!node.hasEvidence()) {
+		// calculate marginal from samples if not evidence; "not this state" and uncertain evidence leave states open (#4260)
+		if (!node.hasEvidence() || node.isNegativeFinding() || node.hasLikelihood()) {
 			
 			// the marginal to set
 			float[] marginal = new float[node.getStatesSize()]; 
@@ -438,18 +492,10 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 	 * Normalizes an array so that sum will be 1.
 	 * @param floatList
 	 * array to be normalized
+	 * @throws IllegalStateException if the sum is 0: no sample agrees with the evidence (#4153)
 	 */
 	protected void normalize(float[] floatList) {
-		
-		double total = 0;
-		for (int i = 0; i < floatList.length; i++) {
-			total += floatList[i];
-		}
-		
-		for (int i = 0; i < floatList.length; i++) {
-			floatList[i] /= total;
-		}
-		
+		SampleWeights.normalize(floatList);
 	}
 	
 
@@ -493,8 +539,9 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 	}
 	
 	/**
-	 * Creates a file containing samples generated by this class.
+	 * Creates a file containing samples generated by this class: about as many as were drawn, also after an early stop (#4259).
 	 * @param file
+	 * @throws IllegalStateException if there are no samples, or none agrees with the evidence (#4153). No file is written then.
 	 * @throws FileNotFoundException 
 	 */
 	public void backupSamplesToFile(File file) throws IOException {
@@ -548,7 +595,7 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 			
 			// calculate how many times current sample should repeat, 
 			// based on the likelihood weight
-			int numRepetition = Math.round(normalizedWeights[row] * getNTrials());
+			int numRepetition = Math.round(normalizedWeights[row] * sampledMatrix.length);
 			
 			// current sample should repeat this number of times
 			for (int i = 0; i < numRepetition; i++) {

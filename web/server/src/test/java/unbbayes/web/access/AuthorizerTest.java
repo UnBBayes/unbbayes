@@ -82,6 +82,9 @@ class AuthorizerTest {
 				assertEquals("forbidden_role", ask(shared, OTHER, own, Need.MANAGE, null));
 				assertEquals("ok", ask(shared, script, own, Need.READ, null), "their token too");
 				assertEquals("forbidden_role", ask(shared, script, own, Need.EDIT, null), "but no more than its scope");
+				for (Caller who : new Caller[] { OTHER, script }) {
+					assertEquals(edits ? "ok" : "forbidden_role", ask(shared, who, own, Need.HISTORY, null), "earlier versions, scope read");
+				}
 				assertEquals("unknown_network", ask(shared, OTHER, guests, Need.READ, null), "a guest's network has no members");
 
 				LinkGrants.Grant both = shared.sharedWith(linked, own).orElseThrow();
@@ -106,6 +109,7 @@ class AuthorizerTest {
 				Caller holder = new Caller(who.kind(), who.principalId(), "", who.clientKey(), Set.of(), Set.of("holder"));
 				assertEquals("ok", ask(shared, holder, own, Need.READ, null));
 				assertEquals(role == LinkGrants.Role.EDITOR ? "ok" : "forbidden_role", ask(shared, holder, own, Need.EDIT, null));
+				assertEquals(role == LinkGrants.Role.EDITOR ? "ok" : "forbidden_role", ask(shared, holder, own, Need.HISTORY, null));
 				assertEquals("forbidden_role", ask(shared, holder, own, Need.MANAGE, null));
 				assertEquals(who == OTHER ? "user:" + OTHER.principalId() : "link:g1",
 						shared.author(shared.on(holder, own), "anonymous"));
@@ -135,9 +139,15 @@ class AuthorizerTest {
 	}
 
 	private void check(String id, Caller caller, String token, String read, String edit, String manage) {
+		// earlier versions (#3885) are for whoever may edit; for someone who can only read, no sign-in would change that
+		check(id, caller, token, read, List.of("login_required", "not_owner").contains(edit) ? "forbidden_role" : edit, edit, manage);
+	}
+
+	private void check(String id, Caller caller, String token, String read, String history, String edit, String manage) {
 		assertEquals(read, ask(on, caller, id, Need.READ, token), "read " + caller.kind());
 		assertEquals(edit, ask(on, caller, id, Need.EDIT, token), "edit " + caller.kind());
 		assertEquals(manage, ask(on, caller, id, Need.MANAGE, token), "manage " + caller.kind());
+		assertEquals(history, ask(on, caller, id, Need.HISTORY, token), "earlier versions " + caller.kind());
 	}
 
 	@Test
@@ -225,11 +235,12 @@ class AuthorizerTest {
 		Caller write = new Caller(Kind.USER, ANA, "", "a", Set.of("write"));
 		Caller mcp = new Caller(Kind.USER, ANA, "", "a", Set.of("mcp"));
 
-		check(own, read, null, "ok", "forbidden_role", "forbidden_role");
+		// its account may edit, and reading an earlier version changes nothing
+		check(own, read, null, "ok", "ok", "forbidden_role", "forbidden_role");
 		check(own, write, null, "ok", "ok", "ok");
 		check(own, mcp, null, "forbidden_role", "forbidden_role", "forbidden_role");
 		// a visitor without any token may edit this one, but whoever made the token wanted it to change nothing
-		check(legacy, read, token, "ok", "forbidden_role", "forbidden_role");
+		check(legacy, read, token, "ok", "ok", "forbidden_role", "forbidden_role");
 		check(legacy, write, token, "ok", "ok", "ok");
 		for (Caller any : new Caller[] { read, write, mcp }) {
 			check(others, any, null, "unknown_network", "unknown_network", "unknown_network");

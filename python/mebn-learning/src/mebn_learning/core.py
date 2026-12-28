@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -185,17 +185,25 @@ def candidate_slots(schema: Schema, child: str, max_len: int, allowed: set[str] 
     return slots
 
 
-def variants(schema: Schema, slot: Slot, aggregators: frozenset[str] | None = None) -> list[Feature]:
+def variants(
+    schema: Schema,
+    slot: Slot,
+    aggregators: frozenset[str] | None = None,
+    mode_slots: frozenset[Slot] | None = None,
+) -> list[Feature]:
     """The aggregators that apply to a slot, limited to ``aggregators`` (a subset of VALUE, ANY, MODE) when given.
 
     ``None`` is the learner as registered: every aggregator that applies. A slot can be left with none (a many-valued
-    slot when only VALUE is allowed); callers drop such slots.
+    slot when only VALUE is allowed); callers drop such slots. ``mode_slots`` are the slots where MODE may be used (see
+    ``mode.py``), or None for all.
     """
     if is_single_valued(slot.path):
         out = [Feature(slot, ("VALUE",))]
     else:
         r = schema.attr(slot.attr).r
-        out = [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+        out = [Feature(slot, ("ANY", v)) for v in range(r)]
+        if mode_slots is None or slot in mode_slots:
+            out.append(Feature(slot, ("MODE",)))
     return out if aggregators is None else [f for f in out if f.agg[0] in aggregators]
 
 
@@ -518,10 +526,11 @@ def score_family(
     gates: list[Gate | None] | None = None,
     aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
+    mode_slots: frozenset[Slot] | None = None,
 ) -> FamilyScores:
     """Score every parent set of ``child`` with at most ``max_parents`` parents, without a gate and with each gate."""
     a = schema.attr(child)
-    feats = [variants(schema, s, aggregators) for s in slots]
+    feats = [variants(schema, s, aggregators, mode_slots) for s in slots]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
     # one column at a time: the scorer keeps a smaller copy
     columns = ((g.column(a.etype, f, values) for f in fs) for fs in feats) if max_parents else ()
@@ -602,22 +611,18 @@ def family_scorer(
     return Scorer(values[child], r, columns, lambda rows: _cell_alpha(alpha, rows, r, prior))
 
 
-_ROWS = 4096
-
-
-def _parts(member: np.ndarray) -> Iterator[np.ndarray]:
-    """A table of which sets use which slots, some rows at a time: a product makes 8 bytes of each of its cells."""
-    return (member[i : i + _ROWS] for i in range(0, len(member), _ROWS))
-
-
 def log_prior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0) -> np.ndarray:
     """Normalised log prior over the enumerated sets from per-slot inclusion log-odds.
 
     A set that uses a slot pays the log-odds of that slot, split evenly over its aggregator
     variants; a set with a gate pays ``gate_logodds``, split evenly over the candidate gates.
+
+    The products here and in :func:`posterior` are ``einsum``, not ``@``: ``@`` goes to the system's library, which on an
+    Intel Mac splits it over threads, and the last digits then depend on how many there are, so on ``--jobs`` (#3978).
+    ``einsum`` adds in one fixed order. It also changes the table to numbers a few rows at a time, not a whole copy.
     """
     odds = logit - np.log(fs.n_var)
-    lp = np.concatenate([part @ odds for part in _parts(fs.member)])
+    lp = np.einsum("ij,j->i", fs.member, odds)
     n_gates = max(1, len(fs.gate_list) - 1)
     lp = lp + np.where(fs.gate_id > 0, gate_logodds - math.log(n_gates), 0.0)
     return lp - logsumexp(lp)
@@ -628,7 +633,7 @@ def posterior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0):
     evidence = logsumexp(lp)
     w = np.exp(lp - evidence)
     # posterior inclusion probability of each slot
-    pip = sum(w[i * _ROWS : (i + 1) * _ROWS] @ part for i, part in enumerate(_parts(fs.member)))
+    pip = np.einsum("i,ij->j", w, fs.member)
     return w, pip, float(evidence)
 
 

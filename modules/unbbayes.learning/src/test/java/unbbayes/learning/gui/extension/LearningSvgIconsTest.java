@@ -60,7 +60,8 @@ public class LearningSvgIconsTest {
 
 	/**
 	 * Asserts that a plug-in folder's plugin.xml imports the core at
-	 * {@link #FIRST_CORE_WITH_SVG_MODULE_ICONS} or later.
+	 * {@link #FIRST_CORE_WITH_SVG_MODULE_ICONS} or a later 4.x. Which one exactly is compared with the
+	 * released core of pom.xml by tools/checks/plugin_imports.py (#3072).
 	 *
 	 * @param pluginDir plug-in folder, relative to the module
 	 */
@@ -78,8 +79,22 @@ public class LearningSvgIconsTest {
 			}
 		}
 		assertTrue(pluginDir + " imports the core", core != null);
-		assertEquals(pluginDir, FIRST_CORE_WITH_SVG_MODULE_ICONS, core.getAttribute("plugin-version"));
-		assertEquals(pluginDir, "greater-or-equal", core.getAttribute("match"));
+		String version = core.getAttribute("plugin-version");
+		assertTrue(pluginDir + " asks for core " + version, atLeast(version, FIRST_CORE_WITH_SVG_MODULE_ICONS));
+		assertEquals(pluginDir, "compatible", core.getAttribute("match"));
+	}
+
+	/** Whether a version x.y.z is this one or later. */
+	static boolean atLeast(String version, String first) {
+		String[] a = version.split("\\.");
+		String[] b = first.split("\\.");
+		for (int i = 0; i < 3; i++) {
+			int difference = Integer.parseInt(a[i]) - Integer.parseInt(b[i]);
+			if (difference != 0) {
+				return difference > 0;
+			}
+		}
+		return true;
 	}
 
 	/**

@@ -77,7 +77,6 @@ class EditingRacesTest {
 	@AfterEach
 	void shutDown() {
 		handler.shutdown();
-		signedIn.shutdown();
 	}
 
 	/** @param onClose what closing it does, on the closing thread */

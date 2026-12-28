@@ -181,12 +181,14 @@ public class PluginProblemsTest {
 				+ "installed. Install a version of this plug-in made for it."));
 	}
 
-	/** The only problem of a plug-in that needs the core as given, beside this core's own descriptor. */
+	/** The only problem of a plug-in that needs the core as given, beside a 4.x core. From 5 on: RefusedPluginTest. */
 	private String problemWithCore(String version) throws IOException {
 		File plugins = tmp.newFolder("plugins");
 		File core = new File(plugins, "unbbayes.core");
 		core.mkdirs();
-		Files.copy(new File("plugins/unbbayes.core/plugin.xml").toPath(), new File(core, "plugin.xml").toPath());
+		String descriptor = new String(Files.readAllBytes(new File("plugins/unbbayes.core/plugin.xml").toPath()), StandardCharsets.UTF_8);
+		Files.write(new File(core, "plugin.xml").toPath(), descriptor.replaceFirst(
+				"(id=\"unbbayes.util.extension.core\"\\s+version=)\"[^\"]*\"", "$1\"4.55.0\"").getBytes(StandardCharsets.UTF_8));
 		plugin(plugins, "test.user", "unbbayes.util.extension.core\" plugin-version=\"" + version);
 		List<String> problems = holderFor(plugins).findPluginProblems();
 		assertEquals(problems.toString(), 1, problems.size());

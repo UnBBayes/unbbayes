@@ -99,7 +99,7 @@ final class AskResult {
 		}
 	}
 
-	/** One condition of a line of the model: {@code is}, {@code some} or {@code none}. */
+	/** One condition of a line of the model: {@code is}, {@code some}, {@code none}, {@code most} (the most common value) or {@code empty} (no linked row, so no state). */
 	static final class When {
 		final String column, how, state;
 

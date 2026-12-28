@@ -208,7 +208,7 @@ public final class InferenceActions {
 			final String[] tinyNote = new String[1];
 			JSONObject data = session.withEvidence(findings, new NetworkSession.Work<JSONObject>() {
 				public JSONObject call() {
-					tinyNote[0] = session.tinyEvidenceNote();
+					tinyNote[0] = session.evidenceNote();
 					return session.putProbabilityOfEvidence(new JSONObject());
 				}
 			});
@@ -216,6 +216,7 @@ public final class InferenceActions {
 				session.putEvidence(entry.getKey(), entry.getValue());
 			}
 			data.put("evidence", evidenceJSON(session));
+			List<String> notes = session.takeCompileNotes();
 			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
 			String note = session.probabilityOfEvidenceNote(session.getEvidence());
 			if (tinyNote[0] != null) {
@@ -225,9 +226,12 @@ public final class InferenceActions {
 			if (approximate != null) {
 				note = note == null ? approximate : note + " " + approximate;
 			}
-			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
+			if (note != null) {
+				notes.add(note);
+			}
+			data.put("notes", new JSONArray(notes));
 			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
-					+ (note == null ? "" : " " + note), data, false);
+					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, false);
 		}
 	}
 
@@ -303,7 +307,7 @@ public final class InferenceActions {
 			final boolean compiledNow = !session.isCompiled();
 			// compile first: it may drop conditional findings that no longer fit (#992)
 			session.ensureCompiled();
-			final List<String> notes = new ArrayList<String>(session.takeCompileNotes());
+			final List<String> notes = session.takeCompileNotes(extra.keySet());
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			JSONObject data = session.withEvidence(extra, new NetworkSession.Work<JSONObject>() {
@@ -314,7 +318,7 @@ public final class InferenceActions {
 					}
 					// in an influence diagram this is P(evidence) with the decisions that have a finding
 					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
-					String tinyNote = session.tinyEvidenceNote();
+					String tinyNote = session.evidenceNote();
 					if (tinyNote != null) {
 						notes.add(tinyNote);
 					}

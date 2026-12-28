@@ -171,6 +171,22 @@ public final class AnswerPrecision {
 				next.add((Node) child);
 			}
 		}
+		return isEvidenceIn(next, known);
+	}
+
+	/** @return whether a child has a table with a column for each bin of this number, and there is evidence on that child or below it */
+	static boolean areBinsUsedByEvidence(Node number, Known known) {
+		Deque<Node> next = new ArrayDeque<Node>();
+		for (INode child : number.getChildNodes()) {
+			if (part((Node) child) == null) {
+				next.add((Node) child);
+			}
+		}
+		return isEvidenceIn(next, known);
+	}
+
+	/** @return whether there is evidence on one of these nodes or below it */
+	private static boolean isEvidenceIn(Deque<Node> next, Known known) {
 		Set<Node> seen = identitySet();
 		while (!next.isEmpty()) {
 			Node node = next.poll();

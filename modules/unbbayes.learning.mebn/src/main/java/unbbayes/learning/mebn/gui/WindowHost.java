@@ -11,10 +11,10 @@ public interface WindowHost {
 	/** @return the .ubf file of the topmost MTheory window, or null */
 	File openMTheory();
 
-	/** Checks the learner on an MTheory. */
+	/** Checks the learner on an MTheory with a program that is too old for the window's own page. */
 	void checkLearner(File mtheory);
 
-	/** Opens the original and the learned MTheory and the report of a finished check. */
+	/** Opens the original and the learned MTheory of a finished check. */
 	void showCheck(RunFolder folder);
 
 	/** Opens a learned MTheory in the MEBN editor. It is a new model there: saving it asks where, so that the run keeps what it learned. */

@@ -82,14 +82,15 @@ public final class Main {
 
 	static final String USAGE_TEXT = String.join("\n",
 			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as hub|chain|parents]",
-			"                  [--labels LABELS.json --mapping MAPPING.json]",
+			"                  [--mode-as helper|none] [--labels LABELS.json --mapping MAPPING.json]",
 			"       Main query MODEL FINDINGS.json --node NODE --entity ENTITY [--node NODE --entity ENTITY ...]",
-			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] [--check always] [--mapping MAPPING.json]",
+			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] [--mode-as helper|none] [--check always] [--mapping MAPPING.json]",
 			"                  --out POSTERIORS.json",
 			"",
 			"export  writes the MTheory of a theory.json (format mebn-learning-theory/1) as a UBF file, and with --report the",
 			"        export report: per family its fidelity class, gate route, related instances and table size; 'approximated' and",
-			"        'counts' for the theory. A family that cannot be exported (MODE, noisy-or) is listed, never written silently.",
+			"        'counts' for the theory. A family that cannot be exported (noisy-or, and MODE without --mode-as helper) is",
+			"        listed, never written silently.",
 			"        --gate-as input_node writes every gate as an input node (it marginalises an unobserved subclass; the default",
 			"        context_node does not).",
 			"        --any-as hub (the default) writes an ANY over the children of a hub, or over the other children of the entity's own",
@@ -99,6 +100,9 @@ public final class Main {
 			"        --any-as chain writes an ANY over a to-many slot as a chain of two-parent nodes (checked up to 500 related instances); the",
 			"        parents writes it over the instances themselves (a table of r^c cells, exponential in c). A chain model needs the",
 			"        query run with pruning off (query does so by itself); in the UnBBayes editor switch pruning off in the algorithm options.",
+			"        --mode-as helper writes a MODE, the most common value of related instances, exactly: a node of its own with a table of",
+			"        (states + 1) x states^instances cells, in the table language of MEBN 1.25.0, which is needed to open the file. The default",
+			"        none lists such a family as not exported.",
 			"        --labels names the states after the values in the data (labels.json of 'import': template -> the value of each state),",
 			"        as far as a table script can hold them; --mapping gets the original of each one. Without them state k is <node>_s<k>.",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
@@ -210,7 +214,7 @@ public final class Main {
 
 	private static void export(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as", "--labels", "--mapping"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as", "--mode-as", "--labels", "--mapping"));
 		if (o.containsKey("--labels") != o.containsKey("--mapping")) {
 			throw new UsageException("--labels and --mapping go together");
 		}
@@ -224,7 +228,7 @@ public final class Main {
 		String name = o.containsKey("--name") ? o.get("--name").get(0) : stem(positional.get(1));
 		JSONObject theory = readJson(positional.get(0));
 		TheoryExporter exporter = new TheoryExporter();
-		anyAs(exporter, o);
+		helpersAs(exporter, o);
 		exporter.setNativeGates(gateAs.equals(TheoryExporter.GATE_AS_CONTEXT_NODE));
 		MultiEntityBayesianNetwork mebn = o.containsKey("--labels") ? exporter.export(theory, name, readJson(o.get("--labels").get(0)))
 				: exporter.export(theory, name);
@@ -249,10 +253,15 @@ public final class Main {
 		return v;
 	}
 
-	private static void anyAs(TheoryExporter exporter, Map<String, List<String>> o) throws UsageException {
+	private static void helpersAs(TheoryExporter exporter, Map<String, List<String>> o) throws UsageException {
 		String v = anyAs(o);
 		exporter.setAnyChain(v.equals("chain"));
 		exporter.setHubCounts(v.equals("hub"));
+		String mode = o.containsKey("--mode-as") ? o.get("--mode-as").get(0) : "none";
+		if (!mode.equals("helper") && !mode.equals("none")) {
+			throw new UsageException("--mode-as must be helper or none");
+		}
+		exporter.setModeHelpers(mode.equals("helper"));
 	}
 
 	private static String stem(String path) {
@@ -263,7 +272,7 @@ public final class Main {
 
 	private static void query(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as", "--check", "--mapping"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as", "--mode-as", "--check", "--mapping"));
 		if (positional.size() != 2) {
 			throw new UsageException("query needs MODEL and FINDINGS.json");
 		}
@@ -298,13 +307,13 @@ public final class Main {
 			Map<String, String> gates;
 			if (positional.get(0).endsWith(".json")) {
 				exporter = new TheoryExporter();
-				anyAs(exporter, o);
+				helpersAs(exporter, o);
 				mebn = exporter.export(readJson(positional.get(0)), stem(positional.get(0)));
 				gates = RoundTrip.nativeGates(exporter);
 			} else {
 				File ubf = new File(positional.get(0));
-				if (o.containsKey("--any-as")) {
-					throw new UsageException("--any-as applies to a theory.json that query exports itself; a .ubf is what it was exported as");
+				if (o.containsKey("--any-as") || o.containsKey("--mode-as")) {
+					throw new UsageException((o.containsKey("--any-as") ? "--any-as" : "--mode-as") + " applies to a theory.json that query exports itself; a .ubf is what it was exported as");
 				}
 				if (!ubf.isFile()) {
 					throw new IOException("no such file: " + positional.get(0));

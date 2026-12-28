@@ -243,7 +243,8 @@ def test_cost_adds_the_times_and_keeps_the_largest_peak():
 USES_USEFULNESS = {"usefulness.py", "compare.py", "lback_run.py", "lback_dq.py"}
 
 
-COMPARE_CALLERS = ("cli.py", "e2e.py", "lback_run.py")
+# askboth.py (#3024) is part (c) of the comparison for one question: a new command, loaded only when it runs
+COMPARE_CALLERS = ("askboth.py", "cli.py", "e2e.py", "lback_run.py")
 
 
 def test_no_module_of_the_package_imports_usefulness():

@@ -122,6 +122,8 @@ With a node selected:
 
 - **+** (**Add state**) adds a state named `State` followed by its index, for example `State 2`.
 - **−** (**Remove state**) removes the last state.
+- In the tables of the nodes below it, every column that still exists keeps its numbers. The columns of a new state get the
+  average of the others: look at them, and type the right numbers.
 - To rename a state, double-click its name in the first column of the table, type the new name and press
   **Enter**.
 
@@ -140,6 +142,19 @@ The list at the left of the table applies a function to the whole table when you
 - **Normalize table**: each column is divided by its sum, so it adds up to 1 (0.5 and 0.1 become 0.8333
   and 0.1667).
 - **Replace zeros with uniform distribution**.
+
+**Compiling needs columns that add up to 1.** From UnBBayes 5.0, **Compile Bayesian Network** refuses a network with a column
+that doesn't. The message names the column, and offers two ways on:
+
+- **Show the table** selects the node and scrolls to the column, so that you can correct the number.
+- **Make them add up to 1 and compile** divides each marked column by its total. A column of zeros gets the same probability
+  for every state. One **Undo** brings all your numbers back.
+
+When a cell has a negative number, only you can correct it, so the message has no second button.
+
+Rounded numbers are fine: 0.333 three times compiles, and 0.33 three times doesn't. The limit is 0.0005 for each state of the
+node, and never more than 0.01. Before UnBBayes 5.0, any column was divided by its total without a message, and a file saved
+after that had the changed numbers.
 
 ### Copy and paste
 
@@ -185,8 +200,7 @@ per combination of its parents' states, so when a parent goes away its columns h
 
 - **Inference Algorithm**: **Available algorithms** lists **Junction tree**, and more if you add plug-ins (see
   [Inference and learning algorithms](../reference/algorithms.md)). **Parameters for the algorithm**:
-  **Delete virtual nodes when returning to edit mode**, **Use soft evidence instead of likelihood
-  evidence**, **Show Junction Tree structure (beta)**.
+  **Use soft evidence instead of likelihood evidence**, **Show Junction Tree structure (beta)**.
 - **Miscellaneous**: **Create Log**, **Group headers of conditional probability tables**, **Freeze 1st
   column of CPT (1st column will follow the scroll bar)**, **Use the 'description' field as the labels of
   the nodes**, **Use paged CPTs**.
@@ -242,7 +256,14 @@ In the evidence tree:
   **Conditions:** you can make the likelihood depend on other nodes of the same clique of the junction tree.
   **Confirm** applies
   it. The **Use soft evidence instead of likelihood evidence** option in [Global options](#global-options)
-  turns these values into soft evidence.
+  turns these values into soft evidence: the probabilities that the node should end up with (Jeffrey's rule).
+  It is an option of the junction tree. From UnBBayes 5.0, the dialog always asks for what the chosen algorithm counts, so with
+  a sampler it asks for likelihoods again. Before, it could go on asking for new probabilities, which then counted as likelihoods.
+  With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
+  Other evidence is used first. Probabilities that depend on another node work only when no second node has new
+  probabilities. From UnBBayes 4.53.0, your numbers also hold when you add, change or remove other evidence later.
+  When you propagate, the drawing gets a node for this evidence. Its name starts with `V_`. From UnBBayes 4.53.0, it is gone
+  when you go back to edit mode, and saved files never have it.
 - **Click a node's name** to select the node in the drawing.
 
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate

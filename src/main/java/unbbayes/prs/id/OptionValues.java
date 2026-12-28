@@ -78,7 +78,8 @@ final class OptionValues {
 		// if no clique further up has an earlier open decision, the messages from there only add up
 		for (Clique clique : path.subList(1, path.size())) {
 			for (Node node : clique.getNodesList()) {
-				if (node instanceof DecisionNode && !((DecisionNode) node).isMade() && !later.contains(node)) {
+				if (node instanceof DecisionNode && !((DecisionNode) node).isMade() && !later.contains(node)
+						&& !isChosenAsLater((DecisionNode) node, decision, path.get(path.size() - 1))) {
 					return true;
 				}
 			}
@@ -147,6 +148,14 @@ final class OptionValues {
 			path.add(next);
 		}
 		return path;
+	}
+
+	/** @return whether UnBBayes chose an order for the decisions of this tree and put the node after this decision (#4120) */
+	private static boolean isChosenAsLater(DecisionNode node, DecisionNode decision, Clique root) {
+		Set<Node> decisions = new HashSet<Node>();
+		collectDecisions(root, decisions);
+		DecisionOrder order = DecisionOrder.of(decisions);
+		return order.isChosen() && order.getDecisions().indexOf(node) > order.getDecisions().indexOf(decision);
 	}
 
 	private static void collectDescendants(Node node, Set<Node> found) {

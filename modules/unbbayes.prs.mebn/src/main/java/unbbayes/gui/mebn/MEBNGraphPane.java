@@ -519,6 +519,8 @@ public class MEBNGraphPane extends GraphPane {
 				((ResidentNode)clonedNode).setTableFunction(((ResidentNode) originalNode).getTableFunction());
 				((ResidentNode)clonedNode).setPossibleValueLinkList(((ResidentNode) originalNode).getPossibleValueLinkList());
 				((ResidentNode)clonedNode).setTypeOfStates(((ResidentNode) originalNode).getTypeOfStates());
+				((ResidentNode)clonedNode).setNumber(((ResidentNode) originalNode).getNumber());
+				((ResidentNode)clonedNode).setNumberWithoutType(((ResidentNode) originalNode).isNumberWithoutType());
 				
 				for(OrdinaryVariable oVar: getOVarList(originalNode, clonedNode, positionX, positionY))
 					((ResidentNode)clonedNode).addArgument(oVar, true);

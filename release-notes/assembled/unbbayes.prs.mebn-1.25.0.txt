@@ -21,7 +21,7 @@ more parents than before.
 A .ubf file that was cut off always opens with a message that says so, if it was saved with this version or a later one. Such a
 file ends with the line "% End of file". Two kinds of cut had no message, because what was left looked like a complete file: one
 right after the heading of the last part, and one between two ordered types, which left the second type without an order. Files
-from older versions open as before, and older versions open the new files. Files saved by PR-OWL 2 don't have the line yet.
+from older versions open as before, and older versions open the new files. Files saved by the PR-OWL 2 plug-ins have the line from their next release on.
 
 changes.xml: a .ubf file ends with the line "% End of file", so a file that was cut off always opens with a message.
 ==== release-notes/unbbayes.prs.mebn/2594.feature.md

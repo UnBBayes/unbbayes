@@ -328,6 +328,29 @@ public class SamplingEvaluationTest {
 		}
 	}
 
+	/** A very small sample gives results; its progress was counted in steps of 0, and the run ended in "/ by zero" (#3939). */
+	@Test
+	public void testVerySmallSample() throws Exception {
+		for (int sampleSize : new int[] { 1, 2, 3, 10, 20 }) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("small");
+			ProbabilisticNode target = newNode(net, "T", 2);
+			ProbabilisticNode evidence = newNode(net, "E", 2);
+			net.addEdge(new Edge(target, evidence));
+			fillUniform(target.getProbabilityFunction());
+			fillUniform(evidence.getProbabilityFunction());
+
+			AEvaluation approximate = factory.create(sampleSize, SEED);
+			quietly(() -> approximate.evaluate(net, list("T"), list("E"), false));
+
+			if (sampleSize == 1) { // one of the two states can't have been sampled: the usual warning and no error estimate
+				assertEquals(1, approximate.getUnsampledTargetStates().size());
+				assertTrue(Float.isNaN(approximate.getError()));
+			} else if (approximate.getUnsampledTargetStates().isEmpty()) { // every posterior is 1/2, so the sample doesn't matter
+				assertEquals(0.5, approximate.getEvidenceSetPCC(), 1e-6);
+			}
+		}
+	}
+
 	private static ProbabilisticNode newNode(ProbabilisticNetwork net, String name, int states) {
 		ProbabilisticNode node = new ProbabilisticNode();
 		node.setName(name);

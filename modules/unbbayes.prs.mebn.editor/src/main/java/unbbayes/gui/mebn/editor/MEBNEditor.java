@@ -1752,7 +1752,7 @@ public class MEBNEditor extends JPanel {
 
 	/** @param names an entity for each argument of the node */
 	private void ask(ResidentNode node, List<String> names) {
-		if (run != null || !tablesInModel()) {
+		if (run != null || !typedInModel()) {
 			return;
 		}
 		ModelController model = controller.getModelController();
@@ -1776,23 +1776,10 @@ public class MEBNEditor extends JPanel {
 		focus(PartKeys.firstControl(queryPanel)); // the button that was pressed is gone
 	}
 
-	/** The answer comes from the model, so text that is only in the table's editor must go into it first, and no table in it may have a problem. */
-	boolean tablesInModel() {
-		return typedInModel() && noTableRefused();
-	}
-
-	private boolean noTableRefused() {
-		for (MFrag mfrag : getModel().getDomainMFragList()) {
-			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				if (TableCheck.isRefused(node, words)) {
-					warn.accept(words.get("tableFirst", node.getName()));
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
+	/**
+	 * The answer comes from the model, so text that is only in the table's editor must go into it first. Tables in the model aren't checked
+	 * here: only the engine knows which ones the question needs, and {@link QueryProblem#reason} names the one it stops at (#3819).
+	 */
 	private boolean typedInModel() {
 		if (!dock.hasTyped()) {
 			return true;

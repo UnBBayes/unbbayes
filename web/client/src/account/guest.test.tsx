@@ -6,6 +6,7 @@ import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
 import type { Account, GuestLimit } from './account';
 import { AccountProvider, useAccount } from './AccountProvider';
+import { GuestBanner } from './GuestBanner';
 
 const GUEST: Account = {
   signedIn: false,
@@ -23,12 +24,12 @@ const LISTED = [
 ];
 
 /** A server with sign-in on; `answer` is for everything but the account, the info and the list. */
-function server(answer: () => Response, account = GUEST, signIn = true, privacyNotice?: string) {
+function server(answer: () => Response, account = GUEST, signIn = true, privacyNotice?: string, termsOfUse?: string) {
   const calls: string[] = [];
   const fetcher = (async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}`);
     if (path === '/api/info') {
-      return Response.json({ service: 's', actions: [], staticBuffersOff: true, signIn, deleteAllowed: true, privacyNotice });
+      return Response.json({ service: 's', actions: [], staticBuffersOff: true, signIn, deleteAllowed: true, privacyNotice, termsOfUse });
     }
     if (path === '/api/account') {
       return Response.json(account);
@@ -69,6 +70,34 @@ describe('a guest (#1348)', () => {
     home(server(() => new Response(null, { status: 204 }), GUEST, true, notice).fetcher);
     const banner = await screen.findByRole('complementary', { name: 'Guest' });
     expect(within(banner).getByRole('link', { name: /^Learn more ?\(opens in a new tab\)/ }).getAttribute('href')).toBe(href);
+  });
+
+  it.each([
+    ['en', 'Guest', 'By using this site, you accept the Terms of use', 0],
+    ['pt', 'Visitante', 'Ao usar este site, você aceita os Termos de uso', 2],
+  ] as const)('reads that using the site accepts the terms, on the start page and in the editor (#3863, %s)', async (locale, name, line, networksUsed) => {
+    document.documentElement.lang = locale;
+    const messages = messagesFor(locale);
+    const { fetcher } = server(() => new Response(null, { status: 204 }), { ...GUEST, guest: { ...GUEST.guest!, networksUsed } }, true, '/privacy', '/terms');
+    const editor = () =>
+      render(
+        <AccountProvider messages={messages} fetcher={fetcher}>
+          <GuestBanner messages={messages} />
+        </AccountProvider>,
+      );
+    for (const place of [() => home(fetcher, locale), editor]) {
+      place();
+      const banner = await screen.findByRole('complementary', { name });
+      expect(banner.textContent).toContain(line);
+      const link = within(banner).getByRole('link', { name: new RegExp(`^${messages.privacy.terms} ?\\(${messages.account.opensInNewTab}\\)`) });
+      expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual([`/terms?lang=${locale}`, '_blank']);
+      cleanup();
+    }
+  });
+
+  it('reads nothing about terms where the server has none (#3863)', async () => {
+    home(server(() => new Response(null, { status: 204 }), GUEST, true, '/privacy').fetcher);
+    expect((await screen.findByRole('complementary', { name: 'Guest' })).textContent).not.toContain('accept');
   });
 
   it('reads how long networks are kept and how many are used, until the banner is dismissed for the session', async () => {

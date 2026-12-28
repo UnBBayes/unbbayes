@@ -208,11 +208,12 @@ also have cancer, so smoking costs weight.
 - [#663](https://github.com/UnBBayes/unbbayes/issues/663): Tuffy's answers are rough: marginals change with each
   run and stay off the exact values even with many samples; the MAP answer misses Bob in about one run of eight;
   people no formula touches are not listed.
-- [#654](https://github.com/UnBBayes/unbbayes/issues/654): if Tuffy fails (for example a formula that uses an
-  undeclared predicate), UnBBayes closes. Save your other work before **Infer**.
-- [#509](https://github.com/UnBBayes/unbbayes/issues/509): unless UnBBayes is started from its own folder,
-  **Tools > MLN** first shows *MLN Plugin Directory not found! Can't find parameters.txt file.* Click **OK**:
-  the window still opens, but its **Parameters** tab is empty.
+- [#654](https://github.com/UnBBayes/unbbayes/issues/654): in MLN plug-in 1.0.8 and earlier, UnBBayes closes if Tuffy
+  fails (for example a formula that uses an undeclared predicate): save your other work before **Infer**. Later
+  versions show a message with the file, the line and the mistake.
+- [#509](https://github.com/UnBBayes/unbbayes/issues/509): in MLN plug-in 1.0.8 and earlier, unless
+  UnBBayes is started from its own folder, **Tools > MLN** and **File > Open** first show *MLN Plugin Directory not
+  found! Can't find parameters.txt file.* Click **OK**: the window still opens, but its **Parameters** tab is empty.
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): older versions of the plug-in shipped
   `configuration.properties` with a database password; keep yours in `~/.unbbayes/mln.properties`.
 

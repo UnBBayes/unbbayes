@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
@@ -143,6 +144,20 @@ final class NodeEdits {
 	}
 
 	// ---- the states of a resident node ----
+
+	static boolean isNumber(ResidentNode node) {
+		return node.getNumber() != null || node.isNumberWithoutType();
+	}
+
+	/** @return which number the node is, such as "Real[-50..150], \u00b0C"; null if it isn't one */
+	static String numberOf(ResidentNode node, Words words) {
+		if (node.getNumber() == null) {
+			return node.isNumberWithoutType() ? words.get("numberWithoutType") : null;
+		}
+		NumericType type = node.getNumber().getType();
+		String unit = type.getUnit();
+		return words.get("number", unit == null || unit.isEmpty() ? type : type + ", " + unit);
+	}
 
 	static Values valuesOf(ResidentNode node) {
 		for (Values one : Values.values()) {

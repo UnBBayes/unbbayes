@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.prefs.Preferences;
 
 import unbbayes.prs.Node;
@@ -33,7 +34,7 @@ public enum EvidenceTreeOrder {
 	 */
 	GRAPH_POSITION("evidenceTreeOrderGraph") {
 		@Override
-		List<Node> arrange(List<Node> nodes) {
+		List<Node> arrange(List<Node> nodes, Predicate<Node> evidence) {
 			return byGraphPosition(nodes);
 		}
 	},
@@ -41,7 +42,7 @@ public enum EvidenceTreeOrder {
 	/** By the label shown in the tree, ignoring case, using the rules of the user's language. */
 	ALPHABETICAL("evidenceTreeOrderAlphabetical") {
 		@Override
-		List<Node> arrange(List<Node> nodes) {
+		List<Node> arrange(List<Node> nodes, Predicate<Node> evidence) {
 			final Collator collator = Collator.getInstance();
 			// letters that differ only in case are equal; accents still count
 			collator.setStrength(Collator.SECONDARY);
@@ -62,11 +63,11 @@ public enum EvidenceTreeOrder {
 	 */
 	EVIDENCE_FIRST("evidenceTreeOrderEvidenceFirst") {
 		@Override
-		List<Node> arrange(List<Node> nodes) {
+		List<Node> arrange(List<Node> nodes, Predicate<Node> evidence) {
 			List<Node> withEvidence = new ArrayList<Node>();
 			List<Node> others = new ArrayList<Node>();
 			for (Node node : nodes) {
-				(EvidenceTreeCellRenderer.hasEvidence(node) ? withEvidence : others).add(node);
+				(evidence.test(node) ? withEvidence : others).add(node);
 			}
 			List<Node> sorted = byGraphPosition(withEvidence);
 			sorted.addAll(byGraphPosition(others));
@@ -82,7 +83,7 @@ public enum EvidenceTreeOrder {
 	/** The order of the nodes in the network file (the order before issue #57). */
 	FILE_ORDER("evidenceTreeOrderFile") {
 		@Override
-		List<Node> arrange(List<Node> nodes) {
+		List<Node> arrange(List<Node> nodes, Predicate<Node> evidence) {
 			return new ArrayList<Node>(nodes);
 		}
 	};
@@ -140,16 +141,22 @@ public enum EvidenceTreeOrder {
 	 * @return a new list with the same nodes
 	 */
 	public List<Node> sort(List<? extends Node> nodes) {
-		return arrange(new ArrayList<Node>(nodes));
+		return sort(nodes, EvidenceTreeCellRenderer::hasEvidence);
+	}
+
+	/** @param evidence says which nodes have evidence; a node doesn't know what was observed of its number (#4031) */
+	List<Node> sort(List<? extends Node> nodes, Predicate<Node> evidence) {
+		return arrange(new ArrayList<Node>(nodes), evidence);
 	}
 
 	/**
 	 * Sorts a private copy of the nodes, see {@link #sort(List)}.
 	 *
 	 * @param nodes the nodes in file order; may be reordered or returned
+	 * @param evidence says which nodes have evidence
 	 * @return the nodes in this order
 	 */
-	abstract List<Node> arrange(List<Node> nodes);
+	abstract List<Node> arrange(List<Node> nodes, Predicate<Node> evidence);
 
 	/**
 	 * Sorts nodes top to bottom in rows, then left to right within a row, see

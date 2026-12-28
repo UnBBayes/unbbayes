@@ -53,6 +53,8 @@ public class IoMebnResources_pt extends ListResourceBundle {
 		{"FileNotWrittenNoReason", "O modelo não foi salvo: {0} não pôde ser gravado. Libere espaço ou verifique o disco e salve de novo, ou salve em outro lugar. Os arquivos antigos continuam como estavam."},
 		{"FileNotReplaced", "O modelo não foi salvo: {0} está em uso por outro programa ou não pode ser substituído. Feche-o no outro programa e salve de novo. Os arquivos antigos continuam como estavam."},
 		{"OldFilesKept", "O modelo não foi salvo, e estes arquivos antigos não puderam ser recolocados no lugar: {0}. Eles estão a salvo na pasta {1}. Copie-os de lá."},
+		{"InstancesSavedAsOne", "Uma versão anterior do UnBBayes salvou estas instâncias como uma só: {0}. Elas estão separadas de novo.\nConfira as descrições delas e os nós de contexto que citam uma delas: o arquivo não diz de qual se tratava."},
+		{"InstancesOfTwoEntitiesSavedAsOne", "Uma versão anterior do UnBBayes salvou estas instâncias de entidades diferentes como uma só: {0}. O arquivo não diz a que entidade cada uma pertence, então o modelo tem só {1}.\nAdicione de novo a que falta e salve o modelo."},
 		{"NoOVariableContextIdentifier", "Não foi encontrado um identificador de escopo da Variável Ordinária no seu nome"}	
 		
 	};

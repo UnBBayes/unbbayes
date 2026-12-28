@@ -1,5 +1,6 @@
-// The address of the privacy notice, as the editor links it (issue #3830). An operator's own notice is a whole address and
-// stays as it is. The public copy's is a page of this server, /privacy, which is in the editor's two languages.
+// The addresses of the privacy notice (issue #3830) and the terms of use (#3863), as the editor links them. An operator's own
+// page is a whole address and stays as it is. The public copy's are pages of this server, /privacy and /terms, which are in
+// the editor's two languages.
 
 const isOwn = (notice: string) => notice.startsWith('/');
 

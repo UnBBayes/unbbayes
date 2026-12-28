@@ -17,6 +17,7 @@ import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 
 import javax.swing.SwingUtilities;
+import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 
 import org.json.JSONObject;
@@ -31,6 +32,7 @@ import unbbayes.controller.Observation;
 import unbbayes.gui.util.SwingThreads;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -121,6 +123,11 @@ public class ViewStepsTest {
 	public void showBeliefs() throws Exception {
 		net = (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/asia.net"));
 		algorithm = new JunctionTreeAlgorithm(net) {
+			@Override
+			public boolean canCalculateDistributions() {
+				return true; // it only counts its runs, so it can what its parent can
+			}
+
 			@Override
 			public void propagate() {
 				try {
@@ -467,6 +474,7 @@ public class ViewStepsTest {
 	/** Random work in both views: undoing all of it and doing it again goes through the same networks and observations. */
 	@Test
 	public void undoAndRedoGoThroughTheSameStates() {
+		String[] names = { "A", "S", "D", "X", "B" };
 		for (int seed = 0; seed < 20; seed++) {
 			Random random = new Random(seed);
 			onEdt(() -> {
@@ -480,12 +488,29 @@ public class ViewStepsTest {
 			List<String> observations = new ArrayList<String>();
 			networks.add(content());
 			observations.add(observed());
-			String[] names = { "A", "S", "D", "X", "B" };
 			for (int i = 0; i < 12; i++) {
 				boolean inModel = random.nextInt(3) == 0;
-				String name = names[random.nextInt(inModel ? 2 : names.length)]; // A and S have no parents
+				boolean renames = !inModel && random.nextInt(4) == 0;
+				int which = random.nextInt(inModel ? 2 : names.length); // A and S have no parents
+				String name = names[which];
 				int size = net.getNode(name).getStatesSize();
-				if (inModel) {
+				if (renames) {
+					int count = SwingThreads.callAndWait(() -> updates.getObservations().size());
+					if (random.nextBoolean()) {
+						names[which] = name.length() == 1 ? name + "2" : name.substring(0, 1);
+						edit("rename_node", "{'name': '" + name + "', 'new_name': '" + names[which] + "'}");
+					} else {
+						List<String> states = new ArrayList<String>();
+						for (int j = 0; j < size; j++) {
+							states.add("'" + node(name).getStateAt(j) + "'");
+						}
+						int state = random.nextInt(size);
+						states.set(state, "'seed" + seed + "step" + i + "'");
+						edit("set_states", "{'name': '" + name + "', 'states': " + states + "}");
+					}
+					showView(ViewSteps.View.BELIEFS);
+					assertEquals("a rename loses nothing", count, updates.getObservations().size());
+				} else if (inModel) {
 					editStates(name, 5 - size);
 					showView(ViewSteps.View.BELIEFS);
 				} else {
@@ -503,7 +528,7 @@ public class ViewStepsTest {
 						}
 					});
 				}
-				if (inModel || !observations.get(observations.size() - 1).equals(observed())) {
+				if (inModel || renames || !observations.get(observations.size() - 1).equals(observed())) {
 					networks.add(content());
 					observations.add(observed());
 				}
@@ -527,6 +552,261 @@ public class ViewStepsTest {
 		showView(ViewSteps.View.BELIEFS);
 		assertEquals(where, Collections.emptySet(), content().differences(networks.get(step)));
 		assertEquals(where, observations.get(step), observed());
+	}
+
+	/** Observes the three kinds: S this state, X not this state, D uncertain (#3814). */
+	private void observeEachKind() {
+		observe("S", Observation.is(0));
+		observe("X", Observation.isNot(1));
+		observe("D", Observation.uncertain(.8f, .3f));
+		assertEquals(KINDS, observed());
+	}
+
+	private static final String KINDS = "S: yes; X: not no; D: {yes=0.8, no=0.3};";
+
+	/** After the edit it is {@code expected}, after undo as before, and after redo the same again. Each time <i>Beliefs</i> shows. */
+	private void assertFollows(String expected, String... dropped) {
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(expected, observed());
+		assertEquals(Arrays.asList(dropped), window.dropped);
+		undo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(KINDS, observed());
+		assertTrue(window.dropped.isEmpty());
+		redo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(expected, observed());
+		assertEquals(Arrays.asList(dropped), window.dropped);
+	}
+
+	private void group(Runnable edits) {
+		SwingThreads.runAndWait(() -> session.beginGroup("Several edits"));
+		edits.run();
+		SwingThreads.runAndWait(() -> assertTrue(session.endGroup()));
+	}
+
+	/** Two names in one step, by way of a third one. */
+	private void swapNames(String one, String other) {
+		edit("rename_node", "{'name': '" + one + "', 'new_name': 'Between'}");
+		edit("rename_node", "{'name': '" + other + "', 'new_name': '" + one + "'}");
+		edit("rename_node", "{'name': 'Between', 'new_name': '" + other + "'}");
+	}
+
+	@Test
+	public void anObservationFollowsItsNodeToAnotherName() {
+		observeEachKind();
+		group(() -> {
+			edit("rename_node", "{'name': 'S', 'new_name': 'Smoker'}");
+			edit("rename_node", "{'name': 'X', 'new_name': 'XRay'}");
+			edit("rename_node", "{'name': 'D', 'new_name': 'Dyspnoea'}");
+		});
+		assertFollows("Smoker: yes; XRay: not no; Dyspnoea: {yes=0.8, no=0.3};");
+	}
+
+	@Test
+	public void anObservationFollowsItsStateToAnotherName() {
+		observeEachKind();
+		group(() -> {
+			edit("set_states", "{'name': 'S', 'states': ['smokes', 'no']}");
+			edit("set_states", "{'name': 'X', 'states': ['yes', 'normal']}");
+			edit("set_states", "{'name': 'D', 'states': ['short', 'no']}");
+		});
+		assertFollows("S: smokes; X: not normal; D: {short=0.8, no=0.3};");
+	}
+
+	@Test
+	public void anObservationStaysWhenAnotherStateGetsAnotherName() {
+		observeEachKind();
+		group(() -> {
+			edit("set_states", "{'name': 'S', 'states': ['yes', 'never']}");
+			edit("set_states", "{'name': 'X', 'states': ['abnormal', 'no']}");
+			edit("set_states", "{'name': 'D', 'states': ['yes', 'none']}");
+		});
+		assertFollows("S: yes; X: not no; D: {yes=0.8, none=0.3};");
+	}
+
+	/** The names of two states that change places aren't new, so each observation goes by its name. */
+	@Test
+	public void statesThatSwapNamesGoByName() {
+		observeEachKind();
+		group(() -> {
+			edit("set_states", "{'name': 'S', 'states': ['no', 'yes']}");
+			edit("set_states", "{'name': 'X', 'states': ['no', 'yes']}");
+			edit("set_states", "{'name': 'D', 'states': ['no', 'yes']}");
+		});
+		assertFollows("S: yes; X: not no; D: {no=0.3, yes=0.8};");
+		assertEquals(Observation.is(1), updates.getObservations().get(node("S")));
+	}
+
+	@Test
+	public void aRemovedNodeOrStateTakesItsObservationAlong() {
+		edit("set_states", "{'name': 'X', 'states': ['yes', 'maybe', 'no']}");
+		edit("set_cpt", "{'node': 'X', 'probabilities': [[0.6, 0.2, 0.2], [0.1, 0.2, 0.7]]}");
+		showView(ViewSteps.View.BELIEFS);
+		observe("S", Observation.is(0));
+		observe("X", Observation.isNot(2));
+		group(() -> {
+			edit("remove_node", "{'name': 'S'}");
+			edit("set_states", "{'name': 'X', 'states': ['yes', 'maybe']}");
+		});
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("", observed());
+		assertEquals(Arrays.asList("S", "X"), window.dropped);
+		undo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("S: yes; X: not no;", observed());
+		redo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("", observed());
+	}
+
+	@Test
+	public void anAddedStateDropsOnlyUncertainEvidence() {
+		observeEachKind();
+		group(() -> {
+			edit("set_states", "{'name': 'S', 'states': ['yes', 'no', 'other']}");
+			edit("set_states", "{'name': 'X', 'states': ['yes', 'no', 'other']}");
+			edit("set_states", "{'name': 'D', 'states': ['yes', 'no', 'other']}");
+		});
+		assertFollows("S: yes; X: not no;", "D");
+	}
+
+	/** The action refuses this, but the table's first column doesn't. */
+	@Test
+	public void anObservationOfOneOfTwoStatesWithTheSameNameIsDropped() {
+		observeEachKind();
+		onEdt(() -> window.show(ViewSteps.View.MODEL));
+		onEdt(() -> {
+			CompoundEdit names = new CompoundEdit();
+			for (String name : Arrays.asList("S", "X", "D")) {
+				Node node = net.getNode(name);
+				int other = name.equals("X") ? 0 : 1;
+				String same = node.getStateAt(1 - other);
+				NodeEdit.State before = NodeEdit.capture(net, node);
+				node.setStateAt(same, other);
+				names.addEdit(NodeEdit.between(before, "Same name", null, null));
+			}
+			names.end();
+			steps.addEdit(names);
+		});
+		assertFollows("", "S", "X", "D");
+	}
+
+	/** The rename is judged for each step, so an observation follows through both. */
+	@Test
+	public void anObservationFollowsOneRenameAfterTheOther() {
+		observeEachKind();
+		edit("set_states", "{'name': 'S', 'states': ['ja', 'no']}");
+		edit("set_states", "{'name': 'S', 'states': ['ja', 'nein']}");
+		edit("rename_node", "{'name': 'S', 'new_name': 'Smoker'}");
+		edit("set_states", "{'name': 'Smoker', 'states': ['oui', 'nein']}");
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("Smoker: oui; X: not no; D: {yes=0.8, no=0.3};", observed());
+		assertTrue("nothing was lost", window.dropped.isEmpty());
+		for (int i = 0; i < 4; i++) {
+			undo();
+		}
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(KINDS, observed());
+		assertTrue("nothing was lost", window.dropped.isEmpty());
+	}
+
+	/** <i>Low, medium, high</i> replaced by <i>low, normal, high</i> with other numbers isn't a rename. */
+	@Test
+	public void aStepThatAlsoChangesNumbersIsNoRename() {
+		observeEachKind();
+		group(() -> {
+			edit("set_states", "{'name': 'S', 'states': ['smokes', 'no']}");
+			edit("set_cpt", "{'node': 'S', 'probabilities': [0.2, 0.8]}");
+			edit("set_states", "{'name': 'X', 'states': ['yes', 'normal']}");
+			edit("set_cpt", "{'node': 'X', 'probabilities': [[0.9, 0.1], [0.2, 0.8]]}");
+			edit("set_states", "{'name': 'D', 'states': ['short', 'no']}");
+			edit("set_cpt", "{'node': 'D', 'probabilities': [[0.9, 0.1], [0.7, 0.3], [0.6, 0.4], [0.2, 0.8]]}");
+		});
+		assertFollows("", "S", "X", "D");
+	}
+
+	/** S is a parent of L. */
+	@Test
+	public void aStepThatAlsoChangesTheNumbersOfAChildIsNoRename() {
+		observeEachKind();
+		group(() -> {
+			edit("set_states", "{'name': 'S', 'states': ['smokes', 'no']}");
+			edit("set_cpt", "{'node': 'L', 'probabilities': [[0.2, 0.8], [0.1, 0.9]]}");
+		});
+		assertFollows("X: not no; D: {yes=0.8, no=0.3};", "S");
+	}
+
+	/** A number's states are calculation steps. Another distribution gives as many of them, with other names. */
+	@Test
+	public void theStepsOfANumberAreNeverRenamed() {
+		edit("add_node", "{'name': 'Weight', 'states': ['yes', 'no']}");
+		edit("set_distribution", "{'node': 'Weight', 'distribution': 'normal(80, 15)', 'type': 'Real', 'bins': 8}");
+		showView(ViewSteps.View.BELIEFS);
+		int steps = node("Weight").getStatesSize();
+		observe("Weight", Observation.is(3));
+		String step = observed();
+		edit("set_distribution", "{'node': 'Weight', 'distribution': 'normal(120, 15)'}");
+		assertEquals("as many steps", steps, node("Weight").getStatesSize());
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("", observed());
+		assertEquals(Arrays.asList("Weight"), window.dropped);
+		undo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(step, observed());
+	}
+
+	@Test
+	public void twoNodesThatSwapNamesKeepTheirOwnObservations() {
+		observeEachKind();
+		group(() -> swapNames("S", "X"));
+		assertFollows("X: yes; S: not no; D: {yes=0.8, no=0.3};");
+	}
+
+	@Test
+	public void anotherNodeWithTheNameOfARemovedOneDoesNotGetItsObservation() {
+		for (boolean observed : new boolean[] { true, false }) { // the other node has an observation of its own, or none
+			observe("B", observed ? Observation.is(1) : null);
+			observe("S", Observation.is(0));
+			String before = observed();
+			group(() -> {
+				edit("remove_node", "{'name': 'S'}");
+				edit("rename_node", "{'name': 'B', 'new_name': 'S'}");
+			});
+			showView(ViewSteps.View.BELIEFS);
+			assertEquals(observed ? "S: no;" : "", observed());
+			assertEquals("the removed one is named", Arrays.asList("S"), window.dropped);
+			undo();
+			showView(ViewSteps.View.BELIEFS);
+			assertEquals(before, observed());
+		}
+	}
+
+	@Test
+	public void theMessageHasTheLastNameOfARemovedNode() {
+		observeEachKind();
+		edit("rename_node", "{'name': 'S', 'new_name': 'Smoker'}");
+		edit("remove_node", "{'name': 'Smoker'}");
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(Arrays.asList("Smoker"), window.dropped);
+		undo();
+		undo();
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals(KINDS, observed());
+	}
+
+	/** What the beliefs refuse after a rename belongs to the rename, as after any other edit. */
+	@Test
+	public void aRefusalAfterARenameIsNoStep() {
+		onEdt(() -> updates.setAtOnce(false));
+		observe("L", Observation.is(0));
+		observe("E", Observation.is(1));
+		edit("rename_node", "{'name': 'E', 'new_name': 'Either'}");
+		showView(ViewSteps.View.BELIEFS);
+		onEdt(updates::update);
+		assertEquals("L: yes;", observed());
+		assertTrue(window.refused.contains("Either"));
+		assertTrue("the refusal told it already", window.dropped.isEmpty());
 	}
 
 	@Test

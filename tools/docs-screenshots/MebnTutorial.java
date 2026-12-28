@@ -226,7 +226,7 @@ public final class MebnTutorial {
 	}
 
 	/** Clicks the fifth button above the left column, Show findings editing pane. */
-	private static void showFindingsPane(JInternalFrame window) throws Exception {
+	static void showFindingsPane(JInternalFrame window) throws Exception {
 		Shots.onEdt(() -> buttonsOfClass(find(window, "MEBNEditionPane"), "ButtonTab").get(4).doClick());
 		Shots.settle();
 	}

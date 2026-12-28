@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .core import Grounder, Schema, Skeleton
+from .core import Grounder, Schema, Skeleton, feature_states
 from .dataio import feature_from_dict, gate_from_dict
 
 Node = tuple  # (template, entity index)
@@ -60,6 +60,8 @@ def _cpd(
             cnt[np.arange(n), assign[j]] += 1
         if kind[0] == "VALUE":
             col = cnt.argmax(axis=1)
+        elif kind[0] == "MODE":  # the first of several, and one more state for no row
+            col = cnt.argmax(axis=1) if pos else np.full(n, pr)
         else:  # ("ANY", v)
             col = (cnt[:, kind[2]] > 0).astype(np.int64)
         cfg = cfg * card + col
@@ -100,7 +102,7 @@ def ground(schema: Schema, skel: Skeleton, values: dict, theory: dict, order: li
                 reached.append(pos)
                 slot_nodes.append((any(not st.fwd for st in f.slot.path), [plist[k] for k in pos]))
             kinds = [(f.agg[0], schema.attr(f.slot.attr).r) + tuple(f.agg[1:]) for f in feats]
-            cards = [schema.attr(f.slot.attr).r if f.agg[0] == "VALUE" else 2 for f in feats]
+            cards = [feature_states(schema, f) for f in feats]
             pstates = [schema.attr(p[0]).r for p in plist]
             parents[node] = plist
             slots[node] = slot_nodes

@@ -266,6 +266,7 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 	private MFragInstance createAndEvaluateMFragInstance(MFrag mFrag, List<OVInstance> ovInstanceList)
 			throws SSBNNodeGeneralException, MFragContextFailException {
 		
+		unbbayes.prs.mebn.ssbn.LinkCase.refuse(mFrag.getName(), mFrag, ovInstanceList, kb); // #4173
 		MFragInstance mFragInstance = MFragInstance.getInstance(mFrag); 
 		
 		Debug.println("Created new MFrag Instance for MFrag " + mFrag );
@@ -544,14 +545,12 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 							newNode.setVisited(false);
 							newNode.setReceivedBallFromParent(true);
 
-							//TODO verify which method utilize. 
-//							newNode.addInputMFragInstance(node.getMFragInstance());
-							newNode.setMFragInstance(node.getMFragInstance());
+							// this step gets an MFrag instance of its own, because a condition such as r = At(x, t) can have another answer at it (#4204)
 
 							newNode.addParent(node);
 						}
 						
-						break; 
+						continue; // the children in other MFrags count too (#4204)
 						
 					} //isOrdered
 				} //ovFault > 0  //TODO ovFault pode j� estar preenchido em algum caso? 
@@ -1040,15 +1039,13 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 						newNode.setVisited(false);
 						newNode.setReceivedBallFromChild(true);
 						
-						//TODO verify which method utilize. 
-//						newNode.addInputMFragInstance(node.getMFragInstance());
-						newNode.setMFragInstance(node.getMFragInstance());
+						// this step gets an MFrag instance of its own, because a condition such as r = At(x, t) can have another answer at it (#4204)
 						
 						node.addParent(newNode);
 					}
 					
 					System.out.println("Vai sair do loop!");
-					break; //for 
+					continue; //for 
 				}
 				
 			} // IF (recursivity) 

@@ -6,11 +6,14 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ItemEvent;
+import java.awt.event.ItemListener;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -58,6 +61,8 @@ final class ReviewPage extends JPanel {
 		int arc = -1;
 		/** Whether the list is shown, or null when the user hasn't said. */
 		Boolean list;
+		/** Whether the links are shown on which the most common value wasn't tried. */
+		boolean notTried;
 		/** For each path, the values of the other parents that its table is shown for. */
 		final Map<Way, int[]> others = new HashMap<Way, int[]>();
 	}
@@ -109,6 +114,9 @@ final class ReviewPage extends JPanel {
 		head.add(Ui.column(title, Ui.gap(3), line));
 		add(head, BorderLayout.NORTH);
 		add(arcs);
+		if (say.notTried() != null) {
+			add(notTried(), BorderLayout.SOUTH);
+		}
 		if (model.arcs.isEmpty()) {
 			showPicture();
 			return;
@@ -129,17 +137,34 @@ final class ReviewPage extends JPanel {
 	// ---- the arcs
 
 	private JComponent views() {
+		return views(say.words, isList(), new Shown() {
+			public void as(boolean asList) {
+				open.list = asList;
+				showArcs();
+			}
+		});
+	}
+
+	/** What happens when the user chooses between the picture and the list. */
+	interface Shown {
+		void as(boolean list);
+	}
+
+	/** The two buttons <i>Picture</i> and <i>List</i>. */
+	static JComponent views(ResourceBundle words, boolean list, final Shown shown) {
 		JPanel both = Ui.row(0);
 		ButtonGroup group = new ButtonGroup();
 		for (final boolean asList : new boolean[] { false, true }) {
-			final JToggleButton b = new JToggleButton(say.say(asList ? "list" : "picture"), asList == isList());
+			final JToggleButton b = new JToggleButton(words.getString(asList ? "review.list" : "review.picture"), asList == list);
 			b.setName(asList ? "asList" : "asPicture");
 			b.setFont(Ui.font(Font.PLAIN, Ui.BODY));
-			b.getAccessibleContext().setAccessibleDescription(say.say("show"));
-			b.addActionListener(new ActionListener() {
-				public void actionPerformed(ActionEvent e) {
-					open.list = asList;
-					showArcs();
+			b.getAccessibleContext().setAccessibleDescription(words.getString("review.show"));
+			// not a listener for clicks: with an arrow key, Java selects the other button of the group without one
+			b.addItemListener(new ItemListener() {
+				public void itemStateChanged(ItemEvent e) {
+					if (e.getStateChange() == ItemEvent.SELECTED) {
+						shown.as(asList);
+					}
 				}
 			});
 			group.add(b);
@@ -148,6 +173,46 @@ final class ReviewPage extends JPanel {
 		JPanel top = Ui.panel(new BorderLayout());
 		top.add(both, BorderLayout.SOUTH);
 		return top;
+	}
+
+	/** The line that says where the most common value wasn't tried (#3684). It opens the reason and the links. */
+	private JComponent notTried() {
+		final JPanel links = Ui.panel(new BorderLayout());
+		links.setName("notTriedLinks");
+		List<JComponent> lines = new ArrayList<JComponent>();
+		lines.add(small(say.say("notTried.text"), false));
+		for (String link : say.notTriedLinks()) {
+			lines.add(Ui.gap(3));
+			lines.add(small("• " + link, false));
+		}
+		JPanel sheet = Ui.pad(new StartPage.Sheet(), 0, 0, 0, 0);
+		sheet.add(Ui.column(lines.toArray(new JComponent[0])), BorderLayout.NORTH);
+		final JScrollPane scroll = new JScrollPane(sheet, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() { // the arcs keep their place when there are many links
+				return new Dimension(100, Math.min(120, super.getPreferredSize().height));
+			}
+		};
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.setOpaque(false);
+		scroll.getViewport().setOpaque(false);
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		links.add(scroll);
+		links.setVisible(open.notTried);
+		final JButton which = Ui.link(say.notTried());
+		which.setName("notTried");
+		which.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4)); // in line with the text below it
+		which.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				open.notTried = !open.notTried;
+				links.setVisible(open.notTried);
+				revalidate();
+				repaint();
+			}
+		});
+		return Ui.column(which, links);
 	}
 
 	private void showArcs() {
@@ -176,6 +241,19 @@ final class ReviewPage extends JPanel {
 		picture.setName("reviewPicture");
 		picture.getAccessibleContext().setAccessibleName(say.say("picture.spoken"));
 		picture.select(open.arc);
+		JComponent legend = null;
+		if (!model.arcs.isEmpty()) {
+			List<JComponent> lines = new ArrayList<JComponent>();
+			for (String s : say.legend()) {
+				lines.add(Ui.flowing(PageWords.html(s).replace("     ", " &nbsp; &nbsp; "), Font.PLAIN, Ui.SMALL, Ui.palette().text()));
+			}
+			legend = Ui.column(lines.toArray(new JComponent[0]));
+		}
+		arcs.add(framed(picture, legend));
+	}
+
+	/** @param legend what is under the picture, or null */
+	static JComponent framed(ModelPicture picture, JComponent legend) {
 		JScrollPane scroll = new JScrollPane(picture);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getViewport().setBackground(Ui.palette().canvas());
@@ -183,17 +261,13 @@ final class ReviewPage extends JPanel {
 		scroll.getHorizontalScrollBar().setUnitIncrement(16);
 		JPanel all = Ui.panel(new BorderLayout());
 		all.add(scroll);
-		if (!model.arcs.isEmpty()) {
-			JPanel legend = Ui.filled(new BorderLayout(), Ui.palette().nodeFill());
-			List<JComponent> lines = new ArrayList<JComponent>();
-			for (String s : say.legend()) {
-				lines.add(Ui.flowing(PageWords.html(s).replace("     ", " &nbsp; &nbsp; "), Font.PLAIN, Ui.SMALL, Ui.palette().text()));
-			}
-			legend.add(Ui.column(lines.toArray(new JComponent[0])));
-			all.add(Ui.edge(legend, 1, 0, 0, 0, 7, 12), BorderLayout.SOUTH);
+		if (legend != null) {
+			JPanel under = Ui.filled(new BorderLayout(), Ui.palette().nodeFill());
+			under.add(legend);
+			all.add(Ui.edge(under, 1, 0, 0, 0, 7, 12), BorderLayout.SOUTH);
 		}
 		all.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
-		arcs.add(all);
+		return all;
 	}
 
 	private void showList() {
@@ -317,16 +391,21 @@ final class ReviewPage extends JPanel {
 			});
 			parts.add(away);
 		}
+		beside(panel, parts, "arcPanel", PANEL);
+	}
+
+	/** Shows the parts in a card beside the picture or the list. */
+	static void beside(JPanel panel, List<JComponent> parts, String name, int width) {
 		JPanel sheet = Ui.pad(new StartPage.Sheet(), 0, 0, 0, 0);
 		JPanel card = Ui.card(false, parts.toArray(new JComponent[0]));
-		card.setName("arcPanel");
+		card.setName(name);
 		sheet.add(card, BorderLayout.NORTH);
 		JScrollPane scroll = new JScrollPane(sheet, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.setOpaque(false);
 		scroll.getViewport().setOpaque(false);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
-		scroll.setPreferredSize(new Dimension(PANEL, 10));
+		scroll.setPreferredSize(new Dimension(width, 10));
 		panel.add(scroll);
 		Ui.pad(panel, 0, 12, 0, 0);
 		panel.revalidate();
@@ -335,7 +414,7 @@ final class ReviewPage extends JPanel {
 
 	/** What supports one path, and its table. */
 	private void way(final Way w, boolean several, List<JComponent> parts) {
-		if (w.atLeastOne) {
+		if (w.atLeastOne || w.mostCommon) {
 			section(parts, say.say("looksAt"), body(say.looksAt(w)));
 		} else if (!w.facts.links.isEmpty()) {
 			parts.add(Ui.gap(2));
@@ -502,33 +581,36 @@ final class ReviewPage extends JPanel {
 	/** The lines of the table for the values of the other parents that are chosen. Only the longest heads are cut to fit; with too many values, the table scrolls, and its cases come first. */
 	private void lines(Way w, Table table, int[] chosen, JPanel into) {
 		into.removeAll();
-		List<String> heads = say.heads(w.facts.child), values = say.values(w);
+		List<String> heads = say.heads(w.facts.child), values = say.shortValues(w), whole = say.values(w);
 		boolean wide = heads.size() > HEADS;
 		int[] widths = new int[heads.size() + 2];
 		int cases = wide ? 1 : widths.length - 1, first = wide ? 2 : 1, room = ROOM;
 		Object[] head = new Object[widths.length];
 		head[0] = "";
-		widths[0] = 54;
+		int names = 54;
 		for (String v : values) {
-			widths[0] = Math.max(widths[0], Math.min(100, getFontMetrics(Ui.font(Font.PLAIN, Ui.BODY)).stringWidth(v) + 9));
+			names = Math.max(names, getFontMetrics(Ui.font(Font.PLAIN, Ui.BODY)).stringWidth(v) + 9);
 		}
+		widths[0] = Math.min(100, names);
 		List<Row> shown = table.rowsOf(w.place, chosen);
 		widths[cases] = Ui.text(say.say("cases"), Font.BOLD, Ui.SMALL, Ui.palette().text()).getPreferredSize().width + 9;
 		for (Row r : shown) {
 			widths[cases] = Math.max(widths[cases], Ui.text(say.cases(r), Font.PLAIN, Ui.BODY, Ui.palette().text()).getPreferredSize().width + 9);
 		}
 		room -= widths[0] + widths[cases];
-		int[] whole = new int[heads.size()];
+		int[] needs = new int[heads.size()];
 		for (int i = 0; i < heads.size(); i++) {
 			JLabel h = Ui.text(heads.get(i), Font.BOLD, Ui.SMALL, Ui.palette().text());
 			h.getAccessibleContext().setAccessibleName(say.value(w.facts.child, i));
-			whole[i] = Math.max(43, h.getPreferredSize().width + 9);
+			needs[i] = Math.max(43, h.getPreferredSize().width + 9);
 			head[first + i] = h;
 		}
-		int most = wide ? 90 : mostFor(whole, room);
-		for (int i = 0; i < whole.length; i++) {
-			widths[first + i] = Math.min(whole[i], most);
+		int most = wide ? 90 : mostFor(needs, room);
+		for (int i = 0; i < needs.length; i++) {
+			widths[first + i] = Math.min(needs[i], most);
 		}
+		int spare = ROOM - 12 - Arrays.stream(widths).sum(); // 12: the table's left margin and its border
+		widths[0] = Math.min(names, widths[0] + Math.max(0, spare)); // a long name is cut only when no room is left
 		head[cases] = say.say("cases");
 		List<Object[]> rows = new ArrayList<Object[]>();
 		if (w.atLeastOne) {
@@ -536,7 +618,7 @@ final class ReviewPage extends JPanel {
 		}
 		for (Row r : shown) {
 			Object[] cells = new Object[widths.length];
-			cells[0] = values.get(r.of[w.place]);
+			cells[0] = Ui.text(values.get(r.of[w.place]), Font.PLAIN, Ui.BODY, Ui.palette().text());
 			for (int i = 0; i < r.parts.length; i++) {
 				cells[first + i] = say.percent(r.parts[i]);
 			}
@@ -546,6 +628,12 @@ final class ReviewPage extends JPanel {
 		final JPanel grid = Ui.grid(widths, 28, head, rows);
 		for (int i = 0; i < heads.size(); i++) { // the long form of a group of numbers
 			((JLabel) head[first + i]).setToolTipText(Ui.escaped(say.value(w.facts.child, i)));
+		}
+		for (int i = 0; i < shown.size(); i++) { // the long form of "sem House"
+			int of = shown.get(i).of[w.place];
+			if (!whole.get(of).equals(values.get(of))) {
+				((JLabel) rows.get(i)[0]).setToolTipText(Ui.escaped(whole.get(of)));
+			}
 		}
 		JScrollPane scroll = new JScrollPane(grid, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED) {
 			private static final long serialVersionUID = 1L;
@@ -577,22 +665,22 @@ final class ReviewPage extends JPanel {
 
 	// ---- text
 
-	private static void section(List<JComponent> parts, String title, JComponent text) {
+	static void section(List<JComponent> parts, String title, JComponent text) {
 		parts.add(Ui.gap(10));
 		parts.add(bold(title));
 		parts.add(Ui.gap(2));
 		parts.add(text);
 	}
 
-	private static JLabel bold(String text) {
+	static JLabel bold(String text) {
 		return Ui.flowing(PageWords.html(text), Font.BOLD, Ui.BODY, Ui.palette().text());
 	}
 
-	private static JLabel body(String text) {
+	static JLabel body(String text) {
 		return Ui.flowing(PageWords.html(text), Font.PLAIN, Ui.BODY, Ui.palette().text());
 	}
 
-	private static JLabel small(String text, boolean muted) {
+	static JLabel small(String text, boolean muted) {
 		return Ui.flowing(PageWords.html(text), Font.PLAIN, Ui.SMALL, muted ? Ui.palette().mutedText() : Ui.palette().text());
 	}
 }

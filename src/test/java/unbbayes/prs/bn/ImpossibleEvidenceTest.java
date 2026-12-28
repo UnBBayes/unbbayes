@@ -131,7 +131,7 @@ public class ImpossibleEvidenceTest {
 			addSoftEvidence(probabilities);
 			assertImpossible();
 			assertEquals("the finding of L stays", 0, node("L").getEvidence());
-			assertEquals("the evidence on E stays", 1, algorithm.getVirtualNodesToCliquesAndSeparatorsMap().size());
+			assertTrue("the evidence on E stays", node("E").hasLikelihood());
 			assertImpossible(); // and trying again says the same
 
 			takeBack("E");
@@ -142,11 +142,11 @@ public class ImpossibleEvidenceTest {
 	}
 
 	/**
-	 * The other finding is taken back, or changed, and the soft evidence stays. It must not become a likelihood that says
-	 * something else than what the user entered, such as "E is no" for 70/30. It is refused until it is taken back too.
+	 * The other finding is taken back, or changed, and the soft evidence stays. It then counts as it was entered (#3804), and not
+	 * as a likelihood that says something else, such as "E is no" for 70/30.
 	 */
 	@Test
-	public void refusedSoftEvidenceStaysRefusedWithoutTheOtherFinding() {
+	public void refusedSoftEvidenceCountsWithoutTheOtherFinding() {
 		for (boolean change : new boolean[] { false, true }) {
 			node("L").addFinding(0);
 			algorithm.propagate();
@@ -157,7 +157,12 @@ public class ImpossibleEvidenceTest {
 			if (change) {
 				node("L").addFinding(1);
 			}
-			assertImpossible();
+			algorithm.propagate();
+			JunctionTreeAlgorithm.checkEvidence(algorithm);
+			assertEquals(.7, node("E").getMarginalAt(0), TOLERANCE);
+			if (change) {
+				assertEquals(0, node("L").getMarginalAt(0), 0);
+			}
 
 			node("L").resetEvidence();
 			takeBack("E");
@@ -176,7 +181,6 @@ public class ImpossibleEvidenceTest {
 
 		node("L").addFinding(0);
 		assertImpossible();
-		assertEquals("the evidence on E stays", 1, algorithm.getVirtualNodesToCliquesAndSeparatorsMap().size());
 
 		takeBack("L");
 		assertFirstStates(0, 0, x, b);

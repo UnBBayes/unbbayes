@@ -126,7 +126,7 @@ describe('the sign-in dialog', () => {
     expect(document.activeElement).toBe(buttons[0]);
     const form = buttons[0]!.closest('form')!;
     expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['post', '/auth/login/google']);
-    expect(within(dialog).getByText(/No e-mail, no password/)).toBeTruthy();
+    expect(within(dialog).getByText(/No e‑mail, no password/)).toBeTruthy();
     const privacy = within(dialog).getByRole('link', { name: /Privacy notice/ });
     expect(privacy.getAttribute('href')).toBe(messagesFor('en').privacyUrl);
     expect(privacy.getAttribute('target')).toBe('_blank');

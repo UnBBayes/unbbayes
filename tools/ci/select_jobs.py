@@ -84,7 +84,8 @@ DOCS_READERS = {
     "modules/unbbayes.learning/src/test/java/unbbayes/learning/bench/DefaultLearnerShdTest.java":
         ("docs/developer/learning-benchmark-results.csv",),
     "modules/unbbayes.learning.mebn/src/test/java/unbbayes/learning/mebn/gui/LearnMTheoryTest.java":
-        ("docs/tutorials/mebn-learning-gui.md", "docs/pt/mebn-learning-na-janela.md"),
+        ("docs/tutorials/mebn-learning-gui.md", "docs/pt/mebn-learning-na-janela.md",
+         "docs/tutorials/mebn-learning-own-data-window.md", "docs/pt/mebn-learning-seus-dados-na-janela.md"),
     "modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/compiler/lpd/Lpd2ParserTest.java":
         ("docs/design/lpd2.md",),
     "modules/unbbayes.prs.prm.ru/src/test/java/unbbayes/prm/controller/prm/BloodTypeQueryTest.java":

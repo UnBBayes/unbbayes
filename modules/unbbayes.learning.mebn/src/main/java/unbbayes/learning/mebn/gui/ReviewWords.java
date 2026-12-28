@@ -3,10 +3,14 @@ package unbbayes.learning.mebn.gui;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import unbbayes.learning.mebn.gui.HeldOutResults.Gain;
 import unbbayes.learning.mebn.gui.ReviewModel.Joined;
@@ -45,6 +49,16 @@ final class ReviewWords extends PageWords {
 		return !tested || helps ? learned : join(learned, say(few ? "status.few" : "status.unclear"));
 	}
 
+	/** @return which MEBN plug-in opens the model, or null when any that this window works with does. Somebody who only gets the file can't know (#3684) */
+	String opensWith() {
+		for (Joined a : model.arcs) {
+			if (a.mostCommon()) {
+				return say("opensWith");
+			}
+		}
+		return null;
+	}
+
 	List<String> legend() {
 		List<String> lines = new ArrayList<String>();
 		boolean untested = false;
@@ -58,12 +72,18 @@ final class ReviewWords extends PageWords {
 				break;
 			}
 		}
+		for (Joined a : model.arcs) {
+			if (a.mostCommon()) {
+				lines.add(say("legend.most"));
+				break;
+			}
+		}
 		return lines;
 	}
 
 	/** @return what is on an arc: its support, whether it helps, and that it looks at many rows */
 	String sign(Joined a) {
-		return support(a.support()) + (a.helps() ? " ✓" : " ?") + (a.atLeastOne() ? "  ≥1" : "");
+		return support(a.support()) + (a.helps() ? " ✓" : " ?") + (a.atLeastOne() ? "  ≥1" : "") + (a.mostCommon() ? "  " + say("sign.most") : "");
 	}
 
 	private String support(Double support) {
@@ -112,7 +132,7 @@ final class ReviewWords extends PageWords {
 	String spoken(Joined a) {
 		List<String> parts = new ArrayList<String>(Arrays.asList(say("spoken", name(a.parent), name(a.child))));
 		for (Way w : a.ways) {
-			if (w.atLeastOne) {
+			if (w.atLeastOne || w.mostCommon) {
 				String s = plain(looksAt(w));
 				parts.add(s.substring(0, 1).toLowerCase(Locale.ROOT) + s.substring(1, s.length() - 1)); // inside a sentence
 			}
@@ -132,16 +152,32 @@ final class ReviewWords extends PageWords {
 		return shared("arc", name(a.parent), name(a.child));
 	}
 
-	/** @return what a path to many rows asks, for example <i>Whether at least one Reading linked to this Machine has a Temperature over 71.6.</i> */
+	/**
+	 * @return what a path to many rows asks, for example <i>Whether at least one Reading linked to this Machine has a Temperature over 71.6.</i>, or
+	 *         <i>The most common Paint of the House rows linked to this Town.</i>
+	 */
 	String looksAt(Way w) {
 		List<String> links = w.facts.links;
 		String child = HeldOutResults.tableOf(w.facts.child), parent = HeldOutResults.tableOf(w.facts.parent);
+		if (w.mostCommon) {
+			String of = name(w.facts.parent);
+			if (isOthers(links)) {
+				return say("looks.most.other", of, parent, columnsOf(links.get(0)));
+			}
+			String through = links.size() < 2 ? null : tableAfter(child, links.get(0));
+			return through == null ? say("looks.most", of, parent, child) : say("looks.most.through", of, parent, child, through);
+		}
 		String value = say(isGroup(w) ? "has.group" : "has", name(w.facts.parent), value(w.facts.parent, w.state));
-		if (links.size() == 2 && links.get(1).equals("~" + links.get(0))) { // the other rows that share a row
+		if (isOthers(links)) {
 			return say("looks.other", parent, columnsOf(links.get(0)), value);
 		}
 		String through = links.size() < 2 ? null : tableAfter(child, links.get(0));
 		return through == null ? say("looks", parent, child, value) : say("looks.through", parent, child, through, value);
+	}
+
+	/** Whether a path leads to the other rows of the same table that share a row. */
+	private static boolean isOthers(List<String> links) {
+		return links.size() == 2 && links.get(1).equals("~" + links.get(0));
 	}
 
 	private boolean isGroup(Way w) {
@@ -251,12 +287,13 @@ final class ReviewWords extends PageWords {
 		for (Way other : model.tableOf(w.facts.child).parents) {
 			same += other.facts.parent.equals(w.facts.parent) ? 1 : 0;
 		}
-		return same > 1 ? say("parent.path", name(w.facts.parent), path(w.facts.links)) : name(w.facts.parent);
+		String name = w.mostCommon ? say("parent.most", name(w.facts.parent)) : name(w.facts.parent);
+		return same > 1 ? say("parent.path", name, path(w.facts.links)) : name;
 	}
 
 	/** @return the question that a parent's list answers: <i>When Type is</i> */
 	String when(Way w) {
-		return w.atLeastOne ? say(isGroup(w) ? "when.group" : "when.value", parent(w), value(w.facts.parent, w.state)) : say("when", parent(w));
+		return w.atLeastOne ? say(isGroup(w) ? "when.group" : "when.value", parent(w), value(w.facts.parent, w.state)) : say(w.mostCommon ? "when.most" : "when", parent(w));
 	}
 
 	/** @return a parent's values, for its list and the first cell of its lines */
@@ -268,11 +305,24 @@ final class ReviewWords extends PageWords {
 		for (int i = 0; i < model.states(w.facts.parent).names.size(); i++) {
 			values.add(value(w.facts.parent, i));
 		}
+		if (w.mostCommon) {
+			values.add(say("empty", HeldOutResults.tableOf(w.facts.parent)));
+		}
+		return values;
+	}
+
+	/** @return the values for the first cell of its lines, where <i>no House</i> has little room */
+	List<String> shortValues(Way w) {
+		List<String> values = new ArrayList<String>(values(w));
+		if (w.mostCommon) {
+			values.set(values.size() - 1, say("empty.short", HeldOutResults.tableOf(w.facts.parent)));
+		}
 		return values;
 	}
 
 	String tableTitle(Way w) {
-		return w.atLeastOne ? say(isGroup(w) ? "table.group" : "table.value", name(w.facts.child), parent(w), value(w.facts.parent, w.state)) : say("table", name(w.facts.child), parent(w));
+		return w.atLeastOne ? say(isGroup(w) ? "table.group" : "table.value", name(w.facts.child), parent(w), value(w.facts.parent, w.state))
+				: say(w.mostCommon ? "table.most" : "table", name(w.facts.child), parent(w));
 	}
 
 	/** @return <i>Temperature also depends on Type, so choose one:</i>, or null when it has no other parent */
@@ -286,9 +336,41 @@ final class ReviewWords extends PageWords {
 		return names.isEmpty() ? null : say(one("others", names.size()), name(w.facts.child), names(names));
 	}
 
-	/** @return that a row with no linked row counts as <i>none</i>, or null for a path to one row */
+	/** @return for a path to many rows, that a row with no linked row counts as <i>none</i>, or which of several most common values counts; null for a path to one row */
 	String noneCounts(Way w) {
-		return w.atLeastOne ? say("none.counts", HeldOutResults.tableOf(w.facts.child), HeldOutResults.tableOf(w.facts.parent)) : null;
+		return w.mostCommon ? say("most.equal") : w.atLeastOne ? say("none.counts", HeldOutResults.tableOf(w.facts.child), HeldOutResults.tableOf(w.facts.parent)) : null;
+	}
+
+	// ---- where the most common value wasn't tried
+
+	/** @return <i>The most common value wasn't tried on every link. Show where</i>, or null when it was, or when the user turned it off */
+	String notTried() {
+		return model.results.tooLarge.isEmpty() ? null : say("notTried");
+	}
+
+	/** @return the links that {@link #notTried} speaks of with their numbers, one line for each column at their end. The columns that would read it stand together. */
+	List<String> notTriedLinks() {
+		Map<String, List<String>> children = new LinkedHashMap<String, List<String>>();
+		Map<String, HeldOutResults.TooLarge> alike = new HashMap<String, HeldOutResults.TooLarge>();
+		for (HeldOutResults.TooLarge x : model.results.tooLarge) {
+			String of = x.table + " " + x.links + " " + x.parent;
+			if (!children.containsKey(of)) {
+				children.put(of, new ArrayList<String>());
+				alike.put(of, x);
+			}
+			children.get(of).add(name(x.child));
+		}
+		List<String> lines = new ArrayList<String>();
+		for (Map.Entry<String, List<String>> of : children.entrySet()) {
+			HeldOutResults.TooLarge x = alike.get(of.getKey());
+			Set<String> links = new LinkedHashSet<String>();
+			for (String link : x.links) {
+				links.add(link.startsWith("~") ? link.substring(1) : link);
+			}
+			lines.add(say(x.grouped ? "notTried.link.groups" : "notTried.link", name(x.parent), names(of.getValue()), names(links), x.table, number(x.mostRows), HeldOutResults.tableOf(x.parent), number(x.states),
+					number(x.rowsThatFit)));
+		}
+		return lines;
 	}
 
 	/** @return how many lines of the whole table have few cases, or null */

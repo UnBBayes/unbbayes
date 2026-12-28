@@ -26,7 +26,7 @@ WEB_GATE = ("if: needs.changes.outputs.web == 'true' && "
 GATED = {
     "web.yml": ({"server", "e2e", "image"}, {"client", "openapi", "changes", "image-gate"}),
     "python.yml": ({"test", "sdist", "live"}, {"lint"}),
-    "mebn-learning.yml": ({"test"}, {"lint", "nightly-report"}),
+    "mebn-learning.yml": ({"test"}, {"lint", "windows", "nightly-report"}),
 }
 GATE_OF = {"web.yml": WEB_GATE}
 # one light job each, the same on a draft

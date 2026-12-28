@@ -116,8 +116,8 @@ final class StartPage extends JPanel {
 	private boolean onlyJavaPart = false;
 	/** Whether the program said that its Java part is missing. */
 	private boolean javaPartMissing = false;
-	/** The version that brought the learning from the user's own tables; the program before it can only check the learner (#3252). */
-	private static final String OWN_DATA_SINCE = "0.3.0";
+	/** The first version that knows the options this window sends when it learns from the user's own tables; an older one can check the learner (#3252, #3684). */
+	static final String OWN_DATA_SINCE = "0.4.0";
 	/** The version of the program when it is older than this window's, or null. */
 	private String older = null;
 	/** The folder an older program stays in, because uv puts the new one somewhere else, or null. */
@@ -296,7 +296,7 @@ final class StartPage extends JPanel {
 	}
 
 	/** Whether the program is there and older than this window's; it can be used, but not for everything. */
-	private boolean isOlder() {
+	boolean isOlder() {
 		return older != null && (installing != null || locator.locate() != null);
 	}
 
@@ -485,10 +485,7 @@ final class StartPage extends JPanel {
 		if (javaPart) {
 			return (program == null ? "mebn-learning" : locator.inTerminal(program, home)) + " setup-java";
 		}
-		String line = words.getString("installLine");
-		if (file != null) {
-			line = line.replaceFirst("@mebn-learning-v[^#]+#", "@mebn-learning-v" + file.getVersion() + "#");
-		}
+		String line = file == null ? words.getString("installLine") : "uv tool install " + file.getUrl();
 		return uv == null ? line : locator.inTerminal(uv, home) + line.substring("uv".length());
 	}
 
@@ -533,7 +530,7 @@ final class StartPage extends JPanel {
 		});
 		act(how, "howToInstall", new Runnable() {
 			public void run() {
-				host.browse(words.getString("tutorialUrl"));
+				host.browse(words.getString("installUrl"));
 			}
 		});
 		act(copy, "copyInstallLine", new Runnable() {

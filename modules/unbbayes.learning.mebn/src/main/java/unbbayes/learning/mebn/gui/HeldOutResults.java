@@ -136,6 +136,28 @@ final class HeldOutResults {
 		}
 	}
 
+	/** A link with too many linked rows for the most common value, and the two columns that it would join (#3684). */
+	static final class TooLarge {
+		final String parent, child;
+		/** The table that the links start from, and the links as an {@link Arc} has them. */
+		final String table;
+		final List<String> links;
+		/** How many linked rows one row has at most, how many values the parent has, and how many rows would fit with those. */
+		final long mostRows, states, rowsThatFit;
+		final boolean grouped;
+
+		private TooLarge(JSONObject x) {
+			parent = x.getString("parent");
+			child = x.getString("child");
+			table = x.getString("table");
+			links = strings(x.getJSONArray("links"));
+			mostRows = x.getLong("most_rows");
+			states = x.getLong("states");
+			rowsThatFit = x.getLong("rows_that_fit");
+			grouped = x.getBoolean("grouped");
+		}
+	}
+
 	/** An arc of the saved model, with what supports it. */
 	static final class Arc {
 		final String parent, child;
@@ -273,6 +295,8 @@ final class HeldOutResults {
 	/** How many random halves there were. */
 	final long halves;
 	final long joinedReversed, ofReversed;
+	/** The links on which the most common value wasn't tried (#3684). */
+	final List<TooLarge> tooLarge = new ArrayList<TooLarge>();
 	/** Whether the user left out an arc after seeing a result. */
 	final boolean arcRemoved;
 	final long rowsLeftOut;
@@ -297,6 +321,10 @@ final class HeldOutResults {
 		}
 		for (JSONObject a : objects(r.getJSONArray("arcs"))) {
 			arcs.add(new Arc(a));
+		}
+		JSONObject most = r.optJSONObject("most_common");
+		for (JSONObject x : objects(most == null ? null : most.optJSONArray("too_large"))) {
+			tooLarge.add(new TooLarge(x));
 		}
 		sameInformation = strings(r.optJSONArray("same_information"));
 		onlyTogether = strings(r.optJSONArray("only_together"));

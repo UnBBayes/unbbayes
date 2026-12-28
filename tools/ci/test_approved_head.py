@@ -90,6 +90,20 @@ class Decide(unittest.TestCase):
     def test_a_role_with_a_note_in_brackets_is_read(self):
         self.assertTrue(self.ok(H1, [], [c(f"Agent-Role: reviewer (Core team) | Verdict: APPROVE (at {H1[:9]})")], []))
 
+    def test_bold_and_code_marks_are_read_like_plain_text(self):
+        """The first form is the one that dropped #3928 out of the queue on 2026-12-25."""
+        for line in ("Agent-Role: reviewer | Verdict: **APPROVE** (at {}). gate:tl.", "Agent-Role: reviewer | **Verdict: APPROVE at {}**",
+                     "**Agent-Role: reviewer** | **Verdict:** APPROVE (at `{}`)", "**Agent-Role:** `reviewer` (Core team) | Verdict: `APPROVE`\n\n**Head:** `{}`",
+                     "Agent-Role: reviewer | Verdict: APPROVE at **{}**"):
+            self.assertTrue(self.ok(H1, [], [c(line.format(H1[:9]))], []), line)
+            self.assertFalse(self.ok(H2, [], [c(line.format(H1[:9]))], []), line)
+
+    def test_changes_asked_for_in_bold_block_an_older_approval_of_the_same_head(self):
+        for word in ("**REQUEST_CHANGES**", "`REQUEST_CHANGES`", "**REQUEST CHANGES**", "**CHANGES**"):
+            later = c(f"Agent-Role: reviewer | Verdict: {word} (at {H1[:9]})", "2026-12-23T12:00:00Z")
+            self.assertFalse(self.ok(H1, [], [OK_REVIEWER, later], []), word)
+            self.assertFalse(self.ok(H1, ["gate:tl"], [OK_REVIEWER, OK_TL, later], []), word)      # nor does the Uber TL's approval pass over it
+
     def test_gate_tl_needs_the_uber_tl(self):
         self.assertFalse(self.ok(H1, ["gate:tl"], [OK_REVIEWER], []))
         self.assertTrue(self.ok(H1, ["gate:tl"], [OK_REVIEWER, OK_TL], []))

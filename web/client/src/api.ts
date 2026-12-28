@@ -20,6 +20,8 @@ export interface ServiceInfo {
   signIn?: boolean;
   /** The address of this server's privacy notice (#3558); absent with sign-in off, or if the operator has set none. */
   privacyNotice?: string;
+  /** The address of this server's terms of use (#3863); absent with sign-in off, or if the operator has set none. */
+  termsOfUse?: string;
   /** When networks from before accounts stop opening by their link, and until when they can surely be claimed (#1349). */
   legacyLinks?: { end: string; claimBy: string };
   /** Where to count a visit (#1398): set only by the hosted public copy; absent means count nothing. */

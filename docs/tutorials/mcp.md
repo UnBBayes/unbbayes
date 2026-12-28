@@ -130,6 +130,8 @@ The calls for both parts:
 
 The last row comes from `set_evidence` and `query`. `soft` gives the probability that a finding should end up with, here 70%
 positive and 30% negative (Jeffrey's rule). In the network that `bayes_update` makes, a positive result is the state `yes`.
+With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible. Other
+evidence is used first. If this takes more than 20 seconds in a large network, the call stops with `timeout` and changes nothing.
 
 - **Give every number yourself:** the base rate, and each test's sensitivity and false-positive rate. If one is missing, the
   assistant should ask you for it.

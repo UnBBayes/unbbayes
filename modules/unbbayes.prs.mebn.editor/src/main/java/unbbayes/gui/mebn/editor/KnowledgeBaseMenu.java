@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -320,7 +321,13 @@ class KnowledgeBaseMenu {
 			if (file.exists() && !host.confirm(words.get("replaceFile", file.getName()), words.get("replace"))) {
 				return;
 			}
-			commands.saveFindings(file);
+			try {
+				commands.saveFindings(file);
+			} catch (UncheckedIOException e) { // the file couldn't be written: the same message as for a model (#3865)
+				e.printStackTrace();
+				host.warn(reason(e));
+				return;
+			}
 			host.say(words.get("savedTo", file.getName()));
 		});
 	}

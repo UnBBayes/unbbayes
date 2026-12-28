@@ -160,6 +160,11 @@ os mesmos números que uma rede grande com todos os nós daria.
 ## Problemas conhecidos
 
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): a ordem das seções depende do sistema operacional.
+- Uma MSBN sempre usa o algoritmo de árvore de junção. Uma evidência incerta é inserida como verossimilhança, não como novas
+  probabilidades, e não é possível observar um número: escolha um dos passos dele.
+- Uma seção não pode ter decisões nem utilidades: *Compilar* diz qual é o nó e para.
+- As probabilidades foram comparadas com as da rede inteira em redes aleatórias com até 12 nós e quatro seções. Redes maiores não
+  foram conferidas assim.
 
 ## Próximos passos
 

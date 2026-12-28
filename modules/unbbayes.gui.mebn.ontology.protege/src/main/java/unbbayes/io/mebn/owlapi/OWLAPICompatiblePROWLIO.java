@@ -258,7 +258,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			IOMebnException {
 //		System.gc();
 		// the main access point to ontologies is the OWLOntology and OWLOntologyManager (both from OWL API)
-		if (this.getLastOWLOntology()  == null) {
+		if (file != null || this.getLastOWLOntology() == null) { // the last ontology can be of another file (#3263)
 			// load ontology from file and set as active
 			try {
 				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
@@ -1329,7 +1329,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			// this ontology has this object property and it is not anonymous
 			try {
 				if (this.getLastOWLReasoner() != null) {
-					return (Collection)this.getLastOWLReasoner().getObjectPropertyValues(individual.asOWLNamedIndividual(), property).getFlattened();
+					return (Collection)CheapInstanceRetrieval.values(individual.asOWLNamedIndividual(), property, this.getLastOWLReasoner());
 				}
 				return individual.getObjectPropertyValues(property, ontology);
 			} catch (Exception e) {
@@ -3092,9 +3092,16 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	/**
 	 * 
 	 * This is the ontology used by this class in the last time {@link #loadMebn(File)} was called.
+	 * A reasoner or a parser of expressions that belongs to another ontology is forgotten.
 	 * @param lastOWLOntology the lastOWLOntology to set
 	 */
 	public void setLastOWLOntology(OWLOntology lastOWLOntology) {
+		if (this.lastOWLOntology != lastOWLOntology) { // these would answer about the other ontology (#3263)
+			if (this.owlReasoner != null && this.owlReasoner.getRootOntology() != lastOWLOntology) {
+				this.setLastOWLReasoner(null);
+			}
+			this.setOwlClassExpressionParserDelegator(null); // a new one is made when it is needed
+		}
 		this.lastOWLOntology = lastOWLOntology;
 	}
 

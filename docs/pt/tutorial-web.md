@@ -10,7 +10,7 @@ conta e a compartilha. Leva cerca de vinte minutos. O
 *In English: [Your first network in the browser](../tutorials/web.md).*
 
 Antes de começar, rode o editor web no seu computador: descompacte o arquivo compose da versão e rode
-`docker compose up`, ou rode `java -jar unbbayes-web-1.1.0.jar` com Java 21 (veja
+`docker compose up`, ou rode `java -jar unbbayes-web-1.2.0.jar` com Java 21 (veja
 [Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
 
 **Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Olhe a ponta direita da barra superior:

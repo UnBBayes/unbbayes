@@ -42,6 +42,10 @@ public class JeffreyRuleLikelihoodExtractor extends AbstractLikelihoodExtractor 
 	 * This basically uses {@link TreeVariable#getLikelihood()} as the expected probability,
 	 * and {@link TreeVariable#getMarginalAt(int)} as the actual probability, and the likelihood ratio
 	 * is calculated as "expected probability" / "actual probability".
+	 * <p>
+	 * That is right for one node. With new probabilities on several nodes, each one moves the others, so the default listener of
+	 * {@link JunctionTreeAlgorithm} first fits them all with {@link SoftEvidenceFit}; this method then returns that vector (#3494).
+	 * Listeners that take each piece of evidence into the network for good, one after the other, don't.
 	 * @see unbbayes.prs.bn.ILikelihoodExtractor#extractLikelihoodRatio(java.util.List)
 	 * TODO change this method so that it can calculate the likelihood ratio for
 	 * a conditional evidence (when nodes has more than 1 element)
@@ -58,6 +62,12 @@ public class JeffreyRuleLikelihoodExtractor extends AbstractLikelihoodExtractor 
 //			throw new IllegalArgumentException("Conditional soft evidence not supported yet");
 //		}
 		
+		
+		// the fit has worked it out already, together with the new probabilities of the other nodes (#3494)
+		float[] fitted = mainNode.getFittedVector();
+		if (fitted != null) {
+			return fitted;
+		}
 		
 		// this is the probability user expects
 		float[] expectedProbability = mainNode.getLikelihood();

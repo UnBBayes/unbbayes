@@ -312,7 +312,7 @@ def test_a_most_frequent_value_is_refused():
     mode = Feature(Slot((Step("at", False),), "Late"), ("MODE",))
     near, known = _airport(3)
     theory = _theory({"Late": ([], None, [[0.7, 0.3]]), "Busy": ([mode], None, [[0.9, 0.1], [0.2, 0.8], [0.5, 0.5]])})
-    with pytest.raises(NotExact, match="Busy was learned with the most frequent value"):
+    with pytest.raises(NotExact, match="Busy was learned with the most common value"):
         ask.ask(Near(AIRPORT, near.skel, theory), ("Busy", 0), known, _engine(100, []))
 
 
