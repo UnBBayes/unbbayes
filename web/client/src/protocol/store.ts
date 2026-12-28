@@ -837,7 +837,25 @@ export class NetworkStore {
       if (op) {
         this.sendOp(op);
       }
+      this.countSteps(); // from now on, undo waits for its answer
+      this.notify();
     }
+  }
+
+  /**
+   * Undo of a move with the keys that still waits for the next press: the server doesn't have it yet, so it is simply not
+   * sent, and redo can make it.
+   */
+  private takeBackNudge(step: Step, now: NetworkDoc): void {
+    clearTimeout(this.nudged!.timer);
+    this.nudged = null;
+    this.undoSteps = this.undoSteps.slice(0, -1);
+    this.pending = this.pending.filter((op) => op.clientOpId !== step.clientOpId);
+    this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, this.view()!) }];
+    this.settle(this.closedAnswer(step.clientOpId));
+    this.stayed();
+    this.countSteps();
+    this.notify();
   }
 
   /** Whether a message with this action would be larger than the server takes (#3670). */
@@ -861,9 +879,13 @@ export class NetworkStore {
    * normal edit. Refused, and the step dropped, if someone else has changed a node it touched.
    */
   undo(): UndoProblem | null {
-    this.endNudge();
     const step = this.undoSteps[this.undoSteps.length - 1];
     const now = this.view();
+    if (step && now && step.clientOpId === this.nudged?.id) {
+      this.takeBackNudge(step, now);
+      return null;
+    }
+    this.endNudge();
     if (!step || !now) {
       return { kind: 'nothing' };
     }
@@ -957,10 +979,12 @@ export class NetworkStore {
 
   private countSteps(): void {
     const top = (steps: Step[]) => steps[steps.length - 1];
+    const last = top(this.undoSteps);
     const next: UndoCounts = {
       undo: this.undoSteps.length,
       redo: this.redoSteps.length,
-      undoReady: !!top(this.undoSteps) && !this.isPending(top(this.undoSteps).clientOpId),
+      // a move that waits for the next press of a key is taken back without the server (#4038)
+      undoReady: !!last && (last.clientOpId === this.nudged?.id || !this.isPending(last.clientOpId)),
       redoReady: !!top(this.redoSteps) && !this.isPending(top(this.redoSteps).clientOpId),
       resets: this.resets,
     };

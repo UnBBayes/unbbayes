@@ -75,6 +75,22 @@ test('nodes moved with the arrow keys are saved, and one undo takes a row of pre
   await expect(undo).toBeDisabled();
 });
 
+test('undo right after a press takes the move back, and redo makes it again', async ({ page, browser }) => {
+  await openFile(page, 'asia.net');
+  const other = await second(browser, page);
+  const before = await places(page);
+  const a = await shown(page, 'A');
+  await card(page, 'A').locator('.belief-title').click();
+  await page.keyboard.press('Shift+ArrowUp');
+  await page.keyboard.press('ControlOrMeta+z');
+  await movedBy([page], 'A', a, 0, 0);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await movedBy([page, other], 'A', a, 0, -20);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await movedBy([page, other], 'A', a, 0, 0);
+  expect(await places(page)).toEqual(before);
+});
+
 test('a move with the keys is saved when the page is reloaded at once', async ({ page }) => {
   await openFile(page, 'asia.net');
   const before = await places(page);
