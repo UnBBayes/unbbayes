@@ -55,9 +55,8 @@ describe('what happens to the edits kept while signed out (#3376)', () => {
     ['somebody changed another node', [table('Rain', 0.3)], [table('Sun', 0.6), move('Wet', 9)], ['make']],
     ['two edits to one table', both, [], ['make', 'make']],
     ['two edits to one table that somebody set', both, [table('Rain', 0.6)], ['changed', 'changed']],
-    ['the server has the edit', [table('Rain', 0.3)], [table('Rain', 0.3)], ['there']],
-    ['the server has the first of two', both, [both[0]], ['there', 'make']],
-    ['the server has both', both, both, ['there', 'there']],
+    ['somebody made the same edit', [table('Rain', 0.3)], [table('Rain', 0.3)], ['there']],
+    ['somebody made the first of two', both, [both[0]], ['there', 'make']],
     ['a node added, used and removed', [
       { action: 'add_node', args: { name: 'B', states: ['x', 'y'] } }, { action: 'add_edge', args: { from: 'B', to: 'Sun' } }, { action: 'remove_edge', args: { from: 'B', to: 'Sun' } }, move('Sun', 7),
     ], [], ['make', 'make', 'make', 'make']],
@@ -149,7 +148,7 @@ describe('never over somebody\'s work, and no edit lost for nothing (review of #
     expect(judge(setBySomebody(served(run(garden, arc)), 'Sun'), keep(garden, arc, move('Sun', 9)))).toEqual(['there', 'make']);
   });
 
-  it('two tabs: the server had the edits of one of them', () => {
+  it('two tabs: somebody made the edits of one of them', () => {
     const [a, b] = [keep(garden, table('Rain', 0.3)), keep(garden, move('Sun', 9))];
     expect(judge(run(garden, move('Sun', 9)), [...a, ...b])).toEqual(['make', 'there']);
     // also when it had more edits of the other tab
@@ -173,12 +172,6 @@ describe('never over somebody\'s work, and no edit lost for nothing (review of #
   it('an arc made and removed again, and then the table, with nobody else there', () => {
     const doc = run(garden, table('Sun', 0.4));
     expect(judge(doc, keep(doc, arc, act('remove_edge', { from: 'Rain', to: 'Sun' }), table('Sun', 0.3)))).toEqual(['make', 'make', 'make']);
-  });
-
-  it('states changed and changed back, which the server had', () => {
-    const there = act('set_states', { name: 'Rain', states: ['a', 'b', 'c'] });
-    const back = act('set_states', { name: 'Rain', states: ['yes', 'no'] });
-    expect(judge(served(run(served(run(garden, there)), back)), keep(garden, there, back))).toEqual(['there', 'there']);
   });
 
   it('very small probabilities', () => {
@@ -205,14 +198,16 @@ describe('never over somebody\'s work, and no edit lost for nothing (review of #
       for (let had = 0; had <= 2; had++) {
         const server = pair.slice(0, had).reduce((d, op) => served(run(d, op)), garden);
         const what = `${JSON.stringify(pair)}, the server had ${had}`;
-        const verdicts = judge(server, kept);
+        // the server says which ones it has (#3809), and the others are judged
+        const left = kept.slice(had);
+        const verdicts = judge(server, left);
         expect(verdicts.every((v) => v === 'make' || v === 'there'), `${what}: ${JSON.stringify(verdicts)}`).toBe(true);
-        const rest = (doc: NetworkDoc, vs: Verdict[]) => run(doc, ...pair.filter((_op, i) => vs[i] === 'make'));
+        const rest = (doc: NetworkDoc, vs: Verdict[]) => run(doc, ...left.filter((_op, i) => vs[i] === 'make'));
         const made = rest(server, verdicts);
         expect([made.name, made.edges, made.nodes.map((n) => [n.name, n.states, n.x])], what).toEqual([end.name, end.edges, end.nodes.map((n) => [n.name, n.states, n.x])]);
         for (const { name } of server.nodes) {
           const theirs = setBySomebody(server, name);
-          const after = rest(theirs, judge(theirs, kept));
+          const after = rest(theirs, judge(theirs, left));
           // a renamed node keeps its table
           const node = after.nodes.find((n) => n.name === name);
           expect(node?.table?.rows[0].probabilities[0], `${what}, and somebody set ${name}'s table`).toBe(0.77);
@@ -244,10 +239,11 @@ describe('against states recorded from the real server', () => {
     });
     for (let had = 0; had <= all.length; had++) {
       const now = recorded[had + 1].state;
-      const verdicts = judge(now, kept);
+      const left = kept.slice(had);
+      const verdicts = judge(now, left);
       expect(verdicts, `after ${had} edits`).not.toContain('changed');
       // and making the ones it asks for ends where the person left off
-      const end = run(now, ...kept.filter((_e, i) => verdicts[i] === 'make'));
+      const end = run(now, ...left.filter((_e, i) => verdicts[i] === 'make'));
       expect(end.nodes.map((n) => [n.name, n.states, n.x, n.y]), `after ${had} edits`).toEqual(doc.nodes.map((n) => [n.name, n.states, n.x, n.y]));
       expect(end.edges).toEqual(doc.edges);
     }

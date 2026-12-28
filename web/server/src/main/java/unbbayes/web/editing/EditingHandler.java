@@ -3,6 +3,7 @@ package unbbayes.web.editing;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,7 +11,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
@@ -60,7 +63,11 @@ import unbbayes.web.network.OpResult;
  * {@code shared: {role, member, by, byProviders}} says that the network is somebody else's, opened by a share link or,
  * with {@code member: true}, joined: {@code role} is {@code viewer}, who may not edit, or {@code editor}. {@code by} is its
  * owner's display name and {@code byProviders} the ids of the providers they sign in with; both are missing for somebody
- * without an account (#3434).</li>
+ * without an account (#3434). With {@code onlyOwnerEdits: true} the owner has switched editing off for everybody else
+ * (#3888): the owner is told, and whoever could edit without that, whose {@code role} is {@code viewer} now. Somebody who may
+ * only view anyway isn't.</li>
+ * <li>{@code editing}: {@code {onlyOwnerEdits, role}}, the same while the network is open, each time the owner switches it. It
+ * says how it is now, between the ops before the switch and those after it. {@code role} is missing for the owner.</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -71,6 +78,12 @@ import unbbayes.web.network.OpResult;
  * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}. An op that renames a network made before
  * accounts also carries {@code ownerToken}: in the message, never in the URL, where it would be logged (#2972). It is
  * checked and dropped: it is not part of the op, so the log and the other clients never see it.
+ * <p>
+ * An op is made once, whoever its author is by now: it is known by its id, its action and its arguments (#3809).
+ * <p>
+ * Also {@code {type: "logged", clientOpId, ids}}: which of the edits with these ids the network has. The answer is an
+ * {@code accepted} with {@code result.data.logged}, in order with the network's edits. {@code ready} has
+ * {@code logged: true} if the server answers it.
  * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
@@ -101,6 +114,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	/** Close code when the network was deleted while open (#1261): do not reconnect. */
 	public static final int DELETED = 4410;
 
+	/** The type of the question which edits are logged, and the field of {@code ready} that says it is answered (#3809). */
+	private static final String LOGGED = "logged";
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
@@ -116,8 +131,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String PIECES = "pieces";
 	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
 	private static final String LINK_ENDS = "linkEnds";
-	/** Session attribute: the role an editor of a shared network was told it has. */
-	private static final String SHARED_ROLE = "sharedRole";
+	/** Session attribute: the role that the owner gave an editor of a shared network, as it was told; see {@link LinkGrants.Grant#given}. */
+	private static final String GIVEN_ROLE = "givenRole";
 
 	private final NetworkService service;
 	private final Authorizer authorizer;
@@ -168,6 +183,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		service.addListener(this::accepted);
 		service.addDeleteListener(this::deleted);
 		service.addAccessListener(this::accessChanged);
+		service.addEditingListener(this::editingSwitched);
 	}
 
 	/**
@@ -192,6 +208,25 @@ public class EditingHandler extends TextWebSocketHandler {
 	private void accessChanged(String networkId) {
 		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
 			disconnectWithoutAccess(networkId, out);
+		}
+	}
+
+	/**
+	 * The owner switched editing off or on for everybody else (#3888). Whoever it concerns is told and stays connected: a class
+	 * behind one address would otherwise come back all at once. It runs on the network's executor, so a socket that is just
+	 * joining gets either this message or a {@code ready} that says the same. It asks no database: the role is the one the
+	 * socket was told, and {@link #accessChanged} disconnects a socket whose given role changes.
+	 */
+	private void editingSwitched(String networkId, boolean onlyOwner) {
+		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
+			Object given = out.session().getAttributes().get(GIVEN_ROLE);
+			if (given != LinkGrants.Role.VIEWER) {
+				JSONObject message = new JSONObject().put("type", "editing").put("networkId", networkId).put("onlyOwnerEdits", onlyOwner);
+				if (given != null) { // else the owner
+					message.put("role", (onlyOwner ? LinkGrants.Role.VIEWER : LinkGrants.Role.EDITOR).wire());
+				}
+				send(out, message);
+			}
 		}
 	}
 
@@ -282,10 +317,13 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
-	/** Whether this socket's editor was told another role than its caller has now: one that let edits through, or did not. */
+	/**
+	 * Whether the owner gave this socket's caller another role than it was told. Switching editing off for everybody else
+	 * (#3888) is no such change: the roles stay, and {@link #editingSwitched} tells the sockets.
+	 */
 	private boolean hasAnotherRole(String networkId, Outbox out) {
-		Object told = out.session().getAttributes().get(SHARED_ROLE);
-		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.role() != told).isPresent();
+		Object told = out.session().getAttributes().get(GIVEN_ROLE);
+		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.given() != told).isPresent();
 	}
 
 	/**
@@ -444,16 +482,20 @@ public class EditingHandler extends TextWebSocketHandler {
 				return;
 			}
 			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version)
-					.put("maxMessage", maxMessageSize); // so that the page never sends a larger one (#3670)
+					.put("maxMessage", maxMessageSize) // so that the page never sends a larger one (#3670)
+					.put(LOGGED, true); // so that the page doesn't wait for an answer from an older server (#3809)
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
+			}
+			if (service.isOnlyOwnerEdits(networkId) && authorizer.sharedWith(caller, networkId).map(LinkGrants.Grant::isHeldBack).orElse(true)) {
+				ready.put("onlyOwnerEdits", true);
 			}
 			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
 				ready.put("guest", true);
 			}
 			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
 				keepEnd(session, grant);
-				session.getAttributes().put(SHARED_ROLE, grant.role());
+				session.getAttributes().put(GIVEN_ROLE, grant.given());
 				JSONObject shared = new JSONObject().put("role", grant.role().wire()).put("member", grant.member());
 				if (caller.kind() == Caller.Kind.USER) { // a link may be passed on to anyone, the owner's name may not (#3434)
 					shared.put("by", grant.by().displayName()).put("byProviders", grant.by().providers());
@@ -556,7 +598,8 @@ public class EditingHandler extends TextWebSocketHandler {
 			send(out, error("invalid_message", "the message is not a JSON object"));
 			return;
 		}
-		if (!"op".equals(json.optString("type"))) {
+		boolean question = LOGGED.equals(json.optString("type"));
+		if (!question && !"op".equals(json.optString("type"))) {
 			send(out, error("invalid_message", "unknown message type: " + json.optString("type", null)));
 			return;
 		}
@@ -578,6 +621,10 @@ public class EditingHandler extends TextWebSocketHandler {
 		@SuppressWarnings("unchecked")
 		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
 		String clientOpId = json.optString("clientOpId", null);
+		if (question) {
+			tellWhichAreLogged(session, networkId, clientOpId, json.optJSONArray("ids"), out);
+			return;
+		}
 		if (json.has("args") && !json.isNull("args") && json.optJSONObject("args") == null) {
 			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
 					clientOpId == null ? JSONObject.NULL : clientOpId).put("error", new JSONObject()
@@ -587,22 +634,42 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
-		if (!authorized(session, networkId, op, json.optString("ownerToken", null), out)) {
+		if (!authorized(session, networkId, op, service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()),
+				json.optString("ownerToken", null), out)) {
 			return;
 		}
 		if (clientOpId != null) {
 			pending.add(clientOpId);
 		}
-		service.submit(networkId, op).whenComplete((result, failure) -> {
+		service.submitFromEditor(networkId, op).whenComplete((result, failure) -> {
 			if (clientOpId != null) {
 				pending.remove(clientOpId);
 			}
-			if (result != null) {
-				JSONObject reply = result.toJSON();
-				reply.put("type", result.status().name().toLowerCase());
-				send(out, reply);
-			}
+			answer(out, result);
 		});
+	}
+
+	private static void answer(Outbox out, OpResult result) {
+		if (result != null) {
+			send(out, result.toJSON().put("type", result.status().name().toLowerCase()));
+		}
+	}
+
+	/**
+	 * Answers which of these edits the network has (#3809). The browser kept them when its page was left before their answer
+	 * came. Whoever may look at the network may ask: the answer says nothing about an edit but that its id is known.
+	 */
+	private void tellWhichAreLogged(WebSocketSession session, String networkId, String clientOpId, JSONArray ids, Outbox out) {
+		if (clientOpId == null || ids == null) {
+			send(out, error("invalid_message", "a question needs its clientOpId and the ids it asks for"));
+			return;
+		}
+		if (!authorized(session, networkId, new Op(null, clientOpId, 0, LOGGED, null), Need.READ, null, out)) {
+			return;
+		}
+		List<String> asked = IntStream.range(0, ids.length()).mapToObj(ids::opt).filter(String.class::isInstance)
+				.map(String.class::cast).toList();
+		service.whichAreLogged(networkId, clientOpId, asked).thenAccept(result -> answer(out, result));
 	}
 
 	/**
@@ -610,11 +677,10 @@ public class EditingHandler extends TextWebSocketHandler {
 	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection. With sign-in on,
 	 * nobody may replace a network with a new one, its owner included.
 	 */
-	private boolean authorized(WebSocketSession session, String networkId, Op op, String token, Outbox out) {
+	private boolean authorized(WebSocketSession session, String networkId, Op op, Need need, String token, Outbox out) {
 		Caller caller = callerOf(session);
 		try {
-			authorizer.require(caller, networkId,
-					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), token);
+			authorizer.require(caller, networkId, need, token);
 			String making = authorizer.enabled() ? NetworkService.actionIn(NetworkService.NOT_ON_A_NETWORK, op) : null;
 			if (making != null) {
 				throw new LimitExceededException(NetworkService.NOT_ALLOWED, making + " is not an action on a network",

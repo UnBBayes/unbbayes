@@ -106,8 +106,13 @@ for m in "${modules[@]}"; do
   pom="$m/pom.xml"
   artifact=$(artifact_id "$pom")
   core=$("$here/pom-version.sh" "$pom" unbbayes.core.release)
-  case "$core" in
-    ''|*-SNAPSHOT) echo "::error::$pom pins unbbayes.core.release '$core'; a release builds on a released core"; exit 1;;
+  # a SNAPSHOT pin: this plug-in is skipped with a ::warning::, but it is an error on a plugins-v* tag (#1438)
+  pin=0
+  "$here/plugins-tag.sh" --pin "$artifact" "$core" || pin=$?
+  case $pin in
+    0) ;;
+    3) skipped=$((skipped + 1)); continue;;
+    *) exit "$pin";;
   esac
   # A plug-in may pin a released core that is not on Central yet (Monte Carlo pins 4.50.0, whose upload is held to
   # 2027-01-01 UTC by Central's monthly cap, #1038, #2062). On a push, a PR or another team's tag that plug-in is
@@ -161,4 +166,4 @@ PY
   mvn -B -f "$pom" -P release -DskipTests -DskipUpload=true deploy
   check_bundle "$pom" "$artifact" "$version" "$core"
 done
-echo "Plug-ins dry run complete: $((${#modules[@]} - skipped)) bundle(s), $skipped skipped (core not on Central yet), nothing uploaded, nothing written outside $work"
+echo "Plug-ins dry run complete: $((${#modules[@]} - skipped)) bundle(s), $skipped skipped (their core is not released or not on Central yet), nothing uploaded, nothing written outside $work"

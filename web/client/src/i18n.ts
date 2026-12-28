@@ -33,6 +33,9 @@ export interface Messages {
   newNodeStates: string[];
   statusConnecting: string;
   statusReady: string;
+  /** An edit has waited for the server for a while (#3809). */
+  statusSaving: string;
+  statusNotSaved: string;
   statusClosed: string;
   cycle: (from: string, to: string) => string;
   rejected: (action: string, message: string) => string;
@@ -502,6 +505,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['yes', 'no'],
     statusConnecting: 'Connecting…',
     statusReady: 'Connected',
+    statusSaving: 'Saving changes…',
+    statusNotSaved: 'Connecting… changes not saved yet',
     statusClosed: 'Disconnected',
     cycle: (from: string, to: string) => `An arc from ${from} to ${to} would make a cycle.`,
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
@@ -947,6 +952,8 @@ const messages: Record<Locale, Messages> = {
     newNodeStates: ['sim', 'não'],
     statusConnecting: 'Conectando…',
     statusReady: 'Conectado',
+    statusSaving: 'Salvando alterações…',
+    statusNotSaved: 'Conectando… alterações ainda não salvas',
     statusClosed: 'Desconectado',
     cycle: (from: string, to: string) => `Um arco de ${from} para ${to} criaria um ciclo.`,
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,

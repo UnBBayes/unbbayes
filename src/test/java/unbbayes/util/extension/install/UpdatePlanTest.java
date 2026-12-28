@@ -193,7 +193,7 @@ public class UpdatePlanTest {
 
 	/**
 	 * Five ids, and up to four ZIPs with three versions each. Some hold two plug-ins, and some lose one. The same version of a plug-in can be
-	 * in two ZIPs, and has the same needs in both. As in the real list, a need that is met inside the ZIP isn't in the list.
+	 * in two ZIPs, and has the same needs in both. As in the real list, a need that is met inside the ZIP is in the list too.
 	 */
 	private void makeUp(Random random) {
 		published.clear();
@@ -223,10 +223,9 @@ public class UpdatePlanTest {
 					for (Map.Entry<String, String> need : needsOf.get(id + version).entrySet()) {
 						if (inside.contains(need.getKey())) {
 							good &= PluginNeed.from(Version.parse(need.getValue()), true).allows(Version.parse(version));
-						} else {
-							String before = needs.put(need.getKey(), need.getValue());
-							good &= before == null || before.equals(need.getValue()); // the list has one need for each id
 						}
+						String before = needs.put(need.getKey(), need.getValue());
+						good &= before == null || before.equals(need.getValue()); // the list has one need for each id
 					}
 				}
 				if (good) {
@@ -304,8 +303,8 @@ public class UpdatePlanTest {
 	}
 
 	/**
-	 * <i>report</i> has to stop. Its ZIP would only bring back the same version, which still needs the old <i>base</i>. The list doesn't say
-	 * that, because the ZIP has one.
+	 * <i>report</i> has to stop. Its ZIP would only bring back the same version, which still needs the old <i>base</i>. That
+	 * is known from the installed one, also when the list doesn't name what comes in the same ZIP, as here.
 	 */
 	@Test
 	public void theSameVersionAgainDoesNotHelp() throws Exception {
@@ -315,6 +314,23 @@ public class UpdatePlanTest {
 		publishZip("report", Zips.version("2.0.0", "5.0.0", "'report': '2.0.0', 'base': '2.0.0'", ""));
 		publish("base", "3.0.0");
 		assertEquals("[base 3.0.0] | [] | [] | [report 2.0.0, user 2.0.0]", plan("base", "3.0.0"));
+	}
+
+	/**
+	 * The new version of <i>report</i> comes with <i>base</i> 3 in its ZIP, but <i>other</i> brings <i>base</i> 4, and that one is loaded. So
+	 * the new <i>report</i> wouldn't work either. It is known because the list names what a plug-in needs inside its own ZIP (#4065).
+	 */
+	@Test
+	public void aNeedInsideTheZip() throws Exception {
+		install("base", "2.0.0");
+		install("report", "2.0.0", "base", "2.0.0");
+		publishZip("report", Zips.version("3.0.0", "5.0.0", "'report': '3.0.0', 'base': '3.0.0'", "'base': " + Zips.from("3.0.0")));
+		publishZip("other", Zips.version("1.0.0", "5.0.0", "'other': '1.0.0', 'base': '4.0.0'", "'base': " + Zips.from("4.0.0")));
+		assertEquals("[other 1.0.0] | [] | [] | [report 2.0.0]", plan("other", "1.0.0"));
+		assertEquals("alone it works", "[report 3.0.0] | [] | [] | []", plan("report", "3.0.0"));
+
+		published.put("report", published.get("report").replace("'base': " + Zips.from("3.0.0"), "")); // what the list said before
+		assertEquals("[other 1.0.0] | [report 3.0.0] | [] | []", plan("other", "1.0.0"));
 	}
 
 	/** The same with one that leaves its ZIP: another ZIP brings back the version that still needs the old <i>base</i>. */
