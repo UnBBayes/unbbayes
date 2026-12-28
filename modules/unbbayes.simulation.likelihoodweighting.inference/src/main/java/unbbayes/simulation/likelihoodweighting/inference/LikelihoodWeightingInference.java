@@ -188,9 +188,9 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 			throw SampleWeights.refusal();
 		}
 		for (int i = 0; i < getProbabilisticNetwork().getNodeCount(); i++) {
-			Node node = getProbabilisticNetwork().getNodeAt(i);
-			if (!((TreeVariable)node).hasEvidence()) {
-				updateMarginal(node);
+			TreeVariable node = (TreeVariable)getProbabilisticNetwork().getNodeAt(i);
+			if (!node.hasEvidence() || node.isNegativeFinding() || node.hasLikelihood()) {
+				updateMarginal(node); // "not this state" and uncertain evidence leave states open (#4260)
 			}
 		}
 		statusNotice = SampleWeights.stoppedEarly(isTimeOver, getTimeMillis(), drawn, getNTrials());
