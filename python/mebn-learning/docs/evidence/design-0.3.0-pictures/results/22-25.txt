@@ -7,4 +7,5 @@ Reading.Load -> Reading.Temperature, VALUE: found in 20 of 20 random halves
 Reading.Temperature -> Alarm.Kind, VALUE: found in 20 of 20 random halves
 Reading.Temperature -> Machine.Stopped, ANY: found in 20 of 20 random halves
 Temperature of m3, d3: 0.0464, 0.1738, 0.7798
+Temperature of m3, d3 with a Load of 120: 0.0000, 0.0047, 0.9953
 Before any of them: 0.3397, 0.3367, 0.3236
