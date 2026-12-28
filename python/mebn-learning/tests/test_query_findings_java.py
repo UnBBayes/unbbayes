@@ -45,10 +45,14 @@ def ask(tmp_path: Path, readings: list[int], node: str = "Wet", observed: str = 
 
 def core_repeats_the_calculation():
     """Whether the core under test has the repair of #2923, by a class that came with it: the bridge is built on the core that the module pins."""
-    for jar in os.environ["MEBN_LEARNING_CLASSPATH"].split(os.pathsep):
-        with zipfile.ZipFile(jar) as zf:
-            if "unbbayes/prs/bn/ImpossibleEvidenceException.class" in zf.namelist():
-                return True
+    name = "unbbayes/prs/bn/ImpossibleEvidenceException.class"
+    for entry in map(Path, os.environ["MEBN_LEARNING_CLASSPATH"].split(os.pathsep)):
+        if (entry / name).is_file():  # a folder of classes, as in docs/export-mtheory.md
+            return True
+        if entry.is_file():
+            with zipfile.ZipFile(entry) as jar:
+                if name in jar.namelist():
+                    return True
     return False
 
 

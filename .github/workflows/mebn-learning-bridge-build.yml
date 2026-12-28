@@ -71,30 +71,51 @@ jobs:
           esac
           echo "release=$core" >> "$GITHUB_OUTPUT"
 
+      # The core refuses a MEBN that is made for another major version. As long as the released one is, the check takes the MEBN of this
+      # commit; the script compares the two numbers, so this ends by itself. On a tag it stops here and says which MEBN is missing (#1438).
+      - name: MEBN
+        id: mebn
+        env:
+          CORE_RELEASE: ${{ steps.core.outputs.release }}
+        run: |
+          take=$(python3 bridge/build_plugin_zip.py --which-mebn --core-release "$CORE_RELEASE" 2> "$RUNNER_TEMP/which-mebn.txt") \
+            || { echo "::error::$(tail -n 1 "$RUNNER_TEMP/which-mebn.txt")"; exit 1; }
+          why=$(tail -n 1 "$RUNNER_TEMP/which-mebn.txt")
+          case "$take" in
+            commit) echo "::warning::takes the MEBN of this commit, not a released one: $why";;
+            release) echo "takes the released MEBN: $why";;
+            *) echo "::error::--which-mebn said '$take'"; exit 1;;
+          esac
+          echo "take=$take" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v6
-        if: steps.core.outputs.snapshot != 'true'
+        if: steps.mebn.outputs.take != 'commit'
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: ./.github/actions/maven-setup
-        if: steps.core.outputs.snapshot == 'true'
+        if: steps.mebn.outputs.take == 'commit'
         with:
           java-version: '21'
           scope: modules
 
+      # MEBN is compiled with the core of this commit, whatever its own pin says: a release candidate isn't on Maven Central.
       - name: Build the core and MEBN of this commit
         id: local
-        if: steps.core.outputs.snapshot == 'true'
+        if: steps.mebn.outputs.take == 'commit'
         working-directory: .
+        env:
+          SNAPSHOT: ${{ steps.core.outputs.snapshot }}
         run: |
           assembly=org.apache.maven.plugins:maven-assembly-plugin:single
           mvn -B -q -DskipTests install "$assembly"
-          mvn -B -q -DskipTests -f modules/pom.xml -pl unbbayes.prs.mebn -am install
-          mvn -B -q -f modules/unbbayes.prs.mebn/pom.xml "$assembly"
-          core=$(ls "$PWD"/target/unbbayes-*-dist.zip)
-          mebn=$(ls "$PWD"/modules/unbbayes.prs.mebn/target/unbbayes.prs.mebn-*-dist.zip)
-          echo "zips=--core-zip $core --mebn-zip $mebn" >> "$GITHUB_OUTPUT"
+          own=$(python3 tools/ci/own_core.py args)
+          mvn -B -q -DskipTests "$own" -f modules/pom.xml -pl unbbayes.prs.mebn -am install
+          mvn -B -q "$own" -f modules/unbbayes.prs.mebn/pom.xml "$assembly"
+          zips="--mebn-from-commit $(ls "$PWD"/modules/unbbayes.prs.mebn/target/unbbayes.prs.mebn-*-dist.zip)"
+          if [ "$SNAPSHOT" = true ]; then zips="$zips --core-zip $(ls "$PWD"/target/unbbayes-*-dist.zip)"; fi
+          echo "zips=$zips" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v7
         with:
