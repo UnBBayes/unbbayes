@@ -302,7 +302,7 @@ tomar por influência real algo que só distingue as pessoas da sua tabela, como
 `BDeu1` comete esse erro com menos frequência, mas também pode cometê-lo, principalmente quando as linhas de uma mesma pessoa são muito parecidas. Por isso, confira uma ligação que vem de uma coluna sobre a pessoa antes de confiar nela.
 
 **Com muitos dados, e linhas que não são agrupadas por pessoa,** os dois muitas vezes dão quase o mesmo modelo. Se você não tiver certeza, aprenda com os dois e compare em **Qualidade** como cada um prevê as linhas que não viu.
-Se os ganhos das duas execuções forem próximos, fique com `BDeu1`. Cada ganho tem um intervalo, mas não há um para a diferença entre duas execuções.
+Se os ganhos das duas execuções forem próximos, fique com `BDeu1`. Cada ganho tem uma faixa, mas não há uma para a diferença entre duas execuções.
 Use um dos dois e diga no seu relatório que testou ambos. A segunda execução conta como mais um uso das linhas de teste.
 
 **Com várias linhas para cada pessoa, essa comparação só ajuda se pessoas inteiras ficam fora do aprendizado.** Senão, há linhas da mesma pessoa dos dois lados, e um modelo que só conhece
