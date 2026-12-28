@@ -106,7 +106,7 @@ Each version comes from its published ZIP:
 | `version`, `file`, `size`, `sha256` | The ZIP: its version, address, bytes and SHA-256 |
 | `unbbayes` | The UnBBayes it asks for: `from` a version, and with `sameMajor` only up to the next major version |
 | `contains` | The plug-ins in the ZIP, id and version. An id can differ from the ZIP's name, and a ZIP can have several |
-| `needs` | The plug-ins it needs, by id, each perhaps with `from` and `sameMajor`. What needs a plug-in is this, read the other way round |
+| `needs` | The plug-ins it needs, by id, each perhaps with `from` and `sameMajor`. **What comes in the same ZIP is named too:** another ZIP can bring a newer version of it, and then UnBBayes knows what would stop. The pages leave those out. What needs a plug-in is this, read the other way round |
 | `whatsNew` | The sentences of `whats-new/<version>.json`, if there are any |
 
 **All versions for UnBBayes 5 or newer are in it.** When the newest asks for 5.1, UnBBayes 5.0 still finds the one before. A plug-in without
@@ -117,6 +117,7 @@ such a version is there with its texts only.
 1. After plug-ins are released, whoever released them runs `make` and opens a pull request with the new `published.json`. The `checks`
    job reads the published ZIPs again and fails if the list says something else. A corrected text reaches people the same way: whoever
    corrects it runs `make` too. `make` stops if a plug-in needs a version of another one that isn't published,
+   if a ZIP has a version of a plug-in that doesn't fit what another one in it needs,
    or if the plug-ins of one ZIP name UnBBayes versions with different first numbers, or one of them names none.
 2. After the merge, they run the *Docs site* workflow by hand. It puts the list at the address and checks that it arrived.
 

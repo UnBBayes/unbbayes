@@ -34,6 +34,11 @@ public final class PluginNeed {
 		return from;
 	}
 
+	/** @return whether the next major version is too new */
+	boolean isSameMajor() {
+		return sameMajor;
+	}
+
 	/** @param version null if the plug-in isn't there */
 	public boolean allows(Version version) {
 		return version != null && (from == null || (sameMajor ? version.isCompatibleWith(from) : version.isGreaterOrEqualTo(from)));

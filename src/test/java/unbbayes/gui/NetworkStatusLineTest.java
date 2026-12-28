@@ -257,11 +257,12 @@ public class NetworkStatusLineTest {
 				assertNotNull(each.getAccessibleContext().getAccessibleName());
 			}
 			standsAtTheBottomRight(box);
-			Rectangle before = box.getBounds();
 			for (int i = 0; i < 8; i++) {
 				canvas.zoomIn();
 			}
 			frame.validate();
+			standsAtTheBottomRight(box); // beside the scroll bars, which show now that there is more to see (#2985)
+			Rectangle before = box.getBounds();
 			JViewport view = window.getJspGraph().getViewport();
 			view.setViewPosition(new Point(120, 90));
 			frame.validate();

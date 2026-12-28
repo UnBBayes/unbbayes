@@ -111,6 +111,29 @@ public final class PluginList {
 		return text;
 	}
 
+	/** Writes some releases in the form that {@link #read} reads. They have to come from a list, and there has to be one at least. */
+	static JSONObject write(Collection<PluginRelease> releases) {
+		JSONObject plugins = new JSONObject();
+		for (PluginRelease each : releases) {
+			if (!plugins.has(each.getName())) {
+				plugins.put(each.getName(), new JSONObject().put("versions", new JSONArray()));
+			}
+			JSONObject contains = new JSONObject();
+			each.getContains().forEach((id, version) -> contains.put(id, version.toString()));
+			JSONObject needs = new JSONObject();
+			each.getNeeds().forEach((id, need) -> needs.put(id, write(need)));
+			plugins.getJSONObject(each.getName()).getJSONArray("versions").put(new JSONObject().put("version", each.getVersion())
+					.put("unbbayes", write(each.getUnBBayes())).put("contains", contains).put("needs", needs).put("file", each.getFile())
+					.put("size", each.getSize()).put("sha256", each.getSha256()));
+		}
+		return new JSONObject().put("format", FORMAT).put("plugins", plugins);
+	}
+
+	private static JSONObject write(PluginNeed need) {
+		JSONObject text = new JSONObject();
+		return need.getFrom() == null ? text : text.put("from", need.getFrom().toString()).put("sameMajor", need.isSameMajor());
+	}
+
 	/** @return the names of all plug-ins in the list, also of those without a version for UnBBayes 5 */
 	public Collection<String> getNames() {
 		return Collections.unmodifiableSet(plugins.keySet());

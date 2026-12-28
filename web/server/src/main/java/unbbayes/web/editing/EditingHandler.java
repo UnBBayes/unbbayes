@@ -60,7 +60,11 @@ import unbbayes.web.network.OpResult;
  * {@code shared: {role, member, by, byProviders}} says that the network is somebody else's, opened by a share link or,
  * with {@code member: true}, joined: {@code role} is {@code viewer}, who may not edit, or {@code editor}. {@code by} is its
  * owner's display name and {@code byProviders} the ids of the providers they sign in with; both are missing for somebody
- * without an account (#3434).</li>
+ * without an account (#3434). With {@code onlyOwnerEdits: true} the owner has switched editing off for everybody else
+ * (#3888): the owner is told, and whoever could edit without that, whose {@code role} is {@code viewer} now. Somebody who may
+ * only view anyway isn't.</li>
+ * <li>{@code editing}: {@code {onlyOwnerEdits, role}}, the same while the network is open, each time the owner switches it. It
+ * says how it is now, between the ops before the switch and those after it. {@code role} is missing for the owner.</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -116,8 +120,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String PIECES = "pieces";
 	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
 	private static final String LINK_ENDS = "linkEnds";
-	/** Session attribute: the role an editor of a shared network was told it has. */
-	private static final String SHARED_ROLE = "sharedRole";
+	/** Session attribute: the role that the owner gave an editor of a shared network, as it was told; see {@link LinkGrants.Grant#given}. */
+	private static final String GIVEN_ROLE = "givenRole";
 
 	private final NetworkService service;
 	private final Authorizer authorizer;
@@ -168,6 +172,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		service.addListener(this::accepted);
 		service.addDeleteListener(this::deleted);
 		service.addAccessListener(this::accessChanged);
+		service.addEditingListener(this::editingSwitched);
 	}
 
 	/**
@@ -192,6 +197,25 @@ public class EditingHandler extends TextWebSocketHandler {
 	private void accessChanged(String networkId) {
 		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
 			disconnectWithoutAccess(networkId, out);
+		}
+	}
+
+	/**
+	 * The owner switched editing off or on for everybody else (#3888). Whoever it concerns is told and stays connected: a class
+	 * behind one address would otherwise come back all at once. It runs on the network's executor, so a socket that is just
+	 * joining gets either this message or a {@code ready} that says the same. It asks no database: the role is the one the
+	 * socket was told, and {@link #accessChanged} disconnects a socket whose given role changes.
+	 */
+	private void editingSwitched(String networkId, boolean onlyOwner) {
+		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
+			Object given = out.session().getAttributes().get(GIVEN_ROLE);
+			if (given != LinkGrants.Role.VIEWER) {
+				JSONObject message = new JSONObject().put("type", "editing").put("networkId", networkId).put("onlyOwnerEdits", onlyOwner);
+				if (given != null) { // else the owner
+					message.put("role", (onlyOwner ? LinkGrants.Role.VIEWER : LinkGrants.Role.EDITOR).wire());
+				}
+				send(out, message);
+			}
 		}
 	}
 
@@ -282,10 +306,13 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
-	/** Whether this socket's editor was told another role than its caller has now: one that let edits through, or did not. */
+	/**
+	 * Whether the owner gave this socket's caller another role than it was told. Switching editing off for everybody else
+	 * (#3888) is no such change: the roles stay, and {@link #editingSwitched} tells the sockets.
+	 */
 	private boolean hasAnotherRole(String networkId, Outbox out) {
-		Object told = out.session().getAttributes().get(SHARED_ROLE);
-		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.role() != told).isPresent();
+		Object told = out.session().getAttributes().get(GIVEN_ROLE);
+		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.given() != told).isPresent();
 	}
 
 	/**
@@ -448,12 +475,15 @@ public class EditingHandler extends TextWebSocketHandler {
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
 			}
+			if (service.isOnlyOwnerEdits(networkId) && authorizer.sharedWith(caller, networkId).map(LinkGrants.Grant::isHeldBack).orElse(true)) {
+				ready.put("onlyOwnerEdits", true);
+			}
 			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
 				ready.put("guest", true);
 			}
 			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
 				keepEnd(session, grant);
-				session.getAttributes().put(SHARED_ROLE, grant.role());
+				session.getAttributes().put(GIVEN_ROLE, grant.given());
 				JSONObject shared = new JSONObject().put("role", grant.role().wire()).put("member", grant.member());
 				if (caller.kind() == Caller.Kind.USER) { // a link may be passed on to anyone, the owner's name may not (#3434)
 					shared.put("by", grant.by().displayName()).put("byProviders", grant.by().providers());
