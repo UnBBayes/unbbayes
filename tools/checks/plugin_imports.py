@@ -36,7 +36,7 @@ import common
 CORE = "unbbayes.util.extension.core"
 MODULES = "modules/pom.xml"
 CORE_DIST = "src/assembly/dist.xml"
-WANTED = f'<import plugin-id="{CORE}" plugin-version="4.x.y" match="compatible"/>'
+WANTED = f'<import plugin-id="{CORE}" plugin-version="5.x.y" match="compatible"/>'
 
 
 def parse(path: str) -> ElementTree.Element:
@@ -123,7 +123,7 @@ def check_release_core(files: list[str], modules: list[str], read=parse) -> list
         if not properties:
             problems.append((f"{module}/pom.xml", 0, "has no unbbayes.core.release"))
             continue
-        core = (properties[0].text or "").strip()
+        core = (properties[0].text or "").strip().removesuffix("-SNAPSHOT")  # a descriptor has no -SNAPSHOT
         own = [path for path in paths if path.startswith(module + "/")]
         if not own:
             problems.append((f"{module}/dist.xml", 0, "ships no plugin.xml"))

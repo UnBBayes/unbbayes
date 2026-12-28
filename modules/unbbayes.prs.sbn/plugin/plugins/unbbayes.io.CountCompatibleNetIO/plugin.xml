@@ -8,7 +8,7 @@
 <!-- <plugin id="unbbayes.io.NetIO" version="2.0.0"> -->
 <plugin id="unbbayes.io.CountCompatibleNetIO" version="1.0.1">	
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="unbbayes.learning" plugin-version="1.3.2"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">

@@ -167,7 +167,7 @@ public class ModelFormatsTest {
 		assertTrue(descriptor.getParentFile().mkdir());
 		Files.write(descriptor.toPath(), ("<?xml version=\"1.0\"?><!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
 				+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\"><plugin id=\"old\" version=\"1.0.0\"><requires>"
-				+ "<import plugin-id=\"unbbayes.prs.mebn\"/></requires><extension plugin-id=\"unbbayes.prs.mebn\" point-id=\"MEBNIO\" "
+				+ "<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\"/><import plugin-id=\"unbbayes.prs.mebn\"/></requires><extension plugin-id=\"unbbayes.prs.mebn\" point-id=\"MEBNIO\" "
 				+ "id=\"Old\"><parameter id=\"class\" value=\"" + OldReader.class.getName()
 				+ "\"/><parameter id=\"name\" value=\"Old\"/></extension></plugin>").getBytes("UTF-8"));
 		publish();

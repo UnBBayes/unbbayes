@@ -3,7 +3,7 @@
 <!-- This is the plugin descriptor for UnBBayes' OOBN module. -->
 <plugin id="unbbayes.prs.oobn" version="1.1.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="unbbayes.prs.msbn"/>
     </requires>
     <runtime>

@@ -94,6 +94,6 @@ class PluginSvgIconTest {
 	/** The core floor: 4.38.64 is the first core that draws a plug-in's .svg icon. */
 	@Test
 	void importsACoreThatDrawsSvgIcons() throws Exception {
-		assertTrue(descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"), "plugin.xml must import core 4.38.64 or later");
+		assertTrue(descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\" match=\"compatible\"/>"), "plugin.xml must import core 5.0.0");
 	}
 }

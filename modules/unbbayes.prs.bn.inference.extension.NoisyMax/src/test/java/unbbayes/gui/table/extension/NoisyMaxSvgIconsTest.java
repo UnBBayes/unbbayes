@@ -51,7 +51,7 @@ public class NoisyMaxSvgIconsTest {
 	/** CoreCPFPluginManager draws .svg panel icons from before 4.38.64; the plug-in already needs core 4.48.85 (#1250), so no new floor. */
 	@Test
 	public void requiresACoreThatDrawsSvgIcons() throws Exception {
-		assertTrue(read(new File(PLUGIN_DIR, "plugin.xml")).contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.48.85\"/>"));
+		assertTrue(read(new File(PLUGIN_DIR, "plugin.xml")).contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\" match=\"compatible\"/>"));
 	}
 
 	/**

@@ -50,7 +50,7 @@ public class MsbnSvgIconTest {
 	/** Core 4.38.64 is the first whose UnBBayesFrame draws an .svg Module icon; an older core would show the menu item with no icon, so plugin.xml asks for it. */
 	@Test
 	public void requiresACoreThatDrawsSvgIcons() throws Exception {
-		assertTrue(read(new File(PLUGIN_DIR, "plugin.xml")).contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+		assertTrue(read(new File(PLUGIN_DIR, "plugin.xml")).contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\" match=\"compatible\"/>"));
 	}
 
 	/**

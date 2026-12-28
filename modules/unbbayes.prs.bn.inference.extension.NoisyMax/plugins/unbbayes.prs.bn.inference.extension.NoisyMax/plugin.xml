@@ -4,7 +4,7 @@
 <plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.2.1">
     <requires>
         <!-- the .svg icons below are drawn by core 4.38.64 or later (CoreCPFPluginManager loads them with SvgIcons.fromUrl; #1808), which 4.48.85 is -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.48.85"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">

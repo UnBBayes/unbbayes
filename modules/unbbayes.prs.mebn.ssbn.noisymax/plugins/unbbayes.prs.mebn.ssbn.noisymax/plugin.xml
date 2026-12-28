@@ -3,7 +3,7 @@
 <!-- This is the plugin descriptor for UnBBayes' MEBN to msbn converter. -->
 <plugin id="unbbayes.prs.mebn.ssbn.noisymax" version="0.0.6">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"  plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15"/>
         <import plugin-id="unbbayes.prs.bn.inference.extension.NoisyMax" plugin-version="0.1.2"/>
         

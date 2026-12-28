@@ -3,7 +3,7 @@
 <!-- This is the plugin descriptor for UnBBayes' MLN module. -->
 <plugin id="unbbayes.prs.mln" version="1.0.8">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">

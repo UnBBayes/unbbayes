@@ -223,7 +223,7 @@ public class OptionsWindowTest {
 		assertTrue(place.mkdirs());
 		Files.write(new File(place, "plugin.xml").toPath(), ("<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin PUBLIC "
 				+ "\"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n<plugin id=\"" + id
-				+ "\" version=\"1.0.0\"><requires><import plugin-id=\"unbbayes.prs.mebn\"/></requires>" + inside + "</plugin>")
+				+ "\" version=\"1.0.0\"><requires><import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\"/><import plugin-id=\"unbbayes.prs.mebn\"/></requires>" + inside + "</plugin>")
 				.getBytes(StandardCharsets.UTF_8));
 	}
 

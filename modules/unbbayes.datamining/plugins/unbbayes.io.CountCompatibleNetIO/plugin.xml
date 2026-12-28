@@ -6,7 +6,7 @@
     instead of actual probabilities) -->
 <plugin id="unbbayes.io.NetIO" version="2.0.0">	<!-- Override old NetIO -->
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">
         <parameter id="class" value="unbbayes.io.CountCompatibleNetIO" />

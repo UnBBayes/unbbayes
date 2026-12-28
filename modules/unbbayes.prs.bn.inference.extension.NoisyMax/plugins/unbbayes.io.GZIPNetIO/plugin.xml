@@ -3,7 +3,7 @@
 <!-- This is a NetIO wrapped to save/load a .net file compressed as GZIP (.gz) -->
 <plugin id="unbbayes.io.GZIPNetIO" version="1.0.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="GZIPNetIO">
         <parameter id="class" value="unbbayes.io.GZIPNetIO" />

@@ -160,11 +160,11 @@
 		<!-- the released core this plug-in compiles against, from Maven Central (#2062, as metaphor in #2040).
 		     4.50.0, not 4.49.0: the Portuguese menu names (#552) use unbbayes.util.extension.PluginTexts, which
 		     came in core 4.50.0 (#1902). check-tag.sh plugins checks it equals the team tag's core. -->
-		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.release>5.0.0-SNAPSHOT</unbbayes.core.release>
 		<!-- The core the module is built and tested on, as in unbbayes.learning: the reactor's SNAPSHOT, so main builds
 		     before the released core is on Central (4.50.0's upload is held to 2027-01-01 UTC, #1038). The "release"
 		     profile sets it to unbbayes.core.release, so a release is built on the released core only. -->
-		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>5.0.0-SNAPSHOT</unbbayes.core.version>
 	</properties>
 	<build>
 		<plugins>

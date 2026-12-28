@@ -4,7 +4,7 @@
 <plugin id="unbbayes.learning" version="1.18.1">
     <requires>
         <!-- the core that a release is built and tested on, unbbayes.core.release in pom.xml; tools/checks/plugin_imports.py compares the two (#3072) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
     	 <library type="resources" path="icons/" id="learningIcons">

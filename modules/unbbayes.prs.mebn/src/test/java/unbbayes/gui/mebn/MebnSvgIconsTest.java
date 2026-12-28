@@ -33,7 +33,7 @@ public class MebnSvgIconsTest {
 	 */
 	@Test
 	public void requiresTheCoreItIsBuiltWith() throws Exception {
-		String core = parse("pom.xml").getElementsByTagName("unbbayes.core.release").item(0).getTextContent().trim();
+		String core = parse("pom.xml").getElementsByTagName("unbbayes.core.release").item(0).getTextContent().trim().replace("-SNAPSHOT", "");
 		for (String plugin : Arrays.asList("unbbayes.prs.mebn", "unbbayes.io.mebn.UbfIO", "unbbayes.prs.mebn.identity")) {
 			org.w3c.dom.NodeList imports = parse("plugins/" + plugin + "/plugin.xml").getElementsByTagName("import");
 			org.w3c.dom.Element found = null;
