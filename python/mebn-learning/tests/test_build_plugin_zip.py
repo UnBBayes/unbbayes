@@ -246,3 +246,151 @@ def test_a_release_is_not_built_from_a_snapshot_pom(tmp_path, monkeypatch):
     monkeypatch.setattr(build_plugin_zip, "HERE", tmp_path / "python" / "mebn-learning" / "bridge")
     with pytest.raises(SystemExit, match="set_versions.py"):
         build_plugin_zip.build(argparse.Namespace(version=version, core_release="4.53.0", out=str(tmp_path / "out")))
+
+
+bridge = build_plugin_zip.build_bridge
+
+
+@pytest.fixture(autouse=True)
+def no_tag(monkeypatch):
+    """This file runs in CI on a tag too; a test that needs the tag sets it."""
+    monkeypatch.delenv("GITHUB_REF_TYPE", raising=False)
+    monkeypatch.delenv("GITHUB_REF", raising=False)
+
+
+def args_for(core_release, **given):
+    names = ("core_zip", "mebn_zip", "mebn_from_commit", "sums", "mebn_sums", "version")
+    return argparse.Namespace(**{**dict.fromkeys(names), "core_release": core_release, **given})
+
+
+def _mebn(path, core):
+    """A MEBN plug-in ZIP made for that core, with the other descriptors that the real one has."""
+    named = (
+        '<plugin id="unbbayes.prs.mebn"><requires><import plugin-id="unbbayes.util.extension.core" plugin-version="{}"'
+        ' match="compatible"/></requires></plugin>'
+    )
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("unbbayes.io.mebn.UbfIO/plugin.xml", named.format("1.0.0"))
+        zf.writestr(
+            "unbbayes.prs.mebn-x/plugin.xml", named.format(core) if core else '<plugin id="unbbayes.prs.mebn"/>'
+        )
+    return path
+
+
+@pytest.fixture
+def released(tmp_path, monkeypatch):
+    """Releases to fetch from: MEBN 1.25.0 made for core 4.49.0, 2.0.0 made for 5.0.0, and the cores 4.50.0 and 5.0.0-rc1."""
+    files = {
+        "mebn-v1.25.0": _mebn(tmp_path / "unbbayes.prs.mebn-1.25.0-dist.zip", "4.49.0"),
+        "mebn-v2.0.0": _mebn(tmp_path / "unbbayes.prs.mebn-2.0.0-dist.zip", "5.0.0"),
+        "v4.50.0": _zip(tmp_path / "unbbayes-4.50.0.zip", ["a"]),
+        "v5.0.0-rc1": _zip(tmp_path / "unbbayes-5.0.0-rc1.zip", ["b"]),
+    }
+
+    def fetch(url, dest):
+        tag, name = url.split("/releases/download/")[1].split("/")
+        if name == "SHA256SUMS.txt":
+            dest.write_text(f"{bridge.sha256(files[tag])}  {files[tag].name}\n")
+        else:
+            assert name == files[tag].name
+            dest.write_bytes(files[tag].read_bytes())
+
+    monkeypatch.setattr(bridge, "fetch", fetch)
+    work = tmp_path / "work"
+    work.mkdir()
+    return work
+
+
+def test_a_snapshot_core_comes_from_this_commit_and_nothing_is_fetched(tmp_path, monkeypatch):
+    """#1438: while the pin is a SNAPSHOT, the check takes the ZIPs just built, and its output says so."""
+    monkeypatch.setattr(bridge, "fetch", lambda *a: pytest.fail("fetched something"))
+    core, mebn = tmp_path / "unbbayes-5.0.0-SNAPSHOT-dist.zip", tmp_path / "unbbayes.prs.mebn-1.27.0-SNAPSHOT-dist.zip"
+    pin = "5.0.0-SNAPSHOT"
+    assert bridge.which_mebn(args_for(pin), ["1.25.0"], tmp_path)[0] == "commit"
+    got = bridge.core_and_mebn(args_for(pin, core_zip=str(core), mebn_from_commit=str(mebn)), "1.25.0", tmp_path)
+    assert got[:2] == (core, mebn)
+    assert "NOT FOR A RELEASE" in got[2] and core.name in got[2] and mebn.name in got[2]
+    for given in ({}, {"core_zip": str(core)}, {"mebn_from_commit": str(mebn)}):
+        with pytest.raises(SystemExit, match="is not released: give --core-zip and --mebn-from-commit"):
+            bridge.core_and_mebn(args_for(pin, **given), "1.25.0", tmp_path)
+
+
+def test_a_released_core_is_still_checked_against_its_release(tmp_path):
+    """The same ZIPs under a release's number: their SHA-256 has to be the release's."""
+    core, mebn = tmp_path / "unbbayes-4.50.0.zip", _mebn(tmp_path / "unbbayes.prs.mebn-1.25.0-dist.zip", "4.49.0")
+    core.write_bytes(b"core")
+    sums, mebn_sums = tmp_path / "sums", tmp_path / "mebn-sums"
+    sums.write_text(f"{bridge.sha256(core)}  {core.name}\n")
+    mebn_sums.write_text(f"{bridge.sha256(mebn)}  {mebn.name}\n")
+    given = {"core_zip": str(core), "mebn_zip": str(mebn), "sums": str(sums), "mebn_sums": str(mebn_sums)}
+    args = args_for("4.50.0", **given)
+    assert bridge.core_and_mebn(args, "1.25.0", tmp_path) == (core, mebn, "core 4.50.0, mebn 1.25.0")
+    core.write_bytes(b"another core")
+    with pytest.raises(SystemExit, match="is not the release's"):
+        bridge.core_and_mebn(args, "1.25.0", tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("core", "versions", "take"),
+    [
+        ("4.50.0", ["1.25.0"], "release"),
+        ("5.0.0-rc1", ["1.25.0"], "commit"),
+        ("5.0.0", ["1.25.0"], "commit"),
+        ("5.0.0", ["1.25.0", "2.0.0"], "commit"),  # the plug-in's minimum is still the old one
+        ("5.0.0", ["2.0.0"], "release"),  # over by itself
+        ("5.3.1", ["2.0.0"], "release"),
+        ("4.55.0", ["2.0.0"], "commit"),  # another major version, not only an older one
+    ],
+)
+def test_the_check_takes_the_commit_s_mebn_while_the_released_one_is_for_another_major_version(
+    released, core, versions, take
+):
+    answer, why = bridge.which_mebn(args_for(core), versions, released)
+    assert answer == take
+    assert (core in why and "is made for UnBBayes" in why) if take == "commit" else versions[0] in why
+
+
+@pytest.mark.parametrize("tag", [{"GITHUB_REF_TYPE": "tag"}, {"GITHUB_REF": "refs/tags/mebn-learning-v0.5.0"}])
+def test_on_a_tag_only_a_released_mebn_will_do(released, monkeypatch, tag):
+    for name, value in tag.items():
+        monkeypatch.setenv(name, value)
+    assert bridge.which_mebn(args_for("5.0.0"), ["2.0.0"], released)[0] == "release"
+    with pytest.raises(SystemExit, match=r"MEBN 1\.25\.0 is made for UnBBayes 4 .*released MEBN made for UnBBayes 5"):
+        bridge.which_mebn(args_for("5.0.0"), ["1.25.0"], released)
+    with pytest.raises(SystemExit, match="5.0.0-SNAPSHOT is not released"):
+        bridge.which_mebn(args_for("5.0.0-SNAPSHOT"), ["1.25.0"], released)
+    for pin in ("5.0.0-rc1", "5.0.0-SNAPSHOT"):
+        with pytest.raises(SystemExit, match="built from its own commit"):
+            bridge.core_and_mebn(args_for(pin, core_zip="core.zip", mebn_from_commit="mebn.zip"), "1.25.0", released)
+
+
+def test_a_released_core_with_the_commit_s_mebn(released):
+    """The pull request that sets the pins to 5.0.0-rc1: the core is the release's, checked, and only MEBN is this commit's."""
+    core, mebn, used = bridge.core_and_mebn(args_for("5.0.0-rc1", mebn_from_commit="new/mebn.zip"), "1.25.0", released)
+    assert (core.name, mebn) == ("unbbayes-5.0.0-rc1.zip", Path("new/mebn.zip"))
+    assert used == "NOT FOR A RELEASE: core 5.0.0-rc1, mebn mebn.zip of this commit"
+    with pytest.raises(
+        SystemExit, match="is made for UnBBayes 4 .*--mebn-from-commit"
+    ):  # not a load check that fails later
+        bridge.core_and_mebn(args_for("5.0.0-rc1"), "1.25.0", released)
+
+
+def test_a_mebn_that_does_not_name_its_core_stops_the_check(tmp_path):
+    with pytest.raises(SystemExit, match="doesn't say which core"):
+        bridge.core_that_mebn_is_made_for(_mebn(tmp_path / "m.zip", None))
+
+
+def test_a_release_is_not_built_with_the_commit_s_mebn(tmp_path, monkeypatch):
+    version, _ = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
+    monkeypatch.setattr(build_plugin_zip, "pom_version", lambda xml: version)
+    with pytest.raises(SystemExit, match="not --mebn-from-commit"):
+        build_plugin_zip.build(args_for("4.50.0", version=version, mebn_from_commit="b", out=str(tmp_path / "out")))
+
+
+def test_a_release_is_not_built_on_a_snapshot_core(tmp_path, monkeypatch):
+    version, _ = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
+    monkeypatch.setattr(build_plugin_zip, "pom_version", lambda xml: version)
+    with pytest.raises(SystemExit, match="not on 5.0.0-SNAPSHOT"):
+        build_plugin_zip.build(
+            args_for("5.0.0-SNAPSHOT", version=version, core_zip="a", mebn_from_commit="b", out=str(tmp_path / "out"))
+        )

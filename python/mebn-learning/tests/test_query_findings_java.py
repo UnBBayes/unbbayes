@@ -6,6 +6,7 @@ answered both questions with ``[0, 0]``, ``built: true`` and exit 0.
 
 import json
 import os
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -42,15 +43,28 @@ def ask(tmp_path: Path, readings: list[int], node: str = "Wet", observed: str = 
     return cli.main(["query", str(model), str(findings), *question]), out
 
 
+def core_repeats_the_calculation():
+    """Whether the core under test has the repair of #2923, by a class that came with it: the bridge is built on the core that the module pins."""
+    name = "unbbayes/prs/bn/ImpossibleEvidenceException.class"
+    for entry in map(Path, os.environ["MEBN_LEARNING_CLASSPATH"].split(os.pathsep)):
+        if (entry / name).is_file():  # a folder of classes, as in docs/export-mtheory.md
+            return True
+        if entry.is_file():
+            with zipfile.ZipFile(entry) as jar:
+                if name in jar.namelist():
+                    return True
+    return False
+
+
 @pytest.mark.parametrize("n", [60, 400])
 def test_findings_too_improbable_for_floats_are_answered(tmp_path, n):
     code, out = ask(tmp_path, [0] * n + [1] * (n + 1))  # from n = 165 one state leaves a double's range on the way
     assert code == 0
     dry, wet = 0.75 * 0.89, 0.25 * 0.01  # the pairs cancel; one reading of 1 is left
     answer = json.loads(out.read_text())["queries"][0]
-    # the core gets this right by itself since 4.51.1 (#2923), so the check in logarithms has nothing to correct; MainTest has the case where it does
-    assert not any("in double precision" in w for w in answer["warnings"])
     assert answer["probabilities"] == pytest.approx([dry / (dry + wet), wet / (dry + wet)], abs=1e-6)
+    # the output says which pass answered: from core 4.51.1 on, the core itself gets this right (#2923), without the second pass
+    assert any("in double precision" in w for w in answer["warnings"]) != core_repeats_the_calculation()
 
 
 @pytest.mark.parametrize("n", [50, 200])  # at 50 the first candidate answered [0.667, 0, 0.333]

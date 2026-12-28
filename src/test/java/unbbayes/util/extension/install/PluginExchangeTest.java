@@ -97,7 +97,7 @@ public class PluginExchangeTest {
 		assertEquals(AFTER, folder.installed());
 	}
 
-	/** The user can have saved a file in a folder that goes. Part 3b keeps it; until then, everything stays. */
+	/** The user can have saved a file in a folder that goes. {@link KeptFiles} looks for it later; until then, everything stays. */
 	@Test
 	public void nothingThatIsTakenOutIsDeleted() throws Exception {
 		folder.install(list(), "user 1.0.0");
