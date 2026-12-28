@@ -60,29 +60,48 @@ For this script, the table needn't know *which* crew it is, only whether that cr
 count, and on the values of their parents.* The helper follows with certainty from its own parents, so it changes no probability, as in D6.
 
 **When this helper may be used.** Some scripts do need the name of the crew. Then the helper doesn't say enough, and the answer would be wrong without a
-message. The rule is asked of **each set, together with the sets inside it,** and not of the whole script:
+message. The rule is asked of **each set, together with the sets inside it,** and not of the whole script. A `where` counts as a part of its set.
 
 - **All of it has one variable:** it uses today's helpers, as before. They know each crew by name, so comparing a name is fine.
-- **It has more than one variable:** it uses the new helper if both of these hold. If not, it gets today's warning.
-    1. **Exactly one of the variables is searched,** here `f`. An inner set may take it from the set around it.
-    2. **A found variable, here `c`, is never compared:** not with an entity, not with another variable, and not with the value of a parent.
+- **No unknown link says who belongs to whom:** it uses today's helpers too. This is so if each unknown condition names only one variable, apart
+  from the airport asked about, and that variable is in the set. Conditions that have nothing to do with the set's variables don't matter.
+- **Otherwise,** it uses the new helper if all three of these hold. If not, it gets today's warning.
+    1. **Exactly one of the variables is searched,** here `f`.
+    2. **The searched variable belongs to the outermost set.** A set over the crew with the flight inside it asks which flights share a crew, and
+       the new helpers don't say that.
+    3. **A found variable, here `c`, is never compared:** not with an entity, not with another variable, and not with the value of a parent.
        Comparing the searched one, as in `f = F1`, is fine, because each flight has its own helper.
 
-A script with both kinds of set gets both kinds of helper.
+A script with both kinds of set gets both kinds of helper. So does a script with a set of the new kind and `parent_count`: that is the number of
+parents, and only today's helpers say whether two flights have the same crew.
 
 | Condition | If `Team(f)` is unknown |
 |---|---|
-| `any { f, c : Loaded(f) and Senior(c) }`, `count { f, c : … }` | the new helper |
+| `any { f, c : Loaded(f) and Senior(c) }`, also with `all` or `count` | the new helper |
+| `sum`, `mean`, `min` or `max` over flight and crew, such as `mean { f, c where Loaded(f) : Hours(c) }` | the new helper: they need the values of each combination, like `count` |
+| `any { f : Loaded(f) and any { c : Senior(c) } }` | the new helper: the flight is in the outermost set |
 | `count { f : Loaded(f) }`, `count { c : Senior(c) }` | today's helpers |
 | `any { c : c = C1 and Senior(c) }` | today's helpers: it has one variable |
 | `any { f, c : Loaded(f) and Senior(c) }` and, elsewhere in the script, `any { c : c = C1 and Senior(c) }` | both kinds of helper |
+| `any { f, c : … }` and `parent_count` in the same script | both kinds of helper |
+| `count { c : Senior(c) and any { f : Loaded(f) } }` | today's warning: two flights can have the same crew, which counts once |
+| `any { c : count { f : Loaded(f) } >= 2 }`, `any { c : all { f : Loaded(f) } }` | today's warning, for the same reason |
+| `any { c : Senior(c) and any { f : Loaded(f) } }` | today's warning, although the helper would do; written with the flight first, it works |
 | `any { f, c : Loaded(f) and c = C1 }` | today's warning |
 | `any { f : Loaded(f) and count { c : c != C1 } >= 1 }` | today's warning |
 | `any { f, f2 : … }` with the same crew for both flights | today's warning |
 | A set over crew and city, without the flight | today's warning: two flights can have the same pair, which counts once |
 
+If only `Goal(f)` is unknown, all of these use today's helpers and get no warning. The same holds with the links `a = Goal(f)` and `a = Base(c)`, even if
+both are unknown. In neither case does an unknown link say who belongs to whom.
+
+**How the rule was checked.** A small script went through every case of these conditions, with 2 and with 3 flights and crews: do the same states of
+the helpers always give the same answer? They do wherever the table says *the new helper* or *both kinds*, and they don't for the three sets that count
+a shared crew. A condition on a variable outside the set needs care: with `p = Plan(f)` and `p = Shift(c)`, both known, and an unknown condition on
+`p` alone, today's helpers aren't enough. That is why the variable has to be in the set.
+
 *Today's warning* means that the entities behind the unknown link are left out, and the user is told. The names of the crews could be put into the
-helper later ([#4339](https://github.com/UnBBayes/unbbayes/issues/4339)). If the crews are known, all of these work without a warning. Some models that get an answer today, by the old rule, will get this warning.
+helper later ([#4339](https://github.com/UnBBayes/unbbayes/issues/4339)). That would also help the sets over a shared crew. Some models that get an answer today, by the old rule, will get this warning.
 
 ## 2. What it costs with known links
 
@@ -119,7 +138,7 @@ Cells in the table of `Busy(A1)`, with two airports and as many crews as flights
 The new networks were built by hand and calculated with UnBBayes. **All nine give the exact answer** to six decimals. If only `Goal` is unknown, nothing
 changes: up to 5 flights, with the same tables.
 
-**Where it does get larger.** If a script asks about flight and crew together *and* about crews alone, such as `count { c : Senior(c) }`, it needs the new helpers
+**Where it does get larger.** If a script asks about flight and crew together *and* about crews alone, such as `count { c : Senior(c) }`, or uses `parent_count`, it needs the new helpers
 and today's. The size is then calculated, not run: 6,750 cells for 3 flights (today 1,458), 101,250 for 4 (today 13,122), and too many for 5. The flights that
 don't fit are left out with today's warning.
 
@@ -150,7 +169,7 @@ The Research lead's five answers, in a trial that isn't part of the product:
 If no condition connects flight and crew, the answers stay the same (run in LPD 2 with 2 to 9 of each).
 
 **To watch in the build:**
-- `CARDINALITY(f.c)` and the other functions over several variables in the old language use the same list.
+- `CARDINALITY(f.c)` in the old language, and `sum`, `mean`, `min` and `max` over a set in LPD 2, use the same list.
 - A set warns today when it leaves out a combination because a parent is missing. A pair that the conditions exclude is left out rightly and gets no warning.
 - MEBN keeps `f1` in its list where the model says `F1`. The first trial of the old language therefore rejected every pair, without a message.
 - MEBN leaves out an unknown link if it doesn't change *which parents count*. It has to stay if it changes *who belongs to whom*.
@@ -182,7 +201,7 @@ new rule only takes combinations away and never adds any. But nobody expects `an
 | Pull request | What |
 |---|---|
 | 1 | The list, for both languages; known links and links asked about the flight itself; sets inside sets; the warning for a variable that no parent has; the same numbers and warnings as before for a script whose sets all have one variable, with none inside another; MEDG and SSMSBN; the five answers; every golden answer and shipped model compared, old and new; MEBN Learning's exported models |
-| 2 | The helper for searched links, and the rule for when it may be used; random models against a calculation without MEBN, some with unknown links and some with scripts that compare names; each row of the table in section 1; every size of section 3 run, also those that are only calculated here; the guide and the release notes in English and Portuguese |
+| 2 | The helper for searched links, and the rule for when it may be used; random models against a calculation without MEBN, some with unknown links, some with scripts that compare names, with sets in both orders (flight first, crew first), `parent_count`, and `sum`, `mean`, `min` and `max`; each row of the table in section 1; every size of section 3 run, also those that are only calculated here; the guide and the release notes in English and Portuguese |
 
 - **Both go in after MEBN 1.27.0 has its own branch,** because that version keeps today's answers.
 - **The Research lead checks** the golden answers that change, before each merge.
