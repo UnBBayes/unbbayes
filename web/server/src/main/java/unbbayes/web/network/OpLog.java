@@ -62,8 +62,10 @@ public interface OpLog {
 	 * @param lastChange when its latest op was logged; {@code created} while empty
 	 * @param named      the op that named it; null while empty
 	 * @param deletedAt  when it was soft-deleted; null for a live network
+	 * @param onlyOwnerEdits as {@link #isOnlyOwnerEdits}
 	 */
-	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named, Instant deletedAt) {
+	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named, Instant deletedAt,
+			boolean onlyOwnerEdits) {
 	}
 
 	/** The action that renames a network (#1262); a list takes the name from the latest one. */
@@ -176,6 +178,16 @@ public interface OpLog {
 	 * @return false if it was given away, deleted or purged in the meantime
 	 */
 	boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted);
+
+	/** Whether nobody but the owner may edit the network now (#3888); false for an unknown one. */
+	boolean isOnlyOwnerEdits(String networkId);
+
+	/**
+	 * Switches editing off or on for everybody but the owner (#3888). It stays with the network while that is deleted.
+	 *
+	 * @return false if there is no such live network, or no account owns it
+	 */
+	boolean setOnlyOwnerEdits(String networkId, boolean onlyOwner);
 
 	/** Keeps the SHA-256 of a network's owner token (#1283); null clears it. */
 	void setOwnerHash(String networkId, String hash);

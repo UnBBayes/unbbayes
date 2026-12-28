@@ -31,6 +31,8 @@ public class InMemoryOpLog implements OpLog {
 		Instant restoredAt;
 		/** SHA-256 of its owner token (#1283); null when it has none. */
 		volatile String ownerHash;
+		/** Whether nobody but its owner may edit it (#3888). */
+		boolean onlyOwnerEdits;
 
 		NetworkLog(Ownership ownership) {
 			this.ownership = java.util.Objects.requireNonNull(ownership, "ownership");
@@ -55,6 +57,32 @@ public class InMemoryOpLog implements OpLog {
 	@Override
 	public Optional<Ownership> ownership(String networkId) {
 		return Optional.ofNullable(networks.get(networkId)).map(log -> log.ownership);
+	}
+
+	@Override
+	public boolean isOnlyOwnerEdits(String networkId) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			return log.onlyOwnerEdits;
+		}
+	}
+
+	@Override
+	public boolean setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt != null || log.ownership.ownerUser() == null) {
+				return false;
+			}
+			log.onlyOwnerEdits = onlyOwner;
+			return true;
+		}
 	}
 
 	/** The characters an op takes: its arguments and its result. */
@@ -377,7 +405,7 @@ public class InMemoryOpLog implements OpLog {
 				}
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
 				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
-						named(log.ops), log.deletedAt));
+						named(log.ops), log.deletedAt, log.onlyOwnerEdits));
 			}
 		});
 		entries.sort(age.reversed().thenComparing(Entry::networkId));
