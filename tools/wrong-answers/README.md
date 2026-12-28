@@ -17,11 +17,11 @@ The script builds the checkout that it is in. It installs nothing and opens no w
 | `--first-seed 1` | The first seed. Another one gives other networks | 1 |
 | `--samples 50000` | Samples of one run, for the methods that draw samples. Rare findings get more | 50,000 |
 
-The exit code is 1 if something needs a look.
+The exit code is 0 if all is right, 1 if something needs a look, and 2 for a mistake in the options.
 
 ## What it does
 
-Each network has 3 to 7 nodes with 2 to 4 states. One table in four has zeros, and one in four has very small probabilities. Each network goes through one situation, with the calls that the window makes:
+Each network has 3 to 7 nodes with 2 to 4 states. About one table in five has zeros, and one in five has very small probabilities. Each network goes through one situation, with the calls that the window makes:
 
 - nothing entered;
 - one finding, *not this state*, an uncertain finding, or new probabilities;
@@ -41,7 +41,7 @@ After each step it compares the probabilities of all nodes.
 
 - **For the first two samplers**, the standard error comes from the sum over all combinations and the weights of the samples. The limit has a small addition for the largest weight.
 - **For the others**, it comes from 20 runs with different seeds. Only 20 runs give a rougher error, so the limits are wider.
-- **The average** finds a sampler that is always a little off. Each network gives one number for it, from its last check.
+- **The average** finds a sampler that is always a little off. Each network gives one number for it, from its last check. It is only judged from 200 networks on.
 
 These limits were written down on #4275 before the first run. **A number outside them is a reason to look, not yet a fault.** Run it again with another `--first-seed` and ten times the `--samples`. If it shows again, it is a fault.
 
@@ -55,7 +55,8 @@ tools/wrong-answers/run.sh --methods likelihood-weighting --situations STATE --s
 
 - `right` and `wrong` count networks.
 - `failed` counts networks that ended with an error of the program or of UnBBayes.
-- `message instead of an answer` is a refusal where there is an answer.
+- `message instead of an answer` is a refusal where there is an answer. It needs a look, like a wrong number.
+- `says itself it isn't sure` is for Gibbs sampling, which can give numbers and say that they aren't reliable. It needs a look if that is more than one network in ten.
 - `rightly refused` is a refusal of findings that can't all be true.
 
 For the first three networks that need a look, the output has the seed, the steps and all tables. In the steps, `=` is a calculation, and `look` compares what is shown without calculating again.
