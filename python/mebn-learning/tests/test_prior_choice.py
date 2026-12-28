@@ -201,6 +201,7 @@ def test_whole_people_are_not_held_out_when_another_table_makes_the_groups(tmp_p
     assert groups == ["Place"] and shared > 0
 
 
-def test_whole_people_are_not_held_out_without_a_table_of_people(tmp_path):
-    groups, shared = shared_people(loaded(ratings(tmp_path / "a", people=40, places=5, person_table=False)))
+@pytest.mark.parametrize("people, person_table", [(40, False), (9, True)])
+def test_whole_people_are_not_held_out_without_a_table_of_people_or_with_fewer_than_ten(tmp_path, people, person_table):
+    groups, shared = shared_people(loaded(ratings(tmp_path / "a", people, places=5, person_table=person_table)))
     assert groups == ["Rating"] and shared > 0

@@ -73,17 +73,20 @@ With few rows, a table has cells with hardly any cases. The **prior** decides ho
 take something that only tells the people in your table apart for a real influence, such as a favourite colour. For new people, the model can then be wrong.
 
 **With a lot of data,** the two often give nearly the same model. If you aren't sure, learn with both, each in its own folder, and compare how well each predicts the rows it hasn't seen.
+If the gains of the two runs are close, keep `BDeu1`. Each gain has a range, but there is none for the difference between two runs.
 Use one or the other, and say in your report that you tried both. The second run counts as [another use of the test rows](#how-often-the-test-rows-were-used).
 
 **With several rows for each person, that comparison only helps if whole people are held out.** Otherwise a person's rows are on both sides, and a model that only knows
-the people looks good. Look under *Tested on* in `report.md`:
+the people looks good. Look under *Tested on* in `report.md`, at the line of the column that has several rows for each person, such as `Rating.Score`. A column of Person itself can have other groups:
 
 | *Tested on* says | Are whole people held out? |
 |---|---|
 | groups **by Person**, or by a table that only Person points to, such as City | Yes |
 | groups by another table, such as Restaurant | No, a person rates several restaurants. The [fewest groups that are at least 30](#which-rows-are-a-group) make the test, and here those are the restaurants |
-| groups by the table with the rows itself, such as Rating, because the people aren't a table of their own | No. Give the people a table with a key, and link the rows to it |
+| groups by the table with the rows itself, such as Rating, because the people aren't a table of their own, or there are fewer than 10 of them | No. If they have no table, give them one with a key, link the rows to it, and then look here again |
 | days | No. The test is on [later rows](#when-your-tables-have-dates), also of people it knows. `--date none` tests on groups |
+
+Where the answer is *No*, the comparison can't tell you which one is better for new people. Keep `BDeu1`.
 
 The prior is used for the saved model, in the test and in the halves. The overall frequencies and the one-row method don't change with it, so you can compare the gains of two runs.
 `report.md` names the prior above the arcs, and `prior` in `report.json` has it. A model that you saved before stays as it is. How the two are calculated: [cell-prior.md](cell-prior.md).
