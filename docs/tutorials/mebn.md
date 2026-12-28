@@ -303,6 +303,8 @@ answer:
   also one inside the other.
 - **Not possible yet:** one condition that compares parents over different variables, such as `A(y)` and `B(z)` in
   `if any y.z have ( A = Yes & B = Yes )`. A chain would have to read pairs of entities.
+  The same holds for a condition with `&` or `|` that reads one parent twice for the same entity, such as `A(s, y)` and `A(t, y)` in
+  `if any y have ( A = Yes & B = Yes )`.
 
 A large model can still be refused after that, because its junction tree is too large.
 

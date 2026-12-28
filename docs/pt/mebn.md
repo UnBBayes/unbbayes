@@ -316,6 +316,8 @@ a mesma resposta:
   `if any y have (...) [...] else if any z have (...) [...]`, também uma dentro da outra.
 - **Ainda não é possível:** uma condição que compara pais sobre variáveis diferentes, como `A(y)` e `B(z)` em
   `if any y.z have ( A = Yes & B = Yes )`. A cadeia teria de ler pares de entidades.
+  O mesmo vale para uma condição com `&` ou `|` que lê um pai duas vezes para a mesma entidade, como `A(s, y)` e `A(t, y)` em
+  `if any y have ( A = Yes & B = Yes )`.
 
 Um modelo grande ainda pode ser recusado depois disso, porque a sua árvore de junção é grande demais.
 
