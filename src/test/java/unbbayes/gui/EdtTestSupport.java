@@ -183,7 +183,12 @@ public final class EdtTestSupport {
 		watch.setDaemon(true);
 		watch.start();
 		long start = System.nanoTime();
-		robot().waitForIdle();
+		Toolkit.getDefaultToolkit().sync();
+		try {
+			Thread.sleep(20);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 		long ms = (System.nanoTime() - start) / 1000000;
 		synchronized (done) {
 			done[0] = true;
