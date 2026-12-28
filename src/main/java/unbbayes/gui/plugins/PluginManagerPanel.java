@@ -458,6 +458,9 @@ final class PluginManagerPanel extends JPanel {
 				Component next = super.getComponentAfter(root, cross);
 				return next == null ? cross : next;
 			}
+			if (from.getParent() instanceof PluginTile && !((PluginTile) from.getParent()).canPress()) {
+				return from.getParent(); // the button goes away or off: its row keeps the focus
+			}
 			return from == last ? cross : from == cross ? getFirstComponent(root) : super.getComponentAfter(root, from);
 		}
 

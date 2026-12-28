@@ -133,9 +133,8 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		boolean canPress = next != null && next.off == null;
 		action = next == null ? null : next.action;
 		if (!canPress && button.isFocusOwner()) {
-			wasOnButton = true;
 			setFocusable(true);
-			requestFocusInWindow();
+			wasOnButton = requestFocusInWindow();
 		}
 		button.setVisible(next != null);
 		button.setEnabled(canPress);
@@ -148,7 +147,7 @@ final class PluginTile extends JComponent implements PluginLook.Flowing {
 		if (!canPress) {
 			return;
 		}
-		if (wasOnButton && isFocusOwner()) {
+		if (wasOnButton) { // also when the focus is still on its way to this row, because the download was that quick
 			button.setFocusable(true);
 			button.requestFocusInWindow();
 		}
