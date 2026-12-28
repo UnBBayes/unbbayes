@@ -409,7 +409,7 @@ The Protégé plug-in is *PR-OWL 2 in Protégé*, and *PR-OWL 2* alone is the te
 | Plug-in | English | Português |
 |---|---|---|
 | `unbbayes.learning` | **Learning** · Learns a network from a table of data. | **Aprendizagem** · Aprende uma rede a partir de uma tabela de dados. |
-| `unbbayes.learning.incrementalLearning` | **Incremental learning** · Improves a network's tables with new data. | **Aprendizagem incremental** · Melhora as tabelas de uma rede com novos dados. |
+| `unbbayes.learning.incrementalLearning` | **Incremental learning** · Updates a network with new data. | **Aprendizagem incremental** · Atualiza uma rede com novos dados. |
 | `unbbayes.datamining` | **Data mining** · Predicts one column of a table from the others, with trees, rules and neural networks. | **Mineração de dados** · Prevê uma coluna de uma tabela a partir das outras, com árvores, regras e redes neurais. |
 | `unbbayes.learning.mebn` | **MEBN Learning** · Learns a MEBN model from tables of data. Needs a program that it helps you install. | **Aprendizado MEBN** · Aprende um modelo MEBN a partir de tabelas de dados. Precisa de um programa que ele ajuda a instalar. |
 
@@ -438,7 +438,7 @@ The Protégé plug-in is *PR-OWL 2 in Protégé*, and *PR-OWL 2* alone is the te
 | `unbbayes.simulation.montecarlo.sampling` | **Logic sampling** · Draws example cases from a network. | **Amostragem lógica** · Sorteia casos de exemplo de uma rede. |
 | `unbbayes.simulation.likelihoodweighting.inference` | **Likelihood weighting** · Approximate beliefs, best when the evidence is not rare. | **Ponderação pela verossimilhança** · Crenças aproximadas, melhor quando a evidência não é rara. |
 | `unbbayes.simulation.sampling.GibbsSampling` | **Gibbs sampling** · Approximate beliefs, for networks too large for exact answers. | **Amostragem de Gibbs** · Crenças aproximadas, para redes grandes demais para respostas exatas. |
-| `unbbayes.prs.bn.incrementalJT` | **Incremental junction tree** · Recalculates only what changed when you edit a network. | **Árvore de junção incremental** · Recalcula só o que mudou quando você edita uma rede. |
+| `unbbayes.prs.bn.incrementalJT` | **Incremental junction tree** · For Java programs: recalculates a large network faster after some changes. | **Árvore de junção incremental** · Para programas em Java: recalcula mais rápido uma rede grande depois de algumas mudanças. |
 | `…JunctionTreeLPEAlgorithm` | **Most likely combination** · Finds the most and the least likely combination of states. | **Combinação mais provável** · Encontra a combinação de estados mais provável e a menos provável. |
 | `…NoisyMax` | **Noisy-MAX tables** · Fills in a large table from a few numbers for each cause. | **Tabelas Noisy-MAX** · Preenche uma tabela grande com poucos números para cada causa. |
 

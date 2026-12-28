@@ -285,6 +285,8 @@ class BnmaModelsTest(Built):
                     self.assertEqual(m in bnma.MODELS, "downloads/%s.net" % m in found)
                     self.assertEqual(m in bnma.MODELS, bnma.LICENCE["url"] in found)
                     self.assertEqual(m in bnma.NOTES, "gallery-note" in entry)
+                    if m in bnma.MODELS:  # the Uber TL on #4349: also what we changed, where people download it
+                        self.assertIn(html.escape(self.manifest["bnma"][m]["notice"]["changes"]), entry)
 
     def test_why_a_model_is_only_linked_is_not_on_the_page(self):
         page = downloads.render(self.manifest, "downloads/", "en")

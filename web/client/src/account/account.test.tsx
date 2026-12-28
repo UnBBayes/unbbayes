@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
-import { UNSENT_KEPT_MS, keepUnsent } from '../protocol/unsent';
+import { UNSENT_KEPT_MS } from '../protocol/unsent';
+import { keepAs } from '../test/unsent';
 import { TopBar } from '../shell/Shell';
 import { readOutcome, returnTo, waysIn, type Account, type Outcome } from './account';
 import { AccountControl, initials, shortName } from './AccountControl';
@@ -101,7 +102,7 @@ describe('with sign-in off', () => {
     await act(async () => undefined);
     expect(asked).toEqual(['/api/info']);
     expect(container.innerHTML).toBe(before);
-    expect(container.querySelector('.sign-in-open, .account-chip, .ub-toasts, [role="dialog"]')).toBeNull();
+    expect(container.querySelector('.sign-in-open, .account-chip, .ub-toast, [role="dialog"]')).toBeNull();
   });
 
   it('answers /account with the start page', async () => {
@@ -346,11 +347,11 @@ describe('the account page', () => {
 
   it('deletes unsent edits that are too old when the page starts, with nobody signed in (#3075)', () => {
     const op = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
-    keepUnsent('ana', 'n1', [op], localStorage, Date.now() - UNSENT_KEPT_MS);
-    keepUnsent('ana', 'n2', [op]);
+    keepAs('ana', 'n1', [op], Date.now() - UNSENT_KEPT_MS);
+    const page = keepAs('ana', 'n2', [op]);
     const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
     render(<AccountProvider messages={messagesFor('en')} fetcher={fetcher}><p>page</p></AccountProvider>);
-    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual(['unbbayes.unsent.ana.n2']);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual([`unbbayes.unsent.ana.n2.${page}`]);
     localStorage.clear();
   });
 

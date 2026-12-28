@@ -19,7 +19,10 @@ import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
 import unbbayes.prs.mebn.entity.StateLink;
 
-/** What the script of a node's table can name, and the text that a click on <i>Insert</i> puts in it (#2883). It has no window. */
+/**
+ * What the script of a node's table can name in today's language, and the text that a click on <i>Insert</i> puts in it (#2883).
+ * {@link Lpd2Parts} is the same for LPD 2. It has no window.
+ */
 final class ScriptParts {
 
 	/** A text to put in, and where the cursor goes in it. */
@@ -47,8 +50,7 @@ final class ScriptParts {
 	ScriptParts(ResidentNode node) {
 		Set<String> theirs = new LinkedHashSet<String>();
 		for (INode parent : node.getParentNodes()) {
-			ResidentNode home = parent instanceof InputNode ? MFragNodeShape.homeOf((InputNode) parent)
-					: parent instanceof ResidentNode ? (ResidentNode) parent : null;
+			ResidentNode home = homeOf(parent);
 			if (home != null) { // else an input node that copies nothing yet
 				parents.putIfAbsent(home.getName(), home);
 				drawn.putIfAbsent(home.getName(), parent);
@@ -69,7 +71,15 @@ final class ScriptParts {
 		Set<String> own = new LinkedHashSet<String>(), open = new LinkedHashSet<String>(theirs);
 		addNames(node.getOrdinaryVariableList(), own);
 		open.removeAll(own);
-		variables = String.join(".", open.isEmpty() ? theirs : open);
+		Set<String> any = new LinkedHashSet<String>(); // a parent without arguments goes with every variable, but there must be one
+		addNames(node.getMFrag().getOrdinaryVariableList(), any);
+		variables = String.join(".", !open.isEmpty() ? open : !theirs.isEmpty() ? theirs : !own.isEmpty() ? own : any);
+	}
+
+	/** @return the resident node that a parent stands for; null for an input node that copies nothing yet */
+	static ResidentNode homeOf(INode parent) {
+		return parent instanceof InputNode ? MFragNodeShape.homeOf((InputNode) parent)
+				: parent instanceof ResidentNode ? (ResidentNode) parent : null;
 	}
 
 	private static void addNames(Collection<OrdinaryVariable> variables, Set<String> names) {
@@ -98,6 +108,11 @@ final class ScriptParts {
 	/** @return the node of the MFrag that is this parent */
 	INode nodeOf(String parent) {
 		return drawn.get(parent);
+	}
+
+	/** @return whether a condition can be written: it needs a parent, and a variable after its "any" or "all" */
+	boolean hasConditions() {
+		return !parents.isEmpty() && !variables.isEmpty();
 	}
 
 	List<String> getStates() {
@@ -155,11 +170,7 @@ final class ScriptParts {
 	}
 
 	private Insertion block(String head, String tail, String script, int start) {
-		int line = script.lastIndexOf('\n', start - 1) + 1, text = line;
-		while (text < start && script.charAt(text) == ' ') {
-			text++;
-		}
-		String indent = script.substring(line, text);
+		String indent = indentAt(script, start);
 		String gap = start > 0 && !Character.isWhitespace(script.charAt(start - 1)) ? " " : "";
 		StringBuilder row = new StringBuilder(gap).append(head);
 		int cursor = row.length();
@@ -172,12 +183,21 @@ final class ScriptParts {
 		return new Insertion(row.toString(), tail.isEmpty() ? row.length() : cursor);
 	}
 
+	/** @return the spaces that the line of a place begins with */
+	static String indentAt(String script, int at) {
+		int line = script.lastIndexOf('\n', at - 1) + 1, text = line;
+		while (text < at && script.charAt(text) == ' ') {
+			text++;
+		}
+		return script.substring(line, text);
+	}
+
 	private static boolean isAfterRow(String script, int at) {
 		return script.substring(0, at).trim().endsWith("]");
 	}
 
 	/** @return one of so many equal parts of 1, exactly */
-	private static String share(int parts) {
+	static String share(int parts) {
 		return parts > 1 && 1000 % parts == 0 ? String.valueOf(1.0 / parts) : parts == 1 ? "1" : "1 / " + parts;
 	}
 }

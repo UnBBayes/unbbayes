@@ -48,9 +48,6 @@ import catalogue_bnma as bnma  # noqa: E402  (the models from the BNMA repositor
 #: The gallery page on the docs site; a file's header points back to its entry (``#<id>``).
 GALLERY_URL = "https://unbbayes.org/unbbayes/gallery/"
 
-#: Where readers find what the conversion of each BNMA model changed.
-BNMA_CHANGES = "https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnma/README.md"
-
 #: A fixed time for every archive member, so two builds of the same files give the same bytes.
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
@@ -81,7 +78,8 @@ COPY = {
         "one_decision": "1 decision",
         "decisions": "{n} decisions",
         "title": "Original title: {title}",
-        "file_bnma": "File: converted by UnBBayes, [CC BY 3.0]({licence}). [What we changed]({changes})",
+        "file_bnma": "File: converted by UnBBayes, [CC BY 3.0]({licence})",
+        "changes": "What we changed",
     },
     "pt": {
         "download": "Baixar .net",
@@ -106,7 +104,8 @@ COPY = {
         "one_decision": "1 decisão",
         "decisions": "{n} decisões",
         "title": "Título original: {title}",
-        "file_bnma": "Arquivo: convertido pelo UnBBayes, [CC BY 3.0]({licence}). [O que mudamos]({changes})",
+        "file_bnma": "Arquivo: convertido pelo UnBBayes, [CC BY 3.0]({licence})",
+        "changes": "O que mudamos (em inglês)",
     },
 }
 
@@ -378,11 +377,12 @@ def render_bnma_entry(model_id, manifest, prefix, lang="en"):
     if name != m["title"]:
         credit += " · " + html.escape(c["title"].format(title=m["title"]))
     if entry:
-        credit += "<br>" + _markdown_links(c["file_bnma"].format(licence=bnma.LICENCE["url"], changes=BNMA_CHANGES))
+        credit += "<br>" + _markdown_links(c["file_bnma"].format(licence=bnma.LICENCE["url"]))
     parts.append('<p class="gallery-credit">%s</p>' % credit)
     if model_id in bnma.NOTES:
         parts.append('<p class="gallery-note">%s</p>' % html.escape(bnma.NOTES[model_id][i]))
     if entry:
+        parts.append('??? note "%s"\n\n    <p>%s</p>' % (c["changes"], html.escape(entry["notice"]["changes"])))
         cite = entry["citation"] or "%s. %s. BNMA, %s" % (m["authors"], m["title"], bnma.page(model_id))
         parts.append('??? quote "%s"\n\n    ```text\n    %s\n    ```'
                      % (c["cite"], cite + (" doi:" + entry["doi"] if entry["doi"] else "")))
