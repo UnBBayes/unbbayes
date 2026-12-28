@@ -43,9 +43,10 @@
 									<mainClass>unbbayes.web.sbn.springframework.boot.Main</mainClass>
 								</manifest>
 							</archive>
-							<descriptorRefs>
-								<descriptorRef>jar-with-dependencies</descriptorRef>
-							</descriptorRefs>
+							<!-- our own, because Maven's jar-with-dependencies breaks Spring Boot (#3120) -->
+							<descriptors>
+								<descriptor>src/main/assembly/server.xml</descriptor>
+							</descriptors>
 						</configuration>
 					</execution>
 				</executions>
