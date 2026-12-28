@@ -1,6 +1,8 @@
 package unbbayes.prs.medg.ssid;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,6 +36,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
@@ -160,13 +163,17 @@ public class UnknownLinksTest {
 
 	/** @return the expected utility of each choice of the decision that is asked about, or the probability of each state */
 	private Map<String, Double> ask(String node, String... arguments) throws Exception {
+		return ask(new SSIDGeneratorBuilder().buildSSBNGenerator(), node, arguments);
+	}
+
+	private Map<String, Double> ask(ISSBNGenerator generator, String node, String... arguments) throws Exception {
 		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
 		MEBNQueryService service = new MEBNQueryService();
 		service.fillKnowledgeBase(mebn, kb);
 		List<Query> queries = new ArrayList<Query>();
 		Query query = service.createQuery(mebn, node, arguments);
 		queries.add(query);
-		answer = service.executeQuery(mebn, kb, new SSIDGeneratorBuilder().buildSSBNGenerator(), queries);
+		answer = service.executeQuery(mebn, kb, generator, queries);
 		TreeVariable asked = (TreeVariable) SSIDGenerator.nodeOf(answer.getNetwork(), query);
 		Map<String, Double> values = new LinkedHashMap<String, Double>();
 		for (int i = 0; i < asked.getStatesSize(); i++) {
@@ -206,6 +213,19 @@ public class UnknownLinksTest {
 		Map<String, Double> utilities = ask("Act", "X1");
 		assertEquals(-100, utilities.get("go"), 1e-3);
 		assertEquals(10, utilities.get("stay"), 1e-3);
+	}
+
+	/** The deprecated generator can't answer this model (#4241). It has to stop: a number would be worse than no answer. */
+	@Test
+	@SuppressWarnings("deprecation")
+	public void theDeprecatedGeneratorStopsAtALink() throws Exception {
+		places(true);
+		costWithTheLink();
+		try {
+			fail("it answers " + ask(DelegationSSIDGenerator.getInstance(), "Act", "X1"));
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("Cost(X1)"));
+		}
 	}
 
 	/** 0.8 * -100 + 0.2 * 100 = -60. The old answer counted both regions the same: 0. */
