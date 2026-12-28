@@ -1,3 +1,15 @@
+UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.3.2
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.3.1, released in v4.54.0.
+
+BUG LIST
+Number	Request ID	Summary
+1	4153		Evidence that is impossible, or too unlikely for the number of samples, gets a message (English and Portuguese) and no numbers. Likelihood weighting used to show NaN, or 100% for findings that can't be true together, without a message. Writing the samples to a file refuses such evidence too.
+2	4259		After 60 seconds the sampling stops, and the numbers now come from the samples that were drawn. They used to be wrong, without a message. The status line says how many samples there were (English and Portuguese), and a file of samples has only those.
+3	4260		Evidence that leaves more than one state open is counted as such. Likelihood weighting used to take "not this state" for "this state", and uncertain evidence for the first state, without a message. The node itself now shows the probabilities of its states. Uncertain evidence may depend on other nodes.
+
+
 UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.3.1
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
