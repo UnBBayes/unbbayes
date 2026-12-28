@@ -91,6 +91,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	} 
 
 	public void shapeTypeChange(String s) {
+		if (STYPE_BAR.equals(s)) {
+			drawAt(getOwnBounds()); // a card has a size of its own, made from the node's
+		}
 		super.setShapeType(s);
 
 		if (STYPE_NONE.equals(s)) {

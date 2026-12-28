@@ -30,6 +30,7 @@ import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.MainController;
 import unbbayes.draw.NamesPreferenceTestSupport;
+import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -164,6 +165,145 @@ public class NamesOnNodesTest {
 			assertEquals(size, new java.awt.Point(node("X").getWidth(), node("X").getHeight()));
 			assertFalse(window.hasUnsavedChanges());
 			assertArrayEquals(before, written());
+		});
+	}
+
+	private UShape shape(String name) {
+		return window.getGraphPane().getNodeUShape(node(name));
+	}
+
+	private String lines(String name) {
+		return NamesPreferenceTestSupport.linesOn(shape(name));
+	}
+
+	/** The place and size of every node, as the files get them. */
+	private String nodes() {
+		StringBuilder all = new StringBuilder();
+		for (Node node : window.getSingleEntityNetwork().getNodes()) {
+			all.append(node.getName() + " " + node.getPosition() + " " + node.getWidth() + "x" + node.getHeight() + "\n");
+		}
+		return all.toString();
+	}
+
+	/** Swing tells the shapes later that their bounds changed, and that is when they write into the nodes. */
+	private void later() throws Throwable {
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+	}
+
+	@Test
+	public void theBoxesGrowForTheNamesAndTheNodesDoNot() throws Throwable {
+		open("new");
+		String[] asRead = new String[1];
+		EdtTestSupport.runOnEdt(() -> {
+			NetIO io = new NetIO();
+			StringBuilder all = new StringBuilder();
+			for (Node node : ((ProbabilisticNetwork) io.load(new File(getClass().getResource("/testCases/asia.net").toURI()))).getNodes()) {
+				all.append(node.getName() + " " + node.getPosition() + " " + node.getWidth() + "x" + node.getHeight() + "\n");
+			}
+			asRead[0] = all.toString();
+		});
+		later();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("opening leaves the nodes as they are in the file", asRead[0], nodes());
+			for (Node node : window.getSingleEntityNetwork().getNodes()) {
+				assertEquals(node.getDescription(), lines(node.getName()).replace("|", " "));
+				UShape box = shape(node.getName());
+				assertTrue(node.getName(), box.getWidth() > node.getWidth());
+				assertNull("the box has the whole name", box.getToolTipText());
+			}
+			UShape box = shape("E");
+			assertEquals("around the middle of the node", node("E").getPosition().getX() + node("E").getWidth() / 2.0,
+					box.getX() + box.getWidth() / 2.0, 1);
+			window.getGraphPane().selectNode(node("E"));
+			window.getGraphPane().update();
+			namesMenu().getItem(1).doClick(0);
+			assertEquals("short names need no larger box", node("E").getWidth(), shape("E").getWidth());
+			assertEquals((int) node("E").getPosition().getX(), shape("E").getX());
+			namesMenu().getItem(0).doClick(0);
+		});
+		later();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(asRead[0], nodes());
+			assertFalse(window.hasUnsavedChanges());
+		});
+	}
+
+	/** Compiling and going back resizes the nodes to their short names in today's window. */
+	@Test
+	public void theBeliefsAndBackChangeNoNode() throws Throwable {
+		open("new");
+		later();
+		String[] before = new String[1];
+		EdtTestSupport.runOnEdt(() -> {
+			before[0] = nodes();
+			assertTrue(window.getController().compileNetwork());
+			window.changeToPNCompilationPane();
+		});
+		later();
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+		later();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before[0], nodes());
+			assertEquals("Tuberculosis or cancer", lines("E").replace("|", " "));
+		});
+	}
+
+	@Test
+	public void aBoxThatWouldTouchAnotherKeepsItsSize() throws Throwable {
+		open("new");
+		later();
+		EdtTestSupport.runOnEdt(() -> {
+			Node e = node("E");
+			node("T").setPosition(e.getPosition().getX() + e.getWidth() + 2, e.getPosition().getY());
+			window.getGraphPane().update();
+			assertEquals(e.getWidth(), shape("E").getWidth());
+			assertEquals(node("T").getWidth(), shape("T").getWidth());
+			assertTrue(lines("E"), lines("E").endsWith("\u2026"));
+			assertEquals("the tooltip has the whole name", e.getDescription(), shape("E").getToolTipText());
+		});
+	}
+
+	@Test
+	public void aLongNameTakesASecondLineAndThenEndsInDots() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			node("D").setDescription("Short of breath after a walk of ten minutes");
+			window.getGraphPane().update();
+			assertTrue(lines("D"), lines("D").indexOf('|') > 0);
+			assertEquals(node("D").getDescription(), lines("D").replace("|", " "));
+			node("D").setDescription("Short of breath after a walk of ten minutes, on a cold day in winter, going up a hill");
+			window.getGraphPane().update();
+			assertTrue(lines("D"), lines("D").indexOf('|') > 0 && lines("D").endsWith("\u2026"));
+			assertEquals(node("D").getDescription(), shape("D").getToolTipText());
+		});
+	}
+
+	/** Moving a node moves it by as much as its box, and a size the user chose is the node's. */
+	@Test
+	public void movingAndResizingChangeTheNodeAsBefore() throws Throwable {
+		open("new");
+		later();
+		double[] before = new double[2];
+		EdtTestSupport.runOnEdt(() -> {
+			before[0] = node("E").getPosition().getX();
+			before[1] = node("E").getWidth();
+			UShape box = shape("E");
+			box.setNewSize(box.getX() + 30, box.getY(), box.getWidth(), box.getHeight());
+		});
+		later();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(before[0] + 30, node("E").getPosition().getX(), 0);
+			assertEquals(before[1], node("E").getWidth(), 0);
+			UShape box = shape("E");
+			box.setNewSize(box.getX(), box.getY(), 90, 44);
+		});
+		later();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(90, node("E").getWidth());
+			assertEquals(44, node("E").getHeight());
+			window.getGraphPane().update();
+			assertEquals("the box keeps the size the user chose", 90, shape("E").getWidth());
 		});
 	}
 

@@ -3,6 +3,7 @@ package unbbayes.draw;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -635,6 +636,10 @@ public class UShape extends JComponent implements ActionListener,
 		if (label == null || label.isEmpty()) {
 			return;
 		}
+		if (getCanvas() != null && getCanvas().isNamesPreferred()) {
+			paintName(g, label, kind, b, p.textOn(fill));
+			return;
+		}
 		// The label is fitted exactly (with an ellipsis) to the space right of the badge,
 		// and centred on the node when it clears the badge.
 		g.setFont(getLabelFont());
@@ -648,6 +653,113 @@ public class UShape extends JComponent implements ActionListener,
 		g.drawString(label, x, baseline);
 		// where the in-place editor goes (see createTextBox)
 		rectText = new Rectangle(x, baseline - fm.getAscent(), textWidth, fm.getAscent());
+	}
+
+	/** Paints the name on one line or two (#2985). */
+	private void paintName(Graphics g, String name, NodeStyle.Kind kind, java.awt.geom.Rectangle2D.Double body, Color colour) {
+		g.setFont(getLabelFont());
+		FontMetrics fm = g.getFontMetrics();
+		String[] lines = nameLines(fm, name, kind);
+		int widest = 0;
+		for (String line : lines) {
+			widest = Math.max(widest, fm.stringWidth(line));
+		}
+		int left = kind == NodeStyle.Kind.UTILITY ? (int) Math.round(body.getCenterX() - widest / 2.0)
+				: NodeStyle.labelX(body.x, body.width, widest);
+		int baseline = (int) Math.round(body.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2.0
+				- (lines.length - 1) * fm.getHeight() / 2.0);
+		g.setColor(colour);
+		for (int i = 0; i < lines.length; i++) {
+			g.drawString(lines[i], left + (widest - fm.stringWidth(lines[i])) / 2, baseline + i * fm.getHeight());
+		}
+		// where the in-place editor goes (see createTextBox)
+		rectText = new Rectangle(left, baseline - fm.getAscent(), widest, fm.getAscent());
+	}
+
+	private String[] nameLines(FontMetrics fm, String name, NodeStyle.Kind kind) {
+		java.awt.geom.Rectangle2D.Double body = NodeStyle.body(getWidth(), getHeight());
+		return NameBox.lines(fm, name, NameBox.lineWidth(kind, body.width), NameBox.mostLines(fm, body.height));
+	}
+
+	/** By how much the box is drawn larger than the node, for its name: left, top, width and height; null if it isn't (#2985). */
+	private Rectangle larger;
+
+	/**
+	 * @return the place and size of the node itself. The box on the screen can be larger, see {@link #drawAt(Rectangle)}; only this
+	 *         goes into the node, and so into files
+	 */
+	Rectangle getOwnBounds() {
+		return larger == null ? getBounds() : new Rectangle(getX() + larger.x, getY() + larger.y, getWidth() - larger.width,
+				getHeight() - larger.height);
+	}
+
+	/**
+	 * @param narrow whether to make the box as narrow as the name allows, on two lines
+	 * @return where the box would have to be to show the node's name, around the middle of the node and never smaller than it; the
+	 *         node's own bounds for a shape that isn't a box with a name
+	 */
+	Rectangle getBoundsForName(boolean narrow) {
+		Rectangle own = getOwnBounds();
+		NodeStyle.Kind kind = kindOfNode();
+		String name = getShownName();
+		if (kind == null || UShapeProbabilisticNode.STYPE_BAR.equals(getShapeType()) || name == null || name.isEmpty()) {
+			return own;
+		}
+		FontMetrics fm = getFontMetrics(getLabelFont());
+		java.awt.geom.Rectangle2D.Double body = NodeStyle.body(own.width, own.height);
+		if (NameBox.lines(fm, name, NameBox.lineWidth(kind, body.width), 1)[0].equals(name)) {
+			return own;
+		}
+		Dimension wanted = NameBox.sizeFor(fm, name, kind, narrow);
+		int width = Math.max(own.width, wanted.width);
+		int height = Math.max(own.height, wanted.height);
+		return new Rectangle(Math.max(0, own.x - (width - own.width) / 2), Math.max(0, own.y - (height - own.height) / 2), width,
+				height);
+	}
+
+	private NodeStyle.Kind kindOfNode() {
+		return node instanceof unbbayes.prs.id.UtilityNode ? NodeStyle.Kind.UTILITY
+				: node instanceof unbbayes.prs.id.DecisionNode ? NodeStyle.Kind.DECISION
+						: node instanceof unbbayes.prs.INode ? NodeStyle.Kind.CHANCE : null;
+	}
+
+	/**
+	 * Draws the box here without changing the node: its position and size stay as they are.
+	 *
+	 * @param bounds where to draw it; {@link #getOwnBounds()} for the node's own place and size
+	 */
+	void drawAt(Rectangle bounds) {
+		Rectangle own = getOwnBounds();
+		larger = bounds.equals(own) ? null
+				: new Rectangle(own.x - bounds.x, own.y - bounds.y, bounds.width - own.width, bounds.height - own.height);
+		if (!bounds.equals(getBounds())) {
+			setBounds(bounds);
+			update();
+			if (isSelectedState()) {
+				moveResizeBtn();
+			}
+			sendMessageToFriends(STATE_MOVE);
+		}
+	}
+
+	/** The tooltip has the whole name when the box doesn't. */
+	void updateNameTip() {
+		NodeStyle.Kind kind = kindOfNode();
+		String name = getShownName();
+		boolean whole = kind == null || UShapeProbabilisticNode.STYPE_BAR.equals(getShapeType()) || name == null || name.isEmpty();
+		if (!whole) {
+			String[] lines = nameLines(getFontMetrics(getLabelFont()), name, kind);
+			whole = !lines[lines.length - 1].endsWith("\u2026") || name.endsWith(lines[lines.length - 1]);
+		}
+		setToolTipText(whole ? null : name);
+	}
+
+	/** A name is text, never markup. */
+	@Override
+	public javax.swing.JToolTip createToolTip() {
+		javax.swing.JToolTip tip = super.createToolTip();
+		tip.putClientProperty("html.disable", true);
+		return tip;
 	}
 
 	public Rectangle getTextRect(String str) {
@@ -673,6 +785,7 @@ public class UShape extends JComponent implements ActionListener,
 
 		Rectangle rect = getTextRect(strName);
 
+		keepSize(NodeStyle.widthToFitLabel((int) rect.getWidth()), Node.DEFAULT_SIZE.y);
 		// as wide as the node card needs to draw the whole label (#481)
 		setNewSize(getX(), getY(), NodeStyle.widthToFitLabel((int) rect.getWidth()),
 				Node.DEFAULT_SIZE.y);
@@ -1375,6 +1488,9 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void setNewSize(int x, int y, int w, int h) {
+		if (w != getWidth() || h != getHeight()) {
+			keepSize(w, h);
+		}
 		setBounds(x, y, w, h);
 		setState(UShape.STATE_RESIZED, null);
 		sendMessageToFriends(STATE_MOVE);
@@ -1386,6 +1502,14 @@ public class UShape extends JComponent implements ActionListener,
 
 			shape.update();
 			shape.sendMessageToFriends(STATE_MOVE);
+		}
+	}
+
+	/** The user chose this size: it is the node's own from now on, and the box doesn't grow for the name any more. */
+	private void keepSize(int w, int h) {
+		larger = null;
+		if (node != null && getCanvas() != null) {
+			getCanvas().keepSize(node, w, h);
 		}
 	}
 
@@ -1635,7 +1759,8 @@ public class UShape extends JComponent implements ActionListener,
 			return;
 		}
 		if (node != null) {
-			node.setPosition(getX(), getY());
+			Rectangle own = getOwnBounds();
+			node.setPosition(own.x, own.y);
 		}
 
 		getCanvas().onPositionChanged(this);
@@ -1646,7 +1771,8 @@ public class UShape extends JComponent implements ActionListener,
 			return; // as in componentMoved: a removed shape no longer speaks for the node
 		}
 		if (node != null && isSizeStoredInNode()) {
-			node.setSize(getWidth(), getHeight());
+			Rectangle own = getOwnBounds();
+			node.setSize(own.width, own.height);
 		}
 
 		if (this.getCanvas() != null) {
@@ -1678,9 +1804,10 @@ public class UShape extends JComponent implements ActionListener,
 		if (node == null || getParent() == null) {
 			return;
 		}
-		node.setPosition(getX(), getY());
+		Rectangle own = getOwnBounds();
+		node.setPosition(own.x, own.y);
 		if (isSizeStoredInNode()) {
-			node.setSize(getWidth(), getHeight());
+			node.setSize(own.width, own.height);
 		}
 	}
 

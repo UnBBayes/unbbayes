@@ -35,4 +35,13 @@ public final class NamesPreferenceTestSupport {
 	public static String shownName(UShape shape) {
 		return shape.getShownName();
 	}
+
+	/** @return the lines of the name as they are painted, with | between them */
+	public static String linesOn(UShape shape) {
+		java.awt.geom.Rectangle2D.Double body = NodeStyle.body(shape.getWidth(), shape.getHeight());
+		java.awt.FontMetrics metrics = shape.getFontMetrics(shape.getLabelFont());
+		NodeStyle.Kind kind = shape instanceof UShapeUtilityNode ? NodeStyle.Kind.UTILITY : NodeStyle.Kind.CHANCE;
+		return String.join("|", NameBox.lines(metrics, shape.getShownName(), NameBox.lineWidth(kind, body.width),
+				NameBox.mostLines(metrics, body.height)));
+	}
 }

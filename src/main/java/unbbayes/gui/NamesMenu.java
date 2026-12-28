@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Window;
 import java.util.ResourceBundle;
 
@@ -8,6 +10,7 @@ import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import unbbayes.draw.NamesPreference;
+import unbbayes.draw.UCanvas;
 
 /** <i>View &rsaquo; Names on nodes</i> of the new window (#2985): full or short names, for every network and remembered. */
 final class NamesMenu {
@@ -26,6 +29,7 @@ final class NamesMenu {
 			item.addActionListener(e -> {
 				NamesPreference.setFull(full);
 				for (Window window : Window.getWindows()) {
+					fitBoxes(window);
 					window.repaint();
 				}
 			});
@@ -33,5 +37,15 @@ final class NamesMenu {
 			menu.add(item);
 		}
 		return menu;
+	}
+
+	private static void fitBoxes(Container parent) {
+		for (Component each : parent.getComponents()) {
+			if (each instanceof UCanvas) {
+				((UCanvas) each).fitBoxesToNames();
+			} else if (each instanceof Container) {
+				fitBoxes((Container) each);
+			}
+		}
 	}
 }

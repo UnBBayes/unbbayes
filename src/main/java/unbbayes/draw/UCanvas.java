@@ -698,7 +698,61 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 */
 	public void setNamesPreferred(boolean preferred) {
 		this.namesPreferred = preferred;
+		fitBoxesToNames();
 		repaint();
+	}
+
+	/** The sizes that the user gave to nodes here, which their boxes keep; see {@link #fitBoxesToNames()}. */
+	private final Map<Node, Dimension> sizesOfUser = new java.util.IdentityHashMap<Node, Dimension>();
+
+	void keepSize(Node node, int width, int height) {
+		if (namesPreferred) {
+			sizesOfUser.put(node, new Dimension(width, height));
+		}
+	}
+
+	/**
+	 * Draws the box of each node large enough for its name, on the screen only: the nodes and the files keep their positions and
+	 * sizes (#2985). A node whose larger box would touch another keeps its old size, and so does one whose size the user chose here.
+	 * Does nothing where the names don't follow the user's choice ({@link #setNamesPreferred(boolean)}).
+	 */
+	public void fitBoxesToNames() {
+		if (!namesPreferred) {
+			return;
+		}
+		List<UShape> shapes = new ArrayList<UShape>();
+		List<Rectangle> places = new ArrayList<Rectangle>();
+		for (Component each : getComponents()) {
+			if (each instanceof UShape && ((UShape) each).getNode() != null) {
+				shapes.add((UShape) each);
+				places.add(((UShape) each).getOwnBounds());
+			}
+		}
+		// first a narrow box for each, so that neighbours both get one; then one line for those that still have the room
+		for (boolean narrow : new boolean[] {true, false}) {
+			for (int i = 0; i < shapes.size(); i++) {
+				UShape shape = shapes.get(i);
+				Rectangle own = shape.getOwnBounds();
+				Rectangle wanted = shape.getBoundsForName(narrow);
+				if (!wanted.equals(own) && !own.getSize().equals(sizesOfUser.get(shape.getNode())) && isFree(wanted, places, i)) {
+					places.set(i, wanted);
+				}
+			}
+		}
+		for (int i = 0; i < shapes.size(); i++) {
+			shapes.get(i).drawAt(places.get(i));
+			shapes.get(i).updateNameTip();
+		}
+		repaint();
+	}
+
+	private static boolean isFree(Rectangle wanted, List<Rectangle> places, int except) {
+		for (int i = 0; i < places.size(); i++) {
+			if (i != except && wanted.intersects(places.get(i))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** @return whether the nodes' names follow the user's choice, see {@link #setNamesPreferred(boolean)} */
