@@ -12,7 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        run: [1, 2, 3, 4, 5, 6]
+        bridge: ['no-bridge', 'as-today']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -22,6 +23,7 @@ jobs:
           cache: maven
       - name: Window tests
         run: |
+          if [ ${{ matrix.bridge }} = no-bridge ]; then export NO_AT_BRIDGE=1; fi
           nproc; cat /proc/loadavg
           xvfb-run -a mvn -B test '-Dtest=unbbayes/gui/**' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee maven-output.txt
       - name: Waits over a second
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: log-${{ matrix.run }}
+          name: log-${{ matrix.run }}-${{ matrix.bridge }}
           path: |
             maven-output.txt
             target/surefire-reports/*.txt
