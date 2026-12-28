@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -71,6 +72,13 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 		super.start(pn, nTrials, timeMillis);
 	}
 	
+	/** Cuts the weights to the same length as the table of samples (#4259). */
+	@Override
+	protected void keepDrawnSamples(int drawn) {
+		super.keepDrawnSamples(drawn);
+		setFullStatesSetWeight(Arrays.copyOf(getFullStatesSetWeight(), drawn));
+	}
+
 	@Override
 	/**
 	 * It does the same thing as the MC sampling, but now it calculates P(E|Par(E)) \
@@ -86,7 +94,9 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 		for(int i = 0 ; i < size; i++){
 			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
 			// If it is an evidence node, then we do not need to sample it.
-			if (node.hasEvidence()) {
+			if (node.isNegativeFinding() || node.hasLikelihood()) {
+				sampledStates[i] = sampleWithEvidence(nTrial, getProbabilityMassFunction(i, sampledStates), node);
+			} else if (node.hasEvidence()) {
 				sampledStates[i] = node.getEvidence();
 				// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings)
 				// We are now multiplying the evidence i with all previous evidences (or 1, otherwise).
@@ -97,6 +107,80 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 			}
 			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			row[i] = (byte)sampledStates[i];
+		}
+		weighDependentEvidence(nTrial, sampledStates);
+	}
+
+	/**
+	 * Samples a node whose evidence leaves more than one state open (#4260): "<b>not</b> this state"
+	 * ({@link TreeVariable#isNegativeFinding()}) or uncertain evidence, a number for each state
+	 * ({@link TreeVariable#getLikelihood()}). Each state is drawn in proportion to its probability times its number (0 for the
+	 * excluded state and 1 for the others, if the evidence is "not"), and the weight of the trial is multiplied by the sum of
+	 * these products. If the numbers depend on other nodes, these may come later in the sample: the node is then drawn as if it
+	 * had no evidence, and {@link #weighDependentEvidence(int, int[])} counts the numbers.
+	 * @param pmf the probability of each state given the sampled parents; it isn't changed
+	 * @return the sampled state. If all the products are 0, any state, and the weight is 0
+	 */
+	protected int sampleWithEvidence(int nTrial, double[] pmf, TreeVariable node) {
+		if (dependsOnOthers(node)) {
+			return getState(pmf);
+		}
+		double sum = 0;
+		int last = 0; // stays if there is nothing to draw
+		for (int state = 0; state < pmf.length; state++) {
+			double product = pmf[state] * getStrength(node, state);
+			if (product > 0) {
+				sum += product;
+				last = state;
+			}
+		}
+		probabilityEvidenceGivenParentList[nTrial] *= sum;
+		if (sum > 0) {
+			double left = getRandom().nextDouble() * sum;
+			for (int state = 0; state < last; state++) { // the last one also takes what rounding leaves
+				double product = pmf[state] * getStrength(node, state);
+				if (product > 0) {
+					left -= product;
+					if (left < 0) {
+						return state;
+					}
+				}
+			}
+		}
+		return last;
+	}
+
+	/** @return the number that the evidence of the node gives to the state, see {@link #sampleWithEvidence(int, double[], TreeVariable)} */
+	private static double getStrength(TreeVariable node, int state) {
+		if (node.hasLikelihood()) {
+			return node.getLikelihood()[state];
+		}
+		return state == node.getEvidence() ? 0 : 1;
+	}
+
+	/** @return true if the node has uncertain evidence with other numbers for each state of other nodes */
+	private static boolean dependsOnOthers(TreeVariable node) {
+		return node.hasLikelihood() && node.getLikelihoodParents() != null && !node.getLikelihoodParents().isEmpty();
+	}
+
+	/**
+	 * Multiplies the weight of a trial by the uncertain evidence that depends on other nodes (#4260). Call it when every node of
+	 * the trial has its state. The numbers are in the order of the helper node of the junction tree: first by the states of the
+	 * node, then by those of the first node it depends on, and so on.
+	 * @param sampledStates the state of each node, in sampling order
+	 */
+	protected void weighDependentEvidence(int nTrial, int[] sampledStates) {
+		for (int i = 0; i < sampledStates.length; i++) {
+			TreeVariable node = (TreeVariable) samplingNodeOrderQueue.get(i);
+			if (dependsOnOthers(node)) {
+				int index = sampledStates[i];
+				int step = node.getStatesSize();
+				for (INode other : node.getLikelihoodParents()) {
+					index += step * sampledStates[getQueueIndexByName().get(other.getName())];
+					step *= other.getStatesSize();
+				}
+				probabilityEvidenceGivenParentList[nTrial] *= node.getLikelihood()[index];
+			}
 		}
 	}
 

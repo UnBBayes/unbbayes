@@ -143,7 +143,11 @@ public class ProbabilisticNetwork
 	 * 2. Moralization; 
 	 * 3. Triangulation; 
 	 * 4. Compilation of Junction Tree
+	 * <p>
+	 * For a network with decisions, {@link JunctionTreeAlgorithm#run()} does them. The steps here could give wrong expected
+	 * utilities when there were several decisions (#4148).
 	 * 
+	 * @throws Exception if the network can't be compiled; its message is for the user
 	 * @deprecated use {@link JunctionTreeAlgorithm#run()}
 	 */
 	public void compile() throws Exception {
@@ -153,6 +157,11 @@ public class ProbabilisticNetwork
 		}
 		if (createLog) {
 			logManager.reset();
+		}
+		if (hasDecision()) {
+			verifyConsistency(false); // run() accepts tables that this refuses, such as one that doesn't sum to 1
+			new JunctionTreeAlgorithm(this).run();
+			return;
 		}
 		verifyConsistency();
 		moralize();
@@ -164,6 +173,15 @@ public class ProbabilisticNetwork
 		}
 		
 		compileJT(this.getJunctionTreeBuilder().buildJunctionTree(this));
+	}
+
+	private boolean hasDecision() {
+		for (Node node : nodeList) {
+			if (node.getType() == Node.DECISION_NODE_TYPE) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 

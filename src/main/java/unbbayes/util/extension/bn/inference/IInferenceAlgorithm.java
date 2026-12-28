@@ -50,6 +50,15 @@ public interface IInferenceAlgorithm {
 	}
 	
 	/**
+	 * What the user should know about the last calculation although it has an answer, for example that a sampler stopped at its
+	 * time limit (#4259). The window shows it in the status line until the next calculation.
+	 * @return null if there is nothing to say
+	 */
+	public default StatusNotice getStatusNotice() {
+		return null;
+	}
+	
+	/**
 	 * Obtains the name of this algorithm
 	 * @return : name of this algorithm.
 	 */

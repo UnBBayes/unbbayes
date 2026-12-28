@@ -1113,6 +1113,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"evaluationNoDecisionNodes", "A avalia\u00e7\u00e3o s\u00f3 funciona em redes bayesianas; esta rede tem n\u00f3s de decis\u00e3o ou de utilidade."},
 		// a number in the network (#4031)
 		{"evaluationNumber", "Esta rede n\u00e3o pode ser avaliada, porque {0} \u00e9 um n\u00famero.\nAvaliar s\u00f3 funciona quando todos os n\u00f3s t\u00eam estados."},
+		{"evaluationDependentEvidence", "A evid\u00eancia incerta em {0} depende de outros n\u00f3s, e Avaliar n\u00e3o consegue consider\u00e1-la.\nRemova essa evid\u00eancia e tente de novo."},
 		
 		// non-fatal problems found when opening a file (issue #116)
 		{"loadWarningsTitle", "Aberto com avisos: {0}"},

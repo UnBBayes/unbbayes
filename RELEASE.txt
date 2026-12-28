@@ -1,3 +1,18 @@
+UNBBAYES VERSION 4.54.1
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+BUG LIST
+Number	Request ID	Summary
+1	4148		Java programs only: the older `ProbabilisticNetwork.compile()` could give wrong expected utilities for an influence diagram with several decisions, without a message. It now gives the numbers of `JunctionTreeAlgorithm.run()`. **If your program calls `compile()` for an influence diagram, please calculate again.** The window, the web and the MCP server don't use it for that. It now also accepts decisions without an order where the order makes no difference, as `run()` does.
+2	4259		Likelihood weighting and logic sampling that stop early, at a time limit or by a listener, give only the samples that were drawn. The others used to count as samples with every node in its first state, so the probabilities were wrong without a message.
+3	4260		Evaluate network with likelihood weighting counts a finding "not this state" and uncertain evidence. It used to take them for one observed state, so the matrices belonged to other evidence. Uncertain evidence that depends on other nodes is refused with a message.
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+1	4259		IInferenceAlgorithm.getStatusNotice() (new, with a default): what the status line says about the last calculation, as a StatusNotice. MatrixMonteCarloSampling.getSampledStatesMatrix() has fewer rows than asked for after an early stop, and so have the weights of LikelihoodWeightingSampling; isTimeLimitReached() (new) says whether it was the time.
+2	4260		LikelihoodWeightingSampling draws a node with a finding "not this state" or with uncertain evidence in the new sampleWithEvidence(int, double[], TreeVariable). A subclass with its own simulate(int) should call it for such a node, and weighDependentEvidence(int, int[]) at the end of each trial. FastLWApproximateEvaluation.conditions is deprecated: it holds observed states only, and nothing reads it.
+
 UNBBAYES VERSION 4.54.0
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
