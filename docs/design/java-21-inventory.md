@@ -23,7 +23,7 @@ and call that Java 21 or 25 breaks, or that a later Java will, with the issue th
 |---|---|---|---|---|
 | JaxMe 0.5.1: `sun.misc.BASE64Decoder` and `BASE64Encoder`, removed in Java 9 | core, reading XMLBIF 0.4 to 0.6 | a file with a picture (`mmedia`) stops with `NoClassDefFoundError`; other files load | our own converter on `java.util.Base64`; doesn't need to wait for 5.0 | #3119 |
 | Protégé 4.1's mdock 1.0.0: `com.sun.org.apache.xml.internal.serialize`, closed to other code | PR-OWL 2 plug-in: Protégé saving its window layout (`ViewsPane.saveViews`) | `IllegalAccessError`, seen in the running Protégé | `Add-Exports` for that package in the core jar's manifest (tried as a launch option, it works), or with the OWL stack | #1436 |
-| Spring Boot 2.7.6 | SBN REST server | compiled for 21, it doesn't start: "Unsupported class file major version 65". Compiled for 8 it isn't affected | Spring Boot 2.7.18 (its tests pass on 21) | #3120 |
+| Spring Boot 2.7.6 | SBN REST server | compiled for 21, it doesn't start: "Unsupported class file major version 65". Compiled for 8 it isn't affected | done: Spring Boot 2.7.18; compiled for 21, the server starts and its tests pass on 21 and 25 | #3120 |
 | Private field of `java.io.ObjectOutputStream` | data mining, `DebuggingObjectOutputStream`; nothing uses it | the class can't load (`InaccessibleObjectException`) | remove the class | #3121 |
 
 ### Works on 21 and 25, but has to move

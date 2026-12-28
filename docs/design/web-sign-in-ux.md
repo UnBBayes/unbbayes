@@ -679,13 +679,16 @@ footer is on those pages already.
   with their client op ids (idempotent, ADR §2):
   - **an edit is made only if what it touches still looks as it did before the edit** ([#3376](https://github.com/UnBBayes/unbbayes/issues/3376)). If somebody changed it since, the edit isn't made. Edits whose node or
     state is gone aren't made either. Several kept edits to one node still go through, each compared with the one before.
-    An edit the server already has is neither made again nor listed;
+    An edit the server already has is neither made again nor listed: the editor asks the server for them first, by their ids
+    ([#3809](https://github.com/UnBBayes/unbbayes/issues/3809));
   - if the role is now viewer, or the network is gone, every kept edit is dropped.
 
   When any edit is dropped, a toast reads
-  `{n} changes made while you were signed out couldn't be applied.`, with `[Show]`, which lists them
+  `{n} changes kept in this browser couldn't be made.`, with `[Show]`, which lists them
   as plain lines, with the reason: `Set Rain's table (someone changed it since)` · `Set Rain's table (Rain was deleted)`. The list is cleared when the user closes it.
 - **Kept edits aren't made through a link:** while the network is open without the account, they wait.
+- **Edits are also kept when the page is left** (#3809), and also without an account. Then they are kept for the browser, and made
+  when it opens the network again and may edit it, also after signing in.
 - **As built** (#3075): the first 4401 is followed by one more try, because a network anyone with the link
   may edit opens again without the account; a second 4401 in a row is final. Someone who
   was not signed in reads the guest's strip, also when a network open to anyone was claimed. Kept edits are stored per

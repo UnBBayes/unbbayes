@@ -1,4 +1,5 @@
-// Whether an edit kept while its person was signed out may still be made (issue #3376, docs/design/web-sign-in-ux.md §12).
+// Whether an edit that a page kept may still be made (issue #3376, docs/design/web-sign-in-ux.md §12). The server says which
+// ones it has already (#3809), and this is about the others.
 // It is stored with how everything it touches looked before it and right after it. If something looks like neither when
 // the person is back, somebody else changed it since, and the edit must not replace their work.
 //
@@ -33,7 +34,7 @@ const FOLDERS = 'folders';
 /** Why a kept edit is not made: somebody changed what it touches since, or deleted that node. */
 export type Lost = 'changed' | { gone: string };
 
-/** What to do with a kept edit: make it, leave it since the network has it already, or list it as not made. */
+/** What to do with a kept edit: make it, leave it since the network looks like that already, or list it as not made. */
 export type Verdict = 'make' | 'there' | Lost;
 
 function tableLook(table: NodeTable | null | undefined, isDefault: boolean): Look['table'] {
@@ -148,73 +149,12 @@ function asAfter([was, is]: Touched[string], now: Look): 'yes' | 'maybe' | 'no' 
 
 type KeptEdit = Edit & { touched?: Touched };
 
-/** The last of the edits that touched it. */
-const lastOn = (edits: KeptEdit[], what: string) => edits.slice().reverse().find((e) => e.touched?.[what])?.touched?.[what];
-
 /**
- * The edits in rows: each edit is in the row of the one before it that left something as this one found it. Edits that
- * share nothing are apart, since the server can have one without the other when they come from two tabs.
- */
-function rowsOf(edits: KeptEdit[]): KeptEdit[][] {
-  let rows: KeptEdit[][] = [];
-  for (const edit of edits) {
-    const follows = (row: KeptEdit[]) => Object.entries(edit.touched ?? {}).some(([what, [was]]) => {
-      const left = lastOn(row, what)?.[1];
-      return !!left && same(left.is, was.is) && (!left.table || !was.table || same(left.table.rows, was.table.rows));
-    });
-    const before = rows.filter(follows);
-    // a row that this edit joins to another keeps the order in which the edits were made
-    const joined = [...before.flat(), edit].sort((a, b) => edits.indexOf(a) - edits.indexOf(b));
-    rows = [...rows.filter((row) => !before.includes(row)), joined];
-  }
-  return rows;
-}
-
-/**
- * How many edits of a row the server had when the sign-in ended. It takes them in order, so it has the first few or none:
- * the number that explains how the most things look now. Things that somebody changed since fit no number.
- */
-function alreadyThere(now: NetworkDoc, row: KeptEdit[]): number {
-  const everything = [...new Set(row.flatMap((e) => Object.keys(e.touched ?? {})))];
-  let best = { had: 0, fits: -1, against: 0 };
-  for (let had = 0; had <= row.length; had++) {
-    let fits = 0;
-    let against = 0;
-    for (const what of everything) {
-      const is = look(now, what);
-      const last = lastOn(row.slice(0, had), what);
-      if (last) {
-        const after = asAfter(last, is);
-        fits += after === 'yes' ? 1 : 0;
-        against += after === 'no' ? 1 : 0;
-      } else {
-        const next = row.slice(had).find((e) => e.touched?.[what])!.touched![what];
-        const before = asBefore(next, is, is.table === null);
-        fits += before ? 1 : 0;
-        against += before ? 0 : 1;
-      }
-    }
-    // Where two numbers explain it equally well, the smaller one: the edits between them cancel out or don't show, and
-    // making them again ends where the person left off either way.
-    if (fits > best.fits || (fits === best.fits && against < best.against)) {
-      best = { had, fits, against };
-    }
-  }
-  return best.had;
-}
-
-/**
- * What to do with each kept edit, in the order they were made. Those the server had stay there. Each of the others is
- * compared with the network after the ones before it, so a row of edits to one node goes through. An edit stored without
- * what it touches is not made, since nobody can tell.
+ * What to do with each kept edit that the server does not have, in the order they were made. Each is compared with the
+ * network after the ones before it, so a row of edits to one node goes through. An edit stored without what it touches is
+ * not made, since nobody can tell.
  */
 export function judge(now: NetworkDoc, edits: KeptEdit[]): Verdict[] {
-  /** For an edit the server had: the ones it had of the same row, from this edit on. */
-  const had = new Map<KeptEdit, KeptEdit[]>();
-  for (const row of rowsOf(edits)) {
-    const there = row.slice(0, alreadyThere(now, row));
-    there.forEach((edit, i) => had.set(edit, there.slice(i)));
-  }
   let doc = now;
   const lost = (touched: Touched): Lost => {
     // a node that only an edit of the person's own made was not deleted by anybody
@@ -227,10 +167,6 @@ export function judge(now: NetworkDoc, edits: KeptEdit[]): Verdict[] {
       return 'changed';
     }
     const parts = Object.entries(edit.touched);
-    const later = had.get(edit);
-    if (later) {
-      return parts.every(([what]) => asAfter(lastOn(later, what)!, look(now, what)) !== 'no') ? 'there' : lost(edit.touched);
-    }
     const after = parts.map(([what, looks]) => asAfter(looks, look(doc, what)));
     if (!after.includes('no') && (after.includes('yes') || after.length === 0)) {
       return 'there';
