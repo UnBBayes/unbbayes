@@ -105,7 +105,7 @@ final class Lpd2Parts {
 		row = distributions.isEmpty() ? "" : distributions.get(0).maker.make("", 0, 0).text;
 		if (!model.parents.isEmpty() && !row.isEmpty()) { // else there is nothing to ask about, or no answer to write
 			conditions.add(new Part("case", "insertCaseHint", (script, start, end) -> newCase(script, start)));
-			conditions.add(new Part("->", "insertArmHint", (script, start, end) -> line("", " -> " + row + ";", script, start, end)));
+			conditions.add(new Part("\u2026 -> \u2026", "insertArmHint", (script, start, end) -> line("", " -> " + row + ";", script, start, end)));
 		}
 		if (!open.isEmpty()) { // else a parent is written without a set
 			conditions.add(set(Aggregate.ANY, "insertAnyHint"));
@@ -149,9 +149,14 @@ final class Lpd2Parts {
 		all.put("normal", normal);
 		all.put("truncate", "truncate(" + normal + ", " + (below ? "-inf" : from) + ", " + (above ? "inf" : to) + ")");
 		all.put("bins", "bins { " + from + ".." + to + ": 1 }");
+		Map<String, String> hints = new LinkedHashMap<String, String>();
+		hints.put("uniform", "insertUniformHint");
+		hints.put("normal", "insertNormalHint");
+		hints.put("truncate", "insertTruncateHint");
+		hints.put("bins", "insertBinsHint");
 		for (Map.Entry<String, String> each : all.entrySet()) {
 			if (Lpd2Checker.check(Lpd2Parser.MARKER + " " + each.getValue(), node).getErrors().isEmpty()) {
-				distributions.add(new Part(each.getKey(), null, (script, start, end) -> ScriptParts.name(each.getValue(), script, start, end)));
+				distributions.add(new Part(each.getKey(), hints.get(each.getKey()), (script, start, end) -> ScriptParts.name(each.getValue(), script, start, end)));
 			}
 		}
 	}

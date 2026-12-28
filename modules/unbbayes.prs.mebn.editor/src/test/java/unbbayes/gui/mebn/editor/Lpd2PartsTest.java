@@ -72,6 +72,7 @@ public class Lpd2PartsTest {
 		String row = put(parts.getDistributions().get(0), "|", "");
 		String cases = "lpd2 case {\n  | -> " + row + ";\n  else -> " + row + "\n}", value = "lpd2 let n = |; " + row;
 		for (Lpd2Parts.Part part : parts.getDistributions()) {
+			assertFalse(part.label + " says what it does", words.get(part.hint).isEmpty());
 			passes(node, put(part, "lpd2\n|", ""));
 			passes(node, put(part, "lpd2|", ""));
 			tried.add(part.label);
@@ -86,7 +87,7 @@ public class Lpd2PartsTest {
 				passes(node, put(part, "lpd2\n|", "true"));
 				passes(node, put(part, cases.replace("| -> " + row, "true -> |"), "true"));
 				break;
-			case "->":
+			case "\u2026 -> \u2026":
 				passes(node, put(part, "lpd2 case {\n  |\n  else -> " + row + "\n}", "true"));
 				passes(node, put(part, "lpd2 case {|\n  else -> " + row + "\n}", "true"));
 				passes(node, put(part, "lpd2 case {\n  true -> " + row + ";|\n  else -> " + row + "\n}", "true"));
@@ -150,7 +151,7 @@ public class Lpd2PartsTest {
 		}
 		assertTrue(nodes > 15);
 		Set<String> all = new LinkedHashSet<>(Lpd2Checker.getFunctions());
-		all.addAll(Arrays.asList("{ \u2026 }", "case", "->", "any", "all", "count", "let", "sum", "mean", "parent_count", "uniform", "normal",
+		all.addAll(Arrays.asList("{ \u2026 }", "case", "\u2026 -> \u2026", "any", "all", "count", "let", "sum", "mean", "parent_count", "uniform", "normal",
 				"truncate", "bins"));
 		assertEquals("each was tried, and no other is offered", all, new LinkedHashSet<>(sorted(tried, all)));
 	}
