@@ -85,7 +85,7 @@ final class NetworkOptions {
 	private final List<Algorithm> algorithms = new ArrayList<Algorithm>();
 	private final NetworkController controller;
 	/** What the window had when its options were opened first: today's <i>Reset</i> goes back there too. */
-	final boolean defaultLog, defaultGrouped, defaultFirstColumn, defaultPaged, defaultDescriptions;
+	final boolean defaultLog, defaultGrouped, defaultFirstColumn, defaultPaged;
 	private PercentText percent = new PercentText();
 	private int decimals = 1;
 
@@ -95,15 +95,10 @@ final class NetworkOptions {
 		defaultGrouped = controller.getSENController().isToGroupCPTHeaders();
 		defaultFirstColumn = controller.getScreen().getNetWindowEdition().isUseFloatingColumn();
 		defaultPaged = isPaged();
-		defaultDescriptions = isWithDescriptions();
 	}
 
 	boolean isPaged() {
 		return controller.getSENController().getGUIPotentialTableFactory() instanceof IPagedGUIPotentialTableFactory;
-	}
-
-	boolean isWithDescriptions() {
-		return controller.getScreen().getGraphPane().getLabelUpdaterChain().contains(GraphPane.UPDATE_LABEL_WITH_DESCRIPTION);
 	}
 
 	int getDecimals() {

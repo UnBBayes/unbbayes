@@ -540,7 +540,7 @@ waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *T
 | Compile | **See beliefs**, or a click on **Beliefs** |
 | Right-click on the canvas: *View Name*, *View Description* | *View › Names on nodes*: *Short names*, *Full names*, for every network |
 | Evaluate | **More › Test its accuracy…**, with today's window |
-| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
+| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*; the paged tables, the grouped headers and the fixed first column under *Tables*; full names on the nodes, for all networks, under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
 | Hierarchy | **More › Groups of nodes…**, with today's window |
 | Search (⌘F) | The *Filter nodes* field. ⌘F puts the cursor there |
 | Filter (⌘L) | **More › Show only some nodes…**, with today's filter (5.1: also *Show only its neighbours* on a node) |

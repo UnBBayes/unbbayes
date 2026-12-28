@@ -26,6 +26,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JMenu;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import javax.swing.LookAndFeel;
@@ -43,6 +44,8 @@ import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.draw.NamesPreference;
+import unbbayes.draw.NamesPreferenceTestSupport;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -208,6 +211,7 @@ public class OptionsDialogTest {
 	@Before
 	public void needsADisplay() throws Throwable {
 		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+		NamesPreferenceTestSupport.useScratchNode();
 		EdtTestSupport.runOnEdt(() -> look = UIManager.getLookAndFeel());
 	}
 
@@ -227,6 +231,7 @@ public class OptionsDialogTest {
 			}
 		});
 		EdtTestSupport.settle();
+		NamesPreferenceTestSupport.restore();
 		if (style == null) {
 			System.clearProperty(WindowStyle.PROPERTY);
 		} else {
@@ -424,7 +429,7 @@ public class OptionsDialogTest {
 			for (boolean accepted : new boolean[] {false, true}) {
 				IInferenceAlgorithm algorithm = controller.getInferenceAlgorithm();
 				OptionsDialog dialog = dialog();
-				for (String name : new String[] {"grouped", "firstColumn", "descriptions", "log"}) {
+				for (String name : new String[] {"grouped", "firstColumn", "fullNames", "log"}) {
 					button(dialog, name).doClick(0);
 				}
 				algorithm(dialog, "Sampling").doClick(0);
@@ -433,7 +438,7 @@ public class OptionsDialogTest {
 
 				assertEquals(!accepted, controller.getSENController().isToGroupCPTHeaders());
 				assertEquals(accepted, window.getNetWindowEdition().isUseFloatingColumn());
-				assertEquals(accepted, options.isWithDescriptions());
+				assertEquals("full names at first", !accepted, NamesPreference.isFull());
 				assertEquals(accepted, controller.getSingleEntityNetwork().isCreateLog());
 				if (accepted) {
 					assertEquals(77, ((Sampling) controller.getInferenceAlgorithm()).samples);
@@ -459,12 +464,45 @@ public class OptionsDialogTest {
 			button(third, "ok").doClick(0);
 			assertEquals(JunctionTreeAlgorithm.class, controller.getInferenceAlgorithm().getClass());
 			assertTrue(controller.getSENController().isToGroupCPTHeaders());
-			assertFalse(options.isWithDescriptions());
+			assertTrue(NamesPreference.isFull());
 			OptionsDialog last = dialog();
 			algorithm(last, "Sampling").doClick(0);
 			assertEquals("1000", text(last, "samples").getText());
 			button(last, "cancel").doClick(0);
 		});
+	}
+
+	/** The nodes show it with OK, and the menu, built before, has it too. */
+	@Test
+	public void fullNamesAreTheSameChoiceAsInTheMenu() throws Throwable {
+		open(new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			frame.add(window.getContentPane()); // the choice reaches the canvases of all windows
+			JMenu menu = NamesMenu.create(words);
+			OptionsDialog dialog = dialog();
+			AbstractButton box = button(dialog, "fullNames");
+			assertTrue(box.isSelected());
+			String line = box.getAccessibleContext().getAccessibleDescription();
+			assertTrue(line, line.endsWith(words.getString("viewMenu") + " \u203a " + words.getString("namesOnNodes") + "."));
+			String full = window.getSingleEntityNetwork().getNode("X").getDescription();
+			assertEquals(full, shown("X"));
+			box.doClick(0);
+			assertEquals("nothing changes before OK", full, shown("X"));
+			button(dialog, "ok").doClick(0);
+			assertEquals("X", shown("X"));
+			assertFalse(window.hasUnsavedChanges());
+			menu.setSelected(true); // opens it
+			assertTrue(menu.getItem(1).isSelected());
+			menu.setSelected(false);
+			menu.getItem(0).doClick(0);
+			OptionsDialog again = dialog();
+			assertTrue(button(again, "fullNames").isSelected());
+			button(again, "cancel").doClick(0);
+		});
+	}
+
+	private String shown(String name) {
+		return NamesPreferenceTestSupport.shownName(window.getGraphPane().getNodeUShape(window.getSingleEntityNetwork().getNode(name)));
 	}
 
 	@Test

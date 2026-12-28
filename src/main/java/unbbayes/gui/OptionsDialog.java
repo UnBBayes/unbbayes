@@ -18,16 +18,17 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.text.MessageFormat;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
 
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -52,6 +53,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NamesPreference;
 import unbbayes.gui.NetworkOptions.Algorithm;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
@@ -88,7 +90,7 @@ final class OptionsDialog extends JDialog {
 	/** Why the settings of the algorithm can't be used. */
 	private final JTextArea settingsProblem = message("settingsProblem");
 	private final JTextArea decimalsProblem = message("decimalsProblem");
-	private final JCheckBox grouped, firstColumn, paged, descriptions, log;
+	private final JCheckBox grouped, firstColumn, paged, fullNames, log;
 	private final JTextField decimals = new JTextField(3);
 	private final JButton ok;
 
@@ -128,13 +130,13 @@ final class OptionsDialog extends JDialog {
 		firstColumn = check("firstColumn", "optionsFirstColumn", window.getNetWindowEdition().isUseFloatingColumn());
 		paged = check("paged", "optionsPaged", options.isPaged());
 		paged.addItemListener(e -> followPaged());
-		descriptions = check("descriptions", "optionsDescriptions", options.isWithDescriptions());
+		fullNames = check("fullNames", "optionsFullNames", NamesPreference.isFull());
 		log = check("log", "optionsCreateLog", controller.getSingleEntityNetwork().isCreateLog());
 
 		current = findAlgorithms();
 		addPage("optionsCalculation", calculationPage());
 		addPage("optionsTables", page("optionsHowTablesLook", grouped, firstColumn, paged));
-		addPage("optionsNames", page("optionsHowNamesLook", descriptions, decimalsRow(), decimalsProblem));
+		addPage("optionsNames", page("optionsHowNamesLook", namesRow(), decimalsRow(), decimalsProblem));
 		addPage("optionsLog", page("optionsWhatToLog", log));
 
 		ok = button("ok", "optionsOk", this::accept);
@@ -292,6 +294,17 @@ final class OptionsDialog extends JDialog {
 		}
 	}
 
+	/** The box, and below it that it isn't only for this network, unlike the others. */
+	private JComponent namesRow() {
+		String line = MessageFormat.format(words.getString("optionsFullNamesLine"), words.getString("viewMenu"),
+				words.getString("namesOnNodes"));
+		fullNames.getAccessibleContext().setAccessibleDescription(line);
+		JPanel row = new JPanel(new BorderLayout(0, UIScale.scale(1)));
+		row.add(fullNames, BorderLayout.NORTH);
+		row.add(lineBelow(line, fullNames, UIManager.getIcon("CheckBox.icon")), BorderLayout.CENTER);
+		return row;
+	}
+
 	private JComponent decimalsRow() {
 		decimals.setName("decimals");
 		decimals.setText(String.valueOf(options.getDecimals()));
@@ -366,7 +379,7 @@ final class OptionsDialog extends JDialog {
 		grouped.setSelected(options.defaultGrouped);
 		firstColumn.setSelected(options.defaultFirstColumn);
 		paged.setSelected(options.defaultPaged);
-		descriptions.setSelected(options.defaultDescriptions);
+		fullNames.setSelected(true); // as before anybody chooses
 		log.setSelected(options.defaultLog);
 		decimals.setText("1");
 		check();
@@ -408,10 +421,8 @@ final class OptionsDialog extends JDialog {
 			controller.getSENController().setGUIPotentialTableFactory(
 					paged.isSelected() ? new PagedGUIPotentialTableFactoryImpl() : new GUIPotentialTableFactoryImpl());
 		}
-		if (descriptions.isSelected() != options.isWithDescriptions()) {
-			window.getGraphPane().setLabelUpdaterChain(Collections.singletonList(descriptions.isSelected()
-					? GraphPane.UPDATE_LABEL_WITH_DESCRIPTION : GraphPane.UPDATE_LABEL_WITH_NAME));
-			window.getGraphPane().update();
+		if (fullNames.isSelected() != NamesPreference.isFull()) {
+			NamesMenu.choose(fullNames.isSelected());
 		}
 		window.setDecimals(readDecimals());
 		close();
@@ -476,6 +487,19 @@ final class OptionsDialog extends JDialog {
 
 	private static javax.swing.border.Border space(int top, int left, int bottom, int right) {
 		return BorderFactory.createEmptyBorder(UIScale.scale(top), UIScale.scale(left), UIScale.scale(bottom), UIScale.scale(right));
+	}
+
+	/** @return a small grey line that starts below the button's text */
+	private static JLabel lineBelow(String line, AbstractButton button, Icon icon) {
+		JLabel below = new JLabel(line);
+		below.putClientProperty("html.disable", Boolean.TRUE);
+		below.setFont(PartButton.font(Font.PLAIN, 12));
+		below.setForeground(CanvasPalette.current().mutedText());
+		below.setToolTipText(line.startsWith("<") ? null : line); // whole, if it is cut
+		below.setMinimumSize(new Dimension(0, below.getPreferredSize().height));
+		int indent = button.getInsets().left + icon.getIconWidth() + button.getIconTextGap();
+		below.setBorder(BorderFactory.createEmptyBorder(0, indent, 0, 0));
+		return below;
 	}
 
 	private static JPanel column() {
@@ -550,14 +574,7 @@ final class OptionsDialog extends JDialog {
 			choice.addItemListener(e -> repaint());
 			add(choice, BorderLayout.NORTH);
 			if (line != null) {
-				JLabel below = new JLabel(line);
-				below.putClientProperty("html.disable", Boolean.TRUE);
-				below.setFont(PartButton.font(Font.PLAIN, 12));
-				below.setForeground(CanvasPalette.current().mutedText());
-				below.setToolTipText(line.startsWith("<") ? null : line); // whole, if it is cut
-				below.setMinimumSize(new Dimension(0, below.getPreferredSize().height));
-				int indent = choice.getInsets().left + UIManager.getIcon("RadioButton.icon").getIconWidth() + choice.getIconTextGap();
-				below.setBorder(BorderFactory.createEmptyBorder(0, indent, 0, 0));
+				JLabel below = lineBelow(line, choice, UIManager.getIcon("RadioButton.icon"));
 				add(below, BorderLayout.CENTER);
 				choice.getAccessibleContext().setAccessibleDescription(line);
 				below.addMouseListener(chooses());
