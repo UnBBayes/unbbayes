@@ -18,7 +18,7 @@ import catalogue_bnma as bnma  # noqa: E402
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 #: The commit of our repository from which the desktop downloads the converted copies of the BNMA models (#4141). It is
 #: fixed, so a version of UnBBayes that is out keeps finding the bytes of its pin when a copy changes on main.
-COPIES_COMMIT = "d6ed61e7d6e3c49684da6bde154fed3189e47d5e"
+COPIES_COMMIT = "3f18ede48951241aafaaf42836571282799514e0"
 COPIES_URL = "https://raw.githubusercontent.com/UnBBayes/unbbayes/%s/examples/gallery/bnma/" % COPIES_COMMIT
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "main", "resources",
