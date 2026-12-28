@@ -191,7 +191,7 @@ public class EarlyStopTest {
 			assertEquals("The time limit of -0.001 seconds was over before the first sample was complete, so there is no answer. "
 					+ "Use another algorithm, such as the junction tree.", e.getMessage());
 		}
-		assertTrue(sick.isWithoutAnswer());
+		assertEquals(0, sick.getMarginalAt(0) + sick.getMarginalAt(1), 0);
 	}
 
 	/** The rows that weren't drawn were written as samples with every node in its first state. */

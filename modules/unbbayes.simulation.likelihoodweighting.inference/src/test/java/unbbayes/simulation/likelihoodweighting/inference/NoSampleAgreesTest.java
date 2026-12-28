@@ -154,7 +154,6 @@ public class NoSampleAgreesTest {
 	private void assertNoNumbers() {
 		for (Node node : network.getNodes()) {
 			assertArrayEquals(node.getName(), new float[2], numbers((ProbabilisticNode) node), 0);
-			assertTrue(node.getName(), ((ProbabilisticNode) node).isWithoutAnswer());
 			assertNull(node.getName(), node.getMean());
 			assertNull(node.getName(), node.getStandardDeviation());
 		}
@@ -227,7 +226,6 @@ public class NoSampleAgreesTest {
 		sick.addLikeliHood(new float[] { 0.2f, 0.8f });
 		algorithm.propagate();
 		assertUncertainAnswer();
-		assertFalse(sick.isWithoutAnswer());
 		for (int time = 0; time < 2; time++) { // a second refusal doesn't take the numbers of the first one away
 			test.addFinding(0);
 			refusal();

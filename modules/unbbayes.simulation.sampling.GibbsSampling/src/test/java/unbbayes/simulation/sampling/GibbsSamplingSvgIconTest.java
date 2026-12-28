@@ -65,7 +65,7 @@ public class GibbsSamplingSvgIconTest {
 	@Test
 	public void requiresACoreThatDrawsSvgIcons() throws Exception {
 		String xml = read(new File(PLUGIN_DIR, "plugin.xml"));
-		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.54.1\" match=\"greater-or-equal\"/>"));
 	}
 
 	private static String read(File file) throws Exception {
