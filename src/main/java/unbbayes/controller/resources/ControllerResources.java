@@ -100,6 +100,7 @@ public class ControllerResources extends ListResourceBundle {
 		{"evidenceTakenBackTitle","Uncertain evidence taken back"},
 		{"newProbabilitiesTakenBack","The new probabilities for {0} were taken back, because the algorithm chosen now reads such numbers as likelihoods. The other evidence stays. To use uncertain evidence again, enter likelihoods."},
 		{"likelihoodsTakenBack","The likelihoods for {0} were taken back, because the algorithm chosen now reads such numbers as new probabilities. The other evidence stays. To use uncertain evidence again, enter new probabilities."},
+		{"uncertainBesideStateTakenBack","The uncertain evidence for {0} was taken back, because the algorithm chosen now cannot use it together with a state of the same node. The states and the other evidence stay."},
 		{"fileEvidenceTitle","Evidence of the file"},
 		{"fileEvidenceEntered","{0,choice,1#1 finding|1<{0} findings} of the file entered."},
 		{"fileEvidenceGone","The evidence of the file for {1} was not entered, because {0,choice,1#this node was|1<these nodes were} deleted or got other states after the file was opened."},
