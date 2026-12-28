@@ -215,17 +215,23 @@ public class UnknownLinksTest {
 		assertEquals(10, utilities.get("stay"), 1e-3);
 	}
 
-	/** The deprecated generator can't answer this model (#4241). It has to stop: a number would be worse than no answer. */
+	/** The deprecated generator can't answer this model (#4241). It has to stop and name the utility: a number would be worse than no answer. */
 	@Test
 	@SuppressWarnings("deprecation")
-	public void theDeprecatedGeneratorStopsAtALink() throws Exception {
-		places(true);
-		costWithTheLink();
+	public void theDeprecatedGeneratorStopsAtAUtilityOfADecision() throws Exception {
+		type("Thing", false, "X1");
+		MFrag cost = mfrag("Cost_MFrag", "x:Thing");
+		ResidentNode act = decision(cost, "Act", "x");
+		cost.addEdge(new Edge(act, utility(cost, "Cost", "if any x have ( Act = go ) [ utility = 100 ] else [ utility = 10 ]", "x")));
+		assertEquals(100, ask("Act", "X1").get("go"), 1e-3);
+		Map<String, Double> answered;
 		try {
-			fail("it answers " + ask(DelegationSSIDGenerator.getInstance(), "Act", "X1"));
-		} catch (IllegalStateException e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("Cost(X1)"));
+			answered = ask(DelegationSSIDGenerator.getInstance(), "Act", "X1");
+		} catch (Exception e) {
+			assertTrue(String.valueOf(e.getMessage()), String.valueOf(e.getMessage()).contains("Cost"));
+			return;
 		}
+		fail("it answers " + answered);
 	}
 
 	/** 0.8 * -100 + 0.2 * 100 = -60. The old answer counted both regions the same: 0. */

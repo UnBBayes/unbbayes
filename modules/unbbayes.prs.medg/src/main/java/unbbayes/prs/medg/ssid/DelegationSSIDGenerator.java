@@ -60,8 +60,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * when these were originated from {@link MultiEntityDecisionNode} or
  * {@link MultiEntityUtilityNode}.
  * @author Shou Matsumoto
- * @deprecated use {@link SSIDGenerator}. This class stops with an error if a utility node has a condition with a link, such as
- * {@code r = At(x)}, also when the link is known (#4241).
+ * @deprecated use {@link SSIDGenerator}. This class stops with an error if a utility node depends on a decision (#4241).
  */
 @Deprecated
 public class DelegationSSIDGenerator implements IMediatorAwareSSBNGenerator, ISSBNGenerator {
