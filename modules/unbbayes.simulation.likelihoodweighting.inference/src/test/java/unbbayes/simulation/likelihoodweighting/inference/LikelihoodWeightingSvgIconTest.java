@@ -60,12 +60,12 @@ public class LikelihoodWeightingSvgIconTest {
 
 	/**
 	 * Core 4.38.64 is the first whose UnBBayesFrame draws an .svg Module icon; an older core
-	 * would show the menu item with no icon, so plugin.xml asks for it.
+	 * would show the menu item with no icon. plugin.xml asks for 4.52.0, for the "not this state" findings (#4153).
 	 */
 	@Test
 	public void requiresACoreThatDrawsSvgIcons() throws Exception {
 		String xml = read(new File(PLUGIN_DIR, "plugin.xml"));
-		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.52.0\" match=\"greater-or-equal\"/>"));
 	}
 
 	private static String read(File file) throws Exception {
