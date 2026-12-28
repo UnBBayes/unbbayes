@@ -207,19 +207,11 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm imp
 	 * @param node
 	 */
 	protected void updateMarginal(Node node) {
-		float[] marginal = new float[node.getStatesSize()];
-		
 		ILikelihoodWeightingSampling lwSampling = getLikelihoodWeightingSampler();
 		byte[][] sampledMatrix = lwSampling.getSampledStatesMatrix();
 		float[] probEvdGivenPar = lwSampling.getFullStatesSetWeight();
 		int nodeIndex = lwSampling.getSamplingNodeOrderQueue().indexOf(node);
-		int state;
-		for (int i = 0; i < sampledMatrix.length; i++) {
-			// Get the corresponding state for this trial.
-			state = sampledMatrix[i][nodeIndex];
-			// Add this trial associated probability for its corresponding state. 
-			marginal[state] += probEvdGivenPar[i];
-		}
+		float[] marginal = SampleWeights.addUp(sampledMatrix, nodeIndex, probEvdGivenPar, node.getStatesSize());
 		
 		normalize(marginal);
 		
