@@ -22,6 +22,11 @@
   },
   "goodToKnow": [
     {
+      "en": "Keep all nodes checked in the options: with some of them unchecked, the states can be wrong without a message.",
+      "pt": "Deixe todos os nós marcados nas opções: com alguns desmarcados, os estados podem estar errados sem nenhum aviso.",
+      "upTo": "2.0.6"
+    },
+    {
       "en": "When you save a network, UnBBayes may ask for one of two formats: keep NET, unless the network has value trees.",
       "pt": "Ao salvar uma rede, o UnBBayes pode pedir que você escolha entre dois formatos: fique com NET, a não ser que a rede tenha árvores de valores."
     }

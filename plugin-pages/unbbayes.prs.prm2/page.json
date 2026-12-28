@@ -21,9 +21,16 @@
     ]
   },
   "experimental": {
-    "en": "Small examples work, with a link that is known. Larger databases and uncertain links haven't been checked.",
-    "pt": "Exemplos pequenos funcionam, com uma ligação conhecida. Bancos de dados maiores e ligações incertas não foram verificados."
+    "en": "Small examples work, with one dependency and a link that is known. Two dependencies on the same column mostly end in an error. Larger databases and uncertain links haven't been checked.",
+    "pt": "Exemplos pequenos funcionam, com uma dependência e uma ligação conhecida. Duas dependências na mesma coluna quase sempre terminam em erro. Bancos de dados maiores e ligações incertas não foram verificados."
   },
+  "goodToKnow": [
+    {
+      "en": "For a row without related rows, such as a person whose parents aren't in the table, the answer can be wrong without a message.",
+      "pt": "Para uma linha sem linhas relacionadas, como uma pessoa cujos pais não estão na tabela, a resposta pode estar errada sem nenhum aviso.",
+      "upTo": "0.3.1"
+    }
+  ],
   "where": {
     "item": {
       "en": "PRM - RU",
