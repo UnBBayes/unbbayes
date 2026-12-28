@@ -39,7 +39,7 @@ After each step it compares the probabilities of all nodes.
 | Logic sampling, likelihood weighting | 5 standard errors | 0.72 and 1.34 |
 | Gibbs sampling, second-order samplers, *Evaluate network* | 7.35 standard errors | 0.79 and 1.57 |
 
-- **For the first two samplers**, the standard error comes from the sum over all combinations and the weights of the samples. The limit has a small addition for the largest weight.
+- **For the first two samplers**, the standard error comes from the sum over all combinations and the weights of the samples. The limit has a small addition for the largest weight. So the "largest" number of errors can be above 5 in a round that is "ok".
 - **For the others**, it comes from 20 runs with different seeds. Only 20 runs give a rougher error, so the limits are wider.
 - **The average** finds a sampler that is always a little off. Each network gives one number for it, from its last check. It is only judged from 200 networks on.
 

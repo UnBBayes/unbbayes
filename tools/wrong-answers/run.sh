@@ -2,7 +2,7 @@
 # Builds and runs the search for wrong answers (see README.md). Installs nothing, opens no window.
 # Usage: tools/wrong-answers/run.sh [--jars core.jar:plugin.jar:...] [options of WrongAnswers]
 #   --jars   tests these jars or class folders, for example of a release candidate, in place of this checkout.
-#            They need the core and the three sampler plug-ins.
+#            They need the core and the plug-ins of MODULES below.
 # MVN names another Maven command, JAVA_HOME another Java.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -14,7 +14,8 @@ MODULES="unbbayes.simulation.montecarlo.sampling unbbayes.simulation.likelihoodw
 
 JARS=""
 if [ "$1" = "--jars" ]; then
-  [ $# -ge 2 ] || { echo "--jars needs a value" >&2; exit 2; }
+  # also for an empty value: a script that passes an unset variable would test the checkout without noticing
+  [ $# -ge 2 ] && [ -n "$2" ] || { echo "--jars needs a value" >&2; exit 2; }
   JARS="$2"
   shift 2
   (IFS=:; for each in $JARS; do [ -e "$each" ] || { echo "--jars: there is no $each" >&2; exit 2; }; done)
