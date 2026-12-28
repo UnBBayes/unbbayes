@@ -15,12 +15,17 @@ final class Zips {
 	private Zips() {
 	}
 
-	/** @param namesAndTexts a name, then what is in the file; a folder ends with a slash and has any text */
+	/**
+	 * @param namesAndTexts a name, then what is in the file; a folder ends with a slash and has any text
+	 * @return the same bytes each time
+	 */
 	static byte[] zip(String... namesAndTexts) throws IOException {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
 			for (int i = 0; i < namesAndTexts.length; i += 2) {
-				zip.putNextEntry(new ZipEntry(namesAndTexts[i]));
+				ZipEntry entry = new ZipEntry(namesAndTexts[i]);
+				entry.setTime(1000000000000L); // always the same bytes, and so the same SHA-256, also when a second passes between two calls
+				zip.putNextEntry(entry);
 				if (!namesAndTexts[i].endsWith("/")) {
 					zip.write(namesAndTexts[i + 1].getBytes(StandardCharsets.UTF_8));
 				}
