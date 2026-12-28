@@ -115,6 +115,17 @@ final class EnteredEvidence {
 				: Collections.<INode>emptySet();
 	}
 
+	/** @return this evidence for the nodes of a copy of its network, by name (#2991). The copy has the same states in the same order */
+	EnteredEvidence forCopy(SingleEntityNetwork copy) {
+		Map<ProbabilisticNode, NumericFinding> numbersThere = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+		numbers.forEach((node, finding) -> numbersThere.put((ProbabilisticNode) copy.getNode(node.getName()), finding));
+		EnteredEvidence there = new EnteredEvidence(numbersThere, extractor);
+		states.forEach((node, each) -> there.states.put((TreeVariable) copy.getNode(node.getName()), each));
+		uncertain.forEach((node, each) -> there.uncertain.put((TreeVariable) copy.getNode(node.getName()), new Uncertain(each.numbers,
+				each.conditions.stream().map(condition -> copy.getNode(condition.getName())).collect(Collectors.toList()))));
+		return there;
+	}
+
 	/** @return the nodes with uncertain evidence */
 	List<Node> getUncertain() {
 		return new ArrayList<Node>(uncertain.keySet());

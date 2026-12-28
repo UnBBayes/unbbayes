@@ -726,6 +726,22 @@ public class SENController {
 	 * If its findings are impossible together, none is entered. A message says what wasn't entered.
 	 */
 	public void enterFileEvidence() {
+		if (copiedEvidence != null) {
+			EnteredEvidence copied = copiedEvidence;
+			copiedEvidence = null;
+			if (getInferenceAlgorithm().propagationChangesNetwork()) { // it waits for Propagate, as in compileWith
+				copied.enterIntoNodes(getInferenceAlgorithm());
+				answer.observe(copied.getNumbers());
+				showFindings(false);
+				screen.getEvidenceTree().updateTree(false);
+				return;
+			}
+			propagate(() -> {
+				copied.enterIntoNodes(getInferenceAlgorithm());
+				answer.observe(copied.getNumbers());
+			});
+			return;
+		}
 		FileEvidence evidence = fileEvidence;
 		fileEvidence = FileEvidence.none();
 		if (evidence.isEmpty()) {
@@ -763,6 +779,53 @@ public class SENController {
 			problems.replaceAll(SENController::broken);
 			SwingUtilities.invokeLater(() -> getErrorReporter().showError(resource.getString("fileEvidenceTitle"),
 					String.join("\n\n", problems))); // later, so that the compiled network shows behind it
+		}
+	}
+
+	/** The evidence of the window that this one is a copy of, until this network is compiled for the first time (#2991). */
+	private EnteredEvidence copiedEvidence;
+
+	/**
+	 * Gives the window of a copy of this network the same evidence (#2991): what is entered here, or what the file has as long as
+	 * this network wasn't compiled. The copy enters it when it shows its compiled network. It also gets an algorithm of the same
+	 * kind, so that the two answers can be compared. If that can't be made, the copy keeps its own, and uncertain evidence stays
+	 * out where its numbers would mean something else.
+	 * @param copy the controller of the copy, whose nodes have the same names and states
+	 */
+	public void copyEvidenceTo(SENController copy) {
+		copy.fileEvidence = fileEvidence.forCopy(singleEntityNetwork, copy.singleEntityNetwork);
+		IInferenceAlgorithm same = copy.newAlgorithmLike(getInferenceAlgorithm());
+		if (same != null) {
+			copy.inferenceAlgorithm = same;
+		}
+		if (screen.isCompiled()) {
+			EnteredEvidence here = EnteredEvidence.ofAll(singleEntityNetwork, getInferenceAlgorithm(), answer.getObserved());
+			if (copy.getInferenceAlgorithm().takesNewProbabilities() != getInferenceAlgorithm().takesNewProbabilities()) {
+				List<Node> left = here.getUncertain();
+				here = here.withoutUncertain();
+				if (!left.isEmpty()) {
+					String reason = getInferenceAlgorithm().takesNewProbabilities() ? "newProbabilitiesTakenBack" : "likelihoodsTakenBack";
+					String message = MessageFormat.format(resource.getString(reason), names(left));
+					SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+				}
+			}
+			copy.copiedEvidence = here.isEmpty() ? null : here.forCopy(copy.singleEntityNetwork);
+		}
+	}
+
+	/** @return a new object of the same class, which counts uncertain evidence the same way; null if it can't be made */
+	private IInferenceAlgorithm newAlgorithmLike(IInferenceAlgorithm algorithm) {
+		try {
+			IInferenceAlgorithm same = algorithm.getClass().getDeclaredConstructor().newInstance();
+			if (same instanceof JunctionTreeAlgorithm) {
+				((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
+			} else {
+				same.setMediator(screen.getController()); // a junction tree has it from its option panel, if it has one
+			}
+			return same.takesNewProbabilities() == algorithm.takesNewProbabilities() ? same : null; // throws if it lacks one that it wraps
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) { // a plug-in's may need more than a constructor
+			Debug.println(SENController.class, "The copy keeps the usual algorithm instead of " + algorithm, e);
+			return null;
 		}
 	}
 

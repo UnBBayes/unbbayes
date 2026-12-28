@@ -1130,6 +1130,44 @@ public class UnBBayesFrame extends JFrame {
 		}
 	}
 
+	/**
+	 * Opens the network of a window, with its evidence, in a window of its own (#2991). The copy has no file and counts as unsaved.
+	 * Where the original shows its beliefs, the copy is compiled and shows them too.
+	 * @return the window of the copy
+	 * @throws NetworkCopy.PartsLostException if no format keeps everything; then nothing opens
+	 */
+	NetworkWindow openCopy(NetworkWindow original) throws NetworkCopy.PartsLostException {
+		original.applyTypedText();
+		NetworkWindow copy = new NetworkWindow(NetworkCopy.of(original));
+		String fileName = original.getFile() != null ? original.getFile().getName()
+				: (String) original.getClientProperty(EXAMPLE_FILE_NAME);
+		String name = fileName == null ? original.getNet().getName() : fileName.replaceFirst("(?<=.)\\.[^.]*$", "");
+		copy.putClientProperty(EXAMPLE_TITLE, titleOfCopy(name));
+		copy.putClientProperty(EXAMPLE_FILE_NAME, fileName == null ? name.replaceAll("[\\\\/:]", "_") : fileName); // Save offers it
+		copy.updateTitle();
+		addWindow(copy);
+		copy.markUnsavedCopy();
+		original.getController().getSENController().copyEvidenceTo(copy.getController().getSENController());
+		if (original.isCompiled()) {
+			new unbbayes.controller.CompilationThread(copy.getController(), copy);
+		}
+		fileChanged();
+		return copy;
+	}
+
+	/** @return "asia (copy)", or with a number if a window has that title already */
+	private String titleOfCopy(String name) {
+		String title = java.text.MessageFormat.format(resource.getString("copyWindowTitle"), name);
+		for (int i = 2; hasWindow(title); i++) {
+			title = java.text.MessageFormat.format(resource.getString("copyWindowTitleNumber"), name, String.valueOf(i));
+		}
+		return title;
+	}
+
+	private boolean hasWindow(String title) {
+		return Arrays.stream(desktop.getAllFrames()).anyMatch(each -> title.equals(each.getTitle()));
+	}
+
 	/** Shows File &gt; Open Example, also for a module's own button. The lists are read now, not at start-up. */
 	public void showExamples() {
 		new OpenExampleDialog(this, exampleGroups(), this::openExample, this::showGallery).setVisible(true);
