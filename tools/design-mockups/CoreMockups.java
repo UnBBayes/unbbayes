@@ -97,7 +97,7 @@ public final class CoreMockups {
 		for (String s : new String[] { t("File", "Arquivo"), t("Edit", "Editar"), t("View", "Exibir"), t("Window", "Janela"), "Plugins", t("Help", "Ajuda") }) {
 			bar.add(new JMenu(s));
 		}
-		JComponent tools = DesignKit.row(2, act("file-plus", t("New", "Novo"), true), act("folder-open", t("Open…", "Abrir…"), true), act("save", t("Save", "Salvar"), tab > 0), DesignKit.bar(),
+		JComponent tools = DesignKit.row(2, act("file-plus", t("New", "Novo"), true), act("folder-open", t("Open…", "Abrir…"), true), act("save", t("Save", "Salvar"), tab > 0 && save), DesignKit.bar(),
 				act("undo-2", t("Undo", "Desfazer"), undo), redo(), DesignKit.push(), act("search", t("Search commands…", "Buscar comandos…"), true), DesignKit.bar(), act("sun", "", true), act("circle-question-mark", "", true));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.edge(bar, 0, 0, 1, 0), BorderLayout.NORTH);
@@ -304,6 +304,9 @@ public final class CoreMockups {
 
 	/** Observing is undoable: the last document asked for shows evidence. */
 	static boolean undo;
+
+	/** False in a tab that has nothing to save, such as a learning tab. */
+	static boolean save = true;
 
 	/** Nothing observed yet, so there is nothing to undo. */
 	static JComponent noEvidence(JComponent c) {

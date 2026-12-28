@@ -39,6 +39,7 @@ default method (D2), the warning for K2 without an order (D4), and hiding what d
 - **Changing an earlier step** keeps every later choice that still makes sense. A result that no longer matches the choices stays visible, with the line *These arcs are from before your last change.* and the button **Learn again**.
 - The status line says what is true now. The buttons are at the bottom right: **Back**, then the next step by its name (*Continue to Variables*). The first step has no **Back**; **Start page** is there for that.
 - **Start page** goes back to the four tasks. **Help** opens this plug-in's page on the site.
+- **Save on the tool bar is off** in a learning tab, with the tooltip *Open the network first, then save it.* The learned network is saved from its own tab, and an update with **Save as…** on its page.
 - Closing the tab while it learns, or with a network that was not opened or saved, asks as Core does (*Closing and quitting*).
 - Names and states appear as they are in the file. The numbers follow Core's rule for beliefs. Percentages of resamples are whole numbers, with *<1%* and *>99%*; *0%* and *100%* only when it is exactly none or all.
 
@@ -48,7 +49,8 @@ default method (D2), the warning for K2 without an order (D4), and hiding what d
 ![Start: four things to do](../assets/design/learning-2/dark/01-start.png#only-dark)
 
 - *Tools › Learning* opens this page, and so does **Learn** on Core's start page. A data file opened with *File › Open…* or dropped on the window goes straight to **Data**.
-- **Try the example** opens `Chest_Clinic.txt`, which comes with the plug-in, with names in the language of the window: *Smoking* in English, *Fumante* in Portuguese. The two files have the same rows and the same order of columns, and only the first line differs. Today there is only the Portuguese one, and an English reader has to guess what *Fumante* means.
+- **Try the example** opens an example that comes with the plug-in, with names in the language of the window: `Chest_Clinic_en.txt` has *Smoking*, and `Chest_Clinic.txt` has *Fumante*. The two files have the same rows and the same order of columns, and only the first line differs. Today there is only the Portuguese one, and an English reader has to guess what *Fumante* means. It keeps its name, so links and tutorials still work.
+- **The update gets English files too:** `Chest_Clinic_learned_en.net` and `Chest_Clinic_new_cases_en.txt`. The columns of the new rows have to match the nodes.
 - **Recent** lists the last ten results that were opened or saved. With none, the table is not shown.
 - **Update a network with new data** is there only when the Incremental Learning plug-in is installed.
 
@@ -128,9 +130,10 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 ![While it learns](../assets/design/learning-2/dark/08-running.png#only-dark)
 
 - The four parts are listed with their time. The time that is left is shown only in the third part, from the resamples that are done: *About 40 seconds left*.
-- **Look at the arcs now** comes as soon as the arcs are found, and opens Review without waiting for the rest. The percentages come in there when they are ready, and the person's changes stay. Until then the status line says *Resample 120 of 200*, with **Stop here and use the 120** beside it, and *Leave out arcs below* is off. The averaged method doesn't have this button, because its arcs are known only at the end.
+- **Look at the arcs now** comes as soon as the arcs are found, and opens Review without waiting for the rest. The percentages come in there when they are ready, and the person's changes stay. Until then the status line says *Resample 120 of 200*, with **Stop here and use the 120** beside it, and *Leave out arcs* is off. The averaged method doesn't have this button, because its arcs are known only at the end.
 - **Stop here and use the {n}** keeps the arcs and the resamples that are done. It shows from the 20th resample on. Later, the percentages say *of 120 resamples*.
 - **Cancel** goes back to step 3, with nothing learned and every choice kept.
+- **A line under the buttons** says how the three differ, because the first one doesn't stop the run: *Looking at the arcs doesn't stop the check. Stop here keeps the arcs and the 120 resamples that are done. Cancel keeps only your choices.* It names only the buttons that are there.
 - The tab can be left while it works. When it ends, its name gets a dot, and the status line of the other tab says *Learning: Chest_Clinic is ready.*
 - **If it fails,** the part that failed says why in one sentence, with **Try again** and **Copy the details**.
 - **If some resamples fail,** the percentages count the others, and the legend on Review says so: *connected in 73% of 197 resamples; 3 failed*. If all of them fail, the arcs stay and there are no percentages, as below.
@@ -141,15 +144,15 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 ![Review: the arcs, and how often each one came back](../assets/design/learning-2/dark/09-review.png#only-dark)
 
 **What is drawn.** The arcs are what the method found in *all* the rows. The number on an arc is the share of resamples that
-**connected the two variables, in either direction** (`ArcStrength.getStrength()`). Its name is **share of resamples**. The two are different things, so a weak arc stays in the picture and shows its number.
+**connected the two variables, in either direction** (`ArcStrength.getStrength()`). Its name is **share of resamples**. The two are different things, so a weak arc stays in the picture and shows its number, until the person leaves it out.
 
 - **The number says nothing about the direction.** *Cancer → Smoking, 73%* means that 73% of the resamples connected the two; only about 44% had the arc in that direction. The page never shows the second number: a dashed arc says it in a way that is harder to misread.
 - **An arc that the person required** shows *required* and no number, because it would always be 100%. A pair ruled out in both directions is never in **Left out**.
-- **Leave out arcs below** starts at *50%*, and has *Keep all*, *50%*, *80%* and *95%*. The arcs that go move to the list **Left out**, and **Add** there brings one back.
-- **An arc's panel** has its number, what competes with it, and the buttons **Use {other arc}** and **Remove this arc**. With *Arc*, the person draws a new one. An arc that the person added, turned or brought back has *you* after its number.
+- **Leave out arcs** starts at *None*, and has *Below 50%*, *Below 80%* and *Below 95%*. So the network doesn't depend on whether the arcs were checked, and no arc goes while the person is looking at it. The arcs that go move to the list **Left out**, and **Add** there brings one back. An arc that is required, or that the person added or chose a direction for, always stays.
+- **An arc's panel** has its number, what competes with it, and the buttons **Use {other arc}**, **Turn this arc** and **Remove this arc**. A dashed arc has the question under [Directions](#directions) in the place of **Turn this arc**. With *Arc*, the person draws a new one. An arc that the person added, turned or brought back has *you* after its number.
 - **Two arcs compete** when another variable was left out as a parent of the same node, and the resamples connected it to that node, in either direction, at least 25% of the time. If the two starting columns agree in at least 95% of the rows, the panel says so, with the count: *TbOrCa and Cancer differ in only 6 of the 1,000 rows.*
 - **Left out** lists the three pairs that were connected most often but have no arc in the network, from 5% on, and *All {n}…* opens the rest. **Add** draws the arc in the direction that was more frequent, dashed if the data can't tell.
-- **Without resamples,** there are no numbers and no *Leave out arcs below*. The panel says why: nobody asked for them, the data have gaps, it was stopped before the first one, or all of them failed.
+- **Without resamples,** there are no numbers and no *Leave out arcs*. The panel says why: nobody asked for them, the data have gaps, it was stopped before the first one, or all of them failed.
 - **When it found no arcs,** the page says *No arcs found*, and that the columns look independent in this data. It names what may help: more rows, another method, or what you already know.
 - **The sentence under the title** is always there: an arc means that two variables go together in the data, not that one causes the other.
 - Every change here can be undone. An arc that would close a circle can't be drawn, and the status line says which nodes form it.
@@ -159,8 +162,9 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 ![An arc whose direction the data can't tell](../assets/design/learning-2/light/10-direction.png#only-light)
 ![An arc whose direction the data can't tell](../assets/design/learning-2/dark/10-direction.png#only-dark)
 
-- **A dashed arc** could point either way: both fit the data equally well. A click on it, or Enter, turns it. The panel asks which one makes sense and lists the others that are open. Neither choice is marked until the person makes one, although the arc has to be drawn in one of the two directions: so the direction that is drawn can be chosen too.
-- **Choosing a direction** makes the arc solid. Other dashed arcs that then have only one direction left turn solid too, and the status line says how many.
+- **A dashed arc** could point either way: both fit the data equally well. A click selects it, as it does any arc, and changes nothing. The panel then asks which direction makes sense and lists the others that are open. Neither choice is marked until the person makes one, although the arc has to be drawn in one of the two directions: so the direction that is drawn can be chosen too.
+- **Choosing a direction in the panel** is what turns the arc. It makes the arc solid, with *you* after its number, and the panel keeps the question, so the choice can be changed. Other dashed arcs that then have only one direction left turn solid too, and the status line says how many.
+- **An open direction can stay open.** The panel says what happens then: *If you leave them, the network keeps the directions that are drawn. What it calculates hardly changes.* It says *hardly*, because the learned tables are smoothed a little differently.
 - **When the choices together stop fitting,** because they point two arcs at one node that weren't both there before, the page says so at once and offers a set of directions that fits. **Keep my choices** is allowed: the person may know more than the data.
 
 ![Two directions that no longer fit](../assets/design/learning-2/light/11-conflict.png#only-light)
@@ -180,7 +184,22 @@ places. Dashed arcs count as the same in either direction. The table has one row
 ![The learned network, with an observation](../assets/design/learning-2/dark/13-learned.png#only-dark)
 
 **Open the network** learns the probabilities and opens the network in a tab of its own, in *Beliefs*, all of it in view. It has no file yet, so closing it asks. With nothing or one node selected, the panel has **Learned from**: the file, the number of rows and the
-method. **Learn again…** goes back to the steps with the same choices. **Save the settings…** writes them to a small text file: how the data were read, the columns, the method and its settings, the seed, and what the person said. Someone else opens that file with *File › Open…*, chooses the data if they aren't beside it, and gets the same network ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)). A file with other rows is accepted, with the line *These aren't the rows that the settings were saved with.* The learning tab stays open until the person closes it.
+method. **Learn again…** goes back to the steps with the same choices. The learning tab stays open until the person closes it.
+
+### Save the settings
+
+**Save the settings…** writes a small text file, so that somebody else gets the same network ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)). It isn't drawn yet; piece 8 draws it.
+
+- **Its name** is `Chest_Clinic_en.learning-settings`. With `.txt`, *File › Open…* would take it for data.
+- **What it has:**
+    - how the data were read, the columns, the method and its settings, the seed, and what the person already knew;
+    - **the person's changes in Review:** directions that were chosen, arcs that were added, turned or removed, and the level of *Leave out arcs*;
+    - the version of Learning, because a later one can find other arcs ([#4114](https://github.com/UnBBayes/unbbayes/issues/4114));
+    - the name of the data file, its number of rows, and a fingerprint (SHA-256) of the rows as they were read. The rows themselves aren't in it.
+- **Opening it** with *File › Open…* reads the data beside it, or asks for them, and shows step 3 with every choice made. After **Learn the network**, the changes are made again in Review, each with *you*. One that isn't possible any more is left out, and the status line names it.
+- **When something differs,** step 3 says so, and learning still works:
+    - **Other rows,** by the fingerprint: *These aren't the rows that the settings were saved with, so the network can be another one.* The same rows with another separator have the same fingerprint. In another order they don't, because the resamples depend on the order.
+    - **Another version:** *The settings were saved with Learning 2.0.0. This is 2.1.0, which can find other arcs.*
 
 ## Update a network with new data
 
@@ -237,6 +256,9 @@ The arcs stay. The page is the one of the update, without the counts, and the bu
 | Progress bar, *Cancel run* | *While it learns* |
 | *Edit the Learned Network*: add, turn and remove arcs | *Review* |
 | *Rebuild net structure and return to edit mode* | *Open the network* |
+| The box *Absolute frequency* under a node's table, with *Update CPT* | Stays, in the learned network and not on this page. In Core 5.0 it is a tab on [the table's title line](core-5.md), like every plug-in's. Its texts get Portuguese ([#1667](https://github.com/UnBBayes/unbbayes/issues/1667)). The new classes don't keep the counts yet: number 10 under [How it is built](#how-it-is-built) |
+| The file type *NET (Dirichlet dist.)*, which keeps those counts | Goes as a choice. From Core 5.0, a plain `.net` keeps the counts when it is opened and saved ([File formats](../reference/file-formats.md#hugin-net)), so nobody has to answer *NET or NET (Dirichlet dist.)?* any more. The class stays for Java programs |
+| The options of the iterative second-order junction tree | Stay, in Core's [Options](core-5.md#options), page *Calculation*, below the name of the algorithm. Their texts get Portuguese ([#1666](https://github.com/UnBBayes/unbbayes/issues/1666)) |
 
 ## Where the planned functions go
 
@@ -249,7 +271,7 @@ Every planned function of Learning has a place here, or the reason why it has no
 | The result doesn't depend on the order of the columns ([#4114](https://github.com/UnBBayes/unbbayes/issues/4114)) | No control. A method that still depends on it says so under its name in step 3: *With the columns in another order, this method can find other arcs.* K2 needs no such line: its order is on the page |
 | A range for each learned probability ([#4115](https://github.com/UnBBayes/unbbayes/issues/4115)). It doesn't hold 2.0 | Beside the number, in the network's table and in the node's panel, not on this page. The Research lead first says what the range means; it gets a design of its own then. It says nothing about the arcs, so it never stands beside a share of resamples |
 | Where each arc came from ([#1097](https://github.com/UnBBayes/unbbayes/issues/1097)) | *you* on the arc in Review, and *required* for an arc that had to be there. The learned network keeps it: an arc's panel in *Model* says *From the data*, *From you* or *Suggested by the Assistant, accepted by you* |
-| Repeat somebody else's result ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)) | **Save the settings…** in *Learned from* |
+| Repeat somebody else's result ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)) | [Save the settings…](#save-the-settings) in *Learned from* |
 | The class variable when columns are left out ([#3432](https://github.com/UnBBayes/unbbayes/issues/3432)) | Step 2 of [Learn a classifier](#learn-a-classifier) |
 | Counts that add up from one update to the next ([#567](https://github.com/UnBBayes/unbbayes/issues/567)) | No control. The note *The new tables will come from the 500 new rows only* goes, and *How it decides* says how many rows the tables stand for |
 | Update, compare, fill in the tables ([#2207](https://github.com/UnBBayes/unbbayes/issues/2207), [#1156](https://github.com/UnBBayes/unbbayes/issues/1156), [#3139](https://github.com/UnBBayes/unbbayes/issues/3139)) | Their own sections above |
@@ -268,7 +290,14 @@ Every planned function of Learning has a place here, or the reason why it has no
 | Networks over time ([#1182](https://github.com/UnBBayes/unbbayes/issues/1182)) | A fifth card on the start page. It needs a page of its own first |
 | Learning from the Assistant ([its page](assistant.md)) | **Go on in Learning** opens step 3 with the file and what the person said, already in *What you already know* |
 
-**Outside this page:** columns of numbers, benchmarks, and the issues that only prepare a release.
+**Small repairs in today's windows**
+
+| Issue | With 2.0 |
+|---|---|
+| *No limit* sends two values ([#2279](https://github.com/UnBBayes/unbbayes/issues/2279)), and *CSV data files* is only in English ([#2386](https://github.com/UnBBayes/unbbayes/issues/2386)) | Both go with their windows. They are worth repairing only in a 1.x release |
+| *Incremental Learning* stays in English in the Portuguese menu ([#4316](https://github.com/UnBBayes/unbbayes/issues/4316)) | Goes with the menu entry. If piece 11 is late, the entry stays, and the repair is needed |
+
+**Outside this page:** columns of numbers, benchmarks, speed, faults without a screen, and the issues that only prepare a release.
 
 ## How it is built
 
@@ -324,7 +353,8 @@ start page through the extension point `LearningEntry`, as the older page propos
 
 - **The learning state as a text file (6),** beside the network. Today's `.obj` is a serialized Java object. It stays readable, but isn't written any more.
 - **A network of clues from scores (7),** made from the header of the file. Today the person must bring the network.
-- **The settings as a text file (9),** written from a `LearningRequest` and read back, for **Save the settings…**.
+- **The settings as a text file (9),** written from a `LearningRequest` and the changes in its `ReviewModel`, and read back, for [Save the settings…](#save-the-settings).
+- **The counts in the learned network (10).** Today's window keeps them beside each table, and *Absolute frequency* and the second-order algorithm use them. `createNetwork()` leaves them out.
 
 ## Building order
 
@@ -339,7 +369,7 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 | 5 | Step 3: method, settings, order, and *While it learns* | 1, 3 | None |
 | 6 | *What you already know* | 2, 5 | Canvas with *Arc*, as in Core's *Model* |
 | 7 | Step 4: Review with directions | 2, 5 | Tool with a word, right panel, number formatter. **New:** arc labels and dashed arcs |
-| 8 | Opening the network, and *Learned from* in its panel, with **Save the settings…** and its text file (9) | 7 | A section that a plug-in adds to the right panel |
+| 8 | Opening the network, and *Learned from* in its panel, with **Save the settings…** and its text file (9), and the counts (10) | 7 | A section that a plug-in adds to the right panel |
 | 9 | Classifiers, and clues as scores (7) | 4, 5 | None |
 | 10 | Fill in the tables | 4, 8 | None |
 | 11 | Update with new data, in Incremental Learning (6) | 4, 7 | None |
@@ -354,7 +384,7 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 |---|---|
 | **Steps at the left** | 4 to 6 steps, each with a name and one line; done, current and not yet; done steps open with a click or Enter. MEBN Learning uses the same |
 | **Arc labels** | Text on an arc, in a rounded box that stays readable over other arcs; one style for selected |
-| **Dashed arcs** | A dashed line that can be clicked and reached with the keyboard |
+| **Dashed arcs** | A dashed line that can be selected with a click and with the keyboard |
 | **A section in the right panel** | A plug-in adds one titled section to the panel of a node or of the network |
 | **Table with boxes** | Rows with a box, text, a small bar and a warning line; the arrow keys move, Space ticks |
 
@@ -375,7 +405,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | I know the order of the variables | Eu sei a ordem das variáveis |
 | Test for independence | Testar independência |
 | Check how often each arc comes back | Conferir quantas vezes cada arco se repete |
-| Learns again from 200 resamples of your rows, and counts in how many the two columns were connected. | Aprende de novo com 200 reamostras das suas linhas e conta em quantas as duas colunas ficaram ligadas. |
+| Learns again from 200 resamples of your rows, and counts how often each pair of columns was connected. | Aprende de novo com 200 reamostras das suas linhas e conta quantas vezes cada par de colunas ficou ligado. |
 | How often each arc came back | Quantas vezes cada arco se repetiu |
 | Share of resamples: connected in 73% of 200 resamples | Parcela das reamostras: ligados em 73% de 200 reamostras |
 | connected in 73% of 197 resamples; 3 failed | ligados em 73% de 197 reamostras; 3 falharam |
@@ -385,9 +415,14 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | What you already know | O que você já sabe |
 | must point to · can't point to · comes before | precisa apontar para · não pode apontar para · vem antes de |
 | Look at the arcs now · Stop here and use the 120 | Ver os arcos agora · Parar aqui e usar as 120 |
+| Looking at the arcs doesn't stop the check. Stop here keeps the arcs and the 120 resamples that are done. Cancel keeps only your choices. | Ver os arcos não interrompe a conferência. Parar aqui mantém os arcos e as 120 reamostras já feitas. Cancelar mantém só as suas escolhas. |
+| Open the network first, then save it. | Abra a rede primeiro e depois salve. |
 | required · either way | exigido · qualquer lado |
-| Leave out arcs below · Left out · Add | Deixar de fora arcos abaixo de · Ficaram de fora · Adicionar |
-| the data can't tell the direction | os dados não dizem a direção |
+| Leave out arcs · None · Below 50% | Deixar arcos de fora · Nenhum · Abaixo de 50% |
+| Left out · Add · Turn this arc · Remove this arc | Ficaram de fora · Adicionar · Inverter este arco · Remover este arco |
+| the data can't tell the direction; click to choose | os dados não dizem a direção; clique para escolher |
+| The data fit both equally well. If you know which one comes first, let it point to the other. | Os dados se ajustam igualmente às duas. Se você sabe qual vem primeiro, faça-a apontar para a outra. |
+| If you leave them, the network keeps the directions that are drawn. What it calculates hardly changes. | Se você deixar assim, a rede fica com as direções desenhadas. O que ela calcula quase não muda. |
 | Two arcs compete here | Dois arcos competem aqui |
 | These two directions no longer fit the data equally well. | Estas duas direções não se ajustam mais tão bem aos dados. |
 | Point both away from Smoking · Keep my choices | Apontar os dois para fora de Fumante · Manter minhas escolhas |
@@ -399,6 +434,8 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | The clues are connected by a tree: each one depends on what you predict and on at most one other clue. | As pistas são ligadas por uma árvore: cada uma depende do que você quer prever e de no máximo uma outra pista. |
 | Nothing is saved yet. Save as… writes a new file and opens it in its own tab. Your clinic.net stays as it is. | Nada foi salvo ainda. Salvar como… grava um arquivo novo e o abre em uma aba própria. Seu clinic.net fica como está. |
 | Save the settings… | Salvar os ajustes… |
+| These aren't the rows that the settings were saved with, so the network can be another one. | Estas não são as linhas com que os ajustes foram salvos, então a rede pode ser outra. |
+| The settings were saved with Learning 2.0.0. This is 2.1.0, which can find other arcs. | Os ajustes foram salvos com o Aprendizado 2.0.0. Este é o 2.1.0, que pode encontrar outros arcos. |
 | With the columns in another order, this method can find other arcs. | Com as colunas em outra ordem, este método pode encontrar outros arcos. |
 
 ![Review in Portuguese](../assets/design/learning-2/light/17-review-pt.png#only-light)
@@ -406,7 +443,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 
 ## Accessibility
 
-- **Keyboard:** F6 goes between the steps, the page, the panel and the buttons. On the canvas, Tab goes from arc to arc, Enter turns a dashed one, Delete removes one. Everything on the canvas is also in the panel.
+- **Keyboard:** F6 goes between the steps, the page, the panel and the buttons. On the canvas, Tab goes from arc to arc and selects it. Enter goes to its panel, where the arrow keys choose a direction, and Esc comes back. Delete removes the arc. Everything on the canvas is also in the panel.
 - **Screen readers:** an arc reads *From Cancer to Dyspnoea; share of resamples: connected in 51% of 200 resamples*, then *direction not certain* if it is dashed, and *changed by you*. The progress is announced once for each part, and every 25%.
 - **Never colour alone:** dashed, **+**, **×**, *you*, *only here* and the warning sign all have a shape or a word.
 - **Contrast** follows Core's colours: 4.5:1 for text and 3:1 for lines. A left-out arc in the update is the only thing below that, and the list names it.
@@ -426,12 +463,16 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 - The percentages on Review are `ArcStrength.getStrength()`, either direction, from `BootstrapArcStrength` with 200 resamples and seed 1: 73% for Cancer and Smoking.
 - With *Asia must point to Tuberculosis*, every resample has that arc, and no pair that was ruled out in both directions appears under *Left out*.
 - *Stop here* after 120 resamples shows percentages *of 120 resamples*.
+- With and without *Check how often each arc comes back*, an unchanged review opens the same network.
+- A click on a dashed arc changes nothing: *Undo* stays off.
+- Settings that were saved after a direction was chosen and an arc removed give the same arcs and probabilities on another computer. With one row changed, step 3 says so.
+- *Absolute frequency* shows the counts of the learned network, as today.
 - The two updates of [the incremental learning tutorial](../tutorials/incremental-learning.md) give the same arcs and beliefs.
 - Every row of [Where every function goes](#where-every-function-goes) has been tried.
 - Pictures in light and dark, English and Portuguese, match these, and the design review says ok.
 
 ## About the pictures
 
-They are Swing components painted off screen, not a working program. The data are the plug-in's own examples. The file of today has Portuguese names. The English pictures already show the names of the
-English file: *Tuberculosis, Smoking, Cancer, TbOrCa* (tuberculosis or cancer), *Bronchitis* and *Dyspnoea* (short breath). Learning 1.17.0 calculated the arcs, probabilities and percentages: GES and MMHC with BIC on the 1,000 rows of `Chest_Clinic.txt`, and 200 resamples with seed 1. The update has the numbers of the incremental learning tutorial. *contact-lenses_missing.txt* really has the 12 gaps in 10 rows.
+They are Swing components painted off screen, not a working program. The data are the plug-in's own examples. The file of today has Portuguese names. The English pictures already show the
+English files, which are still to be made: *Tuberculosis, Smoking, Cancer, TbOrCa* (tuberculosis or cancer), *Bronchitis* and *Dyspnoea* (short breath). Learning 1.17.0 calculated the arcs, probabilities and percentages: GES and MMHC with BIC on the 1,000 rows of `Chest_Clinic.txt`, and 200 resamples with seed 1. The update has the numbers of the incremental learning tutorial. *contact-lenses_missing.txt* really has the 12 gaps in 10 rows.
 Illustrative: the state of the running page, the recent list, and the wait. Source: `tools/design-mockups/LearningMockups.java`.
