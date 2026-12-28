@@ -111,7 +111,13 @@ public class GalleryOpenDialog extends JDialog {
 					boolean focus) {
 				JLabel label = (JLabel) base.getListCellRendererComponent(l, e, i, sel, focus);
 				// name, node count and a licence mark; the mark is never the only cue (the full licence is in the panel)
-				label.setText(e.getTitle() + "   " + e.getNodes() + "   " + licenceMark(e));
+				label.setText(row(e, e.getTitle()));
+				label.setToolTipText(null);
+				int room = l.getParent() == null || l.getParent().getWidth() == 0 ? Integer.MAX_VALUE : l.getParent().getWidth();
+				for (int end = e.getTitle().length() - 1; end > 0 && label.getPreferredSize().width > room; end--) {
+					label.setText(row(e, e.getTitle().substring(0, end).trim() + "…"));
+					label.setToolTipText(e.getTitle());
+				}
 				label.getAccessibleContext().setAccessibleName(e.getTitle() + ", " + e.getNodes() + " nodes, " + e.getLicence());
 				return label;
 			}
@@ -124,8 +130,18 @@ public class GalleryOpenDialog extends JDialog {
 		});
 		details.setEditable(false);
 		details.setContentType("text/html");
-		JScrollPane listPane = new JScrollPane(list);
-		listArea.setPreferredSize(new Dimension(290, 260));
+		JScrollPane listPane = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		noModel.setBorder(listPane.getBorder()); // the same frame, so the window keeps its shape
+		// as wide as the longest row, up to 320 pixels; a name that doesn't fit then is shortened, with a tooltip
+		int longest = 0;
+		for (GalleryEntry e : catalogue.getEntries()) {
+			longest = Math.max(longest, list.getCellRenderer().getListCellRendererComponent(list, e, 0, false, false)
+					.getPreferredSize().width);
+		}
+		int width = longest + listPane.getVerticalScrollBar().getPreferredSize().width + listPane.getInsets().left
+				+ listPane.getInsets().right + 4;
+		listArea.setPreferredSize(new Dimension(Math.max(260, Math.min(320, width)), 260));
 		listArea.add(listPane, "list");
 		listArea.add(noModel, "none");
 		JPanel top = new JPanel(new BorderLayout(6, 6));
@@ -243,6 +259,10 @@ public class GalleryOpenDialog extends JDialog {
 		}
 	}
 
+	private static String row(GalleryEntry e, String name) {
+		return name + "   " + e.getNodes() + "   " + licenceMark(e);
+	}
+
 	private static String licenceMark(GalleryEntry e) {
 		String l = e.getLicence() == null ? "" : e.getLicence();
 		if (l.contains("LGPL")) {
@@ -342,13 +362,14 @@ public class GalleryOpenDialog extends JDialog {
 		openButton.setEnabled(!busy && (url ? !urlField.getText().trim().isEmpty() : list.getSelectedValue() != null));
 	}
 
-	/** @return the message for a failure, in the user's language. */
-	String messageFor(IOException e) {
+	/** @return the message for a failure, in the user's language; our converted copies don't come from "the source". */
+	String messageFor(IOException e, GalleryEntry entry) {
+		boolean copy = entry.getChanges() != null;
 		if (e instanceof GalleryException) {
 			switch (((GalleryException) e).getKind()) {
 			case OFFLINE: return resource.getString("galleryErrOffline");
-			case SOURCE_DOWN: return resource.getString("galleryErrSourceDown");
-			case CHECKSUM_MISMATCH: return resource.getString("galleryErrChecksum");
+			case SOURCE_DOWN: return resource.getString(copy ? "galleryErrCopyDown" : "galleryErrSourceDown");
+			case CHECKSUM_MISMATCH: return resource.getString(copy ? "galleryErrCopyChecksum" : "galleryErrChecksum");
 			case TOO_LARGE: return resource.getString("galleryErrTooLarge");
 			case BAD_ADDRESS: return resource.getString("galleryErrBadAddress");
 			case UNREADABLE: return resource.getString("galleryErrUnreadable");
@@ -400,7 +421,7 @@ public class GalleryOpenDialog extends JDialog {
 					status.setText(" ");
 				} catch (java.util.concurrent.ExecutionException e) {
 					Throwable c = e.getCause();
-					status.setText("<html><body style='width:620px'>" + esc(c instanceof IOException ? messageFor((IOException) c) : String.valueOf(c)));
+					status.setText("<html><body style='width:620px'>" + esc(c instanceof IOException ? messageFor((IOException) c, entry) : String.valueOf(c)));
 					openButton.setText(resource.getString("galleryTryAgain"));
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
@@ -465,6 +486,15 @@ public class GalleryOpenDialog extends JDialog {
 	/** Test hook: what stands in the list's place when nothing was found; empty otherwise. */
 	String noModelText() {
 		return noModel.getText();
+	}
+
+	/** Test hook: the texts of the list's rows as they are drawn. */
+	List<String> rows() {
+		List<String> out = new ArrayList<String>();
+		for (int i = 0; i < listModel.size(); i++) {
+			out.add(((JLabel) list.getCellRenderer().getListCellRendererComponent(list, listModel.get(i), i, false, false)).getText());
+		}
+		return out;
 	}
 
 	/** Test hook: presses Open. */

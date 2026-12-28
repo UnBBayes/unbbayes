@@ -201,6 +201,44 @@ public class GalleryOpenDialogTest {
 		assertTrue(trout, trout.contains("nenhum valor para elas"));
 	}
 
+	/** #4141: a message about one of our copies never sends people to the source, whose file nobody checked in UnBBayes. */
+	@Test
+	public void messagesAboutOurCopiesDontNameTheSource() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(GalleryCatalogue::load), new GalleryFetcher(true, 3000), f -> fail()));
+		GalleryCatalogue c = GalleryCatalogue.load();
+		for (unbbayes.gallery.GalleryException.Kind kind : new unbbayes.gallery.GalleryException.Kind[] {
+				unbbayes.gallery.GalleryException.Kind.SOURCE_DOWN, unbbayes.gallery.GalleryException.Kind.CHECKSUM_MISMATCH }) {
+			IOException e = new unbbayes.gallery.GalleryException(kind, "x");
+			String ours = d[0].messageFor(e, c.find("koalas"));
+			String theirs = d[0].messageFor(e, c.find("alarm"));
+			assertFalse(ours, ours.contains("source") || ours.contains("fonte"));
+			assertTrue(theirs, theirs.contains("source") || theirs.contains("fonte"));
+		}
+		edt(d[0]::dispose);
+	}
+
+	/** #4141: no scroll bar under the list; every row keeps its number of nodes and its licence. */
+	@Test
+	public void longNamesAreShortenedAndKeepTheirLicence() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		List<String> rows = new java.util.ArrayList<String>();
+		edt(() -> {
+			d[0] = new GalleryOpenDialog(null, uncheck(GalleryCatalogue::load), new GalleryFetcher(true, 3000), f -> fail());
+			d[0].addNotify();
+			d[0].validate();
+			rows.addAll(d[0].rows());
+			d[0].dispose();
+		});
+		List<GalleryEntry> all = GalleryCatalogue.load().getEntries();
+		assertEquals(all.size(), rows.size());
+		for (int i = 0; i < rows.size(); i++) {
+			assertTrue(rows.get(i), rows.get(i).matches(".+   " + all.get(i).getNodes() + "   (LGPL|CC BY|✓|—)"));
+		}
+	}
+
 	@Test
 	public void aSearchThatFindsNothingSaysSo() throws Exception {
 		assumeFalse(GraphicsEnvironment.isHeadless());
@@ -221,7 +259,7 @@ public class GalleryOpenDialogTest {
 			ResourceBundle b = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", l);
 			for (String key : new String[] { "galleryOpenItem", "galleryTitle", "gallerySearch", "galleryAModel", "galleryAUrl",
 					"galleryUrlWarning", "galleryDownloadNote", "galleryOpen", "galleryCancel", "galleryTryAgain", "galleryErrOffline",
-					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
+					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrCopyDown", "galleryErrCopyChecksum", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
 					"galleryErrOther", "galleryDownloading", "galleryOpened", "galleryOneDecision", "galleryDecisions",
 					"galleryOriginalTitle", "galleryConverted", "galleryChanges", "galleryNoModel" }) {
 				assertNotNull(l + " " + key, b.getString(key));

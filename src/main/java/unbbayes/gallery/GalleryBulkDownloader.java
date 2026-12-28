@@ -153,7 +153,7 @@ public class GalleryBulkDownloader {
 			s.append("Note: ").append(e.getNote()).append('\n');
 		}
 		s.append("SHA-256 of the download: ").append(e.getSha256()).append('\n');
-		s.append("Downloaded from the source by UnBBayes on this computer and checked against that SHA-256.\n");
+		s.append("Downloaded ").append(e.getChanges() == null ? "from the source " : "").append("by UnBBayes on this computer and checked against that SHA-256.\n");
 		return s.toString();
 	}
 }
