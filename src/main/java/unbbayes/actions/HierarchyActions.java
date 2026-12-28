@@ -168,16 +168,7 @@ final class HierarchyActions {
 	 * entry that stood for it takes the new description.
 	 */
 	static void relabel(ProbabilisticNetwork net, Node node, String oldDescription) {
-		if (oldDescription == null || oldDescription.equals(node.getDescription())) {
-			return;
-		}
-		NodeHierarchy hierarchy = net.getNodeHierarchy();
-		NodeHierarchy.Entry entry = leaf(hierarchy.getRoot(), oldDescription);
-		if (entry != null && entry.getParent() != null) {
-			entry.setLabel(node.getDescription());
-			entry.setNode(node);
-			hierarchy.fireChanged();
-		}
+		net.getNodeHierarchy().relabel(node, oldDescription);
 	}
 
 	/** {@code set_hierarchy}. */
