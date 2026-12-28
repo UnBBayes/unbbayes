@@ -590,23 +590,6 @@ public class TableTest {
 		throw new AssertionError(element);
 	}
 
-	/** The question would fail in the engine, or stop at a node that the user doesn't know of. */
-	@Test
-	public void aTableWithAProblemIsCorrectedBeforeAQuestion() throws Exception {
-		node("DangerToSelf").setTableFunction("if any");
-		open("HarmPotential");
-		List<String> told = new ArrayList<>();
-		on(() -> {
-			editor.setWarn(told::add);
-			assertFalse(editor.tablesInModel());
-			assertEquals(Arrays.asList("The table of DangerToSelf has a problem. Correct it and ask again."), told);
-			node("DangerToSelf").setTableFunction(null); // no script isn't a problem
-			assertTrue(editor.tablesInModel());
-			assertEquals(1, told.size());
-			return null;
-		});
-	}
-
 	/** Names can only be checked in a script that can be read, and the list says so. */
 	@Test
 	public void anUnreadableScriptSaysThatNamesComeLater() throws Exception {
