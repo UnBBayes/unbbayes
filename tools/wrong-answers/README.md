@@ -37,7 +37,7 @@ After each step it compares the probabilities of all nodes.
 |---|---|---|
 | Exact | 0.0001 | not used |
 | Logic sampling, likelihood weighting | 5 standard errors | 0.72 and 1.34 |
-| Gibbs sampling, second-order samplers | 7.35 standard errors | 0.79 and 1.57 |
+| Gibbs sampling, second-order samplers, *Evaluate network* | 7.35 standard errors | 0.79 and 1.57 |
 
 - **For the first two samplers**, the standard error comes from the sum over all combinations and the weights of the samples. The limit has a small addition for the largest weight.
 - **For the others**, it comes from 20 runs with different seeds. Only 20 runs give a rougher error, so the limits are wider.
@@ -57,6 +57,7 @@ tools/wrong-answers/run.sh --methods likelihood-weighting --situations STATE --s
 - `failed` counts networks that ended with an error of the program or of UnBBayes.
 - `message instead of an answer` is a refusal where there is an answer. It needs a look, like a wrong number.
 - `says itself it isn't sure` is for Gibbs sampling, which can give numbers and say that they aren't reliable. It needs a look if that is more than one network in ten.
+- `numbers` counts what was compared, and what UnBBayes doesn't show in this place. A round where nothing is compared needs a look.
 - `rightly refused` is a refusal of findings that can't all be true.
 
 For the first three networks that need a look, the output has the seed, the steps and all tables. In the steps, `=` is a calculation, and `look` compares what is shown without calculating again.
@@ -66,10 +67,12 @@ For the first three networks that need a look, the output has the seed, the step
 - Second-order samplers draw their tables from counts. Most of their cases have a million counts per column, where the tables are almost certain. Small counts are only tested without findings.
 - The networks for second-order samplers have no rare findings, because they would take too long (#4325).
 - Second-order Monte Carlo sampling is only tested without findings. By its documentation, a finding there changes only the nodes below it.
-
+- **Gibbs sampling with one chain** is kept for comparison. By its documentation it is wrong with some tables that have zeros, so a network that needs a look is no news there.
 - **Most probable explanation:** all nodes are checked in it. With some unchecked it can be wrong (#3105).
 - **Least probable explanation:** there are two methods, one for the numbers on the nodes and one for the combination in the status line. What a node shows for its other states has no written meaning, so it isn't compared.
 - **Arc strength by Bayes factor:** only with one finding, and only in networks without a loop. Its documentation promises no more.
+- **Influence diagrams:** N1 is a decision, and so is N4 if there is one. For the first open decision, the expected utility of each option is compared, on the node and in the best plan. A later decision isn't compared while an earlier one is open, and neither is an option that the findings rule out. New probabilities aren't tried here.
+- **Evaluate network:** one run draws a fifth of the `--samples`. A network isn't compared if a state of the target would be drawn fewer than about 50 times in a run. The exact way has no conditions, so it is only tried without findings.
 
 ## Adding a method
 

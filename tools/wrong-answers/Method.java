@@ -26,6 +26,12 @@ interface Method {
 		}
 	}
 
+	/** Stands for a number that the method has, but whose right value isn't defined, or isn't known here: it isn't compared. */
+	double NOT_JUDGED = Double.NEGATIVE_INFINITY;
+
+	/** Stands for a number that UnBBayes does not show here: it gives a message, or an answer for each result. */
+	double LEFT_OUT = Double.NEGATIVE_INFINITY;
+
 	/** What the method shows. */
 	final class Shown {
 		final double[][] probabilities;
@@ -48,6 +54,11 @@ interface Method {
 
 	/** @return false if the method can't do this at all: then the result is "doesn't exist here" */
 	boolean has(Situation situation);
+
+	/** @return false if the method can't be asked with these findings, whatever the numbers are */
+	default boolean allows(RandomCase now, RandomCase.Evidence[] evidence) {
+		return true;
+	}
 
 	/** @return the network whose answers are right for this method; most methods return the case itself */
 	default RandomCase expected(RandomCase of) {

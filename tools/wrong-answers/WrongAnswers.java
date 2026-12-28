@@ -39,6 +39,10 @@ public final class WrongAnswers {
 		/** Networks where the message was right. */
 		int rightlyRefused;
 		int failed;
+		/** Numbers that were compared, so that a method where nothing is compared can't look right. */
+		long numbers;
+		/** Numbers that UnBBayes doesn't show here. */
+		long leftOut;
 		double largest;
 		double squares;
 		int squared;
@@ -94,6 +98,10 @@ public final class WrongAnswers {
 				}
 				RandomCase.Evidence each = evidence(kind, node, random.nextInt(now.states[node]));
 				evidence[node] = each;
+				if (!method.allows(now, evidence)) {
+					evidence[node] = null;
+					continue;
+				}
 				RandomCase.Answer right = method.right(now, evidence);
 				if (right.total > 0 && right.probabilities != null && right.samplesForOne < method.rarest()) {
 					enter(node, kind, each);
@@ -184,9 +192,17 @@ public final class WrongAnswers {
 			result.isOfRuns = shown.standardErrors != null;
 			List<Double> squares = new ArrayList<>();
 			for (int i = 0; i < right.probabilities.length; i++) {
-				boolean isKnown = evidence[i] != null && Arrays.stream(evidence[i].numbers).filter(n -> n > 0).count() == 1;
+				boolean isKnown = i < evidence.length && evidence[i] != null && Arrays.stream(evidence[i].numbers).filter(n -> n > 0).count() == 1;
 				for (int s = 0; s < right.probabilities[i].length; s++) {
 					double expected = right.probabilities[i][s];
+					if (expected == Method.NOT_JUDGED) {
+						continue;
+					}
+					if (shown.probabilities[i][s] == Method.LEFT_OUT) {
+						result.leftOut++;
+						continue;
+					}
+					result.numbers++;
 					double distance = shown.probabilities[i][s] - expected;
 					double error = 0;
 					double limit = EXACT;
@@ -209,7 +225,7 @@ public final class WrongAnswers {
 						result.largest = Math.max(result.largest, Math.abs(distance));
 					}
 					if (!(Math.abs(distance) <= limit)) { // also true for NaN
-						throw new Wrong(String.format("N%d number %d shows %.6f, right is %.6f (limit %.6f)", i, s, shown.probabilities[i][s], expected, limit));
+						throw new Wrong(String.format("line %d number %d shows %.6f, right is %.6f (limit %.6f)", i, s, shown.probabilities[i][s], expected, limit));
 					}
 				}
 			}
@@ -342,7 +358,7 @@ public final class WrongAnswers {
 					}
 				}
 				RandomCase expected = method.expected(now);
-				if (expected.answer(all).total > 0) {
+				if (!method.allows(now, all) || expected.answer(all).total > 0) {
 					continue;
 				}
 				RandomCase.Evidence[] less = all.clone();
@@ -469,6 +485,7 @@ public final class WrongAnswers {
 		List<String> only = names("--methods", options.get("--methods"), Methods.all().stream().map(Method::name).toList());
 		List<String> situations = names("--situations", options.get("--situations"), Arrays.stream(Situation.values()).map(Enum::name).toList());
 		PrintStream out = System.out;
+		System.setOut(new PrintStream(java.io.OutputStream.nullOutputStream())); // some methods print their time
 		out.println("first seed " + firstSeed + ", " + networks + " networks for each situation, " + samples + " samples or more");
 		boolean isAnyWrong = false;
 		int rounds = 0;
@@ -490,12 +507,13 @@ public final class WrongAnswers {
 				double average = result.squares / result.squared;
 				double[] range = result.isOfRuns ? AVERAGE_OF_RUNS : AVERAGE;
 				boolean isOff = result.squared >= 200 && (average < range[0] || average > range[1]);
-				boolean isToLookAt = isOff || result.wrong + result.failed + result.refused + result.missing > 0 || result.unsure > networks * MOST_UNSURE;
+				boolean isToLookAt = isOff || result.wrong + result.failed + result.refused + result.missing > 0 || result.numbers == 0 || result.unsure > networks * MOST_UNSURE;
 				isAnyWrong |= isToLookAt;
 				rounds++;
-				out.printf("%-28s %s right %d, wrong %d, failed %d, message instead of an answer %d, rightly refused %d, says itself it isn't sure %d%s; largest %.3g%s; %.1f s%n",
+				out.printf("%-28s %s right %d, wrong %d, failed %d, message instead of an answer %d, rightly refused %d, says itself it isn't sure %d%s; %d numbers%s; largest %.3g%s; %.1f s%n",
 						situation.text, isToLookAt ? "LOOK " : "ok   ", result.right, result.wrong, result.failed, result.refused, result.rightlyRefused, result.unsure,
 						result.missing == 0 ? "" : ", NOT FOUND " + result.missing,
+						result.numbers, result.leftOut == 0 ? "" : " and " + result.leftOut + " not shown",
 						result.largest, result.squared == 0 ? "" : String.format(" errors, average square %.3f of %d%s", average, result.squared, isOff ? " OUTSIDE" : ""),
 						(System.currentTimeMillis() - start) / 1000.);
 				result.messages.forEach((message, count) -> out.println("  " + count + " x " + message));
