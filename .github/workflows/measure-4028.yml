@@ -1,4 +1,4 @@
-# MEASURING BRANCH ONLY (issue #4028), never merged: the window tests twelve times on the virtual display.
+# MEASURING BRANCH ONLY (issue #4028), never merged: StatusLineTest many times on the virtual display.
 name: measure-4028
 on:
   push:
@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [1, 2, 3, 4, 5, 6]
-        bridge: ['no-bridge', 'as-today']
+        way: [settle, plain, quiet]
+        run: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -21,20 +21,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Window tests
+      - name: Fifty times
         run: |
-          if [ ${{ matrix.bridge }} = no-bridge ]; then export NO_AT_BRIDGE=1; fi
-          nproc; cat /proc/loadavg
-          xvfb-run -a mvn -B test '-Dtest=unbbayes/gui/**' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee maven-output.txt
-      - name: Waits over a second
-        if: always()
-        run: |
-          grep -hoE "M4028 idle [0-9]+ ms" maven-output.txt target/surefire-reports/*-output.txt 2>/dev/null | awk '{n++; s+=$3; if($3>1000) l++; if($3>4000) print} END {print n" waits, "s" ms, over a second: "l+0}'
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: log-${{ matrix.run }}-${{ matrix.bridge }}
-          path: |
-            maven-output.txt
-            target/surefire-reports/*.txt
-          retention-days: 7
+          mvn -B -q test-compile
+          bad=0
+          for i in $(seq 50); do
+            xvfb-run -a mvn -B surefire:test -Dtest=StatusLineTest -DargLine="-Dm4028=${{ matrix.way }}" > out.txt 2>&1 || { bad=$((bad+1)); grep -E "ERROR.*StatusLineTest" out.txt | head -2; }
+            grep -E "Tests run:.*Time elapsed" out.txt | head -1
+          done
+          echo "M4028 ${{ matrix.way }}: $bad of 50 failed"

@@ -350,6 +350,7 @@ public class StatusLineTest {
 		SwingUtilities.invokeAndWait(() -> {
 			window = new JFrame();
 			window.setFocusableWindowState(false);
+			window.setUndecorated("plain".equals(System.getProperty("m4028")));
 			probe = new FocusProbe();
 			probe.setWarnings(WARNINGS);
 			window.add(probe, java.awt.BorderLayout.SOUTH);
@@ -360,6 +361,9 @@ public class StatusLineTest {
 			// X11 reports the size of a new window once more, a little later. FlatLaf closes an open list when its window is
 			// resized, so a click before that report opens a list that closes again by itself (#3219).
 			EdtTestSupport.settle();
+			if ("quiet".equals(System.getProperty("m4028"))) {
+				Thread.sleep(200);
+			}
 		}
 	}
 
