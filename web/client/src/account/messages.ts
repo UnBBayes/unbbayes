@@ -242,6 +242,8 @@ export interface AccountMessages {
   goToStart: string;
   unreachable: string;
   droppedEdits: (n: number) => string;
+  /** The edits kept from an earlier visit are made (#3809). */
+  keptMade: string;
   lostEdits: (n: number) => string;
   signedOutKept: (n: number) => string;
   /** Why a kept edit was not made (#3376, #3670). */
@@ -476,7 +478,8 @@ const en: AccountMessages = {
   goToStart: 'Go to the start page',
   unreachable: "We couldn't reach the server. Check your connection and try again.",
   droppedEdits: (n) =>
-    n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+    n === 1 ? "1 change kept in this browser couldn't be made." : `${n} changes kept in this browser couldn't be made.`,
+  keptMade: "Your last changes here hadn't been saved. They are now.",
   signedOutKept: (n) =>
     `You've been signed out. ${n === 1 ? '1 change is' : `${n} changes are`} kept in this browser for 30 days. Sign in with the same account to save ${n === 1 ? 'it' : 'them'}.`,
   whyNot: { changed: 'someone changed it since', 'too-large': 'too large to make here in one step', needed: "it needed a change that wasn't made" },
@@ -727,7 +730,8 @@ const pt: AccountMessages = {
   goToStart: 'Ir para a página inicial',
   unreachable: 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.',
   droppedEdits: (n) =>
-    n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+    n === 1 ? '1 alteração guardada neste navegador não pôde ser feita.' : `${n} alterações guardadas neste navegador não puderam ser feitas.`,
+  keptMade: 'Suas últimas alterações aqui não tinham sido salvas. Agora estão.',
   signedOutKept: (n) =>
     n === 1
       ? 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'
