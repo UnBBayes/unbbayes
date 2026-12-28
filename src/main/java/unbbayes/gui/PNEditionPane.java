@@ -156,6 +156,9 @@ public class PNEditionPane extends JPanel {
 	/** The tools with words in the window of Core 5.0 (#2985), which press the buttons of {@link #tbEdition}; null in today's. */
 	private ModelTools modelTools;
 
+	/** The row that takes the place of {@link #jtbEdition} in the window of Core 5.0 (#2985); null in today's. */
+	private ModelHeader modelHeader;
+
 	/** The canvas with the tools above it, and room for the node's panel on its right and the table below; null in today's window. */
 	private JPanel canvasPlace;
 
@@ -309,7 +312,12 @@ public class PNEditionPane extends JPanel {
 		jtbEdition.add(btnFilterNodes);
 		jtbEdition.add(btnResizeCanvas);
 
-		topPanel.add(jtbEdition);
+		if (modelTools == null) {
+			topPanel.add(jtbEdition);
+		} else {
+			modelHeader = new ModelHeader(this, netWindow, resource);
+			topPanel.add(modelHeader);
+		}
 
 		// put buttons, labels and textfields in toolbar 
 		// and add them into the topPanel
@@ -1518,6 +1526,7 @@ public class PNEditionPane extends JPanel {
 			disableTree(topPanel);
 			if (modelTools != null) {
 				disableTree(tbEdition); // its tools go off with the buttons that they press
+				disableTree(jtbEdition); // and so do the header's
 			}
 		}
 	}
@@ -2056,6 +2065,11 @@ public class PNEditionPane extends JPanel {
 	/** @return whether the canvas is in this pane now, and not in another one */
 	boolean hasCanvas(Component canvas) {
 		return canvas.getParent() == centerPanel || canvasPlace != null && canvas.getParent() == canvasPlace;
+	}
+
+	/** @return the row with <i>More</i> and <i>See beliefs</i>, or null in today's window */
+	ModelHeader getModelHeader() {
+		return modelHeader;
 	}
 
 	/** @return the tools with words, or null in today's window */
