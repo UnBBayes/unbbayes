@@ -277,20 +277,12 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		// calculate marginal from samples if not evidence; "not this state" and uncertain evidence leave states open (#4260)
 		if (!node.hasEvidence() || node.isNegativeFinding() || node.hasLikelihood()) {
 			
-			// the marginal to set
-			float[] marginal = new float[node.getStatesSize()]; 
-			
 			// extract the marginal from samples
 			ILikelihoodWeightingSampling lwSampling = getLikelihoodWeightingSampler();
 			byte[][] sampledMatrix = lwSampling.getSampledStatesMatrix();
 			float[] probEvdGivenPar = lwSampling.getFullStatesSetWeight();
 			int nodeIndex = lwSampling.getSamplingNodeOrderQueue().indexOf(node);
-			for (int i = 0; i < sampledMatrix.length; i++) {
-				// Get the corresponding state for this trial.
-				int state = sampledMatrix[i][nodeIndex];
-				// Add this trial associated probability for its corresponding state. 
-				marginal[state] += probEvdGivenPar[i];
-			}
+			float[] marginal = SampleWeights.addUp(sampledMatrix, nodeIndex, probEvdGivenPar, node.getStatesSize());
 			
 			// set the marginal after normalization
 			normalize(marginal);

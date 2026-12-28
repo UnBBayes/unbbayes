@@ -6,6 +6,7 @@ Base: 1.4.1, released in v4.54.0.
 BUG LIST
 Number	Request ID	Summary
 1	4260		Evidence that leaves more than one state open is counted as such. Gibbs sampling used to take "not this state" for "this state", and uncertain evidence for the first state, without a message. The node itself now shows the probabilities of its states. Uncertain evidence that depends on other nodes is refused with a message.
+2	4317		One chain with millions of samples gives the right probabilities. The more samples you asked for, the less exact they became, without a message: 5 million samples could show 4.80% for 5.08%. **From about a million samples on, please use this version.** Several chains, the usual setting, weren't affected.
 
 UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.4.1
 ----------------------------
