@@ -121,7 +121,7 @@ abstract class ColumnsCard extends JPanel {
 
 		private final LearnSettings before;
 		private final TimeCheck time;
-		private final JRadioButton two = new JRadioButton(), three = new JRadioButton();
+		private final JRadioButton two = new JRadioButton(), three = new JRadioButton(), bdeu1 = new JRadioButton(), cell1 = new JRadioButton();
 		private final JCheckBox most = new JCheckBox();
 		/** What the user wants, also while no link can use it. */
 		private boolean mostCommon;
@@ -146,9 +146,9 @@ abstract class ColumnsCard extends JPanel {
 			this.date = date;
 			setName("settingsCard");
 			CanvasPalette p = Ui.palette();
-			ButtonGroup group = new ButtonGroup();
-			for (JRadioButton b : new JRadioButton[] { two, three }) {
-				group.add(b);
+			ButtonGroup group = new ButtonGroup(), priors = new ButtonGroup();
+			for (JRadioButton b : new JRadioButton[] { two, three, bdeu1, cell1 }) {
+				(b == two || b == three ? group : priors).add(b);
 				b.setOpaque(false);
 				b.setFont(Ui.font(Font.PLAIN, Ui.BODY));
 				b.setForeground(p.text());
@@ -156,6 +156,15 @@ abstract class ColumnsCard extends JPanel {
 			two.setName("parents2");
 			three.setName("parents3");
 			(before.getParents() == LearnSettings.MOST_PARENTS ? three : two).setSelected(true);
+			bdeu1.setName("priorBDeu1");
+			bdeu1.setText(say.format("priorUsual", LearnSettings.BDEU1));
+			cell1.setName("priorCell1");
+			cell1.setText(LearnSettings.CELL1);
+			cell1.getAccessibleContext().setAccessibleDescription(say.get("priorPerson"));
+			for (JRadioButton b : new JRadioButton[] { bdeu1, cell1 }) {
+				b.getAccessibleContext().setAccessibleName(say.get("prior") + ": " + b.getText());
+			}
+			(LearnSettings.CELL1.equals(before.getPrior()) ? cell1 : bdeu1).setSelected(true);
 			mostCommon = before.isMostCommon();
 			most.setName("mostCommon");
 			most.setOpaque(false);
@@ -187,6 +196,13 @@ abstract class ColumnsCard extends JPanel {
 			parts.add(Ui.pad(Ui.column(Ui.caption(say.get("parentsThree"))), 1, 24, 0, 0));
 			parts.add(Ui.gap(12));
 			parts.add(most);
+			parts.add(Ui.gap(14));
+			parts.add(Ui.text(say.get("prior"), Font.BOLD, Ui.BODY, p.text()));
+			parts.add(Ui.gap(6));
+			parts.add(bdeu1);
+			parts.add(Ui.gap(4));
+			parts.add(cell1);
+			parts.add(Ui.pad(Ui.column(Ui.caption(say.get("priorPerson"))), 1, 24, 0, 0));
 			parts.add(Ui.gap(14));
 			parts.add(Ui.row(18, labelled("fewestCases", cases), labelled("seed", seed), Ui.push()));
 			JComponent periods = periods();
@@ -287,7 +303,8 @@ abstract class ColumnsCard extends JPanel {
 		}
 
 		private LearnSettings chosen() {
-			LearnSettings s = before.withParents(three.isSelected() ? LearnSettings.MOST_PARENTS : LearnSettings.FEWEST_PARENTS).withMostCommon(mostCommon).withCasesAndSeed((int) number(cases), number(seed));
+			LearnSettings s = before.withParents(three.isSelected() ? LearnSettings.MOST_PARENTS : LearnSettings.FEWEST_PARENTS).withMostCommon(mostCommon)
+					.withPrior(cell1.isSelected() ? LearnSettings.CELL1 : LearnSettings.BDEU1).withCasesAndSeed((int) number(cases), number(seed));
 			if (unit == null) {
 				return s;
 			}

@@ -1180,6 +1180,40 @@ public class LearningWindowTest {
 		}
 	}
 
+	/** Only CELL1 needs a program that knows {@code --prior} (#3399); 0.4.0 still learns with BDeu1. */
+	@Test
+	public void onlyCell1NeedsTheNewerProgram() {
+		LearnSettings cell1 = LearnSettings.USUAL.withPrior(LearnSettings.CELL1);
+		assertNull(LearnRun.tooOld("0.4.0", LearnSettings.USUAL));
+		assertEquals(RunModel.TOO_OLD_FOR_PRIOR, LearnRun.tooOld("0.4.0", cell1));
+		assertNull(LearnRun.tooOld("0.5.0", cell1));
+		assertNull("a version on its way to 0.5.0", LearnRun.tooOld("0.5.0.dev0", cell1));
+		assertEquals("then nothing can be learned from tables", RunModel.TOO_OLD, LearnRun.tooOld("0.3.1", cell1));
+		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			ResourceBundle words = ResourceBundle.getBundle("unbbayes.learning.mebn.gui.resources.Resources", l);
+			assertTrue(words.getString("why." + RunModel.TOO_OLD_FOR_PRIOR).contains(LearnSettings.PRIOR_SINCE));
+			assertTrue(words.getString("why." + RunModel.TOO_OLD_FOR_PRIOR + ".text").contains(LearnSettings.BDEU1));
+			assertTrue(words.getString("reason." + RunModel.TOO_OLD_FOR_PRIOR).contains(LearnSettings.CELL1));
+		}
+	}
+
+	/** The start page's list names CELL1, and says nothing for the usual prior (#3399). */
+	@Test
+	public void recentNamesCell1() throws Exception {
+		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "priors.jsonl"));
+		for (String prior : new String[] { LearnSettings.BDEU1, LearnSettings.CELL1 }) {
+			File dir = tmp.newFolder("run-" + prior);
+			folders.add(LearningPaths.OWN_DATA, dir, prior, new OwnDataRequest(tmp.getRoot(), tmp.newFile(), LearnSettings.USUAL.withPrior(prior), true, dir).toJson());
+		}
+		RunWords say = new RunWords(ResourceBundle.getBundle("unbbayes.learning.mebn.gui.resources.Resources", Locale.ENGLISH), Locale.ENGLISH);
+		List<String> seen = new ArrayList<String>();
+		for (RunFolders.Run run : folders.list()) {
+			seen.add(run.getName() + ": " + say.learnedFrom(run, null));
+		}
+		Collections.sort(seen);
+		assertEquals("[BDeu1: Your data, CELL1: Your data \u00b7 CELL1]", seen.toString());
+	}
+
 	/** In the folder where uv installs, the old file is replaced: then the card doesn't say that it stays. A failed update leaves the old one usable. */
 	@Test
 	public void aFailedUpdateLeavesTheOldProgram() throws Exception {

@@ -350,6 +350,48 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertFalse(page().contains("Without the most common value"));
 	}
 
+	/** #3399: BDeu1 is the usual prior, and CELL1 is a choice with the Research lead's warning beside it. */
+	@Test
+	public void thePriorIsBDeu1UntilTheUserChoosesCell1() throws Exception {
+		columns("columns", "tables");
+		assertFalse(page().contains("CELL1"));
+		click("learningSettings");
+		assertHas("Prior", "BDeu1 (usual)", "CELL1", "Several rows for each person? BDeu1 is safer.");
+		assertTrue(picked("priorBDeu1") && !picked("priorCell1"));
+		click("priorCell1");
+		assertTrue("one of the two, and the other choice stays", picked("priorCell1") && !picked("priorBDeu1") && picked("parents2"));
+		click("cancelSettings");
+		assertFalse("Cancel keeps nothing", new File(place(), "my-settings.json").exists());
+		click("main");
+		ended();
+		assertFalse("a program that doesn't know the option still learns: " + command(), command().contains("--prior"));
+		columns("columns", "tables");
+		click("learningSettings");
+		click("priorCell1");
+		click("main");
+		assertHas("\u2022 Prior: CELL1");
+		assertEquals("the time doesn't depend on it", "5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		columns("columns", "tables"); // opened again
+		assertHas("\u2022 Prior: CELL1");
+		click("learningSettings");
+		assertTrue(picked("priorCell1"));
+		click("cancelSettings");
+		click("main");
+		ended();
+		assertTrue(command(), command().contains("--min-support 20 --prior CELL1 --go-ahead"));
+	}
+
+	/** A screen reader says what the two buttons choose between, and the warning with CELL1. */
+	@Test
+	public void thePriorsAreNamedForAScreenReader() throws Exception {
+		columns("columns", "tables");
+		click("learningSettings");
+		assertEquals("Prior: BDeu1 (usual)", on(() -> Ui.named(w, "priorBDeu1").getAccessibleContext().getAccessibleName()));
+		assertEquals("Prior: CELL1", on(() -> Ui.named(w, "priorCell1").getAccessibleContext().getAccessibleName()));
+		assertEquals("Several rows for each person? BDeu1 is safer.", on(() -> Ui.named(w, "priorCell1").getAccessibleContext().getAccessibleDescription()));
+		assertTrue(on(() -> Ui.named(w, "priorCell1").isFocusable()));
+	}
+
 	/** Settings that were saved before there was the choice (#3684) are for the next run, which has it. A finished run's own settings say how it was learned. */
 	@Test
 	public void settingsFromBeforeTheChoice() throws Exception {
@@ -691,6 +733,22 @@ public class ColumnsPageTest extends OwnTablesCase {
 			for (LearnSettings changed : new LearnSettings[] { day, day.withDate("Shop.Opened"), day.withDate(null), day.withPeriods("week", 3), s.withParents(3), s.withCasesAndSeed(5, 7) }) {
 				assertEquals(changed.toJson().toString(), tried, changed.isMostCommon());
 			}
+		}
+	}
+
+	/** Nor does the prior change with them, and a run that names none was learned with BDeu1 (#3399). */
+	@Test
+	public void theOtherSettingsKeepThePrior() {
+		for (String prior : new String[] { LearnSettings.BDEU1, LearnSettings.CELL1 }) {
+			LearnSettings s = LearnSettings.USUAL.withPrior(prior), day = s.withDate("Sale.Day");
+			for (LearnSettings changed : new LearnSettings[] { day, day.withDate("Shop.Opened"), day.withDate(null), day.withPeriods("week", 3), s.withParents(3), s.withCasesAndSeed(5, 7),
+					s.withMostCommon(false), LearnSettings.fromJson(s.toJson()) }) {
+				assertEquals(changed.toJson().toString(), prior, changed.getPrior());
+			}
+		}
+		assertFalse(LearnSettings.USUAL.equals(LearnSettings.USUAL.withPrior(LearnSettings.CELL1)));
+		for (String saved : new String[] { "{}", "{'prior': 'EB'}", "{'prior': 'BDeu1'}" }) {
+			assertEquals(saved, LearnSettings.BDEU1, LearnSettings.fromJson(new JSONObject(saved)).getPrior());
 		}
 	}
 
