@@ -118,7 +118,7 @@ const scenes = {
   '03-copy': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en') }) }),
   '04-done': (h) => editor(h, { account: guest, net: 'student', parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.done'), 1]]), panel: work(t, 'en'), dialog: ask(t) }) }),
   '05-list': (h) => page(h, { account: lima, height: 640, main: list }),
-  '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: '<span class="hw-chip">Carla</span>', strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 38 })}</span>${btn('›', 0, 'aria-label="Next"')}` }) }),
+  '06-look': (h) => editor(h, { account: lima, net: 'student', view: 'viewer', parts: (t) => ({ chips: '<span class="hw-chip">Carla</span>', strips: strip(t('look.now'), [[t('look.stop'), 1]]), bar: `${btn(t('look.all'))}${btn('‹', 0, 'aria-label="Previous"')}<span>${t('look.of', { i: 3, n: 38 })}</span>${btn('›', 0, 'aria-label="Next"')}`, hint: t('class.hint') }) }),
   '07-class': (h) => editor(h, { account: guest, net: 'student', view: 'viewer', parts: (t) => ({ strips: strip(`${t('class.strip', V)} ${t('class.view')}`, [[t('class.back'), 1]]), hint: t('class.hint') }) }),
   '08-phone-start': (h) => page(h, { account: guest, lang: 'pt', ...phone, main: start }),
   '09-phone-copy': (h) => editor(h, { account: guest, lang: 'pt', net: 'student', ...phone, parts: (t) => ({ chips: sees(t), strips: strip(t('work.strip', V), [[t('work.what')], [t('work.done'), 1]]) }) }),

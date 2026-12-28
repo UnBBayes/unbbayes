@@ -12,7 +12,7 @@ To see the work, the teacher needs a file or a link from every student.
 
 - **The teacher needs an account, the students don't.** A student types a first name or a nickname.
 - **Before starting, the student reads what the teacher will see.** A chip beside the name of the network says it all the time.
-- **The teacher looks and never changes a copy.** The copy belongs to the student.
+- **The teacher looks, and never changes, copies or exports a copy.** It belongs to the student, and when it is deleted, the teacher has none.
 - **_I'm done_ is a message, not a lock.** The student can go on, and the teacher sees that.
 - **A copy is shown to the class only if its student allows it,** with or without the name. Nothing is chosen beforehand.
 - **30 days after the end the list is deleted,** with the names in it. No copy disappears without a date that its student could read before.
@@ -95,7 +95,7 @@ flowchart LR
 
 - **It doesn't lock the copy.** A mistake that is found one minute later can be corrected without asking anybody. The teacher sees *Done 27 Jan, 14:20, changed since*.
 - **It can be taken back:** *Change…* in the strip opens the same question, and *Not done yet* takes it back.
-- **A name inside the network isn't hidden.** A student may have typed it into a node or a description. The question says so: *Without your name, the class can still read what you typed into the network.*
+- **A name inside the network isn't hidden.** A student may have typed it into the name of a node or a state. Descriptions aren't sent to classmates. The question says so: *Without your name, the class can still read what you typed into the network.*
 - **The question about showing has no choice made beforehand.** *I'm done* works without an answer; the teacher then reads that the student hasn't said yet.
 - **Before _I'm done_ the teacher sees the copy too.** The start page says so. A list that hides unfinished work would hide exactly the students who need help.
 - **After the end** the button is gone, and the copy can still be changed. The list says *changed since* also for a change after the end.
@@ -110,6 +110,9 @@ flowchart LR
 - **_Hide names_** shows *Student 1, Student 2…* here and above a copy, for when the teacher's screen is on the wall. It stays on in this browser until it is switched off. The numbers follow the order of starting, not of the names.
 - **The list shows who started, not who is missing.** It says so below the table: UnBBayes doesn't have the class list, and a typed name proves nothing. It isn't a tool for marks.
 - **Menu ⋯:** *Change the text or the end…*, *End the homework…*, *Delete this list…*, which doesn't wait for the 30 days. In a row's menu: *Take off this list…*, for somebody who started twice or doesn't belong to the class.
+- **A copy that was never changed is deleted at once** when it is taken off, and its place is free again. *Never changed* means no edit and no evidence; the server checks it in the moment of the click. Nothing is lost, so there is no *Restore*, and its student can start again from the link.
+  With an account too, because it is still the network that was given.
+- **When somebody fills the list on purpose:** *Delete the copies nobody has changed…* in the menu ⋯ frees all those places in one step. If changed copies fill it, the teacher ends the homework and gives the network again, with a new link. When all places are taken, a line above the table says so.
 - **States:** no copies yet · loading (three grey rows) · failed (*Try again*) · copies that students deleted, as one line with their number and without names.
 
 ## 6. Look at a copy
@@ -118,9 +121,11 @@ flowchart LR
 ![A copy as the teacher sees it: the name of the student, 3 of 38 with arrows, View only, and the strip while the class sees it](../assets/design/web-homework/dark/06-look.png#only-dark)
 
 - **The strip has _Show to the class_** when the student has said yes: *Carla allows you to show this copy, without the name.* The other lines are in [section 7](#7-show-a-copy-to-the-class).
-- **Only for looking,** live, with the student's evidence. It is the view that exists for people who may only look, so also the analyses that change nothing, and *Open a copy* to try something out.
+- **Only for looking,** live, with the student's evidence. It is the view that exists for people who may only look, so also the analyses that change nothing. **There is no *Open a copy* and no export,** and the server refuses both. A copy of the teacher's own would stay when the student deletes the work, and could be shown although
+  the student said *No*. The line in the panel *Evidence* is *You can look at this copy, not change it.*
 - **`‹ 3 of 38 ›`** goes through the list as it is filtered and sorted. *All copies* goes back to it.
-- **Why the teacher can't change it:** the work stays the student's, and nobody has to ask who changed what. To explain something, the teacher opens a copy or uses the shared network with class mode.
+- **Why the teacher can't change it:** the work stays the student's, and nobody has to ask who changed what. To explain something, the teacher uses a network of their own with class mode.
+- **If the teacher should have the work,** the student sends the file from *Export…* or, with an account, shares the copy. Then the student has given it, and the rules of *Share* hold.
 - **Earlier versions** aren't shown to the teacher: only people who may edit can read them ([#3885](https://github.com/UnBBayes/unbbayes/issues/3885)).
 
 ## 7. Show a copy to the class
@@ -137,7 +142,8 @@ The rules for it:
 
 - **One copy at a time** for each homework.
 - **Without the name** nobody else gets it, also not in what the server sends (section 10). The teacher sees it as always.
-- **Classmates can't copy or export it,** because the student agreed to showing and not to giving it away. The server refuses it too. A photo of the screen can't be prevented.
+- **Classmates can't copy or export it,** because the student agreed to showing and not to giving it away. The server refuses it too. That is a promise about UnBBayes, not about every browser: to draw the network, the browser has to receive it, so somebody with technical knowledge can save what was sent.
+  UnBBayes can't prevent that, and no photo of the screen either. The same is true for the teacher.
 - **A teacher who shows the own screen on the wall** shows whatever is on it. No program can ask the student then. The tutorial says: ask first, and use *Hide names*.
 
 All lines above the canvas, for each person:
@@ -164,12 +170,13 @@ Dialogs are full sheets, as elsewhere. In the list the number of nodes is left o
 | The student deletes the account | Deleted, as today | The same, without a way back |
 | The student hands the copy to somebody else ([#3825](https://github.com/UnBBayes/unbbayes/issues/3825)) | Belongs to the new owner, without the tie | The row goes |
 | **The tie ends:** the teacher takes a copy off the list, deletes the list, or deletes the account | Stays. Without an account it is deleted **30 days after that day**, or on the date it already had, and the strip names the date | The row or the list goes at once; without the account nobody can start any more |
+| The teacher takes off a copy that was **never changed** | Deleted at once, without *Restore*. An open tab says so and leads back to the start page | The row goes, and its place is free |
 | The operator blocks the teacher ([#3876](https://github.com/UnBBayes/unbbayes/issues/3876)) | As when the tie ends, once the block is final. Until then it stays | Nobody can open it or start |
 
 **The 30 days always count from the day the tie ends or the homework's end,** never from the last edit. Otherwise a copy that wasn't touched for a week would be gone within the hour. If the copy already has a date, because the homework has ended, that date stays: so a browser's access always lasts longer than the copy. The strip then says:
 *Prof. Lima doesn't see this copy any more. Without an account, it is deleted on 28 Feb 2027. Export it, or sign in if you're 16 or older.* With an account the chip just goes away.
 
-*Deleted* means that nobody can open it. As with every network, the server keeps it for 7 more days for *Restore*.
+*Deleted* means that nobody can open it. As with every network, the server keeps it for 7 more days for *Restore*. Only a copy that was never changed is gone at once.
 
 *Delete account* names running homework, as it names shared networks. Handing networks over (#3825) doesn't hand over homework in the first version. *Download my data* has the teacher's homework with title and task, without the students' names, and a student's copies with the name the student typed.
 
@@ -180,14 +187,24 @@ The server decides this in the one place that decides it today (`Authorizer`). T
 | | Own copy | Another student's copy | The list and the names |
 |---|---|---|---|
 | Student | Everything | Nothing, unless its student shares it. Look, while it is shown | Nothing |
-| Teacher | — | Look and open a copy, until the list is deleted | Everything |
+| Teacher | — | Look and use the analyses, until the list is deleted. No copy, no export, no earlier versions | Everything |
 | Somebody with the link who hasn't started | — | Nothing, also while one is shown | Nothing |
 | Anybody else | — | Nothing | Nothing |
 
 **This is a new rule, not only a new row.** Today only a network of an account can be opened by somebody else, and most copies will be guests' networks.
 
 - **Homework is a source of access of its own,** beside membership and link, also for a guest's copy. It is checked where the others are (`given`), so that an open connection ends when the access ends.
-- **Classmates get less than _read_.** Reading today means opening, asking and exporting. They need a smaller right: see the network and its beliefs, no export, no copy, no earlier versions.
+- **Classmates get less than _read_.** Reading today means opening, asking and exporting. They need a smaller right. The teacher's is between the two:
+
+    | What is sent | To the teacher | To classmates, while it is shown |
+    |---|---|---|
+    | Nodes, states, arcs, positions and colours; the beliefs and the student's evidence | Yes | Yes |
+    | The probability tables, because the class talks about them | Yes | Yes |
+    | Descriptions, notes and where a table's numbers come from | Yes | No. *Find* then looks only in the names |
+    | Answers of the analyses that change nothing | Yes | No |
+    | The typed name | Yes | Only if the student allowed it |
+    | Export, a copy, earlier versions, anything about the account | No | No |
+
 - **Neither the teacher nor classmates get anything about the student's account.** Today, whoever opens somebody else's network while signed in gets the owner's name and sign-in provider (`shared.by`), and each edit carries its author's account ID. For homework the server sends the typed name to the
   teacher, and to classmates only if the student allowed it.
 - **API tokens** can't read the list or the copies in the first version, also not the teacher's.
@@ -199,9 +216,9 @@ The server decides this in the one place that decides it today (`Authorizer`). T
 
 | Limit | Value | Why |
 |---|---|---|
-| Copies for each homework | 100 | Two or three classes; a link that gets around can't fill the server. A copy counts until it is gone from the server, also when it was taken off the list |
+| Copies for each homework | 100 | Two or three classes; a link that gets around can't fill the server. A guest's copy that was changed counts until it is gone from the server, also when it was taken off the list. One that was never changed stops counting when it is taken off, and so does one with an account, which is then an ordinary network of that account |
 | Lists for each account | 10 | A homework each week. Ended ones count until their list is deleted, because their copies are still there |
-| Copies in all the homework of an account | 300 | The start page then says that there is no room |
+| Copies in all the homework of an account | 300 | The start page then says that there is no room. If changed copies fill three lists, places come back only when those copies are gone, at most 37 days after their list was deleted. Until then only the server's operator can help |
 | Homework copies for each browser without an account | 5 | Several students at one computer |
 | Nodes of the network that is given | 40 | Section 2 |
 | Nodes and cells of a copy | As for a guest or an account today | |
@@ -217,17 +234,20 @@ Students can be under 18, so the design collects as little as it can: a nickname
 
 The privacy notice has to say, in words that Rommel approves:
 
-1. Whoever gives homework sees the typed name, the copy and the time of its last change.
-2. Classmates see a copy only if its student allows it, and can be shown the name only if that is allowed too.
+1. Whoever gives homework sees the typed name, the copy and the time of its last change. UnBBayes gives them no way to copy or export it, but can't prevent that somebody saves what their browser shows.
+2. Classmates see a copy only if its student allows it, and can be shown the name only if that is allowed too. The same holds for them: no way to copy or export it, and no promise about what a browser can save.
 3. Homework, names and copies made without an account are deleted 30 days after the end.
 4. The teacher or the school decides whether their students may use it, and tells them or their parents what their rules ask for.
 5. Everybody who has the link can read the teacher's name and the task, without an account.
 6. What is deleted can still be restored for 7 days, so *deleted* means gone for good a week later.
 7. Accounts are for people of 16 and older. Homework works without one, so younger students can use it; the notice has to say on what ground.
 
-**The terms of use need one exception:** they say that everybody who can open a network can also copy and export it. That isn't so for a copy that is shown to the class.
+**The terms of use need one exception:** they say that everybody who can open a network can also copy and export it. That isn't so for a homework copy, neither for the teacher nor for the class.
 
-Homework goes live only together with these words.
+**Homework is off until the operator turns it on:** `unbbayes.web.homework.enabled`, by default `false`, because part 1 is built before these words are approved. The public copy turns it on only together with the words that Rommel approved.
+
+- **While it is off,** nothing of it can be seen or answered: no *Give as homework…*, no line in *Share*, no tab, and `/h` shows *This link doesn't work*. The server answers as for something that doesn't exist.
+- **If it is turned off again** while homework runs, students can still open and export their copies, the teacher sees nothing any more, and everything is still deleted on its date.
 
 ## 13. What comes after it
 
@@ -244,7 +264,7 @@ Also not in the first version: comments on a copy, marks, a class list, giving t
 ## 14. Decisions
 
 - **D1. No account for students.** Many are too young for one, or their school doesn't allow it. The price: without an account, a copy can't be opened at another computer, and a lost browser means a new start.
-- **D2. The teacher only looks.** Section 6.
+- **D2. The teacher only looks,** without a copy or an export. Section 6. The alternative, *Open a copy* for the teacher, is handy for trying something out, but then the start page would have to say that the teacher can keep the work.
 - **D3. _I'm done_ doesn't lock.** Section 4. The alternative, handing in a frozen copy, needs a way to take it back and a rule for late work.
 - **D4. The student decides about showing,** and nothing is chosen beforehand. The alternative, that the teacher decides, is faster in class, but a student can't know who sees the work.
 - **D5. 30 days after the end.** Long enough to talk about the work in class, short enough for names of minors. The alternatives are 7 days, or until the teacher deletes it.
@@ -263,9 +283,9 @@ D1, D4 and D5 and the points of section 12, with the exception in the terms, are
 
 | Part | Builds | Done when |
 |---|---|---|
-| 0 | Measure copies on the server; the share for homework | The number is in `docs/developer/web-limits.md`, with how it was measured |
-| 1 | Give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock |
-| 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is |
+| 0 | Measure copies on a local server, never on the public copy; the share for homework | The Uber TL has seen the results before part 1 starts. `docs/developer/web-limits.md` has the limits and how they were measured |
+| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export and no copy |
+| 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions |
 | 3 | The tutorial in English and Portuguese ([#3611](https://github.com/UnBBayes/unbbayes/issues/3611) or its own), the privacy notice | The five steps work as written, by somebody who didn't build them |
 
 Parts 1 and 2 have pictures of every screen here, light and dark, English and Portuguese, at 1280 and 375 px. Part 1 can be used without part 2: its question then doesn't have the part about showing.
@@ -329,6 +349,8 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Take this copy off this browser? | Tirar esta cópia deste navegador? |
 | Nobody can open it here any more, not even you. {teacher} still sees it, until {date}. To keep it, export it first. | Ninguém mais poderá abri-la aqui, nem você. {professor} continua a vê-la, até {data}. Para guardá-la, exporte-a antes. |
 | Take it off | Tirar |
+| {teacher} took this copy off the list. Nothing was changed in it, so it was deleted. | {professor} tirou esta cópia da lista. Nada tinha sido alterado nela, então ela foi excluída. |
+| Start again | Começar de novo |
 | Save | Salvar |
 | {teacher} would like to show your work to the class. | {professor} gostaria de mostrar seu trabalho à turma. |
 | Answer… | Responder… |
@@ -387,6 +409,13 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Delete the list | Excluir a lista |
 | Take {student} off this list? | Tirar {aluno} desta lista? |
 | You can't see this copy any more. {student} keeps it, without an account for up to 30 days. | Você não vê mais esta cópia. {aluno} continua com ela, sem conta por até 30 dias. |
+| Delete the copies nobody has changed… | Excluir as cópias que ninguém alterou… |
+| {student} hasn't changed anything in this copy, so it is deleted at once. {student} can start again from the link. | {aluno} ainda não alterou nada nesta cópia, então ela será excluída agora. {aluno} pode começar de novo pelo link. |
+| Take it off | Tirar |
+| Delete the {n} copies nobody has changed? | Excluir as {n} cópias que ninguém alterou? |
+| Nothing is lost with them, and their places are free again. Whoever started one can start again from the link. | Nada se perde com elas, e os lugares ficam livres de novo. Quem começou uma delas pode começar de novo pelo link. |
+| Delete them | Excluir |
+| All 100 places are taken, so nobody else can start. Copies nobody has changed can be deleted to make room. | Os 100 lugares estão ocupados, e ninguém mais pode começar. Para abrir espaço, você pode excluir as cópias que ninguém alterou. |
 
 **Looking and showing**
 

@@ -109,5 +109,14 @@
  "off.text": ["Nobody can open it here any more, not even you. {teacher} still sees it, until {date}. To keep it, export it first.", "Ninguém mais poderá abri-la aqui, nem você. {professor} continua a vê-la, até {data}. Para guardá-la, exporte-a antes."],
  "off.go": ["Take it off", "Tirar"],
  "max.nodes": ["This network has {n} nodes. Homework can have 40 at most, so that everybody can add to it without an account.", "Esta rede tem {n} nós. Uma tarefa pode ter no máximo 40, para que todos possam acrescentar nós sem conta."],
- "max.homework": ["You have 10 lists of homework, the most you can have. Delete one first.", "Você tem 10 listas de tarefas, o máximo possível. Exclua uma delas antes."]
+ "max.homework": ["You have 10 lists of homework, the most you can have. Delete one first.", "Você tem 10 listas de tarefas, o máximo possível. Exclua uma delas antes."],
+ "list.menuunchanged": ["Delete the copies nobody has changed…", "Excluir as cópias que ninguém alterou…"],
+ "remove.unchanged": ["{student} hasn't changed anything in this copy, so it is deleted at once. {student} can start again from the link.", "{aluno} ainda não alterou nada nesta cópia, então ela será excluída agora. {aluno} pode começar de novo pelo link."],
+ "remove.go": ["Take it off", "Tirar"],
+ "unchanged.title": ["Delete the {n} copies nobody has changed?", "Excluir as {n} cópias que ninguém alterou?"],
+ "unchanged.text": ["Nothing is lost with them, and their places are free again. Whoever started one can start again from the link.", "Nada se perde com elas, e os lugares ficam livres de novo. Quem começou uma delas pode começar de novo pelo link."],
+ "unchanged.go": ["Delete them", "Excluir"],
+ "list.full": ["All 100 places are taken, so nobody else can start. Copies nobody has changed can be deleted to make room.", "Os 100 lugares estão ocupados, e ninguém mais pode começar. Para abrir espaço, você pode excluir as cópias que ninguém alterou."],
+ "work.gone": ["{teacher} took this copy off the list. Nothing was changed in it, so it was deleted.", "{professor} tirou esta cópia da lista. Nada tinha sido alterado nela, então ela foi excluída."],
+ "work.again": ["Start again", "Começar de novo"]
 }
