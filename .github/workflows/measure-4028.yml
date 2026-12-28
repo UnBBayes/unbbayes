@@ -26,7 +26,8 @@ jobs:
           xvfb-run -a mvn -B test '-Dtest=unbbayes/gui/**' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee log.txt
       - name: Waits over a second
         if: always()
-        run: grep -hoE "M4028 idle [0-9]+ ms" log.txt target/surefire-reports/*-output.txt 2>/dev/null | awk '{n++; s+=$3; if($3>1000) l++; if($3>4000) print} END {print n" waits, "s" ms, over a second: "l+0}'
+        run: |
+          grep -hoE "M4028 idle [0-9]+ ms" log.txt target/surefire-reports/*-output.txt 2>/dev/null | awk '{n++; s+=$3; if($3>1000) l++; if($3>4000) print} END {print n" waits, "s" ms, over a second: "l+0}'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
