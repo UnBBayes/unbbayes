@@ -13,7 +13,6 @@ import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Insets;
-import java.awt.Robot;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
@@ -360,7 +359,7 @@ public class StatusLineTest {
 		if (System.getProperty("os.name").startsWith("Linux")) {
 			// X11 reports the size of a new window once more, a little later. FlatLaf closes an open list when its window is
 			// resized, so a click before that report opens a list that closes again by itself (#3219).
-			new Robot().waitForIdle();
+			EdtTestSupport.settle();
 		}
 	}
 

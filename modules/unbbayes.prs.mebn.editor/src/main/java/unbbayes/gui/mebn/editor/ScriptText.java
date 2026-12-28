@@ -54,6 +54,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.gui.mebn.cpt.OpenTables;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 
 /**
  * The text of a table's script (#2883): keywords, parents, the node's states and functions have colours, and a long line goes on
@@ -65,7 +66,11 @@ class ScriptText extends JTextPane {
 
 	private static final long serialVersionUID = 1L;
 
+	/** A word of today's language, or a text in quotes. */
 	private static final Pattern WORD = Pattern.compile("\"[^\"]*\"|[A-Za-z_][A-Za-z_0-9]*");
+	/** The same in LPD 2: a comment, a name in back-quotes, or a word. */
+	private static final Pattern WORD2 = Pattern.compile("//.*|`[^`\n]*`|[A-Za-z_][A-Za-z_0-9]*");
+	/** Those of today's language; the parser of LPD 2 has its own. */
 	private static final Set<String> KEYWORDS = Collections.unmodifiableSet(new HashSet<String>(
 			java.util.Arrays.asList("if", "else", "any", "all", "have")));
 	/** So many letters is the rest of a long line further to the right. */
@@ -79,6 +84,8 @@ class ScriptText extends JTextPane {
 	private final transient ScriptHistory history;
 	private final LineNumbers lineNumbers = new LineNumbers();
 	private transient Map<String, Kind> names = new HashMap<String, Kind>();
+	/** Whether the names are those of a script in LPD 2. */
+	private boolean isLpd2;
 	private boolean willColour;
 
 	ScriptText() {
@@ -171,10 +178,11 @@ class ScriptText extends JTextPane {
 		history.clear();
 	}
 
-	/** Says what the names of the script are, for their colours. */
-	void setNames(Collection<String> parents, Collection<String> states, Collection<String> functions) {
+	/** Says what the names of the script are, for their colours. @param lpd2 whether the script is in LPD 2, where case always matters */
+	void setNames(boolean lpd2, Collection<String> parents, Collection<String> states, Collection<String> functions) {
+		isLpd2 = lpd2;
 		names = new HashMap<String, Kind>();
-		functions.forEach(name -> names.put(name.toLowerCase(Locale.ROOT), Kind.FUNCTION));
+		functions.forEach(name -> names.put(lpd2 ? name : name.toLowerCase(Locale.ROOT), Kind.FUNCTION));
 		parents.forEach(name -> names.put(name, Kind.PARENT));
 		states.forEach(name -> names.put(name, Kind.STATE));
 		colourLater();
@@ -182,6 +190,15 @@ class ScriptText extends JTextPane {
 
 	/** @return what a word is, or null */
 	Kind kindOf(String word) {
+		if (isLpd2) {
+			if (word.startsWith("`")) { // never a keyword or a function
+				Kind quoted = names.get(word.substring(1, word.length() - 1));
+				return quoted == Kind.FUNCTION ? null : quoted;
+			}
+			boolean truth = word.equals("true") || word.equals("false"); // a state needs no back-quotes for these two
+			return truth && names.containsKey(word) ? names.get(word)
+					: word.equals(Lpd2Parser.MARKER) || Lpd2Parser.getKeywords().contains(word) ? Kind.KEYWORD : names.get(word);
+		}
 		String lower = word.toLowerCase(Locale.ROOT);
 		if (KEYWORDS.contains(lower)) {
 			return Kind.KEYWORD;
@@ -204,7 +221,7 @@ class ScriptText extends JTextPane {
 		willColour = false;
 		StyledDocument document = getStyledDocument();
 		String text = getScript();
-		Matcher words = WORD.matcher(text);
+		Matcher words = (isLpd2 ? WORD2 : WORD).matcher(text);
 		int at = 0;
 		while (words.find()) {
 			colour(document, at, words.start(), null);

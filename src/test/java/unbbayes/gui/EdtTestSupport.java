@@ -1,9 +1,7 @@
 package unbbayes.gui;
 
-import java.awt.AWTException;
 import java.awt.EventQueue;
 import java.awt.GraphicsEnvironment;
-import java.awt.Robot;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.lang.reflect.InvocationTargetException;
@@ -42,7 +40,8 @@ public final class EdtTestSupport {
 	 */
 	private static final int MAX_DRAIN_ROUNDS = 50;
 
-	private static Robot robot;
+	/** Time for the display's answers to reach the event queue, see {@link #waitForDisplay()}. */
+	private static final int DISPLAY_EVENTS_MS = 20;
 
 	private EdtTestSupport() {
 	}
@@ -86,9 +85,9 @@ public final class EdtTestSupport {
 	 * queued in turn (e.g. a shape's {@code componentMoved}, the scroll pane's layout and
 	 * the {@code update()} its scroll bars trigger).
 	 * <ul>
-	 * <li>Off the EDT (e.g. in {@code @Before}): uses {@link Robot#waitForIdle()}, which
-	 * also waits for the native windowing system, when a display is available; then
-	 * empties the queue with round trips through the EDT.</li>
+	 * <li>Off the EDT (e.g. in {@code @Before}): first lets the windowing system answer
+	 * ({@link #waitForDisplay()}), then empties the queue with round trips through the
+	 * EDT.</li>
 	 * <li>On the EDT (e.g. in a test run by {@link OnEdt}): dispatches the queued events
 	 * in a {@link SecondaryLoop}, as a modal dialog does, then returns to the caller.</li>
 	 * </ul>
@@ -98,9 +97,7 @@ public final class EdtTestSupport {
 			drainOnEdt();
 			return;
 		}
-		if (!GraphicsEnvironment.isHeadless()) {
-			measuredWaitForIdle();
-		}
+		waitForDisplay();
 		for (int round = 0; round < MAX_DRAIN_ROUNDS; round++) {
 			try {
 				EventQueue.invokeAndWait(new Runnable() {
@@ -116,6 +113,28 @@ public final class EdtTestSupport {
 			if (queue().peekEvent() == null) {
 				return;
 			}
+		}
+	}
+
+	/**
+	 * Waits until the windowing system has done what it was asked so far, and gives Java
+	 * {@value #DISPLAY_EVENTS_MS} ms to pass its answers (a new window's size, the focus) on
+	 * to the event queue. Does nothing without a display.
+	 * <p>
+	 * Not {@link java.awt.Robot#waitForIdle()}: on Linux it asks the display for a reply
+	 * and often doesn't get it, and then it goes on only after 10 seconds. That made tests
+	 * with windows stand still for minutes in all (issue #4028).
+	 */
+	private static void waitForDisplay() {
+		if (GraphicsEnvironment.isHeadless()) {
+			return;
+		}
+		Toolkit.getDefaultToolkit().sync();
+		try {
+			Thread.sleep(DISPLAY_EVENTS_MS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(e);
 		}
 	}
 
@@ -206,17 +225,6 @@ public final class EdtTestSupport {
 
 	private static EventQueue queue() {
 		return Toolkit.getDefaultToolkit().getSystemEventQueue();
-	}
-
-	private static synchronized Robot robot() {
-		if (robot == null) {
-			try {
-				robot = new Robot();
-			} catch (AWTException e) {
-				throw new IllegalStateException("No java.awt.Robot on this display", e);
-			}
-		}
-		return robot;
 	}
 
 	/**

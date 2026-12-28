@@ -525,6 +525,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public List<OpRecord> findByIds(String networkId, java.util.Collection<String> clientOpIds) {
+				return store.findByIds(networkId, clientOpIds);
+			}
+
+			@Override
 			public long latestVersion(String networkId) {
 				return store.latestVersion(networkId);
 			}
