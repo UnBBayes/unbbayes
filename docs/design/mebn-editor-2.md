@@ -377,6 +377,7 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
 | A type has no entities | The type is named, with **Load evidence…** above *Ask*. Typing a name is still possible, except for ordered types. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
+| A table has a problem | Which node's, and the link **Edit table**, which opens it under the canvas. The question stays, to ask again after the correction. |
 | A table or the network is too large | The table, its size and the limit, and that fewer entities make it smaller. The engine's own message is in **Show details**. |
 | No answer within 60 s | The time keeps counting, and a line says that the question can be stopped and another algorithm tried in *More › Options* |
 
