@@ -54,6 +54,9 @@ test('the cookie bar on a first visit, and the footer', async ({ page }) => {
   await expect(bar(page)).toBeVisible();
   await expect(bar(page).getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', privacyNotice);
   await shot(page, '70-cookies-home');
+  // The page grows when the server has answered about the networks. In the middle of the tabbing that would push a link that
+  // has the focus already under the bar (#4133).
+  await expect(page.getByRole('tab', { name: /networks \(\d+\)/ })).toBeVisible();
   const stops = await tabThrough(page);
   expect(stops.slice(0, 2)).toEqual([expect.stringContaining('Privacy notice'), 'OK']);
   expect(stops.at(-1)).toContain('User guide');

@@ -909,8 +909,12 @@ describe('Canvas', () => {
     });
 
     it('sends the centre where a dragged node is dropped, and draws it centred there', async () => {
-      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
       join();
+      // Without a size every point is at the canvas's edge, where React Flow pans. As the events below come in one go, that
+      // panning would go on after the drop and move the node 15 px further in every frame (#3899).
+      vi.spyOn(container.querySelector('.react-flow')!, 'getBoundingClientRect')
+        .mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 1000, bottom: 800, width: 1000, height: 800 } as DOMRect);
       const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
       // d3-drag reads event.view, which jsdom will not take in the MouseEvent constructor here
       const mouse = (type: string, target: Element, x: number, y: number) => {
