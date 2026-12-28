@@ -1,6 +1,6 @@
 # Conditions over two variables in a MEBN table
 
-**Status:** Proposal, nothing is built — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
+**Status:** Agreed with the Research lead, nothing is built — **Issue:** [#4192](https://github.com/UnBBayes/unbbayes/issues/4192), for MEBN 2.0 — **Updated:** 2026-12-28 —
 **Owner:** MEBN team · implementer 1
 
 **Context.** A table can ask about two things at once: *is there a flight and a crew where the flight is loaded and the crew is senior?* MEBN tries
@@ -11,11 +11,12 @@ meet the model's conditions count. This note says how to build that, and what it
 
 - **MEBN already knows the combinations.** It works them out to find a node's parents, and then drops them. The table should get them too.
 - **With known links, no table changes its size,** and the extra time is too small to notice.
-- **With unknown links, one new kind of helper node is needed.** For conditions that only ask about flight and crew together, the tables get smaller
-  than today. They get larger only for a script that also asks about crews alone (section 3).
+- **With unknown links, one new kind of helper node is needed.** In the example, the tables get smaller than today. They can get larger if a parent has
+  many states, or if a script also asks about crews alone (section 3).
+- **Some scripts keep a warning** if links are unknown: those that compare the name of a crew, for example (section 1).
 - **30 or 100 flights stay too many,** as today. This change neither causes that nor repairs it.
 - **Two pull requests.**
-- **Two questions for the Research lead** are in section 5.
+- **Two cases that the decision left open** are settled in section 5.
 
 The example, used in the whole note. The question is `Busy(A1)`, about the airport A1:
 
@@ -55,8 +56,27 @@ For the second row, each flight gets **one helper for the combination**. Its sta
 | 3 | false | true |
 | 4 | false | false |
 
-The table needn't know *which* crew it is, only whether that crew is senior. D7 then reads: *the table depends on which combinations count, and on
-the values of their parents.* The helper follows with certainty from its own parents, so it changes no probability, as in D6.
+For this script, the table needn't know *which* crew it is, only whether that crew is senior. D7 then reads: *the table depends on which combinations
+count, and on the values of their parents.* The helper follows with certainty from its own parents, so it changes no probability, as in D6.
+
+**When this helper may be used.** Some scripts do need the name of the crew. Then the helper doesn't say enough, and the answer would be wrong without a
+message. So all of this must hold:
+
+1. **The set has exactly one searched variable,** here `f`. An inner set may take it from the set around it.
+2. **The script never compares a found variable,** here `c`: not with an entity, not with another variable, and not with the value of a parent.
+   Comparing the searched one, as in `f = F1`, is fine, because each flight has its own helper.
+
+| Condition | If `Team(f)` is unknown |
+|---|---|
+| `any { f, c : Loaded(f) and Senior(c) }`, `count { f, c : … }` | the new helper |
+| `count { f : Loaded(f) }`, `count { c : Senior(c) }` | today's helpers |
+| `any { f, c : Loaded(f) and c = C1 }` | today's warning |
+| `any { f : Loaded(f) and count { c : c != C1 } >= 1 }` | today's warning |
+| `any { f, f2 : … }` with the same crew for both flights | today's warning |
+| A set over crew and city, without the flight | today's warning: two flights can have the same pair, which counts once |
+
+*Today's warning* means that the entities behind the unknown link are left out, and the user is told. The names of the crews could be put into the
+helper later. If the crews are known, all of these work without a warning. Some models that get an answer today, by the old rule, will get this warning.
 
 ## 2. What it costs with known links
 
@@ -97,8 +117,17 @@ changes: up to 5 flights, with the same tables.
 and today's. The size is then calculated, not run: 6,750 cells for 3 flights (today 1,458), 101,250 for 4 (today 13,122), and too many for 5. The flights that
 don't fit are left out with today's warning.
 
-**What stays a warning:** a set that names two found variables but not the one that was searched, such as crew and city without the flight. Two flights can
-have the same crew and city, which has to count once, and the helpers don't show that. Such a model gets today's warning, not a wrong answer.
+**More parents, or more states, make the helper larger,** because it has a state for each combination of its parents' values. So *smaller than today* isn't a
+general promise. Calculated, not run, with `Goal` and `Team` unknown:
+
+| Parents | Flights | Table today | New | Largest |
+|---|---:|---:|---:|---:|
+| `Loaded(f)` and a rank of the crew with five states | 3 | 11,664 | 2,662 | 166,375 |
+| | 4 | 209,952 | 29,282 | about 9 million: too large |
+| Three parents: `Loaded(f)`, `Urgent(f)`, `Senior(c)` | 3 | 39,366 | 1,458 | 5,832 |
+| | 4 | 1,062,882: too large | 13,122 | 104,976 |
+
+With the rank, the new way stops at 3 flights, where today's table for 4 would still fit. Whether today's whole network fits wasn't run.
 
 ## 4. What the trial showed
 
@@ -114,35 +143,43 @@ The Research lead's five answers, in a trial that isn't part of the product:
 
 If no condition connects flight and crew, the answers stay the same (run in LPD 2 with 2 to 9 of each).
 
-**Three things to watch in the build:**
+**To watch in the build:**
+- `CARDINALITY(f.c)` and the other functions over several variables in the old language use the same list.
+- A set warns today when it leaves out a combination because a parent is missing. A pair that the conditions exclude is left out rightly and gets no warning.
 - MEBN keeps `f1` in its list where the model says `F1`. The first trial of the old language therefore rejected every pair, without a message.
 - MEBN leaves out an unknown link if it doesn't change *which parents count*. It has to stay if it changes *who belongs to whom*.
 - Decision graphs (MEDG) and SSMSBN translate the network with their own code. Each needs the list, and a test.
 
-## 5. Questions for the Research lead
+## 5. Two cases that the decision left open
 
-**Q1. A set inside a set.** Should these two mean the same?
+The Research lead agreed to both on 28 December 2026.
+
+**A set inside a set.** These two mean the same:
 
 ```text
 any { f, c : Loaded(f) and Senior(c) }
 any { f : Loaded(f) and any { c : Senior(c) } }
 ```
 
-In logic they do. By rule 4 of the decision, the inner set has one variable, so all crews would count, and the second is true where the first is false (run).
-**Proposal:** inside a set, the inner set takes only what fits the outer flight. Then both are false. Today's meaning can still be written with two sets side by side
-(rule 6). The old language can't write a set inside a condition.
+The inner set takes only what fits the entities of *all* sets around it. So `count { f : count { c : Senior(c) } >= 2 }` counts the flights that have two
+senior crews of their own. Today the inner set takes all crews. This replaces rule 4 of the decision for inner sets.
 
-**Q2. A variable that no parent has.** If `Loaded(f)` isn't a parent, `count { f, c : Senior(c) }` is 0 today, because MEBN finds no flights. By rule 1
-it would be 2. **Proposal:** it stays 0. The new rule then only takes combinations away and never adds any, which is easy to explain and to test.
+**A `let` is worked out where it stands.** `let n = count { c : Senior(c) };` counts all crews, also when a set uses `n`. So moving a count from a `let` into a
+set can change the answer. The guide has to say so.
+
+**A variable that no parent has.** If `Loaded(f)` isn't a parent, `count { f, c : Senior(c) }` is 0 today, because MEBN finds no flights. It stays 0, so the
+new rule only takes combinations away and never adds any. But nobody expects `any { f, c : Senior(c) }` to be false with a senior crew there, so
+**checking the script gives a warning:** no parent has `f`, so the set is always empty; leave `f` out, or add a parent that has it.
 
 ## 6. The work
 
 | Pull request | What |
 |---|---|
-| 1 | The list, for both languages; known links and links asked about the flight itself; MEDG and SSMSBN; the five answers; every golden answer and shipped model compared, old and new; MEBN Learning's exported models |
-| 2 | The helper for searched links; random models against a calculation without MEBN, some with unknown links; the measurements again; the guide and the release notes in English and Portuguese |
+| 1 | The list, for both languages; known links and links asked about the flight itself; sets inside sets; the warning for a variable that no parent has; MEDG and SSMSBN; the five answers; every golden answer and shipped model compared, old and new; MEBN Learning's exported models |
+| 2 | The helper for searched links, and the rule for when it may be used; random models against a calculation without MEBN, some with unknown links and some with scripts that compare names; each row of the table in section 1; the measurements again; the guide and the release notes in English and Portuguese |
 
 - **Both go in after MEBN 1.27.0 has its own branch,** because that version keeps today's answers.
+- **The Research lead checks** the golden answers that change, before each merge.
 - **MEBN 2.0 waits for both.** Between them, searched links would still follow the old rule.
 
 The trial is a patch, kept outside the repository. It isn't a start for the build.
