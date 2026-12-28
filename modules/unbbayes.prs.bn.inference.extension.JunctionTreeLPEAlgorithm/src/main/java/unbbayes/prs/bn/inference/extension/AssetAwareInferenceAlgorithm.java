@@ -39,6 +39,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.Separator;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.SoftEvidenceFit;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
@@ -276,10 +277,21 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		return this.name;
 	}
 
+	/** See {@link #setDescription(String)}. */
+	private String description;
+
+	/** @param description what {@link #getDescription()} returns, such as the tooltip in Global Options; null for the default */
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getDescription()
 	 */
 	public String getDescription() {
+		if (description != null) {
+			return description;
+		}
 		return "[Adaptation to handle assets]" + this.getProbabilityPropagationDelegator().getDescription();
 	}
 
@@ -309,6 +321,22 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		this.propagate(true);
 	}
 	
+	/** The algorithm inside fits the new probabilities, so it says how that went (#4309). */
+	@Override
+	public SoftEvidenceFit getSoftEvidenceFit() {
+		IInferenceAlgorithm inside = getProbabilityPropagationDelegator();
+		return inside instanceof JunctionTreeAlgorithm ? ((JunctionTreeAlgorithm) inside).getSoftEvidenceFit() : null;
+	}
+
+	/** The algorithm inside fits the new probabilities, so it has to know when the user cancels (#4309). */
+	@Override
+	public void setFitCanceled(java.util.function.BooleanSupplier canceled) {
+		super.setFitCanceled(canceled);
+		if (getProbabilityPropagationDelegator() instanceof JunctionTreeAlgorithm) {
+			((JunctionTreeAlgorithm) getProbabilityPropagationDelegator()).setFitCanceled(canceled);
+		}
+	}
+
 	/**
 	 * @param isToUpdateMarginals : if this is false, then marginal probabilities of all nodes will not
 	 * be updated at the end of execution of this method. Otherwise, the marginal probabilities will be updated by default.

@@ -130,8 +130,17 @@ interface Step {
  */
 const SERVER_INVERSE = new Set(['remove_edge', 'set_cpt', 'set_states', 'remove_node']);
 
+/** How long a move with the keys waits for the next press (#4038): a key held down repeats within half a second. */
+export const NUDGE_MS = 600;
+
 /** The action that names the network; the server may ask for the owner token with it. */
 const RENAME = 'rename_network';
+
+/** The nodes that an edit moves, to tell whether another one moves the same; null if it does anything else. */
+function movedNodes(op: { action: string; args: Record<string, unknown> | null }): string | null {
+  const ops = flatten({ action: op.action, args: op.args ?? {} });
+  return ops.every((o) => o.action === 'move_node') ? JSON.stringify(ops.map((o) => o.args.name).sort()) : null;
+}
 
 /** The ops of a batch, or the op itself. */
 function flatten(op: Op): Op[] {
@@ -229,6 +238,8 @@ export class NetworkStore {
   private readonly fromBefore = new Map<string, Found>();
   /** The kept edits that are being made, to say so once all of them are. */
   private making: { ids: string[]; old: boolean; lost: boolean } | null = null;
+  /** The waiting edit that takes in the next press of an arrow key, and isn't sent before (#4038). */
+  private nudged: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
   /** While the store looks for kept edits and asks about them, new edits wait here: the kept ones were made before. */
   private sorting = false;
   /** Goes up whenever a search for kept edits is out of date. */
@@ -338,6 +349,7 @@ export class NetworkStore {
 
   /** Closes the connection for good. */
   close(): void {
+    this.endNudge();
     this.status = 'closed';
     this.full = null; // it won't connect by itself any more
     this.detach()?.close(1000, 'closed by the client');
@@ -608,6 +620,7 @@ export class NetworkStore {
    * be kept.
    */
   keepToLeave(): boolean {
+    this.endNudge();
     if (this.pending.length === 0) {
       return false;
     }
@@ -626,6 +639,7 @@ export class NetworkStore {
 
   /** The page went into the background, where a phone may end it without a word. */
   hidden(): void {
+    this.endNudge();
     if (this.status !== 'closed' && this.unsent.tells) {
       this.keep();
     }
@@ -633,6 +647,7 @@ export class NetworkStore {
 
   /** The page goes away. From now on another one may make its edits. */
   left(): void {
+    this.endNudge();
     if (this.status !== 'closed') {
       this.away = true;
       this.keep();
@@ -733,7 +748,8 @@ export class NetworkStore {
 
   /** True when the beliefs were computed for an older network than the one shown. */
   beliefsStale(): boolean {
-    return !this.beliefs || !this.confirmed || this.beliefs.version !== this.confirmed.version || this.pending.length > 0;
+    return !this.beliefs || !this.confirmed || this.beliefs.version !== this.confirmed.version
+      || this.pending.some((op) => op.clientOpId !== this.nudged?.id); // a place changes no belief
   }
 
   /**
@@ -741,8 +757,12 @@ export class NetworkStore {
    * or rejected; busy is retried). While disconnected it waits and is sent on reconnect.
    *
    * @param told the person already agreed that it can't be undone, so nothing says it again
+   * @param id   its id, if the caller has to know it before
    */
-  edit(action: string, args: Record<string, unknown> | null = null, told = false): Promise<OpAnswer> {
+  edit(action: string, args: Record<string, unknown> | null = null, told = false, id = this.options.newId()): Promise<OpAnswer> {
+    if (this.nudged?.id !== id) {
+      this.endNudge(); // the server gets the edits in the order they were made
+    }
     if (this.ended || this.viewOnly) {
       return Promise.resolve(this.closedAnswer(this.options.newId()));
     }
@@ -753,7 +773,7 @@ export class NetworkStore {
       return Promise.resolve(this.tooLargeAnswer(this.options.newId()));
     }
     const before = this.view();
-    const { clientOpId, answer } = this.enqueue(action, args);
+    const { clientOpId, answer } = this.enqueue(action, args, id);
     const after = this.view();
     const op = { action, args: args ?? {} };
     const inverse = before ? inverseOf(before, op) : null;
@@ -771,6 +791,73 @@ export class NetworkStore {
     this.countSteps();
     this.notify();
     return answer;
+  }
+
+  /**
+   * Like {@link edit}, for a move that goes on with the next press of an arrow key (#4038). It shows at once and is one of
+   * the waiting edits, but it is sent only when no press has followed for {@link NUDGE_MS}, or before anything else is done.
+   * Another move of the same nodes until then takes its place. So a row of presses is one edit and one step in undo.
+   */
+  nudge(action: string, args: Record<string, unknown>): void {
+    const op = this.pending[this.pending.length - 1];
+    if (!this.nudged || op?.clientOpId !== this.nudged.id || movedNodes(op) !== movedNodes({ action, args }) || this.tooLarge({ action, args })) {
+      this.endNudge();
+      const waiting = this.pending;
+      const id = this.options.newId();
+      this.nudged = { id, timer: setTimeout(() => this.endNudge(), NUDGE_MS) };
+      void this.edit(action, args, false, id);
+      if (this.pending === waiting) {
+        this.endNudge(); // nothing was made
+      }
+      return;
+    }
+    clearTimeout(this.nudged.timer);
+    this.nudged.timer = setTimeout(() => this.endNudge(), NUDGE_MS);
+    const next: PendingOp = { ...op, action, args };
+    this.since.set(next, Date.now());
+    if (this.withoutAccount.has(op)) {
+      this.withoutAccount.add(next);
+    }
+    const before = this.madeOn.get(op);
+    if (before) {
+      this.madeOn.set(next, before);
+    }
+    this.pending = [...this.pending.slice(0, -1), next];
+    const after = this.view();
+    this.undoSteps = this.undoSteps.map((step) =>
+      step.clientOpId === op.clientOpId && before && after ? { ...step, op: { action, args }, print: footprint(before, after) } : step);
+    this.notify();
+  }
+
+  /** The move with the keys is over: sends it. */
+  private endNudge(): void {
+    const { nudged } = this;
+    if (nudged) {
+      clearTimeout(nudged.timer);
+      this.nudged = null;
+      const op = this.pending.find((p) => p.clientOpId === nudged.id);
+      if (op) {
+        this.sendOp(op);
+      }
+      this.countSteps(); // from now on, undo waits for its answer
+      this.notify();
+    }
+  }
+
+  /**
+   * Undo of a move with the keys that still waits for the next press: the server doesn't have it yet, so it is simply not
+   * sent, and redo can make it.
+   */
+  private takeBackNudge(step: Step, now: NetworkDoc): void {
+    clearTimeout(this.nudged!.timer);
+    this.nudged = null;
+    this.undoSteps = this.undoSteps.slice(0, -1);
+    this.pending = this.pending.filter((op) => op.clientOpId !== step.clientOpId);
+    this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, this.view()!) }];
+    this.settle(this.closedAnswer(step.clientOpId));
+    this.stayed();
+    this.countSteps();
+    this.notify();
   }
 
   /** Whether a message with this action would be larger than the server takes (#3670). */
@@ -796,6 +883,11 @@ export class NetworkStore {
   undo(): UndoProblem | null {
     const step = this.undoSteps[this.undoSteps.length - 1];
     const now = this.view();
+    if (step && now && step.clientOpId === this.nudged?.id) {
+      this.takeBackNudge(step, now);
+      return null;
+    }
+    this.endNudge();
     if (!step || !now) {
       return { kind: 'nothing' };
     }
@@ -828,6 +920,7 @@ export class NetworkStore {
 
   /** Makes again the edit that undo took back last. Refused like undo. */
   redo(): UndoProblem | null {
+    this.endNudge();
     const step = this.redoSteps[this.redoSteps.length - 1];
     const now = this.view();
     if (!step || !now) {
@@ -866,8 +959,8 @@ export class NetworkStore {
     return null;
   }
 
-  private enqueue(action: string, args: Record<string, unknown> | null): { clientOpId: string; answer: Promise<OpAnswer> } {
-    const op: PendingOp = { clientOpId: this.options.newId(), action, args, baseVersion: this.confirmed?.version ?? 0 };
+  private enqueue(action: string, args: Record<string, unknown> | null, id = this.options.newId()): { clientOpId: string; answer: Promise<OpAnswer> } {
+    const op: PendingOp = { clientOpId: id, action, args, baseVersion: this.confirmed?.version ?? 0 };
     this.since.set(op, Date.now());
     if (this.signInEnded) {
       this.withoutAccount.add(op);
@@ -888,10 +981,12 @@ export class NetworkStore {
 
   private countSteps(): void {
     const top = (steps: Step[]) => steps[steps.length - 1];
+    const last = top(this.undoSteps);
     const next: UndoCounts = {
       undo: this.undoSteps.length,
       redo: this.redoSteps.length,
-      undoReady: !!top(this.undoSteps) && !this.isPending(top(this.undoSteps).clientOpId),
+      // a move that waits for the next press of a key is taken back without the server (#4038)
+      undoReady: !!last && (last.clientOpId === this.nudged?.id || !this.isPending(last.clientOpId)),
       redoReady: !!top(this.redoSteps) && !this.isPending(top(this.redoSteps).clientOpId),
       resets: this.resets,
     };
@@ -1126,7 +1221,7 @@ export class NetworkStore {
   }
 
   private sendOp(op: PendingOp): void {
-    const waits = (this.sorting || this.away) && this.isPending(op.clientOpId);
+    const waits = op.clientOpId === this.nudged?.id || ((this.sorting || this.away) && this.isPending(op.clientOpId));
     if (this.status === 'ready' && this.socket && !waits && (!this.oneByOne || op.clientOpId === this.alone)) {
       const token = this.renameNeedsToken && flatten({ action: op.action, args: op.args ?? {} }).some((o) => o.action === RENAME)
         ? this.options.ownerToken() : null;

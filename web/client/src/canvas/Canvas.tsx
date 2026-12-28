@@ -18,7 +18,6 @@ import {
   type NodeChangeset,
   type OnBeforeDelete,
   type OnDelete,
-  type OnNodeDrag,
   type Viewport,
 } from '@xyflow/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -357,7 +356,38 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     [store],
   );
 
-  const onNodesChange = useCallback((changes: NodeChangeset<BeliefFlowNode>) => setNodes((n) => changes.applyTo(n)), []);
+  /** The nodes that the pointer is dragging now. */
+  const draggedNow = useRef(new Set<string>());
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<BeliefFlowNode>) => {
+      setNodes((n) => changes.applyTo(n));
+      // Every move that ends says so here, with `dragging: false`: a drag, one that a second finger cut short, for which
+      // onNodeDragStop isn't called, and each press of an arrow key, which has no other event (#4038).
+      const ended: { id: string; position: { x: number; y: number } }[] = [];
+      let byKey = true;
+      for (const change of changes.getByType('position')) {
+        if (change.dragging) {
+          draggedNow.current.add(change.id);
+        } else if (change.dragging === false && change.position) {
+          byKey = !draggedNow.current.delete(change.id) && byKey;
+          ended.push({ id: change.id, position: change.position });
+        }
+      }
+      const now = ended.length > 0 ? store.view() : null;
+      if (now) {
+        // the canvas shows the spread positions: the file keeps the unspread ones (#1257)
+        const inFile = ended.map((d) => ({ id: d.id, position: spread ? fromView(spread, d.position) : d.position }));
+        const move = asOne(moveOps(now, inFile), messages.moveStep);
+        if (move && byKey) {
+          setNotice(null);
+          store.nudge(move.action, move.args);
+        } else {
+          send(move);
+        }
+      }
+    },
+    [store, spread, messages, send],
+  );
   const onEdgesChange = useCallback((changes: EdgeChangeset<FlowEdge>) => setEdges((e) => changes.applyTo(e)), []);
 
   const isValidConnection = useCallback(
@@ -454,17 +484,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       deleteNow(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })), messages.deleteStep);
     },
     [messages, deleteNow],
-  );
-
-  const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
-    (_event, _node, dropped) => {
-      if (doc) {
-        // the canvas shows the spread positions: the file keeps the unspread ones (#1257)
-        const inFile = dropped.map((d) => ({ id: d.id, position: spread ? fromView(spread, d.position) : d.position }));
-        send(asOne(moveOps(doc, inFile), messages.moveStep));
-      }
-    },
-    [doc, messages, send, spread],
   );
 
   const addNodeAt = useCallback(
@@ -1292,7 +1311,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               isValidConnection={isValidConnection}
               onBeforeDelete={onBeforeDelete}
               onDelete={onDelete}
-              onNodeDragStop={onNodeDragStop}
               onPaneClick={onPaneClick}
               deleteKeyCode={viewOnly ? null : deleteKeys}
               nodesDraggable={!viewOnly}

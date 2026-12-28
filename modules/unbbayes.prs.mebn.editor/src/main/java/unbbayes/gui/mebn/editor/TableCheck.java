@@ -76,7 +76,7 @@ final class TableCheck {
 		}
 		Compiler compiler = Compiler.getInstance(node);
 		return compiler == own ? LATER // one for the whole program: it holds what the model has
-				: read(compiler, node, script, words);
+				: read(compiler, node, Lpd2Parts.isOnlyMarker(script) ? "" : script, words); // a new table (#3805)
 	}
 
 	/** Checks a script that is about to go into the model, also with a plug-in's compiler, which has the model's script again if it refuses this one. */
