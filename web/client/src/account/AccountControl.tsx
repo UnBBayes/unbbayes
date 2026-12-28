@@ -3,6 +3,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 
 import type { Messages } from '../i18n';
+import { leaveQuietly } from '../protocol/leaving';
 import type { BarCommand, BarGroup } from '../shell/MoreMenu';
 import { START_PAGE, signOut } from './account';
 import { useAccount } from './AccountProvider';
@@ -36,7 +37,10 @@ function useSignedIn(messages: Messages, leave: Leave) {
   const out = () =>
     signOut(window.fetch).then(
       // the start page: the next person at this computer should not find the network on the screen
-      () => leave(START_PAGE),
+      () => {
+        leaveQuietly();
+        leave(START_PAGE);
+      },
       () => notify({ text: words.signOutFailed, problem: true }),
     );
   const pages: BarCommand[] = [

@@ -291,6 +291,18 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
+	public List<OpRecord> findByIds(String networkId, java.util.Collection<String> clientOpIds) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return List.of();
+		}
+		java.util.Set<String> ids = new java.util.HashSet<>(clientOpIds);
+		synchronized (log) {
+			return log.ops.stream().filter(op -> ids.contains(op.clientOpId())).toList();
+		}
+	}
+
+	@Override
 	public long latestVersion(String networkId) {
 		NetworkLog log = networks.get(networkId);
 		if (log == null) {

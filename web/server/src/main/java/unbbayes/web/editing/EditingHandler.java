@@ -3,6 +3,7 @@ package unbbayes.web.editing;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,7 +11,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,6 +75,12 @@ import unbbayes.web.network.OpResult;
  * accounts also carries {@code ownerToken}: in the message, never in the URL, where it would be logged (#2972). It is
  * checked and dropped: it is not part of the op, so the log and the other clients never see it.
  * <p>
+ * An op is made once, whoever its author is by now: it is known by its id, its action and its arguments (#3809).
+ * <p>
+ * Also {@code {type: "logged", clientOpId, ids}}: which of the edits with these ids the network has. The answer is an
+ * {@code accepted} with {@code result.data.logged}, in order with the network's edits. {@code ready} has
+ * {@code logged: true} if the server answers it.
+ * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
  * to drain it is disconnected and catches up by reconnecting with its last version.
@@ -101,6 +110,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	/** Close code when the network was deleted while open (#1261): do not reconnect. */
 	public static final int DELETED = 4410;
 
+	/** The type of the question which edits are logged, and the field of {@code ready} that says it is answered (#3809). */
+	private static final String LOGGED = "logged";
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
@@ -444,7 +455,8 @@ public class EditingHandler extends TextWebSocketHandler {
 				return;
 			}
 			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version)
-					.put("maxMessage", maxMessageSize); // so that the page never sends a larger one (#3670)
+					.put("maxMessage", maxMessageSize) // so that the page never sends a larger one (#3670)
+					.put(LOGGED, true); // so that the page doesn't wait for an answer from an older server (#3809)
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
 			}
@@ -556,7 +568,8 @@ public class EditingHandler extends TextWebSocketHandler {
 			send(out, error("invalid_message", "the message is not a JSON object"));
 			return;
 		}
-		if (!"op".equals(json.optString("type"))) {
+		boolean question = LOGGED.equals(json.optString("type"));
+		if (!question && !"op".equals(json.optString("type"))) {
 			send(out, error("invalid_message", "unknown message type: " + json.optString("type", null)));
 			return;
 		}
@@ -578,6 +591,10 @@ public class EditingHandler extends TextWebSocketHandler {
 		@SuppressWarnings("unchecked")
 		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
 		String clientOpId = json.optString("clientOpId", null);
+		if (question) {
+			tellWhichAreLogged(session, networkId, clientOpId, json.optJSONArray("ids"), out);
+			return;
+		}
 		if (json.has("args") && !json.isNull("args") && json.optJSONObject("args") == null) {
 			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
 					clientOpId == null ? JSONObject.NULL : clientOpId).put("error", new JSONObject()
@@ -587,22 +604,42 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
-		if (!authorized(session, networkId, op, json.optString("ownerToken", null), out)) {
+		if (!authorized(session, networkId, op, service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()),
+				json.optString("ownerToken", null), out)) {
 			return;
 		}
 		if (clientOpId != null) {
 			pending.add(clientOpId);
 		}
-		service.submit(networkId, op).whenComplete((result, failure) -> {
+		service.submitFromEditor(networkId, op).whenComplete((result, failure) -> {
 			if (clientOpId != null) {
 				pending.remove(clientOpId);
 			}
-			if (result != null) {
-				JSONObject reply = result.toJSON();
-				reply.put("type", result.status().name().toLowerCase());
-				send(out, reply);
-			}
+			answer(out, result);
 		});
+	}
+
+	private static void answer(Outbox out, OpResult result) {
+		if (result != null) {
+			send(out, result.toJSON().put("type", result.status().name().toLowerCase()));
+		}
+	}
+
+	/**
+	 * Answers which of these edits the network has (#3809). The browser kept them when its page was left before their answer
+	 * came. Whoever may look at the network may ask: the answer says nothing about an edit but that its id is known.
+	 */
+	private void tellWhichAreLogged(WebSocketSession session, String networkId, String clientOpId, JSONArray ids, Outbox out) {
+		if (clientOpId == null || ids == null) {
+			send(out, error("invalid_message", "a question needs its clientOpId and the ids it asks for"));
+			return;
+		}
+		if (!authorized(session, networkId, new Op(null, clientOpId, 0, LOGGED, null), Need.READ, null, out)) {
+			return;
+		}
+		List<String> asked = IntStream.range(0, ids.length()).mapToObj(ids::opt).filter(String.class::isInstance)
+				.map(String.class::cast).toList();
+		service.whichAreLogged(networkId, clientOpId, asked).thenAccept(result -> answer(out, result));
 	}
 
 	/**
@@ -610,11 +647,10 @@ public class EditingHandler extends TextWebSocketHandler {
 	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection. With sign-in on,
 	 * nobody may replace a network with a new one, its owner included.
 	 */
-	private boolean authorized(WebSocketSession session, String networkId, Op op, String token, Outbox out) {
+	private boolean authorized(WebSocketSession session, String networkId, Op op, Need need, String token, Outbox out) {
 		Caller caller = callerOf(session);
 		try {
-			authorizer.require(caller, networkId,
-					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), token);
+			authorizer.require(caller, networkId, need, token);
 			String making = authorizer.enabled() ? NetworkService.actionIn(NetworkService.NOT_ON_A_NETWORK, op) : null;
 			if (making != null) {
 				throw new LimitExceededException(NetworkService.NOT_ALLOWED, making + " is not an action on a network",
