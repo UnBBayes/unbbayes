@@ -209,9 +209,9 @@ def test_every_part_of_a_run_may_use_the_same_links(tmp_path, monkeypatch):
     assert slots
     learn_column, estimated = heldout.learn_column, estimate.estimate
 
-    def learned(data, seen, child, rows, max_parents=2, among=None, mode_slots=frozenset()):
+    def learned(data, seen, child, rows, max_parents=2, among=None, mode_slots=frozenset(), prior="BDeu1"):
         given.append((sys._getframe(1).f_code.co_name, mode_slots))
-        return learn_column(data, seen, child, rows, max_parents, among, mode_slots)
+        return learn_column(data, seen, child, rows, max_parents, among, mode_slots, prior)
 
     def timed(*a, **k):
         given.append(("estimate", k.get("mode_slots")))
