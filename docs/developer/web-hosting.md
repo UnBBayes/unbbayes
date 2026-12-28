@@ -255,7 +255,7 @@ If it prints nothing, only the go is needed. Otherwise:
 2. **Ask for the go.** Rommel's go for such a preview says that it changes the live database, and names the migrations, for example "V3 to V9".
 3. **Rommel makes the restore point,** right before the preview. No agent signs in to Neon or handles the database password. In the Neon console:
    the project, **Backup & restore**, turn on **Enhanced view** (without it the older page shows, which has no snapshots), **Create snapshot**. The free plan keeps one snapshot made by hand, so an older one has to go first. It has no end
-   date (*Expires on: never*), and the console offers no field for one. So put the date in its name, "delete by <date>", and
+   date (*Expires on: never*), and the console offers no field for one. So put the date in its name, for example `delete by 2027-01-01`, and
    write its time and that date on the release issue. Somebody deletes it by then, with Rommel's yes.
 4. **Start the preview,** with `LIVE_DATABASE=1`.
 
