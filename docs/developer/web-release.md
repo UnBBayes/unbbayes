@@ -110,7 +110,11 @@ Final (needs Rommel's go):
   empty "Unreleased" section.
 - [ ] The tag contains the release's docs pages and none for another unpublished release. After
   Rommel publishes, merge the news post PR.
+- [ ] Right after publishing, a PR in `unbbayes.github.io` changes the tag of the web editor (`id: "web"`) in
+  `src/data/releases.ts`, so that the downloads page offers the new version.
 - [ ] Deploying the public copy ([web-hosting.md](web-hosting.md#the-gate-copy)), with Rommel's go: build the image, run the
   gate on the gate copy, and **drop the gate copy** (`GATE_DROP=1`) before the preview.
+- [ ] If the live database was saved in a snapshot, it is deleted by the date in its name, with Rommel's yes
+  ([web-hosting.md](web-hosting.md)). It never ends by itself.
 - [ ] Announce it only where Rommel says.
 - [ ] Post on #97 when it is done.
