@@ -284,6 +284,18 @@ describe('NetworkStore', () => {
     });
   });
 
+  it('goes on after a message it does not know, and rolls back an edit that the owner has switched off (#3888)', async () => {
+    join();
+    socket().push({ type: 'editing-of-a-later-server', networkId: 'n1', onlyOwnerEdits: true, role: 'viewer' });
+    const answer = store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    const [op] = socket().ops();
+    socket().push({ type: 'rejected', status: 'rejected', clientOpId: op.clientOpId, error: { code: 'forbidden_role', message: 'the owner has switched editing off for everybody else', hint: null } });
+    expect((await answer).type).toBe('rejected');
+    expect(store.view()?.nodes[0]).toMatchObject({ x: 100, y: 80 });
+    expect(sockets).toHaveLength(1);
+    expect(socket().closed).toBe(false);
+  });
+
   it('sends an op again when the server is busy', () => {
     join();
     store.edit('move_node', { name: 'Rain', x: 1, y: 2 });

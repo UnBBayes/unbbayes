@@ -30,6 +30,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -176,6 +177,7 @@ public class NetworkService {
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final List<Consumer<String>> deleteListeners = new CopyOnWriteArrayList<>();
 	private final List<Consumer<String>> accessListeners = new CopyOnWriteArrayList<>();
+	private final List<BiConsumer<String, Boolean>> editingListeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
@@ -222,6 +224,8 @@ public class NetworkService {
 		long version;
 		/** Whether it was a guest's when it was loaded: then a guest's limits apply to it (#1348). */
 		boolean guests;
+		/** While only the owner may edit the network (#3888): the author their edits have. Null while everybody may as their role says. */
+		String onlyAuthor;
 		/** When the network was last used (service clock, ms): the order of unloading (#1263). */
 		volatile long lastUsed;
 		/**
@@ -744,24 +748,26 @@ public class NetworkService {
 	 *                   and left out together with {@code role}
 	 * @param deletedAt  when it was deleted, for one that can still be restored (#3434); else null, and left out
 	 * @param restorableUntil until when it can be restored; null and left out together with {@code deletedAt}
+	 * @param onlyOwnerEdits true while nobody but the caller, its owner, may edit it (#3888); else null, and left out
 	 */
 	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String role,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String by,
 			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> byProviders,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Instant deletedAt,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean onlyOwnerEdits) {
 	}
 
 	/** This network, which the caller joined, with their role there and who owns it. */
 	public static Listed joined(Listed network, String role, String by, List<String> byProviders) {
 		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role, by, byProviders,
-				network.deletedAt(), network.restorableUntil());
+				network.deletedAt(), network.restorableUntil(), null); // the role is what the owner gave, as in the Share dialog
 	}
 
 	private Listed listed(OpLog.Entry e) {
 		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, null, null, e.deletedAt(),
-				e.deletedAt() == null ? null : e.deletedAt().plus(retention));
+				e.deletedAt() == null ? null : e.deletedAt().plus(retention), e.onlyOwnerEdits() ? true : null);
 	}
 
 	/**
@@ -910,6 +916,52 @@ public class NetworkService {
 			accessChanged(networkId);
 		}
 		return claimed;
+	}
+
+	/** Whether nobody but its owner may edit the network now (#3888). */
+	public boolean isOnlyOwnerEdits(String networkId) {
+		return networkId != null && oplog.isOnlyOwnerEdits(networkId);
+	}
+
+	/**
+	 * Switches editing off or on for everybody but the owner (#3888). It takes its turn among the network's edits: those
+	 * accepted before it stay, and one that was allowed when it arrived but comes after it is refused. The listeners are
+	 * told in the same turn. Whether the caller may do it is for them to check.
+	 *
+	 * @return an accepted result once it counts; rejected for a network that no account owns
+	 */
+	public CompletableFuture<OpResult> setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+		return onExecutor(networkId, null, net -> {
+			if (!oplog.setOnlyOwnerEdits(networkId, onlyOwner)) {
+				return OpResult.rejected(networkId, net.version, null, UNKNOWN_NETWORK, "no network " + networkId + " of an account", null);
+			}
+			net.onlyAuthor = onlyAuthor(networkId);
+			for (BiConsumer<String, Boolean> listener : editingListeners) {
+				try {
+					listener.accept(networkId, onlyOwner);
+				} catch (RuntimeException e) {
+					log.warn("network {}: a listener failed on switching who edits", networkId, e);
+				}
+			}
+			return OpResult.accepted(networkId, net.version, null, false, null);
+		});
+	}
+
+	/** Called on the network's executor after {@link #setOnlyOwnerEdits}, with whether only the owner may edit now. */
+	public void addEditingListener(BiConsumer<String, Boolean> listener) {
+		editingListeners.add(listener);
+	}
+
+	/** The author whose edits are the only ones allowed now, as the log says; null if there is no such limit. */
+	private String onlyAuthor(String networkId) {
+		return !oplog.isOnlyOwnerEdits(networkId) ? null
+				: oplog.ownership(networkId).map(Ownership::ownerUser).map(Ownership::authorOf).orElse(null);
+	}
+
+	/** Why an edit is refused while only the owner may edit (#3888). */
+	public static LimitExceededException onlyOwnerEdits() {
+		return new LimitExceededException(FORBIDDEN_ROLE, "the owner has switched editing off for everybody else",
+				"Wait until the owner switches it on again, or work in a copy.");
 	}
 
 	/** Says that somebody may no longer open a network, for example because a share link was revoked (#1349). */
@@ -1651,6 +1703,7 @@ public class NetworkService {
 			net.session = replay(net.id, latest);
 			net.version = latest;
 			net.guests = oplog.ownership(net.id).filter(o -> o.ownerGuest() != null).isPresent();
+			net.onlyAuthor = onlyAuthor(net.id);
 		}
 	}
 
@@ -1751,6 +1804,11 @@ public class NetworkService {
 		OpResult rejectedBefore = net.rejections.get(key(author, clientOpId));
 		if (rejectedBefore != null) {
 			return rejectedBefore.asDuplicate();
+		}
+		if (net.onlyAuthor != null && !author.equals(net.onlyAuthor) && !author.equals(Ownership.OPERATOR)) {
+			// it was allowed when it arrived, and the switch came first (#3888). Not remembered: it may be sent again later
+			LimitExceededException e = onlyOwnerEdits();
+			return OpResult.rejected(net.id, net.version, clientOpId, e.getCode(), e.getMessage(), e.getHint());
 		}
 		if (op.baseVersion() < 0 || op.baseVersion() > net.version) {
 			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,

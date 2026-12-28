@@ -78,6 +78,25 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
+	@Override
+	public boolean isOnlyOwnerEdits(String networkId) {
+		try {
+			return !jdbc.queryForList("SELECT 1 FROM network WHERE id = ? AND only_owner_edits", Integer.class, networkId).isEmpty();
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read who edits " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public boolean setOnlyOwnerEdits(String networkId, boolean onlyOwner) {
+		try {
+			return jdbc.update("UPDATE network SET only_owner_edits = ? WHERE id = ? AND deleted_at IS NULL AND state = 'private'",
+					onlyOwner, networkId) == 1;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot set who edits " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
 	/** How long a size read from the database is reused, in milliseconds (the sum scans the table). */
 	private static final long SIZE_CACHE_MILLIS = 5_000;
 	private volatile long cachedBytes;
@@ -416,7 +435,7 @@ public class PostgresOpLog implements OpLog {
 		try {
 			// one round trip: each network with its latest op's version and time, and the op that named
 			// it: its latest rename (#1262), else its first op
-			return jdbc.query("SELECT n.id, n.created_at, n.deleted_at, l.version, l.created_at AS last_change, "
+			return jdbc.query("SELECT n.id, n.created_at, n.deleted_at, n.only_owner_edits, l.version, l.created_at AS last_change, "
 					+ "f.version AS named_version, f.author, f.client_op_id, f.base_version, f.action, f.args, f.result, "
 					+ "f.created_at AS named_at "
 					+ "FROM network n "
@@ -434,7 +453,7 @@ public class PostgresOpLog implements OpLog {
 										rs.getString("client_op_id"), rs.getLong("base_version"), rs.getString("action"),
 										rs.getString("args"), rs.getString("result"), instant(rs, "named_at"));
 						return new Entry(id, created, version, last == null ? created : last, named,
-								instant(rs, "deleted_at"));
+								instant(rs, "deleted_at"), rs.getBoolean("only_owner_edits"));
 					}, args.toArray());
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot list networks: " + e.getMessage(), e);

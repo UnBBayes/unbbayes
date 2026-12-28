@@ -64,7 +64,7 @@ class PluginListTest(unittest.TestCase):
         self.assertEqual(made["plugins"]["b.zip"], {"format": 1, "name": {"en": "b.zip", "pt": "b.zip"}, "versions": [{
             "version": "2.0.0", "unbbayes": {"from": "5.0.0", "sameMajor": True},
             "contains": {"b.id": "2.0.0", "b.part": "0.1"},
-            "needs": {"a.id": {"from": "1.9.0", "sameMajor": False}, "unbbayes.io.NetIO": {}},
+            "needs": {"a.id": {"from": "1.9.0", "sameMajor": False}, "b.part": {}, "unbbayes.io.NetIO": {}},
             "file": "https://github.com/UnBBayes/unbbayes/releases/download/t1/b.zip-2.0.0-dist.zip",
             "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "whatsNew": {"en": ["New."], "pt": ["Novo."]}}]})
 
@@ -85,6 +85,24 @@ class PluginListTest(unittest.TestCase):
             ("b.part", "1", CORE5 + '<import plugin-id="a.id" plugin-version="1.10.0" match="greater-or-equal"/>')))
         self.assertEqual(self.make()["plugins"]["b.zip"]["versions"][0]["needs"],
                          {"a.id": {"from": "1.10.0", "sameMajor": True}})
+
+    def test_a_need_that_is_met_inside_the_zip(self):
+        """Another ZIP brings a newer a.id, and that one is loaded. Only with this need does UnBBayes know that b.id would stop."""
+        self.publish("a.zip", "4.0.0", dist(("a.id", "4.0.0", CORE5)))
+        self.publish("b.zip", "3.0.0", dist(("b.id", "3.0.0", CORE5 + '<import plugin-id="a.id" plugin-version="3.0.0"/>'),
+                                            ("a.id", "3.0.0", CORE5)))
+        self.assertEqual(self.make()["plugins"]["b.zip"]["versions"][0]["needs"], {"a.id": {"from": "3.0.0", "sameMajor": True}})
+
+    def test_a_zip_whose_own_plug_ins_do_not_fit(self):
+        """The version that fits is in another ZIP. That doesn't help: whoever installs only this one has a plug-in that can't start."""
+        for least, has in (("3.0.0", "4.0.0"), ("3.1.0", "3.0.0")):
+            with self.subTest(has):
+                self.files, self.found = {}, {}
+                self.publish("a.zip", "3.2.0", dist(("a.id", "3.2.0", CORE5)))
+                self.publish("b.zip", "3.0.0", dist(("b.id", "3.0.0", CORE5 + f'<import plugin-id="a.id" plugin-version="{least}"/>'),
+                                                    ("a.id", has, CORE5)))
+                self.assertStops(f"b.zip 3.0.0: a plug-in in the ZIP needs a.id {least} or newer with the same first number, "
+                                 f"but the ZIP itself has {has}")
 
     def test_plug_ins_of_one_zip_for_different_unbbayes_versions(self):
         none = '<import plugin-id="unbbayes.util.extension.core"/>'

@@ -1316,6 +1316,16 @@ jobs:
               || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
           done
 
+      # Windows can't move a folder while a file in it is open, and its locks between two programs are its own (#4067).
+      # The step before compiled the tests already; one of these runs only here.
+      - name: Test the exchange of plug-ins on Windows
+        if: runner.os == 'Windows'
+        run: |
+          mvn -B surefire:test -Dtest='unbbayes.util.extension.install.*Test' | tee "$RUNNER_TEMP/plugins.log"
+          test "${PIPESTATUS[0]}" -eq 0
+          grep -q 'Tests run: [1-9][0-9]*, .*Skipped: 0, .*PluginExchangeTest' "$RUNNER_TEMP/plugins.log" \
+            || { echo "::error::the test with an open file did not run"; exit 1; }
+
       - name: Save the Maven cache (main only)
         if: always()
         uses: ./.github/actions/maven-cache-save

@@ -390,6 +390,42 @@ public class PluginInstallerTest {
 		assertArrayEquals("two".getBytes(), Files.readAllBytes(text));
 	}
 
+	/** Moving back fails too. The next download puts it back first, however old it is. */
+	@Test
+	public void theWayBackFailsToo() throws Exception {
+		installer().prepare(publish(learning("one")), null);
+		List<String> before = files();
+		assertTrue(new File(plugins, READY).setLastModified(1000000000000L));
+		int[] moves = { 0 };
+		Disk failing = new Disk() {
+			@Override
+			void move(Path from, Path to) throws IOException {
+				if (++moves[0] > 1) {
+					throw new FileSystemException(from.toString(), null, "used by another process");
+				}
+				super.move(from, to);
+			}
+		};
+		PluginRelease two = publish(learning("two"));
+		for (int i = 0; i < 2; i++) { // the second time, the clean-up can't put it back either, and doesn't delete it
+			try {
+				new PluginInstaller(plugins, download(), new PluginUnpacker(), failing).prepare(two, null);
+				fail("moved");
+			} catch (PluginInstallException e) {
+				assertEquals(Kind.NOT_SAVED, e.getKind());
+			}
+			assertFalse(new File(plugins, READY).exists());
+			assertEquals("the old one is still there", before.size(), files().size());
+		}
+		most = 100; // this download fails as well, but the clean-up before it worked
+		try {
+			installer().prepare(two, null);
+			fail("not stopped");
+		} catch (PluginInstallException e) {
+			assertEquals(before, files());
+		}
+	}
+
 	/** A file without an end would fill the disk, so it stops where the published one ends. */
 	@Test
 	public void aFileThatIsLongerThanPublished() throws Exception {

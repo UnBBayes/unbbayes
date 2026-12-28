@@ -25,6 +25,8 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
     tools/release/set_versions.py tools/release/versions.txt --check-poms   # each pom has its versions.txt number (#2874)
+    tools/release/set_versions.py tools/release/versions.txt --check-core-version --target release/4.54.0
+        # on a release: the core that modules are built with, <unbbayes.core.version>, is this tree's core (#4169)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
         # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
@@ -351,6 +353,37 @@ def pom_version_mismatches(root, versions):
         artifact, version = _project(_read(pom))
         if artifact in wanted and version and _QUALIFIER.sub("", version) != wanted[artifact]:
             found.append((pom.relative_to(root).as_posix(), artifact, wanted[artifact], version))
+    return found
+
+
+#: the core that a module is built with, where a pom writes the number; the ``release`` profile names another property here
+_BUILD_CORE = re.compile(r"<unbbayes\.core\.version>\s*([^<\s$]+)\s*</unbbayes\.core\.version>")
+
+
+def ships_core(target):
+    """True when ``target`` is a release branch or tag of the core, a release candidate's too: ``release/5.0.0``,
+    ``refs/tags/v5.0.0-rc1``. ``is_core_release`` leaves out the candidates, which freeze no notes."""
+    return re.fullmatch(r"(?:refs/heads/)?release/\d[^/]*|(?:refs/tags/)?v\d[^/]*", target or "") is not None
+
+
+def core_version_problems(root, target):
+    """Return ``(pom, version, core)`` for every pom that is built with the wrong core on the release ``target`` (#4169):
+    ``version`` is its ``unbbayes.core.version``, ``core`` the version in the root pom.
+
+    - **A release of the core:** every module names this tree's core. In release/4.54.0 (#4168) three still said
+      4.54.0-SNAPSHOT and one 4.53.0. Maven doesn't notice, because the ``release`` profile replaces the property.
+    - **Any other release:** a module may also name another core with a final number, as a plug-in made for an older core
+      does. This tree's core may be a SNAPSHOT there: the branch is cut from main, and the plug-in's ZIP is built with
+      the ``release`` profile. A SNAPSHOT of another core is a leftover.
+
+    The poms are found by the property, so a new module is checked too."""
+    core = _project(_read(Path(root) / "pom.xml"))[1]
+    found = []
+    for pom in _files(root, "pom.xml"):
+        for version in _BUILD_CORE.findall(re.sub(r"<!--.*?-->", "", _read(pom), flags=re.S)):
+            final = re.fullmatch(r"\d+(?:\.\d+)*", version) is not None
+            if version != core and (ships_core(target) or not final):
+                found.append((pom.relative_to(root).as_posix(), version, core))
     return found
 
 
@@ -1048,6 +1081,8 @@ def main(argv=None):
     parser.add_argument("--check-poms", action="store_true",
                         help="only check that each pom's own version is its versions-file number, "
                              "-SNAPSHOT or -rc<n> aside (#2874)")
+    parser.add_argument("--check-core-version", action="store_true",
+                        help="only check that the modules are built with the right core on the release --target (#4169)")
     parser.add_argument("--check-frozen", action="store_true",
                         help="only check that RELEASE.txt sections released at --tag are unchanged (#1556)")
     parser.add_argument("--tag", default=None,
@@ -1165,6 +1200,15 @@ def main(argv=None):
                   f"'python3 tools/release/set_versions.py {args.versions} --suffix=-SNAPSHOT') (#2874)",
                   file=sys.stderr)
         return 1 if drifted else 0
+    if args.check_core_version:
+        if not args.target:
+            parser.error("--check-core-version needs --target")
+        wrong = core_version_problems(root, args.target)
+        for pom, version, core in wrong:
+            allowed = core if ships_core(args.target) else f"{core} or a released core"
+            print(f"error: {pom}: unbbayes.core.version is {version}, but on {args.target} it must be {allowed} (#4169)",
+                  file=sys.stderr)
+        return 1 if wrong else 0
     if args.check_notes:
         # report every disagreement, then fail if there was any
         mismatches_found = release_notes_mismatches(root, read_versions(args.versions))
