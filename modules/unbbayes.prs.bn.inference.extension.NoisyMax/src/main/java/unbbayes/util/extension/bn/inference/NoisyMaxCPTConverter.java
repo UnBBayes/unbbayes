@@ -14,7 +14,12 @@ import unbbayes.prs.bn.PotentialTable;
  */
 public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConverter, IIndependenceCausalInfluenceChecker {
 	
-	public static final float DEFAULT_PROBABILITY_ERROR_MARGIN = 0.00005f;
+	/**
+	 * The largest difference that rounding explains. The products of {@link #visitCPTCells(IProbabilityFunction, boolean)}
+	 * calculated in <code>double</code> and stored as <code>float</code> stay within 0.0000005, with up to ten parents.
+	 * A larger margin takes other tables for noisy-max too, and then the probabilities of rare events are wrong (#4360).
+	 */
+	public static final float DEFAULT_PROBABILITY_ERROR_MARGIN = 0.000001f;
 
 	/** Differences in probability within this margin will be considered ignorable in comparison */
 	private float probErrorMargin = DEFAULT_PROBABILITY_ERROR_MARGIN;
@@ -100,17 +105,19 @@ public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConv
 		// extract the number of states of the owner
 		int numStatesOwner = tableOwner.getStatesSize();
 		
-		// check if first column is [100%, 0%, 0% ,..., 0%]
+		// Check if first column is [100%, 0%, 0% ,..., 0%]. It must be exact, whatever the error margin is: these numbers
+		// are not calculated, so they have no rounding error, and the factorization copies them to the leak node of each
+		// parent. Even a small number would count once for each parent (#4360).
 		if (isToOverwrite) {
 			table.setValue(0, 1f);
-		} else  if (Math.abs(1f-table.getValue(0) ) > getProbErrorMargin()) { // check if first row is 100%
+		} else  if (table.getValue(0) != 1f) { // check if first row is 100%
 			return false;
 		}
 		// check other rows (cells starting at index 1)
 		for (int i = 1; i < numStatesOwner; i++) {
 			if (isToOverwrite) {
 				table.setValue(i, 0f);
-			} else if (Math.abs(table.getValue(i) ) > getProbErrorMargin()) { // check if other rows are 0%
+			} else if (table.getValue(i) != 0f) { // check if other rows are 0%
 				return false;
 			}
 		}
@@ -268,6 +275,7 @@ public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConv
 	
 	/**
 	 * @return  Differences in probability within this margin will be considered ignorable in comparison.
+	 * The column with all parents at their first state is compared without a margin.
 	 * @see #isICI(IProbabilityFunction)
 	 */
 	public float getProbErrorMargin() {

@@ -115,7 +115,9 @@ O plug-in também acrescenta o algoritmo **Junction Tree with ICI** ao diálogo 
 Option*, o ícone de engrenagem na barra de ferramentas da janela da rede, aba **Algoritmo de Inferência**). Ele
 usa a estrutura do Noisy-MAX para compilar mais barato nós com muitos pais. Com a rede compilada, ele mostra os
 nós auxiliares que acrescenta (`Leak_Cold`, `Leak_Flu`, `Leak_Malaria`, `Partition_Leak_Flu`); eles somem no modo
-de edição, e os quatro nós da rede ficam com as mesmas probabilidades de antes.
+de edição, e os quatro nós da rede ficam com as mesmas probabilidades de antes. A opção **Maior diferença do
+Noisy-MAX (ε)** diz quão perto uma tabela precisa estar para contar como Noisy-MAX. Deixe-a como está: com um valor
+maior, as probabilidades podem ficar erradas, sobretudo as de eventos raros.
 
 ## Problemas conhecidos
 
