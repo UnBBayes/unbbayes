@@ -837,6 +837,9 @@ public class GraphPane extends UCanvas {
 				// the new node's shape is selected: tell the controller (#95)
 				onSelectionChanged();
 				recordAddedNode(newNode);
+				if (toolListener != null) {
+					toolListener.toolUsed();
+				}
 			}
 		}
 
@@ -1045,6 +1048,34 @@ public class GraphPane extends UCanvas {
 		}
 
 		this.action = action;
+		if (toolListener != null) {
+			toolListener.toolChanged(action);
+		}
+	}
+
+	/** Hears about the tool that the canvas has, see {@link #setToolListener(ToolListener)}. */
+	interface ToolListener {
+
+		/** The canvas has this tool now; {@link GraphAction#NONE} also when it drew the network again. */
+		void toolChanged(GraphAction action);
+
+		/** The user has added a node or an arc with the tool. */
+		void toolUsed();
+	}
+
+	private ToolListener toolListener;
+
+	/** @param listener who shows which tool the canvas has (#2985); null for none */
+	void setToolListener(ToolListener listener) {
+		this.toolListener = listener;
+	}
+
+	/** Puts the tool down and, unlike {@link #setAction(GraphAction)}, leaves what is selected. */
+	void putToolDown() {
+		action = GraphAction.NONE;
+		setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		setState(STATE_NONE);
+		setShapeStateAll(UShape.STATE_CHANGECURSOR, new Cursor(Cursor.MOVE_CURSOR));
 	}
 
 	/**
@@ -1583,6 +1614,9 @@ public class GraphPane extends UCanvas {
 					line.setEdge(e);
 					line.setLearningLineSelection(this
 							.isToUseSelectionForLines());
+					if (toolListener != null && getAction() == GraphAction.CREATE_EDGE) {
+						toolListener.toolUsed();
+					}
 				} else {
 					delShape(line);
 					repaint();
