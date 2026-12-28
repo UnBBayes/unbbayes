@@ -11,11 +11,12 @@ To see the work, the teacher needs a file or a link from every student.
 **In short**
 
 - **The teacher needs an account, the students don't.** A student types a first name or a nickname.
+- **Homework is for people of 16 and older,** like accounts. The teacher reads it before giving, and the student before starting.
 - **Before starting, the student reads what the teacher will see.** A chip beside the name of the network says it all the time.
 - **The teacher looks, and never changes, copies or exports a copy.** It belongs to the student, and when it is deleted, the teacher has none.
 - **_I'm done_ is a message, not a lock.** The student can go on, and the teacher sees that.
 - **A copy is shown to the class only if its student allows it,** with or without the name. Nothing is chosen beforehand.
-- **30 days after the end the list is deleted,** with the names in it. No copy disappears without a date that its student could read before.
+- **30 days after the end the list is deleted,** with the names in it. No copy that was changed disappears without a date that its student could read before.
 
 ## 1. The five steps
 
@@ -42,6 +43,7 @@ flowchart LR
 ![The dialog over the network: title, end, what to do, the name of the teacher, and Make the link](../assets/design/web-homework/dark/01-give.png#only-dark)
 
 - **What is given is the network as it is now,** without its evidence, like every copy. It is kept with the homework. Later changes to the network, or deleting it, change nothing for the students. So everybody starts from the same network, also somebody who starts a week later.
+- **The students' age** stands in the first paragraph: *Your students must be at least 16.* A teacher with younger students can't use homework, but can still share a network with a link.
 - **Title** starts as the network's name, up to 80 characters. **What to do** may stay empty, up to 1,000 characters, shown as plain text: an address in it isn't a link.
 - **The teacher's name** starts as the display name. It is what students read, also those without an account, so the teacher sees and can change it here. This is the one place where a name of an owner is shown to people without an account.
 - **Ends** starts at two weeks from today and can be at most 50 days after the day the homework was given, also when it is changed later. Later days can't be picked. A browser keeps its access for 90 days after its last use, and 50 days, 30 days for the list and 7 days for *Restore* are 87. So nobody who comes back after the end finds the copy gone. The homework ends at the end of that day in the teacher's time zone.
@@ -60,7 +62,7 @@ flowchart LR
 - **Without an account** the copy is in this browser only. The page says so before the start, also that the next person at a shared computer can open it.
 - **With an account** the copy is under *My networks* on every computer. The teacher still sees only the typed name. Somebody who started without an account and signs in later keeps the copy by the step that exists today (*Keep*), and it stays in the teacher's list.
   At a shared computer that window could take somebody else's copy. So for homework copies it shows the typed name beside the network's name, and only the copy that is open has its tick set.
-- **Accounts are for people of 16 and older.** The page and the strips say so wherever they mention signing in, and offer *Export…* beside it.
+- **Homework is for people of 16 and older,** the same age as accounts (D7, section 14). The page says so in normal text above the name field, and the teacher's dialog says it before the link is made. There is no box to tick, and nobody is asked for a date of birth: the server couldn't check either.
 - **Opening the link makes nothing.** The copy is made by *Start*.
 
 **When the link is opened again**
@@ -110,8 +112,8 @@ flowchart LR
 - **_Hide names_** shows *Student 1, Student 2…* here and above a copy, for when the teacher's screen is on the wall. It stays on in this browser until it is switched off. The numbers follow the order of starting, not of the names.
 - **The list shows who started, not who is missing.** It says so below the table: UnBBayes doesn't have the class list, and a typed name proves nothing. It isn't a tool for marks.
 - **Menu ⋯:** *Change the text or the end…*, *End the homework…*, *Delete this list…*, which doesn't wait for the 30 days. In a row's menu: *Take off this list…*, for somebody who started twice or doesn't belong to the class.
-- **A copy that was never changed is deleted at once** when it is taken off, and its place is free again. *Never changed* means no edit and no evidence; the server checks it in the moment of the click. Nothing is lost, so there is no *Restore*, and its student can start again from the link.
-  With an account too, because it is still the network that was given.
+- **While the homework runs, a copy that was never changed is deleted at once** when it is taken off, and its place is free again. *Never changed* means no edit and no evidence; the server checks it in the moment of the click. Nothing is lost, so there is no *Restore*, and its student can start again from the link.
+  With an account too, because it is still the network that was given. After the end nobody can start again, so then such a copy keeps its date like the others, and *Delete the copies nobody has changed…* isn't in the menu.
 - **When somebody fills the list on purpose:** *Delete the copies nobody has changed…* in the menu ⋯ frees all those places in one step. If changed copies fill it, the teacher ends the homework and gives the network again, with a new link. When all places are taken, a line above the table says so.
 - **States:** no copies yet · loading (three grey rows) · failed (*Try again*) · copies that students deleted, as one line with their number and without names.
 
@@ -170,13 +172,13 @@ Dialogs are full sheets, as elsewhere. In the list the number of nodes is left o
 | The student deletes the account | Deleted, as today | The same, without a way back |
 | The student hands the copy to somebody else ([#3825](https://github.com/UnBBayes/unbbayes/issues/3825)) | Belongs to the new owner, without the tie | The row goes |
 | **The tie ends:** the teacher takes a copy off the list, deletes the list, or deletes the account | Stays. Without an account it is deleted **30 days after that day**, or on the date it already had, and the strip names the date | The row or the list goes at once; without the account nobody can start any more |
-| The teacher takes off a copy that was **never changed** | Deleted at once, without *Restore*. An open tab says so and leads back to the start page | The row goes, and its place is free |
+| While the homework runs, the teacher takes off a copy that was **never changed** | Deleted at once, without *Restore*. An open tab says so and leads back to the start page. If that tab still has changes that the server doesn't know, it says that instead, and keeps them for *Export…* | The row goes, and its place is free |
 | The operator blocks the teacher ([#3876](https://github.com/UnBBayes/unbbayes/issues/3876)) | As when the tie ends, once the block is final. Until then it stays | Nobody can open it or start |
 
 **The 30 days always count from the day the tie ends or the homework's end,** never from the last edit. Otherwise a copy that wasn't touched for a week would be gone within the hour. If the copy already has a date, because the homework has ended, that date stays: so a browser's access always lasts longer than the copy. The strip then says:
-*Prof. Lima doesn't see this copy any more. Without an account, it is deleted on 28 Feb 2027. Export it, or sign in if you're 16 or older.* With an account the chip just goes away.
+*Prof. Lima doesn't see this copy any more. Without an account, it is deleted on 28 Feb 2027. Export it, or sign in to keep it.* With an account the chip just goes away.
 
-*Deleted* means that nobody can open it. As with every network, the server keeps it for 7 more days for *Restore*. Only a copy that was never changed is gone at once.
+*Deleted* means that nobody can open it. As with every network, the server keeps it for 7 more days for *Restore*. Only a copy that was never changed, and is taken off while the homework runs, is gone at once.
 
 *Delete account* names running homework, as it names shared networks. Handing networks over (#3825) doesn't hand over homework in the first version. *Download my data* has the teacher's homework with title and task, without the students' names, and a student's copies with the name the student typed.
 
@@ -216,7 +218,7 @@ The server decides this in the one place that decides it today (`Authorizer`). T
 
 | Limit | Value | Why |
 |---|---|---|
-| Copies for each homework | 100 | Two or three classes; a link that gets around can't fill the server. A guest's copy that was changed counts until it is gone from the server, also when it was taken off the list. One that was never changed stops counting when it is taken off, and so does one with an account, which is then an ordinary network of that account |
+| Copies for each homework | 100 | Two or three classes; a link that gets around can't fill the server. A guest's copy that was changed counts until it is gone from the server, also when it was taken off the list. One that was never changed stops counting when it is taken off while the homework runs, and so does one with an account at any time, which is then an ordinary network of that account |
 | Lists for each account | 10 | A homework each week. Ended ones count until their list is deleted, because their copies are still there |
 | Copies in all the homework of an account | 300 | The start page then says that there is no room. If changed copies fill three lists, places come back only when those copies are gone, at most 37 days after their list was deleted. Until then only the server's operator can help |
 | Homework copies for each browser without an account | 5 | Several students at one computer |
@@ -230,7 +232,7 @@ So part 0 measures networks, editors and storage with small copies, on a local s
 
 ## 12. Privacy
 
-Students can be under 18, so the design collects as little as it can: a nickname, times and the copy. No e-mail address, no account, no marks, no log of what a student did when.
+Students can be 16 or 17 years old, so the design collects as little as it can: a nickname, times and the copy. No e-mail address, no account, no marks, no log of what a student did when.
 
 The privacy notice has to say, in words that Rommel approves:
 
@@ -240,9 +242,9 @@ The privacy notice has to say, in words that Rommel approves:
 4. The teacher or the school decides whether their students may use it, and tells them or their parents what their rules ask for.
 5. Everybody who has the link can read the teacher's name and the task, without an account.
 6. What is deleted can still be restored for 7 days, so *deleted* means gone for good a week later.
-7. Accounts are for people of 16 and older. Homework works without one, so younger students can use it; the notice has to say on what ground.
+7. Homework is for people of 16 and older, like accounts. The notice says today that younger people can use the editor as guests; that stays true, but not for homework, and the sentence has to say so.
 
-**The terms of use need one exception:** they say that everybody who can open a network can also copy and export it. That isn't so for a homework copy, neither for the teacher nor for the class.
+**The terms of use need two changes.** They say that everybody who can open a network can also copy and export it: that isn't so for a homework copy, neither for the teacher nor for the class. And they have to name the age for homework, for the teacher who gives it and for the student.
 
 **Homework is off until the operator turns it on:** `unbbayes.web.homework.enabled`, by default `false`, because part 1 is built before these words are approved. The public copy turns it on only together with the words that Rommel approved.
 
@@ -263,14 +265,16 @@ Also not in the first version: comments on a copy, marks, a class list, giving t
 
 ## 14. Decisions
 
-- **D1. No account for students.** Many are too young for one, or their school doesn't allow it. The price: without an account, a copy can't be opened at another computer, and a lost browser means a new start.
+- **D1. No account for students.** They start from the link within a minute, and a class doesn't have to wait until everybody has signed in. The price: without an account, a copy can't be opened at another computer, and a lost browser means a new start.
 - **D2. The teacher only looks,** without a copy or an export. Section 6. The alternative, *Open a copy* for the teacher, is handy for trying something out, but then the start page would have to say that the teacher can keep the work.
 - **D3. _I'm done_ doesn't lock.** Section 4. The alternative, handing in a frozen copy, needs a way to take it back and a rule for late work.
 - **D4. The student decides about showing,** and nothing is chosen beforehand. The alternative, that the teacher decides, is faster in class, but a student can't know who sees the work.
-- **D5. 30 days after the end.** Long enough to talk about the work in class, short enough for names of minors. The alternatives are 7 days, or until the teacher deletes it.
+- **D5. 30 days after the end.** Long enough to talk about the work in class, short enough for the names of students. The alternatives are 7 days, or until the teacher deletes it.
 - **D6. The homework keeps its own start network.** The alternative, a copy of the network as it is at each start, gives students different tasks without telling anybody.
 
-D1, D4 and D5 and the points of section 12, with the exception in the terms, are for Rommel to confirm.
+- **D7. Homework is for people of 16 and older,** the same age as accounts, although it needs none. It is made for students at a university. The price: a teacher with younger students can't use it. Opening it for them is a new decision, with the rules for children's data looked up first.
+
+[Rommel decided](https://github.com/UnBBayes/unbbayes/issues/3892#issuecomment-8166978299) D1, D4, D5, D7, the points of section 12 and the changes in the terms on 2026-12-28. The exact words of the notice and the terms, in English and Portuguese, still go to Rommel.
 
 ## 15. Accessibility
 
@@ -284,9 +288,9 @@ D1, D4 and D5 and the points of section 12, with the exception in the terms, are
 | Part | Builds | Done when |
 |---|---|---|
 | 0 | Measure copies on a local server, never on the public copy; the share for homework | The Uber TL has seen the results before part 1 starts. `docs/developer/web-limits.md` has the limits and how they were measured |
-| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export and no copy |
+| 1 | The switch, off by default; give, the start page, the copy with its strip and panel, *I'm done*, the list, looking at a copy; what is deleted when | Server tests for student, other student, teacher and nobody, for each row of section 10. No answer to the teacher has the student's account name, provider or ID. 40 browsers behind one address start and work. The deleting of section 9 is tested with a clock, also a copy that was never changed before and after the end, and a tab with changes that the server doesn't know. While the switch is off, a test finds no answer of homework anywhere. The teacher gets no export and no copy |
 | 2 | Showing a copy, with asking and stopping | A student's *No* and *Stop it* count at once for everybody who looks. The typed name isn't in any answer to classmates when it isn't allowed, and nothing about the account ever is. One test goes through every way to the data with the right of a classmate: the open connection, each question, export, copy and earlier versions |
-| 3 | The tutorial in English and Portuguese ([#3611](https://github.com/UnBBayes/unbbayes/issues/3611) or its own), the privacy notice | The five steps work as written, by somebody who didn't build them |
+| 3 | The tutorial in English and Portuguese ([#3611](https://github.com/UnBBayes/unbbayes/issues/3611) or its own), the privacy notice and the terms | The five steps work as written, by somebody who didn't build them. The sentence about the age is checked against the official rules, and Rommel has approved the words |
 
 Parts 1 and 2 have pictures of every screen here, light and dark, English and Portuguese, at 1280 and 375 px. Part 1 can be used without part 2: its question then doesn't have the part about showing.
 
@@ -300,6 +304,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Should everybody work in a copy of their own? | Cada pessoa deve trabalhar na própria cópia? |
 | Give "{network}" as homework | Dar "{rede}" como tarefa |
 | Everybody who starts from the link gets a copy of their own, and you see all copies. If you change your network later, theirs stay as they are. | Quem começar pelo link recebe uma cópia própria, e você vê todas as cópias. Se você mudar sua rede depois, as deles ficam como estão. |
+| Your students must be at least 16. | Seus alunos precisam ter pelo menos 16 anos. |
 | Title | Título |
 | What to do | O que fazer |
 | Your name, as your students know you | Seu nome, como seus alunos conhecem você |
@@ -316,9 +321,10 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 |---|---|
 | Homework from {teacher}, until {date} | Tarefa de {professor}, até {data} |
 | {teacher} sees the name you type here, your copy while you work on it, and when you last changed it. Your classmates see your work only if you allow it. | {professor} vê o nome que você digitar aqui, sua cópia enquanto você trabalha nela e quando você a alterou pela última vez. Seus colegas só veem seu trabalho se você permitir. |
+| You must be at least 16 to do homework here. | É preciso ter pelo menos 16 anos para fazer tarefas aqui. |
 | Your first name or a nickname that {teacher} knows | Seu primeiro nome ou um apelido que {professor} conheça |
 | Start | Começar |
-| You don't need an account. Your copy is then only in this browser. On a shared computer, the next person can open it. To go on at another computer, sign in first. You must be at least 16 to make an account. | Você não precisa de uma conta. Sua cópia fica então só neste navegador. Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. É preciso ter pelo menos 16 anos para criar uma conta. |
+| You don't need an account. Your copy is then only in this browser. On a shared computer, the next person can open it. To go on at another computer, sign in first. | Você não precisa de uma conta. Sua cópia fica então só neste navegador. Em um computador compartilhado, a próxima pessoa pode abri-la. Para continuar em outro computador, entre na sua conta antes. |
 | You're signed in, so you can go on at any computer. {teacher} sees only the name you type here, not your account. | Você entrou na sua conta, então pode continuar em qualquer computador. {professor} vê só o nome que você digitar aqui, não sua conta. |
 | This browser has {student}'s copy. | Este navegador tem a cópia de {aluno}. |
 | Go on as {student} | Continuar como {aluno} |
@@ -339,8 +345,8 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | I'm done… | Terminei… |
 | You said on {date}, {time} that you're done. You can still change your copy. | Você avisou em {data}, {hora} que terminou. Você ainda pode alterar sua cópia. |
 | Change… | Mudar… |
-| This homework ended on {date}. Without an account, your copy is deleted on {date2}. Export it, or sign in if you're 16 or older. | Esta tarefa terminou em {data}. Sem conta, sua cópia será excluída em {data2}. Exporte-a ou, se tiver 16 anos ou mais, entre na sua conta. |
-| {teacher} doesn't see this copy any more. Without an account, it is deleted on {date2}. Export it, or sign in if you're 16 or older. | {professor} não vê mais esta cópia. Sem conta, ela será excluída em {data2}. Exporte-a ou, se tiver 16 anos ou mais, entre na sua conta. |
+| This homework ended on {date}. Without an account, your copy is deleted on {date2}. Export it, or sign in to keep it. | Esta tarefa terminou em {data}. Sem conta, sua cópia será excluída em {data2}. Exporte-a ou entre na sua conta para mantê-la. |
+| {teacher} doesn't see this copy any more. Without an account, it is deleted on {date2}. Export it, or sign in to keep it. | {professor} não vê mais esta cópia. Sem conta, ela será excluída em {data2}. Exporte-a ou entre na sua conta para mantê-la. |
 | Export… | Exportar… |
 | {teacher} sees this | {professor} vê isto |
 | {teacher} sees this copy while you work on it, and when you last changed it. | {professor} vê esta cópia enquanto você trabalha nela e quando você a alterou pela última vez. |
@@ -350,6 +356,7 @@ Parts 1 and 2 have pictures of every screen here, light and dark, English and Po
 | Nobody can open it here any more, not even you. {teacher} still sees it, until {date}. To keep it, export it first. | Ninguém mais poderá abri-la aqui, nem você. {professor} continua a vê-la, até {data}. Para guardá-la, exporte-a antes. |
 | Take it off | Tirar |
 | {teacher} took this copy off the list. Nothing was changed in it, so it was deleted. | {professor} tirou esta cópia da lista. Nada tinha sido alterado nela, então ela foi excluída. |
+| {teacher} took this copy off the list, and it was deleted. Your last changes hadn't reached the server. Export the copy to keep them. | {professor} tirou esta cópia da lista, e ela foi excluída. Suas últimas alterações não tinham chegado ao servidor. Exporte a cópia para guardá-las. |
 | Start again | Começar de novo |
 | Save | Salvar |
 | {teacher} would like to show your work to the class. | {professor} gostaria de mostrar seu trabalho à turma. |
