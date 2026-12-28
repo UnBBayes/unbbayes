@@ -68,7 +68,6 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * when these were originated from {@link MultiEntityDecisionNode} or
  * {@link MultiEntityUtilityNode}.
  * @author Shou Matsumoto
- * @see DelegationSSIDGenerator
  */
 public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAwareSSBNGenerator {
 	

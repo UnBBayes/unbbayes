@@ -1,6 +1,8 @@
 package unbbayes.prs.medg.ssid;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,6 +36,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
@@ -160,13 +163,17 @@ public class UnknownLinksTest {
 
 	/** @return the expected utility of each choice of the decision that is asked about, or the probability of each state */
 	private Map<String, Double> ask(String node, String... arguments) throws Exception {
+		return ask(new SSIDGeneratorBuilder().buildSSBNGenerator(), node, arguments);
+	}
+
+	private Map<String, Double> ask(ISSBNGenerator generator, String node, String... arguments) throws Exception {
 		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
 		MEBNQueryService service = new MEBNQueryService();
 		service.fillKnowledgeBase(mebn, kb);
 		List<Query> queries = new ArrayList<Query>();
 		Query query = service.createQuery(mebn, node, arguments);
 		queries.add(query);
-		answer = service.executeQuery(mebn, kb, new SSIDGeneratorBuilder().buildSSBNGenerator(), queries);
+		answer = service.executeQuery(mebn, kb, generator, queries);
 		TreeVariable asked = (TreeVariable) SSIDGenerator.nodeOf(answer.getNetwork(), query);
 		Map<String, Double> values = new LinkedHashMap<String, Double>();
 		for (int i = 0; i < asked.getStatesSize(); i++) {
@@ -208,7 +215,7 @@ public class UnknownLinksTest {
 		assertEquals(10, utilities.get("stay"), 1e-3);
 	}
 
-	/** Go is bad if a loaded flight has a senior crew. A table that asks about both takes each flight with its own crew (#4192), in both languages. */
+	/** Go is bad if a loaded flight has a senior crew. A table that asks about both takes each flight with its own crew (#4192), in any order. */
 	@Test
 	public void eachFlightWithItsOwnCrew() throws Exception {
 		String old = "if any f.c have ( Loaded = true & Senior = true ) [ if any x have ( Act = go ) [ utility = 0 - 100 ] else [ utility = 10 ] ]"
@@ -244,6 +251,25 @@ public class UnknownLinksTest {
 				assertEquals(10, utilities.get("stay"), 1e-3);
 			}
 		}
+	}
+
+	/** The deprecated generator can't answer this model (#4241). It has to stop and name the utility: a number would be worse than no answer. */
+	@Test
+	@SuppressWarnings("deprecation")
+	public void theDeprecatedGeneratorStopsAtAUtilityOfADecision() throws Exception {
+		type("Thing", false, "X1");
+		MFrag cost = mfrag("Cost_MFrag", "x:Thing");
+		ResidentNode act = decision(cost, "Act", "x");
+		cost.addEdge(new Edge(act, utility(cost, "Cost", "if any x have ( Act = go ) [ utility = 100 ] else [ utility = 10 ]", "x")));
+		assertEquals(100, ask("Act", "X1").get("go"), 1e-3);
+		Map<String, Double> answered;
+		try {
+			answered = ask(DelegationSSIDGenerator.getInstance(), "Act", "X1");
+		} catch (Exception e) {
+			assertTrue(String.valueOf(e.getMessage()), String.valueOf(e.getMessage()).contains("Cost"));
+			return;
+		}
+		fail("it answers " + answered);
 	}
 
 	/** 0.8 * -100 + 0.2 * 100 = -60. The old answer counted both regions the same: 0. */
