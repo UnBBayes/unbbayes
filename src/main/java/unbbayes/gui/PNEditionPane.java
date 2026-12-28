@@ -159,7 +159,10 @@ public class PNEditionPane extends JPanel {
 	/** The row that takes the place of {@link #jtbEdition} in the window of Core 5.0 (#2985); null in today's. */
 	private ModelHeader modelHeader;
 
-	/** The canvas with the tools above it, and room for the node's panel on its right and the table below; null in today's window. */
+	/** The list of the nodes, {@link #canvasPlace} and the place for the node's panel; null in today's window. */
+	private ModelColumns modelColumns;
+
+	/** The canvas with the tools above it, and room for the table below; null in today's window. */
 	private JPanel canvasPlace;
 
 	private final JButton btnPrintNet;
@@ -2054,10 +2057,13 @@ public class PNEditionPane extends JPanel {
 		if (canvasPlace == null) {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
+			modelColumns = new ModelColumns(netWindow.getGraphPane(), canvasPlace, resource);
+			modelColumns.findIn(this);
+			modelHeader.follow(modelColumns);
 		}
 		canvasPlace.add(canvas, BorderLayout.CENTER);
-		if (centerPanel.getBottomComponent() != canvasPlace) {
-			centerPanel.setBottomComponent(canvasPlace);
+		if (centerPanel.getBottomComponent() != modelColumns) {
+			centerPanel.setBottomComponent(modelColumns);
 		}
 		canvasPlace.revalidate();
 	}
@@ -2065,6 +2071,11 @@ public class PNEditionPane extends JPanel {
 	/** @return whether the canvas is in this pane now, and not in another one */
 	boolean hasCanvas(Component canvas) {
 		return canvas.getParent() == centerPanel || canvasPlace != null && canvas.getParent() == canvasPlace;
+	}
+
+	/** @return the list of the nodes, the canvas and the node's panel, or null in today's window */
+	ModelColumns getModelColumns() {
+		return modelColumns;
 	}
 
 	/** @return the row with <i>More</i> and <i>See beliefs</i>, or null in today's window */

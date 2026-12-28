@@ -1070,6 +1070,61 @@ public class GraphPane extends UCanvas {
 		this.toolListener = listener;
 	}
 
+	private Runnable selectionListener;
+
+	/** @param listener is told when other nodes are selected, and when nodes were moved (#2985); null for none */
+	void setSelectionListener(Runnable listener) {
+		this.selectionListener = listener;
+	}
+
+	private void selectionOrPlacesChanged() {
+		if (selectionListener != null) {
+			selectionListener.run();
+		}
+	}
+
+	private Runnable finder;
+
+	/** @param finder what the find key does while the network isn't compiled (#2985); null for today's search window */
+	void setFinder(Runnable finder) {
+		this.finder = finder;
+	}
+
+	/** Selects this node alone, as a click on it does, and brings it into view. One that isn't on the canvas is left alone. */
+	void showNode(Node node) {
+		UShape shape = node == null ? null : getNodeUShape(node);
+		if (shape == null) {
+			return;
+		}
+		if (shape.getState() != UShape.STATE_SELECTED || getSelectedGroup().size() > 1) {
+			setShapeStateAll(UShape.STATE_NONE, null);
+			shape.setState(UShape.STATE_SELECTED, null);
+			onShapeChanged(shape);
+			onSelectionChanged();
+		}
+		SwingUtilities.invokeLater(() -> bringIntoView(node)); // the node's table has its height then, and the canvas what is left
+	}
+
+	private void bringIntoView(Node node) {
+		UShape shape = getNodeUShape(node);
+		JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		if (shape == null || pane == null) {
+			return;
+		}
+		Rectangle place = shape.getBounds();
+		place.grow(ROOM_AROUND_NODE, ROOM_AROUND_NODE);
+		place = place.intersection(new Rectangle(getModelSize()));
+		Point2D corner = toView(new Point2D.Double(place.x, place.y));
+		Point2D end = toView(new Point2D.Double(place.getMaxX(), place.getMaxY()));
+		Rectangle seen = new Rectangle();
+		seen.setFrameFromDiagonal(corner, end);
+		// not scrollRectToVisible of the canvas: it is in a viewport of its own inside the pane's, which never has to scroll
+		pane.getViewport().scrollRectToVisible(SwingUtilities.convertRectangle(this, seen, pane.getViewport()));
+	}
+
+	/** How much of the canvas shows around a node that is brought into view. */
+	private static final int ROOM_AROUND_NODE = 20;
+
 	/** Puts the tool down and, unlike {@link #setAction(GraphAction)}, leaves what is selected. */
 	void putToolDown() {
 		action = GraphAction.NONE;
@@ -1707,6 +1762,7 @@ public class GraphPane extends UCanvas {
 
 	/** The small window of a number, if it is open, goes to the selected number. */
 	private void followSelection() {
+		selectionOrPlacesChanged();
 		if (controller.getScreen() != null) {
 			controller.getScreen().followNumber(controller.getSelectedNode());
 		}
@@ -2474,6 +2530,7 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		copyShapeBoundsToNodes();
+		selectionOrPlacesChanged();
 		NodeBoundsEdit edit = NodeBoundsEdit.between(before, graph.getNodes(),
 				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
 		if (edit != null) {
@@ -3250,7 +3307,12 @@ public class GraphPane extends UCanvas {
 		public void keyPressed(KeyEvent e) {
 			// Capture ⌘F / Ctrl+F = Search nodes, ⌘L / Ctrl+L = Filter nodes
 			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
-				showSearchPopup();
+				if (finder != null && getPaneMode() != PANEMODE_COMPILE) {
+					finder.run();
+					e.consume();
+				} else {
+					showSearchPopup();
+				}
 			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
 				showFilterFromMenu();
 			}

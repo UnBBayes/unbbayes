@@ -372,6 +372,8 @@ public class GuiResources extends ListResourceBundle {
         {"moreFilter","Show only some nodes\u2026"},
         {"moreCanvasSize","Canvas size\u2026"},
         {"moreOptions","Options\u2026"},
+        {"modelList","List"},
+        {"modelListHint","Show or hide the list of the nodes"},
         {"modelTools","Tools"},
         {"toolSelect","Select"},
         {"toolChance","Chance"},
