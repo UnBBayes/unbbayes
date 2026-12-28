@@ -50,29 +50,32 @@ final class NumberNodes {
 	}
 
 	/**
-	 * @param column a column's entry in {@code groups.json}: {@code cuts}, the largest number of each group but the last, and {@code whole},
-	 *               whether all numbers in the data are whole
+	 * @param column a column's entry in {@code groups.json}: {@code edges}, where each group but the first begins, and {@code whole}, whether all
+	 *               numbers in the data are whole. The edges are made there and not from the cuts, because a cut can be a value of the user's
+	 *               tables, and no exact one may be in the model
+	 * @return the edges, or null when one is infinite
 	 */
 	static Cuts read(JSONObject column) throws JSONException {
 		boolean whole = column.optBoolean("whole", false);
-		JSONArray cuts = column.getJSONArray("cuts");
+		JSONArray given = column.optJSONArray("edges");
+		if (given == null) {
+			throw new IllegalArgumentException("A column of numbers has no \"edges\": check the data again with this version of mebn-learning");
+		}
 		List<Double> edges = new ArrayList<Double>();
-		for (int i = 0; i < cuts.length(); i++) {
-			double edge = edge(cuts.getDouble(i), whole);
+		for (int i = 0; i < given.length(); i++) {
+			if (given.isNull(i)) {
+				return null; // JSON has no infinity
+			}
+			double edge = given.getDouble(i);
+			if (whole && edge != Math.rint(edge)) {
+				throw new IllegalArgumentException("The edges of a column of whole numbers must be whole: " + given);
+			}
 			if (!edges.isEmpty() && edge <= edges.get(edges.size() - 1)) {
-				throw new IllegalArgumentException("The cuts of a column of numbers must grow: " + cuts);
+				throw new IllegalArgumentException("The edges of a column of numbers must grow: " + given);
 			}
 			edges.add(edge);
 		}
 		return new Cuts(whole, edges);
-	}
-
-	/**
-	 * The learner puts a number on a cut into the lower group, and a node's bin starts with its lower edge. So the edge is the next number
-	 * above the cut: 13 for whole numbers when the cut is 12.
-	 */
-	static double edge(double cut, boolean whole) {
-		return whole ? Math.floor(cut) + 1 : Math.nextUp(cut);
 	}
 
 	/**

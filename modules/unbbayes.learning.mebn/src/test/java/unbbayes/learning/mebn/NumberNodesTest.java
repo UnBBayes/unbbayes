@@ -27,6 +27,8 @@ public class NumberNodesTest {
 	/** Towns have a size; houses have an age, a price that depends on both and on whether another house of the town is new, and a garden. */
 	private static final List<String> COLUMNS = Arrays.asList("town.size", "house.age", "house.price", "house.garden");
 	private static final double[][] CUTS = { { 100, 1000 }, { 12, 40 }, { 1.5 }, {} };
+	/** Where a group begins: the learner puts a number on a cut into the lower one. */
+	private static final double[][] EDGES = { { 101, 1001 }, { 13, 41 }, { Math.nextUp(1.5) } };
 	private static final boolean[] WHOLE = { true, true, false, false };
 
 	@Rule
@@ -74,7 +76,7 @@ public class NumberNodesTest {
 	private static JSONObject groups() {
 		JSONObject out = new JSONObject();
 		for (int i = 0; i < 3; i++) {
-			out.put(COLUMNS.get(i), new JSONObject().put("cuts", new JSONArray(CUTS[i])).put("whole", WHOLE[i]));
+			out.put(COLUMNS.get(i), new JSONObject().put("edges", new JSONArray(EDGES[i])).put("whole", WHOLE[i]));
 		}
 		return out;
 	}

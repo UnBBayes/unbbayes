@@ -209,6 +209,10 @@ public class TheoryExporter {
 					+ "cannot prove the context node and silently uses the gate-false (default) row. Gates written as input nodes "
 					+ "(gate_as: input_node) marginalise the subclass instead.");
 		}
+		if (!numbersAsStates.isEmpty()) {
+			notes.add("These columns of numbers are written with their groups as states, because they have empty cells or a cut that is infinite: " + String.join(", ", numbersAsStates)
+					+ ". The model learned empty cells as a state of their own, and no number stands for that.");
+		}
 		return notes;
 	}
 
@@ -259,6 +263,15 @@ public class TheoryExporter {
 		}
 		MultiEntityBayesianNetwork mebn = export(theory, name, byNode);
 		mapping = StateNames.mapping(theory.getJSONObject("schema"), labels, names);
+		for (Map.Entry<String, ResidentNode> e : groupNodes.entrySet()) {
+			JSONObject attributes = mapping.getJSONObject("attributes");
+			for (String attr : attributes.keySet()) {
+				if (attributes.getJSONObject(attr).getString("written").equals(e.getKey())) {
+					attributes.getJSONObject(attr).put("number", new JSONObject().put("group", e.getValue().getName())
+							.put("whole", numbers.getJSONObject(attr).optBoolean("whole", false))); // not the cuts: they can be values of the user's tables
+				}
+			}
+		}
 		return mebn;
 	}
 
@@ -278,7 +291,7 @@ public class TheoryExporter {
 	 * Writes the columns of numbers as numbers (#3398), each with a second node for its groups. Without this, as before, only the groups are
 	 * in the MTheory, as states.
 	 *
-	 * @param numbers {@code groups.json} of the data folder: column -> its {@code cuts}, and {@code whole} for whole numbers
+	 * @param numbers {@code groups.json} of the data folder: column -> the {@code edges} of its groups, and {@code whole} for whole numbers
 	 */
 	public void setNumbers(JSONObject numbers) {
 		this.numbers = numbers;
@@ -375,6 +388,15 @@ public class TheoryExporter {
 					notExported.set(i, learnersNames(notExported.get(i), names));
 				}
 			}
+			if (!groupNodes.isEmpty()) {
+				Map<String, String> learners = Identifiers.inverse(names);
+				JSONObject written = new JSONObject();
+				for (Map.Entry<String, ResidentNode> e : groupNodes.entrySet()) {
+					String attr = learners.containsKey(e.getKey()) ? learners.get(e.getKey()) : e.getKey();
+					written.put(attr, new JSONObject().put("number", e.getKey()).put("group", e.getValue().getName()));
+				}
+				report.put("numbers", written);
+			}
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
 		}
@@ -395,6 +417,10 @@ public class TheoryExporter {
 				continue;
 			}
 			NumberNodes.Cuts read = NumberNodes.read(column);
+			if (read == null) {
+				numbersAsStates.add(attr);
+				continue;
+			}
 			int groups = read.edges.size() + 1, states = attrs.getJSONObject(i).getInt("r");
 			if (states == groups + 1) {
 				numbersAsStates.add(attr); // empty cells are a state of their own, and no number stands for them
