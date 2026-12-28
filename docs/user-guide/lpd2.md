@@ -95,6 +95,8 @@ the crews, and its MFrag has the conditions `a = Goal(f)` and `c = Team(f)`.
 - **Before MEBN 2.0,** the first two lines took every flight with every crew, so they meant the same as the last two. The answer of a model
   with such a script can change. To keep the old meaning, write it as in the third or the fourth line.
 - **The old language changes in the same way:** `if any f.c have ( … )` and `CARDINALITY(f.c)`.
+- **A set with one variable counts each entity once:** a crew of two flights is one crew in `count { c : Senior(c) }`. In
+  `count { f, c : Senior(c) }` it counts twice, once with each flight.
 - **A `let` is worked out where it stands.** `let n = count { c : Senior(c) };` counts all the crews, also when a set of flights uses `n`. To
   count the crews of each flight, write the `count` inside the set.
 - **If no parent has a variable of the set,** the set is always empty, and **Compile** warns you. With only Senior(c) as a parent,

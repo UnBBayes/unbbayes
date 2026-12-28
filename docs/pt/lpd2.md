@@ -96,6 +96,8 @@ Um conjunto pode ter duas variáveis. Digamos que um nó **Busy(a)**, sobre um a
 - **Antes do MEBN 2.0,** as duas primeiras linhas combinavam cada voo com cada tripulação e, por isso, significavam o mesmo que as duas
   últimas. A resposta de um modelo com um script assim pode mudar. Para manter o significado antigo, escreva como na terceira ou na quarta linha.
 - **A linguagem antiga muda do mesmo jeito:** `if any f.c have ( … )` e `CARDINALITY(f.c)`.
+- **Um conjunto com uma só variável conta cada entidade uma vez:** a tripulação de dois voos é uma só em `count { c : Senior(c) }`. Em
+  `count { f, c : Senior(c) }`, ela conta duas vezes, uma com cada voo.
 - **Um `let` é calculado onde ele está.** `let n = count { c : Senior(c) };` conta todas as tripulações, mesmo quando um conjunto de voos
   usa `n`. Para contar as tripulações de cada voo, escreva o `count` dentro do conjunto.
 - **Se nenhum pai tem uma variável do conjunto,** o conjunto está sempre vazio, e **Compilar** avisa. Só com Senior(c) como pai,

@@ -100,6 +100,12 @@ public class CombinationsTest extends NumberTestModel {
 	}
 
 	@Test
+	public void aCrewOfTwoFlightsIsOneCrewButTwoPairs() throws Exception {
+		assertEquals(YES, ask(lpd2("count { c : Senior(c) } = 1"), "C1", "C1"), 1e-6);
+		assertEquals(YES, ask(lpd2("count { f, c : Senior(c) } = 2"), "C1", "C1"), 1e-6);
+	}
+
+	@Test
 	public void aLetIsWorkedOutWhereItStands() throws Exception {
 		String script = "lpd2 let n = count { c : Senior(c) }; case { any { f : Loaded(f) and n = 1 } -> { true: 0.9, false: 0.1 }; else -> { true: 0.2, false: 0.8 } }";
 		assertEquals("n counts all crews", YES, ask(script, "C2", "C1"), 1e-6);
