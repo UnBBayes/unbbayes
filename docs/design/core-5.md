@@ -159,7 +159,8 @@ is one step, so one undo brings all of it back.
 **An empty list says why.** A network without nodes shows *No nodes yet.* and no filter. A filter that finds nothing shows
 *No nodes match "zzz"*, with what was typed, as *Open example* does.
 
-**Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
+**Names.** A node shows its label from the file, or its short name when it has none. A default name left behind by a
+rename, such as *C0* on the node *Safety*, counts as none on the screen, and the file keeps it. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
 larger box would touch another keeps its old size. *View › Names on nodes* has *Full names* and *Short names*. They replace
 *View Description* and *View Name* of the canvas menu.

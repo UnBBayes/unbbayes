@@ -1,6 +1,7 @@
 package unbbayes.draw;
 
 import java.util.prefs.Preferences;
+import java.util.regex.Pattern;
 
 import unbbayes.prs.Node;
 
@@ -46,12 +47,16 @@ public final class NamesPreference {
 	/**
 	 * @param node a node
 	 * @return its name as chosen: the full one is what the file calls its label, which is read as the node's description;
-	 *         a node without one has only its short name
+	 *         a node without one has only its short name. A default name that a rename left behind, such as <i>C0</i> on the node
+	 *         <i>Safety</i>, counts as none: many old files have them
 	 */
 	static String nameOf(Node node) {
 		String full = isFull() ? node.getDescription() : null;
-		return full == null || full.trim().isEmpty() ? node.getName() : full.trim();
+		return full == null || full.trim().isEmpty() || DEFAULT_NAME.matcher(full.trim()).matches() ? node.getName() : full.trim();
 	}
+
+	/** What the editor calls a new node: C for chance, D for decision, U for utility, and a number. */
+	private static final Pattern DEFAULT_NAME = Pattern.compile("[CDU][0-9]+");
 
 	private static Preferences store() {
 		if (store == null) {

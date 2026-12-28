@@ -10,6 +10,8 @@ import static org.junit.Assume.assumeFalse;
 
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Files;
@@ -21,6 +23,7 @@ import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JTextField;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,6 +36,7 @@ import unbbayes.draw.NamesPreferenceTestSupport;
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /** <i>View &rsaquo; Names on nodes</i> in the new window of Core 5.0 (#2985). */
@@ -305,6 +309,171 @@ public class NamesOnNodesTest {
 			window.getGraphPane().update();
 			assertEquals("the box keeps the size the user chose", 90, shape("E").getWidth());
 		});
+	}
+
+	/** Types a name in the field above the canvas, or on the node itself, and presses Enter. */
+	private void rename(Node node, String name, boolean onTheNode) {
+		window.getGraphPane().selectAndShow(node);
+		if (onTheNode) {
+			UShape box = window.getGraphPane().getNodeUShape(node);
+			box.createTextBox();
+			for (java.awt.Component each : box.getComponents()) {
+				if (each instanceof JTextField) {
+					((JTextField) each).setText(name);
+					((JTextField) each).postActionEvent();
+				}
+			}
+		} else {
+			JTextField field = window.getNetWindowEdition().getTxtName();
+			field.setText(name);
+			KeyEvent enter = new KeyEvent(field, KeyEvent.KEY_PRESSED, 0L, 0, KeyEvent.VK_ENTER, '\n');
+			for (KeyListener listener : field.getKeyListeners()) {
+				listener.keyPressed(enter);
+			}
+		}
+		assertEquals(name, node.getName());
+	}
+
+	private String shown(Node node) {
+		return NamesPreferenceTestSupport.shownName(window.getGraphPane().getNodeUShape(node));
+	}
+
+	/** A new node has its short name as its full one too; a rename left the old one on the node. */
+	private void renameFollowsWithUndoAndRedo(String style) throws Throwable {
+		for (boolean onTheNode : new boolean[] {false, true}) {
+			open(style);
+			EdtTestSupport.runOnEdt(() -> {
+				boolean newWindow = "new".equals(style);
+				Node node = node("X");
+				node.setDescription("X"); // as SENController makes a new node
+				NodeHierarchy folders = window.getSingleEntityNetwork().getNodeHierarchy();
+				folders.getRoot().removeAllChildren();
+				folders.getRoot().add("Tests").add("X");
+				folders.getRoot().add("Other").add("E");
+				String before = folders.getRoot().toTreeString();
+				window.getGraphPane().update();
+				javax.swing.undo.UndoManager undo = window.getGraphPane().getUndoManager();
+
+				rename(node, "Rain", onTheNode);
+				assertEquals("Rain", node.getDescription());
+				String after = before.replace("(X)", "(Rain)");
+				assertEquals("the node stays in its folder", after, folders.getRoot().toTreeString());
+				window.getGraphPane().update();
+				assertTrue(!newWindow || "Rain".equals(shown(node)));
+
+				undo.undo();
+				assertEquals("one step takes back both", "X X", node.getName() + " " + node.getDescription());
+				assertEquals(before, folders.getRoot().toTreeString());
+				assertTrue(!newWindow || "X".equals(shown(node)));
+				assertFalse(undo.canUndo());
+
+				undo.redo();
+				assertEquals("Rain Rain", node.getName() + " " + node.getDescription());
+				assertEquals(after, folders.getRoot().toTreeString());
+				assertTrue(!newWindow || "Rain".equals(shown(node)));
+			});
+			close();
+		}
+	}
+
+	@Test
+	public void aRenameChangesAFullNameThatWasTheShortOne() throws Throwable {
+		renameFollowsWithUndoAndRedo("new");
+	}
+
+	@Test
+	public void aRenameDoesTheSameInTheClassicWindow() throws Throwable {
+		renameFollowsWithUndoAndRedo("classic");
+	}
+
+	@Test
+	public void aRenameLeavesAFullNameOfItsOwn() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			Node node = node("X");
+			String full = node.getDescription();
+			rename(node, "Rain", false);
+			assertEquals(full, node.getDescription());
+			assertEquals(full, shown(node));
+			// a folder has the name: files would take the folder for the node
+			node.setDescription("Rain");
+			window.getSingleEntityNetwork().getNodeHierarchy().getRoot().add("Weather").add("E");
+			rename(node, "Weather", false);
+			assertEquals("Rain", node.getDescription());
+		});
+	}
+
+	/** Undo gives the old name back to this node's place among the folders, not to that of a node with the same full name. */
+	@Test
+	public void undoLeavesTheFoldersOfOtherNodes() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			Node node = node("X");
+			node.setDescription("X");
+			node("E").setDescription("Rain");
+			NodeHierarchy.Entry root = window.getSingleEntityNetwork().getNodeHierarchy().getRoot();
+			root.removeAllChildren();
+			root.add("Other").add("Rain");
+			root.add("Tests").add("X");
+			rename(node, "Rain", false);
+			window.getGraphPane().getUndoManager().undo();
+			assertEquals(NodeHierarchy.DEFAULT_ROOT_LABEL + "(Other(Rain),Tests(X))", root.toTreeString());
+		});
+	}
+
+	/** Many old files have the first name of a node as its label: Football has C0 for Safety. */
+	@Test
+	public void aDefaultNameLeftBehindCountsAsNone() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			window = new NetworkWindow((ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/Football.net")));
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.validate();
+			byte[] before = written();
+			int leftBehind = 0;
+			for (Node node : window.getSingleEntityNetwork().getNodes()) {
+				leftBehind += node.getDescription().matches("[CDU][0-9]+") ? 1 : 0;
+				assertEquals(node.getName(), shown(node));
+			}
+			assertTrue("the file has such labels", leftBehind > 0);
+			paint(1);
+			assertArrayEquals("the file keeps them", before, written());
+			Node node = window.getSingleEntityNetwork().getNodes().get(0);
+			node.setDescription("Cold 1");
+			assertEquals("Cold 1", shown(node));
+		});
+	}
+
+	/** Without the main frame no scroll bar redraws the canvas in time, so the size of a card stayed in the node (#4307). */
+	@Test
+	public void theBeliefsAndBackChangeNoNodeInAWindowAlone() throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		java.util.Random random = new java.util.Random(2985);
+		for (int i = 0; i < 12; i++) {
+			EdtTestSupport.runOnEdt(() -> {
+				ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO()
+						.load(new File(getClass().getResource("/testCases/asia.net").toURI()));
+				for (Node node : net.getNodes()) {
+					node.setPosition(random.nextInt(900), random.nextInt(600));
+					node.setSize(60 + random.nextInt(120), 40 + random.nextInt(50));
+				}
+				window = new NetworkWindow(net);
+				window.getGraphPane().update();
+			});
+			later();
+			String[] before = new String[1];
+			EdtTestSupport.runOnEdt(() -> {
+				before[0] = nodes();
+				assertTrue(window.getController().compileNetwork());
+				window.changeToPNCompilationPane();
+			});
+			later();
+			EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
+			later();
+			EdtTestSupport.runOnEdt(() -> assertEquals(before[0], nodes()));
+			EdtTestSupport.disposeAndSettle(window);
+		}
 	}
 
 	private byte[] written() throws Exception {

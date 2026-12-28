@@ -93,6 +93,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	public void shapeTypeChange(String s) {
 		if (STYPE_BAR.equals(s)) {
 			drawAt(getOwnBounds()); // a card has a size of its own, made from the node's
+		} else if (STYPE_NONE.equals(s) && STYPE_BAR.equals(getShapeType()) && getCanvas().isNamesPreferred()) {
+			// and a box has the node's again. The card's would go into the node; today's window resizes every node here (#2985)
+			setBounds(getX(), getY(), node.getWidth(), node.getHeight());
 		}
 		super.setShapeType(s);
 
