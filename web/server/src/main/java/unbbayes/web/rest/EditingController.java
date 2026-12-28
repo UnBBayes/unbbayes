@@ -68,7 +68,7 @@ public class EditingController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public Editing change(@PathVariable String id, @RequestBody Editing request, HttpServletRequest http) {
 		try {
-			authorizer.requireSharer(Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE)), id,
+			authorizer.requireSwitcher(Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE)), id,
 					http.getHeader(NetworkController.OWNER_TOKEN));
 		} catch (RuntimeException e) {
 			throw NetworkController.translate(e);
