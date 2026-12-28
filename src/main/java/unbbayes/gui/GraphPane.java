@@ -730,8 +730,8 @@ public class GraphPane extends UCanvas {
 			}
 				break;
 			case CREATE_PROBABILISTIC_NODE: {
-				newNode = controller
-						.insertProbabilisticNode(e.getX(), e.getY());
+				newNode = isNamesPreferred() ? controller.insertChanceNode(e.getX(), e.getY())
+						: controller.insertProbabilisticNode(e.getX(), e.getY());
 				UShapeProbabilisticNode shape = new UShapeProbabilisticNode(
 						this,
 						newNode,
@@ -741,6 +741,13 @@ public class GraphPane extends UCanvas {
 				addShape(shape);
 				showCPT(newNode);
 				shape.setState(UShape.STATE_SELECTED, null);
+				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
+					javax.swing.JTextField name = controller.getScreen().getTxtName();
+					SwingUtilities.invokeLater(() -> {
+						name.requestFocusInWindow();
+						name.selectAll();
+					});
+				}
 
 			}
 				break;

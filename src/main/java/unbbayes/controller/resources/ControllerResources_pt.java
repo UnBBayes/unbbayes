@@ -55,6 +55,10 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"firstStateDecisionName","Ação 0"},
 		{"firstStateProbabilisticName","false"},
 		{"secondStateProbabilisticName","true"},
+		{"newNodeName","No_"},
+		{"newNodeFullName","Nó "},
+		{"newNodeFirstState","sim"},
+		{"newNodeSecondState","não"},
 		{"nodeName","Nó: "},
 		
 		// Error message

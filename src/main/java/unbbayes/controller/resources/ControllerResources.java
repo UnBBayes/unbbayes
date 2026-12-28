@@ -54,6 +54,10 @@ public class ControllerResources extends ListResourceBundle {
 		{"stateUtilityName","Utility "},
 		{"firstStateProbabilisticName","false"},
 		{"secondStateProbabilisticName","true"},
+		{"newNodeName","Node_"},
+		{"newNodeFullName","Node "},
+		{"newNodeFirstState","yes"},
+		{"newNodeSecondState","no"},
 		{"firstStateDecisionName","Action 0"},
 		{"nodeName","Node: "},
 		

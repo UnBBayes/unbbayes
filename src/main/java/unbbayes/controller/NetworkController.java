@@ -309,6 +309,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		return null;
 	}
 
+	/**
+	 * Adds a chance node as the window of Core 5.0 does (#2985): <i>Node 1</i>, with the states <i>yes</i> and <i>no</i>, half and
+	 * half. Its short name has no space, as in files.
+	 *
+	 * @return the node, or null if this is not a network with a single entity
+	 */
+	public Node insertChanceNode(double x, double y) {
+		return senController == null ? null : senController.insertChanceNode(x, y);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -981,7 +991,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	}
 
 	/**
-	 * Renames a node. A description that was just the name, as every new node has, follows it, and the node stays in its folder
+	 * Renames a node. A description that was just the name, or the <i>Node 1</i> of a new node, follows it, and the node stays in its folder
 	 * (#2985, as {@code rename_node} does). The description stays as it is where a folder already has the new name.
 	 *
 	 * @throws IllegalArgumentException if another node has this name
@@ -997,10 +1007,11 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		NodeHierarchy folders = getNetwork() instanceof SingleEntityNetwork ? ((SingleEntityNetwork) getNetwork()).getNodeHierarchy()
 				: null;
 		node.setName(name);
-		if (oldName != null && oldName.equals(node.getDescription()) && (folders == null || !folders.hasFolder(name))) {
+		String oldDescription = node.getDescription();
+		if (oldName != null && (oldName.equals(oldDescription) || SENController.isNameOfNewNode(oldName, oldDescription)) && (folders == null || !folders.hasFolder(name))) {
 			node.setDescription(name);
 			if (folders != null) {
-				folders.relabel(node, oldName);
+				folders.relabel(node, oldDescription);
 			}
 		}
 	}

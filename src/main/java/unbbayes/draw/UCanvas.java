@@ -2163,6 +2163,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		JViewport viewport = getScrollViewport();
 		if (content == null) {
 			applyZoom(1.0, null);
+			JScrollPane empty = paneWithBarsAsNeeded();
+			if (empty != null) {
+				coverOnly(new Rectangle(), empty);
+			}
 			return;
 		}
 		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
