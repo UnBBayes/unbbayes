@@ -93,6 +93,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		
 		// do not think about assets, although we are using AssetAwareInferenceAlgorithm
 		alg.setToUpdateAssets(false);
+		alg.setPropagationChangesNetwork(true); // it deletes the nodes with a finding
 		alg.setToChangeGUI(false);	// do not allow algorithm to add extra panels into GUI
 		// other auxiliary config
 		alg.setToAllowZeroAssets(true);

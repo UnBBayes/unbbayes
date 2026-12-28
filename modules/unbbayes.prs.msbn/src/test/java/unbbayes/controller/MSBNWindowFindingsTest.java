@@ -170,6 +170,7 @@ public class MSBNWindowFindingsTest {
 		onEdt(() -> {
 			JunctionTreeAlgorithm other = new JunctionTreeAlgorithm();
 			other.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+			controller.getActive().changeToPNEditionPane();
 			controller.getActive().getNetworkController().setInferenceAlgorithm(other);
 			controller.compile();
 			TreeVariable node = node("StarShip0_HarmPotential");

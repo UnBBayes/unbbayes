@@ -7,9 +7,13 @@ import unbbayes.prs.bn.DefaultJunctionTreeBuilder;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
+ * Looks for the least probable explanation with 1 minus each probability.
+ * 
  * @author Shou Matsumoto
- *
+ * @deprecated It never gives an answer: {@link #reset()} calls {@link #propagate()}, which first calls {@link #reset()},
+ * until the stack is full. Use {@link JunctionTreeLPEAlgorithm} for the least probable explanation.
  */
+@Deprecated
 public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMAPAlgorithm {
 
 
