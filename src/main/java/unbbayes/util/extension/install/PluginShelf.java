@@ -229,7 +229,8 @@ public final class PluginShelf {
 		}
 		for (PluginEntry each : entries.values()) {
 			// a ZIP can have several plug-ins: the one that it is named after says whether it is in use
-			PluginCopy main = each.copies.stream().filter(copy -> copy.getContains().containsKey(each.getId())).filter(used::containsValue).findFirst().orElse(null);
+			// (an older ZIP beside it can still be in use for another plug-in in it, and doesn't count)
+			PluginCopy main = each.copies.contains(used.get(each.getId())) ? used.get(each.getId()) : null;
 			boolean hasMain = each.copies.stream().anyMatch(copy -> copy.getContains().containsKey(each.getId()));
 			each.used = main != null || hasMain ? main : each.copies.stream().filter(used::containsValue).findFirst().orElse(null);
 			explain(each, used);
@@ -390,24 +391,28 @@ public final class PluginShelf {
 		addCopies();
 	}
 
-	/** @return whether the newest version for this UnBBayes is newer than what is there */
+	/** @return whether the newest version for this UnBBayes is newer than the copy that is in use. Another copy beside it doesn't count */
 	private static boolean isNewer(PluginEntry entry) {
-		if (entry.newest == null) {
+		PluginCopy copy = entry.getCopy();
+		if (entry.newest == null || copy == null) {
 			return false;
 		}
-		boolean newer = false;
-		for (PluginCopy copy : entry.copies) {
-			if (copy.isInstalled()) {
-				return version(entry.newest.getVersion()).compareTo(version(copy.getVersion())) > 0;
-			}
-			for (Map.Entry<String, Version> each : copy.getContains().entrySet()) {
-				Version there = entry.newest.getContains().get(each.getKey());
-				if (there != null && copy == entry.getCopy()) {
-					newer |= there.compareTo(each.getValue()) > 0;
-				}
+		if (copy.isInstalled()) {
+			return version(entry.newest.getVersion()).compareTo(version(copy.getVersion())) > 0;
+		}
+		for (Map.Entry<String, Version> each : copy.getContains().entrySet()) { // a folder has the version of its plug-in, not of the ZIP
+			Version there = entry.newest.getContains().get(each.getKey());
+			if (there != null && there.compareTo(each.getValue()) > 0) {
+				return true;
 			}
 		}
-		return newer;
+		return false;
+	}
+
+	/** @return the copy that <i>Remove</i> takes: the one that the list shows, or else another one in the user's folder; null if there is none */
+	private static PluginCopy getRemovable(PluginEntry entry) {
+		PluginCopy shown = entry.getCopy();
+		return shown != null && shown.isChangeable() ? shown : entry.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null);
 	}
 
 	/** Says for each entry what happens to it now, and starts to look for what a click would do. */
@@ -440,7 +445,7 @@ public final class PluginShelf {
 				waiting.getTakenBackWith(key).stream().filter(one -> !one.getKey().equals(own)).map(this::getEntryOf).forEach(each.takenBackWith::add);
 				continue;
 			}
-			each.removable = each.copies.stream().filter(PluginCopy::isChangeable).findFirst().orElse(null);
+			each.removable = getRemovable(each);
 			boolean wanted = each.isInstalled() ? isNewer(each) : each.newest != null;
 			if (wanted && list != null) {
 				offered.add(each);

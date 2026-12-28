@@ -176,6 +176,55 @@ public class PluginShelfTest {
 		assertState("org.river", State.NOTHING);
 	}
 
+	/** A copy that was installed here once doesn't count when UnBBayes comes with a newer one, which is in use. */
+	@Test
+	public void theNewerCopyInTheProgramIsUpToDate() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		Folder.unzip(folder.program, "alone", Folder.manifest("alone", "2.1.0", "5.0.0"));
+		open("alone, 2.0.0", "alone, 2.1.0");
+		assertUpToDate("2.1.0");
+	}
+
+	@Test
+	public void theNewerCopyAddedByHandIsUpToDate() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		Folder.unzip(folder.plugins, "alone by hand", Folder.manifest("alone", "2.1.0", "5.0.0"));
+		open("alone, 2.0.0", "alone, 2.1.0");
+		assertUpToDate("2.1.0");
+	}
+
+	private void assertUpToDate(String version) {
+		assertEquals(version, shelf.get("alone").getVersion());
+		assertState("alone", State.NOTHING);
+		assertTrue(shelf.shelf.getUpdatable().isEmpty());
+	}
+
+	/** The other way round: an old copy in the program's folder beside the one in use, and both older than the published one. */
+	@Test
+	public void theCopyInUseCanBeUpdated() throws Exception {
+		folder.install(Folder.list("alone, 2.0.0"), "alone 2.0.0");
+		Folder.unzip(folder.program, "alone", Folder.manifest("alone", "1.9.0", "5.0.0"));
+		open("alone, 2.0.0", "alone, 2.1.0");
+		assertEquals("2.0.0", shelf.get("alone").getVersion());
+		assertState("alone", State.CAN_UPDATE);
+	}
+
+	/** Remove takes the copy that the card names, and the older one is there after the restart. */
+	@Test
+	public void removeTakesTheCopyThatIsShown() throws Exception {
+		Folder.unzip(folder.plugins, "river-1.0.0", Folder.manifest("org.river", "1.0.0", "4.0.0"));
+		Folder.unzip(folder.plugins, "river-1.1.0", Folder.manifest("org.river", "1.1.0", "4.0.0"));
+		open("base, 2.0.0");
+		assertEquals("1.1.0", shelf.get("org.river").getVersion());
+		shelf.run(() -> shelf.shelf.remove(shelf.get("org.river")));
+		assertState("org.river", State.REMOVED);
+		shelf.close();
+		folder.restart();
+		open("base, 2.0.0");
+		assertEquals("1.0.0", shelf.get("org.river").getVersion());
+		assertTrue(shelf.get("org.river").isRemovable());
+	}
+
 	/** One that fails doesn't stop the others, except those that need it. */
 	@Test
 	public void oneThatFailsStopsOnlyThoseThatNeedIt() throws Exception {
