@@ -291,7 +291,7 @@ public final class UpdatePlan {
 
 		/**
 		 * As at the start of UnBBayes, the newest copy counts. A plug-in that ends up in its installed version has its installed needs,
-		 * whichever ZIP brings it. The list may not name them, because it leaves out what is met inside a ZIP. So one that was given up
+		 * whichever ZIP brings it. The list may not know them, because the version was never published. So one that was given up
 		 * doesn't come back in the same version, and one that couldn't be used still can't without what it needs.
 		 * @return the version of each plug-in after the update
 		 */
