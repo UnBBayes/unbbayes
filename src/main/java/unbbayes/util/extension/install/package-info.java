@@ -1,9 +1,10 @@
 /**
  * Gets a published plug-in: reads the list of plug-ins, says what else an update would change, downloads the file, checks it and
- * unpacks it (#4066), and exchanges the files at the next start (#4067). These are parts 2 and 3a of the plug-in manager of UnBBayes 5
- * (#1788). There is no window here: that comes with the next parts.
+ * unpacks it (#4066), and exchanges the files at the next start (#4067). {@link unbbayes.util.extension.install.PluginShelf} puts all of it
+ * together for the window of the plug-in manager of UnBBayes 5 (#1788, #4069), which is in <code>unbbayes.gui.plugins</code>. Nothing here
+ * needs a window.
  * <p>
- * <b>Not yet public API:</b> nothing in UnBBayes uses this package yet, and it changes with the next parts.
+ * <b>Not yet public API:</b> only the plug-in manager uses this package, and it changes with the next parts.
  * <p>
  * The way of a file:
  * <ol>

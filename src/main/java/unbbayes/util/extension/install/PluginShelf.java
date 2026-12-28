@@ -14,8 +14,10 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import org.java.plugin.registry.Version;
@@ -82,6 +84,9 @@ public final class PluginShelf {
 		private final PluginRelease release;
 		/** whether it isn't wanted any more; the thread of the download looks at it */
 		private volatile boolean dropped;
+		private volatile long done;
+		/** whether somebody is on the way to show how much is there */
+		private final AtomicBoolean told = new AtomicBoolean();
 
 		private Job(PluginRelease release) {
 			this.release = release;
@@ -117,6 +122,8 @@ public final class PluginShelf {
 	/** counts the changes: an answer for an older one isn't used */
 	private int change;
 	private boolean slow;
+	/** whether the window is closed; a download can still end after that */
+	private volatile boolean closed;
 
 	/** those whose download was asked for and isn't there yet, in order */
 	private final Map<String, Job> queue = new LinkedHashMap<String, Job>();
@@ -457,7 +464,7 @@ public final class PluginShelf {
 
 	/** Looks, on its own thread, which other plug-ins each update and each installation changes. */
 	private void look(List<PluginEntry> offered) {
-		if (offered.isEmpty() || waiting == null) {
+		if (offered.isEmpty() || waiting == null || closed) {
 			updatable = Collections.emptyList();
 			slow = false;
 			return;
@@ -581,16 +588,9 @@ public final class PluginShelf {
 		downloads.execute(() -> {
 			PluginInstallException problem = null;
 			try {
-				long[] told = { 0 };
 				if (!job.dropped) {
 					installer.prepare(job.release, (done, total) -> {
-						if (System.nanoTime() - told[0] > 100_000_000L || done == total) { // ten times a second is enough for the eye
-							told[0] = System.nanoTime();
-							ui.execute(() -> {
-								entry.done = done;
-								listener.run();
-							});
-						}
+						tell(job, entry, done);
 						return !job.dropped;
 					});
 				}
@@ -601,6 +601,24 @@ public final class PluginShelf {
 			PluginInstallException failed = problem;
 			ui.execute(() -> arrived(job, failed));
 		});
+	}
+
+	/** Shows how much is there, ten times a second at most. When the download stops for a while, the last number is the right one. */
+	private void tell(Job job, PluginEntry entry, long done) {
+		job.done = done;
+		if (!closed && job.told.compareAndSet(false, true)) {
+			try {
+				clock.schedule(() -> ui.execute(() -> {
+					job.told.set(false);
+					if (downloading == job) {
+						entry.done = job.done;
+						listener.run();
+					}
+				}), 100, TimeUnit.MILLISECONDS);
+			} catch (RejectedExecutionException e) {
+				Debug.println(getClass(), "The window is closed", e); // just now
+			}
+		}
 	}
 
 	private void arrived(Job job, PluginInstallException problem) {
@@ -703,6 +721,7 @@ public final class PluginShelf {
 
 	/** Call it when the window closes. A download that runs is canceled. */
 	public void close() {
+		closed = true;
 		cancel();
 		listener = () -> { };
 		thinking.shutdown();

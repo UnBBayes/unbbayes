@@ -1072,6 +1072,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		/* Suporte a plugins */
 		{"pluginMenu" , "Plugins"},
 		{"newPlugin" , "Novo "},
+		{"managePlugins", "Gerenciar plug-ins\u2026"},
 		{"reloadPlugin" , "Recarregar Plugins"},
 		{"reloadPluginToolTip" , "Atualiza os plugins do sistema, situados na pasta \"plugins\"."},
 		{"noModuleDesktop" , "Este móodulo/plugin não possui um desktop java associado."},

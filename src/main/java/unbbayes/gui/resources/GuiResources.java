@@ -1073,6 +1073,7 @@ public class GuiResources extends ListResourceBundle {
 		/* Plugin Support */
 		{"pluginMenu" , "Plugins"},
 		{"newPlugin" , "New "},
+		{"managePlugins", "Manage plug-ins\u2026"},
 		{"reloadPlugin" , "Reload Plugins"},
 		{"reloadPluginToolTip" , "Refresh loaded plugins, located at \"plugins\" folder."},
 		{"noModuleDesktop" , "This module/plugin has no associated java desktop environment."},

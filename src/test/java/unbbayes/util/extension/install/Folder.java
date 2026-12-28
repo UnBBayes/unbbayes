@@ -95,18 +95,26 @@ final class Folder {
 				ADDRESS + path, zip(name, version, needs));
 	}
 
+	/** @return a text that becomes a ZIP of about 8 MB */
+	private static String large() {
+		StringBuilder text = new StringBuilder();
+		new java.util.Random(1).ints(9_200_000, 0, 128).forEach(each -> text.append((char) each));
+		return text.toString();
+	}
+
 	/** The same with one plug-in only, for a ZIP that lost the other one, or for that one. */
-	private static String oneInList(String name, String version, String... needs) throws IOException {
+	private static String oneInList(String name, String version, boolean isLarge, String... needs) throws IOException {
 		String need = Stream.of(needs).map(each -> "'" + each.split(" ")[0] + "': " + Zips.from(each.split(" ")[1])).collect(Collectors.joining(", "));
 		String path = "v1/one-" + name + "-" + version + ".zip";
-		byte[] zip = Zips.zip(name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt", name + " " + version);
+		byte[] zip = Zips.zip(name + "/plugin.xml", manifest(name, version, "5.0.0", needs), name + "/code.txt",
+				isLarge ? large() : name + " " + version);
 		SERVED.put("/" + path, zip);
 		return Zips.version(version, "5.0.0", "'" + name + "': '" + version + "'", need, ADDRESS + path, zip);
 	}
 
 	/**
 	 * @param releases a name, a version and what it needs, with commas between: <code>user, 2.0.0, base 2.0.0</code>. With a <code>!</code>
-	 *            after the name, the ZIP has only this one plug-in
+	 *            after the name, the ZIP has only this one plug-in, and with <code>+</code> it has about 8 MB
 	 */
 	static PluginList list(String... releases) throws IOException {
 		return PluginList.read(listText(releases).toString());
@@ -119,9 +127,9 @@ final class Folder {
 			String[] parts = each.split(", ");
 			String unbbayes = parts[0].contains("@") ? parts[0].substring(parts[0].indexOf('@') + 1) : null;
 			parts[0] = parts[0].replaceAll("@.*", "");
-			String name = parts[0].replace("!", "");
+			String name = parts[0].replaceAll("[!+]", "");
 			String[] needs = Arrays.copyOfRange(parts, 2, parts.length);
-			String version = parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], needs);
+			String version = parts[0].equals(name) ? inList(name, parts[1], needs) : oneInList(name, parts[1], parts[0].contains("+"), needs);
 			all.computeIfAbsent(name, one -> new ArrayList<String>()).add(unbbayes == null ? version
 					: version.replace("'unbbayes': " + Zips.from("5.0.0"), "'unbbayes': " + Zips.from(unbbayes)));
 		}
