@@ -29,6 +29,7 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Mostre uma rede a uma turma** (#3888): o dono pode deixar os outros só assistirem e, depois, trabalharem na mesma rede.
   [Com uma turma](#com-uma-turma) tem os passos.
 - **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
+- **No celular, a rede vem primeiro** (#3658): o painel de evidências começa fechado. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel.
 - **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
@@ -190,6 +191,8 @@ rede, 1000 por padrão).
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
+  O navegador lembra se o painel de evidências estava aberto. No celular ele sempre começa fechado, porque cobriria quase toda a
+  rede, e o que você faz ali não muda o que encontra em uma tela larga.
 - **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.

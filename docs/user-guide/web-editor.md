@@ -30,6 +30,7 @@ Not published yet. It repairs the [known limits of 1.2.0](#known-limits-of-120).
 - **Show a network to a class** (#3888): the owner can let everybody else only watch, and later let them work in the same network.
   [With a class](#with-a-class) has the steps.
 - **Browse the gallery** (#4042) on the start page is always there, also when you have networks of your own. **From a URL…**, below the cards, opens a file from any address.
+- **On a phone, the network comes first** (#3658): the evidence panel starts closed. **Show the evidence panel**, a button on the left, opens it.
 - **Moving nodes with the arrow keys** (#4038) is saved, like moving them with the mouse.
 - **Evaluation** (#3803): a target state that can't happen no longer lowers the PCC, and the exact method works with it.
 - **Your last changes survive a reload** (#3809), also without an account, and the status bar says when a change isn't saved yet:
@@ -189,6 +190,8 @@ may have, 1000 by default).
   (**More**) has the other commands. On a phone, **Undo** and **Redo** are in there too.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
+  The browser remembers whether the evidence panel was open. On a phone it always starts closed, since it would cover nearly all of
+  the network, and what you do there doesn't change what you find on a wide screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
