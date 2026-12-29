@@ -335,6 +335,11 @@ export class NetworkStore {
   private undoSteps: Step[] = [];
   private resets = 0;
   private redoSteps: Step[] = [];
+  /**
+   * The ids of the edits that undo sent. Its step in redoSteps can't say it, since the next edit empties that list (#3791).
+   * An id is used once, so none has to be taken out.
+   */
+  private readonly undos = new Set<string>();
   /** What redo had before the latest edit, for when that edit is refused; null once anything else was done (#3742). */
   private redoBefore: { clientOpId: string; steps: Step[] } | null = null;
   /** Set while there is something to say about changes that were too large to send (#3670). */
@@ -1076,6 +1081,7 @@ export class NetworkStore {
       return null;
     }
     const { clientOpId } = this.enqueue(step.inverse.action, step.inverse.args);
+    this.undos.add(clientOpId);
     const after = this.view()!;
     this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, after), clientOpId }];
     this.countSteps();
@@ -1205,10 +1211,13 @@ export class NetworkStore {
     }
     const last = this.pending[this.pending.length - 1] === op;
     const gone = [op, ...needed];
-    const isUndo = (p: PendingOp) => this.redoSteps.some((s) => s.clientOpId === p.clientOpId);
-    const undo = isUndo(op);
-    if (gone.some(isUndo)) {
-      this.undoSteps = [];
+    const undo = this.undos.has(op.clientOpId);
+    // an undo that is not made leaves its change made, and undo must not skip over it to an older step
+    const notUndone = this.pending.map((p) => gone.includes(p) && this.undos.has(p.clientOpId)).lastIndexOf(true);
+    if (notUndone >= 0) {
+      // the edits made after it keep their steps
+      const later = new Set(this.pending.slice(notUndone + 1).map((p) => p.clientOpId));
+      this.undoSteps = this.undoSteps.filter((step) => later.has(step.clientOpId));
     }
     if (!undo) {
       this.redoSteps = []; // unless the latest edit is one of them, see forgetSteps
@@ -1219,7 +1228,7 @@ export class NetworkStore {
       // the list of the kept edits says it, and there is no notice for the ones that needed it
       this.drop([{ ...op, why: 'too-large' }, ...needed.map((p) => ({ ...p, why: 'needed' as const }))]);
     } else {
-      this.addNotMade(undo ? 'undo' : 'change', last ? null : op, needed.length);
+      this.addNotMade(undo ? 'undo' : 'change', last || undo ? null : op, needed.length);
     }
     gone.forEach((p) => this.settle(this.tooLargeAnswer(p.clientOpId)));
   }
