@@ -1509,7 +1509,10 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 
 	private boolean propagationChangesNetwork = false;
 
-	/** @param changes true if a listener changes the network for good at each propagation, as absorption does (#4295) */
+	/**
+	 * @param changes true if a listener deletes the nodes with a finding at each propagation, as absorption does (#4295).
+	 * {@link #getNodesToBeRemoved()} counts on that.
+	 */
 	public void setPropagationChangesNetwork(boolean changes) {
 		this.propagationChangesNetwork = changes;
 	}
@@ -1517,6 +1520,28 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 	@Override
 	public boolean propagationChangesNetwork() {
 		return propagationChangesNetwork;
+	}
+
+	/**
+	 * With {@link #propagationChangesNetwork()}, absorption deletes every node that has a state as its finding. A node with
+	 * "not this state", with a likelihood or with new probabilities stays (#4296, #4599).
+	 * @return the nodes that the next {@link #propagate()} deletes; empty if none
+	 */
+	@Override
+	public List<INode> getNodesToBeRemoved() {
+		List<INode> nodes = new ArrayList<INode>();
+		if (!propagationChangesNetwork() || getNetwork() == null) {
+			return nodes;
+		}
+		for (Node node : getRelatedProbabilisticNetwork().getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				ProbabilisticNode variable = (ProbabilisticNode) node;
+				if (variable.hasEvidence() && !variable.hasLikelihood() && !variable.isNegativeFinding()) {
+					nodes.add(variable);
+				}
+			}
+		}
+		return nodes;
 	}
 
 	/**
