@@ -52,6 +52,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	};
 
 
+	/** See {@link #getJunctionTreeBuilder()}. No initial value: the superclass' constructor may set it. */
+	private IJunctionTreeBuilder ownJunctionTreeBuilder;
+
 	/** {@link #run()} will use dynamic junction tree compilation if number of nodes is above this value */
 	private int dynamicJunctionTreeNetSizeThreshold = 100;//Integer.MAX_VALUE;	// setting to large values will disable dynamic junction tree compilation
 	
@@ -3663,12 +3666,41 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setNet(unbbayes.prs.bn.ProbabilisticNetwork)
+	/**
+	 * This algorithm brings its own tree. It doesn't set it on the network, so that another algorithm doesn't go on with
+	 * it (#4434).
+	 *
+	 * @return the builder of this algorithm: {@link #DEFAULT_LOOPY_JT_BUILDER}, unless another one was set
 	 */
-	public void setNet(ProbabilisticNetwork net) {
-		super.setNet(net);
-		net.setJunctionTreeBuilder(DEFAULT_LOOPY_JT_BUILDER);
+	@Override
+	public IJunctionTreeBuilder getJunctionTreeBuilder() {
+		return ownJunctionTreeBuilder == null ? DEFAULT_LOOPY_JT_BUILDER : ownJunctionTreeBuilder;
+	}
+
+	/**
+	 * @param junctionTreeBuilder the builder of this algorithm only. The network's builder stays as it is (#4434).
+	 */
+	@Override
+	public void setJunctionTreeBuilder(IJunctionTreeBuilder junctionTreeBuilder) {
+		this.ownJunctionTreeBuilder = junctionTreeBuilder;
+	}
+
+	/**
+	 * The copy gets a tree of the same class as the one of this algorithm, but its builder is that of the original network
+	 * (#4434).
+	 */
+	@Override
+	public ProbabilisticNetwork cloneProbabilisticNetwork(ProbabilisticNetwork originalProbabilisticNetwork) {
+		IJunctionTreeBuilder ofNetwork = originalProbabilisticNetwork.getJunctionTreeBuilder();
+		// the core copies the tree with the builder of the network
+		originalProbabilisticNetwork.setJunctionTreeBuilder(getJunctionTreeBuilder());
+		try {
+			ProbabilisticNetwork copy = super.cloneProbabilisticNetwork(originalProbabilisticNetwork);
+			copy.setJunctionTreeBuilder(ofNetwork);
+			return copy;
+		} finally {
+			originalProbabilisticNetwork.setJunctionTreeBuilder(ofNetwork);
+		}
 	}
 
 	/**

@@ -78,9 +78,13 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 			IJunctionTreeBuilder backup = this.getNet().getJunctionTreeBuilder();	// store previous JT builder
 			// indicate the network (consequently, the superclass) to use MaxProductJunctionTree instead of default junction tree.
 			this.getNet().setJunctionTreeBuilder(this.getDefaultJunctionTreeBuilder());
-			super.run();	// run with new JT builder
-//			this.propagate();
-			this.getNet().setJunctionTreeBuilder(backup);	// revert change
+			try {
+				super.run();	// run with new JT builder
+//				this.propagate();
+			} finally {
+				// also when compiling fails: the next algorithm must not get this tree (#4434)
+				this.getNet().setJunctionTreeBuilder(backup);
+			}
 		} else {
 			// run anyway
 			super.run();

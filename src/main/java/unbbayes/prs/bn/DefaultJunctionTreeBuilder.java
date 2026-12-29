@@ -44,13 +44,13 @@ public class DefaultJunctionTreeBuilder implements IJunctionTreeBuilder {
 	 * @see unbbayes.prs.bn.IJunctionTreeBuilder#buildJunctionTree(unbbayes.prs.Graph)
 	 */
 	public IJunctionTree buildJunctionTree(Graph network)  throws InstantiationException, IllegalAccessException {
-		if (network instanceof SingleEntityNetwork) {
-			SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) network;
-			if (singleEntityNetwork.isID()) {
-				this.setJunctionTreeClass(JunctionTreeID.class);
-			}
+		Class type = this.getJunctionTreeClass();
+		// an influence diagram needs its own tree, for this network only: one builder serves many networks, so it must not
+		// change itself (#4442)
+		if (network instanceof SingleEntityNetwork && ((SingleEntityNetwork) network).isID()) {
+			type = JunctionTreeID.class;
 		}
-		return (IJunctionTree)this.getJunctionTreeClass().newInstance();	// empty junction tree
+		return (IJunctionTree)type.newInstance();	// empty junction tree
 	}
 
 	/**
