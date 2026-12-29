@@ -20,6 +20,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.gui.WindowStyle;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
@@ -430,7 +431,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			if (controller != null && (controller.getNetwork() instanceof ProbabilisticNetwork)
 					&& getEdge() != null && getEdge().isChangeDirectionSupported()
 					&& !getLearningLineSelection()) {
-				JMenuItem invertEdgeItem = new JMenuItem(resource.getString("popupInvertEdge"));
+				JMenuItem invertEdgeItem = new JMenuItem(resource.getString(WindowStyle.current() == WindowStyle.NEW ? "popupInvertArc" : "popupInvertEdge"));
 				invertEdgeItem.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent ae) {
 						Edge edge = getEdge();
