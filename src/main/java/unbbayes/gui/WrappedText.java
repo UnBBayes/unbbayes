@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import java.util.Arrays;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -28,7 +29,8 @@ final class WrappedText extends JTextPane {
 	private static final long serialVersionUID = 1L;
 
 	private final boolean muted;
-	private String before = "", bold = "", after = "";
+	/** The parts of the text: every second one is in bold. */
+	private String[] parts = {""};
 
 	/** @param muted whether it is written smaller and in the colour of a hint */
 	WrappedText(boolean muted) {
@@ -43,10 +45,17 @@ final class WrappedText extends JTextPane {
 	}
 
 	void setWords(String before, String bold, String after) {
-		if (!before.equals(this.before) || !bold.equals(this.bold) || !after.equals(this.after)) {
-			this.before = before;
-			this.bold = bold;
-			this.after = after;
+		setParts(before, bold, after);
+	}
+
+	/** @param text with the parts in bold between two {@link DecisionWords#BOLD} marks */
+	void setMarked(String text) {
+		setParts(text.split(String.valueOf(DecisionWords.BOLD), -1));
+	}
+
+	private void setParts(String... parts) {
+		if (!Arrays.equals(parts, this.parts)) {
+			this.parts = parts;
 			write();
 		}
 	}
@@ -59,9 +68,9 @@ final class WrappedText extends JTextPane {
 		CanvasPalette palette = CanvasPalette.current();
 		Color color = muted ? palette.mutedText() : palette.text();
 		setText("");
-		add(before, Font.PLAIN, color);
-		add(bold, Font.BOLD, color);
-		add(after, Font.PLAIN, color);
+		for (int i = 0; i < parts.length; i++) {
+			add(parts[i], i % 2 == 0 ? Font.PLAIN : Font.BOLD, color);
+		}
 		revalidate();
 		repaint();
 	}
@@ -114,7 +123,7 @@ final class WrappedText extends JTextPane {
 	@Override
 	public void updateUI() {
 		super.updateUI();
-		if (before != null) { // null while the constructor of the superclass calls this
+		if (parts != null) { // null while the constructor of the superclass calls this
 			write();
 		}
 	}

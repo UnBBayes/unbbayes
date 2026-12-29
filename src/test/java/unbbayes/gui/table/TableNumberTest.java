@@ -68,8 +68,8 @@ public class TableNumberTest {
 		refuses("“250,000” can mean 250000 or 250.", "250,000", Locale.US);
 		refuses("“-250,000” can mean -250000 or -250.", "-250,000", Locale.US);
 		refuses("“1,234” can mean 1234 or 1.234.", "1,234", Locale.US);
-		refuses("“250.000” pode significar 250000 ou 250.", "250.000", PT);
-		refuses("“1.234” pode significar 1234 ou 1,234.", "1.234", PT);
+		refuses("“250.000” pode ser 250000 ou 250.", "250.000", PT);
+		refuses("“1.234” pode ser 1234 ou 1,234.", "1.234", PT);
 	}
 
 	@Test

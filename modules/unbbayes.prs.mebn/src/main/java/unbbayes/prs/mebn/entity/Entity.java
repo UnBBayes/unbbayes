@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.entity;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -218,7 +219,10 @@ public abstract class Entity implements Comparable<Entity>{
 				} else if (subtraction > 0) {
 					return 1;
 				} else {
-					return 0;
+					// a float can't tell long numbers apart, such as 16777216 and 16777217 (#3229)
+					BigDecimal first = exactValue(this.getName());
+					BigDecimal second = exactValue(ent.getName());
+					return first == null || second == null ? 0 : first.compareTo(second);
 				}
 			} catch (Exception e) {
 				// at least one of the entities is not a number
@@ -229,6 +233,23 @@ public abstract class Entity implements Comparable<Entity>{
 		return this.getName().compareTo(ent.getName());
 	}
 	
+	/**
+	 * The exact value of a name that {@link Float#parseFloat(String)} accepts, so that 1 and 1.0 are still the same number.
+	 *
+	 * @return null for a name without an exact value here, such as NaN, Infinity or a hexadecimal number
+	 */
+	private static BigDecimal exactValue(String name) {
+		String number = name.trim();
+		if (number.endsWith("f") || number.endsWith("F") || number.endsWith("d") || number.endsWith("D")) {
+			number = number.substring(0, number.length() - 1);
+		}
+		try {
+			return new BigDecimal(number);
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
 	@Override
 	public boolean equals(Object obj) {
 		if (obj instanceof Entity) {

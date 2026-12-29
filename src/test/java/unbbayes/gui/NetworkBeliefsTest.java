@@ -352,7 +352,11 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
 	}
 
-		private static String menuTexts(JPopupMenu menu) {
+		private String said(String name) {
+		return ((WrappedText) find(beliefs().getDetails(), name)).getText();
+	}
+
+	private static String menuTexts(JPopupMenu menu) {
 		return Arrays.stream(menu.getComponents()).filter(each -> each instanceof JMenuItem).map(each -> ((JMenuItem) each).getText())
 				.collect(Collectors.joining(", "));
 	}
@@ -366,11 +370,23 @@ public class NetworkBeliefsTest {
 		TreeVariable test = (TreeVariable) network.getNode("Test"), drill = (TreeVariable) network.getNode("Drill");
 		click("Drill", 0);
 		assertFalse("a row for a result takes no click", drill.hasEvidence());
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(test);
+			assertEquals("Best choice: yes", said("decisionHeading"));
+			assertEquals("Expected value 22.5. The other option, \u201cno\u201d, has 20.0: 2.5 less.", said("decisionSentence"));
+			assertEquals("These numbers assume the best choice in Drill? afterwards.\nThe nodes that come later show what follows from the best choice.",
+					said("decisionAssumes"));
+			beliefs().choose(drill); // only the utility comes after it
+			assertEquals("", said("decisionAssumes"));
+		});
 		click("Test", 0);
 		await(() -> test.hasEvidence());
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals("Decided: Seismic test? = \u201cyes\u201d", window.getStatus().getText().split(" \u00b7 ")[0]);
 			beliefs().choose(test);
+			assertEquals("You decided: yes", said("decisionHeading"));
+			assertEquals("Expected value 22.5.", said("decisionSentence"));
+			assertEquals("These numbers assume the best choice in Drill? afterwards.", said("decisionAssumes"));
 			assertEquals("What did you decide?", ((JLabel) find(beliefs().getDetails(), "knowTitle")).getText());
 			assertEquals("Nothing", ((WrappedText) find(beliefs().getDetails(), "dependsNone")).getText());
 			assertTrue(find(beliefs().getDetails(), "editInModelBelow").isShowing());
@@ -3164,6 +3180,10 @@ public class NetworkBeliefsTest {
 			assertEquals("no state has the focus", heard, canvas.getAccessibleContext().getAccessibleDescription());
 		});
 		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> assertFalse("no states to click", find(beliefs().getDetails(), "knowHint").isVisible()));
+		choose("X", "cardBars");
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(beliefs().getDetails(), "knowHint").isVisible()));
+		choose("X", "cardShape");
 		click("S", 0); // an update keeps the choice
 		assertEquals(shape.height, cards().get("X").height);
 		choose("S", "cardShape"); // an observed node says what it was observed as
@@ -3230,6 +3250,11 @@ public class NetworkBeliefsTest {
 			assertTrue(name, cards().get(name).height < before.get(name).height);
 		}
 		Map<String, Rectangle> shapes = cards();
+		EdtTestSupport.runOnEdt(() -> {
+			JPopupMenu menu = beliefs().menu(node("X"), -1);
+			Component before2 = menu.getComponent(menu.getComponentZOrder(named(menu, "cardsAlign")) - 1);
+			assertEquals("one group", "cardBars", before2.getName());
+		});
 		arrange("cardsAlign", "cardsLeft");
 		int left = shapes.values().stream().mapToInt(box -> box.x).min().getAsInt();
 		for (String name : shapes.keySet()) {

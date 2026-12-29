@@ -30,6 +30,7 @@ import unbbayes.gui.NumberTexts;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.AnswerPrecision;
@@ -198,40 +199,61 @@ final class NumbersInWindow {
 	}
 
 	/**
-	 * Saves the network of the question. One table of it can hold what several observed numbers say, and the tables of the others nothing, so the file
-	 * is right only with all of them (#4212). Each of these nodes says so in the file, if the format keeps the explanation of a node.
-	 * @return what to tell the user, or null if no number was observed
+	 * Saves the network of the question. One table of it can hold what several observed numbers say, and the tables of the others nothing, so for the
+	 * file each of these nodes gets a table of its own (#4212). Where that can't make the file right, the file is right only with the number entered:
+	 * those nodes say so in the file, if the format keeps the explanation of a node.
+	 * @return what to tell the user, or null if the file is right with any of its observed numbers
 	 */
 	String save(BaseIO io, File file, Graph network) throws IOException {
-		Set<ProbabilisticNode> nodes = ssbn.getNumbers().getObservedNumbers().keySet();
-		if (nodes.isEmpty()) {
-			io.save(file, network);
-			return null;
-		}
+		Map<ProbabilisticNode, float[]> used = new IdentityHashMap<ProbabilisticNode, float[]>();
+		List<ProbabilisticNode> needed = new ArrayList<ProbabilisticNode>();
 		List<String> names = new ArrayList<String>();
-		for (ProbabilisticNode node : nodes) {
-			names.add(node.getDescription() + " = " + node.getStateAt(0));
-		}
-		Collections.sort(names);
-		String all = String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())));
-		if (names.size() > MOST_NAMES) {
-			all = NumberNetwork.text("AndMore", all, names.size() - MOST_NAMES);
-		}
 		Map<ProbabilisticNode, String> texts = new IdentityHashMap<ProbabilisticNode, String>();
 		Map<ProbabilisticNode, Integer> types = new IdentityHashMap<ProbabilisticNode, Integer>();
 		try {
-			for (ProbabilisticNode node : nodes) {
+			Map<ProbabilisticNode, float[]> tables = ssbn.getNumbers().getOwnTables();
+			Set<Node> inTables = ssbn.getNumbers().getUsedInTables();
+			for (ProbabilisticNode node : ssbn.getNumbers().getObservedNumbers().keySet()) {
+				float[] own = tables.get(node);
+				if (own == null || inTables.contains(node)) {
+					needed.add(node);
+					names.add(node.getDescription() + " = " + node.getStateAt(0));
+				}
+				if (own != null) {
+					PotentialTable table = node.getProbabilityFunction();
+					used.put(node, new float[table.tableSize()]);
+					for (int i = 0; i < own.length; i++) {
+						used.get(node)[i] = table.getValue(i);
+						table.setValue(i, own[i]);
+					}
+				}
+			}
+			if (needed.isEmpty()) {
+				io.save(file, network);
+				return null;
+			}
+			Collections.sort(names);
+			String all = String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())));
+			if (names.size() > MOST_NAMES) {
+				all = NumberNetwork.text("AndMore", all, names.size() - MOST_NAMES);
+			}
+			for (ProbabilisticNode node : needed) {
 				texts.put(node, node.getExplanationDescription());
 				types.put(node, node.getInformationType());
 				node.setExplanationDescription(NumberNetwork.text("SavedWithObservedNumbers", all, " "));
 				node.setInformationType(Node.EXPLANATION_TYPE); // a .net file keeps the text of such nodes only
 			}
 			io.save(file, network);
+			return NumberNetwork.text("SavedWithObservedNumbers", all, "\n");
 		} finally {
 			texts.forEach(ProbabilisticNode::setExplanationDescription);
 			types.forEach(ProbabilisticNode::setInformationType);
+			used.forEach((node, cells) -> {
+				for (int i = 0; i < cells.length; i++) {
+					node.getProbabilityFunction().setValue(i, cells[i]);
+				}
+			});
 		}
-		return NumberNetwork.text("SavedWithObservedNumbers", all, "\n");
 	}
 
 	/** @return what to say after all evidence was taken back: the observed numbers are still there. Null if there is none */
