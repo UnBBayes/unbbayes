@@ -588,7 +588,7 @@ its owner, or it is deleted for everybody. It all happens in the dialog of *Dele
 | Two entries would read the same | `Give to {name} ({Provider}), joined {date}` | `Passar para {nome} ({Provedor}), participa desde {data}` |
 | Last in the list | `Delete for everybody` | `Excluir para todos` |
 | Below the rows, while more than 5 have no choice | `[Delete the other {n} for everybody]` | `[Excluir as outras {n} para todos]` |
-| **B. A shared network has nobody who can edit it:** a row like the others, after them, with the name first and, where the list would be | `Deleted for everybody` | `Excluída para todos` |
+| **B. A shared network has nobody who can edit it:** a row like the others, after them, with the name first and, where the list would be | `Will be deleted for everybody` | `Será excluída para todos` |
 | Once below the rows, 1 such network | `Nobody who joined {name} can edit it, so you can't give it to anybody. To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Ninguém que participa de {nome} pode editá-la, então você não pode passá-la para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
 | More | `Nobody who joined the last {n} networks can edit them, so you can't give them to anybody. To change that, first give somebody "Can edit" under Share.` `[Go to My networks]` | `Ninguém que participa das últimas {n} redes pode editá-las, então você não pode passá-las para ninguém. Para mudar isso, dê antes "Pode editar" a alguém em Compartilhar.` `[Ir para Minhas redes]` |
 | **C. What will happen,** while something is to be chosen: 1 | `1 network still needs a choice.` | `Falta escolher o que fazer com 1 rede.` |
@@ -632,7 +632,8 @@ its owner, or it is deleted for everybody. It all happens in the dialog of *Dele
 ![On a phone, in Portuguese, each list below its network's name](../assets/design/web-handover/light/03-phone.png#only-light){ width="320" }
 ![On a phone, in Portuguese, each list below its network's name](../assets/design/web-handover/dark/03-phone.png#only-dark){ width="320" }
 
-**A missing choice never means delete.** The request names every network that the dialog showed, each with the person or with *delete for everybody*. If a network has somebody who can edit it and the request has no choice for it, the server
+**A missing choice never means delete.** The request has a choice only for a network with a list: the person, or *delete for everybody*. A row that says
+*Will be deleted for everybody* is not a choice, and the request leaves it out. If a network has somebody who can edit it and the request has no choice for it, the server
 changes nothing and answers `choice_missing`. That happens when somebody got *Can edit* while the dialog was open (in another tab, on another device, or with a link opened before), when a network was shared for the first time, and
 with a page from before Web 1.4.0, which sends no choices. A page that old shows its sentence for a failure, and after a reload the new dialog.
 
@@ -1080,7 +1081,7 @@ bottom for 6 seconds, and a problem until it is closed. While one is open:
   - a network from before accounts is unticked in §5, and claiming it asks first;
   - an account with two shared networks is deleted: one goes to somebody who can edit it, stays open there and has the strip of §9, the other is deleted;
     with the person chosen at the limit, nothing changes and the reason stands below the list (#3825);
-  - a network gets its first editor while the dialog is open, and a request without any choice is sent as from an older page: both times nothing is deleted (#3825);
+  - a network that said *Will be deleted for everybody* gets its first editor while the dialog is open, and a request without any choice is sent as from an older page: both times nothing is deleted (#3825);
   - a revoked link shows the page of §8, and someone with `Can view` finds the way to a copy;
   - someone opens a private network by link while signed in and signs out: its name is no longer on the start page, for a guest or for another account;
   - a guest signs in, keeps a network and signs out: its name is no longer on the start page. The same after claiming and after joining;
