@@ -220,3 +220,26 @@ def test_only_a_finished_run_can_be_saved(run, tmp_path, capsys):
     (run / "learned/learned.ubf").unlink()
     assert cli.main(["save-data", str(run), str(tmp_path / "rows.plm")]) != 0
     assert "learned.ubf is missing" in capsys.readouterr().err
+
+
+def test_the_window_gets_the_facts_and_no_file(run, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(savedata, "MAX_ROWS", 5)  # more rows than that are no error here: the window says it itself
+    assert cli.main(["save-data", str(run), "--facts", str(tmp_path / "facts.json")]) == 0
+    assert json.loads((tmp_path / "facts.json").read_text(encoding="utf-8")) == {
+        "rows": 6,
+        "slow_rows": 3000,
+        "max_rows": 5,
+        "tables": [{"table": "Town", "rows": 2}, {"table": "House", "rows": 4}],
+        "columns": 2,
+        "table_first": {"tables": ["Town", "House"], "example": "Town 1"},
+        "other_names": None,
+        "need_newer": {"names": 6, "examples": ["Town 1", "Town Łódź", "House 1"]},
+    }
+    assert cli.main(["save-data", str(run)]) != 0
+    assert "needs the .plm file" in capsys.readouterr().err
+
+
+def test_the_first_lines_have_the_name_that_the_model_got(run, tmp_path):
+    out = tmp_path / "rows.plm"
+    assert cli.main(["save-data", str(run), str(out), "--model-name", "factory.ubf"]) == 0
+    assert "open the model of this run (factory.ubf), then" in out.read_text(encoding="utf-8")

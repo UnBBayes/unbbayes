@@ -203,10 +203,25 @@ class Saved:
         columns = _count(len(self.mapping["attributes"]), "column", "columns")
         return f"{out.name} gets {_count(self.rows, 'row', 'rows')}: {', '.join(f'{n:,} of {t}' for t, n in of)}, with their keys and the {columns} you learned."
 
-    def first_lines(self, out: Path) -> list[str]:
+    def facts(self) -> dict:
+        """The same for the window, which says it in the user's language."""
+        odd = self.called.odd
+        ahead = self.called.tables
+        return {
+            "rows": self.rows,
+            "slow_rows": SLOW_ROWS,
+            "max_rows": MAX_ROWS,
+            "tables": [{"table": t, "rows": n} for t, n in self.n.items()],
+            "columns": len(self.mapping["attributes"]),
+            "table_first": {"tables": ahead, "example": self.names[ahead[0]][0]} if ahead else None,
+            "other_names": {"rows": len(odd), "key": odd[0][1], "name": odd[0][2]} if odd else None,
+            "need_newer": {"names": len(self.need_newer), "examples": self.need_newer[:3]} if self.need_newer else None,
+        }
+
+    def first_lines(self, out: Path, model: str | None = None) -> list[str]:
         lines = [
             f"{self.summary(out)} Written by mebn-learning {__version__} on {date.today().isoformat()}.",
-            f"In the MEBN editor, open the model of this run ({self.model.name}), then this file with Load Knowledge Base.",
+            f"In the MEBN editor, open the model of this run ({model or self.model.name}), then this file with Load Knowledge Base.",
             *self.warnings(),
         ]
         if self.missing:
@@ -251,9 +266,9 @@ class Saved:
                     yield f"; UnBBayes name: {name}"
 
 
-def write(saved: Saved, out: Path) -> None:
+def write(saved: Saved, out: Path, model: str | None = None) -> None:
     """The whole file, or none: the old one stays when something fails."""
-    text = "\n".join([*saved.first_lines(out), "", HEAD, *saved.statements()]) + "\n"
+    text = "\n".join([*saved.first_lines(out, model), "", HEAD, *saved.statements()]) + "\n"
     handle, name = tempfile.mkstemp(prefix=".", suffix=".plm", dir=out.parent)
     try:
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as fh:
@@ -264,8 +279,8 @@ def write(saved: Saved, out: Path) -> None:
         raise
 
 
-def save_data(run: Path, out: Path, all_rows: bool = False) -> list[str]:
-    """Writes OUT for the MEBN editor. Returns what the user should know."""
+def save_data(run: Path, out: Path, all_rows: bool = False, model: str | None = None) -> list[str]:
+    """Writes OUT for the MEBN editor. Returns what the user should know. ``model`` is the name of the model's file, if it has another one now."""
     out = Path(out)
     if out.suffix != ".plm":
         raise ValueError(f"{out}: the MEBN editor opens a file that ends in .plm")
@@ -276,7 +291,7 @@ def save_data(run: Path, out: Path, all_rows: bool = False) -> list[str]:
             "minutes to open them, or fail to answer. Learn from fewer rows, or ask here: 'mebn-learning ask' works with larger "
             "tables too. --all-rows writes the file all the same"
         )
-    write(saved, out)
+    write(saved, out, model)
     return [
         saved.summary(out),
         *saved.warnings(),

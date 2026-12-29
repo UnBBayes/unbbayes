@@ -463,11 +463,19 @@ def _build_parser() -> argparse.ArgumentParser:
         "the model, then this file with Load Knowledge Base, and ask about your rows. See docs/save-data.md.",
     )
     sd.add_argument("run", type=Path, help="the folder of a finished 'learn-data' run")
-    sd.add_argument("out", type=Path, help="the .plm file to write")
+    sd.add_argument("out", type=Path, nargs="?", help="the .plm file to write")
     sd.add_argument(
         "--all-rows",
         action="store_true",
         help="write the file also when it has more rows than the MEBN editor is known to manage",
+    )
+    sd.add_argument("--model-name", default=None, help="what the model's file is called, for the first lines of OUT")
+    sd.add_argument(
+        "--facts",
+        type=Path,
+        default=None,
+        metavar="JSON",
+        help="instead of OUT, write how many rows it would have, and what there is to know about their names",
     )
     a = sub.add_parser(
         "ask",
@@ -963,7 +971,13 @@ def _run_command(args) -> int:
         elif args.command == "save-data":
             from mebn_learning import savedata
 
-            print("\n".join(savedata.save_data(args.run, args.out, args.all_rows)))
+            if args.facts is not None:
+                facts = json.dumps(savedata.Saved(args.run).facts(), indent=1, ensure_ascii=False)
+                args.facts.write_text(facts + "\n", encoding="utf-8")
+            elif args.out is None:
+                raise ValueError("save-data needs the .plm file to write, or --facts")
+            else:
+                print("\n".join(savedata.save_data(args.run, args.out, args.all_rows, args.model_name)))
         elif args.command == "ask":
             from mebn_learning import ask
 
