@@ -108,6 +108,8 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"uncertainBesideStateTakenBack","A evidência incerta de {0} foi retirada, porque o algoritmo escolhido agora não consegue usá-la junto com um estado do mesmo nó. Os estados e as outras evidências continuam."},
 		{"fileEvidenceTitle","Evidência do arquivo"},
 		{"fileEvidenceWaits","Estas cren\u00e7as ainda n\u00e3o contam com as suas evid\u00eancias."},
+		{"copyUsualSettings","Esta c\u00f3pia usa {0} com as configura\u00e7\u00f5es usuais."},
+		{"copyOtherAlgorithm","Esta c\u00f3pia usa {0}, e n\u00e3o {1}."},
 		{"fileEvidenceEntered","{0,choice,1#1 evidência|1<{0} evidências} do arquivo inserida{0,choice,1#|1<s}."},
 		{"fileEvidenceGone","A evidência do arquivo para {1} não foi inserida, porque {0,choice,1#este nó foi excluído ou recebeu|1<estes nós foram excluídos ou receberam} outros estados depois que o arquivo foi aberto."},
 		{"fileEvidenceUnclear","As verossimilhanças do arquivo para {0} não foram inseridas. O algoritmo das opções não entende números como verossimilhanças. Para que contem, escolha lá {1} com evidência de verossimilhança e abra o arquivo de novo."},
