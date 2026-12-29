@@ -666,7 +666,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	/** Room on each side of the text in a box of <i>Model</i>'s look, which has no badge. */
-	private static final int MODEL_INSET = 6;
+	private static final int MODEL_INSET = 4; // "yes · no" fits a node of the default size, also with the wider fonts of Linux
 
 	private boolean isModelStyle() {
 		return getCanvas() != null && getCanvas().isModelStyle();
