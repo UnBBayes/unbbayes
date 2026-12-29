@@ -35,6 +35,9 @@ and that difference shows in the answers.
 `apart` is the total variation distance: half the sum of the differences between the two answers. Every answer is calculated exactly
 and checked, as in the report.
 
+**If the population left out a link,** the original model isn't told what was drawn for it. Every entity that the link could be then counts, each as much as it
+explains the known values. If the link belongs to the asked thing or to something next to it, the second question gives it as a value, unless it is what you ask about.
+
 ## The answer file
 
 ```json
@@ -48,6 +51,8 @@ and checked, as in the report.
 
 - The states are the original's, in its order. A state that the run never drew has probability 0 in the learned model.
 - `values_known` is `null` when no value is known near the asked thing.
+- `left_out` is there only if an answer can be wrong, because MEBN couldn't count some links that nobody knows:
+  `{"original": "MEBN left 30 entities out …"}`. The line on the screen says it too.
 - A model that can't answer is not an error of the command. In place of the answers there is
   `{"error": {"learned": {"code": "TIMEOUT", "message": "…"}}}`, with an entry for each model that failed. The codes are those of
   the report.

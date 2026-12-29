@@ -34,7 +34,7 @@ unordered steps. What matters is what the data say about step 1.
 
 | Step 1 in the data | How A reads the step before | Answers |
 |---|---|---|
-| No finding | directly | **None.** The step before is unknown, so it could be any step. UnBBayes stops with *Cycle found*, for questions about steps 2 and 3 too |
+| No finding | directly | **None.** The step before is unknown, so it could be any step. UnBBayes stops and says that *Before(t1) is unknown*, and that A would depend on itself, for questions about steps 2 and 3 too |
 | Points to itself, with the condition that the two steps differ | directly | **Wrong.** The condition fails at step 1, so UnBBayes takes the last line of the table and drops W too. In the test, step 1 is off by up to 0.5. The network's warnings mention it |
 | Points to itself, with the condition that the two steps differ | through one yes/no helper variable for each state of B, as the export already writes *any* | **Right,** also after saving and loading |
 
