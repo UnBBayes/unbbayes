@@ -163,6 +163,8 @@ final class LoadDialog extends JDialog {
 			return words.get("sameName", parts.toArray());
 		case CANT_BE_ASKED:
 			return words.get("cantBeAsked", parts.toArray());
+		case VARIABLE:
+			return words.get("variableLine", parts.toArray());
 		default:
 			return words.get("notDeclared", parts.toArray());
 		}

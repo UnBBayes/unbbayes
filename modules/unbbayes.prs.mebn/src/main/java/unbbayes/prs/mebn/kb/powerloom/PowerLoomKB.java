@@ -322,7 +322,25 @@ public class PowerLoomKB implements KnowledgeBase {
 		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
 		// knowledge bases loading at once (two JVMs in one folder, or two threads) overwrote and deleted under each other, so
 		// one loaded the other's modules (NoSuchContextException) or the other's findings (a wrong answer)
-		File tempFile = preLoad(file, findingModule);
+		// a finding about a variable would hold for every entity, so it isn't loaded (#4424)
+		File checked = null;
+		if (findingModule) {
+			try {
+				checked = new PowerLoomFile(file).withoutVariables();
+			} catch (FindingsFile.UnreadableException e) {
+				Debug.println("Can't look for variables in " + file + ": " + e.getMessage());
+			} catch (IOException e) {
+				throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
+			}
+		}
+		File tempFile;
+		try {
+			tempFile = preLoad(checked != null ? checked : file, findingModule);
+		} finally {
+			if (checked != null && !checked.delete()) {
+				checked.deleteOnExit();
+			}
+		}
 		try {
 			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
 			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());

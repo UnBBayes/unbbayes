@@ -181,7 +181,7 @@ final class PowerLoomFile extends FindingsFile {
 
 	private static Statement statement(Form form) {
 		Statement other = new Statement(form.line);
-		if (!form.is("ASSERT") || form.parts.size() != 2) {
+		if (!(form.is("ASSERT") || form.is("PRESUME")) || form.parts.size() != 2) {
 			return other;
 		}
 		Form said = form.parts.get(1);
@@ -192,17 +192,49 @@ final class PowerLoomFile extends FindingsFile {
 				left = right;
 				right = swap;
 			}
-			return left.isFlat() && !right.isList()
-					? new Statement(form.line, left.name(0), left.names(1), PowerLoomNames.fromPowerLoom(right.atom)) : other;
+			if (!left.isFlat() || right.isList()) {
+				return other;
+			}
+			String value = PowerLoomNames.fromPowerLoom(right.atom);
+			if (hasVariable(left) || right.atom.startsWith("?")) {
+				return Statement.variable(form.line, left.name(0), left.names(1), value);
+			}
+			return form.is("ASSERT") ? new Statement(form.line, left.name(0), left.names(1), value) : other;
 		}
 		boolean not = said.is("not") && said.parts.size() == 2;
 		if (not) {
 			said = said.parts.get(1);
 		}
-		if (!said.isFlat() || said.parts.stream().anyMatch(part -> part.atom.startsWith("?"))) {
-			return other;
+		if (!said.isFlat()) {
+			return other; // a rule, such as one with => or <=
 		}
-		return new Statement(form.line, said.name(0), said.names(1), String.valueOf(!not));
+		if (hasVariable(said)) {
+			return Statement.variable(form.line, said.name(0), said.names(1), String.valueOf(!not));
+		}
+		return form.is("ASSERT") ? new Statement(form.line, said.name(0), said.names(1), String.valueOf(!not)) : other;
+	}
+
+	/** @return whether a name after the first one is a variable; between bars, {@code ?} is a sign of a name like any other */
+	private static boolean hasVariable(Form list) {
+		return list.parts.stream().skip(1).anyMatch(part -> part.atom.startsWith("?"));
+	}
+
+	/**
+	 * @return a copy of the file without its lines for which {@link Statement#isVariable()} is true, or null if it has none. The caller deletes it
+	 */
+	File withoutVariables() throws IOException {
+		List<Statement> variables = new ArrayList<Statement>();
+		for (Statement statement : statements) {
+			if (statement.isVariable()) {
+				variables.add(statement);
+			}
+		}
+		if (variables.isEmpty()) {
+			return null;
+		}
+		File copy = File.createTempFile("unbbayes-findings-", ".tmp");
+		write(copy, variables);
+		return copy;
 	}
 
 	@Override
