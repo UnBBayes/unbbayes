@@ -3,11 +3,13 @@ package unbbayes.util.extension.install;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
@@ -18,10 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.java.plugin.registry.Version;
 import org.json.JSONArray;
@@ -272,7 +276,7 @@ public final class PluginExchange {
 				result.done.addAll(step);
 			} catch (IOException e) {
 				Debug.println(PluginExchange.class, "Not changed now, and tried again at the next start: " + step, e);
-				Failure why = canWrite() ? Failure.IN_USE : Failure.NOT_WRITABLE;
+				Failure why = canWrite() && !isDenied(e) ? Failure.IN_USE : Failure.NOT_WRITABLE;
 				step.forEach(each -> failures.put(each.getKey(), why));
 				if (Files.exists(arriving.resolve(JOURNAL))) { // it couldn't be taken back, or not written down. The next start has to do it
 					break;
@@ -304,6 +308,22 @@ public final class PluginExchange {
 			Debug.println(PluginExchange.class, "Can't write in " + plugins, e);
 			return false;
 		}
+	}
+
+	/**
+	 * @return whether a move failed for the rights on a folder, and not because a file is in use: one plug-in's folder can be read-only
+	 *         while the folder for plug-ins isn't (#4558). Windows says "access denied" for an open file too, where the rights allow the move
+	 */
+	private static boolean isDenied(IOException problem) {
+		if (!(problem instanceof AccessDeniedException)) {
+			return false;
+		}
+		AccessDeniedException denied = (AccessDeniedException) problem;
+		return Stream.of(denied.getFile(), denied.getOtherFile()).filter(Objects::nonNull).map(name -> Paths.get(name)).anyMatch(path -> {
+			Path parent = path.getParent();
+			// a folder that moves to another one needs the right to be changed itself, and both folders around it
+			return Files.isDirectory(path) && !Files.isWritable(path) || parent != null && Files.isDirectory(parent) && !Files.isWritable(parent);
+		});
 	}
 
 	private static void skipThoseThatNeed(Map<String, Failure> failures, PluginSet set, List<WaitingChange> waiting, List<WaitingChange> applied) {
