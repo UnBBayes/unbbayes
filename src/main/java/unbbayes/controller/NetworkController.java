@@ -267,6 +267,9 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	public void evaluateNetwork() {
 		String refusal = EvaluationController.getRefusal(singleEntityNetwork);
 		if (refusal == null) {
+			if (senController != null) {
+				senController.takeBackEvidenceOfOldStates();
+			}
 			EvaluationController evaluationController = new EvaluationController(
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());

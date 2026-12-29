@@ -100,6 +100,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"evidenceTakenBackTitle","Evidência incerta retirada"},
 		{"newProbabilitiesTakenBack","As novas probabilidades de {0} foram retiradas, porque o algoritmo escolhido agora entende esses números como verossimilhanças. As outras evidências continuam. Para usar evidência incerta de novo, insira verossimilhanças."},
 		{"likelihoodsTakenBack","As verossimilhanças de {0} foram retiradas, porque o algoritmo escolhido agora entende esses números como novas probabilidades. As outras evidências continuam. Para usar evidência incerta de novo, insira novas probabilidades."},
+		{"uncertainOfOldStatesTakenBack","A evidência incerta de {0} foi retirada, porque estados ou nós de que ela trata foram alterados. As outras evidências continuam."},
 		{"uncertainBesideStateTakenBack","A evidência incerta de {0} foi retirada, porque o algoritmo escolhido agora não consegue usá-la junto com um estado do mesmo nó. Os estados e as outras evidências continuam."},
 		{"fileEvidenceTitle","Evidência do arquivo"},
 		{"fileEvidenceEntered","{0,choice,1#1 evidência|1<{0} evidências} do arquivo inserida{0,choice,1#|1<s}."},

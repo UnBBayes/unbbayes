@@ -108,6 +108,21 @@ final class EnteredEvidence {
 		return all;
 	}
 
+	/**
+	 * @return the uncertain evidence in the nodes that a junction tree added, as weights: new probabilities too, because the added node
+	 *         has the weights that lead to them. It leaves out what isn't propagated, and the nodes on which something newer was entered
+	 */
+	static EnteredEvidence inAddedNodes(SingleEntityNetwork network) {
+		EnteredEvidence all = new EnteredEvidence(Collections.<ProbabilisticNode, NumericFinding>emptyMap(), null);
+		for (INode added : addedNodes(network)) {
+			List<INode> about = added.getParentNodes();
+			if (((TreeVariable) added).hasEvidence() && !about.isEmpty() && !((TreeVariable) about.get(0)).hasEvidence()) {
+				all.uncertain.put((TreeVariable) about.get(0), new Uncertain(weights((ProbabilisticNode) added), about.subList(1, about.size())));
+			}
+		}
+		return all;
+	}
+
 	/** @return the nodes that a junction tree added for likelihoods. The network knows them, whichever algorithm is chosen now */
 	private static Collection<INode> addedNodes(SingleEntityNetwork network) {
 		return network instanceof ProbabilisticNetwork

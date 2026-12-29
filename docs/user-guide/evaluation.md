@@ -36,6 +36,10 @@ The table at the top lists every node, with the columns:
 
 A node can be only one of target, evidence or condition: choosing one clears the others in its row.
 
+Evidence that you entered in the compiled network before you came here counts as well: states, *not this state* and uncertain
+evidence. To evaluate without it, compile again first. Uncertain evidence that depends on other nodes can't be counted, and a message
+says so.
+
 Then type the number of samples in **Sample Size:** and click **Run**. A progress bar shows the progress.
 If no target or no evidence is chosen, or **Sample Size:** is empty or not above 0, a **Validation Error**
 message says so.
