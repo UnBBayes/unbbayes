@@ -45,6 +45,12 @@
   ],
   "releases": [
     {
+      "id": "web-1.2.1",
+      "project": "web",
+      "name": "Web 1.2.1 · No edit lost on a reload",
+      "column": "Now"
+    },
+    {
       "id": "core-5.0",
       "project": "core",
       "name": "Core 5.0 · New design and Java 21",
@@ -57,15 +63,9 @@
       "column": "Now"
     },
     {
-      "id": "learning-1.18.1",
-      "project": "learning",
-      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
-      "column": "Now"
-    },
-    {
-      "id": "web-1.3.0",
+      "id": "web-1.4.0",
       "project": "web",
-      "name": "Web 1.3.0 · Model gallery",
+      "name": "Web 1.4.0 · Class mode, gallery and homework",
       "column": "Now"
     },
     {
@@ -103,9 +103,9 @@
       "column": "Now"
     },
     {
-      "id": "mebn-2.0.0",
+      "id": "mebn-3.0.0",
       "project": "mebn",
-      "name": "MEBN 2.0 · The new MEBN editor",
+      "name": "MEBN 3.0 · The new MEBN editor",
       "column": "Now"
     },
     {
@@ -121,9 +121,9 @@
       "column": "Next"
     },
     {
-      "id": "mebn-2.1.0",
+      "id": "mebn-3.1.0",
       "project": "mebn",
-      "name": "MEBN 2.1 · One PR-OWL reader, and models as text",
+      "name": "MEBN 3.1 · One PR-OWL reader, and models as text",
       "column": "Later"
     },
     {
@@ -157,9 +157,9 @@
       "column": "Later"
     },
     {
-      "id": "web-1.4.0",
+      "id": "web-1.5.0",
       "project": "web",
-      "name": "Web 1.4.0 · Homework for a class",
+      "name": "Web 1.5.0 · Gallery publishing",
       "column": "Next"
     },
     {
@@ -202,7 +202,7 @@
     {
       "id": "mebn-learning-0.6.0",
       "project": "mebn-learning",
-      "name": "MEBN Learning 0.6.0 · Inside the MEBN 2.0 editor",
+      "name": "MEBN Learning 0.6.0 · Inside the MEBN 3.0 editor",
       "column": "Next"
     },
     {
@@ -246,6 +246,13 @@
       "project": "mebn-learning",
       "name": "MEBN Learning · Research beside the releases",
       "column": "Later"
+    },
+    {
+      "id": "learning-1.18.1",
+      "project": "learning",
+      "name": "Learning 1.18.1 · Virtual Evidence Learning works again",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "mebn-learning-0.5.0",
