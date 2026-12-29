@@ -32,10 +32,10 @@ public final class PrmTutorial {
 
 	/** Where the nodes go, by name: the parents above, George Washington below. */
 	private static final Object[][] LAYOUT = {
-		{ "Person_Mary_BloodType", 620, 60 },
-		{ "AuxPerson_Mary_BloodType", 620, 230 },
-		{ "Person_Augustine_BloodType", 220, 230 },
-		{ "Person_George Washington_BloodType", 420, 400 },
+		{ "Person_Mary_BloodType", 500, 60 },
+		{ "AuxPerson_Mary_BloodType", 500, 230 },
+		{ "Person_Augustine_BloodType", 100, 230 },
+		{ "Person_George Washington_BloodType", 300, 400 },
 	};
 
 	private PrmTutorial() {
@@ -77,6 +77,7 @@ public final class PrmTutorial {
 
 		// 3. Compile PRM using selected cell: a Bayesian network opens, already compiled
 		compile(tabs);
+		acceptMessage();
 		NetworkWindow first = waitForNetworkWindow(frame, null);
 		arrange(first);
 		printMarginals(first, "compiled");
@@ -105,6 +106,7 @@ public final class PrmTutorial {
 
 		// 5. Compile again from George Washington's BloodType
 		compile(tabs);
+		acceptMessage();
 		NetworkWindow second = waitForNetworkWindow(frame, first);
 		arrange(second);
 		printMarginals(second, "given Mary O");
@@ -252,6 +254,13 @@ public final class PrmTutorial {
 			Thread.sleep(200);
 		}
 		throw new IllegalStateException("no " + simpleName + " opened");
+	}
+
+	/** Closes the message about unknown parents (#535) that the window shows after compiling. */
+	private static void acceptMessage() throws Exception {
+		javax.swing.JDialog message = Dialogs.waitForMessage();
+		Shots.onEdt(() -> Dialogs.click(message, "OK"));
+		Shots.settle();
 	}
 
 	/** Waits for a network window other than {@code not}. */
