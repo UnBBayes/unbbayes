@@ -28,6 +28,7 @@ public class NoisyMaxResources extends ListResourceBundle {
 		{ "distribution.NOISY_MIN", "Noisy-MIN" },
 		{ "distribution.NOISY_XOR", "Noisy-XOR" },
 		{ "distribution.NOISY_ADD", "Noisy-ADD" },
+		{ "cellKeeps", "The value stays" },
 		{ "weightLabel", "Weight of nodes with positive influence: " },
 		{ "weightToolTip", "The weight of nodes with positive influence compared to those with negative influence." },
 		{ "negativeInfluenceButton", "Specify nodes with negative influence " },

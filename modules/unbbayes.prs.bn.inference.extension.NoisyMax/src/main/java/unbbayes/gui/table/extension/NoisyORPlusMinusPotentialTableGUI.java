@@ -1,5 +1,7 @@
 package unbbayes.gui.table.extension;
 
+import java.util.Locale;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -10,7 +12,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
-import java.text.DecimalFormat;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -25,6 +26,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableModel;
 
+import unbbayes.gui.table.TableNumber;
 import unbbayes.controller.IconController;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.INode;
@@ -94,32 +96,24 @@ public class NoisyORPlusMinusPotentialTableGUI extends SimpleICIPotentialTableGU
 			// add a label and text field to include weight
 			JLabel weightLabel = new JLabel(NoisyMaxTexts.get("weightLabel"));
 
-			// formatter of weight
-			final DecimalFormat formatter = new DecimalFormat("#.##");
 			final JTextField weightField = new JTextField(
-					formatter.format(getICICPTConverter().getNegativeInfluenceWeight()));
+					TableNumber.exact(getICICPTConverter().getNegativeInfluenceWeight(), Locale.getDefault()));
 			weightField.setToolTipText(NoisyMaxTexts.get("weightToolTip"));
 
 			// update the weight if committed
 			ActionListener updateWeightListener = new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent event) {
-					try {
-						Debug.println(getClass(), "Obtaining new default weight: " + weightField.getText());
-						float weight = formatter.parse(weightField.getText()).floatValue();
+					float old = getICICPTConverter().getNegativeInfluenceWeight();
+					TableNumber number = TableNumber.read(weightField.getText(), Locale.getDefault());
+					float weight = number.isNumber() ? number.getValue() : old;
+					if (number.isNumber()) {
 						Debug.println(getClass(), "Setting new default weight to " + weight);
-						getICICPTConverter()
-								.setNegativeInfluenceWeight(weight);
-					} catch (Exception e) {
-						e.printStackTrace();
-						weightField.setText(formatter.format(getICICPTConverter().getNegativeInfluenceWeight()));
-						// write stack trace to string
-						ByteArrayOutputStream stream = new ByteArrayOutputStream();
-						e.printStackTrace(new PrintStream(stream));
-						// show the stack trace string
-						JOptionPane.showMessageDialog(null, stream.toString(), e.getMessage(),
-								JOptionPane.WARNING_MESSAGE);
+						getICICPTConverter().setNegativeInfluenceWeight(weight);
+					} else if (!weightField.getText().trim().isEmpty()) {
+						NumberCellsModel.refuse(number, old);
 					}
+					weightField.setText(TableNumber.exact(weight, Locale.getDefault()));
 				}
 			};
 			// make sure both the text field and commit button updates the weight
