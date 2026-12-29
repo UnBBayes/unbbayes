@@ -85,8 +85,6 @@ jobs:
       # empty: without a selection it is every shard, read from tools/ci/modules-shard.py
       module_list: ${{ steps.pick.outputs.module_list }}
       shards: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
-      # the core the module shards test on (#2684): `own` or `pinned`; empty, as when this job does not run, is pinned
-      core: ${{ steps.core.outputs.core }}
       # which of those shards run on GitHub's runners and which on the maintainer's Mac; see `route`
       hosted: ${{ steps.route.outputs.hosted }}
       mac: ${{ steps.route.outputs.mac }}
@@ -176,20 +174,6 @@ jobs:
           echo "hosted=$hosted" >> "$GITHUB_OUTPUT"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "Shards: hosted $hosted, Mac $mac (Mac on: $MAC_ON)" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      # Most modules are pinned to a released core. Their tests run on it when a pull request changes modules/, and on
-      # the branch's own core for other pull requests and in the merge queue (#2684; the rules are in shard_core.py).
-      # Fail safe: if this fails, `core` stays empty and the shards test on the pinned core.
-      - name: Choose the core the module shards test on
-        id: core
-        if: always()
-        env:
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          BASE_REF: ${{ github.event.merge_group.base_ref || github.base_ref }}
-        run: |
-          python3 tools/ci/shard_core.py choose --event "$EVENT" --ref "$REF" --base-ref "$BASE_REF" \
-            --base HEAD^1 --head HEAD --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
 
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
@@ -840,7 +824,6 @@ jobs:
         id: pick
         env:
           MODULE_LIST: ${{ needs.select.outputs.module_list }}
-          CORE: ${{ needs.select.outputs.core }}
         run: |
           # only the shard's affected modules (select's module_list); all of them when the list is empty
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
@@ -850,7 +833,6 @@ jobs:
           echo "beside=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --beside "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
-          echo "core=$(python3 tools/ci/shard_core.py args "$CORE")" >> "$GITHUB_OUTPUT"
 
       # the modules the shard's own modules need, built without their tests (they are tested in their shard)
       - name: Install what the shard's modules need
@@ -898,7 +880,6 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
-          CORE_ARGS: ${{ steps.pick.outputs.core }}
           TESTED: ${{ steps.pick.outputs.tested }}
           WHOLE: ${{ steps.pick.outputs.whole }}
           BESIDE: ${{ steps.pick.outputs.beside }}
@@ -916,25 +897,18 @@ jobs:
           if [ -n "$BESIDE" ]; then
             SHARD_ARGS=
             echo "Tested side by side: $BESIDE"  # tells tools/ci/ci_baseline.py that the lines of two commands are mixed
-            xvfb-run -a -n 200 mvn -B -fae -f modules/pom.xml -pl "$BESIDE" $CORE_ARGS $NIGHTLY_ARGS test &
+            xvfb-run -a -n 200 mvn -B -fae -f modules/pom.xml -pl "$BESIDE" $NIGHTLY_ARGS test &
             beside=$!
           fi
           if [ -n "$TESTED" ]; then
-            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
           fi
           if [ -n "$WHOLE" ]; then
-            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
           fi
           if [ -n "$beside" ]; then wait "$beside" || rc=1; fi
           if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
           exit $rc
-
-      - name: Check which core the tests ran on
-        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
-        env:
-          CORE: ${{ needs.select.outputs.core }}
-        shell: bash  # with pipefail, or tee would hide a failed check
-        run: python3 tools/ci/shard_core.py check "$CORE" '${{ steps.pick.outputs.modules }}' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
@@ -1004,7 +978,6 @@ jobs:
         timeout-minutes: 35
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
-          CORE_ARGS: ${{ steps.pick.outputs.core }}
           TESTED: ${{ steps.pick.outputs.tested }}
           WHOLE: ${{ steps.pick.outputs.whole }}
           BESIDE: ${{ steps.pick.outputs.beside }}
@@ -1012,10 +985,10 @@ jobs:
           rc=0
           java -version
           if [ -n "$TESTED" ]; then
-            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$TESTED" ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS test || rc=1
+            xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$TESTED" ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} test || rc=1
           fi
           for modules in "$WHOLE" "$BESIDE"; do  # -Dtest doesn't hold for these
-            if [ -n "$modules" ]; then xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$modules" $CORE_ARGS test || rc=1; fi
+            if [ -n "$modules" ]; then xvfb-run -a mvn -B -fae -f modules/pom.xml -pl "$modules" test || rc=1; fi
           done
           exit $rc
 
@@ -1099,14 +1072,12 @@ jobs:
         id: pick
         env:
           MODULE_LIST: ${{ needs.select.outputs.module_list }}
-          CORE: ${{ needs.select.outputs.core }}
         run: |
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "whole=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --whole "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
-          echo "core=$(python3 tools/ci/shard_core.py args "$CORE")" >> "$GITHUB_OUTPUT"
 
       - name: Install what the shard's modules need
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
@@ -1115,7 +1086,6 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
-          CORE_ARGS: ${{ steps.pick.outputs.core }}
           TESTED: ${{ steps.pick.outputs.tested }}
           WHOLE: ${{ steps.pick.outputs.whole }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
@@ -1126,20 +1096,13 @@ jobs:
           # shard has one, then the modules it must not apply to (#2617). Both run; a failure of either fails the job
           rc=0
           if [ -n "$TESTED" ]; then
-            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
           fi
           if [ -n "$WHOLE" ]; then
-            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
+            mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
           fi
           if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
           exit $rc
-
-      - name: Check which core the tests ran on
-        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
-        env:
-          CORE: ${{ needs.select.outputs.core }}
-        shell: bash  # with pipefail, or tee would hide a failed check
-        run: python3 tools/ci/shard_core.py check "$CORE" '${{ steps.pick.outputs.modules }}' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Count the tests this shard ran
         if: always()
@@ -1526,103 +1489,12 @@ jobs:
           overwrite: true
           retention-days: 30
 
-  # The nightly test of the pinned plug-in modules on main's own core (#3046): most modules test on a released core, so a core change that breaks one
-  # of them would not show until the pin moves (#2851). One job, on the schedule only; the module shards above keep testing the pinned core. Which
-  # modules, the version (from the root pom.xml) and the check of the core really used are in tools/ci/own_core.py. A failure opens the nightly issue.
-  modules-own-core:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      UNBBAYES_DEBUG_OFF: 'true'
-    steps:
-      - uses: actions/checkout@v7
-        id: code
-        timeout-minutes: 2
-        continue-on-error: true
-        with: &code-14
-          persist-credentials: false
-      - *clear-the-folder
-      - name: Second try of the checkout
-        if: steps.code.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 3
-        with: *code-14
-
-      # a cache scope of its own: this job's smaller repository must not take the shards' key
-      - uses: ./.github/actions/maven-setup
-        with:
-          java-version: '21'
-          scope: modules-own-core
-          central-mirror: 'true'
-
-      - name: Install the core
-        run: mvn -B -DskipTests install
-
-      - name: Pick the pinned modules and main's core version
-        id: pick
-        run: |
-          modules=$(python3 tools/ci/own_core.py modules)
-          args=$(python3 tools/ci/own_core.py args)
-          echo "modules=$modules" >> "$GITHUB_OUTPUT"
-          echo "args=$args" >> "$GITHUB_OUTPUT"
-
-      # built on main's core too, so a change that breaks a module's source shows as well as one that breaks its tests
-      - name: Install the pinned modules and what they need
-        id: install
-        run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am '${{ steps.pick.outputs.args }}' install
-
-      # as in the shard `rest` (see modules-shard for why this image); in the foreground, as a night run has time
-      - name: Start MySQL and load the PRM.ru test databases
-        run: |
-          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)
-          docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=fds \
-            --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds" --health-interval 5s --health-timeout 5s --health-retries 20 \
-            "$image"
-          for i in $(seq 1 60); do
-            if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = healthy ]; then break; fi
-            sleep 3
-          done
-          if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" != healthy ]; then
-            docker logs mysql 2>&1 | tail -20
-            echo "MySQL did not become healthy" >&2
-            exit 1
-          fi
-          prm=modules/unbbayes.prs.prm.ru
-          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
-          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
-          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
-
-      - name: Build the class-timeout agent
-        run: tools/ci/class-timeout-agent/build.sh
-
-      # -T 2 as in the shard `rest` (modules-shard.py)
-      - name: Test the pinned modules on main's own core
-        env:
-          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
-        run: xvfb-run -a mvn -B -fae -T 2 -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' '${{ steps.pick.outputs.args }}' test
-
-      - name: Check which core the tests ran on
-        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
-        shell: bash  # with pipefail, or tee would hide a failed check
-        run: python3 tools/ci/own_core.py check | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: surefire-reports-modules-own-core
-          path: modules/**/target/surefire-reports
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Save the Maven cache (main only)
-        if: always()
-        uses: ./.github/actions/maven-cache-save
-        with:
-          scope: modules-own-core
-          # a failed test does not matter here: what matters is that the downloads (install) finished
-          complete: ${{ steps.install.outcome == 'success' }}
+  # The test of MEBN and the Protégé module on the released core (#1438), in modules-released-core.yml, which says why: every night, and on each push to a
+  # release branch of MEBN, where no other job tests on the core that MEBN ships with. A failure at night opens the nightly issue. When MEBN 1.27.0 is
+  # published, this job, that workflow and tools/ci/released_core.py go.
+  modules-released-core:
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')
+    uses: ./.github/workflows/modules-released-core.yml
 
   # Saves main's core for the module shards of changes that don't touch it (#3627, .github/actions/core). A job of its own, because most pushes to main
   # skip the other jobs since the merge queue. Only main writes. On a push it does nothing when a core with this key is there already. The nightly run
@@ -1694,7 +1566,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-own-core, save-core]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-released-core, save-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

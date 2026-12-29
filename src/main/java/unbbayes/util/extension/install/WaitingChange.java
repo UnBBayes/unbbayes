@@ -21,7 +21,11 @@ public final class WaitingChange {
 		/** It needs another plug-in whose change wasn't made, or that isn't there any more. */
 		NEEDS_ANOTHER,
 		/** This UnBBayes is another one than before, and can't use the new version. */
-		OTHER_UNBBAYES
+		OTHER_UNBBAYES,
+		/** UnBBayes can't write in the folder for plug-ins. */
+		NOT_WRITABLE,
+		/** Nothing could be changed at all: see {@link PluginExchange.Result#getTrouble()}. */
+		BLOCKED
 	}
 
 	private final String key;
