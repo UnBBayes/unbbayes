@@ -8,6 +8,10 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Point2D;
 import java.text.MessageFormat;
+import java.util.stream.Stream;
+import java.util.stream.IntStream;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -43,6 +47,7 @@ import unbbayes.draw.NodeBeliefs;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.Node;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.id.DecisionNode;
@@ -871,9 +876,6 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		hideNotice();
 		shown.read();
-		if (shown.hasDecisions()) {
-			canvas.setPercentText(getPercentText()); // the rows of a decision's card, and with them its width, follow the plan
-		}
 		canvas.beliefsChanged();
 		refresh();
 		own = true;
@@ -1150,7 +1152,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			float[] values = beliefs.get(node);
 			List<ChoiceRows.Row> rows = new ArrayList<ChoiceRows.Row>();
 			for (int i = 0; i < values.length; i++) {
-				rows.add(new ChoiceRows.Row(node.getStateAt(i), null, chosen < 0 || chosen == i ? values[i] : Double.NaN, chosen == i));
+				rows.add(new ChoiceRows.Row(node.getStateAt(i), chosen < 0 || chosen == i ? null : "\u2013", chosen < 0 || chosen == i ? values[i] : Double.NaN, chosen == i));
 			}
 			return rows;
 		}
@@ -1170,7 +1172,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return null;
 			}
 			if (blocked.contains(node)) {
-				return decide(decideFirst, openDecision);
+				return node.getName().equals(openDecision) ? null : decide(decideFirst, openDecision);
 			}
 			BestPlan.Entry entry = getEntry(node);
 			if (entry == null) {
@@ -1186,8 +1188,81 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			case TOO_MANY_RESULTS:
 				return words.getString("beliefCardDependsOnKnown");
 			default:
-				return decide(decideFirst, entry.getDecision() == null ? openDecision : entry.getDecision());
+				String first = entry.getDecision() == null ? openDecision : entry.getDecision();
+				return node.getName().equals(first) ? null : decide(decideFirst, first); // a decision doesn't wait for itself
 			}
+		}
+
+		@Override
+		public List<String> getPossibleTitleNotes(Node node) {
+			if (node instanceof UtilityNode || !hasDecisions()) {
+				return Collections.emptyList();
+			}
+			List<String> notes = new ArrayList<String>();
+			for (String key : new String[] {"beliefCardAfterBest", "beliefCardExpectedValue", "beliefCardForEachResult",
+					"beliefCardDependsOnKnown", "beliefCardDecideShort"}) {
+				notes.add(words.getString(key));
+			}
+			for (Node each : getNodes()) {
+				if (each instanceof DecisionNode && each != node) {
+					notes.add(decide("beliefCardDecideFirst", each.getName()));
+				}
+			}
+			return notes;
+		}
+
+		/** Worked out from the network alone, so that the card has its room before anything is decided or observed. */
+		@Override
+		public List<ChoiceRows.Row> getPossibleChoices(Node node) {
+			if (!(node instanceof DecisionNode)) {
+				return null;
+			}
+			// what can be known when it is made: what it and the decisions before it depend on
+			Set<Node> before = new LinkedHashSet<Node>();
+			collectAncestors(node, before);
+			before.add(node);
+			Set<Node> known = new LinkedHashSet<Node>();
+			for (Node each : before) {
+				if (each instanceof DecisionNode) {
+					each.getParentNodes().stream().filter(parent -> parent instanceof ProbabilisticNode).forEach(parent -> known.add((Node) parent));
+				}
+			}
+			long results = known.isEmpty() ? 0 : 1;
+			List<String> result = new ArrayList<String>();
+			for (Node each : known) {
+				results = Math.min(results * each.getStatesSize(), ChoiceRows.MOST_RESULTS + 1);
+				result.add(longest(IntStream.range(0, each.getStatesSize()).mapToObj(each::getStateAt)));
+			}
+			List<String> options = IntStream.range(0, node.getStatesSize()).mapToObj(node::getStateAt).collect(Collectors.toList());
+			String label = longest(Stream.concat(options.stream(), Stream.of(String.join(", ", result))));
+			String choice = longest(Stream.concat(options.stream(), Stream.of("beliefCardBestChoice", "beliefCardEquallyGood",
+					"beliefCardOnlyChoice", "beliefCardImpossible").map(words::getString)));
+			double value = 0; // no expected value is further from zero than all the utilities together
+			for (Node each : getNodes()) {
+				if (each instanceof UtilityNode) {
+					PotentialTable table = ((UtilityNode) each).getProbabilityFunction();
+					double most = 0;
+					for (int i = 0; i < table.tableSize(); i++) {
+						most = Math.max(most, Math.abs(table.getValue(i)));
+					}
+					value += most;
+				}
+			}
+			int count = (int) Math.max(node.getStatesSize(), results);
+			return Collections.nCopies(count, new ChoiceRows.Row(label, choice, -value, false));
+		}
+
+		private void collectAncestors(Node node, Set<Node> found) {
+			for (Object parent : node.getParentNodes()) {
+				if (!found.contains(parent)) {
+					collectAncestors((Node) parent, found);
+					found.add((Node) parent);
+				}
+			}
+		}
+
+		private String longest(Stream<String> texts) {
+			return texts.max(Comparator.comparingInt(String::length)).orElse("");
 		}
 
 		private String decide(String pattern, String decision) {

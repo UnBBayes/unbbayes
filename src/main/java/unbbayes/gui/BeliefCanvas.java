@@ -48,6 +48,7 @@ import unbbayes.draw.UCanvas;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.PercentText;
 
@@ -1087,7 +1088,14 @@ public class BeliefCanvas extends UCanvas {
 						if (!arc.straight && heights.get(arc.parent) < from.height) { // the path begins below the room of the card
 							g.draw(new Line2D.Double(from.getCenterX(), from.y + heights.get(arc.parent) - 1, from.getCenterX(), from.getMaxY()));
 						}
-						g.fill(NodeStyle.arrowHead(arc.fromX, arc.fromY, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						if (!arc.straight && arc.child instanceof UtilityNode) { // down to the diamond, which is below the top of its box
+							Rectangle to = getCard(arc.child);
+							double tipY = to.y + to.height / 2.0 * Math.min(1, Math.abs(arc.tipX - to.getCenterX()) / (to.width / 2.0));
+							g.draw(new Line2D.Double(arc.tipX, arc.tipY - 7, arc.tipX, tipY - 7));
+							g.fill(NodeStyle.arrowHead(arc.tipX, tipY - 20, arc.tipX, tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						} else {
+							g.fill(NodeStyle.arrowHead(arc.fromX, arc.fromY, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						}
 					}
 				}
 			}

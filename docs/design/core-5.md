@@ -950,9 +950,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | equally good · impossible | igualmente boa · impossível |
 | after the best choice · best choice for each result | após a melhor escolha · melhor escolha para cada resultado |
 | Decide {decision} first · decide first | Decida {decision} antes · decida antes |
+| depends on what you know by then | depende do que você souber até lá |
 | impossible · uncertain (evidence) | impossível · incerta |
-| if you test · best choice for each result | se testar · melhor escolha por resultado |
-| Decide Seismic test? first | Decida Teste sísmico? primeiro |
 | Show only some nodes… · Show only its neighbours | Mostrar só alguns nós… · Mostrar só os vizinhos |
 | No nodes yet. · No nodes match "zzz" · not a number | Nenhum nó ainda. · Nenhum nó corresponde a "zzz" · não é um número |
 | Order: As on the canvas · Alphabetical · As in the file | Ordem: Como na rede · Alfabética · Como no arquivo |

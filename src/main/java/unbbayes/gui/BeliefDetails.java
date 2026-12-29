@@ -217,6 +217,9 @@ final class BeliefDetails extends JPanel {
 		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint}) {
 			show(part, one && !number && known);
 		}
+		if (node instanceof DecisionNode) {
+			show(knowHint, false); // a click on its card doesn't observe it
+		}
 		show(dependsLine, one);
 		bars.setNode(number || !probable ? null : node);
 		if (number) {

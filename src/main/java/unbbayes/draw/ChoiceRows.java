@@ -75,7 +75,7 @@ public final class ChoiceRows {
 	}
 
 	/** A decision with more results than these shows the most likely ones and one row for the others. */
-	static final int MOST_RESULTS = 5;
+	public static final int MOST_RESULTS = 5;
 
 	/** The words that rows can have. */
 	public static final class Words {

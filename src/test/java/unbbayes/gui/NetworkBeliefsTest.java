@@ -343,6 +343,37 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
 	}
 
+	/** Cards don't jump: places and widths are the same, whatever is decided or observed (#2993). */
+	@Test
+	public void decisionsAndEvidenceNeverMoveACard() throws Throwable {
+		ProbabilisticNetwork oil = load("examples/bn/net/oil-wildcatter.net");
+		open(oil);
+		seeBeliefs();
+		keepsItsPlaces(oil, "Seismic", 1);
+		keepsItsPlaces(oil, "Test", 0);
+		ProbabilisticNetwork car = load("examples/bn/net/car_buyer.net");
+		open(car);
+		seeBeliefs();
+		keepsItsPlaces(car, "D1", 1);
+		keepsItsPlaces(car, "D2", 0);
+	}
+
+	private void keepsItsPlaces(ProbabilisticNetwork network, String name, int state) throws Throwable {
+		List<Rectangle> before = new ArrayList<Rectangle>();
+		EdtTestSupport.runOnEdt(() -> {
+			network.getNodes().forEach(node -> before.add(beliefs().getCanvas().boxOf(node)));
+			beliefs().observe((TreeVariable) network.getNode(name), Observation.is(state));
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			for (int i = 0; i < before.size(); i++) {
+				Rectangle box = beliefs().getCanvas().boxOf(network.getNodes().get(i));
+				String node = network.getNodes().get(i).getName() + " after " + name;
+				assertEquals(node, before.get(i).getLocation(), box.getLocation());
+				assertEquals(node, before.get(i).width, box.width);
+			}
+		});
+	}
+
 	/** @return an algorithm for which <i>Beliefs</i> has no cards: the numbers of its uncertain evidence mean something else */
 	private static JunctionTreeAlgorithm withoutCards() {
 		return new JunctionTreeAlgorithm() {

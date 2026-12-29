@@ -1427,7 +1427,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"beliefCardForEachResult", "melhor escolha para cada resultado"},
 		{"beliefCardDecideFirst", "Decida {0} antes"},
 		{"beliefCardDecideShort", "decida antes"},
-		{"beliefCardDependsOnKnown", "depende do que se souber at\u00e9 l\u00e1"},
+		{"beliefCardDependsOnKnown", "depende do que voc\u00ea souber at\u00e9 l\u00e1"},
 		{"nodeValuesAll", "Mostrar tudo ({0})"},
 		{"nodeObserved", "observado"},
 		{"nodeRuledOut", "exclu\u00eddo"},

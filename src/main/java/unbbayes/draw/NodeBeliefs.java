@@ -1,6 +1,7 @@
 package unbbayes.draw;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.IntToDoubleFunction;
@@ -29,7 +30,7 @@ public interface NodeBeliefs {
 		return null;
 	}
 
-	/** @return a few words beside the name about what the numbers are, such as <i>expected value</i>; null for none */
+	/** @return whether the node has a number for each state; false while a decision that changes them is open */
 	default boolean hasNumbers(Node node) {
 		return true;
 	}
@@ -39,6 +40,17 @@ public interface NodeBeliefs {
 		return getTitleNote(node);
 	}
 
+	/** @return every title note that the node's card can get, so that it has room for them from the start */
+	default List<String> getPossibleTitleNotes(Node node) {
+		return Collections.emptyList();
+	}
+
+	/** @return rows as long and as many as a decision's card can ever have; null for another node */
+	default List<ChoiceRows.Row> getPossibleChoices(Node node) {
+		return null;
+	}
+
+	/** @return a few words beside the name about what the numbers are, such as <i>expected value</i>; null for none */
 	default String getTitleNote(Node node) {
 		return null;
 	}
