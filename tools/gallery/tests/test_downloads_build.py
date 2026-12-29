@@ -288,6 +288,18 @@ class BnmaModelsTest(Built):
                     if m in bnma.MODELS:  # the Uber TL on #4349: also what we changed, where people download it
                         self.assertIn(html.escape(self.manifest["bnma"][m]["notice"]["changes"]), entry)
 
+    def test_each_citation_names_the_model_first_with_its_own_doi(self):
+        for m, model in bnma.MODELS.items():
+            cite = bnma.cite(m)
+            with self.subTest(model=m):
+                self.assertTrue(cite.startswith("%s. %s. BNMA, %s" % (model["authors"], model["title"], bnma.page(m))), cite)
+                self.assertIn("\n    %s\n" % cite, downloads.render_bnma_entry(m, self.manifest, "", "en"))
+                self.assertIn("Cite: " + cite, downloads.bnma_credits(self.manifest["bnma"][m]))
+                # 10.59381 is BNMA's prefix: the DOI of a model, never of the paper that comes after it
+                before, _, paper = cite.partition(model["citation"] or "\0")
+                self.assertEqual(1 if model["doi"] else 0, before.count("10.59381/"))
+                self.assertNotIn("10.59381/", (model["citation"] or "") + paper)
+
     def test_why_a_model_is_only_linked_is_not_on_the_page(self):
         page = downloads.render(self.manifest, "downloads/", "en")
         for m, model in bnma.LINKED.items():

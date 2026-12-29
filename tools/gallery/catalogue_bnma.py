@@ -16,7 +16,9 @@ something suggests that somebody else uploaded it. If an author, or whoever hold
 off, or the model out, we do it at once. We don't repair an author's numbers.
 
 ``sha256`` pins the file as it was downloaded on ``RETRIEVED``. If the repository changes a file, the import stops.
-``authors`` are written as on the page.
+``authors`` are written as on the page. ``doi`` is the DOI of the *model*, which the page calls "BN DOI"; ``citation``
+is the paper, book or data that the page cites, with the paper's own DOI in it (from Crossref, 28 December 2026).
+``cite()`` puts the two together, the model first.
 """
 
 import json
@@ -51,7 +53,7 @@ MODELS = {
         "authors": "C.J. Kotalik, F.E. Rowland, B.G. Marcot",
         "citation": "Kotalik, C.J., Rowland, F.E., Marcot, B.G., Skrabis, K., Walters, D.M., Hinck, J.E., Clements, W., "
         "Richer, E. & Isanhart, J. (2026). Causal networks to inform decisions for ecological restoration. "
-        "Environmental Management, 76(7)",
+        "Environmental Management, 76(1), 7. doi:10.1007/s00267-025-02323-x. Correction: doi:10.1007/s00267-026-02411-6",
         "doi": "10.59381/aueoizszbj",
         "sha256": "6b6fbf26f9e9dbde4af0b6e63a071498b90f4bb3ecefa0a4c88814f03ca95e7c",
         "nodes": 9,
@@ -110,7 +112,7 @@ MODELS = {
         "title": "The Lady Tasting Tea_extension",
         "authors": "John Xie",
         "citation": "Xie, G. (2024). A Bayesian network for modelling the Lady tasting tea experiment. PLoS ONE, "
-        "19(7):e0307866",
+        "19(7):e0307866. doi:10.1371/journal.pone.0307866",
         "doi": "10.59381/icynivzdkw",
         "sha256": "5b7fd8556140abf1cc44896352d33ce9c24871f6322ab8303e0cb8f7f57c66da",
         "nodes": 17,
@@ -333,6 +335,15 @@ def entries(root):
 def page(model_id):
     """The model's page in the repository, for the gallery's "Source" link."""
     return "https://%s/bn/%d" % (BNMA_HOST, (MODELS.get(model_id) or LINKED[model_id])["bnma"])
+
+
+def cite(model_id):
+    """How to cite a model: its makers, title and page, with the model's DOI, and then the paper, book or data."""
+    m = MODELS[model_id]
+    text = "%s. %s. BNMA, %s" % (m["authors"], m["title"], page(model_id))
+    if m["doi"]:
+        text += ", doi:" + m["doi"]
+    return text + (". " + m["citation"] if m["citation"] else "")
 
 
 def url(model_id):
