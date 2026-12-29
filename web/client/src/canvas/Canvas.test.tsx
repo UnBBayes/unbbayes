@@ -1824,8 +1824,11 @@ describe('Canvas', () => {
     localStorage.removeItem('unbbayes.leftPanel');
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
-    act(() => socket.push({ type: 'state', ...garden, version: 4, evidence: { Rain: { likelihood: [0.8, 0.2] }, WetGrass: 'yes' } }));
     const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+    // the panel has the card's blue bar: Rain's two rows come first, and only the likelier one is marked
+    const rows = [...screen.getByRole('complementary', { name: 'Evidence and nodes' }).querySelectorAll('.evidence-row')];
+    expect(rows.slice(0, 2).map((row) => row.classList.contains('most'))).toEqual([false, true]);
+    act(() => socket.push({ type: 'state', ...garden, version: 4, evidence: { Rain: { likelihood: [0.8, 0.2] }, WetGrass: 'yes' } }));
     const marks = () => ['Rain', 'WetGrass'].map((name) => {
       const row = panel().getByText(name, { selector: 'span' }).parentElement!;
       return [row.querySelector('.finding-soft') !== null, row.querySelector(':scope > svg') !== null];
