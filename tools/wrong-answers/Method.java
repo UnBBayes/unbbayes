@@ -112,6 +112,11 @@ interface Method {
 		return null;
 	}
 
+	/** @return for the example of a network that needs a look: what its tables don't say, such as its sections. Lines that end in \n */
+	default String describe() {
+		return "";
+	}
+
 	/** @return the findings may be so rare that this many samples are worth one without weights. No limit for exact methods */
 	default int rarest() {
 		return Integer.MAX_VALUE;

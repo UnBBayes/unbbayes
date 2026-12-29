@@ -436,6 +436,7 @@ final class ObjectOrientedMethod extends SectionMethod {
 
 	@Override
 	protected void compile() throws Exception {
+		sections = null; // those of the network before, if this one can't be compiled
 		msbn = (SingleAgentMSBN) OOBNToSingleAgentMSBNCompiler.newInstance().compile(oobn, last());
 		sections = new ArrayList<>();
 		for (int s = 0; s < msbn.getNetCount(); s++) {
@@ -514,10 +515,14 @@ final class ObjectOrientedMethod extends SectionMethod {
 		compile();
 	}
 
-	/** The classes as they are written in the files, for the example of a network that needs a look. */
+	/** The name of each node of the ordinary network, the sections, and the classes as they are written in the files. */
 	@Override
-	public String toString() {
+	public String describe() {
 		java.io.StringWriter ret = new java.io.StringWriter();
+		for (int i = 0; i < flat.names.size(); i++) {
+			ret.append("  N" + i + " is " + flat.names.get(i) + "\n");
+		}
+		ret.append(super.describe());
 		types.forEach(type -> {
 			PrintWriter to = new PrintWriter(ret);
 			write(type, to);

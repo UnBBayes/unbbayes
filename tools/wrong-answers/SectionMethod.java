@@ -32,6 +32,8 @@ class SectionMethod extends UnBBayesMethod {
 	private int[] owner;
 	protected SingleAgentMSBN msbn;
 	private SectionAlgorithm algorithm;
+	/** What is entered now, to know whether a message about it is true. */
+	private RandomCase.Evidence[] entered;
 
 	/** Whether an arc between two shared nodes is in every section with both; otherwise only in the one with the table. */
 	private final boolean areArcsShared;
@@ -143,6 +145,22 @@ class SectionMethod extends UnBBayesMethod {
 		return ret;
 	}
 
+	/** Which nodes each section has, in the order of the lines that are compared, and where the tables are. */
+	@Override
+	public String describe() {
+		StringBuilder ret = new StringBuilder();
+		int line = 0;
+		for (int s = 0; sections != null && s < sections.size(); s++) {
+			ret.append("  section ").append(s).append(", from line ").append(line).append(':');
+			for (int node : sections.get(s)) {
+				ret.append(' ').append(nameOf(node)).append(owner != null && owner[node] == s ? " (its table)" : "");
+			}
+			ret.append('\n');
+			line += sections.get(s).size();
+		}
+		return ret.toString();
+	}
+
 	// ---- the calls of UnBBayes ----
 
 	@Override
@@ -199,6 +217,7 @@ class SectionMethod extends UnBBayesMethod {
 
 	@Override
 	protected void compile() throws Exception {
+		entered = new RandomCase.Evidence[of.states.length];
 		msbn.compile((SubNetwork) network);
 		look((SubNetwork) network);
 	}
@@ -226,13 +245,18 @@ class SectionMethod extends UnBBayesMethod {
 		}
 	}
 
-	/** Opens a section with this node, often another one than before. */
+	/**
+	 * Opens a section with this node, often another one than before. UnBBayes calculates on the way, and may rightly say here that the
+	 * findings from before can't all be true: the next one can still be entered, or one taken back. If they can, the message is wrong.
+	 */
 	private void goTo(int node) throws Exception {
 		int[] possible = IntStream.range(0, sections.size()).filter(s -> sections.get(s).contains(node)).toArray();
 		try {
 			go(msbn.getNetAt(possible[random.nextInt(possible.length)]));
 		} catch (ImpossibleEvidenceException e) {
-			// a message for the findings from before; this one can still be entered or taken back
+			if (of.answer(entered).total > 0) {
+				throw new Refused(e);
+			}
 		}
 	}
 
@@ -240,6 +264,7 @@ class SectionMethod extends UnBBayesMethod {
 	public void enter(int node, Kind kind, int state, float[] numbers) throws Exception {
 		goTo(node);
 		super.enter(node, kind, state, numbers);
+		entered[node] = new RandomCase.Evidence(IntStream.range(0, numbers.length).mapToDouble(i -> numbers[i]).toArray(), false);
 	}
 
 	@Override
@@ -247,12 +272,14 @@ class SectionMethod extends UnBBayesMethod {
 		goTo(node);
 		super.takeBack(node);
 		algorithm.removeVirtualNodes(node(node));
+		entered[node] = null;
 	}
 
 	@Override
 	public void clear() throws Exception {
 		msbn.clearFindings();
 		algorithm.reset();
+		Arrays.fill(entered, null);
 	}
 
 	/** If the new arc doesn't fit into the sections, a user has to make them anew. */

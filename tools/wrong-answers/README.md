@@ -22,7 +22,7 @@ The exit code is 0 if all is right, 1 if something needs a look, and 2 for a mis
 
 ## What it does
 
-Each network has 3 to 7 nodes with 2 to 4 states. About one table in five has zeros, and one in five has very small probabilities. Each network goes through one situation, with the calls that the window makes:
+Each network has 3 to 7 nodes with 2 to 4 states; an object-oriented one has 3 to 9 nodes with 2 or 3 states, whatever `--nodes` says. About one table in five has zeros, and one in five has very small probabilities. Each network goes through one situation, with the calls that the window makes:
 
 - nothing entered;
 - one finding, *not this state*, an uncertain finding, or new probabilities;
@@ -61,7 +61,7 @@ tools/wrong-answers/run.sh --methods likelihood-weighting --situations STATE --s
 - `numbers` counts what was compared, and what UnBBayes rightly doesn't show in this place. A number that is missing for no reason counts as wrong. A round where nothing is compared needs a look.
 - `rightly refused` is a refusal of findings that can't all be true.
 
-For the first three networks that need a look, the output has the seed, the steps and all tables. In the steps, `=` is a calculation, and `look` compares what is shown without calculating again.
+For the first three networks that need a look, the output has the seed, the steps and all tables, for an MSBN also its sections, and for an OOBN its classes. In the steps, `=` is a calculation, and `look` compares what is shown without calculating again.
 
 ## Limits
 
@@ -76,7 +76,7 @@ For the first three networks that need a look, the output has the seed, the step
 - **Incremental junction tree:** it needs a look for findings that can't all be true (#4343). The approximate mode isn't tried. The method that ends in `reused` also reuses the tree of a small network.
 - **Noisy-MAX:** the plug-in's own junction tree needs a look after a changed table or arc (#4359). The method that ends in `almost` has tables that are nearly Noisy-MAX (#4360). The four `-table` methods compare the tables that the plug-in fills with their definition. *Noisy-ADD* and *Noisy OR+/OR-* aren't tried.
 - **MSBN:** each network is cut into one to three sections, and every section is compared. The sections always form a tree. The method that ends in `arc-in-one-section` has an arc between two shared nodes only in the section with the table, and it needs a look (#4406). New probabilities don't exist there.
-- **Object-oriented networks (OOBN):** random classes with inputs and instances are written as files, opened and compiled. The right answers come from one ordinary network, which the program makes from the classes. A few networks need a look (#4406). `oobn-any` also has what is known to be wrong: instances in a circle (#4407), nodes that are alone in their class (#4408, #4409), and equal names in two classes (#4410). Two inputs of one instance that are connected to the same node aren't tried, because UnBBayes has a message for it. After a changed table or arc, a new MSBN is compiled, as in the window.
+- **Object-oriented networks (OOBN):** random classes with inputs and instances are written as files, opened and compiled. The right answers come from one ordinary network, which the program makes from the classes. A few networks need a look (#4406). `oobn-any` also has what is known to be wrong: instances in a circle (#4407), nodes that are alone in their class (#4408, #4409), and equal names in two classes (#4410). Two inputs of one instance that are connected to the same node aren't tried, because UnBBayes has a message for it. A node without any arc isn't in the MSBN, so it isn't compared; about half of these networks have one. After a changed table or arc, a new MSBN is compiled, as in the window.
 - **Evaluate network:** one run draws a fifth of the `--samples`. A network isn't compared if a state of the target would be drawn fewer than about 50 times in a run. The exact way has no conditions, so it is only tried without findings.
 
 ## Adding a method

@@ -300,11 +300,12 @@ public final class WrongAnswers {
 				find(anyKind());
 				check();
 				clear();
+				String before = now + method.describe();
 				RandomCase next = method.another(situation, now, random);
 				if (next == null) {
 					return false;
 				}
-				steps.append(" | ").append(situation.text).append(", compiled again: \n").append(next);
+				steps.append(" | ").append(situation.text).append(", compiled again; before it was\n").append(before).append("  and then");
 				now = next;
 				method.change(next);
 				look();
@@ -436,7 +437,7 @@ public final class WrongAnswers {
 			}
 			done++;
 			if (problem != null && ret.examples.size() < EXAMPLES) {
-				ret.examples.add("  seed " + seed + ": " + problem + "\n  steps:" + walk.steps + "\n" + walk.now);
+				ret.examples.add("  seed " + seed + ": " + problem + "\n  steps:" + walk.steps + "\n" + walk.now + method.describe());
 			}
 		}
 		ret.missing = networks - done;
