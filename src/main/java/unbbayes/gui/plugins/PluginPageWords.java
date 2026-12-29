@@ -151,6 +151,11 @@ final class PluginPageWords {
 		State state = entry.getState();
 		String off = words.blocked(shelf);
 		main = state == State.CAN_UPDATE ? words.change(entry, entry.getNewVersion(), shelf) : row.button;
+		if (main != null && main.action == Action.SHOW_KEPT) {
+			// the row shows the kept files for once; the page doesn't lose its own button for that, such as Install
+			Button own = words.stateButton(entry, shelf);
+			main = own != null ? own : main;
+		}
 		boolean isQuiet = state == State.NOTHING || state == State.CAN_UPDATE || state == State.NEEDS_NEWER_UNBBAYES || state == State.NO_WAY || state == State.CAN_REPLACE;
 		if (state == State.WAITS || state == State.DOWNLOADING) {
 			status = row.text;

@@ -81,6 +81,7 @@ public class PluginManagerResources_pt extends ListResourceBundle {
 		{"keptWhole", "A pasta foi guardada, com os seus arquivos."},
 		{"keptFiles1", "1 arquivo seu foi guardado."},
 		{"keptFiles", "{0} arquivos seus foram guardados."},
+		{"showChanged", "Mostrar"},
 		{"wereChanged1", "1 plug-in foi alterado"},
 		{"wereChanged", "{0} plug-ins foram alterados"},
 		{"wasUpdated", "Atualizado a partir da {0}."},

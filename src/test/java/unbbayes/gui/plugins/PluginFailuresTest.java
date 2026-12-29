@@ -235,6 +235,22 @@ public class PluginFailuresTest {
 		assertRow("mine", "Removed. Its folder was kept, with your files in it. [Show the files]");
 	}
 
+	/** The page keeps <i>Install</i> where the row shows the kept files, and one that isn't in the list has no button (#4558). */
+	@Test
+	public void aRemovedPluginLosesNoInstallButtonAndGetsNoneThatDoesNothing() throws Exception {
+		show(start("alone 2.0.0").open(RELEASES));
+		shelf.await(() -> shelf.get("fresh").getState() == unbbayes.util.extension.install.PluginEntry.State.CAN_INSTALL);
+		java.util.Map<String, unbbayes.util.extension.install.StartMemory.Change> removed = new java.util.HashMap<>();
+		removed.put("fresh", new unbbayes.util.extension.install.StartMemory.Change("1.0.0", true, "kept/fresh-1.0.0", 2));
+		removed.put("gone", new unbbayes.util.extension.install.StartMemory.Change("1.0.0", true));
+		shelf.shelf.setChanged(removed);
+		PluginWords words = new PluginWords(java.util.Locale.ENGLISH);
+		assertEquals(PluginWords.Action.SHOW_KEPT, words.row(shelf.get("fresh"), shelf.shelf).button.action);
+		assertEquals(PluginWords.Action.INSTALL, new PluginPageWords(words, shelf.get("fresh"), shelf.shelf).main.action);
+		assertNull(words.row(shelf.get("gone"), shelf.shelf).button);
+		assertNull(new PluginPageWords(words, shelf.get("gone"), shelf.shelf).main);
+	}
+
 	@Test
 	public void theFolderCouldNotBeWrittenAtTheStart() throws Exception {
 		Shelf.Start start = start("alone 1.0.0").add("alone 2.0.0").fail(Failure.NOT_WRITABLE, "alone");

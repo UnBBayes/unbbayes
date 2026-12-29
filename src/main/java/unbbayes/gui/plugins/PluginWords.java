@@ -225,8 +225,16 @@ final class PluginWords {
 		return entry.getState() == State.NOTHING ? new Line(null, changeNote(entry, done), kept, files) : now;
 	}
 
+	/** @return the button that the plug-in has apart from what the last start did, which its page keeps; null if it has none */
+	Button stateButton(PluginEntry entry, PluginShelf shelf) {
+		return stateRow(entry, shelf, blocked(shelf), "").button;
+	}
+
 	/** @return what the row says for the state of the plug-in, apart from what the last start did */
 	private Line stateRow(PluginEntry entry, PluginShelf shelf, String off, String does) {
+		if (!entry.isInstalled() && entry.isByHand()) {
+			return new Line(null, does, null, null); // removed, and not one of ours: there is nothing to install it from
+		}
 		switch (entry.getState()) {
 		case CHECKING:
 			return new Line(null, entry.getReplacement() == null ? does : partOf(entry), shelf.isSlow() ? get("comparing") : null, null);

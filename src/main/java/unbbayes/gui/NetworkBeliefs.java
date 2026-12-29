@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -47,9 +48,11 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.actions.NumericNodes;
 import unbbayes.util.PercentText;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.StatusNotice;
 
 /**
  * <i>Beliefs</i> in the network window of Core 5.0 (#2989): the cards between the list of the nodes and the panel of the selected one. It connects the
@@ -92,6 +95,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private String notice, beforeNotice;
 	/** What the status line will say in a moment; null for nothing new. */
 	private String toSay;
+	/** What the tooltip says about {@link #toSay}; may be null. */
+	private String toExplain;
 	private transient List<Node> selectedAtNotice;
 
 	/** @return the cards for this window, or null if it always shows the compiled network as today: a plug-in's own window does */
@@ -260,16 +265,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	// ---- which networks have cards
 
 	/**
-	 * @return whether the cards can show the compiled network: its nodes are chances with states, and Core's junction tree calculated
-	 *         this whole network. Decisions, numbers and the other algorithms have parts of the design that come later, and a section of
-	 *         an MSBN is calculated together with the others.
+	 * @return whether the cards can show the compiled network: its nodes are chances with states, and the algorithm calculated this
+	 *         whole network. Decisions, numbers, and algorithms whose update changes the network have parts of the design that come
+	 *         later. A section of an MSBN is calculated together with the others, and a plug-in with a panel of its own keeps it,
+	 *         as the strengths of arcs keep the view that draws them.
 	 */
 	boolean fits() {
 		SingleEntityNetwork network = window.getSingleEntityNetwork();
 		IInferenceAlgorithm algorithm = window.getController().getInferenceAlgorithm();
-		if (network.getClass() != ProbabilisticNetwork.class || algorithm == null || algorithm.getClass() != JunctionTreeAlgorithm.class
-				|| algorithm.takesNewProbabilities() || ((JunctionTreeAlgorithm) algorithm).getNet() != network
-				|| ((ProbabilisticNetwork) network).getJunctionTree() == null) {
+		if (network.getClass() != ProbabilisticNetwork.class || algorithm == null || algorithm.getNetwork() != network
+				|| algorithm.takesNewProbabilities() || algorithm.propagationChangesNetwork()
+				|| algorithm instanceof IEdgeStrengthAlgorithm // it draws its result on the arcs of today's view
+				|| algorithm.getClass() != JunctionTreeAlgorithm.class && isInPlugInPanel()) { // it may still be there from before
+			return false;
+		}
+		if (algorithm instanceof JunctionTreeAlgorithm && (((JunctionTreeAlgorithm) algorithm).getNet() != network
+				|| ((ProbabilisticNetwork) network).getJunctionTree() == null)) {
 			return false;
 		}
 		for (Node node : getNodes()) {
@@ -278,6 +289,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 		}
 		return readEvidence() != null;
+	}
+
+	/** @return whether a plug-in has put the view of the compiled network into a panel of its own, as LPE does with its tabs */
+	private boolean isInPlugInPanel() {
+		Container in = window.getNetWindowCompilation() == null ? null : window.getNetWindowCompilation().getParent();
+		return in != null && in != window.getContentPane();
 	}
 
 	/** @return the user's nodes, without those that the algorithm added for uncertain evidence */
@@ -316,15 +333,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		SENController evidence = window.getController().getSENController();
 		Map<TreeVariable, Observation> there = readEvidence();
 		String status = window.getStatus().getText();
-		if (!there.isEmpty()) { // the beliefs without it come first, to compare with
-			window.getController().getInferenceAlgorithm().reset();
-		}
 		open = true;
 		compilation = evidence.getCompilations();
 		shown.forget();
 		canvas.setNodes(getNodes(), Node::getParentNodes, NetworkBeliefs::middle);
 		canvas.setSelectedNodes(canvas.getSelectedNodes());
-		updates.compiled(evidence.getCompilationMillis(), steps.getObservations());
+		// with evidence there, the update below first calculates the beliefs without it, to compare with
+		updates.compiled(evidence.getCompilationMillis(), steps.getObservations(), !there.isEmpty());
 		if (fromNodes || !there.isEmpty()) {
 			observeOnly(there);
 		}
@@ -332,7 +347,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		Map<String, KeptObservation> dropped = steps.takeDropped();
 		if (!dropped.isEmpty()) {
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
-		} else if (!there.isEmpty()) {
+		} else if (!there.isEmpty() && (updates.isRunning() || window.getController().getInferenceAlgorithm().getStatusNotice() == null)) {
 			say(status); // it says how many findings the file had
 		}
 		if (!fitted) {
@@ -497,9 +512,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		hideNotice();
 	}
 
-	/** @return whether there is a place for the junction tree: a tab of the main window. The cards are only for networks that have one, see {@link #fits()} */
-	boolean canShowJunctionTree() {
+	/** @return whether there is a place for another network or for the junction tree: a tab of the main window */
+	boolean hasTabs() {
 		return window.getUnbbayesFrame() != null;
+	}
+
+	/** @return whether there is a junction tree, and a place for it. A sampler has none, and the network may still have that of before */
+	boolean canShowJunctionTree() {
+		return hasTabs() && window.getController().getInferenceAlgorithm() instanceof JunctionTreeAlgorithm;
 	}
 
 	/** <i>Show only some nodes&hellip;</i>: today's filter, which the cards follow. */
@@ -739,14 +759,22 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (steps.getLastSaid() != null) {
 			parts.add(steps.getLastSaid());
 		}
+		IInferenceAlgorithm algorithm = window.getController().getInferenceAlgorithm();
+		StatusNotice notice = null;
 		if (updates.isOutOfDate()) {
 			parts.add(words.getString("beliefsNotCounted"));
-		} else if (updates.getUpdateNanos() >= 0 && !parts.isEmpty()) {
-			parts.add(MessageFormat.format(words.getString("calculatedBy"), words.getString("calculatedJunctionTree"), // see fits()
-					secondsText(updates.getUpdateNanos() / 1e9, Locale.getDefault())));
+		} else if (updates.getUpdateNanos() >= 0) {
+			notice = algorithm.getStatusNotice(); // sampling that stopped early says so in the place of the time (#4259)
+			if (notice != null) {
+				parts.add(notice.text());
+			} else if (!parts.isEmpty()) {
+				parts.add(MessageFormat.format(words.getString("calculatedBy"), algorithm.getClass() == JunctionTreeAlgorithm.class
+						? words.getString("calculatedJunctionTree") : algorithm.getName(),
+						secondsText(updates.getUpdateNanos() / 1e9, Locale.getDefault())));
+			}
 		}
 		if (!parts.isEmpty()) {
-			say(String.join(" \u00b7 ", parts));
+			say(String.join(" \u00b7 ", parts), notice == null ? null : notice.explanation());
 		}
 	}
 
@@ -782,13 +810,19 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** Later, because the algorithm also writes to the status line when it ends, on this thread but later (#2988). */
 	private void say(String text) {
+		say(text, null);
+	}
+
+	/** @param explanation for the tooltip; may be null */
+	private void say(String text, String explanation) {
 		boolean first = toSay == null;
 		toSay = text;
+		toExplain = explanation;
 		if (first) { // of what comes together, only the last text counts: a refusal takes the place of the step
 			SwingUtilities.invokeLater(() -> {
 				String last = toSay;
 				toSay = null;
-				window.setStatus(last);
+				window.setStatus(last, toExplain);
 			});
 		}
 	}
@@ -815,7 +849,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				beliefs.put(node, updates.getBeliefs(variable));
 				if (!observations.containsKey(variable) && updates.isCounted(variable)) {
 					rankings.put(node, rank(beliefs.get(node)));
-				} else if (!rankings.containsKey(node)) { // observed since it was compiled
+				} else if (!rankings.containsKey(node) && updates.isBeforeEvidenceKnown()) { // observed since it was compiled
 					rankings.put(node, rank(updates.getBeliefsBeforeEvidence(variable)));
 				}
 			}
@@ -870,7 +904,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		/** Only when there is evidence that changed something. */
 		@Override
 		public double getBeliefBefore(Node node, int state) {
-			float[] before = updates.getCounted().isEmpty() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
+			float[] before = updates.getCounted().isEmpty() || !updates.isBeforeEvidenceKnown() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
 			return before == null ? Double.NaN : before[state];
 		}
 

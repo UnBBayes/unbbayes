@@ -81,6 +81,7 @@ public class PluginManagerResources extends ListResourceBundle {
 		{"keptWhole", "Its folder was kept, with your files in it."},
 		{"keptFiles1", "1 of your files was kept."},
 		{"keptFiles", "{0} of your files were kept."},
+		{"showChanged", "Show"},
 		{"wereChanged1", "1 plug-in was changed"},
 		{"wereChanged", "{0} plug-ins were changed"},
 		{"wasUpdated", "Updated from {0}."},

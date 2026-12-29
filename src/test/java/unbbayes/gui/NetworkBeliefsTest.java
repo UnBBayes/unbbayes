@@ -73,6 +73,12 @@ import unbbayes.draw.NodeStyle;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
+import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.StatusNotice;
+import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
+import unbbayes.prs.INode;
+import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -276,11 +282,250 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** @return an algorithm for which <i>Beliefs</i> has no cards: the numbers of its uncertain evidence mean something else */
+	private static JunctionTreeAlgorithm withoutCards() {
+		return new JunctionTreeAlgorithm() {
+			@Override
+			public boolean takesNewProbabilities() {
+				return true;
+			}
+		};
+	}
+
+	/** Like a sampler: not a junction tree to the window, slow if asked, and it may stop early. The numbers are exact. */
+	private static final class Sampler extends AbstractInferenceAlgorithm {
+		private final JunctionTreeAlgorithm exact = new JunctionTreeAlgorithm();
+		private final List<String> calls = Collections.synchronizedList(new ArrayList<String>());
+		private volatile StatusNotice notice;
+		private volatile int milliseconds;
+
+		private void called(String what) {
+			calls.add(what + (SwingUtilities.isEventDispatchThread() ? " on the event thread" : ""));
+			try {
+				Thread.sleep(milliseconds);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+
+		@Override
+		public void setNetwork(Graph network) {
+			super.setNetwork(network);
+			exact.setNetwork(network);
+		}
+
+		@Override
+		public void run() {
+			called("run");
+			exact.run();
+		}
+
+		@Override
+		public void reset() {
+			called("reset");
+			exact.reset();
+		}
+
+		@Override
+		public void propagate() {
+			called("propagate");
+			exact.propagate();
+		}
+
+		@Override
+		public void evidenceRemoved(INode node) {
+			exact.evidenceRemoved(node);
+		}
+
+		@Override
+		public StatusNotice getStatusNotice() {
+			return notice;
+		}
+
+		@Override
+		public String getName() {
+			return "Test sampling";
+		}
+
+		@Override
+		public String getDescription() {
+			return "";
+		}
+	}
+
+	private Sampler sample() throws Throwable {
+		Sampler sampler = new Sampler();
+		EdtTestSupport.runOnEdt(() -> {
+			sampler.setNetwork(window.getSingleEntityNetwork());
+			window.getController().setInferenceAlgorithm(sampler);
+		});
+		return sampler;
+	}
+
+	/** Another algorithm has cards too. Its observations wait for <i>Update now</i>, and the status line has its name. */
+	@Test
+	public void anotherAlgorithmHasCards() throws Throwable {
+		open(load(ASIA));
+		Sampler sampler = sample();
+		seeBeliefs();
+		float[] before = {0};
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().isOpen());
+			assertFalse("it may be slow", beliefs().getUpdates().isAtOnce());
+			assertNull("it has no junction tree", find(more(), "moreJunctionTree"));
+			assertNotNull(find(more(), "moreOpenCopy"));
+			before[0] = belief("L", 0);
+		});
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().getUpdates().isOutOfDate());
+			assertEquals(before[0], belief("L", 0), 0);
+			named(more(), "moreUpdateNow").doClick(0);
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(belief("L", 0) > 5 * before[0]);
+			String status = window.getStatus().getText();
+			assertTrue(status, status.contains(" \u00b7 Test sampling, "));
+			sampler.notice = new StatusNotice("Stopped early", "Less exact");
+		});
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> named(more(), "moreUpdateNow").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			String status = window.getStatus().getText();
+			assertTrue("in the place of the time: " + status, status.endsWith(" \u00b7 Stopped early"));
+			assertEquals("Less exact", window.getStatus().getToolTipText());
+			sampler.notice = null;
+		});
+		assertFalse(sampler.calls.toString(), sampler.calls.contains("propagate on the event thread"));
+	}
+
+	/** Beliefs opens with evidence: what a sampler has to draw again for it isn't drawn on the event thread. */
+	@Test
+	public void openingWithEvidenceKeepsTheWindowAlive() throws Throwable {
+		open(load(ASIA));
+		Sampler sampler = sample();
+		seeBeliefs();
+		float[] without = {0}, with = {0};
+		without[0] = belief("L", 0);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
+		await(() -> !beliefs().getUpdates().isRunning());
+		with[0] = belief("L", 0);
+		sampler.milliseconds = 400;
+		sampler.calls.clear();
+		EdtTestSupport.runOnEdt(() -> {
+			window.showCompiledNetwork(true);
+			assertTrue("the calculation goes on", beliefs().getUpdates().isRunning());
+			assertFalse(beliefs().getUpdates().isBeforeEvidenceKnown());
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Arrays.asList("propagate", "propagate"), new ArrayList<String>(sampler.calls)); // without it, and with it
+			assertEquals(with[0], belief("L", 0), 1e-5);
+			assertEquals(without[0], beliefs().getUpdates().getBeliefsBeforeEvidence((TreeVariable) node("L"))[0], 1e-5);
+			assertFalse(beliefs().getUpdates().isOutOfDate());
+		});
+	}
+
+	/** The most probable explanation marks its states with 100 % when it propagates, also without evidence. Taking it back resets it. */
+	@Test
+	public void withoutEvidenceTheBeliefsAreThoseOfCompiling() throws Throwable {
+		open(load(ASIA));
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() {
+			@Override
+			public void propagate() {
+				super.propagate();
+				for (Node node : getNet().getNodes()) {
+					((TreeVariable) node).setMarginalAt(0, 1);
+				}
+			}
+		}));
+		seeBeliefs();
+		float compiled = belief("L", 0);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(1, belief("L", 0), 0);
+		EdtTestSupport.runOnEdt(() -> window.showCompiledNetwork(true)); // opens with evidence
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(compiled, beliefs().getUpdates().getBeliefsBeforeEvidence((TreeVariable) node("L"))[0], 1e-5);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertTrue(observed().isEmpty());
+		assertEquals(compiled, belief("L", 0), 1e-5);
+	}
+
+	/** The strengths of arcs are drawn in today's view, so it stays. */
+	@Test
+	public void theStrengthsOfArcsKeepTheirView() throws Throwable {
+		open(load(ASIA));
+		class Strengths extends JunctionTreeAlgorithm implements IEdgeStrengthAlgorithm {
+			@Override
+			public Float getStrength(Edge edge) { return null; }
+
+			@Override
+			public Float getStrengthNormalized(Edge edge) { return null; }
+
+			@Override
+			public void setStrength(Edge edge, Float strength) {}
+
+			@Override
+			public void clearStrength() {}
+
+			@Override
+			public Map<Edge, Float> getAllStrength() { return null; }
+
+			@Override
+			public Map<INode, Integer> getMainStates() { return null; }
+
+			@Override
+			public void setMainStates(Map<INode, Integer> mainStates) {}
+
+			@Override
+			public void backupAndCloneNet(ProbabilisticNetwork original, boolean overwrite) {}
+
+			@Override
+			public void restoreNetBackup(boolean delete) {}
+
+			@Override
+			public float getStrengthThreshold() { return 0; }
+
+			@Override
+			public void setStrengthThreshold(float strengthThreshold) {}
+		}
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new Strengths()));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(beliefs().isOpen());
+			assertTrue(window.getJspGraph().isShowing());
+		});
+	}
+
+	/** A plug-in that puts the compiled network into a panel of its own keeps it, as LPE does. */
+	@Test
+	public void aPlugInsOwnPanelStays() throws Throwable {
+		open(load(ASIA));
+		sample();
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.JTabbedPane own = new javax.swing.JTabbedPane();
+			own.add("Probability", window.getNetWindowCompilation());
+			window.getContentPane().add(own, NetworkWindow.PN_PANE_PN_COMPILATION_PANE);
+		});
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(beliefs().isOpen());
+			assertTrue(window.getJspGraph().isShowing());
+		});
+	}
+
 	/** Such as the panel that LPE's algorithm puts in the place of the canvas. */
 	@Test
-	public void aPlugInsAlgorithmShowsAsToday() throws Throwable {
+	public void anAlgorithmWithoutCardsShowsAsToday() throws Throwable {
 		open(load(ASIA));
-		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() { }));
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(withoutCards()));
 		seeBeliefs();
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(beliefs().isOpen());
@@ -291,7 +536,7 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue("and Core's algorithm brings the cards", beliefs().isOpen());
 			assertTrue(beliefs().isShowing());
-			window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() { });
+			window.getController().setInferenceAlgorithm(withoutCards());
 		});
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
@@ -595,6 +840,11 @@ public class NetworkBeliefsTest {
 				onEventThread[0] = SwingUtilities.isEventDispatchThread();
 				super.run();
 			}
+
+			@Override
+			public boolean takesNewProbabilities() {
+				return true; // so it has no cards
+			}
 		};
 		EdtTestSupport.runOnEdt(() -> {
 			beliefs().setInferenceAlgorithm(wanted);
@@ -604,7 +854,7 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(onEventThread[0]);
 			assertSame(wanted, window.getController().getInferenceAlgorithm());
-			assertFalse("a plug-in's algorithm shows as today", beliefs().isOpen());
+			assertFalse("an algorithm without cards shows as today", beliefs().isOpen());
 			assertTrue(window.getJspGraph().isShowing());
 			assertEquals(0, node("X").getEvidence());
 			assertEquals("it waits in its node", 1, node("S").getEvidence());
@@ -1404,7 +1654,7 @@ public class NetworkBeliefsTest {
 			assertEquals(CanvasZoom.format(0.5), zoomInTheStatusLine());
 			window.getGraphPane().setZoom(2);
 			assertEquals("that of Model doesn't show", CanvasZoom.format(0.5), zoomInTheStatusLine());
-			window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() { });
+			window.getController().setInferenceAlgorithm(withoutCards());
 		});
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> assertEquals("without cards", CanvasZoom.format(2), zoomInTheStatusLine()));
@@ -2013,7 +2263,7 @@ public class NetworkBeliefsTest {
 		assertFalse(javax.swing.SwingUtilities.isDescendingFrom(bounds, beliefs()));
 		seeBeliefs();
 		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, beliefs().getPanel()));
-		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(new JunctionTreeAlgorithm() { }));
+		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(withoutCards()));
 		EdtTestSupport.settle();
 		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, window.getNetWindowCompilation().getCenterPanel()));
 	}
