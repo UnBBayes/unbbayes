@@ -1,6 +1,6 @@
 # MEBN editor 2.0: UX spec
 
-**Status:** Approved (#2868); numbers (#4151) in review — **Issue:** #2206 — **Updated:** 2026-12-28 — **Owner:** Org · Product designer
+**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-28 — **Owner:** Org · Product designer
 
 > **This page replaces the first spec (#2230).** Rommel asked for a new design as part of the product-wide revamp
 > (#1768). He approved the direction and the teal pills on 2026-12-23, after seeing the mockups (#2206).
@@ -1032,6 +1032,8 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | {0} observations go away too: {1}. | {0} observações também são apagadas: {1}. |
 | These tables may use its states and need a look: {0}. · These conditions use it and need a look: {0}. | Estas tabelas podem usar os estados e precisam ser conferidas: {0}. · Estas condições usam o nó e precisam ser conferidas: {0}. |
 | Undo brings everything back. | Desfazer traz tudo de volta. |
+| Undone: {0}. (in the status line, with the name of the step) | Desfeito: {0}. |
+| table of {0} · observation of {0} (steps, after *Undo* in the menu) | tabela de {0} · observação de {0} |
 | Give {0} states? · Give it states · Keep the number · Its limits and its distribution go away. | Dar estados a {0}? · Dar estados · Manter o número · Os limites e a distribuição são apagados. |
 | Change {0}? · Change and remove them · Keep it as it is · {0} has no value below {1}. · {0} has no value above {1}. | Mudar {0}? · Mudar e apagar · Manter como está · {0} não tem valor abaixo de {1}. · {0} não tem valor acima de {1}. |
 | {0} is a number now. · {0} goes from {1} to {2} now. · {0} has {1} steps now. | {0} agora é um número. · {0} agora vai de {1} a {2}. · {0} agora tem {1} passos. |
