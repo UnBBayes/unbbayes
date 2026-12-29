@@ -1389,7 +1389,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		@Override
 		public String getHint(Node node) {
 			BestPlan.Entry entry = getEntry(node);
-			if (entry == null) {
+			// only where there are numbers to speak of: not with too many results, a tie or a decision to make first
+			if (entry == null || blocked.contains(node) || entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES
+					&& entry.getStatus() != BestPlan.Status.BEST_FOR_EACH_RESULT && entry.getStatus() != BestPlan.Status.PROBABILITIES) {
 				return null;
 			}
 			List<String> choices = new ArrayList<String>();

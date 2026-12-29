@@ -374,6 +374,46 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** A decision that shows no number has no numbers that could assume a choice (#2993). */
+	@Test
+	public void aDecisionWithTooManyResultsAssumesNothing() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("many results");
+		int results = 101;
+		Node first = addNode(network, new DecisionNode(), "First", 2), seen = addNode(network, new ProbabilisticNode(), "Seen", results);
+		Node second = addNode(network, new DecisionNode(), "Second", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		for (Node[] arc : new Node[][] { { first, seen }, { first, second }, { seen, second }, { first, utility }, { second, utility } }) {
+			network.addEdge(new Edge(arc[0], arc[1]));
+		}
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 1f / results);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < 4; i++) {
+			utilities.setValue(i, 10 * (i + 1));
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("These numbers assume the best choice: First = \u201cs1\u201d.", beliefs().getAssumedSentence(seen));
+			assertNull(beliefs().getAssumedSentence(second));
+		});
+	}
+
+	private static Node addNode(ProbabilisticNetwork network, Node node, String name, int states) {
+		node.setName(name);
+		for (int i = 0; i < states; i++) {
+			node.appendState("s" + i);
+		}
+		if (node instanceof ProbabilisticNode) {
+			((ProbabilisticNode) node).getProbabilityFunction().addVariable((ProbabilisticNode) node);
+		} else if (node instanceof UtilityNode) {
+			((UtilityNode) node).getProbabilityFunction().addVariable((UtilityNode) node);
+		}
+		network.addNode(node);
+		return node;
+	}
+
 	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
 	@Test
 	public void aClickOnAnOptionDecidesIt() throws Throwable {
@@ -397,6 +437,12 @@ public class NetworkBeliefsTest {
 			beliefs().choose(structure);
 			assertEquals("These numbers assume the best choice: Seismic test? = \u201cyes\u201d.", said("assumedChoices"));
 			assertEquals(said("assumedChoices"), beliefs().getAssumedSentence(structure));
+			BeliefCanvas canvas = beliefs().getCanvas();
+			canvas.setShapes(Collections.singleton(structure), true);
+			String heard = canvas.getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.endsWith("%. " + said("assumedChoices")));
+			assertFalse(heard, heard.contains(".:"));
+			canvas.setShapes(Collections.singleton(structure), false);
 		});
 		click("Test", 0);
 		await(() -> test.hasEvidence());
