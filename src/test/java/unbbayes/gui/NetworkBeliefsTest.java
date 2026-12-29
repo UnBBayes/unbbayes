@@ -12,6 +12,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
+import unbbayes.controller.NetworkController;
+import javax.swing.JTable;
+import java.awt.event.KeyListener;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -302,6 +305,42 @@ public class NetworkBeliefsTest {
 				ResourceController.newInstance().getBundle(GuiResources.class.getName()));
 	}
 
+	/** Each key that <i>More</i> shows works, on the cards and in the list. <i>Print…</i> has its key from the menu <i>File</i>. */
+	@Test
+	public void theKeysOfMoreWork() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			List<String> silent = new ArrayList<String>();
+			int keys = 0;
+			for (Component entry : more().getComponents()) {
+				javax.swing.KeyStroke key = entry instanceof javax.swing.JMenuItem ? ((javax.swing.JMenuItem) entry).getAccelerator() : null;
+				if (key != null && !"filePrint".equals(entry.getName())) {
+					keys++;
+					for (JComponent on : Arrays.<JComponent>asList(beliefs().getCanvas(), nodeList().getList())) {
+						if (!press(on, key.getKeyCode(), key.getModifiers())) {
+							silent.add(entry.getName());
+						}
+					}
+				}
+			}
+			assertEquals(Collections.emptyList(), silent);
+			assertEquals("Update now and the filter", 2, keys);
+		});
+		filter("A", "X"); // the key opened its window
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("AX", shownCards());
+			window.getGraphPane().getSearchPopup().dispose(); // there is one for all networks
+		});
+	}
+
+	/** Presses the key as a user does who is there. @return whether anything took it */
+	private static boolean press(JComponent on, int key, int modifiers) {
+		return javax.swing.SwingUtilities.processKeyBindings(new KeyEvent(on, KeyEvent.KEY_PRESSED, 0,
+				modifiers & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK | InputEvent.ALT_DOWN_MASK),
+				key, KeyEvent.CHAR_UNDEFINED));
+	}
+
 	/** <i>More</i> has the junction tree, in a tab of its own, and the options. */
 	@Test
 	public void moreHasTheJunctionTreeAndTheOptions() throws Throwable {
@@ -315,6 +354,215 @@ public class NetworkBeliefsTest {
 			named(menu, "moreJunctionTree").doClick(0);
 			assertEquals(windows + 1, frame.getDesktop().getAllFrames().length);
 			assertTrue("the network stays as it is", beliefs().isOpen());
+		});
+	}
+
+	/** Chooses these rows in the filter's window, as the user does with the keyboard. */
+	private void filter(String... names) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = (JTable) find((Container) window.getGraphPane().getSearchPopup(), each -> each instanceof JTable);
+			table.clearSelection();
+			for (int row = 0; row < table.getRowCount(); row++) {
+				if (Arrays.asList(names).contains(table.getValueAt(row, 0))) {
+					table.addRowSelectionInterval(row, row);
+				}
+			}
+			for (KeyListener each : table.getKeyListeners()) {
+				each.keyReleased(new KeyEvent(table, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_DOWN, KeyEvent.CHAR_UNDEFINED));
+			}
+		});
+	}
+
+	/** @return the names of the nodes whose cards show */
+	private String shownCards() {
+		StringBuilder names = new StringBuilder();
+		cards().forEach((name, box) -> names.append(box == null ? "" : name));
+		return names.toString();
+	}
+
+	private static BufferedImage paint(JComponent picture) {
+		BufferedImage image = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		picture.paint(g);
+		g.dispose();
+		return image;
+	}
+
+	private static int count(BufferedImage image, Color colour) {
+		int count = 0;
+		for (int pixel : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
+			count += (pixel & 0xffffff) == (colour.getRGB() & 0xffffff) ? 1 : 0;
+		}
+		return count;
+	}
+
+	private static boolean same(BufferedImage one, BufferedImage other) {
+		return one.getWidth() == other.getWidth() && one.getHeight() == other.getHeight()
+				&& Arrays.equals(one.getRGB(0, 0, one.getWidth(), one.getHeight(), null, 0, one.getWidth()),
+						other.getRGB(0, 0, one.getWidth(), one.getHeight(), null, 0, one.getWidth()));
+	}
+
+	/** Today's filter hides the other cards. Those that stay don't move, and a dashed line joins two that are connected through hidden ones. */
+	@Test
+	public void theFilterHidesCards() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Map<String, Rectangle> before = cards();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(window.getSingleEntityNetwork().getNode("T"));
+			named(more(), "moreFilter").doClick(0);
+		});
+		filter("A", "X", "T");
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("ATX", shownCards());
+			assertEquals("T", beliefs().getCanvas().getSelectedNode().getName());
+		});
+		filter("A", "X");
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("AX", shownCards());
+			assertEquals(before.get("A"), cards().get("A"));
+			assertEquals(before.get("X"), cards().get("X"));
+			assertNull("what is hidden isn't selected", beliefs().getCanvas().getSelectedNode());
+			assertNull(beliefs().getList().getNodeList().getSelectedNode());
+			beliefs().getCanvas().selectAll();
+			assertEquals(2, beliefs().getCanvas().getSelectedNodes().size());
+			beliefs().getCanvas().setSelectedNode(null);
+			assertTrue("a line from A to X", count(paint(beliefs().getCanvas().getPicture()), CanvasPalette.current().arc()) > 20);
+		});
+		int[] without = new int[1];
+		filter("A");
+		EdtTestSupport.runOnEdt(() -> without[0] = count(paint(beliefs().getCanvas().getPicture()), CanvasPalette.current().arc()));
+		assertEquals("no line without the other end", 0, without[0]);
+		filter();
+		EdtTestSupport.runOnEdt(() -> assertEquals("nothing chosen shows everything", "ABDELSTX", shownCards()));
+		filter("A", "X");
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().getSearchPopup().dispose());
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("ABDELSTX", shownCards());
+			assertEquals(before, cards());
+			named(more(), "moreFilter").doClick(0);
+		});
+		filter("A", "X");
+		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane()); // as Undo does
+		EdtTestSupport.settle();
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("the filter ends with the view", "ABDELSTX", shownCards());
+			assertNull(window.getGraphPane().getSearchPopup());
+		});
+	}
+
+	/** <i>Open a copy</i> shows the copy's cards, with the same evidence. */
+	@Test
+	public void aCopyFromBeliefs() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		float smoker = belief("S", 0);
+		NetworkWindow original = window;
+		EdtTestSupport.runOnEdt(() -> named(more(), "moreOpenCopy").doClick(0));
+		EdtTestSupport.runOnEdt(() -> window = (NetworkWindow) frame.getSelectedWindow());
+		assertTrue("a window of its own", window != original);
+		await(() -> window.isCompiled() && !window.isCompiling() && beliefs().isOpen() && !beliefs().getUpdates().getObservations().isEmpty());
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(smoker, belief("S", 0), 1e-6f);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1, beliefs().getUpdates().getObservations().size());
+			assertTrue(original.getBeliefs().isOpen());
+		});
+	}
+
+	/** What is printed or saved from <i>Beliefs</i> are the cards and the tables of the nodes that are selected there. */
+	@Test
+	public void theCardsAreWhatIsPrinted() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		List<String> done = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(named(more(), "filePrint").isEnabled());
+			assertTrue(named(more(), "filePicture").isEnabled());
+			beliefs().getCanvas().setSelectedNode(null);
+			NetworkController recorder = new NetworkController(window.getSingleEntityNetwork(), window) {
+				private void cards(String what, JComponent network) {
+					assertTrue("not today's canvas", network != window.getGraphPane());
+					assertTrue("with the cards", count(paint(network), CanvasPalette.current().arc()) > 100);
+					done.add(what);
+				}
+
+				@Override
+				public void printNet(JComponent network, Rectangle rectangle) {
+					assertEquals(network.getSize(), rectangle.getSize());
+					cards("print", network);
+				}
+
+				@Override
+				public void previewPrintNet(JComponent network, Rectangle rectangle) {
+					assertEquals(network.getSize(), rectangle.getSize());
+					cards("preview", network);
+				}
+
+				@Override
+				public void saveNetImage(JComponent picture) {
+					cards("save", picture);
+				}
+
+				@Override
+				public void printTable() {
+					done.add("print " + window.getGraphPane().getSelectedGroup());
+				}
+
+				@Override
+				public void saveTableImage(Node node) {
+					done.add("save " + node.getName());
+				}
+			};
+			assertFalse("no table without a node", choose(recorder, false, "table", null));
+			choose(recorder, false, "network", "print");
+			choose(recorder, false, "network", "preview");
+			choose(recorder, true, "network", "save");
+			beliefs().getCanvas().setSelectedNodes(Arrays.asList(window.getSingleEntityNetwork().getNode("D"), window.getSingleEntityNetwork().getNode("L")));
+			assertTrue(choose(recorder, false, "table", "print"));
+			assertTrue(choose(recorder, true, "table", "save"));
+			assertEquals(5, done.size());
+			assertEquals(Arrays.asList("print", "preview", "save"), done.subList(0, 3));
+			assertEquals(2, window.getGraphPane().getSelectedGroup().size());
+			assertEquals("save D", done.get(4));
+		});
+	}
+
+	/** @return whether the choice was on. @param button null to look only */
+	private boolean choose(NetworkController controller, boolean picture, String choice, String button) {
+		PrintChoice dialog = new PrintChoice(frame, window, controller, picture,
+				ResourceController.newInstance().getBundle(GuiResources.class.getName()));
+		boolean on = named(dialog.getContentPane(), choice).isEnabled();
+		SwingUtilities.invokeLater(() -> {
+			named(dialog.getContentPane(), choice).doClick(0);
+			named(dialog.getContentPane(), button == null ? "cancel" : button).doClick(0);
+		});
+		dialog.ask();
+		return on;
+	}
+
+	/** The zoom, the selection and the focus are only on the screen. */
+	@Test
+	public void aPictureHasOnlyTheNetwork() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			canvas.setSelectedNode(null);
+			BufferedImage plain = paint(canvas.getPicture());
+			canvas.selectAll();
+			assertTrue("the selection", same(plain, paint(canvas.getPicture())));
+			canvas.setZoom(2);
+			frame.validate();
+			assertTrue("the zoom", same(plain, paint(canvas.getPicture())));
+			canvas.setZoom(0.5);
+			frame.validate();
+			assertTrue("a small zoom", same(plain, paint(canvas.getPicture())));
 		});
 	}
 
@@ -1984,6 +2232,39 @@ public class NetworkBeliefsTest {
 			EdtTestSupport.settle();
 			picture(look, "more-");
 			EdtTestSupport.runOnEdt(() -> MenuSelectionManager.defaultManager().clearSelectedPath());
+		}
+	}
+
+	/** For the eye: the filter in <i>Beliefs</i>, and what is saved as a picture. */
+	@Test
+	public void picturesOfTheFilterAndOnPaper() throws Throwable {
+		for (FlatLaf look : new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf()}) {
+			if (frame != null) {
+				EdtTestSupport.runOnEdt(() -> frame.dispose());
+				EdtTestSupport.settle();
+			}
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("X", 0);
+			String end = (look.isDark() ? "dark-" : "light-") + Locale.getDefault().getLanguage() + ".png";
+			EdtTestSupport.runOnEdt(() -> {
+				new File("target/screenshots").mkdirs();
+				ImageIO.write(paint(beliefs().getCanvas().getPicture()), "png", new File("target/screenshots/beliefs-paper-" + end));
+				JTable table = window.getController().makeTable(window.getSingleEntityNetwork().getNode("D")).getTable();
+				table.setSize(table.getPreferredSize());
+				table.doLayout();
+				ImageIO.write(paint(table), "png", new File("target/screenshots/beliefs-table-" + end));
+				beliefs().getCanvas().setSelectedNode(null);
+				beliefs().showFilter();
+			});
+			filter("A", "S", "D", "X");
+			picture(look, "filter-");
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().getSearchPopup().dispose());
+			EdtTestSupport.settle();
 		}
 	}
 

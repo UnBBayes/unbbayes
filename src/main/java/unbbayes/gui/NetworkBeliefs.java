@@ -165,6 +165,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		});
 		add(columns, BorderLayout.CENTER);
 		canvas.addChangeListener(e -> selected());
+		window.getGraphPane().setFilterListener((nodes, links) -> {
+			canvas.setShownOnly(nodes, links.stream().map(link -> new Node[] {link.getOriginNode(), link.getDestinationNode()})
+					.collect(Collectors.toList()));
+			if (open) {
+				showSelected();
+			}
+		});
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(Shortcuts.menuKey(KeyEvent.VK_F), "findNode");
 		getActionMap().put("findNode", new AbstractAction() {
 			private static final long serialVersionUID = 1L;
@@ -173,6 +180,15 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			public void actionPerformed(ActionEvent e) {
 				columns.setListOpen(true);
 				list.getNodeList().focusFilter();
+			}
+		});
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(Shortcuts.menuKey(KeyEvent.VK_L), "filter"); // in Model the canvas listens for it
+		getActionMap().put("filter", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				showFilter();
 			}
 		});
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "hideNotice");
@@ -327,6 +343,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** <i>Model</i> or today's compiled network shows instead. What is observed is kept. */
 	void close() {
 		open = false;
+		window.getGraphPane().closeFilter();
+		canvas.setShownOnly(null, Collections.emptyList()); // at once: the filter's window tells it later
 		hideNotice();
 		steps.forgetLastSaid();
 		compilation = window.getController().getSENController().getCompilations();
@@ -481,6 +499,25 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** @return whether there is a place for the junction tree: a tab of the main window. The cards are only for networks that have one, see {@link #fits()} */
 	boolean canShowJunctionTree() {
 		return window.getUnbbayesFrame() != null;
+	}
+
+	/** <i>Show only some nodes&hellip;</i>: today's filter, which the cards follow. */
+	void showFilter() {
+		window.getGraphPane().new SearchNodeKeyManager().showFilterFromMenu();
+	}
+
+	/** @return <i>Open a copy</i> for this window, with what is observed */
+	OpenCopyAction newOpenCopy() {
+		return new OpenCopyAction(window);
+	}
+
+	boolean canPrint() {
+		return PrintChoice.canPrint(window);
+	}
+
+	/** <i>Print&hellip;</i> or <i>Save as picture&hellip;</i> */
+	void print(boolean picture) {
+		PrintChoice.ask(SwingUtilities.getWindowAncestor(this), window, picture, words);
 	}
 
 	/** <i>Junction tree</i>, in a tab of its own. */

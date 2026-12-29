@@ -10,6 +10,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
@@ -29,6 +30,8 @@ final class BeliefsHeader extends JPanel {
 
 	private static final int MODEL = 0;
 	private static final int BELIEFS = 1;
+
+	private OpenCopyAction openCopy;
 
 	BeliefsHeader(PNCompilationPane pane, NetworkBeliefs beliefs, ResourceBundle words) {
 		setName("beliefsHeader");
@@ -111,11 +114,23 @@ final class BeliefsHeader extends JPanel {
 				.setEnabled(beliefs.getUpdates().isOutOfDate());
 		menu.addSeparator();
 		ModelHeader.item(menu, "morePutCardsBack", words, null, beliefs::putCardsBack).setEnabled(beliefs.getCanvas().hasMovedCards());
+		ModelHeader.item(menu, "moreFilter", words, Shortcuts.menuKey(KeyEvent.VK_L), beliefs::showFilter);
+		if (beliefs.canShowJunctionTree()) { // the same condition: a place in the main window
+			if (openCopy == null) {
+				openCopy = beliefs.newOpenCopy();
+			}
+			openCopy.refresh();
+			menu.add(new JMenuItem(openCopy)).setName("moreOpenCopy");
+		}
 		menu.addSeparator();
 		ModelHeader.item(menu, "moreHowCalculated", words, null, () -> pane.getLog().doClick(0));
 		if (beliefs.canShowJunctionTree()) {
 			ModelHeader.item(menu, "moreJunctionTree", words, null, beliefs::showJunctionTree);
 		}
+		menu.addSeparator();
+		boolean canPrint = beliefs.canPrint();
+		ModelHeader.item(menu, "filePrint", words, Shortcuts.menuKey(KeyEvent.VK_P), () -> beliefs.print(false)).setEnabled(canPrint);
+		ModelHeader.item(menu, "filePicture", words, null, () -> beliefs.print(true)).setEnabled(canPrint);
 		if (beliefs.hasOptions()) {
 			menu.addSeparator();
 			ModelHeader.item(menu, "moreOptions", words, null, beliefs::showOptions);

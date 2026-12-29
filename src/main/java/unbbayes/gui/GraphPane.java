@@ -204,6 +204,43 @@ public class GraphPane extends UCanvas {
 	private List<LabelUpdaterCommand> labelHandlers;
 	
 	private static Boolean filterNodeFunctionality = false;
+
+	/** Is told which nodes the filter shows, for a view that shows the same network in its own way (#2989). */
+	interface FilterListener {
+
+		/**
+		 * @param shown the nodes that the filter leaves; null when it shows all of them again
+		 * @param links the lines between two of them that are connected through hidden nodes only
+		 */
+		void filtered(List<Node> shown, List<Edge> links);
+	}
+
+	private transient FilterListener filterListener;
+
+	/** @param listener is told what the filter shows, each time it changes */
+	void setFilterListener(FilterListener listener) {
+		filterListener = listener;
+	}
+
+	/** Closes the filter's window if it is this network's, and all nodes show again. */
+	void closeFilter() {
+		if (Boolean.TRUE.equals(filterNodeFunctionality) && searchPopup != null && mainPanel != null
+				&& SwingUtilities.getWindowAncestor(mainPanel) == searchPopup) { // there is one window for all networks
+			searchPopup.dispose();
+		}
+	}
+
+	private void tellFiltered(List<Node> shown, List<Component> lines) {
+		if (filterListener != null) {
+			List<Edge> links = new ArrayList<Edge>();
+			for (Component line : lines) {
+				if (line.isVisible()) { // those of the choice before are only hidden
+					links.add(((UShapeLine) line).getEdge());
+				}
+			}
+			filterListener.filtered(shown, links);
+		}
+	}
 	
 	private static Window searchPopup = null;
 	
@@ -3775,10 +3812,12 @@ public class GraphPane extends UCanvas {
 				JTable table = (JTable) eventSource;
 				int[] selectedRows = table.getSelectedRows();
 				int rowCount = selectedRows.length;
+				List<Node> shownNodes = null;
 
 				if (rowCount > 0) {
 				
 					List<Node> filteredNodes = getFilteredNodes(table);
+					shownNodes = filteredNodes;
 					disableFilteredOutNodes(filteredNodes);
 					
 					for (int sourceNode = 0; sourceNode < rowCount; sourceNode++) {
@@ -3800,6 +3839,7 @@ public class GraphPane extends UCanvas {
 						
 					}
 				}
+				tellFiltered(shownNodes, addedComponent);
 					
 			} catch (Exception e) {
 				handleCommonException(e);
@@ -4010,6 +4050,7 @@ public class GraphPane extends UCanvas {
 				filterNodeFunctionality = false;
 				searchPopup = null;
 				tableScrollPane = null;
+				tellFiltered(null, new ArrayList<Component>());
 			}
 		}
 		
