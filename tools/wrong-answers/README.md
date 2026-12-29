@@ -83,6 +83,7 @@ For the first three networks that need a look, the output has the seed, the step
 - **MEBN:** random models with 2 or 3 entities of one type and findings over a link between them, asked through `HeadlessMebn` with all nodes at once or one node alone. The right answers come from the ground network, which the method writes out itself. With findings that can't all be true, a question for one node needs a look (#4652). Number variables, recursion, ordered types, learning and the MEBN window aren't tried.
 - **UnBMiner** (`miner-naive-bayes`): the naive Bayes classifier, on random nominal data with a weight per row, against the counts with one added to each. It needs a look when an attribute's value is missing (#3108). The other classifiers aren't tried.
 - **SBN** (`sbn`): findings and Propagate, on count tables with a hundred million cases for each parent combination, so that the answer has to be that of the ordinary network. It needs a look in every situation (#4662).
+- **PRM** (`prm`): a model with one class per node and one row per class, so that the network it builds is the case. Observations that can't all be true need a look (#4664). Aggregate functions, classes with several rows and PRM - RU aren't tried.
 - **Evaluate network:** one run draws a fifth of the `--samples`. A network isn't compared if a state of the target would be drawn fewer than about 50 times in a run. The exact way has no conditions, so it is only tried without findings.
 
 ## Adding a method
