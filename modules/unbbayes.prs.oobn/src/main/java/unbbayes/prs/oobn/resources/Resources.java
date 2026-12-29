@@ -36,6 +36,7 @@ public class Resources extends ListResourceBundle {
 		{"InstanceOutputNodeHasNoParents", "Output node of an instance should have no parents"},
 		{"InstanceInputNodeHasNoMultipleParents", "Input node of an instance should not have multiple parents"},
 		{"instancesInCircle", "Not compiled: instances share their nodes in a circle, and this can''t be calculated. The node {0} is in {1} and in {2}, but it is not used in between, in: {3}. Put the nodes of these instances into one class."},
+		{"sameFullName", "Not compiled: two nodes would have the same name, {0}, because a node in an instance gets the name of the instance in front. They are {1} and {2}. Give one of them, or its instance, another name."},
 		{"NoNodeIsParentOf2InstanceInput","No node should be parent of 2 or more instance input node"},
 		{"PleaseAddParentToInstanceInputNodes","Please, add an edge to an input node"},
 		{"PleaseAddChildToInstanceOutputNodes", "Please, add an edge to an output node"},

@@ -42,8 +42,12 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 
 	
 	private IDisconnectedNetworkToMultipleSubnetworkConverter multipleSubNetworkConverter = null;
-	/** The full name of the instance that each network was made from; the name of the class for the main one. */
+	/** The instance that each network was made from, as x.y for y inside x; the name of the class for the main one. */
 	private final Map<Network, String> instanceOfNetwork = new IdentityHashMap<Network, String>();
+	/** The names of the instances around the one that is visited now, from the outside, and its own. */
+	private final List<String> path = new ArrayList<String>();
+	/** Which node has its table under each name of the MSBN, for the message. */
+	private final Map<String, String> owners = new HashMap<String, String>();
 	
 	/**
 	 * Default constructor. It is made protected in order to make it easier to extend
@@ -96,6 +100,8 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		// what each section comes from, for messages: SubNetwork has no equals of its own, so these are the objects themselves
 		final Map<SubNetwork, String> instanceOfSection = new IdentityHashMap<SubNetwork, String>();
 		instanceOfNetwork.clear();
+		path.clear();
+		owners.clear();
 		AbstractMSBN msbn = new SingleAgentMSBN(mainClass.getClassName()) {	// MSBN to be returned
 			/** The user of an OOBN made instances, not sections (#4407). */
 			@Override
@@ -152,6 +158,26 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		return msbn;
 	}
 	
+	/**
+	 * An MSBN knows a node only by its name. The node m in the instance x is x_m there, and the class can have a node x_m of its own: they
+	 * would count as one node (#4422). An input that is connected isn't an owner, because it is the same node as its parent on purpose.
+	 * @param name	the name in the MSBN
+	 * @param node	says which node it is
+	 */
+	private void refuseSameName(String name, String node) {
+		String other = owners.put(name, node);
+		if (other != null) {
+			throw new IllegalArgumentException(MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+					.getString("sameFullName"), name, other, node));
+		}
+	}
+
+	/** @return the node and where it is, such as "m" (x.y: Part) */
+	private static String describe(String node, String instance, IOOBNClass type) {
+		String className = type.getClassName();
+		return "\"" + node + "\" (" + (instance.equals(className) ? "" : instance + ": ") + className + ")";
+	}
+
 	private static Set<String> getNames(Network network) {
 		Set<String> ret = new HashSet<String>();
 		for (Node node : network.getNodes()) {
@@ -242,7 +268,8 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 			}
 		}
 		
-		instanceOfNetwork.put(newNetwork, prefix.isEmpty() ? thisInstance.getName() : prefix.substring(0, prefix.length() - 1));
+		String instanceName = path.isEmpty() ? thisInstance.getName() : String.join(".", path);
+		instanceOfNetwork.put(newNetwork, instanceName);
 		
 		// start filling nodes using the class' nodes
 		for (IOOBNNode node : thisInstance.getParentClass().getAllNodes()) {
@@ -291,6 +318,7 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 					// This means that the input node must behave as it is an private node
 					// simply add prefix to its name.
 					probabilisticNode.setName(prefix + probabilisticNode.getName());
+					refuseSameName(probabilisticNode.getName(), describe(node.getName(), instanceName, thisInstance.getParentClass()));
 				}				
 				
 				// since it may be a parent of an instance input node, let's register it
@@ -310,6 +338,8 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 				probabilisticNode.setName(prefix + probabilisticNode.getName());
 				if (node.getType() == IOOBNNode.TYPE_INSTANCE_OUTPUT) {
 					setUniform(probabilisticNode);	// its table is in the instance
+				} else {
+					refuseSameName(probabilisticNode.getName(), describe(node.getName(), instanceName, thisInstance.getParentClass()));
 				}
 				
 				// since it may be a parent of an instance input node, let's register it
@@ -416,9 +446,11 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		
 		// do recursively (and add them to the list of generated network)
 		for (IOOBNNode instance : usedInstances) {
+			path.add(instance.getName());
 			ret.addAll(this.generateNetworksRecursively( instance
 						  							   , prefix + instance.getName() + "_"
 						  							   , newInputInstanceToParentCloneMap ) );
+			path.remove(path.size() - 1);
 		}
 		
 		

@@ -186,6 +186,8 @@ warbird, and the chance that it may harm you rises from 8.12 % to 57.45 %.
 - Instances can't share their nodes in a circle, for example if one instance's output is another one's input, both depend on the class
   around them, and nothing there connects these nodes. *Compile* then names a node and the instances
   ([#4407](https://github.com/UnBBayes/unbbayes/issues/4407)).
+- In the compiled network, a node `m` in the instance `x` is called `x_m`. If another node gets the same name, *Compile* names both and
+  stops: give one of them another name ([#4422](https://github.com/UnBBayes/unbbayes/issues/4422)).
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): the order of the sections changes between runs.
 
 ## Next steps

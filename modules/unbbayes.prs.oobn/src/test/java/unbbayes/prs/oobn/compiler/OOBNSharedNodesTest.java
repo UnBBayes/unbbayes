@@ -211,6 +211,58 @@ public class OOBNSharedNodesTest {
 		}
 	}
 
+	private void assertRefused(String english, String portuguese, String... classes) throws Exception {
+		Locale before = Locale.getDefault();
+		try {
+			for (String language : new String[] {"en", "pt"}) {
+				Locale.setDefault(new Locale(language));
+				String expected = "en".equals(language) ? english : portuguese;
+				try {
+					compiled(classes);
+					fail("it was compiled");
+				} catch (IllegalArgumentException e) {
+					assertTrue(e.getMessage(), expected.equals(e.getMessage()));
+				}
+			}
+		} finally {
+			Locale.setDefault(before);
+		}
+	}
+
+	/** The example of #4422: x_m of Top and m inside x showed 79.4 %, where 30 % and 90 % are right. */
+	@Test
+	public void aNodeIsCalledLikeOneInsideAnInstance() throws Exception {
+		String part = type("Part", "", "n", node("m", "0.9 0.1"), node("n | m", "0.8 0.2 0.1 0.9"));
+		String instance = instance("x", "Part", "; x_n = n");
+		assertRefused("Not compiled: two nodes would have the same name, x_m, because a node in an instance gets the name of the instance in front. "
+				+ "They are \"x_m\" (Top) and \"m\" (x: Part). Give one of them, or its instance, another name.",
+				"N\u00e3o compilada: dois n\u00f3s teriam o mesmo nome, x_m, porque um n\u00f3 de uma inst\u00e2ncia recebe o nome dela na frente. "
+				+ "S\u00e3o \"x_m\" (Top) e \"m\" (x: Part). D\u00ea outro nome a um deles ou \u00e0 sua inst\u00e2ncia.",
+				part, type("Top", "", "", node("x_m", "0.3 0.7"), instance, node("y | x_m x_n", "0.9 0.1 0.6 0.4 0.5 0.5 0.2 0.8")));
+		// what the message says helps
+		SingleAgentMSBN msbn = compiled(part, type("Top", "", "", node("other", "0.3 0.7"), instance,
+				node("y | other x_n", "0.9 0.1 0.6 0.4 0.5 0.5 0.2 0.8")));
+		assertYes(msbn, "other", 0.3);
+		assertYes(msbn, "x_m", 0.9);
+		assertYes(msbn, "y", 0.3 * (0.73 * 0.9 + 0.27 * 0.6) + 0.7 * (0.73 * 0.5 + 0.27 * 0.2));
+	}
+
+	/** The instance x_y, and the instance y inside x. */
+	@Test
+	public void twoInstancesWithTheSameFullName() throws Exception {
+		String part = type("Part", "", "n", node("m", "0.9 0.1"), node("n | m", "0.8 0.2 0.1 0.9"));
+		String middle = type("Middle", "", "k", instance("y", "Part", "; y_n = n"), node("k | y_n", "0.7 0.3 0.2 0.8"));
+		String top = type("Top", "", "", instance("x_y", "Part", "; x_y_n = n"), instance("x", "Middle", "; x_k = k"),
+				node("z | x_y_n x_k", "0.9 0.1 0.6 0.4 0.5 0.5 0.2 0.8"));
+		try {
+			compiled(part, middle, top);
+			fail("it was compiled");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(" (x_y: Part)") && e.getMessage().contains(" (x.y: Part)"));
+		}
+		assertYes(compiled(part, middle, top.replace("x_y", "w")), "w_n", 0.73);
+	}
+
 	private static double yes(SingleAgentMSBN msbn, String name) {
 		for (int i = 0; i < msbn.getNetCount(); i++) {
 			if (msbn.getNetAt(i).getNode(name) != null) {

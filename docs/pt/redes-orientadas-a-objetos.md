@@ -190,6 +190,8 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 - As instâncias não podem compartilhar os nós em círculo: por exemplo, se a saída de uma é a entrada de outra, ambas dependem da
   classe em volta, e nada ali liga esses nós. *Compilar* diz então o nome de um nó e das instâncias
   ([#4407](https://github.com/UnBBayes/unbbayes/issues/4407)).
+- Na rede compilada, um nó `m` da instância `x` se chama `x_m`. Se outro nó recebe o mesmo nome, *Compilar* diz quais são os dois e
+  para: dê outro nome a um deles ([#4422](https://github.com/UnBBayes/unbbayes/issues/4422)).
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): a ordem das seções muda entre execuções.
 
 ## Próximos passos
