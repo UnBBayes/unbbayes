@@ -43,7 +43,6 @@ public class AssetNetwork extends ProbabilisticNetwork {
 	 */
 	protected AssetNetwork() {
 		super("Asset Network");
-		setHierarchicTree(null);
 		setLogManager(null);
 //		getLogManager().setEnabled(false);
 		

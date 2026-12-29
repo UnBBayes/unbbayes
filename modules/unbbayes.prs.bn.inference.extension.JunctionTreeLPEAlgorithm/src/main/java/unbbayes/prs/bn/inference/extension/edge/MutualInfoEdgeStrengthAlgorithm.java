@@ -542,6 +542,14 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	}
 
+	/** Passes it on to the wrapped algorithm: that one may have changed the network when it compiled. */
+	@Override
+	public void returnToEditing() {
+		if (wrappedObject != null) {
+			wrappedObject.returnToEditing();
+		}
+	}
+
 	/**
 	 * The arcs between parents, which the listeners add for the strengths, change the tables of their children. The check
 	 * reads these tables to tell "impossible" from "too improbable", so this asks again on a copy without the arcs (#4239).

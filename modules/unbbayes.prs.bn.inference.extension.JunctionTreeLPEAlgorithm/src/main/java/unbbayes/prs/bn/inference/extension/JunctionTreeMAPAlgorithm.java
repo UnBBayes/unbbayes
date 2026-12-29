@@ -3,11 +3,15 @@
  */
 package unbbayes.prs.bn.inference.extension;
 
+import unbbayes.controller.resources.ControllerResources;
+import unbbayes.util.ResourceController;
+
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.Map.Entry;
 
 import unbbayes.prs.Graph;
@@ -83,6 +87,22 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		}
 
 		copyMarginals(getNet());
+	}
+
+	/** Where the text of the window's status line goes, or null without a window. */
+	private transient Consumer<String> statusLine;
+
+	/**
+	 * The option panel has the window: it takes the text which a propagation writes to the status line (#54).
+	 * @param statusLine : takes the probability of the evidence or the explanation. Null: nobody shows it.
+	 */
+	public void setStatusLine(Consumer<String> statusLine) {
+		this.statusLine = statusLine;
+	}
+
+	/** @return what {@link #setStatusLine(Consumer)} was given */
+	protected Consumer<String> getStatusLine() {
+		return statusLine;
 	}
 
 	/* (non-Javadoc)
@@ -353,10 +373,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				// Finally propagate evidence
 				singleEntityNetwork.updateEvidences();
 				// update status
-				if (this.getMediator() != null) {
-					// if we have access to the controller, update status label
+				if (getStatusLine() != null) {
+					// if there is a window, update status label
 					float totalEstimateProb = this.getNet().PET();
-					this.getMediator().getScreen().setStatus(getResource()
+					getStatusLine().accept(ResourceController.newInstance().getBundle(ControllerResources.class.getName())
 							.getString("statusEvidenceProbabilistic")
 							+ (totalEstimateProb * 100.0) + "%");
 				}
