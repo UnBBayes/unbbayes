@@ -178,18 +178,45 @@ public class ExplanationNumbersTest {
 				assertEquals(where + ", node " + n + ", state " + s, expected, sample.nodes.get(n).getMarginalAt(s), 1e-4);
 			}
 		}
-		if (least) {
-			Map<INode, Integer> named = ((IExplanationJunctionTree) sample.net.getJunctionTree())
-					.calculateExplanation(sample.net, algorithm).get(0);
-			int[] states = new int[best.length];
-			for (int n = 0; n < states.length; n++) {
-				states[n] = named.get(sample.nodes.get(n));
-				assertEquals(where + ", node " + n + ", the named state", 1, sample.nodes.get(n).getMarginalAt(states[n]), 0);
-			}
-			if (situation != Situation.TIES) { // there it can name states of two combinations that tie
-				assertEquals(where + ", the named combination", 1, sample.probability(states) / overall, 1e-4);
+		Map<INode, Integer> named = ((IExplanationJunctionTree) sample.net.getJunctionTree())
+				.calculateExplanation(sample.net, algorithm).get(0);
+		int[] states = new int[best.length];
+		for (int n = 0; n < states.length; n++) {
+			states[n] = named.get(sample.nodes.get(n));
+			assertEquals(where + ", node " + n + ", the named state", 1, sample.nodes.get(n).getMarginalAt(states[n]), 1e-5);
+		}
+		// one combination, not states of two that tie (#4429)
+		assertEquals(where + ", the named combination", 1, sample.probability(states) / overall, 1e-4);
+		if (situation != Situation.UNCERTAIN) { // the status line leaves the likelihood out
+			assertEquals(where + ", the probability in the status line", 1, sample.net.PET() / overall, 1e-3);
+		}
+	}
+
+	/** The same without the numbers of other states, as a Java program can ask for: the combination is entered as findings. */
+	private static void checkEntered(Situation situation, int seed, boolean least) throws Exception {
+		Sample sample = random(situation, seed);
+		JunctionTreeMAPAlgorithm algorithm = algorithm(sample, least);
+		algorithm.setToCalculateProbOfNonMPE(false);
+		algorithm.run();
+		find(sample, situation, new Random(seed));
+		algorithm.propagate();
+		double[][] best = sample.best(least);
+		double overall = 0;
+		for (double p : best[0]) {
+			if (p > 0 && (overall == 0 || (least ? p < overall : p > overall))) {
+				overall = p;
 			}
 		}
+		int[] states = new int[best.length];
+		for (int n = 0; n < states.length; n++) {
+			states[n] = sample.nodes.get(n).getEvidence();
+			assertEquals(situation + " " + seed + ", node " + n + ", entered", 1, sample.nodes.get(n).getMarginalAt(states[n]), 1e-5);
+		}
+		assertEquals(situation + " " + seed + ", the entered combination", 1, sample.probability(states) / overall, 1e-4);
+	}
+
+	private static JunctionTreeMAPAlgorithm algorithm(Sample sample, boolean least) {
+		return least ? new JunctionTreeLPEAlgorithm(sample.net) : new JunctionTreeMAPAlgorithm(sample.net);
 	}
 
 	private static void compare(boolean least) throws Exception {
@@ -200,13 +227,13 @@ public class ExplanationNumbersTest {
 			String first = "";
 			for (int seed = 0; seed < NETWORKS; seed++) {
 				Sample sample = random(situation, seed);
-				JunctionTreeMAPAlgorithm algorithm = least ? new JunctionTreeLPEAlgorithm(sample.net)
-						: new JunctionTreeMAPAlgorithm(sample.net);
+				JunctionTreeMAPAlgorithm algorithm = algorithm(sample, least);
 				algorithm.run();
 				find(sample, situation, new Random(seed));
 				algorithm.propagate();
 				try {
 					check(situation, seed, sample, algorithm, least);
+					checkEntered(situation, seed, least);
 				} catch (AssertionError e) {
 					first = count++ == 0 ? e.getMessage() : first;
 				}
