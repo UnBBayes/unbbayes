@@ -132,7 +132,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"NumberRefused","{0} não pode ser calculado. {1}"},
 		{"UsesTheValue","{0} usa o valor de {1}"},
 		{"ObservedNumberStays","{0} vem das evidências do modelo. Para mudar, mude a evidência e pergunte de novo."},
-		{"SavedWithObservedNumbers","Este arquivo só está certo com todos os números observados inseridos:{1}{0}.{1}Com apenas alguns deles, as respostas dele estão erradas."},
+		{"SavedWithObservedNumbers","Este arquivo só está certo com estes números observados inseridos:{1}{0}.{1}Sem qualquer um deles, as respostas dele estão erradas."},
 		{"AndMore","{0} e mais {1}"},
 		{"AnyOtherValue","outro valor"},
 		{"OrLess","{0} ou menos"},

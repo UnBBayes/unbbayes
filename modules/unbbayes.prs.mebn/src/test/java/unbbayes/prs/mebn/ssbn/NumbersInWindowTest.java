@@ -29,6 +29,8 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import static org.junit.Assert.assertArrayEquals;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -274,24 +276,49 @@ public class NumbersInWindowTest extends NumberTestModel {
 	}
 
 	/**
-	 * One table of the file has what both readings say, so with only one of them its answer can be wrong (#4212): right are 24.27 % with S2 alone
-	 * and 50.54 % with S1 alone. If this fails because the file has become right, the message can go.
+	 * Each reading of the file holds only what it says itself (#4212). Calculated by hand, from the densities of 28.4 and 27.1 degrees if cooling is
+	 * broken (mean 30, variance 9 + 4) and if it works (mean 22, variance 4 + 4), with the two readings of one temperature: 10 % with no reading,
+	 * 50.54 % with S1 alone, 24.27 % with S2 alone and 50.62 % with both. The engine calculates in bins and is about one point from this: asked in the
+	 * window with S1 alone it says 49.55 %, and so does the file.
 	 */
 	@Test
-	public void whoSavesTheNetworkIsToldToEnterAllObservedNumbers() throws Exception {
+	public void theSavedNetworkIsRightWithSomeOfTheObservedNumbers() throws Exception {
 		serverRoom(2);
+		File file = File.createTempFile("ssbn", ".net");
+		try {
+			onEventThread(() -> {
+				askInWindow("Cooling");
+				double before = shown("Cooling").getMarginalAt("broken".equals(shown("Cooling").getStateAt(0)) ? 0 : 1);
+				float[] used = tableOf("Reading__S1"), other = tableOf("Reading__S2");
+				assertNull(controller.saveNetworkOfQuestion(new NetIO(), file, controller.getSpecificSituationBayesianNetwork()));
+				assertEquals(10, broken(file), 0.05);
+				assertEquals(byHand(28.4), broken(file, "Reading__S1"), 1.1);
+				assertEquals("as the engine says when only S1 is read", 49.55, broken(file, "Reading__S1"), 0.05);
+				assertEquals(byHand(27.1), broken(file, "Reading__S2"), 0.3);
+				assertEquals(byHand(28.4, 27.1), broken(file, "Reading__S1", "Reading__S2"), 0.3);
+				assertEquals(100 * before, broken(file, "Reading__S1", "Reading__S2"), 0.01);
+				assertArrayEquals("the window keeps its tables", used, tableOf("Reading__S1"), 0);
+				assertArrayEquals("the window keeps its tables", other, tableOf("Reading__S2"), 0);
+			});
+		} finally {
+			file.delete();
+		}
+	}
+
+	/** Readings 250 degrees apart: a float can't hold what they say together in two tables, so the file is right only with both. */
+	@Test
+	public void whoSavesReadingsThatDisagreeVeryMuchIsToldToEnterThem() throws Exception {
+		serverRoom(0);
+		find("Reading", "150", "S1");
+		find("Reading", "-100", "S2");
 		File file = File.createTempFile("ssbn", ".net");
 		try {
 			onEventThread(() -> {
 				askInWindow("Cooling");
 				java.awt.Color color = shown("Reading__S1").getColor();
 				String said = controller.saveNetworkOfQuestion(new NetIO(), file, controller.getSpecificSituationBayesianNetwork());
-				assertEquals("This file is right only with all its observed numbers entered:\nReading(S1) = 28.4 \u00b0C, Reading(S2) = 27.1 \u00b0C.\n"
-						+ "With only some of them, its answers are wrong.", said);
-				assertEquals(50.44, broken(file, "Reading__S1", "Reading__S2"), 0.05);
-				double first = broken(file, "Reading__S1"), second = broken(file, "Reading__S2"); // either of them can hold both
-				assertEquals("one has what both say", 50.44, Math.max(first, second), 0.05);
-				assertEquals("the other says nothing", 10, Math.min(first, second), 0.05);
+				assertEquals("This file is right only with these observed numbers entered:\nReading(S1) = 150 \u00b0C, Reading(S2) = -100 \u00b0C.\n"
+						+ "Without any one of them, its answers are wrong.", said);
 				assertEquals("the file says it too", said.replace('\n', ' '), ((ProbabilisticNetwork) new NetIO().load(file)).getNode("Reading__S1").getExplanationDescription());
 				assertEquals("only the file", Node.DESCRIPTION_TYPE, shown("Reading__S1").getInformationType());
 				assertEquals("", String.valueOf(shown("Reading__S1").getExplanationDescription()));
@@ -302,9 +329,11 @@ public class NumbersInWindowTest extends NumberTestModel {
 		}
 	}
 
+	/** A long list of numbers that the file needs is counted; here the readings disagree so much that all are needed. */
 	@Test
 	public void aLongListOfObservedNumbersIsCounted() throws Exception {
-		serverRoom(7);
+		serverRoom(6);
+		find("Reading", "-30", "S7");
 		File file = File.createTempFile("ssbn", ".xml"); // has no place for an explanation
 		try {
 			onEventThread(() -> {
@@ -331,6 +360,33 @@ public class NumbersInWindowTest extends NumberTestModel {
 		} finally {
 			file.delete();
 		}
+	}
+
+	private float[] tableOf(String prefix) {
+		PotentialTable table = shown(prefix).getProbabilityFunction();
+		float[] cells = new float[table.tableSize()];
+		for (int i = 0; i < cells.length; i++) {
+			cells[i] = table.getValue(i);
+		}
+		return cells;
+	}
+
+	/** @return the probability of broken cooling in percent with these readings of the temperature of one room */
+	private static double byHand(double... readings) {
+		double broken = 0.1 * density(30, 9, readings), works = 0.9 * density(22, 4, readings);
+		return 100 * broken / (broken + works);
+	}
+
+	/** The density of readings with variance 4 around a temperature that is normal with this mean and variance. */
+	private static double density(double mean, double variance, double... readings) {
+		double density = 1;
+		for (double reading : readings) {
+			double spread = variance + 4;
+			density *= Math.exp(-(reading - mean) * (reading - mean) / (2 * spread)) / Math.sqrt(2 * Math.PI * spread);
+			mean += variance / spread * (reading - mean);
+			variance = variance * 4 / spread;
+		}
+		return density;
 	}
 
 	/** The example ServerRoom, with this many sensors that were read. */

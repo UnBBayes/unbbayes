@@ -28,6 +28,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.AnswerPrecision;
 import unbbayes.prs.bn.numeric.BinEdges;
 import unbbayes.prs.bn.numeric.NumericEvidence;
+import unbbayes.prs.bn.PotentialTable;
+import java.util.TreeSet;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericParser;
@@ -61,6 +63,8 @@ public final class NumberNetwork {
 
 	/** between the name of a number and the number of a helper node; {@link #helper} takes the next number if a node of the model has that name */
 	private static final String HELPER = "__limits";
+	/** e^-40 is still well inside what a float holds */
+	private static final double LEAST_LOG_PRODUCT = -40;
 	private static final Pattern BINS = Pattern.compile("\\bbins\\b");
 
 	private final SSBN ssbn;
@@ -77,6 +81,9 @@ public final class NumberNetwork {
 	private final Map<Node, BinEdges> rangesOfHelper = new IdentityHashMap<Node, BinEdges>();
 
 	private NumericEvidence evidence;
+	/** the network that the core calculated from, and the numbers that were observed in it, for {@link #getOwnTables()} */
+	private ProbabilisticNetwork calculated;
+	private Map<ProbabilisticNode, NumericFinding> observedValues;
 	private final Set<Node> observed = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** the node that the tables were made for, by the node of the question's network */
 	private final Map<Node, ProbabilisticNode> originals = new IdentityHashMap<Node, ProbabilisticNode>();
@@ -415,6 +422,8 @@ public final class NumberNetwork {
 			NumericTables.compute(network);
 			evidence = NumericEvidence.of(network, findings);
 			observed.addAll(findings.keySet());
+			calculated = network;
+			observedValues = findings;
 		} catch (TableTooLargeException e) {
 			Node node = network.getNode(e.getNodeName());
 			if (scripts.get(node) == null) {
@@ -517,6 +526,80 @@ public final class NumberNetwork {
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * The core adds up what the numbers observed below the same parents say, and puts it in the table of one of them. So the network of the question is
+	 * right only with all of them entered. For saving it, this has the core calculate the tables again with one number of each such group at a time,
+	 * which gives each node the table that says only what its own number says (#4212).
+	 *
+	 * @return for the nodes of {@link SSBN#getNetwork()} that stand for an observed number, their tables for the file. A node isn't there if the file is
+	 *         right only with its number entered: nodes below it were calculated at its value, or the numbers of its group disagree so much that a float
+	 *         can't hold what they say together
+	 */
+	public Map<ProbabilisticNode, float[]> getOwnTables() {
+		Map<Set<String>, List<ProbabilisticNode>> groups = new LinkedHashMap<Set<String>, List<ProbabilisticNode>>();
+		for (ProbabilisticNode node : observedValues.keySet()) {
+			if (node.getChildNodes().isEmpty()) {
+				Set<String> parents = new TreeSet<String>();
+				for (INode parent : node.getParentNodes()) {
+					parents.add(parent.getName());
+				}
+				groups.computeIfAbsent(parents, each -> new ArrayList<ProbabilisticNode>()).add(node);
+			}
+		}
+		int largest = groups.values().stream().mapToInt(List::size).max().orElse(0);
+		Map<ProbabilisticNode, float[]> tables = new IdentityHashMap<ProbabilisticNode, float[]>();
+		for (int i = 0; i < largest; i++) {
+			Map<ProbabilisticNode, NumericFinding> some = new LinkedHashMap<ProbabilisticNode, NumericFinding>(observedValues);
+			List<ProbabilisticNode> kept = new ArrayList<ProbabilisticNode>();
+			for (List<ProbabilisticNode> group : groups.values()) {
+				for (int j = 0; j < group.size(); j++) {
+					if (j != i) {
+						some.remove(group.get(j));
+					} else {
+						kept.add(group.get(j));
+					}
+				}
+			}
+			NumericEvidence again = NumericEvidence.of(calculated, some);
+			for (ProbabilisticNode node : kept) {
+				PotentialTable table = ((ProbabilisticNode) again.copyOf(node)).getProbabilityFunction();
+				float[] cells = new float[table.tableSize()];
+				for (int cell = 0; cell < cells.length; cell++) {
+					cells[cell] = table.getValue(cell);
+				}
+				tables.put((ProbabilisticNode) evidence.copyOf(node), cells);
+			}
+		}
+		for (List<ProbabilisticNode> group : groups.values()) {
+			if (group.size() > 1 && tooFarApart(group, tables)) {
+				group.forEach(node -> tables.remove(evidence.copyOf(node)));
+			}
+		}
+		return tables;
+	}
+
+	/** @return whether the product of these nodes' tables is so small in every row that a float can't be trusted with it */
+	private boolean tooFarApart(List<ProbabilisticNode> group, Map<ProbabilisticNode, float[]> tables) {
+		Map<String, Double> rows = new HashMap<String, Double>();
+		for (ProbabilisticNode node : group) {
+			ProbabilisticNode twin = (ProbabilisticNode) evidence.copyOf(node);
+			PotentialTable table = twin.getProbabilityFunction();
+			float[] cells = tables.get(twin);
+			for (int cell = 0; cell < cells.length; cell++) {
+				int[] states = table.getMultidimensionalCoord(cell);
+				if (states[0] != 0) {
+					continue; // the other state: any other value
+				}
+				Map<String, Integer> row = new TreeMap<String, Integer>();
+				for (int variable = 1; variable < states.length; variable++) {
+					row.put(table.getVariableAt(variable).getName(), states[variable]);
+				}
+				rows.merge(row.toString(), Math.log(cells[cell]), Double::sum);
+			}
+		}
+		return rows.values().stream().mapToDouble(Double::doubleValue).max().orElse(0) < LEAST_LOG_PRODUCT;
 	}
 
 	/** @param node a node of {@link SSBN#getNetwork()}; for a helper node, the answer is about its number. Null if it isn't of the model */
