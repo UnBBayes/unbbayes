@@ -177,6 +177,7 @@ function DeleteDialog({ account, what, days, messages, fetcher, onDelete, onRelo
   const [saving, setSaving] = useState(false);
   const [chosen, setChosen] = useState<Chosen>(() => fitting(kept(account.id), all));
   const [refused, setRefused] = useState<Refusals>({});
+  const [fullName, setFullName] = useState('');
   /** Goes up after a refusal, to move the focus to the first list it concerns. */
   const [refusals, setRefusals] = useState(0);
   /** A network that had somebody who could edit it has nobody now: the sentence about it is read out. */
@@ -230,9 +231,12 @@ function DeleteDialog({ account, what, days, messages, fetcher, onDelete, onRelo
     }
     if (error.network !== undefined && networksNow.some((n) => n.id === error.network && n.editors.length > 0)) {
       why[error.network] = error.code as Refusals[string];
-      if (error.code !== 'recipient_full') {
-        delete next[error.network];
+      if (error.code === 'recipient_full') {
+        // the choice goes like any other, or the dialog would still count it; only the sentence keeps the name
+        const person = networksNow.find((n) => n.id === error.network)?.editors.find((e) => e.id === chosen[error.network as string]);
+        setFullName(person?.name ?? '');
       }
+      delete next[error.network];
     }
     setMoved(asked.some((before) => networksNow.some((n) => n.id === before.id && n.editors.length === 0)));
     setChosen(next);
@@ -293,7 +297,7 @@ function DeleteDialog({ account, what, days, messages, fetcher, onDelete, onRelo
   const why = (n: SharedNetwork) => {
     const code = refused[n.id];
     if (code === 'recipient_full') {
-      return words.roomless(n.editors.find((e) => e.id === chosen[n.id])?.name ?? '');
+      return words.roomless(fullName);
     }
     return code === 'choice_missing' ? words.choiceMissing : words.notAnEditor;
   };

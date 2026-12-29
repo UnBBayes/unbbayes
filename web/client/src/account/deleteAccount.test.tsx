@@ -136,9 +136,9 @@ describe('the dialog that deletes the account', () => {
   });
 
   it.each([
-    ['recipient_full', 'Ben has no room for another network. Choose somebody else, or delete it.', 'ben'],
-    ['not_an_editor', "The person you chose can't edit this network any more. Choose again.", ''],
-  ])('says beside the network why nothing happened (%s)', async (code, words, left) => {
+    ['recipient_full', 'Ben has no room for another network. Choose somebody else, or delete it.'],
+    ['not_an_editor', "The person you chose can't edit this network any more. Choose again."],
+  ])('says beside the network why nothing happened and takes the choice back (%s)', async (code, words) => {
     page(SHARED, () => Response.json({ code, message: 'no', network: 'n1' }, { status: 409 }));
     const dialog = await open();
     const list = () => within(dialog).getByRole('combobox') as HTMLSelectElement;
@@ -146,7 +146,8 @@ describe('the dialog that deletes the account', () => {
     fireEvent.change(field(dialog), { target: { value: 'Ana Souza' } });
     fireEvent.click(danger(dialog));
     expect((await within(dialog).findByRole('alert')).textContent).toBe(words);
-    expect(list().value).toBe(left);
+    expect(list().value).toBe('');
+    expect(dialog.textContent).not.toContain('goes to the person you chose');
     expect(document.activeElement).toBe(list());
     expect(field(dialog).value).toBe('Ana Souza');
   });
