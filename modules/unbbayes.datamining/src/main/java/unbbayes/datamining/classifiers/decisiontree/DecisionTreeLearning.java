@@ -100,7 +100,10 @@ public abstract class DecisionTreeLearning extends Classifier {
 				Leaf sum = null;
 				for (Object branch : treeNode.children) {
 					Leaf leaf = descend((Node) branch, instance);
-					sum = sum == null ? leaf : sum.plus(leaf);
+					// a branch no row reached only repeats its parent's counts, so it is not added
+					if (!leaf.noRows) {
+						sum = sum == null ? leaf : sum.plus(leaf);
+					}
 				}
 				return sum;
 			}

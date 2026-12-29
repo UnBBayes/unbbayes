@@ -215,6 +215,9 @@ public class ClassifierUtils {
 				instancesMoreThan.add(newInstance);
 			}
 			if(numInstancesPerValue[1] != 0) {
+				// a copy of its own: each side keeps its own weight (#3108)
+				newInstance = new Instance(instance);
+				newInstance.setInstanceSet(instance.getInstanceSet());
 				newWeight = instance.getWeight() * numInstancesPerValue[1];
 				newWeight /= completeInstancesSum;
 				newInstance.setWeight(newWeight); 
@@ -371,7 +374,10 @@ public class ClassifierUtils {
 				/* Skip the class attribute */
 				continue;
 			}
-			if (instances.getAttribute(attIndex).isNominal()) {
+			if (totalSums[i] == 0) {
+				/* No row here has a value: nothing to gain, and 0/0 below would win the split (#3108) */
+				resultGain[i] = 0;
+			} else if (instances.getAttribute(attIndex).isNominal()) {
 				/* The attribute is nominal */
 				for (int j = 0; j < counts[i].length; j++) {
 					resultGain[i] -= computeEntropy(counts[i][j], totalSums[i]);

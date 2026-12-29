@@ -160,6 +160,7 @@ public class Id3 extends DecisionTreeLearning implements Serializable{
 			{
 				leaf = new Leaf(classAttribute, xNode.distribution, threshold,
 						positiveClass);
+				leaf.noRows = true;
 				xNode.add(leaf);
 			}
 			else

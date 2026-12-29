@@ -221,6 +221,56 @@ public class MissingValuesTest {
 		assertTrue(sampled.getInstance(0).getValue(0) >= 1);
 	}
 
+	/** Trees learned from {@code rows}, asked {@code values} (the clues, then an unused class) */
+	private static float[] ask(DecisionTreeLearning tree, InstanceSet set, float... values) throws Exception {
+		Instance asked = new Instance(set.numAttributes());
+		asked.data = new float[values.length + 2];
+		System.arraycopy(values, 0, asked.data, 0, values.length);
+		asked.data[values.length + 1] = 1;
+		asked.setInstanceSet(set);
+		return tree.distributionForInstance(asked);
+	}
+
+	private static String times(int n, String row) {
+		return String.join("", java.util.Collections.nCopies(n, row + "\n"));
+	}
+
+	@Test
+	public void aBranchNoRowReachedIsNotCountedForAGap() throws Exception {
+		InstanceSet set = load("@relation t\n@attribute a {p, q, z1, z2, z3, z4}\n@attribute b {u, v}\n"
+				+ "@attribute play {yes, no}\n@data\n" + times(6, "p,u,yes") + times(14, "p,v,no")
+				+ times(6, "q,u,yes") + times(6, "q,v,yes"));
+		C45 c45 = new C45();
+		c45.buildClassifier(set);
+		Id3 id3 = new Id3();
+		id3.buildClassifier(set);
+		for (DecisionTreeLearning tree : new DecisionTreeLearning[] { c45, id3 }) {
+			// b = v: a = p says no (14 rows), a = q does not use b and says yes (12 rows); no z has a row
+			float[] found = ask(tree, set, Instance.MISSING_VALUE, 1);
+			assertEquals(tree.getClass().getSimpleName(), 13 / 28.0, found[0], 1e-5);
+		}
+	}
+
+	@Test
+	public void c45DoesNotSplitOnAColumnWithNoValues() throws Exception {
+		InstanceSet set = load("@relation t\n@attribute a {p, q}\n@attribute b {u, v}\n@attribute play {yes, no}\n"
+				+ "@data\n" + times(3, "?,u,yes") + times(2, "?,v,no"));
+		C45 tree = new C45();
+		tree.buildClassifier(set);
+		// b alone gives the class: none of the 2 rows with v is yes
+		assertEquals(1 / 4.0, ask(tree, set, Instance.MISSING_VALUE, 1)[0], 1e-5);
+	}
+
+	@Test
+	public void c45SharesAGapInANumberColumnBetweenBothSides() throws Exception {
+		InstanceSet set = load("@relation t\n@attribute x real\n@attribute play {yes, no}\n@data\n"
+				+ times(6, "1,no") + times(2, "9,yes") + times(1, "?,yes"));
+		C45 tree = new C45();
+		tree.buildClassifier(set);
+		// both sides together are the 9 rows, 3 of them yes
+		assertEquals(4 / 11.0, ask(tree, set, Instance.MISSING_VALUE)[0], 1e-5);
+	}
+
 	@Test
 	public void c45LearnsWithANumberColumnOfOnlyGaps() throws Exception {
 		String header = "@relation t\n@attribute colour {red, green}\n@attribute size real\n"

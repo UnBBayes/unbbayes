@@ -75,6 +75,9 @@ public class Leaf implements Serializable {
 		return (int) classValue;
 	}
 	
+	/** True for the leaf of a branch no training row reached, which holds its parent's counts (#3108) */
+	boolean noRows;
+
 	/** @return a leaf that holds the training counts of this one and of another (#3108) */
 	Leaf plus(Leaf other) {
 		float[] sum = getDistribution();

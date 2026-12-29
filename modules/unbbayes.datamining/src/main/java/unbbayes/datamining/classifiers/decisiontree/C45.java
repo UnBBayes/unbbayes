@@ -145,6 +145,7 @@ public class C45 extends DecisionTreeLearning implements Serializable
 			if (numInstances == 0) {
 				leaf = new Leaf(classAttribute, xNode.distribution, threshold,
 						positiveClass);
+				leaf.noRows = true;
 				xNode.add(leaf);
 				
 				/* Skip to next queue component */
