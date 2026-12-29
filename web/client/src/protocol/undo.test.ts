@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { connectedStore } from '../test/fakeSocket';
 import { applyOp } from './reducers';
 import type { NetworkDoc } from './types';
-import { changedSince, foldersBack, footprint, inverseOf, type Op } from './undo';
+import { changedSince, footprint, inverseOf, leftOut, type Op } from './undo';
 
 // Rain -> WetGrass, with a finding on WetGrass
 const garden: NetworkDoc = {
@@ -458,7 +458,72 @@ describe('NetworkStore undo and redo', () => {
     });
 
     it('remembers no folder for a node that is in none', () => {
-      expect(foldersBack(unread, { action: 'remove_node', args: { name: 'Sun' } })).toEqual([]);
+      const op = { action: 'remove_node', args: { name: 'Sun' } };
+      expect(leftOut(unread, run(unread, op), op)).toEqual([]);
+    });
+  });
+
+  describe("what the server's way back leaves out (#3742)", () => {
+    // Sun is an explanation node, so it is in no folder; Rain is in one
+    const phrases = [{ node: 'Rain', type: 'trigger' as const, phrase: 'a shower' }];
+    const read: NetworkDoc = {
+      ...garden,
+      nodes: [{ ...garden.nodes[0], color: '#00ff00' }, garden.nodes[1], { ...garden.nodes[0], name: 'Sun', children: [], x: 400, color: '#ff0000', explanation: { description: 'Sunny', phrases } }],
+      evidence: { Rain: { likelihood: [0.8, 0.2] }, Sun: 'yes', WetGrass: 'wet' },
+      hierarchy: [{ folder: 'Weather', items: ['Rain'] }, 'WetGrass'],
+    };
+    const unread: NetworkDoc = { ...read, nodes: read.nodes.map((n) => ({ ...n, table: null })) };
+    const add = (name: string, x: number): Op => ({ action: 'add_node', args: { name, states: ['yes', 'no'], x, y: 80, description: 'Rain today' } });
+    const rain = [add('Rain', 100), { action: 'add_edge', args: { from: 'Rain', to: 'WetGrass' } }];
+    const sun = [add('Sun', 400)];
+    const remove = (name: string): Op => ({ action: 'remove_node', args: { name } });
+    const both: Op = { action: 'batch', args: { actions: [remove('Rain'), remove('Sun')] } };
+
+    it.each<[string, NetworkDoc, Op, Op[]]>([
+      ['a node, its table read', read, remove('Sun'), sun],
+      ['a node, its table not read', unread, remove('Sun'), sun],
+      ['a node in a folder, its tables read', read, remove('Rain'), rain],
+      ['a node in a folder, its tables not read', unread, remove('Rain'), rain],
+      ['several nodes, their tables read', read, both, [...sun, ...rain]],
+      ['several nodes, their tables not read', unread, both, [...sun, ...rain]],
+    ])('comes back with undo, redo and undo again: %s', (_what, doc, op, actions) => {
+      const { store, socket, join } = connectedStore();
+      join(doc);
+      let version = 4;
+      const accept = (extra = {}) => socket().answer('accepted', socket().ops().filter((o) => o.action !== 'get_cpt').at(-1)!, ++version, extra);
+      const made = { result: { ok: true, action: op.action, inverse: { action: 'batch', args: { actions } } } };
+      const now = () => {
+        const { nodes, evidence, hierarchy } = store.view()!;
+        const looks = nodes.map(({ name, color, explanation }) => ({ name, color, explanation })).sort((a, b) => a.name.localeCompare(b.name));
+        return { looks, evidence, hierarchy };
+      };
+      const before = now();
+      act(() => void store.edit(op.action, op.args));
+      expect(now()).not.toEqual(before);
+      accept(made);
+      act(() => expect(store.undo()).toBeNull());
+      accept();
+      expect(now()).toEqual(before);
+      act(() => expect(store.redo()).toBeNull());
+      expect(now()).not.toEqual(before);
+      accept(made);
+      expect(store.history).toMatchObject({ undo: 1, redo: 0, resets: 0 });
+      act(() => expect(store.undo()).toBeNull());
+      accept();
+      expect(now()).toEqual(before);
+    });
+
+    it.each([
+      ['colour', { action: 'set_node_color', args: { name: 'Sun', color: '#ff0000' } }],
+      ['explanation', { action: 'set_explanation', args: { name: 'Sun', explanation: true, description: 'Sunny', phrases } }],
+      ['finding', { action: 'set_evidence', args: { evidence: { Sun: 'yes' } } }],
+    ])('has the %s of a deleted node', (_what, op) => {
+      expect(leftOut(unread, run(unread, remove('Sun')), remove('Sun'))).toContainEqual(op);
+    });
+
+    it('has the finding that a change of states drops', () => {
+      const op = { action: 'set_states', args: { name: 'Sun', states: ['up', 'down'] } };
+      expect(leftOut(read, run(read, op), op)).toEqual([{ action: 'set_evidence', args: { evidence: { Sun: 'yes' } } }]);
     });
   });
 

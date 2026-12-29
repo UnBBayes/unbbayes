@@ -14,7 +14,7 @@
 import type { Shared } from '../account/sharing';
 import { applyOp } from './reducers';
 import { judge, touchedBy, type Lost } from './kept';
-import { changedSince, foldersBack, footprint, inverseOf, type Footprint, type Op } from './undo';
+import { changedSince, footprint, inverseOf, leftOut, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
 import { FIRST_MS, SILENT_MS, Silence } from './silence';
 import { BROWSER, forgetAccount, KeptEdits, type Found, type Locks, type UnsentEdit } from './unsent';
@@ -127,8 +127,8 @@ interface Step {
   inverse: Op | null;
   print: Footprint;
   clientOpId: string;
-  /** For a step without an inverse: what puts its nodes back in their folders, which the server's way back leaves out. */
-  folders?: Op[];
+  /** What the server's way back leaves out, to send after it: folders, colours, explanations and findings. */
+  leftOut: Op[];
   /** For a step without an inverse: the person already agreed that it can't be undone. */
   told?: boolean;
 }
@@ -924,7 +924,7 @@ export class NetworkStore {
     const own = inverseOf(before, op);
     const inverse = own && !this.tooLarge(own) ? own : null;
     if (own || after !== before) {
-      const step: Step = { op, inverse, print: footprint(before, after), clientOpId, ...(inverse ? {} : { folders: foldersBack(before, op), told }) };
+      const step: Step = { op, inverse, print: footprint(before, after), clientOpId, leftOut: leftOut(before, after, op), ...(inverse ? {} : { told }) };
       this.undoSteps = [...this.undoSteps, step].slice(-UNDO_LIMIT);
     }
   }
@@ -1652,10 +1652,7 @@ export class NetworkStore {
       if (s.clientOpId !== clientOpId || (s.inverse && !SERVER_INVERSE.has(action))) {
         return s;
       }
-      // the server's remove_node inverse does not put the node back in its folder (#969), which this
-      // tab's own does: keep that part, after the node is back
-      const folders = s.inverse ? flatten(s.inverse).filter((o) => o.action === 'set_hierarchy') : (s.folders ?? []);
-      const theirs = folders.length > 0 ? withAfter(inverse, folders) : { action: inverse.action, args: inverse.args };
+      const theirs = s.leftOut.length > 0 ? withAfter(inverse, s.leftOut) : { action: inverse.action, args: inverse.args };
       return this.tooLarge(theirs) ? s : { ...s, inverse: theirs };
     });
   }
