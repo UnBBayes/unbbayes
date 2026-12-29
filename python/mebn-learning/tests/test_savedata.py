@@ -60,13 +60,14 @@ def test_a_row_keeps_its_name_when_no_other_table_has_it():
 def test_all_rows_of_a_table_get_it_in_front_when_one_name_is_elsewhere_too():
     names = Names({"House": ["7", "8"], "Town": ["7", "9"], "Region": ["70"]})
     assert names.of == {"House": ["House 7", "House 8"], "Town": ["Town 7", "Town 9"], "Region": ["70"]}
-    assert names.tables == ["House", "Town"] and not names.odd
+    assert names.tables == ["House", "Town"] and not names.unusable and not names.odd
 
 
 @pytest.mark.parametrize("name", ["type", "Unknown", "TRUE", "/", "=", "$5"])
 def test_a_name_that_mebn_cannot_use_puts_the_table_in_front(name):
     names = Names({"House": [name, "8"], "Town": ["9"]})
     assert names.of == {"House": [f"House {name}", "House 8"], "Town": ["9"]} and not names.odd
+    assert names.tables == names.unusable == ["House"]
 
 
 def test_a_name_is_not_cut_at_a_sign():
@@ -77,6 +78,7 @@ def test_a_name_is_not_cut_at_a_sign():
         ("House", "a_7", "House a_7 (2)"),
         ("House", "Who?", "House Who_"),
     ]
+    assert names.signs == 2 and names.numbered == ["House a_7 (2)"]
 
 
 def test_names_that_differ_only_in_capitals_get_a_number():
@@ -231,9 +233,10 @@ def test_the_window_gets_the_facts_and_no_file(run, tmp_path, monkeypatch, capsy
         "max_rows": 5,
         "tables": [{"table": "Town", "rows": 2}, {"table": "House", "rows": 4}],
         "columns": 2,
-        "table_first": {"tables": ["Town", "House"], "example": "Town 1"},
-        "other_names": None,
-        "need_newer": {"names": 6, "examples": ["Town 1", "Town Łódź", "House 1"]},
+        "table_first": [{"why": "same", "tables": ["Town", "House"], "example": "Town 1"}],
+        "numbered": None,
+        "signs": 0,
+        "needs_newer": True,
     }
     assert cli.main(["save-data", str(run)]) != 0
     assert "needs the .plm file" in capsys.readouterr().err

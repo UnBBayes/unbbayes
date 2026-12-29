@@ -103,7 +103,11 @@ class Names:
         self.tables = [
             t for t, own in keys.items() if any(tables_with[k.upper()] > 1 or unusable(k, owned) for k in own)
         ]
+        # those that only have a name MEBN can't use: no other table has one of theirs
+        self.unusable = [t for t in self.tables if all(tables_with[k.upper()] == 1 for k in keys[t])]
         self.odd: list[tuple[str, str, str]] = []
+        self.numbered: list[str] = []
+        self.signs = 0
         self.of: dict[str, list[str]] = {t: [] for t in keys}
         plain = {
             t: [CUT.sub("_", f"{t} {k}") for k in own] if t in self.tables else list(own) for t, own in keys.items()
@@ -118,6 +122,9 @@ class Names:
                     name, n = f"{given} ({n})", n + 1
                 used.add(name.upper())
                 self.of[table].append(name)
+                if name != given:
+                    self.numbered.append(name)
+                self.signs += table in self.tables and bool(CUT.search(key))
                 if name != (f"{table} {key}" if table in self.tables else key):
                     self.odd.append((table, key, name))
 
@@ -154,6 +161,7 @@ class Saved:
         self.rows = sum(self.n.values())
         self.called = Names({t: [self._key(t, i) for i in range(self.n[t])] for t in schema.types})
         self.names = self.called.of
+        self.numbers = any("number" in of for of in self.mapping["attributes"].values())
         in_file = [n for names in self.names.values() for n in names]
         self.need_newer = [n for n in in_file if not n.isascii() or not is_plain(n) or n[0].isdigit()]
         self.missing = {}  # column -> how many empty cells
@@ -171,11 +179,11 @@ class Saved:
         said = ["These are your rows. Look through the file before you share it."]
         if self.rows > MAX_ROWS:
             said.append(
-                f"With more than {MAX_ROWS:,} rows, the MEBN editor can take many minutes to open them, or fail to answer."
+                f"With more than {MAX_ROWS:,} rows, the MEBN editor can take minutes for each question, or not answer at all."
             )
         elif self.rows >= SLOW_ROWS:
             said.append(
-                "With so many rows, one question in the MEBN editor can take a minute, or several with many columns."
+                "With this many rows, a question in the MEBN editor can take a minute, or several with many columns."
             )
         if tables := self.called.tables:
             of = tables[0] if len(tables) == 1 else f"{', '.join(tables[:-1])} and {tables[-1]}"
@@ -196,6 +204,8 @@ class Saved:
                 f"{_count(len(self.need_newer), 'name', 'names')}, such as {examples}, "
                 f"{'needs' if len(self.need_newer) == 1 else 'need'} the MEBN plug-in 1.26.0 or later."
             )
+        elif self.numbers:
+            said.append("The numbers need the MEBN plug-in 1.26.0 or later.")
         return said
 
     def summary(self, out: Path) -> str:
@@ -205,17 +215,22 @@ class Saved:
 
     def facts(self) -> dict:
         """The same for the window, which says it in the user's language."""
-        odd = self.called.odd
-        ahead = self.called.tables
+        called = self.called
+        same = [t for t in called.tables if t not in called.unusable]
         return {
             "rows": self.rows,
             "slow_rows": SLOW_ROWS,
             "max_rows": MAX_ROWS,
             "tables": [{"table": t, "rows": n} for t, n in self.n.items()],
             "columns": len(self.mapping["attributes"]),
-            "table_first": {"tables": ahead, "example": self.names[ahead[0]][0]} if ahead else None,
-            "other_names": {"rows": len(odd), "key": odd[0][1], "name": odd[0][2]} if odd else None,
-            "need_newer": {"names": len(self.need_newer), "examples": self.need_newer[:3]} if self.need_newer else None,
+            "table_first": [
+                {"why": why, "tables": tables, "example": self.names[tables[0]][0]}
+                for why, tables in (("same", same), ("unusable", called.unusable))
+                if tables
+            ],
+            "numbered": {"rows": len(called.numbered), "example": called.numbered[0]} if called.numbered else None,
+            "signs": called.signs,
+            "needs_newer": bool(self.need_newer) or self.numbers,
         }
 
     def first_lines(self, out: Path, model: str | None = None) -> list[str]:
@@ -287,9 +302,8 @@ def save_data(run: Path, out: Path, all_rows: bool = False, model: str | None = 
     saved = Saved(run)
     if saved.rows > MAX_ROWS and not all_rows:
         raise TooManyRows(
-            f"{saved.run} has {saved.rows:,} rows, and that is a lot of data for the MEBN editor. With more than {MAX_ROWS:,}, it can take many "
-            "minutes to open them, or fail to answer. Learn from fewer rows, or ask here: 'mebn-learning ask' works with larger "
-            "tables too. --all-rows writes the file all the same"
+            f"{saved.run} has {saved.rows:,} rows. With more than {MAX_ROWS:,}, the MEBN editor can take minutes for each question, or not "
+            "answer at all. Ask here: 'mebn-learning ask' works with larger tables too. Or learn from fewer rows. --all-rows writes the file all the same"
         )
     write(saved, out, model)
     return [

@@ -55,28 +55,41 @@ final class SaveDataWords extends PageWords {
 		return say("gets", file, count("rows", facts.getInt("rows")), names(named), count("columns", facts.getInt("columns")));
 	}
 
+	String open(JSONObject facts) {
+		return facts.getBoolean("needs_newer") ? join(say("open"), say("needsNewer")) : say("open");
+	}
+
 	/** @return the lines below the one on how to open the file: what the user has to know about these rows */
 	List<String> more(JSONObject facts, boolean askLeftOut) {
 		List<String> lines = new ArrayList<String>();
 		if (facts.getInt("rows") >= facts.getInt("slow_rows")) {
 			lines.add(say("slow"));
 		}
-		JSONObject first = facts.optJSONObject("table_first"), other = facts.optJSONObject("other_names"), newer = facts.optJSONObject("need_newer");
-		if (first != null) {
-			lines.add(say("tableFirst", some(TablesCheck.strings(first.getJSONArray("tables")), false), first.getString("example")));
-		}
-		if (other != null) {
-			int n = other.getInt("rows");
-			lines.add(say(one("otherNames", n), number(n), other.getString("name"), other.getString("key")));
-		}
-		if (newer != null) {
-			int n = newer.getInt("names");
-			lines.add(say(one("needNewer", n), number(n), names(TablesCheck.strings(newer.getJSONArray("examples")))));
+		String names = names(facts);
+		if (!names.isEmpty()) {
+			lines.add(names);
 		}
 		if (askLeftOut) {
 			lines.add(say("askLeftOut"));
 		}
 		return lines;
+	}
+
+	/** @return what happens to the names of the rows, or nothing when all stay as they are */
+	private String names(JSONObject facts) {
+		List<String> said = new ArrayList<String>();
+		for (JSONObject first : TablesCheck.objects(facts.getJSONArray("table_first"))) {
+			said.add(say("first." + first.getString("why"), some(TablesCheck.strings(first.getJSONArray("tables")), false), first.getString("example")));
+		}
+		JSONObject numbered = facts.optJSONObject("numbered");
+		if (numbered != null) {
+			int n = numbered.getInt("rows");
+			said.add(say(one(said.isEmpty() ? "numbered" : "numbered.also", n), number(n), numbered.getString("example")));
+		}
+		if (facts.getInt("signs") > 0) {
+			said.add(count("signs", facts.getInt("signs")));
+		}
+		return join(said.toArray(new String[0]));
 	}
 
 	/** @return why there are no facts, or no file */

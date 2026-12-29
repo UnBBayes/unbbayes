@@ -35,6 +35,7 @@ final class SaveDataPanel extends JPanel {
 	/** Why the data can't be saved, or null. */
 	private String not;
 	private String file = "";
+	private final StringBuilder described = new StringBuilder();
 	private transient Runnable counting;
 
 	/**
@@ -131,32 +132,35 @@ final class SaveDataPanel extends JPanel {
 			tick.setEnabled(false);
 		}
 		lines.removeAll();
+		described.setLength(0);
 		Color text = Ui.palette().text(), muted = Ui.palette().mutedText();
 		if (not != null) {
-			line(Ui.wrapped(not, WIDTH, Ui.CAPTION, muted), "dataNot");
+			line(Ui.wrapped(not, WIDTH, Ui.CAPTION, muted), "dataNot", not);
 		} else if (tick.isSelected() && facts == null) {
-			line(Ui.wrapped(say.say("counting"), WIDTH, Ui.CAPTION, muted), "dataCounting");
+			line(Ui.wrapped(say.say("counting"), WIDTH, Ui.CAPTION, muted), "dataCounting", say.say("counting"));
 		} else if (tick.isSelected()) {
 			JLabel gets = Ui.wrapped(say.gets(facts, file, false), WIDTH, Ui.BODY, text);
 			String all = say.gets(facts, file, true);
 			gets.setToolTipText(Ui.escaped(all));
 			gets.getAccessibleContext().setAccessibleName(all);
-			line(gets, "dataGets");
+			line(gets, "dataGets", all);
 			JLabel yours = Ui.html(PageWords.html(say.say("yours")), WIDTH - 26, Ui.BODY, text);
 			yours.setIcon(Ui.warning());
 			yours.setIconTextGap(8);
-			line(yours, "dataYours");
-			line(Ui.wrapped(say.say("open"), WIDTH, Ui.CAPTION, muted), "dataOpen");
+			line(yours, "dataYours", PageWords.plain(say.say("yours")));
+			line(Ui.wrapped(say.open(facts), WIDTH, Ui.CAPTION, muted), "dataOpen", say.open(facts));
 			for (String more : say.more(facts, askLeftOut)) {
-				line(Ui.wrapped(more, WIDTH, Ui.CAPTION, muted), "dataMore");
+				line(Ui.wrapped(more, WIDTH, Ui.CAPTION, muted), "dataMore", more);
 			}
 		}
+		tick.getAccessibleContext().setAccessibleDescription(described.toString().trim()); // a screen reader reads the lines with the tick, also when it is off
 		lines.revalidate();
 		lines.repaint();
 	}
 
-	private void line(JComponent c, String name) {
+	private void line(JComponent c, String name, String spoken) {
 		c.setName(name);
+		described.append(spoken).append(' ');
 		c.setAlignmentX(LEFT_ALIGNMENT);
 		lines.add(Ui.gap(4));
 		lines.add(c);

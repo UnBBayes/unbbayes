@@ -77,8 +77,8 @@ public class SaveDataTest {
 			all.put(new JSONObject().put("table", tables[i]).put("rows", tables[i + 1]));
 			rows += (Integer) tables[i + 1];
 		}
-		return new JSONObject().put("rows", rows).put("slow_rows", 3000).put("max_rows", 10000).put("tables", all).put("columns", 5).put("table_first", JSONObject.NULL)
-				.put("other_names", JSONObject.NULL).put("need_newer", JSONObject.NULL);
+		return new JSONObject().put("rows", rows).put("slow_rows", 3000).put("max_rows", 10000).put("tables", all).put("columns", 5).put("table_first", new JSONArray())
+				.put("numbered", JSONObject.NULL).put("signs", 0).put("needs_newer", false);
 	}
 
 	private static SaveDataWords words(Locale locale) {
@@ -134,6 +134,7 @@ public class SaveDataTest {
 				List<String> said = Arrays.asList("factory-tables.plm gets 2,993 rows: 400 of Machine, 2,210 of Reading and 383 of Alarm, with their keys and the 5 columns you learned.",
 						"These are your rows. Look through the file before you share it.", "In the MEBN editor, open the model, then the data with Load Knowledge Base.");
 				assertEquals(said, lines(panel));
+				assertEquals(String.join(" ", said), tick(panel).getAccessibleContext().getAccessibleDescription());
 				panel.named("B/x"); // while it is typed
 				assertTrue(lines(panel).get(0).startsWith("x.plm gets"));
 				tick(panel).doClick(0);
@@ -148,26 +149,30 @@ public class SaveDataTest {
 	@Test
 	public void itSaysWhatThereIsToKnowAboutTheRows() {
 		JSONObject f = facts("Region", 4, "Town", 200, "House", 5000, "Room", 3000, "Lamp", 1);
-		f.put("columns", 1).put("table_first", new JSONObject().put("tables", new JSONArray(Arrays.asList("Town", "House"))).put("example", "Town 7"));
-		f.put("other_names", new JSONObject().put("rows", 1).put("key", "A7").put("name", "A7 (2)"));
-		f.put("need_newer", new JSONObject().put("names", 1200).put("examples", new JSONArray(Arrays.asList("Town 7", "House 1", "São Paulo"))));
+		f.put("columns", 1).put("needs_newer", true).put("numbered", new JSONObject().put("rows", 5).put("example", "Town A7 (2)")).put("signs", 1);
+		f.getJSONArray("table_first").put(new JSONObject().put("why", "same").put("tables", new JSONArray(Arrays.asList("Town", "House"))).put("example", "Town 7"))
+				.put(new JSONObject().put("why", "unusable").put("tables", new JSONArray(Arrays.asList("Lamp"))).put("example", "Lamp type"));
 		assertEquals("m.plm gets 8,205 rows: 5,000 of House, 3,000 of Room, 200 of Town and 5 of 2 other tables, with their keys and the column you learned.",
 				words(Locale.US).gets(f, "m.plm", false));
 		assertEquals("m.plm recebe 8.205 linhas: 4 de Region, 200 de Town, 5.000 de House, 3.000 de Room e 1 de Lamp, com as chaves e a coluna que você aprendeu.",
 				words(PT).gets(f, "m.plm", true));
-		assertEquals(Arrays.asList("With so many rows, one question in the MEBN editor can take a minute, or several with many columns.",
-				"All rows of Town and House have the table before their name, such as Town 7: a name is in more than one table, or the MEBN editor can't use it.",
-				"1 row has another name than its key: A7 (2) for A7.", "1,200 names, such as Town 7, House 1 and São Paulo, need the MEBN plug-in 1.26.0 or later.",
+		assertEquals(Arrays.asList("With this many rows, a question in the MEBN editor can take a minute, or several with many columns.",
+				"So that no two names are the same, all rows of Town and House get the table in front, such as Town 7. "
+						+ "So that the MEBN editor can use them, all rows of Lamp get the table in front, such as Lamp type. Also, 5 get a number, such as Town A7 (2). In 1 name, # or ? becomes _.",
 				"In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ."), words(Locale.US).more(f, true));
-		assertEquals(5, words(PT).more(f, true).size());
+		assertEquals("Para que não haja nomes iguais, todas as linhas de Town e House recebem a tabela na frente, como Town 7. Para que o editor MEBN possa usá-las, todas as linhas de Lamp "
+				+ "recebem a tabela na frente, como Lamp type. Além disso, 5 recebem um número, como Town A7 (2). Em 1 nome, # ou ? vira _.", words(PT).more(f, true).get(1));
+		assertEquals("In the MEBN editor, open the model, then the data with Load Knowledge Base. It needs the MEBN plug-in 1.26.0 or later.", words(Locale.US).open(f));
+		JSONObject capitals = facts("Town", 2).put("numbered", new JSONObject().put("rows", 1).put("example", "A7 (2)"));
+		assertEquals(Arrays.asList("So that no two names are the same, 1 row gets a number: A7 (2)."), words(Locale.US).more(capitals, false));
 		assertEquals(Arrays.asList(), words(Locale.US).more(facts("Town", 2999), false));
 	}
 
 	@Test
 	public void itSaysWhyTheDataCannotBeSaved() throws Exception {
 		final Object[][] cases = { { new Reply(facts("Flight", 13000, "Plane", 862), null),
-				"These tables have 13,862 rows, and that is a lot of data for the MEBN editor. With more than 10,000, it can take many minutes to open them, or fail to answer. "
-						+ "Learn from fewer rows, or ask on the next page here: it works with larger tables too." },
+				"These tables have 13,862 rows. With more than 10,000, the MEBN editor can take minutes for each question, or not answer at all. "
+						+ "Ask on the next page here: it works with larger tables too. Or learn from fewer rows." },
 				{ Reply.NO_PROGRAM, "mebn-learning wasn't found, so the data can't be saved. The start page says how to install it." },
 				{ new Reply(null, "argument command: invalid choice: 'save-data' (choose from 'ask')"), "This mebn-learning is too old to save the data. The start page says how to update it." },
 				{ new Reply(null, "it has subclasses"), "The data can't be saved. mebn-learning says: it has subclasses" } };
@@ -179,6 +184,7 @@ public class SaveDataTest {
 					tick(panel).doClick(0);
 					program.asker.answered((Reply) c[0]);
 					assertEquals(Arrays.asList(c[1]), lines(panel));
+					assertEquals("a screen reader reads why", c[1], tick(panel).getAccessibleContext().getAccessibleDescription());
 					assertFalse(tick(panel).isEnabled());
 					assertFalse("the model alone can be saved", panel.isWanted() || panel.isWaiting());
 				}
