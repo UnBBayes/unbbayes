@@ -330,8 +330,10 @@ class TablePanel extends JPanel {
 	/** Shows what a check found; a test gives its own. */
 	void show(TableCheck check) {
 		boolean first = checked == null;
-		if (!first && checked.isRefused() != check.isRefused() || first) {
-			host.say(words.get(check.isRefused() ? "tableProblem" : "tableNoProblems", Part.label(node, words)));
+		if (first ? check.isRefused() : checked.isRefused() != check.isRefused()) { // on opening, "no problems" would only take away an Undo
+			String key = NodeEdits.isNumber(node) ? check.isRefused() ? "distributionProblem" : "distributionNoProblems"
+					: check.isRefused() ? "tableProblem" : "tableNoProblems";
+			host.say(words.get(key, Part.label(node, words)));
 		}
 		checked = check;
 		List<TableCheck.Finding> found = check.getFindings();

@@ -53,6 +53,8 @@ public class NumberPagesTest {
 	private ResidentNode reading, alarm, cooling;
 	private final List<String> asked = new ArrayList<>();
 	private boolean answer = true;
+	/** The last question, with the spaces that keep an observation on one line. */
+	private String askedAsIs;
 
 	private interface Step {
 		void run() throws Exception;
@@ -69,7 +71,8 @@ public class NumberPagesTest {
 		on(() -> {
 			editor = new MEBNEditor(model, null, language);
 			editor.setConfirm(question -> {
-				asked.add(question);
+				asked.add(question.replace('\u00a0', ' '));
+				askedAsIs = question;
 				return answer;
 			});
 			editor.setSize(1280, 900);
@@ -294,6 +297,7 @@ public class NumberPagesTest {
 		type("highest", "25");
 		assertEquals(Arrays.asList("Change Reading?\nReading has no value above 25 \u00b0C.\n"
 				+ "2 observations go away too: Reading(S1) = 28.4 \u00b0C, Reading(S2) = 27.1 \u00b0C.\nUndo brings everything back."), asked);
+		assertTrue(askedAsIs, askedAsIs.contains("Reading(S1)\u00a0=\u00a028.4\u00a0\u00b0C, Reading(S2)\u00a0="));
 		assertEquals("Real[-50..100] \u00b0C", type());
 		on(() -> assertEquals("the field shows what stayed", "100", text("highest")));
 		answer = true;
@@ -389,6 +393,72 @@ public class NumberPagesTest {
 		type("highest", ""); // without a middle they are the user's from now on
 		type("highest", "300");
 		assertEquals("lpd2 truncate(normal(50, 20), 0, 100)", alarm.getTableFunction());
+	}
+
+	/** An empty limit makes the text the user's, but Undo makes it the starting one again. */
+	@Test
+	public void afterUndoTheStartingDistributionFollowsTheLimitsAgain() throws Exception {
+		select(alarm);
+		click("editStates");
+		click("valuesNUMBER");
+		type("highest", "");
+		undo();
+		type("highest", "200");
+		assertEquals("lpd2 truncate(normal(100, 40), 0, 200)", alarm.getTableFunction());
+	}
+
+	/** Opening says nothing without a problem, because the status line may still offer Undo. */
+	@Test
+	public void openingTheDistributionKeepsTheOfferToUndo() throws Exception {
+		select(alarm);
+		click("editStates");
+		click("valuesNUMBER");
+		on(() -> editor.openTable(alarm));
+		on(() -> {
+			editor.getDock().getTable().check();
+			assertEquals("Alarm is a number now.", said());
+			editor.getDock().getTable().getScript().setScript("lpd2 normal(");
+			editor.getDock().getTable().check();
+			assertEquals("Alarm(r): the distribution has a problem.", said());
+			editor.getDock().getTable().getScript().setScript("lpd2 uniform(0, 5)");
+			editor.getDock().getTable().check();
+			assertEquals("Alarm(r): the distribution has no problems.", said());
+		});
+	}
+
+	/** Undo gives the node states again. A field of <i>Accuracy</i> that is left after that has nothing to change. */
+	@Test
+	public void aFieldThatIsLeftAfterUndoChangesNothing() throws Exception {
+		for (String field : new String[] {"steps", "newEnd"}) {
+			select(alarm);
+			click("editStates");
+			click("valuesNUMBER");
+			select(reading); // away from the page Values
+			select(alarm);
+			click("editAccuracy");
+			NameField[] left = new NameField[1];
+			on(() -> {
+				left[0] = (NameField) SwingUtilities.getAncestorOfClass(NameField.class, find(field));
+				left[0].getField().setText("64");
+			});
+			undo();
+			on(left[0]::commit);
+			assertNull(alarm.getNumber());
+		}
+	}
+
+	@Test
+	public void wholeNumbersNeedTwoOfThemBetweenTheLimits() throws Exception {
+		select(alarm);
+		click("editStates");
+		click("valuesNUMBER");
+		type("highest", "0.8");
+		on(() -> {
+			assertFalse(find("whole").isEnabled());
+			assertEquals("There are no two whole numbers between its limits.", text("whyNotWhole"));
+		});
+		type("highest", "1.5");
+		on(() -> assertTrue(find("whole").isEnabled()));
 	}
 
 	/** What is typed for the distribution isn't taken away when the starting one follows the limits. */
