@@ -11,7 +11,9 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.junit.Test;
@@ -56,13 +58,19 @@ public class CoreGuiDependencyAllowListTest {
 	/** Packages (binary name prefixes) that are desktop/GUI and must not be used by the core. */
 	static final String[] GUI_PACKAGES = {"javax.swing.", "java.awt.", "unbbayes.gui.", "unbbayes.draw.", "unbbayes.controller."};
 
+	/**
+	 * The option panels of the algorithms are windows ({@code JPanel}) that live in {@code unbbayes.util}, so the model
+	 * ({@code unbbayes.prs}) is checked for them by name.
+	 */
+	static final String OPTION_PANEL = "unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel";
+
 	/** Header written at the top of the allow-list when it is regenerated. */
 	private static final String HEADER =
 			"# References from the core (unbbayes.prs, unbbayes.io, unbbayes.util) to desktop/GUI classes\n"
 			+ "# (javax.swing, java.awt, unbbayes.gui, unbbayes.draw, unbbayes.controller) that exist today.\n"
 			+ "# Checked by unbbayes.architecture.CoreGuiDependencyAllowListTest (issue #65, plan in #54):\n"
 			+ "# new references fail the build, and so do lines that are no longer needed.\n"
-			+ "# Format: <top-level class> -> <referenced top-level class>\n"
+			+ "# Format: <top-level class> -> <referenced top-level class>  # why it stays\n"
 			+ "# Regenerate (then review the diff) with:\n"
 			+ "#   mvn test -Dtest=CoreGuiDependencyAllowListTest -D" + UPDATE_PROPERTY + "=true\n";
 
@@ -79,7 +87,7 @@ public class CoreGuiDependencyAllowListTest {
 			String path = (String) classFile[0];
 			String source = topLevel(path.substring(0, path.length() - ".class".length()).replace('/', '.'));
 			for (String target : ClassFileDependencies.referencedClasses((byte[]) classFile[1])) {
-				if (isGui(target)) {
+				if (isGui(target) || (source.startsWith("unbbayes.prs.") && topLevel(target).equals(OPTION_PANEL))) {
 					references.add(source + " -> " + topLevel(target));
 				}
 			}
@@ -91,7 +99,12 @@ public class CoreGuiDependencyAllowListTest {
 	 * @return the references listed in the allow-list (comments and blank lines removed).
 	 */
 	static Set<String> allowedReferences() throws Exception {
-		Set<String> allowed = new TreeSet<String>();
+		return allowedReasons().keySet();
+	}
+
+	/** @return the lines of the allow-list, each with the reason after its {@code #} ("" if it has none). */
+	static Map<String, String> allowedReasons() throws Exception {
+		Map<String, String> allowed = new TreeMap<String, String>();
 		InputStream in = CoreGuiDependencyAllowListTest.class.getClassLoader().getResourceAsStream(ALLOW_LIST_RESOURCE);
 		if (in == null) {
 			return allowed;
@@ -102,7 +115,9 @@ public class CoreGuiDependencyAllowListTest {
 			while ((line = reader.readLine()) != null) {
 				line = line.trim();
 				if (line.length() > 0 && !line.startsWith("#")) {
-					allowed.add(line.replaceAll("\\s*->\\s*", " -> "));
+					int hash = line.indexOf('#');
+					String reference = (hash < 0 ? line : line.substring(0, hash)).trim();
+					allowed.put(reference.replaceAll("\\s*->\\s*", " -> "), hash < 0 ? "" : line.substring(hash + 1).trim());
 				}
 			}
 		} finally {
@@ -163,6 +178,18 @@ public class CoreGuiDependencyAllowListTest {
 		message.append("To regenerate the allow-list: mvn test -Dtest=")
 				.append(getClass().getSimpleName()).append(" -D").append(UPDATE_PROPERTY).append("=true");
 		fail(message.toString());
+	}
+
+	/** Each line that stays says why (#54). */
+	@Test
+	public void testEveryAllowedReferenceHasAReason() throws Exception {
+		Set<String> without = new TreeSet<String>();
+		for (Map.Entry<String, String> line : allowedReasons().entrySet()) {
+			if (line.getValue().isEmpty()) {
+				without.add(line.getKey());
+			}
+		}
+		assertTrue("Write \"# why it stays\" after these lines of " + ALLOW_LIST_RESOURCE + ": " + without, without.isEmpty());
 	}
 
 	/**
@@ -241,11 +268,16 @@ public class CoreGuiDependencyAllowListTest {
 		String baseDir = System.getProperty("basedir", System.getProperty("user.dir"));
 		File file = new File(baseDir, "src/test/resources/" + ALLOW_LIST_RESOURCE);
 		file.getParentFile().mkdirs();
+		Map<String, String> reasons = allowedReasons();
 		Writer out = new OutputStreamWriter(new FileOutputStream(file), "UTF-8");
 		try {
 			out.write(HEADER);
 			for (String line : references) {
 				out.write(line);
+				String reason = reasons.get(line);
+				if (reason != null && !reason.isEmpty()) {
+					out.write("  # " + reason);
+				}
 				out.write('\n');
 			}
 		} finally {

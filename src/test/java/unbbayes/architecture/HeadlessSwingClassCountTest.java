@@ -63,9 +63,10 @@ public class HeadlessSwingClassCountTest {
 	 * <li>2 after #66: the resource bundles GuiResources (static field of
 	 * unbbayes.util.ResourceController) and ControllerResources (JunctionTreeAlgorithm, see
 	 * stage 2 of #54). Neither loads Swing.</li>
+	 * <li>0 since #54 step 1 in 5.0: both bundles are loaded at the first use only.</li>
 	 * </ul>
 	 */
-	static final int MAX_UNBBAYES_GUI_CLASSES = 2;
+	static final int MAX_UNBBAYES_GUI_CLASSES = 0;
 
 	/** Line printed by {@link HeadlessMain} when the scenario completed. */
 	private static final String SUCCESS_MARKER = "HEADLESS-SWING-COUNT-OK";

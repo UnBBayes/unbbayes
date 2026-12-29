@@ -238,22 +238,12 @@ public class NodeHierarchyRoundTripTest {
 		assertTrue(net.getNodeHierarchy().isEmpty());
 	}
 
-	/**
-	 * The deprecated Swing-based methods of {@link NetIO} still parse and write declarations.
-	 */
-	@SuppressWarnings("deprecation")
+	/** The methods with which {@link NetIO} parses and writes {@code tree} declarations. */
 	@Test
-	public void testDeprecatedNetIOMethods() throws Exception {
+	public void testNetIOHierarchyMethods() throws Exception {
 		final String declaration = "(A(B,C(D)),E)";
 		NetIO io = new NetIO() {
 			{
-				DefaultMutableTreeNode root = new DefaultMutableTreeNode("R");
-				loadHierarchicTree(new StringBuffer(declaration), root);
-				DefaultTreeModel model = new DefaultTreeModel(root);
-				assertEquals(declaration, saveHierarchicTree(new HierarchicTree(model)));
-				StringBuffer sb = new StringBuffer();
-				processTreeNode(root.getChildAt(0), sb, model);
-				assertEquals("A(B,C(D))", sb.toString());
 				assertEquals("Information Variable" + declaration, loadNodeHierarchy(declaration).toString());
 				assertEquals(declaration, saveNodeHierarchy(loadNodeHierarchy(declaration)));
 				assertNull(saveNodeHierarchy(new NodeHierarchy()));

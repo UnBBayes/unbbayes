@@ -143,14 +143,32 @@ public interface IInferenceAlgorithm {
 	public void removeInferencceAlgorithmListener(IInferenceAlgorithmListener listener);
 	
 	/**
-	 * This is a link to main controller.
-	 * @param mediator
+	 * The user goes back to editing the network, or another algorithm takes it over. An algorithm that changes the network
+	 * when it compiles (adds states or nodes, turns arcs) puts it back here. The window calls this before the editing shows,
+	 * and before it gives the network to another algorithm; a program without a window can call it too. A second call, or
+	 * one without a compile before it, must do nothing. An algorithm that hands the work to another one passes it on. The
+	 * network of {@link #getNetwork()} stays the same.
 	 */
-	public void setMediator(INetworkMediator mediator);
-	
+	public default void returnToEditing() {
+	}
+
 	/**
-	 * This is a link to main controller.
-	 * @return
+	 * @param mediator the window of the network
+	 * @deprecated goes in 5.0 (#54). The option panel of an algorithm has the window
+	 * ({@link InferenceAlgorithmOptionPanel#getMediator()}) and listens to the algorithm
+	 * ({@link #addInferencceAlgorithmListener}). To hear that the user goes back to editing, override
+	 * {@link #returnToEditing()}.
 	 */
-	public INetworkMediator getMediator();
+	@Deprecated
+	public default void setMediator(INetworkMediator mediator) {
+	}
+
+	/**
+	 * @return the window of the network, or null
+	 * @deprecated goes in 5.0 (#54), like {@link #setMediator(INetworkMediator)}.
+	 */
+	@Deprecated
+	public default INetworkMediator getMediator() {
+		return null;
+	}
 }

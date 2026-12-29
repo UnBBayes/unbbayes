@@ -142,6 +142,7 @@ public class SENController {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		clearEvidenceNodes(); // by the algorithm that added them
 		ComponentListener[] listeners = hideCompiled();
+		returnToEditing(); // the algorithm of before puts the network back, while it is still the one in use (#54)
 		if (wanted != getInferenceAlgorithm()) {
 			forgetSteps(); // it may have no answer for them
 		}
@@ -187,6 +188,13 @@ public class SENController {
 		if (!takenBack.isEmpty()) {
 			String message = MessageFormat.format(resource.getString(reason), names(takenBack));
 			SwingUtilities.invokeLater(() -> getErrorReporter().showInformation(resource.getString("evidenceTakenBackTitle"), broken(message)));
+		}
+	}
+
+	/** Tells the algorithm in use that the network goes back to what the user edits (#54). */
+	public void returnToEditing() {
+		if (getInferenceAlgorithm() != null) {
+			getInferenceAlgorithm().returnToEditing();
 		}
 	}
 

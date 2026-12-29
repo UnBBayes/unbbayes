@@ -20,11 +20,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Stack;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.TreeModel;
-import javax.swing.tree.TreeNode;
-
-import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
@@ -484,45 +479,6 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				&& (st.ttype != '"')
 				&& (st.ttype != StreamTokenizer.TT_EOF));
 		return st.ttype;
-	}
-
-	/**
-	 * Parses a {@code tree} declaration into Swing tree nodes added to the given root.
-	 * @deprecated NetIO reads the hierarchy with {@link #loadNodeHierarchy(String)} since #66, and
-	 * no longer calls this method (overriding it has no effect). Kept for one release for plug-ins.
-	 */
-	@Deprecated
-	protected void loadHierarchicTree(
-		StringBuffer sb,
-		DefaultMutableTreeNode root) {
-		// the Swing code is in the GUI layer, so that loading NetIO does not load Swing (#66)
-		HierarchicTree.addTreeNodes(root, loadNodeHierarchy(sb.toString()).getRoot());
-	}
-
-	/**
-	 * Writes a Swing tree as a {@code tree} declaration.
-	 * @deprecated NetIO writes the hierarchy with {@link #saveNodeHierarchy(NodeHierarchy)} since #66,
-	 * and no longer calls this method (overriding it has no effect). Kept for one release for plug-ins.
-	 */
-	@Deprecated
-	protected String saveHierarchicTree(HierarchicTree hierarchicTree) {
-		if (hierarchicTree == null) {
-			return null;
-		}
-		return saveNodeHierarchy(HierarchicTree.toNodeHierarchy(hierarchicTree));
-	}
-
-	/**
-	 * Appends a Swing tree node and its descendants to a {@code tree} declaration.
-	 * @deprecated see {@link #saveHierarchicTree(HierarchicTree)}.
-	 */
-	@Deprecated
-	protected void processTreeNode(
-		TreeNode node,
-		StringBuffer sb,
-		TreeModel model) {
-		// the Swing code is in the GUI layer, so that loading NetIO does not load Swing (#66)
-		sb.append(HierarchicTree.toEntry(model, node).toTreeString());
 	}
 
 	/**

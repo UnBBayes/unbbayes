@@ -511,4 +511,9 @@ public class ApproximateMutualInformationAlgorithmWrapper
 	public void evidenceRemoved(INode node) {
 		getWrappedAlgorithm().evidenceRemoved(node);
 	}
+
+	@Override
+	public void returnToEditing() {
+		wrappedAlgorithm.returnToEditing();
+	}
 }
