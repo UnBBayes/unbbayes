@@ -502,6 +502,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	 * takes the state back.
 	 */
 	private void toggleNot(Node node, int state) {
+		if (node instanceof DecisionNode) {
+			return; // one decides; "not this option" would say which of the others, and the card would show the wrong one
+		}
 		Observation now = updates.getObservations().get(node);
 		Set<Integer> excluded = now == null ? new TreeSet<Integer>() : new TreeSet<Integer>(now.getExcluded());
 		if (!excluded.remove(state)) {

@@ -379,6 +379,11 @@ public class NetworkBeliefsTest {
 		});
 		click("Test", 0);
 		await(() -> !test.hasEvidence());
+		click("Test", 1, 2, InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK); // "not no" is nothing to say about a decision
+		EdtTestSupport.runOnEdt(() -> {
+			Observation decided = observed().get(test);
+			assertTrue(String.valueOf(decided), decided == null || decided.getExcluded().isEmpty());
+		});
 	}
 
 	/** The words are longer in Portuguese, and no card cuts its node's name to make room for them (#2993). */
