@@ -67,7 +67,7 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue("open from the start", columns().isPanelOpen());
 			assertEquals("Network", columns().getNodePanel().getTitle());
-			assertEquals("Nodes: 8 \u00b7 Arcs: 8", ((JLabel) find(columns().getNodePanel(), "networkSize")).getText());
+			assertEquals("8 nodes \u00b7 8 arcs", ((JLabel) find(columns().getNodePanel(), "networkSize")).getText());
 		});
 		select(node);
 		EdtTestSupport.runOnEdt(() -> {
@@ -119,6 +119,64 @@ public class NodePanelTest {
 			assertEquals(name, text.getText());
 			assertNull(find(columns().getNodePanel(), "nodeShortNameError").isVisible() ? "shown" : null);
 		});
+	}
+
+	/** Leaving the field, as a click elsewhere does: the old name comes back and the reason stays until the user types. */
+	@Test
+	public void aRefusedShortNameLeftBehindShowsTheOldOneAndWhy() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String name = node.getName();
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			JTextField text = field("nodeShortName");
+			text.setText("");
+			for (java.awt.event.FocusListener each : text.getFocusListeners()) {
+				each.focusLost(new java.awt.event.FocusEvent(text, java.awt.event.FocusEvent.FOCUS_LOST));
+			}
+			assertEquals(name, text.getText());
+			assertTrue(find(columns().getNodePanel(), "nodeShortNameError").isVisible());
+			assertEquals("A node needs a short name.", text.getAccessibleContext().getAccessibleDescription());
+			text.setText(name + "2");
+			assertFalse(find(columns().getNodePanel(), "nodeShortNameError").isVisible());
+			assertNull(text.getAccessibleContext().getAccessibleDescription());
+		});
+	}
+
+	/** Ctrl+S doesn't leave the field, so Save takes what is typed there, and says why when it can't. */
+	@Test
+	public void saveTakesWhatIsTypedInThePanel() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		EdtTestSupport.runOnEdt(() -> {
+			field("nodeName").setText("Been to Asia?");
+			window.applyTypedText();
+			assertEquals("Been to Asia?", node.getDescription());
+			assertNull(window.getRefusedName());
+			field("nodeShortName").setText("a b");
+			window.applyTypedText();
+			assertEquals("Use only letters from A to Z, numbers and _.", window.getRefusedName());
+			assertEquals("the typed text stays to be corrected", "a b", field("nodeShortName").getText());
+		});
+	}
+
+	/** A new node named with one word takes it as both names, in one step. */
+	@Test
+	public void aNewNodeNamedWithOneWordTakesItAsBothNames() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetworkController().insertChanceNode(300, 300);
+			window.getGraphPane().update();
+		});
+		Node node = net.getNodes().get(net.getNodes().size() - 1);
+		String added = node.getName();
+		String addedFull = node.getDescription();
+		select(node);
+		type("nodeName", "Rain");
+		assertEquals("Rain", node.getName());
+		assertEquals("Rain", node.getDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("one step", added, node.getName());
+		assertEquals(addedFull, node.getDescription());
 	}
 
 	@Test

@@ -17,8 +17,11 @@ import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -93,6 +96,17 @@ final class NodePanel extends JPanel {
 		return NodeShape.of(shown);
 	}
 
+	/** Takes what is typed in the two fields, as when they are left: before Save, <i>Undo</i> and the beliefs. */
+	void applyTypedText() {
+		name.takeIfTyped();
+		shortName.takeIfTyped();
+	}
+
+	/** @return why a text that stands in a field wasn't taken, or null when nothing refused is there */
+	String getRefused() {
+		return name.getRefused() != null ? name.getRefused() : shortName.getRefused();
+	}
+
 	/**
 	 * Shows a node. What was typed for the node before and not yet taken is taken first. What the user is typing for the same
 	 * node stays in its field.
@@ -113,7 +127,7 @@ final class NodePanel extends JPanel {
 				Network network = (Network) canvas.getController().getGraph();
 				networkName.setText(network.getName());
 				networkName.setFont(PartButton.font(Font.BOLD, 13f));
-				networkSize.setText(MessageFormat.format(words.getString("nodePanelSize"), network.getNodes().size(),
+				networkSize.setText(MessageFormat.format(words.getString("networkSize"), network.getNodes().size(),
 						network.getEdges().size()));
 			}
 			return;
@@ -127,6 +141,7 @@ final class NodePanel extends JPanel {
 		depends.removeAll();
 		for (INode parent : node.getParentNodes()) {
 			JLabel row = new JLabel(NamesPreference.fullNameOf((Node) parent), shapeOf((Node) parent), JLabel.LEFT);
+			row.setToolTipText(row.getText()); // a long name is cut in the panel
 			row.setIconTextGap(UIScale.scale(8));
 			row.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), 0, UIScale.scale(3), 0));
 			depends.add(left(row));
@@ -163,7 +178,7 @@ final class NodePanel extends JPanel {
 		if (full.equals(NamesPreference.fullNameOf(node))) {
 			return null;
 		}
-		if (canvas.nameNewNode(node, full)) {
+		if (canvas.nameNewNode(node, full) || nameNewNodeWithOneWord(full)) {
 			return null; // a new node got its short name from the full one
 		}
 		String before = node.getDescription();
@@ -178,18 +193,51 @@ final class NodePanel extends JPanel {
 		return null;
 	}
 
+	/**
+	 * A new node named with one word, such as <i>Rain</i>, takes it as both names, or as <i>Rain_2</i> for the short one when
+	 * another node has it. {@link GraphPane#nameNewNode} leaves such a text to the caller.
+	 *
+	 * @return whether the node was new and the word has a letter
+	 */
+	private boolean nameNewNodeWithOneWord(String word) {
+		if (!canvas.getController().isNewNode(node) || !Node.DEFAULT_NODE_NAME_PATTERN.matcher(word).matches()
+				|| !word.matches(".*[a-zA-Z].*")) {
+			return false;
+		}
+		String unused = word;
+		for (int i = 2; isUsed(unused); i++) {
+			unused = word + "_" + i;
+		}
+		String shortOne = unused;
+		canvas.recordingNodeEdit(node, "renameEdit", () -> {
+			canvas.getController().setNodeName(node, shortOne);
+			node.setDescription(word);
+		});
+		return true;
+	}
+
+	private boolean isUsed(String shortOne) {
+		for (Node other : canvas.getController().getGraph().getNodes()) {
+			if (other != node && other.getName().equals(shortOne)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** @return why the short name can't be this, or null when it was taken */
 	private String renameShort(String typed) {
 		if (typed.equals(node.getName())) {
 			return null;
 		}
-		if (typed.isEmpty() || !Node.DEFAULT_NODE_NAME_PATTERN.matcher(typed).matches()) {
-			return words.getString("nameError");
+		if (typed.isEmpty()) {
+			return words.getString("nodePanelNoName");
 		}
-		for (Node other : canvas.getController().getGraph().getNodes()) {
-			if (other != node && other.getName().equals(typed)) {
-				return words.getString("nodePanelNameUsed");
-			}
+		if (!Node.DEFAULT_NODE_NAME_PATTERN.matcher(typed).matches()) {
+			return words.getString("nodePanelBadName");
+		}
+		if (isUsed(typed)) {
+			return words.getString("nodePanelNameUsed");
 		}
 		canvas.recordingNodeEdit(node, "renameEdit", () -> canvas.getController().setNodeName(node, typed));
 		return null;
@@ -214,7 +262,20 @@ final class NodePanel extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private final JTextField text = new JTextField();
-		private final JLabel error = new JLabel();
+		private final JTextArea error = new JTextArea() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public java.awt.Dimension getPreferredSize() {
+				int width = Field.this.getWidth();
+				if (width > 0) {
+					setSize(width, Short.MAX_VALUE); // so that the wrapped text knows its height
+				}
+				return super.getPreferredSize();
+			}
+		};
+		/** Set while the panel itself changes the text, which doesn't take the reason away. */
+		private boolean setting;
 		private final transient java.util.function.Function<String, String> take;
 		private String loaded = "";
 
@@ -229,20 +290,41 @@ final class NodePanel extends JPanel {
 			text.setName(key);
 			text.getAccessibleContext().setAccessibleName(words.getString(caption));
 			error.setName(key + "Error");
+			error.setEditable(false);
+			error.setFocusable(false);
+			error.setOpaque(false);
+			error.setLineWrap(true);
+			error.setWrapStyleWord(true);
+			error.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), 0, 0, 0));
 			error.setVisible(false);
 			add(label);
 			add(Box.createVerticalStrut(UIScale.scale(3)));
 			add(left(text));
 			add(left(error));
+			text.getDocument().addDocumentListener(new DocumentListener() {
+				@Override
+				public void insertUpdate(DocumentEvent e) {
+					typed();
+				}
+
+				@Override
+				public void removeUpdate(DocumentEvent e) {
+					typed();
+				}
+
+				@Override
+				public void changedUpdate(DocumentEvent e) {
+					typed();
+				}
+			});
 			text.addActionListener(e -> takeIfTyped());
 			text.addFocusListener(new FocusAdapter() {
 				@Override
 				public void focusLost(FocusEvent e) {
 					if (!e.isTemporary()) {
 						takeIfTyped();
-						if (error.isVisible()) { // left as it was: show what the node has
-							forget();
-							load(loaded);
+						if (error.isVisible()) {
+							put(loaded); // show what the node has; why the other text was not taken stays
 						}
 					}
 				}
@@ -253,9 +335,8 @@ final class NodePanel extends JPanel {
 
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					String old = loaded;
-					forget();
-					load(old);
+					put(loaded);
+					say(null);
 				}
 			});
 		}
@@ -271,16 +352,42 @@ final class NodePanel extends JPanel {
 
 		/** Shows what the node has, unless the user has typed something else. */
 		void load(String value) {
-			if (text.getText().equals(loaded) || text.getText().isEmpty()) {
-				text.setText(value);
+			if (text.getText().equals(loaded)) {
+				put(value);
 			}
 			loaded = value;
 		}
 
+		private String getRefused() {
+			return error.isVisible() && !text.getText().equals(loaded) ? error.getText() : null;
+		}
+
+		private void put(String value) {
+			setting = true;
+			text.setText(value);
+			setting = false;
+		}
+
+		private void typed() {
+			if (!setting && error.isVisible()) {
+				say(null);
+			}
+		}
+
+		/** Shows why a text was not taken, also to a screen reader, or takes the reason away. */
+		private void say(String why) {
+			error.setText(why);
+			error.setVisible(why != null);
+			error.setFont(PartButton.font(Font.PLAIN, 12f));
+			error.setForeground(CanvasPalette.current().warning());
+			text.getAccessibleContext().setAccessibleDescription(why);
+			revalidate();
+		}
+
 		void forget() {
 			loaded = "";
-			text.setText("");
-			error.setVisible(false);
+			put("");
+			say(null);
 		}
 
 		void takeIfTyped() {
@@ -288,17 +395,13 @@ final class NodePanel extends JPanel {
 				return;
 			}
 			String why = take.apply(text.getText().trim());
-			error.setVisible(why != null);
+			say(why);
 			if (why == null) {
 				loaded = text.getText();
 				canvas.update();
 				refreshFields();
 				NodePanel.this.show(node);
-			} else {
-				error.setText(why);
-				error.setForeground(CanvasPalette.current().warning());
 			}
-			revalidate();
 		}
 	}
 }

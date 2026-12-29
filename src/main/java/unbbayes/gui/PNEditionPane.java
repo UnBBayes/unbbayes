@@ -466,6 +466,7 @@ public class PNEditionPane extends JPanel {
 					return; // one compilation at a time (issue #121)
 				}
 				checkIfFilterIsOn();
+				netWindow.applyTypedText(); // a shortcut doesn't leave the field
 				if (numbers.showsUnfinished()) {
 					return; // a field has text that isn't a number yet (issue #2804)
 				}

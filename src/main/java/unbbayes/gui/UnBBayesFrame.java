@@ -1406,6 +1406,9 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	private String saveModule(UnBBayesModule module, boolean saveAs, boolean closes) {
 		applyTypedText(module);
+		if (module instanceof NetworkWindow && ((NetworkWindow) module).getRefusedName() != null) {
+			return ((NetworkWindow) module).getRefusedName(); // nothing is saved while a refused name stands in the panel
+		}
 		if (module instanceof NetworkWindow && !saveQuestions.savesWithMarks((NetworkWindow) module, closes)) {
 			return "";
 		}

@@ -144,6 +144,11 @@ final class ModelColumns extends EditorColumns {
 		describe(NodePanel.shows(one) ? one : null);
 	}
 
+	/** @return what the node's panel holds */
+	NodePanel getNodeFields() {
+		return about;
+	}
+
 	/** Puts the selected node, or else the network, in the panel; another node opens a panel that was closed. */
 	private void describe(Node one) {
 		about.show(one);
