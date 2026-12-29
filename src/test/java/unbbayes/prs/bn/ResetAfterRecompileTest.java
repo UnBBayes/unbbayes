@@ -10,8 +10,10 @@ import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
+import unbbayes.prs.bn.sensitivity.SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm;
 import unbbayes.prs.exception.InvalidParentException;
 
 /**
@@ -219,6 +221,52 @@ public class ResetAfterRecompileTest {
 			fail("these findings have no answer");
 		} catch (ImpossibleEvidenceException e) {
 			assertMarginal(x, 0.7f, 0.3f);
+		}
+	}
+
+	/**
+	 * This algorithm compiles random tables in the middle of a propagation, and with this option it leaves the last ones in the
+	 * junction tree: a reset goes back to the numbers of the network's own tables, not to those of a sample.
+	 */
+	@Test
+	public void resetAfterRandomTables() {
+		assertResetAfterRandomTables(new IterativeSecondOrderJunctionTreeAlgorithm(), false);
+		assertResetAfterRandomTables(new IterativeSecondOrderJunctionTreeAlgorithm(), true);
+	}
+
+	/** It has a propagation of its own, which compiles the random tables too. */
+	@Test
+	public void resetAfterRandomTablesOfTheSensitivityAnalysis() {
+		assertResetAfterRandomTables(new SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm(), false);
+		assertResetAfterRandomTables(new SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm(), true);
+	}
+
+	private void assertResetAfterRandomTables(IterativeSecondOrderJunctionTreeAlgorithm algorithm, boolean isResetFirst) {
+		for (ProbabilisticNode node : new ProbabilisticNode[] { x, y }) {
+			PotentialTable counts = (PotentialTable) node.getProbabilityFunction().clone();
+			for (int i = 0; i < counts.tableSize(); i++) {
+				counts.setValue(i, 10 * counts.getValue(i));
+			}
+			net.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName(), counts);
+		}
+		algorithm.setNetwork(net);
+		algorithm.setSeed(7);
+		algorithm.setMaxIterations(20);
+		algorithm.setToPropagateOnFirstRun(false);
+		algorithm.setToPropagateOriginalTableAfterSecondOrderPropagation(false);
+		algorithm.run();
+		if (isResetFirst) {
+			algorithm.reset();
+		}
+		if (algorithm instanceof SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm) {
+			y.addLikeliHood(new float[] { 1, 1 }); // the node to analyze; without one it does the same as the other algorithm
+		}
+		algorithm.propagate();
+		assertTrue("the numbers of a sample", Math.abs(x.getMarginalAt(0) - 0.2f) > 0.01f);
+		for (int i = 0; i < 2; i++) {
+			algorithm.reset();
+			assertMarginal(x, 0.2f, 0.8f);
+			assertMarginal(y, 0.42f, 0.58f);
 		}
 	}
 
