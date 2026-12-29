@@ -453,7 +453,7 @@ public class NetworkBeliefsTest {
 		assertFalse(status, status.contains("X"));
 		EdtTestSupport.runOnEdt(() -> window.changeToPNEditionPane());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
-		EdtTestSupport.settle();
+		await(() -> window.isCompiled() && !window.isCompiling() && !beliefs().getUpdates().isRunning()); // it compiles on its own thread
 		assertTrue(beliefs().isOpen());
 		status = window.getStatus().getText();
 		assertTrue(status, status.startsWith(isPortuguese() ? "Desfeito: " : "Undone: "));
