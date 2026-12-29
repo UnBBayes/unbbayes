@@ -342,6 +342,27 @@ public class NodeListPanelTest {
 	}
 
 	@Test
+	public void choosingANodeNeverCutsItsName() {
+		NodeListPanel panel = panel(Arrays.asList(node(new ProbabilisticNode(), "L", "Has lung cancer")));
+		JList<Node> list = panel.getList();
+		java.awt.Container row = (java.awt.Container) list.getCellRenderer()
+				.getListCellRendererComponent(list, list.getModel().getElementAt(0), 0, true, false);
+		javax.swing.JLabel name = (javax.swing.JLabel) row.getComponent(0);
+		int plainOnly = 0;
+		for (int width = 100; width <= 400; width++) {
+			row.setSize(width, row.getPreferredSize().height);
+			row.doLayout();
+			int room = name.getWidth() - name.getIcon().getIconWidth() - name.getIconTextGap();
+			boolean boldFits = name.getFontMetrics(name.getFont().deriveFont(java.awt.Font.BOLD)).stringWidth(name.getText()) <= room;
+			assertEquals("bold at " + width, boldFits, name.getFont().isBold());
+			if (!boldFits && name.getFontMetrics(name.getFont()).stringWidth(name.getText()) <= room) {
+				plainOnly++;
+			}
+		}
+		assertTrue("widths where only the plain name fits", plainOnly > 0);
+	}
+
+	@Test
 	public void theFieldAndTheListHaveNames() {
 		NodeListPanel panel = new NodeListPanel(words(false));
 		assertEquals("N\u00f3s", panel.getList().getAccessibleContext().getAccessibleName());

@@ -2,6 +2,7 @@ package unbbayes.draw;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -34,6 +35,7 @@ import javax.swing.JColorChooser;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
@@ -42,6 +44,7 @@ import javax.swing.SwingUtilities;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.GraphPane;
+import unbbayes.gui.WindowStyle;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -275,11 +278,24 @@ public class UShape extends JComponent implements ActionListener,
 
 	}
 
+	/** The name of the new window's <i>Distribute</i> submenu, to find it again. */
+	private static final String DISTRIBUTE_MENU = "distributeNodes";
+
 	/**
 	 * Resets the menu and fills it with the "resize" and "color change" menu.
 	 */
 	public void createBasicPopupMenu() {
 		popup.removeAll();
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			popup.add(menuItem("popupSizeToName", () -> getCanvas().onResizeToFitText()));
+			popup.add(menuItem("popupColour", this::createColorChooser));
+			JMenu distribute = distributeMenu();
+			distribute.add(menuItem("popupDistributeHorizontally", () -> getCanvas().redistributeUShapeProbabilisticNode()));
+			distribute.add(menuItem("popupDistributeVertically",
+					() -> getCanvas().redistributeUShapeProbabilisticNodeVertically()));
+			popup.add(distribute);
+			return;
+		}
 
 		JMenuItem item = new JMenuItem(resource.getString("popupResizeToFitText"));
 		item.addActionListener(new ActionListener() {
@@ -324,6 +340,10 @@ public class UShape extends JComponent implements ActionListener,
 	 */
 	public void createPopupMenu() {
 		this.createBasicPopupMenu();
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			addGroups();
+			return;
+		}
 
 		JMenuItem item2 = new JMenuItem(resource.getString("popupAlignLeft"));
 		item2.addActionListener(new ActionListener() {
@@ -376,6 +396,70 @@ public class UShape extends JComponent implements ActionListener,
 		popup.add(item5);
 		popup.add(item6);
 		popup.add(item7);
+	}
+
+	/**
+	 * The new window's <i>Align</i> and <i>Distribute</i> (#2986), put around what {@link #createBasicPopupMenu()} filled, so
+	 * that a node with entries of its own keeps them.
+	 */
+	private void addGroups() {
+		JMenu align = new JMenu(resource.getString("popupAlign"));
+		align.add(menuItem("popupLeft", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT)));
+		align.add(menuItem("popupRight", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_RIGHT)));
+		align.add(menuItem("popupTop", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_TOP)));
+		align.add(menuItem("popupBottom", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_BOTTOM)));
+		JMenu distribute = null;
+		int at = 0;
+		for (; at < popup.getComponentCount(); at++) {
+			Component each = popup.getComponent(at);
+			if (each instanceof JMenu && DISTRIBUTE_MENU.equals(each.getName())) {
+				distribute = (JMenu) each;
+				break;
+			}
+		}
+		popup.insert(align, at); // before Distribute, or at the end
+		if (distribute == null) {
+			distribute = distributeMenu();
+			popup.add(distribute);
+		} else {
+			distribute.insertSeparator(0);
+		}
+		JMenuItem down = menuItem("popupDown", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL));
+		JMenuItem across = menuItem("popupAcross", () -> getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL));
+		distribute.insert(down, 0);
+		distribute.insert(across, 0);
+		// what can't do anything is grey: one node has nothing to line up with, and equal gaps need three
+		int selected = selectedNodes();
+		align.setEnabled(selected != 1);
+		distribute.setEnabled(selected != 1);
+		across.setEnabled(selected != 2);
+		down.setEnabled(selected != 2);
+	}
+
+	/** @return how many nodes are selected; 0 for a shape that is on no canvas */
+	private int selectedNodes() {
+		int count = 0;
+		if (getCanvas() != null) {
+			for (Component each : getCanvas().getComponents()) {
+				if (each instanceof UShape && !(each instanceof UShapeLine)
+						&& STATE_SELECTED.equals(((UShape) each).getState())) {
+					count++;
+				}
+			}
+		}
+		return count;
+	}
+
+	private static JMenu distributeMenu() {
+		JMenu distribute = new JMenu(resource.getString("popupDistribute"));
+		distribute.setName(DISTRIBUTE_MENU);
+		return distribute;
+	}
+
+	private static JMenuItem menuItem(String key, Runnable action) {
+		JMenuItem item = new JMenuItem(resource.getString(key));
+		item.addActionListener(e -> action.run());
+		return item;
 	}
 
 	public void createColorChooser() {

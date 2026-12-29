@@ -102,6 +102,7 @@ public class ControllerResources extends ListResourceBundle {
 		{"loading","Loading "},
 		{"cancel","Cancel"},
 		{"fitting","Fitting the network to your numbers\u2026 {0} s"},
+		{"calculatingProbabilities","Calculating the probabilities\u2026 {0} s"},
 		{"evidenceTakenBackTitle","Uncertain evidence taken back"},
 		{"newProbabilitiesTakenBack","The new probabilities for {0} were taken back, because the algorithm chosen now reads such numbers as likelihoods. The other evidence stays. To use uncertain evidence again, enter likelihoods."},
 		{"likelihoodsTakenBack","The likelihoods for {0} were taken back, because the algorithm chosen now reads such numbers as new probabilities. The other evidence stays. To use uncertain evidence again, enter new probabilities."},

@@ -17,6 +17,7 @@ import java.util.function.Function;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * Where the cards of a {@link BeliefCanvas} stand, and the way of the arcs between them. There are two ways, and in neither does a card
@@ -64,7 +65,10 @@ final class BeliefLayout {
 		static Arc straight(Node parent, Node child, Rectangle from, Rectangle to) {
 			double x = from.getCenterX(), y = from.getCenterY(), dx = to.getCenterX() - x, dy = to.getCenterY() - y;
 			double length = Math.hypot(dx, dy);
-			double start = partInside(from, dx, dy), end = 1 - partInside(to, dx, dy);
+			double start = partInside(from, dx, dy);
+			// a utility is a diamond: the line goes on to its outline, not only to its box
+			double end = 1 - (child instanceof UtilityNode && length > 0
+					? Math.min(1, 1 / (Math.abs(dx) / (to.width / 2.0) + Math.abs(dy) / (to.height / 2.0))) : partInside(to, dx, dy));
 			double tipX = x + dx * end, tipY = y + dy * end;
 			Path2D path = new Path2D.Double();
 			path.moveTo(x + dx * start, y + dy * start);

@@ -160,7 +160,7 @@ LC_ALL=en_US.UTF-8 pg_ctl -D ~/tuffy-db -l ~/tuffy-db/server.log start
 ## 4. Inferência
 
 Deixe **Tipo de inferência** (*Inference type*) em **Dual** e clique em **Inferir**. O Tuffy roda duas vezes, e a
-aba **Inferência** mostra as duas respostas:
+aba **Inferência** mostra as duas respostas. Uma linha acima delas avisa que os números são estimativas e podem estar longe do correto:
 
 - **MAP Inference**: o *mundo mais provável*, os átomos verdadeiros da atribuição que satisfaz mais peso de
   fórmulas. Aqui: Anna, Bob, Edward e Frank fumam.

@@ -40,6 +40,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 import unbbayes.draw.BeliefCard;
+import unbbayes.draw.ChoiceRows;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
@@ -47,6 +48,7 @@ import unbbayes.draw.UCanvas;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.PercentText;
 
@@ -294,10 +296,28 @@ public class BeliefCanvas extends UCanvas {
 		getAccessibleContext().setAccessibleDescription(selected == null ? null : selection.size() > 1 ? getSelectionText()
 				: beliefs.isNumber(selected) ? beliefs.getName(selected) + ": " + NumberTexts.spoken(beliefs.getNumber(selected), beliefs.getObservedNumber(selected),
 						((ProbabilisticNode) selected).getNumericPart().getType())
-				: focusedState < 0 ? beliefs.getName(selected)
+				: focusedState < 0 ? describeNode(selected)
+				: !beliefs.hasNumbers(selected) ? beliefs.getName(selected) + ": " + selected.getStateAt(focusedState)
 				: beliefs.getName(selected) + ": " + selected.getStateAt(focusedState) + " " + (beliefs.isApproximate(selected) ? NumberTexts.CLOSE + " " : "")
 						+ percent.format(beliefs.getBelief(selected, focusedState))
 						+ (words != null && beliefs.isRuledOut(selected, focusedState) ? ", " + words.getString("nodeRuledOut") : ""));
+	}
+
+	/** @return the name, what the title line says, and the rows of a decision's card */
+	private String describeNode(Node node) {
+		StringBuilder heard = new StringBuilder(beliefs.getName(node));
+		String note = beliefs.getTitleNote(node);
+		if (note != null) {
+			heard.append(", ").append(note);
+		}
+		List<ChoiceRows.Row> choices = beliefs.getChoices(node);
+		if (choices != null) {
+			for (ChoiceRows.Row row : choices) {
+				heard.append(". ").append(row.getLabel()).append(row.getChoice() == null ? "" : ", " + row.getChoice());
+				heard.append(Double.isNaN(row.getValue()) ? "" : String.format(" %.1f", row.getValue()));
+			}
+		}
+		return heard.toString();
 	}
 
 	/** @return for example <i>3 nodes selected</i> */
@@ -990,7 +1010,12 @@ public class BeliefCanvas extends UCanvas {
 			return null;
 		}
 		String hint = beliefs.getHint(node);
-		return !card.isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
+		return !isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
+	}
+
+	/** @return whether the node's card can't show its whole name */
+	boolean isNameCut(Node node) {
+		return card.isNameCut(node, boxOf(node).width); // as wide as it was laid out
 	}
 
 	/** A tooltip that shows a name as it is. */
@@ -1068,7 +1093,14 @@ public class BeliefCanvas extends UCanvas {
 						if (!arc.straight && heights.get(arc.parent) < from.height) { // the path begins below the room of the card
 							g.draw(new Line2D.Double(from.getCenterX(), from.y + heights.get(arc.parent) - 1, from.getCenterX(), from.getMaxY()));
 						}
-						g.fill(NodeStyle.arrowHead(arc.fromX, arc.fromY, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						if (!arc.straight && arc.child instanceof UtilityNode) { // down to the diamond, which is below the top of its box
+							Rectangle to = getCard(arc.child);
+							double tipY = to.y + to.height / 2.0 * Math.min(1, Math.abs(arc.tipX - to.getCenterX()) / (to.width / 2.0));
+							g.draw(new Line2D.Double(arc.tipX, arc.tipY - 7, arc.tipX, tipY - 7));
+							g.fill(NodeStyle.arrowHead(arc.tipX, tipY - 20, arc.tipX, tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						} else {
+							g.fill(NodeStyle.arrowHead(arc.fromX, arc.fromY, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+						}
 					}
 				}
 			}

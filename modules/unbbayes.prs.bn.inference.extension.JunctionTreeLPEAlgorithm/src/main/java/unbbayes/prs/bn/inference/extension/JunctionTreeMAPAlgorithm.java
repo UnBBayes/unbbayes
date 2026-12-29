@@ -6,6 +6,8 @@ package unbbayes.prs.bn.inference.extension;
 import unbbayes.controller.resources.ControllerResources;
 import unbbayes.util.ResourceController;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -13,6 +15,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.Map.Entry;
 
@@ -130,22 +134,56 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 		} finally {
 			isPropagating = false;
 		}
+		IJunctionTree tree = getJunctionTree();
+		MaxProductJunctionTree maxTree = tree instanceof MaxProductJunctionTree ? (MaxProductJunctionTree) tree : null;
 		try {
+			if (maxTree != null) {
+				maxTree.setCanceled(canceled);
+			}
 			this.updateMarginals(this.getNetwork());
-		} catch (IllegalStateException e) {
-			// too large to compute: the nodes now hold sums over max-product tables, which mean nothing (#3105)
+			if (maxTree != null && maxTree.isEvidenceImpossible()) {
+				return; // there is no explanation to mark; checkEvidence() tells the caller, as for other algorithms (#4239)
+			}
+			this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
+		} catch (IllegalStateException e) { // a CancellationException is one too
+			// too large to compute, or stopped: the nodes now hold sums over max-product tables, which mean nothing (#3105)
 			for (Map.Entry<TreeVariable, float[]> each : before.entrySet()) {
 				for (int s = 0; s < each.getValue().length; s++) {
 					each.getKey().setMarginalAt(s, each.getValue()[s]);
 				}
 			}
 			throw e;
+		} finally {
+			if (maxTree != null) {
+				maxTree.setCanceled(null);
+			}
 		}
-		IJunctionTree tree = getJunctionTree();
-		if (tree instanceof MaxProductJunctionTree && ((MaxProductJunctionTree) tree).isEvidenceImpossible()) {
-			return; // there is no explanation to mark; checkEvidence() tells the caller, as for other algorithms (#4239)
-		}
-		this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
+	}
+
+	/** True when the user wants to stop the calculation; null if nobody can. */
+	private transient BooleanSupplier canceled;
+
+	/* (non-Javadoc)
+	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setFitCanceled(java.util.function.BooleanSupplier)
+	 */
+	@Override
+	public void setFitCanceled(BooleanSupplier canceled) {
+		super.setFitCanceled(canceled);
+		this.canceled = canceled;
+	}
+
+	/** Over some nodes the calculation can take long (#4649). */
+	@Override
+	public boolean isPropagationLong() {
+		return super.isPropagationLong() || !getNodesToIgnore().isEmpty();
+	}
+
+	/* (non-Javadoc)
+	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getLongPropagationText()
+	 */
+	@Override
+	public String getLongPropagationText() {
+		return getNodesToIgnore().isEmpty() ? super.getLongPropagationText() : "calculatingProbabilities";
 	}
 	
 	
@@ -252,12 +290,15 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 * of the selected nodes with that state is; a node that is summed out gets its ordinary probabilities.
 	 */
 	private void updateMarginalsOfSome(Graph graph) {
-		ExactMap map = ((MaxProductJunctionTree) getJunctionTree()).exactMap();
+		List<INode> nodes = new ArrayList<>();
 		for (Node node : graph.getNodes()) {
-			if (node.getStatesSize() == 0 || !(node instanceof TreeVariable)) {
-				continue;
+			if (node.getStatesSize() > 0 && node instanceof TreeVariable) {
+				nodes.add(node);
 			}
-			double[] values = map.of(node);
+		}
+		Map<INode, double[]> all = ((MaxProductJunctionTree) getJunctionTree()).exactMap().of(nodes);
+		for (INode node : nodes) {
+			double[] values = all.get(node);
 			double sum = 0;
 			for (double value : values) {
 				sum += value;
@@ -451,6 +492,8 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 							.getString("statusEvidenceProbabilistic")
 							+ (totalEstimateProb * 100.0) + "%");
 				}
+			} catch (CancellationException e) {
+				throw e; // the caller puts the probabilities back
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}

@@ -33,10 +33,20 @@ Ainda não publicada. Ela corrige os [limites conhecidos da 1.2.0](#limites-conh
 - **Ver a galeria** (#4042), na página inicial, está sempre lá, também quando você já tem redes suas. **De uma URL…**, abaixo dos cartões, abre um arquivo de qualquer endereço.
 - **No celular, a rede vem primeiro** (#3658): o painel de evidências começa fechado. **Mostrar o painel de evidências**, um botão à esquerda, abre o painel.
 - **No celular ou no tablet, escolher um nó não esconde mais a rede** (#3745): [um painel por vez](#no-celular-ou-no-tablet) abre embaixo da rede ou ao lado dela.
-- **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **Avaliação** (#3803): um estado do alvo que não pode acontecer não reduz mais a PCC, e o método exato funciona com ele.
+
+## Novidades da 1.2.1
+
+- **Mover nós com as teclas de seta** (#4038) fica salvo, como mover com o mouse.
 - **As suas últimas alterações sobrevivem a recarregar a página** (#3809), também sem conta, e a barra de status diz quando uma alteração ainda não foi salva:
   [Quando uma alteração ainda não foi salva](#quando-uma-alteração-ainda-não-foi-salva).
+
+### Limites conhecidos da 1.2.1
+
+Os [limites da 1.2.0](#limites-conhecidos-da-120) continuam, menos os dois que a 1.2.1 corrige (mover um nó com as teclas de seta e perder alterações ao recarregar). Além disso:
+
+- Uma conexão travada só é percebida quando o navegador avisa ou quando você recarrega a página. Até lá, as suas alterações esperam no navegador.
+- Uma aba que estava sem conexão quando a sua conta foi excluída não avisa disso (#3848). Feche-a.
 
 ## Novidades da 1.2.0
 
