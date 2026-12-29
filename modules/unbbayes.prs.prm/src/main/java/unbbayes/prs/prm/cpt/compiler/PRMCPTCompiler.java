@@ -119,6 +119,9 @@ public class PRMCPTCompiler implements IPRMCPTCompiler {
 			List<IDependencyChain> unknown = unknownParents(prmCPT, parentStateMap);
 			if (!unknown.isEmpty()) {
 				columnValues = averageColumn(prmCPT, parentStateMap, unknown, targetRowSize);
+			}
+			if (columnValues != null) {
+				// averaged over the unknown parents
 			} else if (parentStateMap == null || parentStateMap.isEmpty()) {
 				Debug.println(this.getClass(),
 						"Could not obtain parent's states map for "
@@ -230,7 +233,10 @@ public class PRMCPTCompiler implements IPRMCPTCompiler {
 
 	/**
 	 * The column for a node with unknown parents (#535): each value of an unknown parent is equally likely, so this is
-	 * the average of the table's columns over all their values, with the known parents fixed.
+	 * the average of the table's columns over all their values, with the known parents fixed. A column left empty
+	 * (all zeros) is not part of the average, which would then add to less than 1 and leave every state at 0 %.
+	 *
+	 * @return the average, or null if all those columns are empty: the node is then filled as one without this rule
 	 */
 	private List<Float> averageColumn(IPRMCPT prmCPT, Map<IPRMDependency, String> known, List<IDependencyChain> unknown,
 			int rows) {
@@ -243,6 +249,7 @@ public class PRMCPTCompiler implements IPRMCPTCompiler {
 		if (known != null) {
 			parents.putAll(known);
 		}
+		int filled = 0;
 		for (int column = 0; column < columns; column++) {
 			int rest = column;
 			for (IDependencyChain chain : unknown) {
@@ -251,13 +258,21 @@ public class PRMCPTCompiler implements IPRMCPTCompiler {
 				rest /= attribute.getStatesSize();
 			}
 			List<Float> values = prmCPT.getTableValuesByColumn(parents);
+			float total = 0;
 			for (int row = 0; row < rows; row++) {
 				sum[row] += values.get(row);
+				total += values.get(row);
 			}
+			if (total > 0) {
+				filled++;
+			}
+		}
+		if (filled == 0) {
+			return null;
 		}
 		List<Float> average = new ArrayList<Float>(rows);
 		for (int row = 0; row < rows; row++) {
-			average.add((float) (sum[row] / columns));
+			average.add((float) (sum[row] / filled));
 		}
 		return average;
 	}

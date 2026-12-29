@@ -187,6 +187,31 @@ public class UnknownParentsTest {
 		assertEquals(0, compiler.getObjectsWithUnknownParents());
 	}
 
+	@Test
+	public void anEmptyColumnIsLeftOutOfTheAverage() throws Exception {
+		String sql = new String(Files.readAllBytes(EXAMPLE.toPath()), StandardCharsets.UTF_8);
+		Matcher m = Pattern.compile("COLUMN Person\\.BloodType IS [^{]*\\{([^}]*)\\}").matcher(sql);
+		assertEquals(true, m.find());
+		double[] table = table();
+		StringBuilder numbers = new StringBuilder();
+		for (int i = 0; i < table.length; i++) {
+			numbers.append(' ').append(i < 60 ? table[i] : 0); // the last column, not filled in
+		}
+		IPRM prm = (IPRM) new DefaultSQLPRMIO().load(changed(m.group(1), numbers.append(' ').toString()));
+		IPRMClass person = prm.findPRMClassByName("Person");
+		PRMToBNCompiler compiler = PRMToBNCompiler.newInstance();
+		ProbabilisticNetwork net = (ProbabilisticNetwork) compiler.compile(null, prm,
+				Collections.singletonList(value(person, "Augustine")));
+		TreeVariable node = (TreeVariable) net.getNode("Person_Augustine_BloodType");
+		for (int s = 0; s < 4; s++) {
+			double average = 0;
+			for (int column = 0; column < 15; column++) {
+				average += table[s + 4 * column] / 15;
+			}
+			assertEquals(TYPES[s], average, node.getMarginalAt(s), 1e-4);
+		}
+	}
+
 	private static File changed(String from, String to) throws Exception {
 		String sql = new String(Files.readAllBytes(EXAMPLE.toPath()), StandardCharsets.UTF_8);
 		assertEquals(from, true, sql.contains(from));
