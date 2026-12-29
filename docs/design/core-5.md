@@ -809,6 +809,8 @@ waiting already. *Beliefs* then shows its [out-of-date state](#beliefs), with *T
 | Right-click on a node: *Belief bar*, *Default Shape* | *Show with bars* and *Show as a shape*, in the same menu, in *Beliefs*. See [One node as a shape](#one-node-as-a-shape) |
 | *Bounds from the tables' ranges* | A part of the panel on the right, for the networks that have ranges |
 | Return to edit mode | **Model** |
+| The most and the least probable explanation: *Maximum a Posteriori* and *Junction Tree Least PE*, from the plug-in *Most likely combination* | Today's view, without cards, because its numbers aren't probabilities. A line above it says what 100% means. The status line has the explanation's probability or its states, as today |
+| The strengths of arcs: *Entropy-based arc explanation* and *Bayes factor arc explanation*, from the same plug-in | Today's view: the evidence tree, and the network's own canvas with the strengths on its arcs. No cards. It is the canvas of *Model*, so moving a node there also moves it in the file |
 
 **One function is dropped:** *View › Toolbars*, which has no bars left to show or hide. **One changes:** moving a node while the network is
 compiled no longer moves it in the file. [Rommel decided it](https://github.com/UnBBayes/unbbayes/issues/2989#issuecomment-8037969546) on 2026-12-24, and the status line says it at the first move; see [Where the cards stand](#where-the-cards-stand).
@@ -857,7 +859,7 @@ evidence that is there, and none changes it.
 | Which observation would tell the most about a node ([#1041](https://github.com/UnBBayes/unbbayes/issues/1041)) | The node's panel in *Beliefs*: **What to observe next**, a list with the most useful node first. A click selects that node |
 | What happens if I *set* a node, instead of observing it ([#1042](https://github.com/UnBBayes/unbbayes/issues/1042)) | *What do you know about it?* gets **I set it to…**. The card says *set* in the place of the check mark, its outline has the colour of a decision, and the arcs into it fade. The *Evidence* list says *set to yes* |
 | The probability of several nodes together ([#303](https://github.com/UnBBayes/unbbayes/issues/303)) | Two to five nodes selected: the panel shows **All together**, a table with one line for each combination, the most probable first |
-| The most probable explanation, from the LPE plug-in ([#1003](https://github.com/UnBBayes/unbbayes/issues/1003)) | **More › Most probable explanation…**, there only with the plug-in. Its own page decides the rest |
+| The most probable explanation, from the LPE plug-in ([#1003](https://github.com/UnBBayes/unbbayes/issues/1003)) | **More › Most probable explanation…**, there only with the plug-in. Its own page decides the rest: how the explanation and the strengths of arcs look with the cards |
 | Another way to calculate, for one question, with a time limit ([#1044](https://github.com/UnBBayes/unbbayes/issues/1044)) | *Options › Calculation* chooses for the network, as today, and gets the time limit. The status line says how it was calculated. Choosing for one question is for the actions only |
 | Noisy-MAX as an action ([#1043](https://github.com/UnBBayes/unbbayes/issues/1043)) | No control. Its plug-in's tab stays on the table's title line |
 | Remove a node and keep its effect on the others ([#275](https://github.com/UnBBayes/unbbayes/issues/275)) | In *Model*, the node's right-click menu: **Remove and keep its effect**, under *Delete*. One step for *Undo*. The other half of the request, a node's probabilities without evidence, is the line on the bars of [Beliefs](#beliefs) |
@@ -967,6 +969,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | What the evidence changed | O que as evidências mudaram |
 | What do you know about it? | O que você sabe sobre ele? |
 | Uncertain evidence | Evidência incerta |
+| Most probable explanation: once you propagate, 100% marks the most likely combination of states. The numbers are then no longer probabilities. | Explicação mais provável: depois de propagar, 100% marca a combinação de estados mais provável. Os números deixam então de ser probabilidades. |
+| Least probable explanation: once you propagate, 100% marks the least likely combination of states that is still possible. The numbers are then no longer probabilities. | Explicação menos provável: depois de propagar, 100% marca, entre as combinações de estados possíveis, a menos provável. Os números deixam então de ser probabilidades. |
 | How probable each state should be in the answer | A probabilidade que cada estado deve ter na resposta |
 | Not this state | Não é este estado |
 | 3 states ruled out · It is not low or high | 3 estados excluídos · Não é “low” nem “high” |

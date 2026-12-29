@@ -5480,6 +5480,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
+	 * @return for an algorithm for explanation, which is one without {@link #isAlgorithmWithNormalization()}: whether it marks
+	 *         the least probable combination of states, and not the most probable one
+	 */
+	public boolean isLeastProbableExplanation() {
+		return false;
+	}
+
+	/**
 	 * This method clones a probabilistic network .
 	 * 
 	 * @param originalProbabilisticNetwork

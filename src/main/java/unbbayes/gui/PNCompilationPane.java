@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentAdapter;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import javax.swing.Box;
 import java.awt.BorderLayout;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.Cursor;
@@ -73,6 +78,8 @@ public class PNCompilationPane extends JPanel {
     /** The cards of Core 5.0 (#2989), and the row above them; null if this window never shows them. */
     private NetworkBeliefs beliefs;
     private BeliefsHeader beliefsHeader;
+    /** With today's view in the window of Core 5.0; null in today's window. */
+    private ExplanationLine explanation;
     private final JButton printNet;
     private final JButton previewNet;
     private final JButton saveNetImage;
@@ -361,10 +368,19 @@ public class PNCompilationPane extends JPanel {
         if (beliefs != null) {
         	evidenceTree.addUpdateListener(beliefs::lookLater);
         	beliefsHeader = new BeliefsHeader(this, beliefs, resource);
+        	explanation = new ExplanationLine(iconController.getInformationIcon(), resource);
+        	changeTodaysRow();
         }
 
         //adiciona containers para o contentPane
-        this.add(topPanel, BorderLayout.NORTH);
+        if (explanation == null) {
+        	this.add(topPanel, BorderLayout.NORTH);
+        } else {
+        	JPanel north = new JPanel(new BorderLayout());
+        	north.add(topPanel, BorderLayout.NORTH);
+        	north.add(explanation, BorderLayout.SOUTH);
+        	this.add(north, BorderLayout.NORTH);
+        }
         this.add(centerPanel, BorderLayout.CENTER);
         this.add(bottomPanel, BorderLayout.SOUTH);
         setVisible(true);
@@ -373,6 +389,42 @@ public class PNCompilationPane extends JPanel {
     /** @return the cards of Core 5.0, or null if this window never shows them */
     NetworkBeliefs getBeliefs() {
     	return beliefs;
+    }
+
+    /**
+     * Where the window of Core 5.0 keeps today's view, its row gets <i>Model &middot; Beliefs</i> at the left, in the place
+     * of the icon for edit mode, and <i>Options&hellip;</i> at its right end, which is where the cards come back.
+     */
+    private void changeTodaysRow() {
+    	ViewSwitch views = new ViewSwitch(resource.getString("modelView"), resource.getString("viewModel"), resource.getString("viewBeliefs"));
+    	views.setNameAt(0, "todayToModel");
+    	views.setNameAt(1, "todayBeliefs");
+    	views.setSelectedIndex(1);
+    	views.addChangeListener(e -> {
+    		if (views.getSelectedIndex() == 0) {
+    			views.setSelectedIndex(1); // this row is only with the compiled network
+    			editMode.doClick(0);
+    		}
+    	});
+    	// an MSBN window hides the button for edit mode, because a section leaves with the MSBN's own: so does this choice
+    	editMode.addComponentListener(new ComponentAdapter() {
+    		@Override
+    		public void componentHidden(ComponentEvent e) {
+    			views.setVisible(false);
+    		}
+
+    		@Override
+    		public void componentShown(ComponentEvent e) {
+    			views.setVisible(true);
+    		}
+    	});
+    	jtbCompilation.remove(editMode);
+    	jtbCompilation.add(views, 0);
+    	jtbCompilation.add(Box.createHorizontalGlue());
+    	JButton button = new JButton(resource.getString("moreOptions"));
+    	button.setName("todayOptions");
+    	button.addActionListener(e -> beliefs.showOptions());
+    	jtbCompilation.add(button);
     }
 
     private boolean isWithCards() {
@@ -386,6 +438,11 @@ public class PNCompilationPane extends JPanel {
     		topPanel.add(cards ? beliefsHeader : jtbCompilation, 0);
     		topPanel.revalidate();
     		topPanel.repaint();
+    	}
+    	IInferenceAlgorithm algorithm = netWindow.getController().getInferenceAlgorithm();
+    	explanation.setVisible(!cards && NetworkBeliefs.isExplanation(algorithm));
+    	if (explanation.isVisible()) {
+    		explanation.explain(((JunctionTreeAlgorithm) algorithm).isLeastProbableExplanation());
     	}
     	if (statusLine != null) {
     		statusLine.showZoomOf(cards ? beliefs.getCanvas() : netWindow.getGraphPane());
