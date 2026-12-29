@@ -325,6 +325,8 @@ A página inicial e **Qualidade** mostram `CELL1` quando uma execução o usou. 
 
 O modelo sozinho não conhece nenhuma das suas linhas. **Salvar como…** pode gravá-las num segundo arquivo, e então você pode perguntar sobre elas no editor MEBN. Continuamos com as cidades da parte 7.
 
+**Você testou *ao menos uma* no fim da parte 7?** Aquele modelo dá outra resposta. Volte a **Colunas**, marque de novo *Tentar também o valor mais comum das linhas ligadas* em **Configurações do aprendizado…** e clique em **Aprender**.
+
 1. Em **Revisar**, clique em **Salvar como…** e marque **Salvar também os dados**. Embaixo aparece o que o arquivo recebe: 907 linhas, 160 de `town` e 747 de `house`. Salve como `towns.ubf`. As linhas ficam em `towns.plm`, ao lado dele.
 
     ![A janela que salva o modelo aprendido, com Salvar também os dados marcado: 907 linhas](../assets/tutorials/mebn-learning-own-data-pt/light/12-save-data.png#only-light)
